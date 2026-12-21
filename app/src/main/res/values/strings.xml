@@ -1009,7 +1009,10 @@
   <string name="turn_on">Turn on</string>
   <string name="not_now">Not now</string>
   <string name="prompt_notifications">Want to know when %1$s replies?</string>
-  <string name="prompt_notifications_group">Want to know when someone replies in %1$s?</string>
+  <string name="prompt_notifications_group">Want to know when someone writes in %1$s?</string>
+  <string name="prompt_notifications_messages">Want to know when %1$s messages you?</string>
+  <string name="prompt_notifications_mentions">Want to know when someone mentions you?</string>
+  <string name="prompt_notifications_crew">Want to know when someone in %1$s needs help?</string>
   <string name="prompt_background_activity">Stay reachable when bitchat is closed?</string>
   <string name="location_find_chats_desc">Find chats around you</string>
 </resources>

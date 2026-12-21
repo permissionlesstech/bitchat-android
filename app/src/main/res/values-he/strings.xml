@@ -359,7 +359,10 @@
   <string name="turn_on">הפעלה</string>
   <string name="not_now">לא עכשיו</string>
   <string name="prompt_notifications">לקבל עדכון כשתגיע תשובה מ‑%1$s?</string>
-  <string name="prompt_notifications_group">לקבל עדכון כשמישהו עונה ב‑%1$s?</string>
+  <string name="prompt_notifications_group">לקבל עדכון כשמישהו כותב ב‑%1$s?</string>
+  <string name="prompt_notifications_messages">לקבל עדכון כשתגיע הודעה מ‑%1$s?</string>
+  <string name="prompt_notifications_mentions">לקבל עדכון כשמישהו מזכיר אותך?</string>
+  <string name="prompt_notifications_crew">לקבל עדכון כשמישהו ב‑%1$s צריך עזרה?</string>
   <string name="prompt_background_activity">להישאר זמינים כש‑bitchat סגור?</string>
   <string name="location_find_chats_desc">מציאת צ׳אטים סביבך</string>
 </resources>

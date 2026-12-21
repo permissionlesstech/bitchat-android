@@ -357,7 +357,10 @@
   <string name="turn_on">Включить</string>
   <string name="not_now">Не сейчас</string>
   <string name="prompt_notifications">Сообщить, когда %1$s ответит?</string>
-  <string name="prompt_notifications_group">Сообщить, когда кто-то ответит в %1$s?</string>
+  <string name="prompt_notifications_group">Сообщить, когда кто-то напишет в %1$s?</string>
+  <string name="prompt_notifications_messages">Сообщить, когда %1$s вам напишет?</string>
+  <string name="prompt_notifications_mentions">Сообщить, когда вас кто-то упомянет?</string>
+  <string name="prompt_notifications_crew">Сообщить, когда кому-то в %1$s понадобится помощь?</string>
   <string name="prompt_background_activity">Оставаться на связи, когда bitchat закрыт?</string>
   <string name="location_find_chats_desc">Найти чаты вокруг вас</string>
 </resources>

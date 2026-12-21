@@ -366,7 +366,10 @@
   <string name="turn_on">켜기</string>
   <string name="not_now">나중에</string>
   <string name="prompt_notifications">%1$s님이 답장하면 알려 드릴까요?</string>
-  <string name="prompt_notifications_group">%1$s에 답장이 오면 알려 드릴까요?</string>
+  <string name="prompt_notifications_group">%1$s에 새 메시지가 올라오면 알려 드릴까요?</string>
+  <string name="prompt_notifications_messages">%1$s님이 메시지를 보내면 알려 드릴까요?</string>
+  <string name="prompt_notifications_mentions">누군가 나를 멘션하면 알려 드릴까요?</string>
+  <string name="prompt_notifications_crew">%1$s에서 누군가 도움이 필요하면 알려 드릴까요?</string>
   <string name="prompt_background_activity">bitchat을 닫아도 연락을 받으시겠어요?</string>
   <string name="location_find_chats_desc">주변 채팅 찾기</string>
 </resources>

@@ -365,7 +365,10 @@
   <string name="turn_on">Bật</string>
   <string name="not_now">Để sau</string>
   <string name="prompt_notifications">Bạn muốn biết khi %1$s trả lời?</string>
-  <string name="prompt_notifications_group">Bạn muốn biết khi có người trả lời trong %1$s?</string>
+  <string name="prompt_notifications_group">Bạn muốn biết khi có người viết trong %1$s?</string>
+  <string name="prompt_notifications_messages">Bạn muốn biết khi %1$s nhắn tin cho bạn?</string>
+  <string name="prompt_notifications_mentions">Bạn muốn biết khi có người nhắc đến bạn?</string>
+  <string name="prompt_notifications_crew">Bạn muốn biết khi có người trong %1$s cần giúp đỡ?</string>
   <string name="prompt_background_activity">Vẫn giữ liên lạc khi đóng bitchat?</string>
   <string name="location_find_chats_desc">Tìm cuộc trò chuyện quanh bạn</string>
 </resources>

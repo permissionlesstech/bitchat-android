@@ -37,8 +37,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,9 +54,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.NearbyPermissions
@@ -60,6 +69,7 @@ import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.placefeed.openLocationSourceSettings
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
+import kotlinx.coroutines.delay
 
 /** The one tap that brings nearby chat up, whatever is missing. */
 internal class NearbySwitch(val opensSettings: Boolean, val turnOn: () -> Unit)
@@ -249,16 +259,17 @@ internal fun BackgroundActivityPrompt(viewModel: AccessPromptsViewModel, modifie
 }
 
 /**
- * Offered above the composer after the user's first private message, when there is a reply to wait
- * for. [conversationName] is the person, or the group when [isGroup].
+ * Offers notifications at [moment], while [relevant] says there is something to be told about.
+ * It never appears while the user is [busy], but once on screen it stays put.
  */
 @SuppressLint("InlinedApi")
 @Composable
 internal fun NotificationPrompt(
     viewModel: AccessPromptsViewModel,
-    conversationName: String,
-    isGroup: Boolean,
-    awaitingReply: Boolean,
+    moment: AccessPrompt,
+    text: String,
+    relevant: Boolean,
+    busy: Boolean,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -270,19 +281,56 @@ internal fun NotificationPrompt(
         viewModel.refresh()
         onPauseOrDispose { }
     }
+    val wanted = relevant && moment in state.notificationMoments
+    var offered by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(wanted, busy) {
+        if (!wanted) offered = false else if (!busy) offered = true
+    }
     ComposerPrompt(
-        visible = state.askNotifications && awaitingReply,
+        visible = wanted && offered,
         iconRes = R.drawable.ic_spec_envelope,
-        text = stringResource(
-            if (isGroup) R.string.prompt_notifications_group else R.string.prompt_notifications,
-            conversationName
-        ),
-        onNotNow = { viewModel.onDeclined(AccessPrompt.NOTIFICATIONS) },
+        text = text,
+        onNotNow = { viewModel.onDeclined(moment) },
         onTurnOn = requester::request,
         turnOnLabel = stringResource(if (requester.isBlocked) R.string.open_settings else R.string.turn_on),
         modifier = modifier
     )
 }
+
+/** Offered in a public chat the user follows, where a mention is what they would miss. */
+@Composable
+internal fun MentionPrompt(
+    viewModel: AccessPromptsViewModel,
+    conversationKey: String,
+    messages: List<BitchatMessage>,
+    myPeerID: String,
+    nickname: String,
+    busy: Boolean
+) = key(conversationKey) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val askable = AccessPrompt.MENTIONS in state.notificationMoments
+    val interest = remember(askable, messages, myPeerID, nickname) {
+        if (askable) publicChatInterest(messages, myPeerID, nickname) else PublicChatInterest.NONE
+    }
+    var stayed by rememberSaveable { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(FOLLOWING_AFTER_MS)
+            stayed = true
+        }
+    }
+    NotificationPrompt(
+        viewModel = viewModel,
+        moment = AccessPrompt.MENTIONS,
+        text = stringResource(R.string.prompt_notifications_mentions),
+        relevant = interest == PublicChatInterest.ADDRESSED ||
+            (interest == PublicChatInterest.ACTIVE && stayed),
+        busy = busy
+    )
+}
+
+private const val FOLLOWING_AFTER_MS = 60_000L
 
 @Composable
 private fun ComposerPrompt(

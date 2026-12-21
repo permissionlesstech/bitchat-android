@@ -366,7 +366,10 @@
   <string name="turn_on">چالو کرو</string>
   <string name="not_now">ہُن نہیں</string>
   <string name="prompt_notifications">کیہ تسیں جاننا چاہندے او جدوں %1$s جواب دیوے؟</string>
-  <string name="prompt_notifications_group">کیہ تسیں جاننا چاہندے او جدوں کوئی %1$s وچ جواب دیوے؟</string>
+  <string name="prompt_notifications_group">کیہ تسیں جاننا چاہندے او جدوں کوئی %1$s وچ لکھے؟</string>
+  <string name="prompt_notifications_messages">کیہ تسیں جاننا چاہندے او جدوں %1$s تہانوں سنیہا گھلے؟</string>
+  <string name="prompt_notifications_mentions">کیہ تسیں جاننا چاہندے او جدوں کوئی تہاڈا ذکر کرے؟</string>
+  <string name="prompt_notifications_crew">کیہ تسیں جاننا چاہندے او جدوں %1$s وچ کسے نوں مدد چاہیدی ہووے؟</string>
   <string name="prompt_background_activity">bitchat بند ہون تے وی رابطے وچ رہو؟</string>
   <string name="location_find_chats_desc">آلے دوالے دیاں گلاں باتاں لبھو</string>
 </resources>

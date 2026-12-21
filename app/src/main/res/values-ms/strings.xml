@@ -393,7 +393,10 @@
   <string name="turn_on">Hidupkan</string>
   <string name="not_now">Bukan sekarang</string>
   <string name="prompt_notifications">Mahu tahu apabila %1$s membalas?</string>
-  <string name="prompt_notifications_group">Mahu tahu apabila seseorang membalas dalam %1$s?</string>
+  <string name="prompt_notifications_group">Mahu tahu apabila seseorang menulis dalam %1$s?</string>
+  <string name="prompt_notifications_messages">Mahu tahu apabila %1$s menghantar mesej kepada anda?</string>
+  <string name="prompt_notifications_mentions">Mahu tahu apabila seseorang menyebut anda?</string>
+  <string name="prompt_notifications_crew">Mahu tahu apabila seseorang dalam %1$s memerlukan bantuan?</string>
   <string name="prompt_background_activity">Kekal boleh dihubungi apabila bitchat ditutup?</string>
   <string name="location_find_chats_desc">Cari sembang di sekeliling anda</string>
 </resources>

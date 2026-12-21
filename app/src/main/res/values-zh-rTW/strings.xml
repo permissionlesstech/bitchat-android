@@ -354,7 +354,10 @@
   <string name="turn_on">開啟</string>
   <string name="not_now">暫時不要</string>
   <string name="prompt_notifications">想在 %1$s 回覆時收到通知嗎？</string>
-  <string name="prompt_notifications_group">想在 %1$s 有人回覆時收到通知嗎？</string>
+  <string name="prompt_notifications_group">想在 %1$s 有人發言時收到通知嗎？</string>
+  <string name="prompt_notifications_messages">想在 %1$s 傳訊息給你時收到通知嗎？</string>
+  <string name="prompt_notifications_mentions">想在有人提到你時收到通知嗎？</string>
+  <string name="prompt_notifications_crew">想在 %1$s 有人需要協助時收到通知嗎？</string>
   <string name="prompt_background_activity">關閉 bitchat 後仍保持連線？</string>
   <string name="location_find_chats_desc">尋找你周圍的聊天</string>
 </resources>

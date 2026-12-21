@@ -367,7 +367,10 @@
   <string name="turn_on">آن کریں</string>
   <string name="not_now">ابھی نہیں</string>
   <string name="prompt_notifications">کیا آپ جاننا چاہتے ہیں جب %1$s جواب دے؟</string>
-  <string name="prompt_notifications_group">کیا آپ جاننا چاہتے ہیں جب کوئی %1$s میں جواب دے؟</string>
+  <string name="prompt_notifications_group">کیا آپ جاننا چاہتے ہیں جب کوئی %1$s میں لکھے؟</string>
+  <string name="prompt_notifications_messages">کیا آپ جاننا چاہتے ہیں جب %1$s آپ کو پیغام بھیجے؟</string>
+  <string name="prompt_notifications_mentions">کیا آپ جاننا چاہتے ہیں جب کوئی آپ کا ذکر کرے؟</string>
+  <string name="prompt_notifications_crew">کیا آپ جاننا چاہتے ہیں جب %1$s میں کسی کو مدد چاہیے ہو؟</string>
   <string name="prompt_background_activity">bitchat بند ہونے پر بھی رابطے میں رہیں؟</string>
   <string name="location_find_chats_desc">اپنے آس پاس کی چیٹس تلاش کریں</string>
 </resources>

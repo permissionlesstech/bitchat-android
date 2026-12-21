@@ -7,7 +7,23 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class AccessPrompt { NEARBY, NOTIFICATIONS, BACKGROUND_ACTIVITY }
+enum class AccessPrompt {
+    NEARBY,
+    BACKGROUND_ACTIVITY,
+
+    /** Android's own notification dialog. A "no" there holds back every moment below. */
+    NOTIFICATIONS,
+
+    // The moments that lead to it. A "not now" counts only for the moment it was given in.
+    PRIVATE_MESSAGES,
+    GROUP_MESSAGES,
+    CREW_ALERTS,
+    MENTIONS;
+
+    companion object {
+        val notificationMoments = setOf(PRIVATE_MESSAGES, GROUP_MESSAGES, CREW_ALERTS, MENTIONS)
+    }
+}
 
 /**
  * Remembers what the user turned down, so nobody is asked twice in a row: a declined prompt gets
@@ -53,12 +69,12 @@ class PromptHistory internal constructor(
     private fun declineCount(prompt: AccessPrompt): Int = prefs.getInt(countKey(prompt), legacyCount(prompt))
 
     private fun legacyCount(prompt: AccessPrompt): Int = when (prompt) {
-        AccessPrompt.NEARBY -> 0
         // Asked for among everything else, before there was anyone to hear from.
         AccessPrompt.NOTIFICATIONS -> if (prefs.getBoolean(LEGACY_NOTIFICATIONS_ASKED, false)) 1 else 0
         // Skipped on a screen that was about nothing else.
         AccessPrompt.BACKGROUND_ACTIVITY ->
             if (legacySettings.getBoolean(LEGACY_BATTERY_SKIPPED, false)) MAX_ASKS else 0
+        else -> 0
     }
 
     private fun countKey(prompt: AccessPrompt) = "prompt_declined_count_${prompt.name}"

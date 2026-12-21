@@ -376,7 +376,10 @@
   <string name="turn_on">I-on</string>
   <string name="not_now">Hindi ngayon</string>
   <string name="prompt_notifications">Gusto mo bang malaman kapag sumagot si %1$s?</string>
-  <string name="prompt_notifications_group">Gusto mo bang malaman kapag may sumagot sa %1$s?</string>
+  <string name="prompt_notifications_group">Gusto mo bang malaman kapag may sumulat sa %1$s?</string>
+  <string name="prompt_notifications_messages">Gusto mo bang malaman kapag nag-message sa iyo si %1$s?</string>
+  <string name="prompt_notifications_mentions">Gusto mo bang malaman kapag may nag-mention sa iyo?</string>
+  <string name="prompt_notifications_crew">Gusto mo bang malaman kapag may nangangailangan ng tulong sa %1$s?</string>
   <string name="prompt_background_activity">Manatiling naaabot kapag nakasara ang bitchat?</string>
   <string name="location_find_chats_desc">Humanap ng mga chat sa paligid mo</string>
 </resources>

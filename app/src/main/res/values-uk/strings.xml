@@ -365,7 +365,10 @@
   <string name="turn_on">Увімкнути</string>
   <string name="not_now">Не зараз</string>
   <string name="prompt_notifications">Повідомити, коли %1$s відповість?</string>
-  <string name="prompt_notifications_group">Повідомити, коли хтось відповість у %1$s?</string>
+  <string name="prompt_notifications_group">Повідомити, коли хтось напише у %1$s?</string>
+  <string name="prompt_notifications_messages">Повідомити, коли %1$s вам напише?</string>
+  <string name="prompt_notifications_mentions">Повідомити, коли вас хтось згадає?</string>
+  <string name="prompt_notifications_crew">Повідомити, коли комусь у %1$s знадобиться допомога?</string>
   <string name="prompt_background_activity">Залишатися на зв’язку, коли bitchat закрито?</string>
   <string name="location_find_chats_desc">Знайти чати навколо вас</string>
 </resources>

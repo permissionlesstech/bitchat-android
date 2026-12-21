@@ -583,7 +583,10 @@
   <string name="turn_on">Aktibatu</string>
   <string name="not_now">Orain ez</string>
   <string name="prompt_notifications">%1$s erantzuten duenean jakin nahi duzu?</string>
-  <string name="prompt_notifications_group">%1$s taldean norbaitek erantzuten duenean jakin nahi duzu?</string>
+  <string name="prompt_notifications_group">%1$s taldean norbaitek idazten duenean jakin nahi duzu?</string>
+  <string name="prompt_notifications_messages">%1$s erabiltzaileak idazten dizunean jakin nahi duzu?</string>
+  <string name="prompt_notifications_mentions">Norbaitek aipatzen zaituenean jakin nahi duzu?</string>
+  <string name="prompt_notifications_crew">%1$s taldean norbaitek laguntza behar duenean jakin nahi duzu?</string>
   <string name="prompt_background_activity">bitchat itxita dagoenean eskuragarri jarraitu?</string>
   <string name="location_find_chats_desc">Aurkitu inguruko txatak</string>
 </resources>

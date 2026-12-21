@@ -366,7 +366,10 @@
   <string name="turn_on">オンにする</string>
   <string name="not_now">今はしない</string>
   <string name="prompt_notifications">%1$sさんからの返信をお知らせしますか？</string>
-  <string name="prompt_notifications_group">%1$sでの返信をお知らせしますか？</string>
+  <string name="prompt_notifications_group">%1$sに投稿があったらお知らせしますか？</string>
+  <string name="prompt_notifications_messages">%1$sさんからのメッセージをお知らせしますか？</string>
+  <string name="prompt_notifications_mentions">あなたへのメンションをお知らせしますか？</string>
+  <string name="prompt_notifications_crew">%1$sで誰かが助けを求めたらお知らせしますか？</string>
   <string name="prompt_background_activity">bitchatを閉じていてもメッセージを受け取りますか？</string>
   <string name="location_find_chats_desc">周りのチャットを探す</string>
 </resources>

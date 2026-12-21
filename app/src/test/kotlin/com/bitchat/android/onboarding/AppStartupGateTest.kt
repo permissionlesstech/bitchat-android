@@ -16,11 +16,13 @@ import org.junit.Test
 internal class FakeReadinessSource(
     var nearby: NearbyStatus = NearbyStatus.READY,
     var notificationsMissing: Boolean = true,
-    var batteryOptimized: Boolean = true
+    var batteryOptimized: Boolean = true,
+    var backgroundPossible: Boolean = true
 ) : ReadinessSource {
     override fun nearbyStatus() = nearby
     override fun needsNotificationPermission() = notificationsMissing
     override fun isBatteryOptimized() = batteryOptimized
+    override fun canRunInBackground() = backgroundPossible
     override fun radioChanges(): Flow<Unit> = MutableSharedFlow()
 }
 

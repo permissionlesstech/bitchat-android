@@ -384,7 +384,10 @@
   <string name="turn_on">Alefaso</string>
   <string name="not_now">Tsy izao</string>
   <string name="prompt_notifications">Tianao ho fantatra ve rehefa mamaly i %1$s?</string>
-  <string name="prompt_notifications_group">Tianao ho fantatra ve rehefa misy mamaly ao amin’ny %1$s?</string>
+  <string name="prompt_notifications_group">Tianao ho fantatra ve rehefa misy manoratra ao amin’ny %1$s?</string>
+  <string name="prompt_notifications_messages">Tianao ho fantatra ve rehefa mandefa hafatra aminao i %1$s?</string>
+  <string name="prompt_notifications_mentions">Tianao ho fantatra ve rehefa misy manonona anao?</string>
+  <string name="prompt_notifications_crew">Tianao ho fantatra ve rehefa misy mila fanampiana ao amin’ny %1$s?</string>
   <string name="prompt_background_activity">Mbola ho azo ifandraisana ve rehefa mihidy ny bitchat?</string>
   <string name="location_find_chats_desc">Mitadiava resaka manodidina anao</string>
 </resources>

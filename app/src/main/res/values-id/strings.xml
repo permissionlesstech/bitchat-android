@@ -366,7 +366,10 @@
   <string name="turn_on">Aktifkan</string>
   <string name="not_now">Nanti saja</string>
   <string name="prompt_notifications">Ingin tahu saat %1$s membalas?</string>
-  <string name="prompt_notifications_group">Ingin tahu saat ada yang membalas di %1$s?</string>
+  <string name="prompt_notifications_group">Ingin tahu saat ada yang menulis di %1$s?</string>
+  <string name="prompt_notifications_messages">Ingin tahu saat %1$s mengirim pesan kepada Anda?</string>
+  <string name="prompt_notifications_mentions">Ingin tahu saat ada yang menyebut Anda?</string>
+  <string name="prompt_notifications_crew">Ingin tahu saat ada yang butuh bantuan di %1$s?</string>
   <string name="prompt_background_activity">Tetap bisa dihubungi saat bitchat ditutup?</string>
   <string name="location_find_chats_desc">Temukan obrolan di sekitarmu</string>
 </resources>

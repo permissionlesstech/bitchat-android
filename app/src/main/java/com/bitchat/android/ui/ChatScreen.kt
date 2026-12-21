@@ -373,6 +373,17 @@ fun ChatScreen(
             }
     ) {
     BackgroundActivityPrompt(accessPrompts)
+    // Password and #channels do not notify about mentions.
+    if (currentChannel == null) {
+        MentionPrompt(
+            viewModel = accessPrompts,
+            conversationKey = conversationKey,
+            messages = displayMessages,
+            myPeerID = viewModel.meshServiceFacade.myPeerID,
+            nickname = nickname,
+            busy = messageText.text.isNotBlank()
+        )
+    }
     ChatInputSection(
         messageText = messageText,
         onMessageTextChange = { newText: TextFieldValue ->

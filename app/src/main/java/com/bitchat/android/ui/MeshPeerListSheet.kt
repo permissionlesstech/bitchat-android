@@ -73,6 +73,7 @@ import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
+import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
@@ -1775,6 +1776,7 @@ fun PrivateChatSheet(
         CrewRadarSheet(
             group = group,
             myFingerprint = remember(group) { viewModel.getMyFingerprint().lowercase() },
+            accessPrompts = accessPrompts,
             onDismiss = { showCrewRadar = false }
         )
     }
@@ -2007,17 +2009,38 @@ fun PrivateChatSheet(
                     }
 
                     val myPeerID = viewModel.meshServiceFacade.myPeerID
-                    val awaitingReply = remember(messages, nickname, isGroupConversation) {
-                        messages.any(
-                            OwnMessages.matcher(myPeerID, nickname.takeUnless { isGroupConversation })
-                        )
+                    val isOwnMessage = remember(myPeerID, nickname) {
+                        OwnMessages.matcher(myPeerID, nickname)
                     }
-                    NotificationPrompt(
-                        viewModel = accessPrompts,
-                        conversationName = group?.name ?: displayName,
-                        isGroup = isGroupConversation,
-                        awaitingReply = awaitingReply
-                    )
+                    key(peerID) {
+                        val busy = messageText.text.isNotBlank()
+                        if (isGroupConversation) {
+                            // Groups are joined by being added, so opening one is the first moment.
+                            NotificationPrompt(
+                                viewModel = accessPrompts,
+                                moment = AccessPrompt.GROUP_MESSAGES,
+                                text = stringResource(R.string.prompt_notifications_group, group?.name.orEmpty()),
+                                relevant = group != null,
+                                busy = busy
+                            )
+                        } else {
+                            val awaitingReply = remember(messages, isOwnMessage) { messages.any(isOwnMessage) }
+                            val wroteToUs = remember(messages, isOwnMessage) {
+                                messages.any { it.isFromSomeoneElse(isOwnMessage) }
+                            }
+                            NotificationPrompt(
+                                viewModel = accessPrompts,
+                                moment = AccessPrompt.PRIVATE_MESSAGES,
+                                text = stringResource(
+                                    if (awaitingReply) R.string.prompt_notifications
+                                    else R.string.prompt_notifications_messages,
+                                    displayName
+                                ),
+                                relevant = awaitingReply || wroteToUs,
+                                busy = busy
+                            )
+                        }
+                    }
 
                     ChatInputSection(
                         messageText = messageText,

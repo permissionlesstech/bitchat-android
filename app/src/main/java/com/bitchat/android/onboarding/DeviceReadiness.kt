@@ -13,6 +13,7 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.bitchat.android.diagnostics.DebugPreferenceManager
+import com.bitchat.android.service.MeshForegroundService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,9 @@ interface ReadinessSource {
 
     /** True while battery optimization may cut the mesh off in the background. */
     fun isBatteryOptimized(): Boolean
+
+    /** False while nothing can arrive, and so nothing can notify, once the app is closed. */
+    fun canRunInBackground(): Boolean
 
     /** Emits whenever Bluetooth or device location is switched on or off. */
     fun radioChanges(): Flow<Unit>
@@ -65,6 +69,8 @@ class DeviceReadiness @Inject constructor(
         context.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(context.packageName) == false
     }.getOrDefault(false)
+
+    override fun canRunInBackground(): Boolean = MeshForegroundService.canRunInBackground(context)
 
     override fun radioChanges(): Flow<Unit> = callbackFlow {
         val receiver = object : BroadcastReceiver() {

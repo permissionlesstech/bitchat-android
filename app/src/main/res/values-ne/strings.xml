@@ -376,7 +376,10 @@
   <string name="turn_on">खोल्नुहोस्</string>
   <string name="not_now">अहिले होइन</string>
   <string name="prompt_notifications">%1$s ले जवाफ दिँदा थाहा पाउन चाहनुहुन्छ?</string>
-  <string name="prompt_notifications_group">%1$s मा कसैले जवाफ दिँदा थाहा पाउन चाहनुहुन्छ?</string>
+  <string name="prompt_notifications_group">%1$s मा कसैले लेख्दा थाहा पाउन चाहनुहुन्छ?</string>
+  <string name="prompt_notifications_messages">%1$s ले तपाईंलाई सन्देश पठाउँदा थाहा पाउन चाहनुहुन्छ?</string>
+  <string name="prompt_notifications_mentions">कसैले तपाईंलाई उल्लेख गर्दा थाहा पाउन चाहनुहुन्छ?</string>
+  <string name="prompt_notifications_crew">%1$s मा कसैलाई मद्दत चाहिँदा थाहा पाउन चाहनुहुन्छ?</string>
   <string name="prompt_background_activity">bitchat बन्द हुँदा पनि सम्पर्कमा रहने?</string>
   <string name="location_find_chats_desc">वरपरका च्याट खोज्नुहोस्</string>
 </resources>

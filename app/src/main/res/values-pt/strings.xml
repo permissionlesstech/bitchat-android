@@ -368,7 +368,10 @@
   <string name="turn_on">Ativar</string>
   <string name="not_now">Agora não</string>
   <string name="prompt_notifications">Quer saber quando %1$s responder?</string>
-  <string name="prompt_notifications_group">Quer saber quando alguém responder em %1$s?</string>
+  <string name="prompt_notifications_group">Quer saber quando alguém escrever em %1$s?</string>
+  <string name="prompt_notifications_messages">Quer saber quando %1$s lhe enviar uma mensagem?</string>
+  <string name="prompt_notifications_mentions">Quer saber quando alguém o mencionar?</string>
+  <string name="prompt_notifications_crew">Quer saber quando alguém em %1$s precisar de ajuda?</string>
   <string name="prompt_background_activity">Continuar contactável com o bitchat fechado?</string>
   <string name="location_find_chats_desc">Encontre chats à sua volta</string>
 </resources>

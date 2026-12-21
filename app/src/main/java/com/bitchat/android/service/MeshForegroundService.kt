@@ -71,7 +71,7 @@ class MeshForegroundService : Service() {
             val intent = Intent(context, MeshForegroundService::class.java).apply { action = ACTION_START }
 
             // Only launch as an FGS when onStartCommand can promote immediately.
-            val shouldStartForeground = shouldStartAsForeground(context)
+            val shouldStartForeground = canRunInBackground(context)
 
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (shouldStartForeground) {
@@ -111,7 +111,8 @@ class MeshForegroundService : Service() {
             context.startService(intent)
         }
 
-        private fun shouldStartAsForeground(context: Context): Boolean {
+        /** Without this the app is only reachable, and can only notify, while it is open. */
+        fun canRunInBackground(context: Context): Boolean {
             return MeshServicePreferences.isBackgroundEnabled(true) &&
                     hasBluetoothPermissionsStatic(context)
         }

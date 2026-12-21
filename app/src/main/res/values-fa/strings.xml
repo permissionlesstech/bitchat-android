@@ -366,7 +366,10 @@
   <string name="turn_on">روشن کردن</string>
   <string name="not_now">اکنون نه</string>
   <string name="prompt_notifications">می‌خواهید بدانید %1$s چه زمانی پاسخ می‌دهد؟</string>
-  <string name="prompt_notifications_group">می‌خواهید بدانید چه زمانی کسی در %1$s پاسخ می‌دهد؟</string>
+  <string name="prompt_notifications_group">می‌خواهید بدانید چه زمانی کسی در %1$s می‌نویسد؟</string>
+  <string name="prompt_notifications_messages">می‌خواهید بدانید %1$s چه زمانی به شما پیام می‌دهد؟</string>
+  <string name="prompt_notifications_mentions">می‌خواهید بدانید چه زمانی کسی از شما نام می‌برد؟</string>
+  <string name="prompt_notifications_crew">می‌خواهید بدانید چه زمانی کسی در %1$s به کمک نیاز دارد؟</string>
   <string name="prompt_background_activity">وقتی bitchat بسته است در دسترس بمانید؟</string>
   <string name="location_find_chats_desc">گفتگوهای اطرافتان را پیدا کنید</string>
 </resources>

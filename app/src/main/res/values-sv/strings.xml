@@ -353,7 +353,10 @@
   <string name="turn_on">Slå på</string>
   <string name="not_now">Inte nu</string>
   <string name="prompt_notifications">Vill du veta när %1$s svarar?</string>
-  <string name="prompt_notifications_group">Vill du veta när någon svarar i %1$s?</string>
+  <string name="prompt_notifications_group">Vill du veta när någon skriver i %1$s?</string>
+  <string name="prompt_notifications_messages">Vill du veta när %1$s skriver till dig?</string>
+  <string name="prompt_notifications_mentions">Vill du veta när någon nämner dig?</string>
+  <string name="prompt_notifications_crew">Vill du veta när någon i %1$s behöver hjälp?</string>
   <string name="prompt_background_activity">Vara nåbar när bitchat är stängt?</string>
   <string name="location_find_chats_desc">Hitta chattar omkring dig</string>
 </resources>

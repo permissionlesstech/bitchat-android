@@ -353,7 +353,10 @@
   <string name="turn_on">Aç</string>
   <string name="not_now">Şimdi değil</string>
   <string name="prompt_notifications">%1$s yanıt verdiğinde bilmek ister misin?</string>
-  <string name="prompt_notifications_group">%1$s grubunda biri yanıt verdiğinde bilmek ister misin?</string>
+  <string name="prompt_notifications_group">%1$s grubunda biri yazdığında bilmek ister misin?</string>
+  <string name="prompt_notifications_messages">%1$s sana mesaj attığında bilmek ister misin?</string>
+  <string name="prompt_notifications_mentions">Biri senden bahsettiğinde bilmek ister misin?</string>
+  <string name="prompt_notifications_crew">%1$s grubunda birinin yardıma ihtiyacı olduğunda bilmek ister misin?</string>
   <string name="prompt_background_activity">bitchat kapalıyken ulaşılabilir kalmak ister misin?</string>
   <string name="location_find_chats_desc">Çevrendeki sohbetleri bul</string>
 </resources>

@@ -123,6 +123,8 @@ import com.bitchat.android.groups.CrewRelativeVector
 import com.bitchat.android.groups.CrewShare
 import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
+import com.bitchat.android.onboarding.AccessPrompt
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -187,6 +189,7 @@ internal class CrewRadarActions(
 internal fun CrewRadarSheet(
     group: BitchatGroup,
     myFingerprint: String,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -277,11 +280,19 @@ internal fun CrewRadarSheet(
                 modifier = Modifier.padding(top = 6.dp)
             )
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 28.dp)
             ) {
                 crewRadarItems(state, center, actions, heading = { heading.value })
             }
+            NotificationPrompt(
+                viewModel = accessPrompts,
+                moment = AccessPrompt.CREW_ALERTS,
+                text = stringResource(R.string.prompt_notifications_crew, group.name),
+                relevant = true,
+                // Someone asking for help, us included, comes first.
+                busy = confirming != null || pins.any { it.checkIn?.value?.status?.isUrgent == true }
+            )
         }
     }
 

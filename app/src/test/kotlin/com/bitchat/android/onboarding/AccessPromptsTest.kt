@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -13,6 +14,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -29,7 +31,7 @@ class AccessPromptsTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val readiness = FakeReadinessSource()
     private val peers = MutableStateFlow(emptyList<String>())
-    private var backgroundMesh = true
+    private val visits = MutableSharedFlow<Unit>()
     private var now = 1_000_000L
     private val history = PromptHistory(app) { now }
 
@@ -42,12 +44,20 @@ class AccessPromptsTest {
     private fun TestScope.viewModel(): AccessPromptsViewModel {
         val gate = testGate(readiness, backgroundScope)
         gate.startIfNeeded()
-        return AccessPromptsViewModel(gate, readiness, history, peers) { backgroundMesh }
+        return AccessPromptsViewModel(gate, readiness, history, peers, visits)
             .also { runCurrent() }
+    }
+
+    private val AccessPromptsViewModel.moments get() = state.value.notificationMoments
+
+    private suspend fun TestScope.nextVisit() {
+        visits.emit(Unit)
+        runCurrent()
     }
 
     @Test
     fun `background activity is offered only after someone has been in range`() = runTest(dispatcher) {
+        readiness.notificationsMissing = false
         val viewModel = viewModel()
         assertFalse(viewModel.state.value.askBackgroundActivity)
 
@@ -62,24 +72,71 @@ class AccessPromptsTest {
     }
 
     @Test
-    fun `background activity is not offered when the user keeps the mesh out of the background`() =
-        runTest(dispatcher) {
-            backgroundMesh = false
-            peers.value = listOf("peer")
-            assertFalse(viewModel().state.value.askBackgroundActivity)
-        }
+    fun `nothing that needs the background is offered while the app cannot run there`() = runTest(dispatcher) {
+        readiness.backgroundPossible = false
+        peers.value = listOf("peer")
+        val viewModel = viewModel()
+        assertTrue(viewModel.moments.isEmpty())
+
+        readiness.notificationsMissing = false
+        viewModel.refresh()
+        runCurrent()
+        assertFalse(viewModel.state.value.askBackgroundActivity)
+    }
 
     @Test
-    fun `granting a permission retires its prompt without counting as a no`() = runTest(dispatcher) {
+    fun `background activity waits for notifications and for the next visit`() = runTest(dispatcher) {
+        peers.value = listOf("peer")
         val viewModel = viewModel()
-        assertTrue(viewModel.state.value.askNotifications)
+        assertEquals(AccessPrompt.notificationMoments, viewModel.moments)
+        assertFalse(viewModel.state.value.askBackgroundActivity)
 
         readiness.notificationsMissing = false
         viewModel.onAnswered(AccessPrompt.NOTIFICATIONS, granted = true)
         runCurrent()
-
-        assertFalse(viewModel.state.value.askNotifications)
+        assertTrue(viewModel.moments.isEmpty())
         assertFalse(history.hasDeclined(AccessPrompt.NOTIFICATIONS))
+        assertFalse(viewModel.state.value.askBackgroundActivity)
+
+        nextVisit()
+        assertTrue(viewModel.state.value.askBackgroundActivity)
+    }
+
+    @Test
+    fun `not now quiets the visit but holds back only the moment it was given in`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onDeclined(AccessPrompt.MENTIONS)
+        runCurrent()
+        assertTrue(viewModel.moments.isEmpty())
+
+        nextVisit()
+        assertEquals(AccessPrompt.notificationMoments - AccessPrompt.MENTIONS, viewModel.moments)
+
+        now += PromptHistory.SECOND_CHANCE_AFTER_MS
+        nextVisit()
+        assertEquals(AccessPrompt.notificationMoments, viewModel.moments)
+    }
+
+    @Test
+    fun `refusing Android's own dialog holds back every moment`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        repeat(PromptHistory.MAX_ASKS) {
+            assertEquals(AccessPrompt.notificationMoments, viewModel.moments)
+            viewModel.onAnswered(AccessPrompt.NOTIFICATIONS, granted = false)
+            nextVisit()
+            assertTrue(viewModel.moments.isEmpty())
+            now += PromptHistory.SECOND_CHANCE_AFTER_MS
+            nextVisit()
+        }
+        assertTrue(viewModel.moments.isEmpty())
+    }
+
+    @Test
+    fun `answering the nearby card leaves room for one more question`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAnswered(AccessPrompt.NEARBY, granted = true)
+        runCurrent()
+        assertEquals(AccessPrompt.notificationMoments, viewModel.moments)
     }
 
     @Test

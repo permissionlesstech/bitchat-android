@@ -356,7 +356,10 @@
   <string name="turn_on">இயக்கு</string>
   <string name="not_now">இப்போது வேண்டாம்</string>
   <string name="prompt_notifications">%1$s பதிலளிக்கும்போது அறிய விரும்புகிறீர்களா?</string>
-  <string name="prompt_notifications_group">%1$s-இல் யாராவது பதிலளிக்கும்போது அறிய விரும்புகிறீர்களா?</string>
+  <string name="prompt_notifications_group">%1$s-இல் யாராவது எழுதும்போது அறிய விரும்புகிறீர்களா?</string>
+  <string name="prompt_notifications_messages">%1$s உங்களுக்குச் செய்தி அனுப்பும்போது அறிய விரும்புகிறீர்களா?</string>
+  <string name="prompt_notifications_mentions">யாராவது உங்களைக் குறிப்பிடும்போது அறிய விரும்புகிறீர்களா?</string>
+  <string name="prompt_notifications_crew">%1$s-இல் யாருக்காவது உதவி தேவைப்படும்போது அறிய விரும்புகிறீர்களா?</string>
   <string name="prompt_background_activity">bitchat மூடியிருக்கும்போதும் தொடர்பில் இருக்கவா?</string>
   <string name="location_find_chats_desc">உங்களைச் சுற்றியுள்ள அரட்டைகளைக் கண்டறியுங்கள்</string>
 </resources>

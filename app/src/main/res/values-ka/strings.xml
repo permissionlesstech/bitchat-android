@@ -366,7 +366,10 @@
   <string name="turn_on">ჩართვა</string>
   <string name="not_now">ახლა არა</string>
   <string name="prompt_notifications">გსურს იცოდე, როდის გიპასუხებს %1$s?</string>
-  <string name="prompt_notifications_group">გსურს იცოდე, როდის უპასუხებს ვინმე %1$s-ში?</string>
+  <string name="prompt_notifications_group">გსურს იცოდე, როდის დაწერს ვინმე %1$s-ში?</string>
+  <string name="prompt_notifications_messages">გსურს იცოდე, როდის მოგწერს %1$s?</string>
+  <string name="prompt_notifications_mentions">გსურს იცოდე, როდის მოგიხსენიებს ვინმე?</string>
+  <string name="prompt_notifications_crew">გსურს იცოდე, როდის დასჭირდება ვინმეს დახმარება %1$s-ში?</string>
   <string name="prompt_background_activity">დარჩე ხელმისაწვდომი, როცა bitchat დახურულია?</string>
   <string name="location_find_chats_desc">იპოვე ჩატები შენს გარშემო</string>
 </resources>

@@ -366,7 +366,10 @@
   <string name="turn_on">চালু করুন</string>
   <string name="not_now">এখন নয়</string>
   <string name="prompt_notifications">%1$s উত্তর দিলে জানতে চান?</string>
-  <string name="prompt_notifications_group">%1$s-এ কেউ উত্তর দিলে জানতে চান?</string>
+  <string name="prompt_notifications_group">%1$s-এ কেউ লিখলে জানতে চান?</string>
+  <string name="prompt_notifications_messages">%1$s আপনাকে মেসেজ দিলে জানতে চান?</string>
+  <string name="prompt_notifications_mentions">কেউ আপনাকে উল্লেখ করলে জানতে চান?</string>
+  <string name="prompt_notifications_crew">%1$s-এ কারও সাহায্য দরকার হলে জানতে চান?</string>
   <string name="prompt_background_activity">bitchat বন্ধ থাকলেও যোগাযোগে থাকতে চান?</string>
   <string name="location_find_chats_desc">আশেপাশের চ্যাট খুঁজুন</string>
 </resources>
