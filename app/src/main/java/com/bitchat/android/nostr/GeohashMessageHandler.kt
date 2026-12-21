@@ -25,7 +25,12 @@ class GeohashMessageHandler(
     private val addChannelMessage: (String, BitchatMessage) -> Unit,
     private val signatureVerificationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     // The foreground handler runs on the main thread; the spam checks are CPU work.
-    private val spamFilterDispatcher: CoroutineDispatcher = signatureVerificationDispatcher
+    private val spamFilterDispatcher: CoroutineDispatcher = signatureVerificationDispatcher,
+    private val onChannelMessageAccepted: (
+        geohash: String,
+        message: BitchatMessage,
+        myPubkeyHex: String
+    ) -> Unit = { _, _, _ -> }
 ) {
     companion object {
         private const val TAG = "GeohashMessageHandler"
@@ -152,6 +157,7 @@ class GeohashMessageHandler(
                     return@launch
                 }
                 addChannelMessage("geo:$subscribedGeohash", msg)
+                onChannelMessageAccepted(subscribedGeohash, msg, my.publicKeyHex)
             } catch (e: Exception) {
                 Log.e(TAG, "onEvent error: ${e.message}")
             }

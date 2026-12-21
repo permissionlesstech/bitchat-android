@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -73,6 +74,16 @@ class GroupRuntime private constructor(private val context: Context) {
         coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
         // Leaving a group, being removed or a wipe can end the last share as well.
         scope.launch { crewRadar.sharing.collect { syncCrewLocationAccess() } }
+        scope.launch {
+            combine(crewRadar.sharing, store.groups) { sharing, groups ->
+                val namesById = groups.associate { it.peerID to it.name }
+                val names = sharing.keys.sorted()
+                    .mapNotNull { id -> namesById[id]?.takeIf(String::isNotBlank) }
+                CrewSharingSnapshot(activeCount = sharing.size, groupNames = names)
+            }.distinctUntilChanged().collect { snapshot ->
+                CrewSharingNotificationState.update(snapshot.activeCount, snapshot.groupNames)
+            }
+        }
         // Turning the app's location setting off, or losing the permission or device location.
         LiveLocationPrivacyGate.addRevocationListener(crewConsent::onAppLocationChanged)
         crewSharer = CrewPinSharer(
@@ -157,6 +168,12 @@ class GroupRuntime private constructor(private val context: Context) {
 
     fun stopCrewSharing(conversationID: String) {
         crewRadar.stopSharing(conversationID)
+        syncCrewLocationAccess()
+    }
+
+    fun stopAllCrewSharing() {
+        crewRadar.sharing.value.keys.toList().forEach(crewRadar::stopSharing)
+        CrewSharingNotificationState.clear()
         syncCrewLocationAccess()
     }
 
@@ -274,6 +291,7 @@ class GroupRuntime private constructor(private val context: Context) {
         session += 1
         // Coordinates leave memory at once, before anything else of the wipe runs.
         crewRadar.wipe()
+        CrewSharingNotificationState.clear()
         syncCrewLocationAccess()
     }
 
@@ -403,6 +421,8 @@ class GroupRuntime private constructor(private val context: Context) {
 
         @Volatile
         private var instance: GroupRuntime? = null
+
+        fun tryGetInstance(): GroupRuntime? = instance
 
         fun getInstance(context: Context): GroupRuntime = instance ?: synchronized(this) {
             instance ?: GroupRuntime(context.applicationContext).also { instance = it }
