@@ -175,8 +175,6 @@
     <string name="about_tor_title">Tor sarea</string>
     <string name="about_difficulty">Zailtasuna</string>
     <string name="about_difficulty_value">%1$d bit • %2$s</string>
-    <string name="about_tor_connected">Konektatuta (%%%1$d)</string>
-    <string name="about_tor_disconnected">Deskonektatuta</string>
 
     <string name="about_offline_mesh_title">Lineaz kanpoko komunikazioa</string>
     <string name="about_offline_mesh_desc">Txateatu Bluetooth mesh sare baten bidez, internetik eta zerbitzaririk gabe. Mezuak inguruko gailuen bidez birbidaltzen dira irismena zabaltzeko.</string>
@@ -202,7 +200,6 @@
     <string name="about_pow_desc_high">Altua – spamaren aurkako babes sendoa</string>
     <string name="about_pow_desc_very_high">Oso altua – atzerapenak eragin ditzake</string>
     <string name="about_pow_desc_extreme">Muturrekoa – kalkulu handia behar da</string>
-    <string name="about_network">Sarea</string>
     <string name="about_tor_off">Tor desaktibatuta</string>
     <string name="about_tor_on">Tor aktibatuta</string>
     <string name="about_tor_route">Bideratu internet Tor bidez pribatutasun handiagoa izateko.</string>
@@ -376,9 +373,6 @@
 
     <!-- Location channels sheet: sections and Tor routing -->
     <string name="section_nearby">Inguruan</string>
-    <string name="location_tor_routing_title">Tor bideratzea</string>
-    <string name="location_tor_routing_desc">Zure IPa ezkutatzen du kokapen-kanaletan.</string>
-    <string name="badge_recommended">Gomendatua</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Jendea (%1$d)</string>
@@ -410,7 +404,6 @@
 
     <!-- Debug / Diagnostics -->
     <string name="debug_tools">Arazketa-tresnak</string>
-    <string name="debug_tools_desc">Garatzaileentzako diagnostiko- eta kontrol-tresnak</string>
     <string name="debug_verbose_logging">Erregistro xehatua</string>
     <string name="debug_verbose_hint">Kideen sarrerak/irteerak, konexioaren norabidea, paketeen bideratzea eta birbidalketak erregistratzen ditu</string>
     <string name="debug_bluetooth_roles">Bluetooth rolak</string>
@@ -419,7 +412,6 @@
     <string name="debug_max_server">Zerbitzari max.</string>
     <string name="debug_gatt_client">GATT bezeroa</string>
     <string name="debug_max_client">Bezero max.</string>
-    <string name="debug_overall_connections_fmt">Konexioak: %1$d / %2$d</string>
     <string name="debug_max_overall">Guztira max.</string>
     <string name="debug_packet_relay">Paketeen birbidalketa</string>
     <string name="debug_since_start_fmt">Hasieratik: %1$d</string>
@@ -429,8 +421,6 @@
     <string name="debug_max_gcs_filter_size_fmt">GCS iragazkiaren tamaina max.: %1$d byte (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR helburua: %%%1$.2f</string>
     <string name="debug_connected_devices">Konektatutako gailuak</string>
-    <string name="debug_our_device_id_fmt">Gure gailuaren IDa: %1$s</string>
-    <string name="debug_none">Bat ere ez</string>
     <string name="debug_disconnect">Deskonektatu</string>
     <string name="debug_recent_scan_results">Azken eskaneatze-emaitzak</string>
 

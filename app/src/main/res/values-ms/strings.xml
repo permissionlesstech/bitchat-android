@@ -116,7 +116,6 @@
   <string name="about_pow_desc_high">tinggi - perlindungan spam yang kuat</string>
   <string name="about_pow_desc_very_high">sangat tinggi - mungkin menyebabkan kelewatan</string>
   <string name="about_pow_desc_extreme">melampau - pengiraan besar diperlukan</string>
-  <string name="about_network">rangkaian</string>
   <string name="about_tor_off">tor dimatikan</string>
   <string name="about_tor_on">tor dihidupkan</string>
   <string name="about_tor_route">laluan internet melalui tor untuk privasi yang lebih baik.</string>
@@ -208,7 +207,6 @@
 
   <!-- Debug / Diagnostics -->
   <string name="debug_tools">alat nyahpepijat</string>
-  <string name="debug_tools_desc">utiliti pembangun untuk diagnostik dan kawalan</string>
   <string name="debug_verbose_logging">log terperinci</string>
   <string name="debug_verbose_hint">merekod penyertaan/pemergian rakan, arah sambungan, penghalaan paket dan geganti</string>
   <string name="debug_bluetooth_roles">peranan bluetooth</string>
@@ -217,7 +215,6 @@
   <string name="debug_max_server">maksimum pelayan</string>
   <string name="debug_gatt_client">klien gatt</string>
   <string name="debug_max_client">maksimum klien</string>
-  <string name="debug_overall_connections_fmt">sambungan: %1$d / %2$d</string>
   <string name="debug_max_overall">maksimum keseluruhan</string>
   <string name="debug_packet_relay">geganti paket</string>
   <string name="debug_since_start_fmt">sejak permulaan: %1$d</string>
@@ -227,8 +224,6 @@
   <string name="debug_max_gcs_filter_size_fmt">saiz penapis GCS maksimum: %1$d bait (128–1024)</string>
   <string name="debug_target_fpr_fmt">FPR sasaran: %1$.2f%%</string>
   <string name="debug_connected_devices">peranti disambungkan</string>
-  <string name="debug_our_device_id_fmt">id peranti kami: %1$s</string>
-  <string name="debug_none">tiada</string>
   <string name="debug_disconnect">putuskan sambungan</string>
   <string name="debug_recent_scan_results">keputusan imbasan terkini</string>
 
@@ -275,8 +270,6 @@
   <string name="debug_relays_window_fmt">10s lepas: %1$d • 1m: %2$d • 15m: %3$d</string>
   <string name="debug_derived_p_fmt">P terbitan: %1$s • anggaran unsur maks: %2$s</string>
   <string name="debug_direct_suffix"> • terus</string>
-  <string name="debug_rssi_fmt">RSSI: %1$s</string>
-  <string name="debug_question_mark">?</string>
   <string name="debug_role_server">sebagai pelayan (kami hos)</string>
   <string name="debug_role_client">sebagai klien (kami sambung)</string>
 

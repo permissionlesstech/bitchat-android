@@ -108,7 +108,6 @@
     <string name="about_pow_desc_high">高い – 強力なスパム対策</string>
     <string name="about_pow_desc_very_high">非常に高い – 遅延が発生する可能性</string>
     <string name="about_pow_desc_extreme">極めて高い – 相当な計算資源が必要</string>
-    <string name="about_network">ネットワーク</string>
     <string name="about_tor_off">Tor オフ</string>
     <string name="about_tor_on">Tor オン</string>
     <string name="about_tor_route">プライバシー向上のため、インターネット通信を Tor 経由にします。</string>
@@ -199,7 +198,6 @@
 
     <!-- デバッグ / 診断 -->
     <string name="debug_tools">デバッグツール</string>
-    <string name="debug_tools_desc">診断と制御のための開発者ツール</string>
     <string name="debug_verbose_logging">詳細ログ</string>
     <string name="debug_verbose_hint">ピアの参加/離脱、接続方向、パケット転送、リレーを記録</string>
     <string name="debug_bluetooth_roles">Bluetooth ロール</string>
@@ -208,7 +206,6 @@
     <string name="debug_max_server">最大サーバー</string>
     <string name="debug_gatt_client">GATT クライアント</string>
     <string name="debug_max_client">最大クライアント</string>
-    <string name="debug_overall_connections_fmt">接続: %1$d / %2$d</string>
     <string name="debug_max_overall">合計最大</string>
     <string name="debug_packet_relay">パケットリレー</string>
     <string name="debug_since_start_fmt">開始以降: %1$d</string>
@@ -218,8 +215,6 @@
     <string name="debug_max_gcs_filter_size_fmt">GCS フィルター最大サイズ: %1$d バイト (128–1024)</string>
     <string name="debug_target_fpr_fmt">目標 FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">接続済みデバイス</string>
-    <string name="debug_our_device_id_fmt">自分のデバイス ID: %1$s</string>
-    <string name="debug_none">なし</string>
     <string name="debug_disconnect">切断</string>
     <string name="debug_recent_scan_results">最近スキャンしたデバイス</string>
     <string name="debug_connect">接続</string>

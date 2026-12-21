@@ -109,7 +109,6 @@
     <string name="about_pow_desc_high">hoog - sterke spambescherming</string>
     <string name="about_pow_desc_very_high">zeer hoog - kan vertragingen veroorzaken</string>
     <string name="about_pow_desc_extreme">extreem - aanzienlijke berekening vereist</string>
-    <string name="about_network">netwerk</string>
     <string name="about_tor_off">Tor uit</string>
     <string name="about_tor_on">Tor aan</string>
     <string name="about_tor_route">route internet via Tor voor verbeterde privacy.</string>
@@ -200,7 +199,6 @@
 
     <!-- Debug / Diagnostiek -->
     <string name="debug_tools">debug-tools</string>
-    <string name="debug_tools_desc">ontwikkelaarsgereedschap voor diagnostiek en controle</string>
     <string name="debug_verbose_logging">uitgebreide logging</string>
     <string name="debug_verbose_hint">logt peer deelnames/vertrek, verbindingsrichting, pakketrouting en relays</string>
     <string name="debug_bluetooth_roles">Bluetooth-rollen</string>
@@ -209,7 +207,6 @@
     <string name="debug_max_server">max server</string>
     <string name="debug_gatt_client">GATT-client</string>
     <string name="debug_max_client">max client</string>
-    <string name="debug_overall_connections_fmt">verbindingen: %1$d / %2$d</string>
     <string name="debug_max_overall">max totaal</string>
     <string name="debug_packet_relay">pakketrelay</string>
     <string name="debug_since_start_fmt">sinds start: %1$d</string>
@@ -219,8 +216,6 @@
     <string name="debug_max_gcs_filter_size_fmt">max GCS-filtergrootte: %1$d bytes (128–1024)</string>
     <string name="debug_target_fpr_fmt">doel-FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">verbonden apparaten</string>
-    <string name="debug_our_device_id_fmt">ons apparaat-ID: %1$s</string>
-    <string name="debug_none">geen</string>
     <string name="debug_disconnect">verbreken</string>
     <string name="debug_recent_scan_results">recente scanresultaten</string>
     <string name="debug_connect">verbinden</string>
@@ -316,7 +311,6 @@
     <string name="progress_filled">█</string>
     <string name="progress_empty">░</string>
     <string name="dot">.</string>
-    <string name="debug_question_mark">?</string>
 
     <!-- Berichtstatus-pictogrammen -->
 

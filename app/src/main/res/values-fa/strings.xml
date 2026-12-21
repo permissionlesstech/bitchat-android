@@ -109,7 +109,6 @@
     <string name="about_pow_desc_high">زیاد – حفاظت قوی</string>
     <string name="about_pow_desc_very_high">بسیار زیاد – ممکن است تأخیر ایجاد کند</string>
     <string name="about_pow_desc_extreme">فوق‌العاده – به توان محاسباتی قابل توجه نیاز دارد</string>
-    <string name="about_network">شبکه</string>
     <string name="about_tor_off">Tor خاموش</string>
     <string name="about_tor_on">Tor روشن</string>
     <string name="about_tor_route">برای حفظ بیشتر حریم خصوصی، ترافیک اینترنت را از طریق Tor مسیریابی کنید.</string>
@@ -200,7 +199,6 @@
 
     <!-- اشکال‌زدایی / عیب‌یابی -->
     <string name="debug_tools">ابزارهای اشکال‌زدایی</string>
-    <string name="debug_tools_desc">ابزارهای توسعه‌دهنده برای عیب‌یابی و کنترل</string>
     <string name="debug_verbose_logging">گزارش‌گیری مفصل</string>
     <string name="debug_verbose_hint">پیوستن/ترک همتا، جهت اتصال، رلهٔ بسته‌ها و مسیرها را ثبت می‌کند</string>
     <string name="debug_bluetooth_roles">نقش‌های بلوتوث</string>
@@ -209,7 +207,6 @@
     <string name="debug_max_server">حداکثر سرور</string>
     <string name="debug_gatt_client">کلاینت GATT</string>
     <string name="debug_max_client">حداکثر کلاینت</string>
-    <string name="debug_overall_connections_fmt">اتصال‌ها: %1$d / %2$d</string>
     <string name="debug_max_overall">حداکثر کل</string>
     <string name="debug_packet_relay">رلهٔ بسته</string>
     <string name="debug_since_start_fmt">از شروع: %1$d</string>
@@ -219,8 +216,6 @@
     <string name="debug_max_gcs_filter_size_fmt">حداکثر اندازهٔ فیلتر GCS: %1$d بایت (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR هدف: %1$.2f%%</string>
     <string name="debug_connected_devices">دستگاه‌های متصل</string>
-    <string name="debug_our_device_id_fmt">شناسهٔ دستگاه ما: %1$s</string>
-    <string name="debug_none">هیچ</string>
     <string name="debug_disconnect">قطع اتصال</string>
     <string name="debug_recent_scan_results">دستگاه‌های اخیراً اسکن‌شده</string>
     <string name="debug_connect">اتصال</string>

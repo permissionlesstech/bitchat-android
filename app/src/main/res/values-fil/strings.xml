@@ -109,7 +109,6 @@
     <string name="about_pow_desc_high">mataas – matibay na proteksyon</string>
     <string name="about_pow_desc_very_high">napakataas – posibleng may pagkaantala</string>
     <string name="about_pow_desc_extreme">matindi – malaking komputasyon ang kailangan</string>
-    <string name="about_network">network</string>
     <string name="about_tor_off">tor off</string>
     <string name="about_tor_on">tor on</string>
     <string name="about_tor_route">iruta ang internet sa Tor para sa mas mataas na privacy.</string>
@@ -201,7 +200,6 @@
     <string name="debug_max_server">max server</string>
     <string name="debug_gatt_client">GATT client</string>
     <string name="debug_max_client">max client</string>
-    <string name="debug_overall_connections_fmt">mga koneksyon: %1$d / %2$d</string>
     <string name="debug_max_overall">max kabuuan</string>
     <string name="debug_packet_relay">packet relay</string>
     <string name="debug_since_start_fmt">mula umpisa: %1$d</string>
@@ -210,8 +208,6 @@
     <string name="debug_max_gcs_filter_size_fmt">max laki ng GCS filter: %1$d bytes (128–1024)</string>
     <string name="debug_target_fpr_fmt">target FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">mga nakakonektang device</string>
-    <string name="debug_our_device_id_fmt">ID ng aming device: %1$s</string>
-    <string name="debug_none">wala</string>
     <string name="debug_disconnect">i‑disconnect</string>
     <string name="debug_recent_scan_results">mga huling resulta ng scan</string>
     <string name="debug_connect">kumonekta</string>
@@ -220,7 +216,6 @@
     <string name="debug_relays_window_fmt">huling 10s: %1$d • 1m: %2$d • 15m: %3$d</string>
     <string name="debug_derived_p_fmt">hinangong P: %1$s • tantyang max na elemento: %2$s</string>
     <string name="debug_direct_suffix"> • direkta</string>
-    <string name="debug_question_mark">?</string>
     <string name="debug_role_server">bilang server (kami ang nagho‑host)</string>
     <string name="debug_role_client">bilang client (kami ang kumokonekta)</string>
 

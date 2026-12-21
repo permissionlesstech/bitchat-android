@@ -2,8 +2,8 @@ package com.bitchat.android.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -15,10 +15,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -27,18 +28,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.ui.theme.BitchatFontFamily
@@ -159,10 +159,10 @@ internal fun SheetIconSectionHeader(
 
 /** Inset divider used inside grouped sheet cards (aligns with text column after the leading slot). */
 @Composable
-internal fun SheetCardDivider() {
+internal fun SheetCardDivider(startInset: Dp = SheetRowDividerInset) {
     val colorScheme = MaterialTheme.colorScheme
     HorizontalDivider(
-        modifier = Modifier.padding(start = SheetRowDividerInset),
+        modifier = Modifier.padding(start = startInset),
         thickness = 1.dp,
         color = colorScheme.outlineVariant
     )
@@ -225,60 +225,79 @@ internal fun AboutHero(
     }
 }
 
-/**
- * Two-up tab bar with a sliding underline indicator.
- *
- * The indicator animates its offset rather than cross-fading two static bars, which is what
- * makes the switch feel physically connected to the tap.
- */
+/** The About sheet's two-up tab bar. */
 @Composable
 internal fun AboutTabBar(
     selected: AboutTab,
     onSelect: (AboutTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
+    SheetTabBar(
+        tabs = AboutTab.entries,
+        selected = selected,
+        label = {
+            when (it) {
+                AboutTab.Info -> stringResource(R.string.about_tab_info)
+                AboutTab.Settings -> stringResource(R.string.about_tab_settings)
+            }
+        },
+        onSelect = onSelect,
+        modifier = modifier
+    )
+}
 
-    var rowWidth by remember { mutableStateOf(0.dp) }
-    val tabWidth = rowWidth / 2
-    val indicatorOffset by animateDpAsState(
-        targetValue = if (selected == AboutTab.Info) 0.dp else tabWidth,
+/**
+ * Equal-width tab bar with a sliding underline indicator.
+ *
+ * The indicator animates its offset rather than cross-fading static bars, which is what makes
+ * the switch feel physically connected to the tap.
+ */
+@Composable
+internal fun <T> SheetTabBar(
+    tabs: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val indicatorPosition by animateFloatAsState(
+        targetValue = tabs.indexOf(selected).toFloat(),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "aboutTabIndicator"
+        label = "sheetTabIndicator"
     )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = AboutHorizontalPadding)
-            .onSizeChanged { size ->
-                rowWidth = with(density) { size.width.toDp() }
-            }
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            AboutTabLabel(
-                text = stringResource(R.string.about_tab_info),
-                isSelected = selected == AboutTab.Info,
-                onClick = { onSelect(AboutTab.Info) },
-                modifier = Modifier.weight(1f)
-            )
-            AboutTabLabel(
-                text = stringResource(R.string.about_tab_settings),
-                isSelected = selected == AboutTab.Settings,
-                onClick = { onSelect(AboutTab.Settings) },
-                modifier = Modifier.weight(1f)
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+        ) {
+            tabs.forEach { tab ->
+                SheetTabLabel(
+                    text = label(tab),
+                    isSelected = tab == selected,
+                    onClick = { onSelect(tab) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         Box(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
             Box(
                 modifier = Modifier
-                    // Lambda overload: the offset is animated every frame, and the non-lambda
-                    // version would invalidate composition rather than just layout.
-                    .offset { IntOffset(x = indicatorOffset.roundToPx(), y = 0) }
-                    .width(tabWidth)
+                    .fillMaxWidth(1f / tabs.size)
+                    // Read in the layer block: the position animates every frame, and reading it
+                    // during composition would recompose the whole bar each time.
+                    .graphicsLayer {
+                        translationX = size.width * indicatorPosition * direction
+                    }
                     .height(2.dp)
                     .background(colorScheme.primary)
             )
@@ -287,7 +306,7 @@ internal fun AboutTabBar(
 }
 
 @Composable
-private fun AboutTabLabel(
+private fun SheetTabLabel(
     text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -298,13 +317,13 @@ private fun AboutTabLabel(
     val color by animateColorAsState(
         targetValue = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
         animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-        label = "aboutTabLabelColor"
+        label = "sheetTabLabelColor"
     )
 
     Box(
         modifier = modifier
             .height(44.dp)
-            .clickable(onClickLabel = text) { onClick() },
+            .selectable(selected = isSelected, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -313,6 +332,7 @@ private fun AboutTabLabel(
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.8.sp,
+            maxLines = 1,
             color = color
         )
     }
@@ -482,31 +502,6 @@ private fun AboutFeatureRow(
                 color = colorScheme.onSurfaceVariant
             )
         }
-    }
-}
-
-/**
- * Small uppercase pill, e.g. the `RECOMMENDED` badge beside the Tor routing toggle.
- */
-@Composable
-internal fun BitchatBadge(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .background(colorScheme.primary.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = text.uppercase(),
-            fontFamily = BitchatFontFamily,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
-            color = colorScheme.primary
-        )
     }
 }
 
