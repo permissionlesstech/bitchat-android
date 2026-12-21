@@ -6,6 +6,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Looper
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -14,9 +15,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +32,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.function.Consumer
 
 /** Synthetic coordinates near 0°/0° only. No real location is read. */
 @RunWith(RobolectricTestRunner::class)
@@ -177,5 +182,157 @@ class SystemLocationProviderTest {
         shadowLm.simulateLocation(networkFix)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(2, fixes.size)
+    }
+
+    @Test
+    fun `requestFreshLocation does not register second provider if first completes during registration`() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        val mockLocationManager = mock<LocationManager>()
+        whenever(mockLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)).thenReturn(true)
+        whenever(mockLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)).thenReturn(true)
+
+        val immediateGpsFix = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = 0.0002
+            longitude = -0.0003
+        }
+        @Suppress("DEPRECATION")
+        doAnswer { invocation ->
+            val listener = invocation.getArgument<LocationListener>(1)
+            // Simulate main-thread completion beating registration of the second provider.
+            listener.onLocationChanged(immediateGpsFix)
+            null
+        }.whenever(mockLocationManager).requestSingleUpdate(
+            eq(LocationManager.GPS_PROVIDER),
+            any<LocationListener>(),
+            any<Looper>()
+        )
+
+        val contextWrapper = object : android.content.ContextWrapper(app) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.LOCATION_SERVICE) mockLocationManager else super.getSystemService(name)
+        }
+        val provider = SystemLocationProvider(contextWrapper, isAllowed = { true })
+
+        var received: Location? = null
+        var calls = 0
+        provider.requestFreshLocation { loc ->
+            calls++
+            received = loc
+        }
+
+        assertEquals(1, calls)
+        assertNotNull(received)
+        assertEquals(0.0002, received!!.latitude, 1e-6)
+        @Suppress("DEPRECATION")
+        verify(mockLocationManager, never()).requestSingleUpdate(
+            eq(LocationManager.NETWORK_PROVIDER),
+            any<LocationListener>(),
+            any<Looper>()
+        )
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun `requestFreshLocation on API 30 does not query second provider after first completes`() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        val mockLocationManager = mock<LocationManager>()
+        whenever(mockLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)).thenReturn(true)
+        whenever(mockLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)).thenReturn(true)
+
+        val immediateGpsFix = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = 0.0004
+            longitude = -0.0005
+        }
+        doAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            val consumer = invocation.getArgument<Consumer<Location?>>(3)
+            consumer.accept(immediateGpsFix)
+            null
+        }.whenever(mockLocationManager).getCurrentLocation(
+            eq(LocationManager.GPS_PROVIDER),
+            any<CancellationSignal>(),
+            any(),
+            any<Consumer<Location?>>()
+        )
+
+        val contextWrapper = object : android.content.ContextWrapper(app) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.LOCATION_SERVICE) mockLocationManager else super.getSystemService(name)
+        }
+        val provider = SystemLocationProvider(contextWrapper, isAllowed = { true })
+
+        var received: Location? = null
+        var calls = 0
+        provider.requestFreshLocation { loc ->
+            calls++
+            received = loc
+        }
+
+        assertEquals(1, calls)
+        assertNotNull(received)
+        assertEquals(0.0004, received!!.latitude, 1e-6)
+        verify(mockLocationManager, never()).getCurrentLocation(
+            eq(LocationManager.NETWORK_PROVIDER),
+            any<CancellationSignal>(),
+            any(),
+            any<Consumer<Location?>>()
+        )
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun `requestFreshLocation on API 30 finishes with null when first returns null and second throws`() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        val mockLocationManager = mock<LocationManager>()
+        whenever(mockLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)).thenReturn(true)
+        whenever(mockLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)).thenReturn(true)
+
+        doAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            val consumer = invocation.getArgument<Consumer<Location?>>(3)
+            consumer.accept(null)
+            null
+        }.whenever(mockLocationManager).getCurrentLocation(
+            eq(LocationManager.GPS_PROVIDER),
+            any<CancellationSignal>(),
+            any(),
+            any<Consumer<Location?>>()
+        )
+        whenever(
+            mockLocationManager.getCurrentLocation(
+                eq(LocationManager.NETWORK_PROVIDER),
+                any<CancellationSignal>(),
+                any(),
+                any<Consumer<Location?>>()
+            )
+        ).thenThrow(SecurityException("synthetic provider error"))
+
+        val contextWrapper = object : android.content.ContextWrapper(app) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.LOCATION_SERVICE) mockLocationManager else super.getSystemService(name)
+        }
+        val provider = SystemLocationProvider(contextWrapper, isAllowed = { true })
+
+        var calls = 0
+        var received: Location? = Location(LocationManager.GPS_PROVIDER)
+        provider.requestFreshLocation { loc ->
+            calls++
+            received = loc
+        }
+
+        assertEquals(1, calls)
+        assertNull(received)
     }
 }
