@@ -182,6 +182,8 @@ fun WalkieTalkieScreen(
     val canStreamLive = when (target) {
         WalkieTarget.PublicMesh -> mesh != null && peers.isNotEmpty()
         is WalkieTarget.Direct -> mesh != null && sessionEstablished
+        // The watch is in no groups, so it never opens on one.
+        is WalkieTarget.Group -> false
     }
     val readiness = WalkieTalkieRules.readiness(liveEnabled, canStreamLive)
     val talker = WalkieTalkieRules.talkerFor(target, talkers)
@@ -474,6 +476,7 @@ private fun ChannelLine(
                 WalkieTarget.PublicMesh -> "#mesh" to colors.primary
                 is WalkieTarget.Direct ->
                     "@${target.displayName}" to colorForPeer(PeerIdentity.mesh(target.peerID), palette)
+                is WalkieTarget.Group -> "#${target.name}" to colors.primary
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

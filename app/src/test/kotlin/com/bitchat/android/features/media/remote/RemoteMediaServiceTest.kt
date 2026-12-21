@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.res.Resources
 import android.graphics.Bitmap
 import com.bitchat.android.R
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -69,6 +70,8 @@ class RemoteMediaServiceTest {
     private val databaseName = "remote-media-${UUID.randomUUID()}.db"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val router = mock<MessageRouter>()
+    private val groups = mock<GroupMediaRoute>()
+    private val group = GroupIds.peerID(ByteArray(16) { 7 })
     private var isTrusted = true
     private var routeReady = CompletableDeferred(true)
     private lateinit var server: MockWebServer
@@ -99,7 +102,8 @@ class RemoteMediaServiceTest {
             ),
             router = { router },
             isTrustedSender = { isTrusted },
-            scope = scope
+            scope = scope,
+            groups = groups
         )
     }
 
@@ -140,6 +144,66 @@ class RemoteMediaServiceTest {
         // It must still be the local file after a restart.
         val stored = repository.loadConversationAndWait(contact)!!.chats.values.flatten()
         assertEquals(loaded.content, stored.single { it.id == "received" }.content)
+    }
+
+    @Test
+    fun `voice note for a group goes out as a group message with the same ID`(): Unit = runBlocking {
+        whenever(groups.isMember(group)).thenReturn(true)
+        whenever(groups.send(any(), any(), any())).thenReturn(true)
+        storeMessage(outgoing("note"), group)
+        server.enqueue(uploaded("/stored"))
+        assertTrue(service.canReach(group))
+
+        service.send(group, "Trip", "note", voiceNote("voice_note.m4a"))
+
+        scope.coroutineContext.job.children.forEach { it.join() }
+        val marker = argumentCaptor<String>()
+        verify(groups).send(eq(group), eq("note"), marker.capture())
+        assertEquals("voice_note.m4a", RemoteMediaReference.parse(marker.firstValue)!!.fileName)
+        // Whom it reached is for the group to say.
+        assertTrue(message("note").deliveryStatus is DeliveryStatus.PartiallyDelivered)
+        verify(router, never()).sendOverInternet(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `without a server a group note counts as sent only if it was heard live`(): Unit = runBlocking {
+        whenever(groups.isMember(group)).thenReturn(true)
+        storeMessage(outgoing("live"), group)
+        storeMessage(outgoing("recorded"), group)
+        repeat(2) { server.enqueue(MockResponse.Builder().code(500).build()) }
+
+        service.send(group, "Trip", "live", voiceNote("voice_0102030405060708.m4a"))
+        awaitMessage("live") { it.deliveryStatus == DeliveryStatus.Sent }
+        service.send(group, "Trip", "recorded", voiceNote("voice_note.m4a"))
+        awaitMessage("recorded") { it.deliveryStatus is DeliveryStatus.Failed }
+    }
+
+    @Test
+    fun `leaving the group during the upload fails the note without a word in the chat`(): Unit =
+        runBlocking {
+            storeMessage(outgoing("note"), group)
+            server.enqueue(uploaded("/stored"))
+
+            service.send(group, "Trip", "note", voiceNote("voice_0102030405060708.m4a"))
+
+            awaitMessage("note") { it.deliveryStatus is DeliveryStatus.Failed }
+            assertEquals(1, AppStateStore.privateMessages.value[group]!!.size)
+        }
+
+    @Test
+    fun `a downloaded note replaces an incomplete live recording`(): Unit = runBlocking {
+        val note = jpeg(8, 8)
+        val (marker, blob) = markerFor(note)
+        val live = File(context.cacheDir, "live.aac").apply { writeText("partial") }
+        storeMessage(received("received", marker).copy(content = live.path))
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+
+        service.load(received("received", marker), replacedPath = live.path)
+
+        val loaded = awaitMessage("received") { it.content != live.path }
+        assertArrayEquals(note, File(loaded.content).readBytes())
+        scope.coroutineContext.job.children.forEach { it.join() }
+        assertFalse(live.exists())
     }
 
     @Test
@@ -302,8 +366,11 @@ class RemoteMediaServiceTest {
         senderPeerID = contact
     )
 
-    private suspend fun storeMessage(message: BitchatMessage) =
-        assertTrue(AppStateStore.addPrivateMessageDurably(contact, message))
+    private suspend fun storeMessage(message: BitchatMessage, conversationID: String = contact) =
+        assertTrue(AppStateStore.addPrivateMessageDurably(conversationID, message))
+
+    private fun voiceNote(fileName: String) =
+        BitchatFilePacket(fileName, 16, "audio/mp4", ByteArray(16))
 
     private fun message(id: String): BitchatMessage =
         AppStateStore.privateMessages.value.values.flatten().single { it.id == id }

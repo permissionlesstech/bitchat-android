@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.features.media.remote.InternetMediaSender
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PreparedPrivateMediaTransfer
@@ -44,6 +45,7 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 class MediaSendingManagerMigrationTest {
     private val peerID = "8877665544332211"
+    private val group = GroupIds.peerID(ByteArray(16) { 7 })
     private lateinit var state: ChatState
     private lateinit var mesh: MeshService
     private val internetMedia = mock<InternetMediaSender>()
@@ -75,7 +77,8 @@ class MediaSendingManagerMigrationTest {
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
-            getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
+            // Unit tests run without the app's resources.
+            getString = { "text $it" },
             getMeshService = { mesh }
         )
         file = kotlin.io.path.createTempFile("private-media", ".jpg").toFile().apply {
@@ -518,6 +521,30 @@ class MediaSendingManagerMigrationTest {
             verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
         }
         verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a group gets voice notes but no photos`() {
+        whenever(internetMedia.canReach(group)).thenReturn(true)
+
+        manager.sendVoiceNote(group, null, file.absolutePath)
+        manager.sendImageNote(group, null, file.absolutePath)
+
+        val (note, refusal) = state.privateChats.value[group].orEmpty()
+        assertEquals(BitchatMessageType.Audio, note.type)
+        assertEquals(note.id, note.wireMessageID)
+        assertEquals("system", refusal.sender)
+        verify(internetMedia).send(eq(group), any(), eq(note.id), any())
+        verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `what was said into a group we left is deleted`() {
+        manager.sendVoiceNote(group, null, file.absolutePath)
+
+        assertTrue(state.privateChats.value[group].isNullOrEmpty())
+        assertTrue(!file.exists())
+        verify(internetMedia, never()).send(any(), any(), any(), any())
     }
 
     @Test

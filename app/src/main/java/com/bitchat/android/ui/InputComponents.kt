@@ -318,7 +318,9 @@ fun MessageInput(
     selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
+    /** Shows the microphone, and the camera beside it unless [showImageButton] is off. */
     showMediaButtons: Boolean,
+    showImageButton: Boolean = true,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
@@ -633,7 +635,7 @@ fun MessageInput(
                             // The camera steps aside while recording so the microphone is the
                             // only thing that can be released.
                             AnimatedVisibility(
-                                visible = !isRecording,
+                                visible = showImageButton && !isRecording,
                                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
                                     expandHorizontally(
                                         tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)

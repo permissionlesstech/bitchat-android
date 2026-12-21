@@ -45,6 +45,43 @@ class WalkieTalkieRulesTest {
     }
 
     @Test
+    fun aGroupListensOnlyToItsOwnBursts() {
+        val trip = WalkieTarget.Group("group_0a", "Trip")
+        val talkers = listOf(
+            LiveTalker("aabbccddeeff0011", "alice", LiveVoiceScope.GROUP, "group_0b"),
+            LiveTalker("aabbccddeeff0011", "alice", LiveVoiceScope.DIRECT_MESSAGE)
+        )
+        assertNull(WalkieTalkieRules.talkerFor(trip, talkers))
+        assertNull(WalkieTalkieRules.talkerFor(WalkieTarget.PublicMesh, talkers))
+        assertNull(WalkieTalkieRules.talkerFor(direct, talkers.take(1)))
+
+        val speaking = talkers + LiveTalker("99", "bob", LiveVoiceScope.GROUP, "group_0a")
+        assertEquals("bob", WalkieTalkieRules.talkerFor(trip, speaking)?.nickname)
+    }
+
+    @Test
+    fun groupsSitBetweenMeshAndPeople() {
+        val trip = WalkieTarget.Group("group_0a", "trip")
+        val band = WalkieTarget.Group("group_0b", "Band")
+        fun channels(selected: WalkieTarget, groups: List<WalkieTarget.Group>) =
+            WalkieTalkieRules.channels(
+                selected, listOf("aabbccddeeff0011"), "mine000000000000",
+                mapOf("aabbccddeeff0011" to "alice"), groups
+            )
+
+        assertEquals(
+            listOf(WalkieTarget.PublicMesh, band, trip, direct),
+            channels(WalkieTarget.PublicMesh, listOf(trip, band))
+        )
+        // Leaving the tuned group must not put another channel under a hold meant for it.
+        assertEquals(listOf(WalkieTarget.PublicMesh, trip, direct), channels(trip, emptyList()))
+        assertEquals(
+            listOf(WalkieTarget.PublicMesh, trip, direct),
+            channels(trip.copy(name = "old"), listOf(trip))
+        )
+    }
+
+    @Test
     fun theNewestTalkerWins() {
         val talkers = listOf(
             LiveTalker("1111111111111111", "first", LiveVoiceScope.PUBLIC_MESH),

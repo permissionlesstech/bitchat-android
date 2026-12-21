@@ -58,6 +58,20 @@ internal class GroupMessageDelivery(
         return true
     }
 
+    /**
+     * Sends [content] for a message the conversation already shows, such as a voice note that had
+     * to be uploaded first. Returns false, without a word to the user, if it cannot be sent.
+     */
+    fun sendPrepared(messageID: String, content: String, conversationID: String): Boolean {
+        val sealed = seal(
+            conversationID, content, crew = null, reportsFailure = false, messageID = messageID
+        ) ?: return false
+        environment.setDeliveryStatus(messageID, initialStatus(sealed))
+        environment.broadcastMessage(sealed.payload)
+        enqueue(sealed)
+        return true
+    }
+
     /** Sends our pin without text. It updates the radar of each member and shows no message. */
     fun sendCrewLocation(
         conversationID: String,
@@ -235,7 +249,8 @@ internal class GroupMessageDelivery(
         content: String,
         crew: CrewTelemetry?,
         reportsFailure: Boolean = true,
-        includeNostrBinding: Boolean = true
+        includeNostrBinding: Boolean = true,
+        messageID: String = UUID.randomUUID().toString().uppercase()
     ): SealedMessage? {
         val record = store.record(conversationID)
         val ownFingerprint = environment.myFingerprint()
@@ -249,7 +264,6 @@ internal class GroupMessageDelivery(
             return null
         }
         val group = record.group
-        val messageID = UUID.randomUUID().toString().uppercase()
         val nowMs = environment.nowMs
         val payload = try {
             GroupCrypto.sealMessage(

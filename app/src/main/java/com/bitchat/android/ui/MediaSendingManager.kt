@@ -4,6 +4,7 @@ import android.util.Log
 import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.InternetMediaSender
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
@@ -200,6 +201,10 @@ class MediaSendingManager(
         filePath: String,
         messageType: BitchatMessageType
     ) {
+        if (GroupIds.isGroup(toPeerID)) {
+            sendGroupFile(toPeerID, filePacket, filePath, messageType)
+            return
+        }
         val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
         if (!isOnMesh(recipient?.meshPeerID) &&
             AccountNostrConversations.isStandardNip17Plaintext(toPeerID)
@@ -249,6 +254,25 @@ class MediaSendingManager(
             return
         }
         evaluateAutomaticPending(pending)
+    }
+
+    /** Groups carry voice notes only, as on iOS. */
+    private suspend fun sendGroupFile(
+        conversationID: String,
+        filePacket: BitchatFilePacket,
+        filePath: String,
+        messageType: BitchatMessageType
+    ) {
+        if (messageType != BitchatMessageType.Audio) {
+            addPrivateMediaSystemMessage(
+                conversationID, getString(R.string.group_media_voice_only)
+            )
+            return
+        }
+        if (!sendOverInternet(conversationID, filePacket, filePath, messageType)) {
+            // We left the group while speaking, so what was said is for nobody any more.
+            withContext(mediaWorkDispatcher) { java.io.File(filePath).delete() }
+        }
     }
 
     private fun isOnMesh(meshPeerID: String?): Boolean = meshPeerID != null &&

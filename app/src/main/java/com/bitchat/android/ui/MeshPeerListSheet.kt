@@ -1742,7 +1742,7 @@ fun PrivateChatSheet(
     viewModel: ChatViewModel,
     onDismiss: () -> Unit,
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
-    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget.Direct) -> Unit = {}
+    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget) -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
@@ -1916,14 +1916,23 @@ fun PrivateChatSheet(
         skipPartiallyExpanded = true
     )
 
-    // Live voice runs over a Noise session on the Bluetooth mesh: one person, reached by mesh.
-    val walkieTarget = if (!isGroupConversation && !isNostrPeer && !isNostrReachableFavorite) {
-        com.bitchat.android.ui.walkie.WalkieTarget.Direct(
+    // Live voice runs over Noise sessions on the mesh: with one person, or each group member.
+    val walkieTarget = when {
+        isGroupConversation -> group?.let {
+            com.bitchat.android.ui.walkie.WalkieTarget.Group(it.peerID, it.name)
+        }
+        isNostrPeer || isNostrReachableFavorite -> null
+        else -> com.bitchat.android.ui.walkie.WalkieTarget.Direct(
             peerID = peerID,
             meshPeerID = activeMeshPeerID ?: peerID,
             displayName = displayName
         )
-    } else null
+    }
+    if (isPresented && group != null) {
+        LaunchedEffect(group.peerID, group.members, connectedPeers) {
+            viewModel.prepareGroupLiveVoice(group.peerID)
+        }
+    }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val context = LocalContext.current
     val liveTalkers by remember(context) {
@@ -2039,8 +2048,10 @@ fun PrivateChatSheet(
                         currentChannel = null,
                         nickname = nickname,
                         colorScheme = colorScheme,
-                        // No media in groups, and none to a throwaway geohash identity
-                        showMediaButtons = !isGroupConversation && !isNostrPeer,
+                        // Groups carry voice but no photos. A throwaway geohash identity gets
+                        // no media at all.
+                        showMediaButtons = if (isGroupConversation) group != null else !isNostrPeer,
+                        showImageButton = !isGroupConversation,
                         onOpenWalkieTalkie = walkieTarget?.let { target ->
                             {
                                 focusManager.clearFocus()
