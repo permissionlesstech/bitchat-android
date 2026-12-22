@@ -379,6 +379,7 @@ object AppStateStore {
             if (index >= 0) {
                 messages[index] = msg
             } else {
+                if (msg.id in seenMessageIds) return
                 messages += msg
                 seenMessageIds.add(msg.id)
             }
