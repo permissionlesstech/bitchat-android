@@ -135,7 +135,7 @@ fun VerificationSheet(
                 options = listOf(0, 1),
                 selected = selectedTab,
                 onSelect = { selectedTab = it },
-                label = { tab -> if (tab == 0) "My QR" else "Scan" },
+                label = { tab -> stringResource(if (tab == 0) R.string.verify_tab_my_qr else R.string.verify_tab_scan) },
                 modifier = Modifier.padding(horizontal = PaperSpacing.Screen)
             )
 

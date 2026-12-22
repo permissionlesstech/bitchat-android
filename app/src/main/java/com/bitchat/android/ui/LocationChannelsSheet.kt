@@ -688,8 +688,9 @@ private fun ChannelLoadingRow() {
 
 private fun geohashTitle(geohash: String): String = RtlBidiHelper.isolateLtr("#$geohash")
 
+/** What an area of this size is called. */
 @Composable
-private fun levelName(level: GeohashChannelLevel): String = stringResource(
+internal fun levelName(level: GeohashChannelLevel): String = stringResource(
     when (level) {
         GeohashChannelLevel.BUILDING -> R.string.location_level_building
         GeohashChannelLevel.BLOCK -> R.string.location_level_block

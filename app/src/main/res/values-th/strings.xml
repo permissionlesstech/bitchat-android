@@ -1,240 +1,861 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bitchat</string>
-
-    <!-- คำอธิบายสิทธิ์ -->
-    <string name="permission_bluetooth_rationale">จำเป็นต้องมีสิทธิ์บลูทูธเพื่อแชทโดยตรงกับผู้อื่นโดยไม่ใช้อินเทอร์เน็ต</string>
-    <string name="permission_location_rationale">จำเป็นต้องมีสิทธิ์ตำแหน่งเพื่อค้นหาอุปกรณ์ใกล้เคียงผ่านบลูทูธ</string>
-    <string name="permission_notification_rationale">จำเป็นต้องมีสิทธิ์การแจ้งเตือนเพื่อแจ้งเตือนคุณเมื่อมีข้อความใหม่</string>
-
-    <!-- ตัวยึดตำแหน่ง / UI พื้นฐาน -->
+    <string name="cashu_pay_via">จ่ายผ่าน Cashu</string>
+    <string name="cashu_payment_description">การชำระเงินด้วย Cashu</string>
+    <string name="cashu_copy_token">คัดลอกโทเค็น</string>
+    <string name="cashu_redeem_wallet">รับเข้ากระเป๋าเงิน</string>
+    <string name="cashu_redeem_web">รับบนเว็บ</string>
+    <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">ชื่อเล่น</string>
-    <string name="message_hint">พิมพ์ข้อความ…</string>
     <string name="channel_password_hint">รหัสผ่าน</string>
-    <string name="join_channel">เข้าร่วมช่อง</string>
-    <string name="leave_channel">ออก</string>
     <string name="send_message">ส่ง</string>
-    <string name="show_commands">แสดงคำสั่ง</string>
     <string name="back">กลับ</string>
     <string name="channels">ช่อง</string>
-    <string name="online_users">ผู้ใช้ที่ออนไลน์</string>
-    <string name="no_one_connected">ไม่มีการเชื่อมต่อ</string>
-    <string name="emergency_clear_hint">แตะสามครั้งเพื่อลบข้อมูลทั้งหมด</string>
+    <string name="private_group">กลุ่มส่วนตัว</string>
+    <plurals name="group_member_count">
+        <item quantity="other">สมาชิก %1$d คน</item>
+    </plurals>
+    <string name="cd_group_member_actions">การทำงานสำหรับ %1$s</string>
+    <string name="group_new">กลุ่มใหม่</string>
+    <string name="group_create_action">สร้างกลุ่ม</string>
+    <string name="group_name_hint">ชื่อกลุ่ม (เช่น ทริปสุดสัปดาห์)</string>
+    <string name="group_create_explanation">ข้อความเข้ารหัสจากต้นทางถึงปลายทาง ส่งผ่านเมช Bluetooth เมื่ออยู่ใกล้กัน และผ่าน Nostr เมื่อสมาชิกออนไลน์</string>
+    <string name="group_add_members_optional">เพิ่มสมาชิก (ไม่บังคับ)</string>
+    <string name="group_add_members">เพิ่มสมาชิก</string>
+    <string name="group_add_selected">เพิ่ม</string>
+    <string name="group_no_candidates_create">ยังไม่มีอุปกรณ์ใกล้เคียงหรือรายการโปรดที่เพิ่มได้ คุณสร้างกลุ่มก่อนแล้วค่อยเพิ่มคนทีหลังได้</string>
+    <string name="group_no_candidates">ยังไม่มีอุปกรณ์ใกล้เคียงหรือรายการโปรดอื่นที่เพิ่มได้</string>
+    <string name="group_info">ข้อมูลกลุ่ม</string>
+    <string name="group_members">สมาชิก</string>
+    <string name="group_members_summary">สมาชิก %1$d จาก %2$d คน · เข้ารหัสแล้ว</string>
+    <string name="group_creator">ผู้สร้าง</string>
+    <string name="group_co_admin">ผู้ดูแลร่วม</string>
+    <string name="group_you">%1$s (คุณ)</string>
+    <string name="group_route_mesh">Bluetooth</string>
+    <string name="group_make_admin">ตั้งเป็นผู้ดูแล</string>
+    <string name="group_demote">ถอดจากผู้ดูแล</string>
+    <string name="group_remove">นำออก</string>
+    <string name="group_remove_title">นำ %1$s ออกไหม</string>
+    <string name="group_remove_explanation">เขาจะอ่านข้อความใหม่ไม่ได้อีก ข้อความที่ได้รับไปแล้วจะยังอยู่ในอุปกรณ์ของเขา</string>
+    <string name="group_leave">ออกจากกลุ่ม</string>
+    <string name="group_leave_title">ออกจากกลุ่มนี้ไหม</string>
+    <string name="group_leave_explanation">กลุ่มนี้และข้อความในกลุ่มจะถูกลบออกจากอุปกรณ์นี้ หากต้องการกลับมา ผู้ดูแลต้องเพิ่มคุณอีกครั้ง</string>
+    <string name="group_usage">วิธีใช้: /group create &lt;ชื่อ&gt; · invite @name · remove @name · leave · list</string>
+    <string name="group_usage_create">วิธีใช้: /group create &lt;ชื่อ&gt;</string>
+    <string name="group_usage_invite">วิธีใช้: /group invite @name</string>
+    <string name="group_usage_remove">วิธีใช้: /group remove @name</string>
+    <string name="group_commands_mesh_only">คำสั่งกลุ่มใช้ได้เฉพาะในแชทเมชและแชทกลุ่มส่วนตัว</string>
+    <string name="group_created">สร้างกลุ่มส่วนตัว %1$s แล้ว</string>
+    <string name="group_invited">เชิญ %1$s เข้า %2$s แล้ว</string>
+    <string name="group_removed_member">นำ %1$s ออกและเปลี่ยนคีย์กลุ่มแล้ว</string>
+    <string name="group_promoted">ตอนนี้ %1$s เป็นผู้ดูแลแล้ว</string>
+    <string name="group_demoted">%1$s ไม่ได้เป็นผู้ดูแลแล้ว</string>
+    <string name="group_self_promoted">ตอนนี้คุณเป็นผู้ดูแลแล้ว</string>
+    <string name="group_self_demoted">คุณไม่ได้เป็นผู้ดูแลแล้ว</string>
+    <string name="group_left">ออกจาก %1$s แล้ว</string>
+    <string name="group_joined">คุณเข้าร่วม %1$s แล้ว โดยคำเชิญของ %2$s</string>
+    <string name="group_removed_from">คุณถูกนำออกจาก %1$s</string>
+    <string name="group_none">คุณไม่ได้อยู่ในกลุ่มส่วนตัวใดๆ</string>
+    <string name="group_list_header">กลุ่มส่วนตัว:</string>
+    <string name="group_list_line">%1$s — %2$d/%3$d</string>
+    <string name="group_list_own_line">%1$s (ผู้สร้าง) — %2$d/%3$d</string>
+    <string name="group_still_loading">กำลังโหลดกลุ่มส่วนตัวอยู่ ลองอีกครั้งในอีกสักครู่</string>
+    <string name="group_identity_not_ready">ตัวตนเข้ารหัสของคุณยังไม่พร้อม</string>
+    <string name="group_name_too_long">ชื่อกลุ่มยาวได้ไม่เกิน 40 อักขระ</string>
+    <string name="group_create_failed">สร้างกลุ่มไม่ได้</string>
+    <string name="group_rotate_failed">เปลี่ยนคีย์กลุ่มไม่ได้</string>
+    <string name="group_leave_failed">ออกจากกลุ่มไม่ได้</string>
+    <string name="group_open_first">เปิดกลุ่มส่วนตัวก่อน</string>
+    <string name="group_admins_only">เฉพาะผู้ดูแลกลุ่มเท่านั้นที่ทำได้</string>
+    <string name="group_full">กลุ่มมีสมาชิกได้ไม่เกิน %1$d คน</string>
+    <string name="group_contact_unavailable">ติดต่อคนนี้ไม่ได้แล้ว</string>
+    <string name="group_user_not_found">ไม่พบผู้ใช้ \'%1$s\'</string>
+    <string name="group_not_a_member">%1$s ไม่ได้อยู่ในกลุ่มนี้</string>
+    <string name="group_name_ambiguous">มีคนชื่อ \'%1$s\' มากกว่าหนึ่งคน ให้ใช้ชื่อใดชื่อหนึ่งต่อไปนี้: %2$s</string>
+    <string name="group_already_member">%1$s เป็นสมาชิกอยู่แล้ว</string>
+    <string name="group_not_supported">%1$s ใช้แอปเวอร์ชันที่ไม่มีกลุ่มส่วนตัว</string>
+    <string name="group_support_unknown">ยังไม่ได้รับการยืนยันว่า %1$s รองรับกลุ่มส่วนตัว ลองอีกครั้งในอีกสักครู่</string>
+    <string name="group_not_reachable">%1$s ไม่ได้อยู่ใกล้เคียงและติดต่อผ่าน Nostr ไม่ได้</string>
+    <string name="group_cannot_remove_creator">นำผู้สร้างกลุ่มออกไม่ได้</string>
+    <string name="group_cannot_demote_creator">ผู้สร้างกลุ่มเป็นผู้ดูแลเสมอ</string>
+    <string name="group_unavailable">กลุ่มส่วนตัวนี้ใช้งานไม่ได้</string>
+    <string name="group_send_failed">เข้ารหัสข้อความไม่ได้</string>
+    <string name="group_media_voice_only">กลุ่มส่งข้อความเสียงได้ แต่ยังส่งไฟล์อื่นไม่ได้</string>
+    <string name="message_not_delivered_retry">ส่งไม่ถึง · แตะเพื่อลองอีกครั้ง</string>
+    <string name="media_retry_file_gone">ส่งอีกครั้งไม่ได้: ไฟล์ไม่อยู่ในโทรศัพท์เครื่องนี้แล้ว</string>
+    <string name="group_message_not_delivered">ส่งไม่ถึง</string>
+    <string name="network_search">ค้นหาแชทและผู้คน</string>
+    <string name="network_no_results">ไม่พบผลลัพธ์</string>
+    <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
+    <string name="crew_radar_title">เรดาร์กลุ่มเพื่อน</string>
+    <string name="cd_crew_radar">เปิดเรดาร์กลุ่มเพื่อน</string>
+    <plurals name="crew_member_count">
+        <item quantity="other">สมาชิก %d คน</item>
+    </plurals>
+    <string name="crew_alert_sos">%1$s ส่ง SOS</string>
+    <string name="crew_alert_need_help">%1$s ต้องการความช่วยเหลือ</string>
+    <string name="crew_alert_share_to_see">แชร์ตำแหน่งของคุณเพื่อดูเส้นทาง</string>
+    <string name="crew_alert_battery">แบตเตอรี่ %1$d%%</string>
+    <string name="crew_compass">เข็มทิศ</string>
+    <string name="cd_crew_compass">เข็มทิศ หมุนเรดาร์ตามโทรศัพท์ของคุณ</string>
+    <string name="crew_radar_one_pin">มีเพียง %1$s ที่แชร์อยู่ แชร์ตำแหน่งของคุณเพื่อดูระยะห่าง</string>
+    <string name="crew_radar_center_local">คุณอยู่ตรงกลาง · ไม่ได้แชร์</string>
+    <string name="crew_radar_center_member">ระยะห่างจาก %1$s</string>
+    <string name="crew_radar_center_middle">กลุ่มเพื่อนอยู่ตรงกลาง</string>
+    <string name="crew_radar_no_pins">ยังไม่มีใครแชร์</string>
+    <string name="crew_radar_no_other_pins">ยังไม่มีคนอื่นแชร์</string>
+    <string name="cd_crew_radar_summary">เรดาร์กลุ่มเพื่อน %1$s</string>
+    <string name="cd_crew_radar_member">%1$s ห่าง %2$s ทาง%3$s</string>
+    <string name="crew_share_title">แชร์ตำแหน่งสด</string>
+    <string name="crew_share_off_hint">อัปเดตทุก %1$s</string>
+    <string name="crew_share_live">กำลังแชร์สด</string>
+    <string name="cd_crew_share_duration">%1$s เปลี่ยนระยะเวลาการแชร์</string>
+    <string name="crew_share_locating">กำลังหาตำแหน่งของคุณ…</string>
+    <string name="crew_share_no_fix">จับตำแหน่งไม่ได้ ลองออกไปกลางแจ้ง</string>
+    <string name="crew_share_unavailable">ไม่มีข้อมูลตำแหน่ง</string>
+    <string name="crew_share_not_sent">ยังไม่ได้ส่งตำแหน่ง</string>
+    <string name="crew_share_duration_1_h">1 ชม.</string>
+    <string name="crew_share_duration_3_h">3 ชม.</string>
+    <string name="crew_share_duration_8_h">8 ชม.</string>
+    <string name="crew_share_duration_until_stopped">จนกว่าจะหยุด</string>
+    <plurals name="cd_crew_share_duration_hours">
+        <item quantity="other">%d ชั่วโมง</item>
+    </plurals>
+    <string name="crew_share_note">เห็นเฉพาะในกลุ่ม จะหายไปใน %1$s หลังจากคุณหยุด</string>
+    <string name="crew_just_now">เมื่อสักครู่</string>
+    <plurals name="crew_minutes_left">
+        <item quantity="other">เหลือ %d นาที</item>
+    </plurals>
+    <plurals name="crew_hours_left">
+        <item quantity="other">เหลือ %d ชม.</item>
+    </plurals>
+    <plurals name="crew_duration_minutes">
+        <item quantity="other">%d นาที</item>
+    </plurals>
+    <plurals name="crew_duration_seconds">
+        <item quantity="other">%d วินาที</item>
+    </plurals>
+    <string name="crew_location_needed">ต้องใช้สิทธิ์เข้าถึงตำแหน่ง</string>
+    <string name="crew_location_permission_blocked">สิทธิ์เข้าถึงตำแหน่งถูกปฏิเสธ</string>
+    <string name="crew_location_system_off">ตำแหน่งปิดอยู่</string>
+    <string name="crew_allow">อนุญาต</string>
+    <string name="crew_open_settings">เปิดการตั้งค่า</string>
+    <string name="crew_check_in_hint">เช็คอินจะส่งเป็นข้อความ</string>
+    <string name="crew_check_in_hint_with_pin">เช็คอินจะส่งพร้อมตำแหน่งของคุณ</string>
+    <string name="crew_status_safe">ปลอดภัย</string>
+    <string name="crew_status_moving">เดินทางอยู่</string>
+    <string name="crew_status_at_meetup">ถึงจุดนัดพบแล้ว</string>
+    <string name="crew_status_meetup_short">จุดนัดพบ</string>
+    <string name="crew_status_need_help">ช่วยด้วย</string>
+    <string name="crew_sos_hold">กดค้างเพื่อส่ง SOS</string>
+    <string name="crew_check_in_failed">ส่งเช็คอินไม่สำเร็จ</string>
+    <string name="crew_confirm_sos_title">ส่ง SOS ไหม</string>
+    <string name="crew_confirm_need_help_title">ขอความช่วยเหลือไหม</string>
+    <string name="crew_confirm_urgent_text">แจ้งเตือนทุกคนใน %1$s ทันที</string>
+    <string name="crew_confirm_urgent_text_with_pin">แจ้งเตือนทุกคนใน %1$s ทันที พร้อมตำแหน่งของคุณ</string>
+    <string name="crew_confirm_send_sos">ส่ง SOS</string>
+    <string name="crew_confirm_send_need_help">ขอความช่วยเหลือ</string>
+    <string name="crew_members">กลุ่มเพื่อน</string>
+    <string name="crew_you">คุณ</string>
+    <string name="crew_not_checked_in">ยังไม่ได้เช็คอิน</string>
+    <string name="crew_member_is_center">จุดศูนย์กลาง</string>
+    <string name="cd_crew_member_from">%1$s ห่างจาก %3$s %2$s</string>
+    <string name="crew_member_no_reference">กำลังแชร์</string>
+    <string name="crew_member_no_pin">ไม่มีตำแหน่ง</string>
+    <string name="crew_distance_meters">%1$d ม.</string>
+    <string name="crew_distance_kilometers">%1$s กม.</string>
+    <string name="cd_crew_battery">แบตเตอรี่ %1$d เปอร์เซ็นต์</string>
+    <string name="crew_privacy_footer">เข้ารหัสแล้ว · อยู่ในหน่วยความจำเท่านั้น</string>
+    <string name="crew_direction_n">N</string>
+    <string name="crew_direction_ne">NE</string>
+    <string name="crew_direction_e">E</string>
+    <string name="crew_direction_se">SE</string>
+    <string name="crew_direction_s">S</string>
+    <string name="crew_direction_sw">SW</string>
+    <string name="crew_direction_w">W</string>
+    <string name="crew_direction_nw">NW</string>
+    <string name="cd_crew_direction_n">ทิศเหนือ</string>
+    <string name="cd_crew_direction_ne">ทิศตะวันออกเฉียงเหนือ</string>
+    <string name="cd_crew_direction_e">ทิศตะวันออก</string>
+    <string name="cd_crew_direction_se">ทิศตะวันออกเฉียงใต้</string>
+    <string name="cd_crew_direction_s">ทิศใต้</string>
+    <string name="cd_crew_direction_sw">ทิศตะวันตกเฉียงใต้</string>
+    <string name="cd_crew_direction_w">ทิศตะวันตก</string>
+    <string name="cd_crew_direction_nw">ทิศตะวันตกเฉียงเหนือ</string>
+    <string name="no_one_connected">ไม่มีใครเชื่อมต่ออยู่</string>
     <string name="messages_title">ข้อความ</string>
+    <string name="cd_messages_unread">ข้อความ มีที่ยังไม่ได้อ่าน</string>
+    <string name="profile_title">โปรไฟล์</string>
+    <string name="person_mute">ปิดการแจ้งเตือน</string>
+    <string name="person_block">บล็อก</string>
+    <string name="person_unblock">เลิกบล็อก</string>
+    <string name="person_unblock_title">เลิกบล็อก %1$s ไหม</string>
+    <string name="person_unblock_text">คุณจะได้รับข้อความของเขาอีกครั้ง</string>
+    <string name="person_block_title">บล็อก %1$s ไหม</string>
+    <string name="person_block_text">คุณจะไม่ได้รับข้อความของเขา หากต้องการเลิกบล็อก ให้แตะชื่อของเขาในหน้าข้อความ</string>
+    <string name="command_clear">ล้างแชทนี้</string>
+    <string name="command_clear_next">กดส่งเพื่อล้างแชทนี้</string>
+    <string name="command_hug">ส่งกอด</string>
+    <string name="command_name_next">พิมพ์ชื่อ แล้วกดส่ง</string>
+    <string name="command_join">เข้าร่วมหรือสร้างช่อง</string>
+    <string name="command_join_next">พิมพ์ชื่อช่อง แล้วกดส่ง</string>
+    <string name="command_pay">ส่ง Cashu ecash</string>
+    <string name="command_pay_next">วางโทเค็น Cashu แล้วกดส่ง</string>
+    <string name="command_slap">เอาปลาเทราต์ตบใครสักคน</string>
+    <string name="command_unblock">เลิกบล็อกใครสักคน</string>
+    <string name="command_block">บล็อกใครสักคน</string>
+    <string name="command_channels">ดูรายชื่อช่องของคุณ</string>
+    <string name="command_channels_next">กดส่งเพื่อดูรายชื่อช่องของคุณ</string>
+    <string name="command_group">จัดการกลุ่มส่วนตัว</string>
+    <string name="command_group_next">พิมพ์ create, invite, remove, leave หรือ list</string>
+    <string name="command_message">ส่งข้อความส่วนตัวถึงใครสักคน</string>
+    <string name="command_message_next">พิมพ์ชื่อและข้อความ แล้วกดส่ง</string>
+    <string name="command_who">ดูว่ามีใครอยู่แถวนี้</string>
+    <string name="command_who_next">กดส่งเพื่อดูว่ามีใครอยู่แถวนี้</string>
+    <string name="command_pass">ตั้งรหัสผ่านของช่อง</string>
+    <string name="command_pass_next">พิมพ์รหัสผ่านใหม่ แล้วกดส่ง</string>
+    <string name="erase_everything">ลบทุกอย่าง</string>
+    <string name="chat_empty_mesh">ยังไม่มีใครอยู่ใกล้เคียง</string>
+    <string name="chat_empty">ยังไม่มีข้อความ</string>
+    <string name="chat_empty_private">ทักทายกันหน่อย</string>
+    <string name="channels_nearby">Bluetooth</string>
+    <string name="channels_nearby_wifi">Bluetooth และ Wi-Fi</string>
+    <string name="channels_teleport_subtitle">เลือกสถานที่บนแผนที่หรือพิมพ์ geohash</string>
 
-    <!-- การเพิ่มประสิทธิภาพแบตเตอรี่ -->
-    <string name="battery_optimization_detected">ตรวจพบการเพิ่มประสิทธิภาพแบตเตอรี่</string>
-    <string name="battery_optimization_disabled">ปิดการเพิ่มประสิทธิภาพแบตเตอรี่แล้ว</string>
-    <string name="battery_optimization_checking">กำลังตรวจสอบการเพิ่มประสิทธิภาพแบตเตอรี่</string>
-    <string name="battery_optimization_why_disable">ทำไมต้องปิดการเพิ่มประสิทธิภาพแบตเตอรี่?</string>
-    <string name="battery_optimization_explanation">bitchat ทำงานเบื้องหลังเพื่อคงการเชื่อมต่อแบบเมชกับอุปกรณ์ใกล้เคียง การเพิ่มประสิทธิภาพแบตเตอรี่อาจขัดจังหวะการเชื่อมต่อเหล่านี้ ทำให้ข้อความล่าช้าหรือสูญหาย\n\nการปิดการเพิ่มประสิทธิภาพแบตเตอรี่ช่วยให้การสื่อสารแบบเพียร์ทูเพียร์เชื่อถือได้</string>
-    <string name="battery_optimization_disable_button">ปิดการเพิ่มประสิทธิภาพแบตเตอรี่</string>
-    <string name="battery_optimization_note">หมายเหตุ: คุณสามารถเปลี่ยนได้ภายหลังที่ การตั้งค่า Android &gt; แอป &gt; bitchat &gt; แบตเตอรี่</string>
-    <string name="battery_optimization_not_supported_explanation">อุปกรณ์ของคุณไม่ต้องการการตั้งค่าการเพิ่มประสิทธิภาพแบตเตอรี่ bitchat จะทำงานตามปกติ</string>
-    <string name="retry">ลองอีกครั้ง</string>
     <string name="skip">ข้าม</string>
 
-    <!-- การแจ้งเตือน -->
-    <string name="notification_summary_more">และอีก %1$d</string>
-    <string name="notification_messages_from_people">ข้อความ %1$d จาก %2$d คน</string>
-    <string name="notification_more_conversations">และการสนทนาอีก %1$d รายการ</string>
-    <string name="notification_active_peers_title">มีผู้ใช้ใกล้คุณ!</string>
+    <!-- Notifications -->
+    <string name="notification_messages_from_people">%1$d ข้อความจาก %2$d คน</string>
+    <string name="notification_more_conversations">และอีก %1$d แชท</string>
+    <string name="notification_active_peers_title">มีผู้ใช้ bitchat อยู่ใกล้เคียง!</string>
     <plurals name="notification_active_peers_body">
-        <item quantity="other">มี %1$d คนใกล้คุณ</item>
+        <item quantity="other">มี %1$d คนอยู่แถวนี้</item>
     </plurals>
     <string name="notification_new_messages">ข้อความใหม่</string>
-    <string name="notification_new_location_messages">ข้อความตำแหน่งใหม่</string>
-    <string name="notification_mentions_in">ถูกกล่าวถึงใน %1$s</string>
-    <string name="notification_mentions_in_more">ถูกกล่าวถึงใน %1$s (+%2$d)</string>
-    <string name="notification_mentions_in_plural">มี %1$d การกล่าวถึงใน %2$s</string>
+    <string name="notification_new_location_messages">ข้อความใหม่ตามตำแหน่ง</string>
+    <string name="notification_mentions_in">มีคนกล่าวถึงคุณใน %1$s</string>
+    <string name="notification_mentions_in_more">มีคนกล่าวถึงคุณใน %1$s (+อีก %2$d)</string>
+    <string name="notification_mentions_in_plural">การกล่าวถึง %1$d ครั้งใน %2$s</string>
     <string name="notification_new_activity_in">กิจกรรมใหม่ใน %1$s</string>
     <string name="notification_messages_in">ข้อความใน %1$s</string>
-    <string name="notification_joined_conversation">%1$s ได้เข้าร่วมการสนทนา</string>
-    <string name="notification_geohash_summary_title_mentions">bitchat – %1$d การกล่าวถึง</string>
-    <string name="notification_geohash_summary_title">bitchat – แชทตามตำแหน่ง</string>
-    <string name="notification_geohash_summary_text">%1$d ข้อความจาก %2$d พื้นที่</string>
-    <string name="notification_mesh_mention_title_singular">ถูกกล่าวถึงในแชทเมช</string>
-    <string name="notification_mesh_mention_title_plural">ถูกกล่าวถึง %1$d ครั้งในแชทเมช</string>
-    <string name="notification_more_locations">และอีก %1$d พื้นที่</string>
-    <string name="notification_and_more">และอีก %1$d</string>
+    <string name="notification_joined_conversation">%1$s เข้าร่วมแชท</string>
+    <string name="notification_geohash_summary_title_mentions">bitchat - การกล่าวถึง %1$d ครั้ง</string>
+    <string name="notification_geohash_summary_title_replies">bitchat - การตอบกลับ %1$d รายการ</string>
+    <string name="notification_geohash_summary_title_attention">bitchat - การตอบกลับและการกล่าวถึง %1$d รายการ</string>
+    <string name="notification_geohash_summary_title">bitchat - แชทตามตำแหน่ง</string>
+    <string name="notification_geohash_summary_text">%1$d ข้อความจาก %2$d สถานที่</string>
+    <string name="notification_mesh_mention_title_singular">มีคนกล่าวถึงคุณในแชทเมช</string>
+    <string name="notification_mesh_mention_title_plural">การกล่าวถึง %1$d ครั้งในแชทเมช</string>
+    <string name="notification_mesh_reply_title_singular">การตอบกลับในแชทเมช</string>
+    <string name="notification_mesh_reply_title_plural">การตอบกลับและการกล่าวถึง %1$d รายการในแชทเมช</string>
+    <string name="notification_mesh_mention_redacted_title">กิจกรรมในแชทเมช</string>
+    <string name="notification_geohash_reply_in">การตอบกลับใน %1$s</string>
+    <string name="notification_geohash_replies_in_plural">การตอบกลับ %1$d รายการใน %2$s</string>
+    <string name="notification_geohash_attention_in_plural">การตอบกลับและการกล่าวถึง %1$d รายการใน %2$s</string>
+    <string name="notification_more_locations">และอีก %1$d สถานที่</string>
+    <string name="notification_and_more">และอีก %1$d รายการ</string>
 
-    <!-- การช่วยสำหรับการเข้าถึงรายการโปรด -->
-    <string name="cd_add_bookmark">เพิ่มที่คั่นหน้า</string>
+    <!-- Mesh Service Foreground Notification -->
+    <string name="mesh_service_channel_name">บริการเมชในเบื้องหลัง</string>
+    <string name="mesh_service_channel_desc">ให้เมช Bluetooth ทำงานในเบื้องหลังต่อไป</string>
+    <string name="mesh_service_notification_content">เมชกำลังทำงาน — %1$d อุปกรณ์</string>
+    <string name="mesh_service_notification_sharing_one">เมชกำลังทำงาน — %1$d อุปกรณ์ · กำลังแชร์ตำแหน่งสดกับ %2$s</string>
+    <string name="mesh_service_notification_sharing_many">เมชกำลังทำงาน — %1$d อุปกรณ์ · กำลังแชร์ตำแหน่งสดกับ %2$d กลุ่ม</string>
+    <string name="mesh_service_notification_sharing_generic">เมชกำลังทำงาน — %1$d อุปกรณ์ · กำลังแชร์ตำแหน่งสด</string>
+    <string name="crew_service_notification_sharing_one">กำลังแชร์ตำแหน่งสดกับ %1$s</string>
+    <string name="crew_service_notification_sharing_many">กำลังแชร์ตำแหน่งสดกับ %1$d กลุ่ม</string>
+    <string name="crew_service_notification_sharing_generic">กำลังแชร์ตำแหน่งสด</string>
+    <string name="crew_service_notification_redacted">ตำแหน่งสดทำงานอยู่</string>
+    <string name="notification_action_stop_sharing">หยุดแชร์</string>
 
-    <!-- ส่วนหัวแชท &amp; การช่วยสำหรับการเข้าถึง -->
-    <string name="cd_teleported">เทเลพอร์ตแล้ว</string>
+    <!-- Favorites accessibility -->
+    <string name="cd_favorite">รายการโปรด</string>
+    <string name="cd_favorited_you">เพิ่มคุณเป็นรายการโปรดแล้ว</string>
+    <string name="cd_add_bookmark">เพิ่มบุ๊กมาร์ก</string>
+
+    <!-- Chat header &amp; accessibility -->
+    <string name="cd_delivery_sending">กำลังส่งข้อความ</string>
+    <string name="cd_delivery_sent">ส่งข้อความแล้ว</string>
+    <string name="cd_delivery_delivered">ข้อความส่งถึงแล้ว</string>
+    <string name="cd_delivery_read">อ่านข้อความแล้ว</string>
+    <string name="cd_delivery_failed">ส่งข้อความไม่สำเร็จ</string>
+    <string name="cd_delivery_partial">กำลังส่งข้อความ ส่งถึงแล้ว %1$d จาก %2$d ส่วน</string>
+    <string name="a11y_incoming_message">ข้อความใหม่จาก %1$s: %2$s</string>
+    <string name="a11y_incoming_voice_message">ข้อความเสียง</string>
+    <string name="offline_not_in_mesh">ออฟไลน์ · ไม่อยู่ในเมช</string>
+    <string name="offline_reachable_via_nostr">ออฟไลน์จากเมช · ติดต่อผ่าน Nostr ได้</string>
+    <string name="delete">ลบ</string>
+    <string name="clear">ล้าง</string>
+    <string name="loading_conversations">กำลังโหลดแชทส่วนตัว…</string>
+    <string name="conversation_storage_error">โหลดแชทส่วนตัวไม่ได้</string>
+    <string name="no_conversations_yet">แชทส่วนตัวจะแสดงที่นี่</string>
+    <string name="mark_read">ทำเครื่องหมายว่าอ่านแล้ว</string>
+    <string name="mark_unread">ทำเครื่องหมายว่ายังไม่ได้อ่าน</string>
+    <string name="pin_conversation">ปักหมุดแชท</string>
+    <string name="unpin_conversation">เลิกปักหมุดแชท</string>
+    <string name="mute_conversation">ปิดการแจ้งเตือนแชท</string>
+    <string name="unmute_conversation">เปิดการแจ้งเตือนแชท</string>
+    <string name="conversation_actions">การทำงานของแชท</string>
+    <string name="conversation_unread_count">ข้อความที่ยังไม่ได้อ่าน %1$d รายการ</string>
+    <string name="conversation_read">อ่านแล้ว</string>
+    <string name="conversation_draft_preview">ฉบับร่าง: %1$s</string>
+    <string name="conversation_you_preview">คุณ: %1$s</string>
+    <string name="conversation_you_reacted">คุณแสดงความรู้สึก %1$s</string>
+    <string name="conversation_delete_failed">ลบแชทไม่ได้</string>
+    <string name="conversation_deleted">ลบแชทกับ %1$s แล้ว</string>
+    <string name="undo">เลิกทำ</string>
+    <string name="conversation_restore_failed">กู้คืนแชทไม่ได้</string>
+    <string name="notification_reply">ตอบกลับ</string>
+    <string name="notification_mark_read">ทำเครื่องหมายว่าอ่านแล้ว</string>
+    <string name="notification_private_message">ข้อความส่วนตัวใหม่</string>
+    <string name="notification_content_hidden">เปิด bitchat เพื่อดู</string>
+    <string name="notification_group_invite_title">เพิ่มคุณเข้า %1$s แล้ว</string>
+    <string name="notification_group_invite_redacted_title">คำเชิญเข้ากลุ่มใหม่</string>
+    <string name="notification_group_removed_title">นำคุณออกจาก %1$s แล้ว</string>
+    <string name="notification_group_removed_body">คุณถูกนำออกจาก %1$s</string>
+    <string name="notification_group_admin_promoted_title">ผู้ดูแลใน %1$s</string>
+    <string name="notification_group_admin_promoted_body">ตอนนี้คุณเป็นผู้ดูแลกลุ่มแล้ว</string>
+    <string name="notification_group_admin_demoted_title">มีการเปลี่ยนผู้ดูแลใน %1$s</string>
+    <string name="notification_group_admin_demoted_body">คุณไม่ได้เป็นผู้ดูแลกลุ่มแล้ว</string>
+    <string name="notification_group_update_redacted_title">อัปเดตของกลุ่ม</string>
+    <string name="notification_channel_direct_messages">ข้อความส่วนตัว</string>
+    <string name="notification_channel_direct_messages_description">การแจ้งเตือนข้อความส่วนตัวจากผู้ใช้คนอื่น</string>
+    <string name="notification_channel_geohash">แชท geohash</string>
+    <string name="notification_channel_geohash_description">การแจ้งเตือนการกล่าวถึงและข้อความในช่องตามตำแหน่งแบบ geohash</string>
+    <string name="notification_channel_crew_check_ins">เช็คอินของกลุ่มเพื่อน</string>
+    <string name="notification_channel_crew_check_ins_description">การแจ้งเตือนเช็คอินและ SOS จากเรดาร์กลุ่มเพื่อน</string>
+    <string name="notification_crew_checkin_title_sos">%1$s ส่ง SOS · %2$s</string>
+    <string name="notification_crew_checkin_title_need_help">%1$s ต้องการความช่วยเหลือ · %2$s</string>
+    <string name="notification_crew_checkin_location_shared">แชร์ตำแหน่งแล้ว</string>
+    <string name="notification_crew_checkin_redacted_title">เช็คอินของกลุ่มเพื่อน</string>
+    <string name="notification_crew_checkin_urgent_redacted_title">เช็คอินด่วนของกลุ่มเพื่อน</string>
+    <string name="notification_favorite_title">%1$s เพิ่มคุณเป็นรายการโปรด</string>
+    <string name="notification_favorite_body_mutual">ต่างฝ่ายต่างเป็นรายการโปรด — ส่งข้อความผ่าน Nostr ได้</string>
+    <string name="notification_favorite_body_one_way">เพิ่มเขาเป็นรายการโปรดด้วยเพื่อส่งข้อความผ่าน Nostr ต่อไป</string>
+    <string name="notification_favorite_redacted_title">รายการโปรดใหม่</string>
+    <string name="notification_channel_place_feed">ฟีดสถานที่</string>
+    <string name="notification_channel_place_feed_description">การแจ้งเตือนเมื่อมีคนตอบกลับหรือแสดงความรู้สึกต่อโพสต์ของคุณในฟีดสถานที่</string>
+    <string name="notification_place_feed_reply_title">การตอบกลับใน %1$s</string>
+    <string name="notification_place_feed_reaction_title">การแสดงความรู้สึกใน %1$s</string>
+    <string name="notification_place_feed_reaction_body">%1$s แสดงความรู้สึก %2$s ต่อโพสต์ของคุณ</string>
+    <string name="notification_place_feed_redacted_title">กิจกรรมในฟีดสถานที่</string>
+    <string name="you">คุณ</string>
+    <string name="cd_teleported">เทเลพอร์ตมา</string>
     <string name="cd_open_location_channels">เปิดการตั้งค่าตำแหน่งและช่อง</string>
-    <string name="cd_connected_peers">เพียร์ที่เชื่อมต่อ</string>
+    <string name="cd_connected_peers">อุปกรณ์ที่เชื่อมต่อ</string>
     <string name="cd_geohash_participants">ผู้เข้าร่วม geohash</string>
-    <string name="cd_handshake_failed">การจับมือล้มเหลว</string>
+    <string name="cd_handshake_failed">แฮนด์เชกล้มเหลว</string>
 
-    <!-- กล่องโต้ตอบตัวดูไฟล์ -->
-    <string name="file_viewer_title">📎 รับไฟล์แล้ว</string>
-    <string name="file_viewer_name">📄 %1$s</string>
-    <string name="file_viewer_size">📏 ขนาด: %1$s</string>
-    <string name="file_viewer_type">🏷️ ประเภท: %1$s</string>
+    <!-- One-shot private-media downgrade consent -->
+    <string name="private_media_legacy_title">ส่งโดยไม่เข้ารหัสจากต้นทางถึงปลายทางไหม</string>
+    <string name="private_media_legacy_body">ส่ง %1$s แบบเข้ารหัสถึง %2$s ไม่ได้ เพราะแอปของเขาเป็นเวอร์ชันเก่า %3$s</string>
+    <string name="private_media_legacy_send_once">ส่งไฟล์นี้ครั้งเดียว</string>
+
+    <!-- Panic wipe confirmation and outcome -->
+    <string name="panic_confirm_title">ลบทุกอย่างไหม</string>
+    <string name="panic_confirm_body">ตัวตน คีย์ ข้อความ และสื่อของคุณในอุปกรณ์นี้จะถูกลบอย่างถาวร และระบบจะสร้างตัวตนใหม่ให้ การลบนี้ย้อนกลับไม่ได้</string>
+    <string name="panic_confirm_action">ลบ</string>
+    <string name="system_panic_completed">ลบข้อมูลทั้งหมดแล้ว — สร้างตัวตนใหม่แล้ว</string>
+    <string name="system_panic_incomplete">ลบไม่เสร็จสมบูรณ์ — ข้อมูลบางส่วนอาจยังอยู่ แตะรูปของคุณสามครั้งเพื่อลองอีกครั้ง</string>
+    <string name="wipe_incomplete_title">ลบไม่เสร็จสมบูรณ์</string>
+    <string name="wipe_incomplete_body">ข้อมูลบางส่วนอาจยังอยู่ในอุปกรณ์นี้ bitchat จะไม่เริ่มทำงานจนกว่าจะลบเสร็จ</string>
+    <string name="wipe_incomplete_retry">ลบให้เสร็จ</string>
+    <string name="wipe_incomplete_retrying">กำลังลบ…</string>
+
+    <!-- File viewer dialog -->
+    <string name="file_viewer_title">📎 ได้รับไฟล์แล้ว</string>
     <string name="file_viewer_open_save">📂 เปิด / บันทึก</string>
-    <string name="close_with_emoji">❌ ปิด</string>
-    <string name="pick_image">เลือกภาพ</string>
+    <string name="pick_image">เลือกรูปภาพ</string>
+    <string name="cd_save_current_image">บันทึกรูปภาพปัจจุบัน</string>
+    <string name="cd_close">ปิด</string>
+    <string name="toast_image_saved">บันทึกรูปภาพไว้ในโฟลเดอร์ดาวน์โหลดแล้ว</string>
+    <string name="toast_failed_to_save_image">บันทึกรูปภาพไม่สำเร็จ</string>
+    <string name="cd_image_index_of">รูปภาพ %1$d จาก %2$d</string>
+    <string name="cd_pick_file">เลือกไฟล์</string>
 
-    <!-- แผ่นข้อมูลเกี่ยวกับ -->
-    <string name="about_offline_mesh_title">แชทเมชออฟไลน์</string>
-    <string name="about_offline_mesh_desc">สื่อสารโดยตรงผ่าน Bluetooth LE โดยไม่ใช้อินเทอร์เน็ตหรือเซิร์ฟเวอร์ ข้อความจะถูกส่งต่อผ่านอุปกรณ์ใกล้เคียงเพื่อขยายระยะ</string>
-    <string name="about_online_geohash_title">ช่อง geohash ออนไลน์</string>
-    <string name="about_online_geohash_desc">เชื่อมต่อกับผู้คนใกล้คุณผ่านช่องที่อ้างอิง geohash ขยายเมชผ่านรีเลย์อินเทอร์เน็ตสาธารณะ</string>
-    <string name="about_e2e_title">การเข้ารหัสแบบปลายทางถึงปลายทาง</string>
-    <string name="about_e2e_desc">ข้อความส่วนตัวถูกเข้ารหัส ข้อความในช่องเป็นสาธารณะ</string>
+    <!-- About sheet -->
+    <string name="about_tagline">แชทในแบบพวกเรา</string>
+
+    <!-- About sheet: tabs -->
+    <string name="about_tab_info">ข้อมูล</string>
+    <string name="about_tab_settings">การตั้งค่า</string>
+
+    <!-- About sheet: how-to-use instructions -->
+    <string name="about_how_to_use_heading">วิธีใช้</string>
+    <string name="about_howto_nickname">แตะรูปของคุณเพื่อเปลี่ยนชื่อเล่น</string>
+    <string name="about_howto_channels">แตะชื่อช่องเพื่อเปลี่ยนช่อง</string>
+    <string name="about_howto_people">แตะไอคอนข้อความเพื่อดูแชทของคุณและดูว่ามีใครอยู่ที่นี่</string>
+    <string name="about_howto_bookmark">บุ๊กมาร์กช่องเพื่อเก็บไว้ในรายการของคุณ</string>
+    <string name="about_howto_mention">พิมพ์ @ เพื่อกล่าวถึงใครสักคน</string>
+    <string name="about_howto_commands">พิมพ์ / เพื่อดูคำสั่งที่ใช้ได้</string>
+    <string name="about_howto_panic">แตะรูปของคุณสามครั้งเพื่อลบทุกอย่าง</string>
+
+    <!-- About sheet: section labels -->
+    <string name="about_section_about">เกี่ยวกับ</string>
+    <string name="about_section_theme">ธีม</string>
+    <string name="about_section_settings">การตั้งค่า</string>
+
+    <!-- About sheet: feature list -->
+    <string name="about_no_tracking_title">ไม่มีการติดตาม</string>
+    <string name="about_no_tracking_desc">ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่เก็บข้อมูล</string>
+
+    <!-- About sheet: settings labels -->
+    <string name="about_tor_title">เครือข่าย Tor</string>
+    <string name="about_difficulty">ความยาก</string>
+    <string name="pow_under_a_second">ไม่ถึง 1 วินาที</string>
+    <string name="place_feed_settings_pow_under_a_second">ไม่ถึง 1 วินาทีต่อโพสต์</string>
+    <string name="about_live_voice_title">กดเพื่อพูดแบบสด</string>
+    <string name="about_live_voice_desc">เล่นเสียงพูดสดๆ บนเมช และส่งเป็นข้อความเสียงเสมอเมื่อปล่อยนิ้ว</string>
+    <string name="about_difficulty_value">%1$d บิต • %2$s</string>
+
+    <string name="about_offline_mesh_title">การสื่อสารแบบออฟไลน์</string>
+    <string name="about_offline_mesh_desc">แชทผ่านเมช Bluetooth โดยไม่ต้องใช้อินเทอร์เน็ตหรือเซิร์ฟเวอร์ ข้อความจะส่งต่อผ่านอุปกรณ์ใกล้เคียงเพื่อให้ไปได้ไกลขึ้น</string>
+    <string name="about_online_geohash_title">ช่องในพื้นที่</string>
+    <string name="about_online_geohash_desc">ช่อง geohash เชื่อมคุณกับคนใกล้เคียง โดยขยายเมชผ่านรีเลย์สาธารณะ</string>
+    <string name="about_e2e_title">การเข้ารหัสจากต้นทางถึงปลายทาง</string>
+    <string name="about_e2e_desc">ข้อความส่วนตัวเข้ารหัสไว้ ส่วนข้อความในช่องเป็นสาธารณะ</string>
     <string name="about_system">ระบบ</string>
     <string name="about_light">สว่าง</string>
     <string name="about_dark">มืด</string>
-    <string name="about_pow">พิสูจน์ผลงาน (Proof of Work)</string>
-    <string name="about_pow_off">ปิด PoW</string>
-    <string name="about_pow_on">เปิด PoW</string>
-    <string name="about_pow_tip">เพิ่ม Proof of Work ให้ข้อความ geohash เพื่อยากต่อการสแปม</string>
-    <string name="about_pow_difficulty">ความยาก: %1$d บิต (~%2$s)</string>
-    <string name="about_pow_difficulty_attempts">ความยาก %1$d ต้องใช้การลองแฮชประมาณ %2$s ครั้ง</string>
+    <string name="chat_ui_matrix">Matrix</string>
+    <string name="chat_ui_paper">กระดาษ</string>
+    <string name="about_pow">Proof of Work</string>
+    <string name="about_pow_tip">เพิ่ม Proof of Work ให้ข้อความ geohash เพื่อป้องกันสแปม</string>
+    <string name="about_spam_filter_title">ตัวกรองสแปม</string>
+    <string name="about_spam_filter_desc">ซ่อนข้อความสาธารณะจากคนที่โพสต์เร็วเกินไป ส่งข้อความซ้ำๆ หรือส่งลิงก์รัวๆ</string>
     <string name="about_pow_desc_none">ไม่ต้องใช้ Proof of Work</string>
     <string name="about_pow_desc_very_low">ต่ำมาก – ป้องกันสแปมน้อยที่สุด</string>
-    <string name="about_pow_desc_low">ต่ำ – ป้องกันสแปมพื้นฐาน</string>
+    <string name="about_pow_desc_low">ต่ำ – ป้องกันสแปมขั้นพื้นฐาน</string>
     <string name="about_pow_desc_medium">ปานกลาง – ป้องกันสแปมได้ดี</string>
-    <string name="about_pow_desc_high">สูง – ป้องกันสแปมอย่างแข็งแรง</string>
-    <string name="about_pow_desc_very_high">สูงมาก – อาจทำให้เกิดความล่าช้า</string>
-    <string name="about_pow_desc_extreme">สูงสุด – ต้องใช้ทรัพยากรคำนวณมาก</string>
+    <string name="about_pow_desc_high">สูง – ป้องกันสแปมได้ดีมาก</string>
+    <string name="about_pow_desc_very_high">สูงมาก – อาจทำให้ล่าช้า</string>
+    <string name="about_pow_desc_extreme">สูงสุด – ต้องใช้การคำนวณมาก</string>
     <string name="about_network">เครือข่าย</string>
-    <string name="about_tor_off">ปิด Tor</string>
-    <string name="about_tor_on">เปิด Tor</string>
-    <string name="about_tor_route">กำหนดเส้นทางทราฟฟิกอินเทอร์เน็ตผ่าน Tor เพื่อเพิ่มความเป็นส่วนตัว</string>
-    <string name="about_tor_status">สถานะ Tor: %1$s, การบูต %2$d%%</string>
-    <string name="about_last">ล่าสุด: %1$s</string>
-    <string name="about_emergency_title">ลบข้อมูลฉุกเฉิน</string>
+    <string name="about_tor_route">ส่งข้อมูลอินเทอร์เน็ตผ่าน Tor เพื่อความเป็นส่วนตัวยิ่งขึ้น</string>
     <string name="about_debug_settings">การตั้งค่าดีบัก</string>
     <string name="about_footer">โอเพนซอร์ส • ความเป็นส่วนตัวมาก่อน • กระจายศูนย์</string>
     <string name="close_plain">ปิด</string>
     <string name="cancel_lower">ยกเลิก</string>
 
-    <!-- คำอธิบายเนื้อหาทั่วไป -->
-    <string name="cd_warning">คำเตือน</string>
+    <!-- APK Sharing -->
+    <string name="share_bitchat_title">แชร์ bitchat</string>
+    <string name="share_apk_title">แชร์แอป bitchat</string>
+    <string name="share_apk_explanation">ระบบจะแชร์ไฟล์ติดตั้ง bitchat เพื่อให้คนอื่นติดตั้งแอปได้โดยไม่ต้องใช้อินเทอร์เน็ต เหมาะมากสำหรับการขยายเครือข่ายเมช!</string>
+    <string name="share_apk_receiver_instructions">ผู้รับต้องทำดังนี้:\n• เปิด \"ติดตั้งแอปที่ไม่รู้จัก\" ในการตั้งค่า Android\n• ถอนการติดตั้ง bitchat ก่อนหากมีอยู่แล้ว (ลายเซ็นต่างกัน)</string>
+    <string name="share_apk_confirm">แชร์แอป</string>
+    <string name="share_apk_chooser_title">แชร์ bitchat ผ่าน…</string>
+    <string name="share_apk_error">เตรียมแอปสำหรับแชร์ไม่สำเร็จ โปรดลองอีกครั้ง</string>
+
+    <!-- Universal APK Preparation -->
+    <string name="prepare_apk_title">เตรียมแอปสำหรับแชร์</string>
+    <string name="prepare_apk_ready_title">แอปพร้อมแชร์แบบออฟไลน์แล้ว</string>
+    <string name="prepare_apk_status_not_downloaded">ยังไม่พร้อม • แตะเพื่อดาวน์โหลด</string>
+    <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
+    <string name="prepare_apk_ready_detail">พร้อมแชร์ • %1$s • %2$d MB\n%3$s</string>
+    <string name="prepare_apk_status_resumable">%1$s • ดาวน์โหลดแล้ว %2$d%%</string>
+    <string name="prepare_apk_source_installed">แหล่งที่แชร์: APK ที่ติดตั้งอยู่</string>
+    <string name="prepare_apk_source_installed_arm64">แหล่งที่แชร์: APK ที่ติดตั้งอยู่ • สำหรับอุปกรณ์ ARM64 เท่านั้น</string>
+    <string name="prepare_apk_source_downloaded">แหล่งที่แชร์: APK แบบสากลที่ดาวน์โหลดและตรวจสอบแล้ว</string>
+    <string name="prepare_apk_update_available">มีเวอร์ชัน %1$s แล้ว คุณแชร์ APK นี้ต่อหรือดาวน์โหลดอัปเดตก็ได้</string>
+    <string name="prepare_apk_update_warning">มีเวอร์ชันใหม่</string>
+    <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
+    <string name="prepare_apk_get_universal">ดาวน์โหลด APK แบบสากล</string>
+    <string name="prepare_apk_retry">ลองดาวน์โหลดอีกครั้ง</string>
+    <string name="prepare_apk_status_downloading">กำลังดาวน์โหลด… %1$d%%</string>
+    <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
+    <string name="prepare_apk_phase_awaiting_connectivity">กำลังรอเครือข่าย…</string>
+    <string name="prepare_apk_phase_retrying">กำลังลองอีกครั้ง…</string>
+    <string name="prepare_apk_phase_selecting_source">กำลังเลือกแหล่งดาวน์โหลด…</string>
+    <string name="prepare_apk_phase_awaiting_route">กำลังรอ Tor…</string>
+    <string name="prepare_apk_phase_transferring">กำลังดาวน์โหลด…</string>
+    <string name="prepare_apk_phase_verifying_signature">กำลังตรวจสอบลายเซ็น…</string>
+    <string name="prepare_apk_stop">หยุดดาวน์โหลด</string>
+    <string name="prepare_apk_button_delete">ลบ</string>
+    <string name="prepare_apk_dialog_title">ดาวน์โหลด APK แบบสากลไหม</string>
+    <string name="prepare_apk_update_dialog_title">ดาวน์โหลด APK แบบสากลที่ใหม่กว่าไหม</string>
+    <string name="prepare_apk_dialog_message_unknown_size">ระบบจะดาวน์โหลด APK แบบสากลที่ตรวจสอบแล้วจากแหล่งที่ตั้งค่าไว้ คุณต้องทำเพียงครั้งเดียว</string>
+    <string name="prepare_apk_update_dialog_message">มีเวอร์ชัน %1$s ใน GitHub (%2$d MB) คุณยังแชร์ APK ปัจจุบันได้ระหว่างดาวน์โหลด</string>
+    <string name="prepare_apk_dialog_confirm">ดาวน์โหลด</string>
+    <!--
+    Download failures. These are named in the util layer, which has no Context, and resolved at
+    the presentation boundary: the row resolves its own status text, the ViewModel resolves the
+    toast shown when an APK is still shareable.
+  -->
+    <string name="prepare_apk_error_rate_limited">%1$s จำกัดจำนวนคำขอชั่วคราว ลองอีกครั้งในภายหลัง</string>
+    <string name="prepare_apk_error_no_universal">ขณะนี้ %1$s ไม่มี APK แบบสากล</string>
+    <string name="prepare_apk_error_http">ดาวน์โหลดจาก %1$s ไม่สำเร็จ: HTTP %2$s %3$s</string>
+    <string name="prepare_apk_error_generic">ดาวน์โหลดไม่สำเร็จ โปรดลองอีกครั้ง</string>
+    <string name="prepare_apk_error_storage_needed">พื้นที่เก็บข้อมูลไม่พอ: ต้องใช้ %1$s MB ว่างอยู่ %2$s MB</string>
+    <string name="prepare_apk_error_no_sources">ไม่ได้ตั้งค่าแหล่งดาวน์โหลด APK ไว้</string>
+    <string name="prepare_apk_error_tor_connecting">Tor ยังเชื่อมต่อไม่เสร็จ ลองอีกครั้งเมื่อ Tor พร้อม</string>
+    <string name="prepare_apk_error_no_url">%1$s ไม่มี URL ของ APK ที่ใช้ได้</string>
+    <string name="prepare_apk_error_unreachable">เชื่อมต่อกับ %1$s ไม่ได้</string>
+    <string name="prepare_apk_error_insecure_redirect">%1$s เปลี่ยนเส้นทางไปยัง URL ที่ไม่ปลอดภัย</string>
+    <string name="prepare_apk_error_resume_rejected">%1$s ไม่ยอมรับตำแหน่งดาวน์โหลดที่บันทึกไว้ ครั้งต่อไปจะเริ่มดาวน์โหลดใหม่ตั้งแต่ต้น</string>
+    <string name="prepare_apk_error_incomplete">การดาวน์โหลดจาก %1$s หยุดก่อนได้ข้อมูลครบ ดาวน์โหลดต่อจากเดิมได้</string>
+    <string name="prepare_apk_error_invalid_resume">%1$s ตอบกลับคำขอดาวน์โหลดต่อไม่ถูกต้อง ครั้งต่อไปจะเริ่มดาวน์โหลดใหม่ตั้งแต่ต้น</string>
+    <string name="prepare_apk_error_untrusted_key">APK จาก %1$s ไม่ได้ลงนามด้วยคีย์เผยแพร่ bitchat ที่เชื่อถือได้</string>
+    <string name="prepare_apk_error_not_universal">%1$s ส่ง APK สำหรับสถาปัตยกรรมเฉพาะมาให้ ไม่ใช่ APK แบบสากลที่ต้องการ</string>
+    <string name="prepare_apk_error_apk_unreadable">อ่าน APK ที่ดาวน์โหลดมาไม่ได้</string>
+    <string name="prepare_apk_error_not_bitchat">ไฟล์ที่ดาวน์โหลดมาไม่ใช่ APK ของ bitchat</string>
+    <string name="prepare_apk_error_no_version">APK ที่ดาวน์โหลดมาไม่มีข้อมูลเวอร์ชัน</string>
+    <string name="prepare_apk_error_source_failed">ดาวน์โหลดจาก %1$s ไม่สำเร็จ</string>
+    <string name="prepare_apk_error_all_sources">ดาวน์โหลดจากแหล่ง APK ที่ตั้งค่าไว้ไม่สำเร็จทุกแหล่ง</string>
+    <string name="prepare_apk_delete_confirm">ลบ APK ที่เก็บไว้ไหม</string>
+    <string name="prepare_apk_delete_message">จะได้พื้นที่เก็บข้อมูลคืนประมาณ %1$d MB</string>
+    <string name="prepare_apk_download_interrupted">การดาวน์โหลดหยุดชะงัก</string>
+    <string name="prepare_apk_download_cancelled">ยกเลิกการดาวน์โหลดแล้ว</string>
+    <string name="apk_download_notification_title">กำลังดาวน์โหลด APK แบบสากล</string>
+    <string name="apk_download_channel_name">การดาวน์โหลด APK</string>
+
+    <!-- Hotspot Sharing -->
+    <string name="hotspot_share_via">แชร์ผ่านฮอตสปอต</string>
+    <string name="hotspot_share_via_subtitle">สร้างฮอตสปอต Wi-Fi เพื่อแชร์แบบออฟไลน์</string>
+    <string name="hotspot_share_other">แชร์ผ่าน Quick Share</string>
+    <string name="hotspot_share_other_subtitle">ใช้การแชร์มาตรฐานของ Android</string>
+    <string name="hotspot_disconnect_title">ตัดการเชื่อมต่อ Wi-Fi Direct ปัจจุบันไหม</string>
+    <string name="hotspot_disconnect_message">การเริ่มฮอตสปอตจะตัดการเชื่อมต่อ Wi-Fi Direct ปัจจุบัน ซึ่งอาจรบกวน Cast, Android Auto, Quick Share หรือการเชื่อมต่อใกล้เคียงอื่นๆ</string>
+    <string name="hotspot_disconnect_confirm">ตัดการเชื่อมต่อแล้วเริ่ม</string>
+
+    <!-- Generic content descriptions -->
+    <string name="cd_direct_wifi_aware">Wi-Fi Aware โดยตรง</string>
+    <string name="cd_direct_bluetooth">Bluetooth โดยตรง</string>
+    <string name="cd_routed_mesh">ส่งต่อผ่านเมช</string>
     <string name="cd_open_map">เปิดแผนที่</string>
-    <string name="cd_remove_bookmark">เอาที่คั่นหน้าออก</string>
-    <string name="cd_teleport">เทเลพอร์ต</string>
+    <string name="cd_remove_bookmark">นำบุ๊กมาร์กออก</string>
+    <string name="notification_action_quit_bitchat">ออกจาก bitchat</string>
+    <string name="about_background_title">ทำงานในเบื้องหลัง</string>
+    <string name="about_background_desc">ให้เมชทำงานต่อเมื่อปิดแอป (บริการที่ทำงานอยู่เบื้องหน้า)</string>
     <string name="cd_leave_channel">ออกจากช่อง</string>
     <string name="cd_decrease_precision">ลดความแม่นยำ</string>
     <string name="cd_increase_precision">เพิ่มความแม่นยำ</string>
-    <string name="cd_scroll_to_bottom">เลื่อนไปด้านล่างสุด</string>
+    <string name="cd_scroll_to_bottom">เลื่อนไปล่างสุด</string>
     <string name="cd_file">ไฟล์</string>
     <string name="cd_image">รูปภาพ</string>
     <string name="cd_cancel">ยกเลิก</string>
     <string name="cd_link">ลิงก์</string>
-    <string name="cd_pick_media">เลือกมีเดีย</string>
-    <string name="cd_pick_file">เลือกไฟล์</string>
-    <string name="cd_save_current_image">บันทึกรูปภาพปัจจุบัน</string>
-    <string name="cd_close">ปิด</string>
-    <string name="cd_image_index_of">รูปภาพ %1$d จาก %2$d</string>
-    <string name="cd_record_voice">บันทึกบันทึกเสียง</string>
-    <string name="cd_offline_mesh_chat">แชทเมชออฟไลน์</string>
-    <string name="cd_online_geohash_channels">ช่อง geohash ออนไลน์</string>
-    <string name="cd_end_to_end_encryption">การเข้ารหัสแบบปลายทางถึงปลายทาง</string>
+    <string name="cd_record_voice">อัดข้อความเสียง</string>
+    <string name="cd_pick_media">เลือกสื่อ</string>
 
-    <!-- รูปภาพ &amp; ไฟล์ -->
-    <string name="image_page_of">รูปภาพ %1$d จาก %2$d</string>
-    <string name="image_unavailable">ไม่สามารถใช้รูปภาพได้</string>
-    <string name="image_saved_to_downloads">บันทึกรูปภาพไว้ใน "ดาวน์โหลด" แล้ว</string>
-    <string name="image_save_failed">ไม่สามารถบันทึกรูปภาพได้</string>
-    <string name="toast_image_saved">บันทึกรูปภาพไว้ใน "ดาวน์โหลด" แล้ว</string>
-    <string name="toast_failed_to_save_image">ไม่สามารถบันทึกรูปภาพได้</string>
-    <string name="pick_file">เลือกไฟล์</string>
-    <string name="file_unavailable">[ไม่สามารถใช้ไฟล์ได้]</string>
+    <string name="image_unavailable">รูปภาพใช้งานไม่ได้</string>
+    <string name="remote_media_photo">รูปภาพ</string>
+    <string name="remote_media_voice_note">ข้อความเสียง</string>
+    <string name="remote_media_file">ไฟล์</string>
+    <string name="remote_media_tap_to_load">แตะเพื่อโหลดจากอินเทอร์เน็ต</string>
+    <string name="remote_media_loading">กำลังโหลด…</string>
+    <string name="remote_media_tap_to_retry">%1$s แตะเพื่อลองอีกครั้ง</string>
+    <string name="remote_media_not_sent">ยังไม่ได้ส่งสื่อส่วนตัว: %1$s</string>
+    <string name="private_media_unsupported_standard_nostr">ส่งสื่อส่วนตัวถึงผู้ติดต่อ Nostr รายนี้ไม่ได้ แอปของเขารับได้เฉพาะข้อความตัวอักษร</string>
+    <string name="remote_media_error_tor">Tor ยังไม่ได้เชื่อมต่อ</string>
+    <string name="remote_media_error_server">เชื่อมต่อกับเซิร์ฟเวอร์สื่อไม่ได้</string>
+    <string name="remote_media_error_gone">ไฟล์นี้ใช้งานไม่ได้แล้ว</string>
+    <string name="remote_media_error_unsafe">ไฟล์ไม่ผ่านการตรวจสอบความปลอดภัย</string>
+    <string name="remote_media_error_too_large">ไฟล์มีขนาดเกิน 2 MB</string>
+    <string name="remote_media_error_type">ส่งผ่านอินเทอร์เน็ตได้เฉพาะรูปภาพและข้อความเสียง</string>
+    <string name="remote_media_error_recipient">ติดต่อคนนี้ผ่านอินเทอร์เน็ตไม่ได้แล้ว</string>
+    <string name="remote_media_error_storage">อ่านหรือบันทึกไฟล์ไม่ได้</string>
+    <string name="file_unavailable">[ไฟล์ใช้งานไม่ได้]</string>
     <string name="unknown">ไม่ทราบ</string>
 
-    <!-- แผ่นการทำงานของผู้ใช้ -->
-    <string name="choose_action_message_or_user">เลือกการทำงานสำหรับข้อความนี้หรือผู้ใช้นี้</string>
-    <string name="choose_action_user">เลือกการทำงานสำหรับผู้ใช้นี้</string>
+    <!-- Chat user sheet actions -->
+    <string name="choose_action_message_or_user">เลือกสิ่งที่จะทำกับข้อความหรือผู้ใช้นี้</string>
+    <string name="choose_action_user">เลือกสิ่งที่จะทำกับผู้ใช้นี้</string>
     <string name="action_reply_title">ตอบกลับ</string>
     <string name="reply_banner_title">กำลังตอบกลับ @%1$s</string>
     <string name="cd_cancel_reply">ยกเลิกการตอบกลับ</string>
     <string name="cd_quoted_message">ตอบกลับ %1$s: %2$s</string>
     <string name="reply_show_original">แสดงข้อความต้นฉบับ</string>
     <string name="reply_original_not_loaded">ข้อความต้นฉบับไม่อยู่ในแชทนี้</string>
+    <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
     <string name="reply_preview_photo">รูปภาพ</string>
     <string name="reply_preview_voice">ข้อความเสียง</string>
     <string name="reply_preview_file">ไฟล์</string>
+    <string name="action_save_photo_title">บันทึกรูปภาพ</string>
     <string name="action_copy_message_title">คัดลอกข้อความ</string>
     <string name="action_copy_message_subtitle">คัดลอกข้อความนี้ไปยังคลิปบอร์ด</string>
     <string name="action_block_title">บล็อก %1$s</string>
     <string name="action_block_subtitle">บล็อกข้อความทั้งหมดจากผู้ใช้นี้</string>
+    <string name="action_private_message_title">ส่งข้อความถึง %1$s</string>
+    <string name="action_private_message_subtitle">ส่งข้อความส่วนตัว</string>
 
-    <!-- แผ่นช่อง geohash -->
-    <string name="location_channels_title">#ช่องตามตำแหน่ง</string>
-    <string name="location_channels_desc">แชทกับผู้คนใกล้คุณผ่านช่อง geohash จะแชร์เฉพาะ geohash โดยคร่าว ๆ เท่านั้น ไม่ใช่ข้อมูล GPS ที่แม่นยำ เพื่อคุ้มครองความเป็นส่วนตัวของคุณ โปรดอย่าถ่ายภาพหน้าจอหรือแชร์หน้าจอนี้</string>
-    <string name="grant_location_permission">ให้สิทธิ์ตำแหน่ง</string>
-    <string name="location_permission_denied">ปฏิเสธสิทธิ์ตำแหน่ง เปิดใช้งานในการตั้งค่าเพื่อใช้ช่องตามตำแหน่ง</string>
-    <string name="open_settings">เปิดการตั้งค่า</string>
-    <string name="location_permission_granted">\u2713 อนุญาตตำแหน่งแล้ว</string>
-    <string name="checking_permissions">กำลังตรวจสอบสิทธิ์…</string>
+    <!-- Location channels sheet -->
+    <string name="location_channels_title">ช่อง</string>
+    <string name="location_channels_heading">ช่องตามตำแหน่ง</string>
+    <string name="location_channels_desc">แชทตามตำแหน่งคร่าวๆ ไม่แชร์พิกัด GPS ที่แน่นอนเด็ดขาด</string>
+
+    <!-- Location channels sheet: sections and Tor routing -->
+    <string name="section_nearby">ใกล้เคียง</string>
+
+    <!-- People sheet -->
+    <string name="people_count_title">ผู้คน (%1$d)</string>
+    <string name="section_on_location">อยู่ในพื้นที่</string>
+    <string name="section_teleported_in">เทเลพอร์ตเข้ามา</string>
+
+    <string name="location_permission_denied">สิทธิ์เข้าถึงตำแหน่งถูกปฏิเสธ เปิดในการตั้งค่าเพื่อใช้ช่องตามตำแหน่ง</string>
+
     <string name="finding_nearby_channels">กำลังค้นหาช่องใกล้เคียง…</string>
-    <string name="bookmarked">มีที่คั่นหน้า</string>
-    <string name="geohash_placeholder">Geohash</string>
+    <string name="bookmarked">บุ๊กมาร์กไว้</string>
+    <string name="geohash_placeholder">geohash</string>
     <string name="teleport">เทเลพอร์ต</string>
-    <string name="disable_location_services">ปิดบริการตำแหน่ง</string>
+    <string name="disable_location_services">ยกเลิกสิทธิ์เข้าถึงตำแหน่ง</string>
     <string name="enable_location_services">เปิดบริการตำแหน่ง</string>
-    <string name="location_level_block">บล็อก</string>
-    <string name="location_level_neighborhood">ละแวกใกล้เคียง</string>
+    <string name="location_level_block">ช่วงตึก</string>
+    <string name="location_level_neighborhood">ย่าน</string>
     <string name="location_level_city">เมือง</string>
     <string name="location_level_province">จังหวัด</string>
     <string name="location_level_region">ภูมิภาค</string>
 
-    <!-- ดีบัก / วินิจฉัย -->
+    <string name="dismiss">ปิด</string>
+    <string name="location_level_building">อาคาร</string>
+
+    <!-- Place Feed (all of it lives in the sheet opened from the top-bar Place Feed button) -->
+    <string name="place_feed_title">ฟีดสถานที่</string>
+    <string name="place_feed_channels_subtitle">โพสต์จากคนที่อยู่รอบๆ สถานที่</string>
+    <string name="place_feed_switch_place">เปลี่ยนสถานที่</string>
+    <string name="place_feed_choose_place">เลือกสถานที่</string>
+    <string name="place_feed_search">ค้นหาโพสต์</string>
+    <string name="place_feed_search_placeholder">ค้นหาโพสต์หรือ @ชื่อ</string>
+    <string name="place_feed_scope_live">ใกล้เคียง</string>
+    <string name="place_feed_scope_remote">เทเลพอร์ตมา</string>
+    <string name="place_feed_sort_latest">ล่าสุด</string>
+    <string name="place_feed_sort_top">ยอดนิยม</string>
+    <string name="place_feed_filter_all">ทั้งหมด</string>
+    <string name="place_feed_filter_on_site">ในพื้นที่</string>
+    <string name="place_feed_filter_pow">PoW</string>
+    <string name="place_feed_filter_verified">ยืนยันแล้ว</string>
+    <string name="place_feed_loading">กำลังโหลดโพสต์…</string>
+    <string name="place_feed_empty_title">ยังไม่มีโพสต์</string>
+    <string name="place_feed_empty_body">มาเป็นคนแรกที่โพสต์ที่นี่</string>
+    <string name="place_feed_filtered_empty_title">ไม่มีโพสต์ที่ตรงกัน</string>
+    <string name="place_feed_clear_filters">ล้างตัวกรอง</string>
+    <string name="place_feed_no_relays_title">เชื่อมต่อกับรีเลย์ไม่ได้</string>
+    <string name="place_feed_no_relays_body">ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="place_feed_connecting_title">กำลังเชื่อมต่อ…</string>
+    <string name="place_feed_sort_toggle">จัดเรียง: %s</string>
+    <string name="place_feed_retry">ลองอีกครั้ง</string>
+    <string name="place_feed_time_now">ตอนนี้</string>
+    <string name="place_feed_time_minutes">%d นาที</string>
+    <string name="place_feed_time_hours">%d ชม.</string>
+    <string name="place_feed_time_days">%d วัน</string>
+    <string name="place_feed_tag_you">คุณ</string>
+    <string name="place_feed_tag_urgent">ด่วน</string>
+    <string name="place_feed_tag_teleported">เทเลพอร์ตมา</string>
+    <string name="place_feed_tag_fades">จะหายไปใน %s</string>
+    <string name="place_feed_trust_verified">ยืนยันต่อหน้าแล้ว</string>
+    <string name="place_feed_trust_favorite">รายการโปรด</string>
+    <string name="place_feed_open_thread">เปิดเธรด</string>
+    <string name="place_feed_view_author">ดูผู้โพสต์</string>
+    <string name="place_feed_more_actions">การทำงานเพิ่มเติม</string>
+    <string name="place_feed_copy_npub">คัดลอก npub</string>
+    <string name="place_feed_action_reply">ตอบกลับ</string>
+    <string name="place_feed_action_react">แสดงความรู้สึก</string>
+    <string name="place_feed_action_delete">ลบ</string>
+    <string name="place_feed_action_block">บล็อก</string>
+    <string name="place_feed_photo">รูปภาพ</string>
+    <string name="place_feed_photo_n">รูปภาพ %d</string>
+    <string name="place_feed_photo_load">โหลดรูปภาพ</string>
+    <string name="place_feed_photo_tap_to_load">แตะเพื่อโหลด</string>
+    <string name="place_feed_photo_size_kb">%d KB</string>
+    <string name="place_feed_photo_failed">โหลดรูปภาพไม่ได้</string>
+    <string name="place_feed_photo_retry">แตะเพื่อลองอีกครั้ง</string>
+    <string name="place_feed_photo_remove">นำรูปภาพออก</string>
+    <string name="place_feed_photo_uploading">กำลังอัปโหลด…</string>
+    <string name="place_feed_photo_upload_failed">อัปโหลดรูปภาพไม่สำเร็จ</string>
+    <string name="place_feed_composer_placeholder">โพสต์ในสถานที่นี้</string>
+    <string name="place_feed_reply_placeholder">เขียนตอบกลับ</string>
+    <string name="place_feed_replying_to">กำลังตอบกลับ %s</string>
+    <string name="place_feed_cancel_reply">ยกเลิกการตอบกลับ</string>
+    <string name="place_feed_identity_persona_short">ไม่ระบุตัวตน</string>
+    <string name="place_feed_identity_public_short">สาธารณะ</string>
+    <string name="place_feed_expiry_title">อายุของโพสต์</string>
+    <string name="place_feed_expiry_permanent_long">ไม่หายไป</string>
+    <string name="place_feed_expiry_fades_after">หายไปหลังจาก %s</string>
+    <string name="place_feed_send">โพสต์</string>
+    <string name="place_feed_sending">กำลังโพสต์</string>
+    <string name="place_feed_mining">กำลังคำนวณ Proof of Work</string>
+    <string name="place_feed_back_to_feed">กลับไปที่ฟีด</string>
+    <string name="place_feed_thread_title">เธรด</string>
+    <string name="place_feed_thread_no_replies">ยังไม่มีการตอบกลับ</string>
+    <string name="place_feed_thread_gone_title">ดูโพสต์นี้ไม่ได้</string>
+    <string name="place_feed_thread_gone_body">โพสต์นี้ถูกลบ หมดอายุ หรือถูกบล็อก</string>
+    <plurals name="place_feed_reply_count">
+        <item quantity="other">ตอบกลับ %d รายการ</item>
+    </plurals>
+    <string name="place_feed_author_title">ผู้โพสต์</string>
+    <string name="place_feed_author_you">นี่คือคุณ</string>
+    <string name="place_feed_author_verified">ยืนยันต่อหน้าแล้ว</string>
+    <string name="place_feed_author_favorite">อยู่ในรายการโปรดของคุณ</string>
+    <string name="place_feed_author_unknown">ไม่อยู่ในรายชื่อติดต่อของคุณ</string>
+    <string name="place_feed_author_posts_here">โพสต์ในสถานที่นี้</string>
+    <string name="place_feed_copy">คัดลอก</string>
+    <string name="place_feed_copied">คัดลอกแล้ว</string>
+    <string name="place_feed_block_author">บล็อกผู้โพสต์</string>
+    <string name="place_feed_unblock_author">เลิกบล็อกผู้โพสต์</string>
+    <string name="place_feed_unblock">เลิกบล็อก</string>
+    <string name="place_feed_block_confirm_title">บล็อก %s ไหม</string>
+    <string name="place_feed_block_confirm_body">คุณจะไม่เห็นโพสต์ของเขาที่นี่หรือในช่องตามตำแหน่ง เลิกบล็อกได้ทุกเมื่อในการตั้งค่า</string>
+    <string name="place_feed_delete_post_title">ลบโพสต์ไหม</string>
+    <string name="place_feed_delete_reply_title">ลบการตอบกลับไหม</string>
+    <string name="place_feed_delete_body">ระบบจะขอให้รีเลย์ลบ แต่อาจยังมีสำเนาเหลืออยู่</string>
+    <string name="place_feed_picker_title">เลือกสถานที่</string>
+    <string name="place_feed_picker_active">ช่องปัจจุบัน</string>
+    <string name="place_feed_picker_active_channel">ช่องตามตำแหน่งปัจจุบัน</string>
+    <string name="place_feed_picker_nearby">ใกล้เคียง</string>
+    <string name="place_feed_picker_locating">กำลังค้นหาพื้นที่ใกล้เคียง…</string>
+    <string name="place_feed_picker_bookmarks">บุ๊กมาร์กไว้</string>
+    <string name="place_feed_picker_custom">geohash ใดก็ได้</string>
+    <string name="place_feed_picker_invalid">geohash ไม่ถูกต้อง</string>
+    <string name="place_feed_picker_open">เปิด</string>
+    <string name="place_feed_enable_location">ใช้ตำแหน่งของฉัน</string>
+    <string name="place_feed_enable_location_desc">เก็บไว้ในอุปกรณ์นี้เท่านั้น</string>
+    <string name="place_feed_settings_title">การตั้งค่า</string>
+    <string name="place_feed_settings_identity">โพสต์ในชื่อ</string>
+    <string name="place_feed_identity_persona">ไม่ระบุตัวตนที่นี่</string>
+    <string name="place_feed_identity_persona_desc">ใช้คีย์ต่างกันในแต่ละสถานที่</string>
+    <string name="place_feed_identity_public">โปรไฟล์สาธารณะของฉัน</string>
+    <string name="place_feed_identity_public_desc">ใช้คีย์เดียวกันทุกที่</string>
+    <string name="place_feed_settings_posting">การโพสต์</string>
+    <string name="place_feed_settings_expiry">อายุของโพสต์</string>
+    <string name="place_feed_settings_pow_toggle">Proof of Work</string>
+    <string name="place_feed_settings_pow_desc">ช่วยชะลอสแปมเมื่อโพสต์</string>
+    <string name="place_feed_settings_pow_estimate">ประมาณ %s ต่อโพสต์</string>
+    <string name="place_feed_settings_scope">ฟีด</string>
+    <string name="place_feed_settings_neighbors">พื้นที่ใกล้เคียง</string>
+    <string name="place_feed_settings_neighbors_desc">รวมบริเวณโดยรอบ</string>
+    <string name="place_feed_settings_default_sort">การจัดเรียงเริ่มต้น</string>
+    <string name="place_feed_settings_default_filter">ตัวกรองเริ่มต้น</string>
+    <string name="place_feed_settings_media">ความเป็นส่วนตัว</string>
+    <string name="place_feed_settings_autoload">โหลดรูปภาพอัตโนมัติ</string>
+    <string name="place_feed_settings_autoload_desc">หากปิดไว้ ให้แตะเพื่อโหลด</string>
+    <string name="place_feed_settings_tor_desc">ส่งข้อมูลรีเลย์และรูปภาพผ่าน Tor</string>
+    <string name="place_feed_tor_connected">เชื่อมต่อแล้ว</string>
+    <string name="place_feed_tor_connecting">กำลังเชื่อมต่อ %d%%</string>
+    <string name="place_feed_tor_starting">กำลังเริ่ม</string>
+    <string name="place_feed_tor_off">ปิดอยู่</string>
+    <string name="tor_status_failed">ล้มเหลว</string>
+    <string name="place_feed_settings_blocked">บล็อกไว้</string>
+    <string name="place_feed_settings_blocked_empty">ไม่ได้บล็อกใครไว้</string>
+
+    <!-- Debug / Diagnostics -->
     <string name="debug_tools">เครื่องมือดีบัก</string>
+    <string name="debug_tab_mesh">เมช</string>
+    <string name="debug_tab_radio">วิทยุ</string>
+    <string name="debug_tab_logs">บันทึก</string>
+    <string name="debug_tab_app">แอป</string>
+    <string name="debug_topology">ผังเครือข่าย</string>
+    <string name="debug_topology_empty">ยังไม่มีเพียร์ประกาศตัว</string>
+    <string name="debug_topology_summary">เพียร์: %1$d • ลิงก์: %2$d</string>
+    <string name="debug_packet_relay_hint">ส่งต่อแพ็กเก็ตระหว่างเพียร์ที่ติดต่อกันเองไม่ได้</string>
+    <string name="debug_traffic">ทราฟฟิก</string>
+    <string name="debug_traffic_overall">ทั้งหมด</string>
+    <string name="debug_traffic_by_device">ตามอุปกรณ์</string>
+    <string name="debug_traffic_by_peer">ตามเพียร์</string>
+    <string name="debug_traffic_incoming">ขาเข้า</string>
+    <string name="debug_traffic_outgoing">ขาออก</string>
+    <string name="debug_traffic_rate_fmt">%1$d/วินาที</string>
+    <string name="debug_traffic_peak_fmt">สูงสุด %1$d/วินาที</string>
+    <string name="debug_traffic_counts_fmt">%1$d ใน 1 นาที • รวม %2$d</string>
+    <string name="debug_traffic_counts_long_fmt">%1$d ใน 1 นาที • %2$d ใน 15 นาที • รวม %3$d</string>
+    <string name="debug_no_connected_devices">ไม่มีอุปกรณ์ที่เชื่อมต่อ</string>
+    <string name="debug_no_scan_results">ยังไม่พบอะไรใกล้เคียง</string>
+    <string name="debug_transports">ช่องทางการส่งข้อมูล</string>
+    <string name="debug_transport_ble_desc">เมช Bluetooth LE</string>
+    <string name="debug_wifi_aware_unsupported">อุปกรณ์นี้ไม่รองรับ</string>
+    <string name="debug_wifi_aware_unavailable">ใช้งานไม่ได้ในขณะนี้</string>
+    <string name="debug_wifi_aware_running">กำลังทำงาน</string>
+    <string name="debug_wifi_aware_stopped">หยุดแล้ว</string>
+    <string name="debug_wifi_aware_verbose">บันทึก Wi‑Fi Aware แบบละเอียด</string>
+    <string name="debug_wifi_aware_announce">ประกาศ</string>
+    <string name="debug_wifi_aware_discovered">พบแล้ว</string>
+    <string name="debug_wifi_aware_connected">เชื่อมต่อแล้ว</string>
+    <string name="debug_log_mesh">เมช</string>
+    <string name="debug_log_empty">ยังไม่มีข้อความบันทึก</string>
+    <string name="debug_tor_off_hint">Tor ปิดอยู่ เปิดได้ในการตั้งค่า</string>
+    <string name="debug_tor_socks_fmt">พร็อกซี SOCKS ที่พอร์ต %1$d</string>
+    <string name="debug_install_info">ข้อมูลการติดตั้ง</string>
     <string name="debug_verbose_logging">การบันทึกแบบละเอียด</string>
-    <string name="debug_verbose_hint">บันทึกการเข้าร่วม/ออกของเพียร์ ทิศทางการเชื่อมต่อ การส่งต่อแพ็กเก็ต และรีเลย์</string>
-    <string name="debug_bluetooth_roles">บทบาทบลูทูธ</string>
+    <string name="debug_verbose_hint">บันทึกการเข้าร่วม/ออกของเพียร์ ทิศทางการเชื่อมต่อ การกำหนดเส้นทางแพ็กเก็ต และการส่งต่อ</string>
+    <string name="debug_bluetooth_roles">บทบาท Bluetooth</string>
     <string name="debug_gatt_server">เซิร์ฟเวอร์ GATT</string>
     <string name="debug_connections_fmt">การเชื่อมต่อ: %1$d / %2$d</string>
-    <string name="debug_max_server">สูงสุดของเซิร์ฟเวอร์</string>
-    <string name="debug_gatt_client">ไคลเอนต์ GATT</string>
-    <string name="debug_max_client">สูงสุดของไคลเอนต์</string>
+    <string name="debug_max_server">เซิร์ฟเวอร์สูงสุด</string>
+    <string name="debug_gatt_client">ไคลเอ็นต์ GATT</string>
+    <string name="debug_max_client">ไคลเอ็นต์สูงสุด</string>
     <string name="debug_max_overall">รวมสูงสุด</string>
     <string name="debug_packet_relay">การส่งต่อแพ็กเก็ต</string>
-    <string name="debug_since_start_fmt">ตั้งแต่เริ่มต้น: %1$d</string>
-    <string name="debug_roles_hint">สลับบทบาทและปิดการเชื่อมต่อทั้งหมดเมื่อปิดใช้งาน</string>
+    <string name="debug_roles_hint">เปิด/ปิดบทบาท และปิดการเชื่อมต่อทั้งหมดเมื่อปิดใช้งาน</string>
     <string name="debug_sync_settings">การตั้งค่าการซิงค์</string>
     <string name="debug_max_packets_per_sync_fmt">แพ็กเก็ตสูงสุดต่อการซิงค์: %1$d</string>
     <string name="debug_max_gcs_filter_size_fmt">ขนาดตัวกรอง GCS สูงสุด: %1$d ไบต์ (128–1024)</string>
-    <string name="debug_target_fpr_fmt">อัตราบวกเทียมเป้าหมาย: %1$.2f%%</string>
+    <string name="debug_target_fpr_fmt">FPR เป้าหมาย: %1$.2f%%</string>
     <string name="debug_connected_devices">อุปกรณ์ที่เชื่อมต่อ</string>
     <string name="debug_disconnect">ตัดการเชื่อมต่อ</string>
-    <string name="debug_recent_scan_results">อุปกรณ์ที่สแกนล่าสุด</string>
+    <string name="debug_recent_scan_results">ผลการสแกนล่าสุด</string>
+
+    <string name="verify_title">ยืนยันตัวตน</string>
+    <string name="verify_tab_my_qr">QR ของฉัน</string>
+    <string name="verify_tab_scan">สแกน</string>
+    <string name="verify_my_qr_title">สแกนเพื่อยืนยันตัวตนของฉัน</string>
+    <string name="verify_scan_prompt_friend">สแกน QR ของคนอื่น</string>
+    <string name="verify_scan_someone">สแกน QR ของคนอื่น</string>
+    <string name="verify_remove">นำการยืนยันออก</string>
+    <string name="verify_qr_unavailable">QR ใช้งานไม่ได้</string>
+    <string name="verify_camera_permission">ต้องใช้สิทธิ์เข้าถึงกล้องเพื่อสแกนรหัส QR</string>
+    <string name="verify_request_camera">เปิดใช้กล้อง</string>
+    <string name="security_verification_title">ยืนยันความปลอดภัย</string>
+    <string name="fingerprint_their">ลายนิ้วมือคีย์ของเขา</string>
+    <string name="fingerprint_yours">ลายนิ้วมือคีย์ของคุณ</string>
+    <string name="fingerprint_pending">กำลังรอแฮนด์เชก</string>
+    <string name="fingerprint_no_peer">เปิดแชทส่วนตัวเพื่อดูลายนิ้วมือคีย์</string>
+    <string name="fingerprint_status_verified">เข้ารหัสและยืนยันแล้ว</string>
+    <string name="fingerprint_status_encrypted">เข้ารหัสแล้ว</string>
+    <string name="fingerprint_status_handshaking">กำลังแฮนด์เชก</string>
+    <string name="fingerprint_status_failed">แฮนด์เชกล้มเหลว</string>
+    <string name="fingerprint_status_uninitialized">ไม่ได้เข้ารหัส</string>
+    <string name="fingerprint_verified_label">ยืนยันแล้ว</string>
+    <string name="fingerprint_verified_message">คุณยืนยันตัวตนของคนนี้แล้ว</string>
+    <string name="fingerprint_not_verified_label">ยังไม่ได้ยืนยัน</string>
+    <string name="fingerprint_not_verified_message_fmt">เทียบลายนิ้วมือคีย์เหล่านี้กับ %1$s ผ่านช่องทางที่ปลอดภัย</string>
+    <string name="fingerprint_mark_verified">ทำเครื่องหมายว่ายืนยันแล้ว</string>
+    <string name="fingerprint_start_handshake">เริ่มแฮนด์เชก</string>
+    <string name="fingerprint_copy">คัดลอก</string>
+
+    <string name="verify_mutual_match_title">การยืนยันซึ่งกันและกัน</string>
+    <string name="verify_mutual_match_body">คุณกับ %1$s ยืนยันตัวตนของกันและกันแล้ว</string>
+    <string name="verify_mutual_system_message">ยืนยันซึ่งกันและกันกับ %1$s แล้ว</string>
+    <string name="verify_success_title">ยืนยันแล้ว</string>
+    <string name="verify_success_body">คุณยืนยันตัวตนของ %1$s แล้ว</string>
+    <string name="verify_success_system_message">ยืนยัน %1$s แล้ว</string>
+
     <string name="debug_connect">เชื่อมต่อ</string>
     <string name="debug_debug_console">คอนโซลดีบัก</string>
     <string name="debug_clear">ล้าง</string>
-    <string name="debug_relays_window_fmt">10 วิ ล่าสุด: %1$d • 1 นาที: %2$d • 15 นาที: %3$d</string>
-    <string name="debug_derived_p_fmt">P ที่ได้มา: %1$s • จำนวนรายการสูงสุดโดยประมาณ: %2$s</string>
-    <string name="debug_direct_suffix"> • โดยตรง</string>
-    <string name="debug_role_server">ในบทบาทเซิร์ฟเวอร์ (เราเป็นโฮสต์)</string>
-    <string name="debug_role_client">ในบทบาทไคลเอนต์ (เราเชื่อมต่อ)</string>
+    <string name="debug_derived_p_fmt">P ที่คำนวณได้: %1$s • จำนวนรายการสูงสุดโดยประมาณ: %2$s</string>
+    <string name="debug_direct_suffix">" • โดยตรง"</string>
+    <string name="debug_role_server">เป็นเซิร์ฟเวอร์ (เครื่องนี้เป็นโฮสต์)</string>
+    <string name="debug_role_client">เป็นไคลเอ็นต์ (เครื่องนี้เชื่อมต่อออกไป)</string>
 
-    <!-- หน้าจอเริ่มต้นใช้งาน -->
+    <!-- Onboarding screens -->
     <string name="location_services_required">ต้องใช้บริการตำแหน่ง</string>
+    <string name="background_location_settings_tip">เลือก “อนุญาตตลอดเวลา” ในหน้าจอถัดไป</string>
     <string name="open_location_settings">เปิดการตั้งค่าตำแหน่ง</string>
-    <string name="location_services_unavailable">ไม่สามารถใช้บริการตำแหน่งได้</string>
-    <string name="enable_bluetooth">เปิดบลูทูธ</string>
-    <string name="bluetooth_not_supported">ไม่รองรับบลูทูธ</string>
+    <string name="location_services_unavailable">บริการตำแหน่งใช้งานไม่ได้</string>
+    <string name="enable_bluetooth">เปิด Bluetooth</string>
+    <string name="bluetooth_not_supported">ไม่รองรับ Bluetooth</string>
     <string name="continue_btn">ดำเนินการต่อ</string>
     <string name="initializing_mesh_network">กำลังเริ่มต้นเครือข่ายเมช</string>
-    <string name="setup_not_complete">ตั้งค่าไม่เสร็จสมบูรณ์</string>
+    <string name="setup_not_complete">การตั้งค่ายังไม่เสร็จสมบูรณ์</string>
     <string name="try_again">ลองอีกครั้ง</string>
+    <string name="open_settings">เปิดการตั้งค่า</string>
     <string name="grant_permissions">ให้สิทธิ์</string>
-    <string name="location_tracking_warning">bitchat ไม่ติดตามตำแหน่งของคุณ</string>
-    <string name="you_suffix"> (คุณ)</string>
+    <string name="you_suffix">" (คุณ)"</string>
     <string name="type_a_message_placeholder">พิมพ์ข้อความ…</string>
     <string name="mention">กล่าวถึง</string>
-    <string name="version_prefix">v%1$s</string>
-    <string name="image_star">image/*</string>
     <string name="media_type_image">รูปภาพ</string>
     <string name="media_type_file">ไฟล์</string>
 
-    <!-- ตัวช่วยข้อความการแจ้งเตือน -->
-    <string name="reaction_preview">ความรู้สึก: %1$s</string>
+    <!-- Notification text helpers -->
+    <string name="reaction_preview">แสดงความรู้สึก %1$s</string>
     <string name="cd_react_with">แสดงความรู้สึกด้วย %1$s</string>
     <string name="cd_more_emoji">อีโมจิเพิ่มเติม</string>
     <string name="emoji_search_hint">ค้นหาอีโมจิ</string>
@@ -252,118 +873,74 @@
     <string name="emoji_category_objects">สิ่งของ</string>
     <string name="emoji_category_symbols">สัญลักษณ์</string>
     <string name="emoji_category_flags">ธง</string>
-    <string name="notification_sent_image">📷 ส่งรูปภาพแล้ว</string>
-    <string name="notification_sent_voice">🎤 ส่งบันทึกเสียงแล้ว</string>
-    <string name="notification_sent_file">📎 ส่งไฟล์แล้ว</string>
 
-    <!-- การช่วยสำหรับการเข้าถึงของเครื่องเล่นเสียง -->
+    <!-- Voice player accessibility -->
     <string name="cd_play_voice">เล่น</string>
     <string name="cd_pause_voice">หยุดชั่วคราว</string>
 
-    <!-- คำอธิบายสิทธิ์ -->
-    <string name="onboarding_privacy">ไม่มีการติดตาม แชตผ่านบลูทูธทำงานแบบออฟไลน์ ส่วนแชต geohash ใช้อินเทอร์เน็ต</string>
+    <!-- Permission descriptions -->
+    <string name="onboarding_privacy">ไม่มีการติดตาม แชทผ่าน Bluetooth ทำงานแบบออฟไลน์ ส่วนแชท geohash ใช้อินเทอร์เน็ต</string>
     <string name="location_privacy_note">bitchat ไม่เคยติดตามตำแหน่งของคุณ</string>
     <string name="perm_granted">อนุญาตแล้ว</string>
-    <string name="perm_nearby_devices_desc">แชตกับคนใกล้เคียงผ่านบลูทูธ</string>
-    <string name="perm_location_desc">Android กำหนดให้ใช้เพื่อสแกนหาอุปกรณ์บลูทูธ</string>
-    <string name="perm_wifi_aware_desc">แชตกับคนใกล้เคียงผ่าน Wi‑Fi</string>
+    <string name="perm_nearby_devices_desc">แชทกับคนใกล้เคียงผ่าน Bluetooth</string>
+    <string name="perm_location_desc">Android กำหนดให้ใช้เพื่อสแกนหาอุปกรณ์ Bluetooth</string>
+    <string name="perm_wifi_aware_desc">แชทกับคนใกล้เคียงผ่าน Wi‑Fi</string>
     <string name="perm_background_location_desc">ค้นหาผู้คนขณะปิดแอป</string>
     <string name="perm_notifications_desc">รับรู้เมื่อมีข้อความส่วนตัว</string>
-    <string name="perm_background_activity_desc">คงการเชื่อมต่อเครือข่ายเมชไว้ขณะปิดแอป</string>
+    <string name="perm_background_activity_desc">คงการเชื่อมต่อเมชไว้ขณะปิดแอป</string>
     <string name="perm_type_nearby_devices">อุปกรณ์ใกล้เคียง</string>
     <string name="perm_type_precise_location">ตำแหน่งที่แม่นยำ</string>
     <string name="perm_type_background_location">ตำแหน่งในเบื้องหลัง</string>
     <string name="perm_type_notifications">การแจ้งเตือน</string>
     <string name="perm_type_background_activity">กิจกรรมในเบื้องหลัง</string>
-    <string name="background_location_settings_tip">เลือก “อนุญาตตลอดเวลา” ในหน้าจอถัดไป</string>
 
-    <!-- กล่องโต้ตอบรหัสผ่าน -->
+    <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">ป้อนรหัสผ่านของช่อง</string>
-    <string name="pwd_prompt_message">ช่อง %1$s มีการป้องกันด้วยรหัสผ่าน ป้อนรหัสผ่านเพื่อเข้าร่วม</string>
+    <string name="pwd_prompt_message">ช่อง %1$s มีรหัสผ่านป้องกันอยู่ ป้อนรหัสผ่านเพื่อเข้าร่วม</string>
     <string name="pwd_label">รหัสผ่าน</string>
     <string name="join">เข้าร่วม</string>
     <string name="cancel">ยกเลิก</string>
+    <string name="tor_not_available_in_this_build">Tor ใช้ไม่ได้ในบิลด์นี้</string>
+    <string name="checking">กำลังตรวจสอบ…</string>
+    <string name="apk_not_ready_please_prepare_it_first">APK ยังไม่พร้อม โปรดเตรียมก่อน</string>
 
-    <!-- พหูพจน์ -->
-    <plurals name="notification_and_more">
-        <item quantity="one">และอีก %d</item>
-        <item quantity="other">และอีก %d</item>
-    </plurals>
+    <!-- Plurals -->
 
     <plurals name="people_count">
-        <item quantity="one">1 คน</item>
         <item quantity="other">%d คน</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
-    <string name="mesh_service_notification_content">Mesh กำลังทำงาน — %1$d เพื่อน</string>
-
-  <string name="verify_title">verify</string>
-  <string name="verify_my_qr_title">scan to verify me</string>
-  <string name="verify_scan_prompt_friend">scan someone elses qr</string>
-  <string name="verify_scan_someone">scan someone elses qr</string>
-  <string name="verify_show_my_qr">show my qr</string>
-  <string name="verify_remove">remove verification</string>
-  <string name="verify_qr_unavailable">qr unavailable</string>
-  <string name="verify_camera_permission">camera permission is needed to scan qr codes</string>
-  <string name="verify_request_camera">enable camera</string>
-  <string name="verify_paste_label">paste verification url</string>
-  <string name="verify_validate">validate</string>
-  <string name="verify_scanned">verification requested</string>
-  <string name="security_verification_title">security verification</string>
-  <string name="fingerprint_their">their fingerprint</string>
-  <string name="fingerprint_yours">your fingerprint</string>
-  <string name="fingerprint_pending">handshake pending</string>
-  <string name="fingerprint_no_peer">open a private chat to view fingerprints</string>
-  <string name="fingerprint_status_verified">encrypted &amp; verified</string>
-  <string name="fingerprint_status_encrypted">encrypted</string>
-  <string name="fingerprint_status_handshaking">handshaking</string>
-  <string name="fingerprint_status_failed">handshake failed</string>
-  <string name="fingerprint_status_uninitialized">not encrypted</string>
-  <string name="fingerprint_verified_label">verified</string>
-  <string name="fingerprint_verified_message">you have verified this persons identity.</string>
-  <string name="fingerprint_not_verified_label">not verified</string>
-  <string name="fingerprint_not_verified_message_fmt">compare these fingerprints with %1$s using a secure channel.</string>
-  <string name="fingerprint_mark_verified">mark as verified</string>
-  <string name="fingerprint_start_handshake">start handshake</string>
-  <string name="fingerprint_copy">copy</string>
-  <string name="verify_mutual_match_title">Mutual verification</string>
-  <string name="verify_mutual_match_body">You and %1$s verified each other</string>
-  <string name="verify_mutual_system_message">mutual verification with %1$s</string>
-  <string name="verify_success_title">Verified</string>
-  <string name="verify_success_body">You verified %1$s</string>
-  <string name="verify_success_system_message">verified %1$s</string>
-    <string name="cd_open_about">เปิดเกี่ยวกับ</string>
+    <string name="bluetooth_recommended">แนะนำให้เปิด Bluetooth</string>
     <string name="about_language">ภาษา</string>
     <string name="about_app_language">ภาษาของแอป</string>
     <string name="about_system_default">ค่าเริ่มต้นของระบบ</string>
-    <string name="about_select_language">เลือกภาษา</string>
-    <string name="about_spam_filter_title">ตัวกรองสแปม</string>
-    <string name="about_spam_filter_desc">ซ่อนข้อความสาธารณะจากผู้ที่ส่งข้อความเร็วเกินไป ส่งข้อความซ้ำ หรือส่งลิงก์จำนวนมากเกินไป</string>
     <string name="globe_live">สด</string>
     <string name="globe_connecting">กำลังเชื่อมต่อ</string>
     <string name="globe_offline">ออฟไลน์</string>
     <string name="globe_hint_drag">หมุน</string>
     <string name="globe_hint_pinch">ซูม</string>
     <string name="globe_hint_tap">แตะที่จุด</string>
+    <!-- Messages in an hour, such as 41/h. -->
+    <string name="globe_messages_per_hour">%1$s/ชม.</string>
     <string name="globe_no_activity">ไม่มีกิจกรรมล่าสุด</string>
     <string name="cd_show_whole_globe">แสดงลูกโลกทั้งใบ</string>
     <string name="cd_globe_activity">แชทที่ใช้งานอยู่ %1$d รายการ ออนไลน์ %2$d คน</string>
-    <string name="cd_channel_activity">%1$d คน ข้อความ %2$d รายการในชั่วโมงที่ผ่านมา</string>
+    <string name="cd_channel_activity">%1$d คน %2$d ข้อความในชั่วโมงที่ผ่านมา</string>
+
     <!-- Walkie-talkie -->
     <string name="walkie_title">วิทยุสื่อสาร</string>
     <string name="cd_open_walkie">เปิดวิทยุสื่อสาร</string>
     <string name="walkie_nearby_count">ใกล้เคียง %1$d คน</string>
     <string name="walkie_hold_to_talk">กดค้างไว้เพื่อพูด</string>
     <string name="walkie_on_air">กำลังออกอากาศ</string>
-    <string name="walkie_recording">กำลังบันทึก</string>
+    <string name="walkie_recording">กำลังอัดเสียง</string>
     <string name="walkie_release_to_cancel">ปล่อยเพื่อยกเลิก</string>
     <string name="walkie_sent">ส่งแล้ว</string>
     <string name="walkie_sent_at_limit">ส่งแล้ว · จำกัด 1 นาที</string>
     <string name="walkie_failed">ไมโครโฟนใช้งานไม่ได้</string>
     <string name="walkie_talking">%1$s กำลังพูด</string>
     <string name="walkie_ready_voice_note">ข้อความเสียงเท่านั้น</string>
-    <string name="walkie_ready_live_off">ปิดเสียงสดอยู่</string>
+    <string name="walkie_ready_live_off">ปิดเสียงพูดสดอยู่</string>
     <string name="walkie_hint_slide_cancel">เลื่อนขึ้นเพื่อยกเลิก</string>
     <string name="walkie_a11y_talk">เริ่มพูด</string>
     <string name="walkie_a11y_send">ส่ง</string>
@@ -372,4 +949,55 @@
     <string name="walkie_a11y_next_channel">ช่องถัดไป</string>
     <string name="walkie_a11y_previous_channel">ช่องก่อนหน้า</string>
     <string name="walkie_alone_title">ยังไม่มีใครอยู่ในระยะ</string>
+    <!-- Mesh bridge & internet gateway -->
+    <string name="about_mesh_bridge_title">บริดจ์เมช</string>
+    <string name="about_mesh_bridge_desc">เชื่อมกลุ่มเมชใกล้เคียงที่แยกกันผ่านอินเทอร์เน็ต และแบ่งอินเทอร์เน็ตให้อุปกรณ์ออฟไลน์ใช้ช่องตามตำแหน่งได้</string>
+    <string name="about_mesh_bridge_cell">เซลล์นัดพบ: %1$s</string>
+    <string name="about_mesh_bridge_no_cell">ยังไม่มีเซลล์นัดพบ — ต้องใช้สิทธิ์เข้าถึงตำแหน่งหรืออุปกรณ์บริดจ์ใกล้เคียง</string>
+    <string name="bridge_people_section_title">ผ่านบริดจ์</string>
+    <string name="cd_bridge_scope_bridged">ผ่านบริดจ์: ข้อความจะไปถึงคนที่อยู่อีกฝั่งของบริดจ์เมชด้วย</string>
+    <string name="cd_bridge_scope_nearby_only">ใกล้เคียงเท่านั้น: ข้อความจะอยู่ภายในระยะสัญญาณในพื้นที่</string>
+    <string name="cd_bridged_message">มาถึงผ่านบริดจ์เมช</string>
+    <string name="cd_bridged_peers">%1$d คนผ่านบริดจ์</string>
+
+    <!-- Offline app sharing over a hotspot -->
+    <string name="hotspot_title">แชร์ bitchat</string>
+    <string name="hotspot_intro_title">การแชร์แอปแบบออฟไลน์</string>
+    <string name="hotspot_how_title">วิธีการทำงาน</string>
+    <string name="hotspot_how_1">อุปกรณ์ของคุณสร้างฮอตสปอต Wi-Fi</string>
+    <string name="hotspot_how_2">คนอื่นเชื่อมต่อกับฮอตสปอตของคุณ</string>
+    <string name="hotspot_how_3">เขาสแกนรหัส QRหรือป้อน URL</string>
+    <string name="hotspot_how_4">bitchat ดาวน์โหลดลงอุปกรณ์ของเขาโดยตรง</string>
+    <string name="hotspot_permission_title">ต้องให้สิทธิ์</string>
+    <string name="hotspot_permission_nearby_and_network">bitchat ต้องใช้สิทธิ์เข้าถึงอุปกรณ์ใกล้เคียงและเครือข่ายภายใน เพื่อสร้างฮอตสปอต Wi-Fi และส่งแอปให้อุปกรณ์ที่เชื่อมต่อ</string>
+    <string name="hotspot_permission_nearby">bitchat ต้องใช้สิทธิ์เข้าถึงอุปกรณ์ใกล้เคียง เพื่อสร้างฮอตสปอต Wi-Fi สำหรับแชร์แอปแบบออฟไลน์</string>
+    <string name="hotspot_permission_location">bitchat ต้องใช้สิทธิ์เข้าถึงตำแหน่งเพื่อสร้างฮอตสปอต Wi-Fi โดย Android กำหนดให้ใช้สำหรับการสแกน Wi-Fi แต่ไม่มีการเก็บข้อมูลตำแหน่ง</string>
+    <string name="hotspot_note_title">หมายเหตุ</string>
+    <string name="hotspot_note_body">ระบบจะสร้างฮอตสปอต Wi-Fi บนอุปกรณ์ของคุณ การเชื่อมต่อ Wi-Fi ปัจจุบันอาจหยุดชะงัก</string>
+    <string name="hotspot_start">เริ่มฮอตสปอต</string>
+    <string name="hotspot_starting">กำลังเริ่มฮอตสปอต…</string>
+    <string name="hotspot_tab_wifi">Wi-Fi</string>
+    <string name="hotspot_tab_website">เว็บไซต์</string>
+    <string name="hotspot_active">ฮอตสปอตเปิดอยู่</string>
+    <string name="hotspot_step_1_title">ขั้นตอนที่ 1: เชื่อมต่อ Wi-Fi</string>
+    <string name="hotspot_step_1_body">ให้คนอื่นสแกนรหัส QRนี้เพื่อเชื่อมต่อ:</string>
+    <string name="cd_hotspot_wifi_qr">รหัส QRของ Wi-Fi</string>
+    <string name="hotspot_enter_manually">หรือป้อนเอง</string>
+    <string name="hotspot_ssid">ชื่อเครือข่าย (SSID)</string>
+    <string name="hotspot_step_2_title">ขั้นตอนที่ 2: ดาวน์โหลด bitchat</string>
+    <string name="hotspot_step_2_body">หลังจากเชื่อมต่อ Wi-Fi แล้ว ให้สแกนรหัส QRนี้:</string>
+    <string name="cd_hotspot_url_qr">รหัส QRของ URL เว็บไซต์</string>
+    <string name="hotspot_open_in_browser">หรือเปิดในเบราว์เซอร์</string>
+    <string name="hotspot_url">URL เว็บไซต์</string>
+    <string name="hotspot_instructions_title">คำแนะนำ</string>
+    <string name="hotspot_instructions_1">ตรวจสอบว่าคุณเชื่อมต่อกับเครือข่าย Wi-Fi ด้านบนแล้ว</string>
+    <string name="hotspot_instructions_2">เปิดเว็บเบราว์เซอร์ในอุปกรณ์ของคุณ</string>
+    <string name="hotspot_instructions_3">ไปที่ URL ด้านบนหรือสแกนรหัส QR</string>
+    <string name="hotspot_instructions_4">แตะ \'Download bitchat\'</string>
+    <string name="hotspot_instructions_5">ติดตั้ง APK ที่ดาวน์โหลดมา</string>
+    <string name="hotspot_error_title">ข้อผิดพลาด</string>
+    <string name="cd_cancel_recording">ยกเลิกการอัดเสียง</string>
+    <string name="voice_slide_to_cancel">เลื่อนเพื่อยกเลิก</string>
+    <string name="voice_live_label">สด</string>
+    <string name="file_too_large_to_send">ส่ง %1$s ไม่ได้: ไฟล์ใหญ่เกินไป (%2$d MB สูงสุด %3$d MB)</string>
 </resources>

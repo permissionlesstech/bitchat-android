@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -169,7 +170,7 @@ class MessageAccessibilityTest {
         compose.setContent {
             PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
         }
-        compose.onNodeWithText("TIME · 75%").assertIsDisplayed()
+        compose.onNodeWithText("${RtlBidiHelper.isolate("TIME")} · 75%").assertIsDisplayed()
     }
 
     @Test

@@ -75,6 +75,7 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
+import com.bitchat.android.ui.levelName
 import com.bitchat.android.ui.GeohashPickerActivity
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -207,9 +208,9 @@ internal fun PlaceFeedPlacePicker(
                             if (index > 0) PlaceFeedRowDivider()
                             val name = locationNames[channel.level]
                             PlaceRow(
-                                title = name ?: levelLabel(channel.level),
+                                title = name ?: levelName(channel.level),
                                 subtitle = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
-                                caption = if (name != null) levelLabel(channel.level) else null,
+                                caption = if (name != null) levelName(channel.level) else null,
                                 icon = PaperIcons.MapPin,
                                 selected = current?.geohash == channel.geohash,
                                 onClick = {
@@ -287,16 +288,6 @@ internal fun PlaceFeedPlacePicker(
             }
         }
     }
-}
-
-@Composable
-private fun levelLabel(level: GeohashChannelLevel): String = when (level) {
-    GeohashChannelLevel.BUILDING -> stringResource(R.string.location_level_building)
-    GeohashChannelLevel.BLOCK -> stringResource(R.string.location_level_block)
-    GeohashChannelLevel.NEIGHBORHOOD -> stringResource(R.string.location_level_neighborhood)
-    GeohashChannelLevel.CITY -> stringResource(R.string.location_level_city)
-    GeohashChannelLevel.PROVINCE -> stringResource(R.string.location_level_province)
-    GeohashChannelLevel.REGION -> stringResource(R.string.location_level_region)
 }
 
 /**

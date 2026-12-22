@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
@@ -270,7 +271,7 @@ fun PaperMessageMeta(
         }
         val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
         val text = buildString {
-            append(timeFormatter.format(message.timestamp))
+            append(RtlBidiHelper.isolate(timeFormatter.format(message.timestamp)))
             message.powDifficulty?.takeIf { it > 0 }?.let { append(" · ⛨${it}b") }
             // Transfer progress: the file is still on its way out.
             if (status is DeliveryStatus.PartiallyDelivered && status.total > 0) {
@@ -486,7 +487,7 @@ fun PaperSystemLine(
     val haptic = LocalHapticFeedback.current
     // Plain centred text; its time shows when it is tapped.
     var showsTime by rememberSaveable(message.id) { mutableStateOf(false) }
-    val time = timeFormatter.format(message.timestamp)
+    val time = RtlBidiHelper.isolate(timeFormatter.format(message.timestamp))
     Column(
         modifier = modifier
             .fillMaxWidth()

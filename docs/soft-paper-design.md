@@ -285,6 +285,12 @@ read as a second family.
 
 ## Text and languages
 
+- Every text exists in every language. A new or changed English text is translated in the same
+  change, and one that is no longer used is removed from all files. `TranslationSyncTest` checks
+  names and placeholders; lint reports what is missing.
+- Units and lengths of time come from the strings too: `41/h` and `~5000 km` are `41/ч` in Russian.
+- Texts in tight spots (segmented tabs, check-ins, compass letters) need a short word, about 11
+  characters. Private groups go by their name, without `#`.
 - Each message reads in the direction of its own language, whatever the app's language is.
   Commands, codes, amounts and `/@name` are always left to right (`RtlBidiHelper`).
 - Scripts that join their letters, such as Arabic and Devanagari, get no letter spacing. Use

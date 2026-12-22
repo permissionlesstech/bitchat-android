@@ -1,123 +1,532 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bitchat</string>
-
-    <!-- 権限の説明 -->
-    <string name="permission_bluetooth_rationale">Bluetooth の許可は、インターネットなしで他の人と直接チャットするために必要です。</string>
-    <string name="permission_location_rationale">位置情報の許可は、Bluetooth で近くのデバイスを見つけるために必要です。</string>
-    <string name="permission_notification_rationale">通知の許可は、新しいメッセージをお知らせするために必要です。</string>
-
-    <!-- プレースホルダー / 基本 UI -->
+    <string name="cashu_pay_via">Cashu で支払う</string>
+    <string name="cashu_payment_description">Cashu での支払い</string>
+    <string name="cashu_copy_token">トークンをコピー</string>
+    <string name="cashu_redeem_wallet">ウォレットで受け取る</string>
+    <string name="cashu_redeem_web">ウェブで受け取る</string>
+    <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">ニックネーム</string>
-    <string name="message_hint">メッセージを入力…</string>
     <string name="channel_password_hint">パスワード</string>
-    <string name="join_channel">チャンネルに参加</string>
-    <string name="leave_channel">退出</string>
     <string name="send_message">送信</string>
-    <string name="show_commands">コマンドを表示</string>
     <string name="back">戻る</string>
     <string name="channels">チャンネル</string>
-    <string name="online_users">オンラインユーザー</string>
-    <string name="no_one_connected">接続中のユーザーはいません</string>
-    <string name="emergency_clear_hint">3 回タップで全データを消去</string>
+    <string name="private_group">プライベートグループ</string>
+    <plurals name="group_member_count">
+        <item quantity="other">メンバー %1$d 人</item>
+    </plurals>
+    <string name="cd_group_member_actions">%1$s の操作</string>
+    <string name="group_new">新規グループ</string>
+    <string name="group_create_action">グループを作成</string>
+    <string name="group_name_hint">グループ名 (例: 週末旅行)</string>
+    <string name="group_create_explanation">メッセージはエンドツーエンドで暗号化されます。近くでは Bluetooth メッシュ、メンバーがオンラインのときは Nostr を通じて届きます。</string>
+    <string name="group_add_members_optional">メンバーを追加 (任意)</string>
+    <string name="group_add_members">メンバーを追加</string>
+    <string name="group_add_selected">追加</string>
+    <string name="group_no_candidates_create">追加できる近くの人やお気に入りがまだいません。先にグループを作成して、あとからメンバーを追加できます。</string>
+    <string name="group_no_candidates">ほかに追加できる近くの人やお気に入りはまだいません。</string>
+    <string name="group_info">グループ情報</string>
+    <string name="group_members">メンバー</string>
+    <string name="group_members_summary">メンバー %1$d/%2$d 人 · 暗号化済み</string>
+    <string name="group_creator">作成者</string>
+    <string name="group_co_admin">共同管理者</string>
+    <string name="group_you">%1$s (あなた)</string>
+    <string name="group_route_mesh">Bluetooth</string>
+    <string name="group_make_admin">管理者にする</string>
+    <string name="group_demote">管理者から外す</string>
+    <string name="group_remove">削除</string>
+    <string name="group_remove_title">%1$s を削除しますか？</string>
+    <string name="group_remove_explanation">この相手は新しいメッセージを読めなくなります。受信済みのメッセージは相手のデバイスに残ります。</string>
+    <string name="group_leave">グループを退出</string>
+    <string name="group_leave_title">このグループを退出しますか？</string>
+    <string name="group_leave_explanation">グループとそのメッセージがこのデバイスから削除されます。戻るには、管理者にもう一度追加してもらう必要があります。</string>
+    <string name="group_usage">使い方: /group create &lt;名前&gt; · invite @name · remove @name · leave · list</string>
+    <string name="group_usage_create">使い方: /group create &lt;名前&gt;</string>
+    <string name="group_usage_invite">使い方: /group invite @name</string>
+    <string name="group_usage_remove">使い方: /group remove @name</string>
+    <string name="group_commands_mesh_only">グループのコマンドは、メッシュチャットとプライベートグループでのみ使えます</string>
+    <string name="group_created">プライベートグループ %1$s を作成しました</string>
+    <string name="group_invited">%1$s を %2$s に招待しました</string>
+    <string name="group_removed_member">%1$s を削除し、グループの鍵を変更しました</string>
+    <string name="group_promoted">%1$s が管理者になりました</string>
+    <string name="group_demoted">%1$s は管理者ではなくなりました</string>
+    <string name="group_self_promoted">あなたが管理者になりました</string>
+    <string name="group_self_demoted">あなたは管理者ではなくなりました</string>
+    <string name="group_left">%1$s を退出しました</string>
+    <string name="group_joined">%2$s の招待で %1$s に参加しました</string>
+    <string name="group_removed_from">%1$s から削除されました</string>
+    <string name="group_none">参加しているプライベートグループはありません</string>
+    <string name="group_list_header">プライベートグループ:</string>
+    <string name="group_list_line">%1$s — %2$d/%3$d</string>
+    <string name="group_list_own_line">%1$s (作成者) — %2$d/%3$d</string>
+    <string name="group_still_loading">プライベートグループを読み込み中です。少し待ってからもう一度お試しください</string>
+    <string name="group_identity_not_ready">暗号用の ID の準備がまだできていません</string>
+    <string name="group_name_too_long">グループ名は 40 文字以内にしてください</string>
+    <string name="group_create_failed">グループを作成できませんでした</string>
+    <string name="group_rotate_failed">グループの鍵を変更できませんでした</string>
+    <string name="group_leave_failed">グループを退出できませんでした</string>
+    <string name="group_open_first">先にプライベートグループを開いてください</string>
+    <string name="group_admins_only">この操作はグループの管理者のみができます</string>
+    <string name="group_full">グループのメンバーは最大 %1$d 人です</string>
+    <string name="group_contact_unavailable">この相手にはもう連絡できません</string>
+    <string name="group_user_not_found">ユーザー「%1$s」が見つかりません</string>
+    <string name="group_not_a_member">%1$s はこのグループのメンバーではありません</string>
+    <string name="group_name_ambiguous">「%1$s」という名前の人が複数います。次のいずれかを使ってください: %2$s</string>
+    <string name="group_already_member">%1$s はすでにメンバーです</string>
+    <string name="group_not_supported">%1$s のアプリのバージョンはプライベートグループに対応していません</string>
+    <string name="group_support_unknown">%1$s がプライベートグループに対応しているか、まだ確認できていません。少し待ってからもう一度お試しください</string>
+    <string name="group_not_reachable">%1$s は近くにいません。Nostr でも連絡できません</string>
+    <string name="group_cannot_remove_creator">グループの作成者は削除できません</string>
+    <string name="group_cannot_demote_creator">グループの作成者は常に管理者です</string>
+    <string name="group_unavailable">このプライベートグループは利用できません</string>
+    <string name="group_send_failed">メッセージを暗号化できませんでした</string>
+    <string name="group_media_voice_only">グループで送れるのは今のところ音声メッセージだけです。ほかのファイルにはまだ対応していません</string>
+    <string name="message_not_delivered_retry">未配信 · タップして再試行</string>
+    <string name="media_retry_file_gone">再送信できません。ファイルがこのスマートフォンに残っていません。</string>
+    <string name="group_message_not_delivered">未配信</string>
+    <string name="network_search">チャットや人を検索</string>
+    <string name="network_no_results">一致する結果はありません</string>
+    <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
+    <string name="crew_radar_title">仲間レーダー</string>
+    <string name="cd_crew_radar">仲間レーダーを開く</string>
+    <plurals name="crew_member_count">
+        <item quantity="other">メンバー %d 人</item>
+    </plurals>
+    <string name="crew_alert_sos">%1$s が SOS を発信しました</string>
+    <string name="crew_alert_need_help">%1$s が助けを求めています</string>
+    <string name="crew_alert_share_to_see">位置情報を共有すると、方向がわかります。</string>
+    <string name="crew_alert_battery">バッテリー残量 %1$d%%</string>
+    <string name="crew_compass">コンパス</string>
+    <string name="cd_crew_compass">コンパス。スマートフォンの向きに合わせてレーダーが回転します</string>
+    <string name="crew_radar_one_pin">共有しているのは %1$s だけです。あなたも共有すると距離がわかります。</string>
+    <string name="crew_radar_center_local">自分が中心 · 共有していません</string>
+    <string name="crew_radar_center_member">%1$s からの距離</string>
+    <string name="crew_radar_center_middle">仲間全体が中心</string>
+    <string name="crew_radar_no_pins">まだ誰も共有していません。</string>
+    <string name="crew_radar_no_other_pins">まだほかに誰も共有していません。</string>
+    <string name="cd_crew_radar_summary">仲間レーダー。%1$s</string>
+    <string name="cd_crew_radar_member">%1$s、%3$sに %2$s</string>
+    <string name="crew_share_title">現在地をライブ共有</string>
+    <string name="crew_share_off_hint">%1$sごとに更新</string>
+    <string name="crew_share_live">ライブ共有中</string>
+    <string name="cd_crew_share_duration">%1$s。共有時間を変更</string>
+    <string name="crew_share_locating">現在地を確認しています…</string>
+    <string name="crew_share_no_fix">測位できません。屋外でお試しください。</string>
+    <string name="crew_share_unavailable">位置情報を取得できません</string>
+    <string name="crew_share_not_sent">位置情報を送信できませんでした</string>
+    <string name="crew_share_duration_1_h">1 時間</string>
+    <string name="crew_share_duration_3_h">3 時間</string>
+    <string name="crew_share_duration_8_h">8 時間</string>
+    <string name="crew_share_duration_until_stopped">停止するまで</string>
+    <plurals name="cd_crew_share_duration_hours">
+        <item quantity="other">%d 時間</item>
+    </plurals>
+    <string name="crew_share_note">グループ内のみ。停止後 %1$sで消えます。</string>
+    <string name="crew_just_now">たった今</string>
+    <plurals name="crew_minutes_left">
+        <item quantity="other">残り %d 分</item>
+    </plurals>
+    <plurals name="crew_hours_left">
+        <item quantity="other">残り %d 時間</item>
+    </plurals>
+    <plurals name="crew_duration_minutes">
+        <item quantity="other">%d 分</item>
+    </plurals>
+    <plurals name="crew_duration_seconds">
+        <item quantity="other">%d 秒</item>
+    </plurals>
+    <string name="crew_location_needed">位置情報の権限が必要です。</string>
+    <string name="crew_location_permission_blocked">位置情報が許可されていません。</string>
+    <string name="crew_location_system_off">位置情報がオフです。</string>
+    <string name="crew_allow">許可</string>
+    <string name="crew_open_settings">設定を開く</string>
+    <string name="crew_check_in_hint">状況報告はメッセージとして送信されます。</string>
+    <string name="crew_check_in_hint_with_pin">状況報告は位置情報付きで送信されます。</string>
+    <string name="crew_status_safe">無事</string>
+    <string name="crew_status_moving">移動中</string>
+    <string name="crew_status_at_meetup">集合場所に到着</string>
+    <string name="crew_status_meetup_short">集合場所</string>
+    <string name="crew_status_need_help">助けが必要</string>
+    <string name="crew_sos_hold">長押しで SOS</string>
+    <string name="crew_check_in_failed">状況報告を送信できませんでした。</string>
+    <string name="crew_confirm_sos_title">SOS を送信しますか？</string>
+    <string name="crew_confirm_need_help_title">助けを求めますか？</string>
+    <string name="crew_confirm_urgent_text">%1$s の全員にすぐに通知します。</string>
+    <string name="crew_confirm_urgent_text_with_pin">%1$s の全員に、あなたの位置情報付きですぐに通知します。</string>
+    <string name="crew_confirm_send_sos">SOS を送信</string>
+    <string name="crew_confirm_send_need_help">助けを求める</string>
+    <string name="crew_members">仲間</string>
+    <string name="crew_you">あなた</string>
+    <string name="crew_not_checked_in">報告なし</string>
+    <string name="crew_member_is_center">中心</string>
+    <string name="cd_crew_member_from">%1$s、%3$s から %2$s</string>
+    <string name="crew_member_no_reference">共有中</string>
+    <string name="crew_member_no_pin">位置なし</string>
+    <string name="crew_distance_meters">%1$d m</string>
+    <string name="crew_distance_kilometers">%1$s km</string>
+    <string name="cd_crew_battery">バッテリー残量 %1$d パーセント</string>
+    <string name="crew_privacy_footer">暗号化済み · メモリ内のみ</string>
+    <string name="crew_direction_n">北</string>
+    <string name="crew_direction_ne">北東</string>
+    <string name="crew_direction_e">東</string>
+    <string name="crew_direction_se">南東</string>
+    <string name="crew_direction_s">南</string>
+    <string name="crew_direction_sw">南西</string>
+    <string name="crew_direction_w">西</string>
+    <string name="crew_direction_nw">北西</string>
+    <string name="cd_crew_direction_n">北</string>
+    <string name="cd_crew_direction_ne">北東</string>
+    <string name="cd_crew_direction_e">東</string>
+    <string name="cd_crew_direction_se">南東</string>
+    <string name="cd_crew_direction_s">南</string>
+    <string name="cd_crew_direction_sw">南西</string>
+    <string name="cd_crew_direction_w">西</string>
+    <string name="cd_crew_direction_nw">北西</string>
+    <string name="no_one_connected">接続中の人はいません</string>
     <string name="messages_title">メッセージ</string>
+    <string name="cd_messages_unread">メッセージ、未読あり</string>
+    <string name="profile_title">プロフィール</string>
+    <string name="person_mute">ミュート</string>
+    <string name="person_block">ブロック</string>
+    <string name="person_unblock">ブロックを解除</string>
+    <string name="person_unblock_title">%1$s のブロックを解除しますか？</string>
+    <string name="person_unblock_text">この相手からのメッセージが再び届くようになります。</string>
+    <string name="person_block_title">%1$s をブロックしますか？</string>
+    <string name="person_block_text">この相手からのメッセージは届かなくなります。ブロックを解除するには、「メッセージ」で相手をタップします。</string>
+    <string name="command_clear">このチャットを消去</string>
+    <string name="command_clear_next">送信するとこのチャットを消去します</string>
+    <string name="command_hug">ハグを送る</string>
+    <string name="command_name_next">名前を入力して送信</string>
+    <string name="command_join">チャンネルに参加、または作成</string>
+    <string name="command_join_next">チャンネル名を入力して送信</string>
+    <string name="command_pay">Cashu の ecash を送る</string>
+    <string name="command_pay_next">Cashu トークンを貼り付けて送信</string>
+    <string name="command_slap">誰かをニジマスでひっぱたく</string>
+    <string name="command_unblock">ブロックを解除する</string>
+    <string name="command_block">誰かをブロックする</string>
+    <string name="command_channels">自分のチャンネルを一覧表示</string>
+    <string name="command_channels_next">送信すると自分のチャンネルを一覧表示します</string>
+    <string name="command_group">プライベートグループを管理</string>
+    <string name="command_group_next">create、invite、remove、leave、list のいずれかを入力</string>
+    <string name="command_message">個別にメッセージを送る</string>
+    <string name="command_message_next">名前とメッセージを入力して送信</string>
+    <string name="command_who">近くにいる人を見る</string>
+    <string name="command_who_next">送信すると近くにいる人を表示します</string>
+    <string name="command_pass">チャンネルのパスワードを設定</string>
+    <string name="command_pass_next">新しいパスワードを入力して送信</string>
+    <string name="erase_everything">すべて消去</string>
+    <string name="chat_empty_mesh">まだ近くに誰もいません</string>
+    <string name="chat_empty">まだメッセージはありません</string>
+    <string name="chat_empty_private">あいさつしてみましょう</string>
+    <string name="channels_nearby">Bluetooth</string>
+    <string name="channels_nearby_wifi">Bluetooth と Wi-Fi</string>
+    <string name="channels_teleport_subtitle">地図で場所を選ぶか、geohash を入力</string>
 
-    <!-- バッテリー最適化 -->
-    <string name="battery_optimization_detected">バッテリー最適化を検出</string>
-    <string name="battery_optimization_disabled">バッテリー最適化は無効です</string>
-    <string name="battery_optimization_checking">バッテリー最適化を確認中</string>
-    <string name="battery_optimization_why_disable">なぜバッテリー最適化を無効にするのか</string>
-    <string name="battery_optimization_explanation">bitchat はバックグラウンドで動作して、近くのデバイスとのメッシュ接続を維持します。バッテリー最適化はこれらの接続を中断し、メッセージの遅延や欠落を引き起こす可能性があります。\n\nバッテリー最適化を無効にすると、信頼できるピアツーピア通信が可能になります。</string>
-    <string name="battery_optimization_disable_button">バッテリー最適化を無効にする</string>
-    <string name="battery_optimization_note">注: 後で Android の設定 &gt; アプリ &gt; bitchat &gt; バッテリー で変更できます。</string>
-    <string name="battery_optimization_not_supported_explanation">この端末ではバッテリー最適化の設定は不要です。bitchat は通常通り動作します。</string>
-    <string name="retry">再試行</string>
     <string name="skip">スキップ</string>
 
-    <!-- 通知 -->
-    <string name="notification_summary_more">ほか %1$d 件</string>
+    <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d 人からの %1$d 件のメッセージ</string>
-    <string name="notification_more_conversations">ほか %1$d 会話</string>
-    <string name="notification_active_peers_title">近くに bitchatter ！</string>
+    <string name="notification_more_conversations">ほか %1$d 件の会話</string>
+    <string name="notification_active_peers_title">近くに bitchat ユーザーがいます！</string>
     <plurals name="notification_active_peers_body">
         <item quantity="other">近くに %1$d 人</item>
     </plurals>
     <string name="notification_new_messages">新着メッセージ</string>
-    <string name="notification_new_location_messages">新しい位置情報メッセージ</string>
-    <string name="notification_mentions_in">%1$s でのメンション</string>
-    <string name="notification_mentions_in_more">%1$s でのメンション (+%2$d)</string>
+    <string name="notification_new_location_messages">ロケーションチャンネルの新着メッセージ</string>
+    <string name="notification_mentions_in">%1$s でメンションされました</string>
+    <string name="notification_mentions_in_more">%1$s でメンションされました (ほか %2$d 件)</string>
     <string name="notification_mentions_in_plural">%2$s で %1$d 件のメンション</string>
-    <string name="notification_new_activity_in">%1$s の新しいアクティビティ</string>
+    <string name="notification_new_activity_in">%1$s に新しい動きがあります</string>
     <string name="notification_messages_in">%1$s のメッセージ</string>
     <string name="notification_joined_conversation">%1$s が会話に参加しました</string>
-    <string name="notification_geohash_summary_title_mentions">bitchat – %1$d 件のメンション</string>
-    <string name="notification_geohash_summary_title">bitchat – ロケーションチャット</string>
-    <string name="notification_geohash_summary_text">%2$d 箇所からの %1$d 件のメッセージ</string>
-    <string name="notification_mesh_mention_title_singular">メッシュチャットでメンション</string>
+    <string name="notification_geohash_summary_title_mentions">bitchat - %1$d 件のメンション</string>
+    <string name="notification_geohash_summary_title_replies">bitchat - %1$d 件の返信</string>
+    <string name="notification_geohash_summary_title_attention">bitchat - %1$d 件の返信とメンション</string>
+    <string name="notification_geohash_summary_title">bitchat - ロケーションチャット</string>
+    <string name="notification_geohash_summary_text">%2$d か所からの %1$d 件のメッセージ</string>
+    <string name="notification_mesh_mention_title_singular">メッシュチャットでメンションされました</string>
     <string name="notification_mesh_mention_title_plural">メッシュチャットで %1$d 件のメンション</string>
-    <string name="notification_more_locations">ほか %1$d 箇所</string>
-    <string name="notification_and_more">ほか %1$d</string>
+    <string name="notification_mesh_reply_title_singular">メッシュチャットで返信がありました</string>
+    <string name="notification_mesh_reply_title_plural">メッシュチャットで %1$d 件の返信とメンション</string>
+    <string name="notification_mesh_mention_redacted_title">メッシュチャットに新しい動きがあります</string>
+    <string name="notification_geohash_reply_in">%1$s で返信がありました</string>
+    <string name="notification_geohash_replies_in_plural">%2$s で %1$d 件の返信</string>
+    <string name="notification_geohash_attention_in_plural">%2$s で %1$d 件の返信とメンション</string>
+    <string name="notification_more_locations">ほか %1$d か所</string>
+    <string name="notification_and_more">ほか %1$d 件</string>
 
-    <!-- お気に入り アクセシビリティ -->
+    <!-- Mesh Service Foreground Notification -->
+    <string name="mesh_service_channel_name">メッシュのバックグラウンドサービス</string>
+    <string name="mesh_service_channel_desc">Bluetooth メッシュをバックグラウンドで動かし続けます</string>
+    <string name="mesh_service_notification_content">メッシュ実行中 — ピア %1$d 台</string>
+    <string name="mesh_service_notification_sharing_one">メッシュ実行中 — ピア %1$d 台 · %2$s と現在地をライブ共有中</string>
+    <string name="mesh_service_notification_sharing_many">メッシュ実行中 — ピア %1$d 台 · %2$d 件のグループと現在地をライブ共有中</string>
+    <string name="mesh_service_notification_sharing_generic">メッシュ実行中 — ピア %1$d 台 · 現在地をライブ共有中</string>
+    <string name="crew_service_notification_sharing_one">%1$s と現在地をライブ共有中</string>
+    <string name="crew_service_notification_sharing_many">%1$d 件のグループと現在地をライブ共有中</string>
+    <string name="crew_service_notification_sharing_generic">現在地をライブ共有中</string>
+    <string name="crew_service_notification_redacted">現在地のライブ共有がオン</string>
+    <string name="notification_action_stop_sharing">共有を停止</string>
+
+    <!-- Favorites accessibility -->
+    <string name="cd_favorite">お気に入り</string>
+    <string name="cd_favorited_you">あなたをお気に入りに追加しています</string>
     <string name="cd_add_bookmark">ブックマークに追加</string>
 
-    <!-- チャットヘッダー &amp; アクセシビリティ -->
-    <string name="cd_teleported">テレポート済み</string>
+    <!-- Chat header &amp; accessibility -->
+    <string name="cd_delivery_sending">メッセージを送信中</string>
+    <string name="cd_delivery_sent">メッセージを送信済み</string>
+    <string name="cd_delivery_delivered">メッセージを配信済み</string>
+    <string name="cd_delivery_read">メッセージは既読</string>
+    <string name="cd_delivery_failed">メッセージの送信に失敗</string>
+    <string name="cd_delivery_partial">メッセージを送信中、%2$d 個中 %1$d 個を配信済み</string>
+    <string name="a11y_incoming_message">%1$s からの新着メッセージ: %2$s</string>
+    <string name="a11y_incoming_voice_message">音声メッセージ</string>
+    <string name="offline_not_in_mesh">オフライン · メッシュ圏外</string>
+    <string name="offline_reachable_via_nostr">メッシュ圏外 · Nostr で連絡可能</string>
+    <string name="delete">削除</string>
+    <string name="clear">クリア</string>
+    <string name="loading_conversations">プライベートな会話を読み込み中…</string>
+    <string name="conversation_storage_error">プライベートな会話を読み込めませんでした</string>
+    <string name="no_conversations_yet">プライベートな会話はここに表示されます</string>
+    <string name="mark_read">既読にする</string>
+    <string name="mark_unread">未読にする</string>
+    <string name="pin_conversation">会話をピン留め</string>
+    <string name="unpin_conversation">ピン留めを解除</string>
+    <string name="mute_conversation">会話をミュート</string>
+    <string name="unmute_conversation">ミュートを解除</string>
+    <string name="conversation_actions">会話の操作</string>
+    <string name="conversation_unread_count">未読メッセージ %1$d 件</string>
+    <string name="conversation_read">既読</string>
+    <string name="conversation_draft_preview">下書き: %1$s</string>
+    <string name="conversation_you_preview">あなた: %1$s</string>
+    <string name="conversation_you_reacted">%1$s でリアクションしました</string>
+    <string name="conversation_delete_failed">会話を削除できませんでした</string>
+    <string name="conversation_deleted">%1$s との会話を削除しました</string>
+    <string name="undo">元に戻す</string>
+    <string name="conversation_restore_failed">会話を復元できませんでした</string>
+    <string name="notification_reply">返信</string>
+    <string name="notification_mark_read">既読にする</string>
+    <string name="notification_private_message">新しいプライベートメッセージ</string>
+    <string name="notification_content_hidden">bitchat を開いて確認してください</string>
+    <string name="notification_group_invite_title">%1$s に追加されました</string>
+    <string name="notification_group_invite_redacted_title">新しいグループへの招待</string>
+    <string name="notification_group_removed_title">%1$s から削除されました</string>
+    <string name="notification_group_removed_body">あなたは %1$s から削除されました</string>
+    <string name="notification_group_admin_promoted_title">%1$s の管理者</string>
+    <string name="notification_group_admin_promoted_body">グループの管理者になりました</string>
+    <string name="notification_group_admin_demoted_title">%1$s の管理者の変更</string>
+    <string name="notification_group_admin_demoted_body">グループの管理者ではなくなりました</string>
+    <string name="notification_group_update_redacted_title">グループの更新</string>
+    <string name="notification_channel_direct_messages">プライベートメッセージ</string>
+    <string name="notification_channel_direct_messages_description">ほかのユーザーからのプライベートメッセージの通知</string>
+    <string name="notification_channel_geohash">geohash チャット</string>
+    <string name="notification_channel_geohash_description">geohash のロケーションチャンネルでのメンションとメッセージの通知</string>
+    <string name="notification_channel_crew_check_ins">仲間の状況報告</string>
+    <string name="notification_channel_crew_check_ins_description">仲間レーダーの状況報告と SOS の通知</string>
+    <string name="notification_crew_checkin_title_sos">%1$s が SOS を発信 · %2$s</string>
+    <string name="notification_crew_checkin_title_need_help">%1$s が助けを求めています · %2$s</string>
+    <string name="notification_crew_checkin_location_shared">位置情報が共有されました</string>
+    <string name="notification_crew_checkin_redacted_title">仲間からの状況報告</string>
+    <string name="notification_crew_checkin_urgent_redacted_title">仲間からの緊急の状況報告</string>
+    <string name="notification_favorite_title">%1$s があなたをお気に入りに追加しました</string>
+    <string name="notification_favorite_body_mutual">お互いにお気に入りです。Nostr でメッセージを送れます</string>
+    <string name="notification_favorite_body_one_way">あなたもお気に入りに追加すると、Nostr でやり取りを続けられます</string>
+    <string name="notification_favorite_redacted_title">新しいお気に入り</string>
+    <string name="notification_channel_place_feed">場所フィード</string>
+    <string name="notification_channel_place_feed_description">場所フィードの自分の投稿への返信とリアクションの通知</string>
+    <string name="notification_place_feed_reply_title">%1$s で返信がありました</string>
+    <string name="notification_place_feed_reaction_title">%1$s でリアクションがありました</string>
+    <string name="notification_place_feed_reaction_body">%1$s があなたの投稿に %2$s でリアクションしました</string>
+    <string name="notification_place_feed_redacted_title">場所フィードに新しい動きがあります</string>
+    <string name="you">あなた</string>
+    <string name="cd_teleported">テレポート中</string>
     <string name="cd_open_location_channels">位置情報とチャンネルの設定を開く</string>
     <string name="cd_connected_peers">接続中のピア</string>
-    <string name="cd_geohash_participants">Geohash 参加者</string>
-    <string name="cd_handshake_failed">ハンドシェイク失敗</string>
+    <string name="cd_geohash_participants">geohash の参加者</string>
+    <string name="cd_handshake_failed">ハンドシェイクに失敗しました</string>
 
-    <!-- ファイルビューア ダイアログ -->
-    <string name="file_viewer_title">📎 ファイルを受信</string>
-    <string name="file_viewer_name">📄 %1$s</string>
-    <string name="file_viewer_size">📏 サイズ: %1$s</string>
-    <string name="file_viewer_type">🏷️ 種類: %1$s</string>
+    <!-- One-shot private-media downgrade consent -->
+    <string name="private_media_legacy_title">エンドツーエンド暗号化なしで送信しますか？</string>
+    <string name="private_media_legacy_body">%2$s のアプリが古いため、%1$s を暗号化して送信できません。%3$s</string>
+    <string name="private_media_legacy_send_once">今回だけこのファイルを送信</string>
+
+    <!-- Panic wipe confirmation and outcome -->
+    <string name="panic_confirm_title">すべて消去しますか？</string>
+    <string name="panic_confirm_body">このデバイスにあるあなたの ID、鍵、メッセージ、メディアを完全に削除し、新しい ID を作成します。この操作は取り消せません。</string>
+    <string name="panic_confirm_action">消去</string>
+    <string name="system_panic_completed">すべてのデータを消去し、新しい ID を作成しました</string>
+    <string name="system_panic_incomplete">消去が完了していません。一部のデータが残っている可能性があります。もう一度試すには、自分のアイコンを 3 回タップしてください。</string>
+    <string name="wipe_incomplete_title">消去が完了しませんでした</string>
+    <string name="wipe_incomplete_body">このデバイスに一部のデータが残っている可能性があります。消去が完了するまで bitchat は起動しません。</string>
+    <string name="wipe_incomplete_retry">消去を完了する</string>
+    <string name="wipe_incomplete_retrying">消去中…</string>
+
+    <!-- File viewer dialog -->
+    <string name="file_viewer_title">📎 ファイルを受信しました</string>
     <string name="file_viewer_open_save">📂 開く / 保存</string>
-    <string name="close_with_emoji">❌ 閉じる</string>
     <string name="pick_image">画像を選択</string>
+    <string name="cd_save_current_image">表示中の画像を保存</string>
+    <string name="cd_close">閉じる</string>
+    <string name="toast_image_saved">画像を「ダウンロード」に保存しました</string>
+    <string name="toast_failed_to_save_image">画像を保存できませんでした</string>
+    <string name="cd_image_index_of">画像 %1$d / %2$d</string>
+    <string name="cd_pick_file">ファイルを選択</string>
 
-    <!-- 概要シート -->
-    <string name="about_offline_mesh_title">オフライン・メッシュチャット</string>
-    <string name="about_offline_mesh_desc">インターネットやサーバーなしで、Bluetooth LE 経由で直接通信します。近隣のデバイスを経由してメッセージを中継し、到達範囲を広げます。</string>
-    <string name="about_online_geohash_title">オンライン Geohash チャンネル</string>
-    <string name="about_online_geohash_desc">Geohash ベースのチャンネルで近くの人々とつながります。公開インターネットのリレーを介してメッシュを拡張します。</string>
+    <!-- About sheet -->
+    <string name="about_tagline">となりのグループチャット</string>
+
+    <!-- About sheet: tabs -->
+    <string name="about_tab_info">情報</string>
+    <string name="about_tab_settings">設定</string>
+
+    <!-- About sheet: how-to-use instructions -->
+    <string name="about_how_to_use_heading">使い方</string>
+    <string name="about_howto_nickname">自分のアイコンをタップしてニックネームを変更</string>
+    <string name="about_howto_channels">チャンネル名をタップしてチャンネルを切り替え</string>
+    <string name="about_howto_people">メッセージのアイコンをタップして、チャットと近くにいる人を表示</string>
+    <string name="about_howto_bookmark">チャンネルをブックマークしてリストに残す</string>
+    <string name="about_howto_mention">\@ を入力してメンション</string>
+    <string name="about_howto_commands">/ を入力して使えるコマンドを表示</string>
+    <string name="about_howto_panic">自分のアイコンを 3 回タップしてすべて消去</string>
+
+    <!-- About sheet: section labels -->
+    <string name="about_section_about">このアプリについて</string>
+    <string name="about_section_theme">テーマ</string>
+    <string name="about_section_settings">設定</string>
+
+    <!-- About sheet: feature list -->
+    <string name="about_no_tracking_title">追跡なし</string>
+    <string name="about_no_tracking_desc">サーバーもアカウントもデータ収集もありません。</string>
+
+    <!-- About sheet: settings labels -->
+    <string name="about_tor_title">Tor ネットワーク</string>
+    <string name="about_difficulty">難易度</string>
+    <string name="pow_under_a_second">1 秒未満</string>
+    <string name="place_feed_settings_pow_under_a_second">1 件の投稿につき 1 秒未満</string>
+    <string name="about_live_voice_title">ライブ通話 (プッシュトゥトーク)</string>
+    <string name="about_live_voice_desc">メッシュ上の音声をその場で再生します。指を離すと、音声メッセージとしても必ず送信されます</string>
+    <string name="about_difficulty_value">%1$d ビット • %2$s</string>
+
+    <string name="about_offline_mesh_title">オフライン通信</string>
+    <string name="about_offline_mesh_desc">インターネットもサーバーも使わずに、Bluetooth メッシュでチャットできます。メッセージは近くのデバイスを中継して、より遠くまで届きます。</string>
+    <string name="about_online_geohash_title">地域のチャンネル</string>
+    <string name="about_online_geohash_desc">geohash チャンネルで近くの人とつながれます。公開リレーを通じてメッシュの範囲が広がります。</string>
     <string name="about_e2e_title">エンドツーエンド暗号化</string>
-    <string name="about_e2e_desc">プライベートメッセージは暗号化されます。チャンネルメッセージは公開です。</string>
+    <string name="about_e2e_desc">プライベートメッセージは暗号化されます。チャンネルのメッセージは公開されます。</string>
     <string name="about_system">システム</string>
     <string name="about_light">ライト</string>
     <string name="about_dark">ダーク</string>
-    <string name="about_pow">Proof of Work</string>
-    <string name="about_pow_off">PoW オフ</string>
-    <string name="about_pow_on">PoW オン</string>
-    <string name="about_pow_tip">スパム対策として Geohash メッセージに Proof of Work を追加します。</string>
-    <string name="about_pow_difficulty">難易度: %1$d ビット (~%2$s)</string>
-    <string name="about_pow_difficulty_attempts">難易度 %1$d は約 %2$s 回のハッシュ試行が必要</string>
-    <string name="about_pow_desc_none">Proof of Work は不要</string>
-    <string name="about_pow_desc_very_low">非常に低い – 最小限のスパム対策</string>
+    <string name="chat_ui_matrix">Matrix</string>
+    <string name="chat_ui_paper">ペーパー</string>
+    <string name="about_pow">プルーフ・オブ・ワーク</string>
+    <string name="about_pow_tip">スパム対策として、geohash メッセージにプルーフ・オブ・ワークを付けます。</string>
+    <string name="about_spam_filter_title">スパムフィルター</string>
+    <string name="about_spam_filter_desc">短時間に投稿しすぎる人、同じ内容を繰り返す人、リンクを大量に貼る人の公開メッセージを非表示にします。</string>
+    <string name="about_pow_desc_none">プルーフ・オブ・ワークは不要</string>
+    <string name="about_pow_desc_very_low">とても低い – 最小限のスパム対策</string>
     <string name="about_pow_desc_low">低い – 基本的なスパム対策</string>
-    <string name="about_pow_desc_medium">中 – 良好なスパム対策</string>
+    <string name="about_pow_desc_medium">中程度 – 十分なスパム対策</string>
     <string name="about_pow_desc_high">高い – 強力なスパム対策</string>
-    <string name="about_pow_desc_very_high">非常に高い – 遅延が発生する可能性</string>
-    <string name="about_pow_desc_extreme">極めて高い – 相当な計算資源が必要</string>
+    <string name="about_pow_desc_very_high">とても高い – 遅くなる場合があります</string>
+    <string name="about_pow_desc_extreme">極めて高い – 大量の計算が必要</string>
     <string name="about_network">ネットワーク</string>
-    <string name="about_tor_off">Tor オフ</string>
-    <string name="about_tor_on">Tor オン</string>
-    <string name="about_tor_route">プライバシー向上のため、インターネット通信を Tor 経由にします。</string>
-    <string name="about_tor_status">Tor ステータス: %1$s、ブートストラップ %2$d%%</string>
-    <string name="about_last">最終: %1$s</string>
-    <string name="about_emergency_title">緊急データ消去</string>
+    <string name="about_tor_route">インターネット通信を Tor 経由にして、プライバシーを強化します。</string>
     <string name="about_debug_settings">デバッグ設定</string>
-    <string name="about_footer">オープンソース • プライバシーファースト • 分散型</string>
+    <string name="about_footer">オープンソース • プライバシー第一 • 分散型</string>
     <string name="close_plain">閉じる</string>
     <string name="cancel_lower">キャンセル</string>
 
-    <!-- 一般のコンテンツ記述 -->
-    <string name="cd_warning">警告</string>
+    <!-- APK Sharing -->
+    <string name="share_bitchat_title">bitchat を共有</string>
+    <string name="share_apk_title">bitchat アプリを共有</string>
+    <string name="share_apk_explanation">bitchat のインストールファイルを共有します。相手はインターネットなしでアプリをインストールできます。メッシュネットワークを広げるのにぴったりです！</string>
+    <string name="share_apk_receiver_instructions">受け取る側で必要な操作:\n• Android の設定で「不明なアプリのインストール」を許可する\n• bitchat がすでにインストールされている場合は、先にアンインストールする (署名が異なるため)</string>
+    <string name="share_apk_confirm">アプリを共有</string>
+    <string name="share_apk_chooser_title">bitchat の共有方法…</string>
+    <string name="share_apk_error">アプリの共有を準備できませんでした。もう一度お試しください。</string>
+
+    <!-- Universal APK Preparation -->
+    <string name="prepare_apk_title">アプリの共有を準備</string>
+    <string name="prepare_apk_ready_title">オフライン共有の準備完了</string>
+    <string name="prepare_apk_status_not_downloaded">準備未完了 • タップしてダウンロード</string>
+    <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
+    <string name="prepare_apk_ready_detail">共有できます • %1$s • %2$d MB\n%3$s</string>
+    <string name="prepare_apk_status_resumable">%1$s • %2$d%% ダウンロード済み</string>
+    <string name="prepare_apk_source_installed">共有元: インストール済みの APK</string>
+    <string name="prepare_apk_source_installed_arm64">共有元: インストール済みの APK • ARM64 デバイスのみ</string>
+    <string name="prepare_apk_source_downloaded">共有元: ダウンロードして検証済みのユニバーサル APK</string>
+    <string name="prepare_apk_update_available">バージョン %1$s があります。この APK をそのまま共有することも、更新版をダウンロードすることもできます。</string>
+    <string name="prepare_apk_update_warning">新しいバージョンがあります</string>
+    <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
+    <string name="prepare_apk_get_universal">ユニバーサル APK をダウンロード</string>
+    <string name="prepare_apk_retry">ダウンロードを再試行</string>
+    <string name="prepare_apk_status_downloading">ダウンロード中… %1$d%%</string>
+    <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
+    <string name="prepare_apk_phase_awaiting_connectivity">ネットワークを待っています…</string>
+    <string name="prepare_apk_phase_retrying">再試行中…</string>
+    <string name="prepare_apk_phase_selecting_source">ダウンロード元を選択中…</string>
+    <string name="prepare_apk_phase_awaiting_route">Tor を待っています…</string>
+    <string name="prepare_apk_phase_transferring">ダウンロード中…</string>
+    <string name="prepare_apk_phase_verifying_signature">署名を検証中…</string>
+    <string name="prepare_apk_stop">ダウンロードを停止</string>
+    <string name="prepare_apk_button_delete">削除</string>
+    <string name="prepare_apk_dialog_title">ユニバーサル APK をダウンロードしますか？</string>
+    <string name="prepare_apk_update_dialog_title">新しいユニバーサル APK をダウンロードしますか？</string>
+    <string name="prepare_apk_dialog_message_unknown_size">設定済みのダウンロード元から、検証済みのユニバーサル APK をダウンロードします。この操作は一度だけで済みます。</string>
+    <string name="prepare_apk_update_dialog_message">GitHub にバージョン %1$s があります (%2$d MB)。ダウンロード中も現在の APK を共有できます。</string>
+    <string name="prepare_apk_dialog_confirm">ダウンロード</string>
+    <!--
+    Download failures. These are named in the util layer, which has no Context, and resolved at
+    the presentation boundary: the row resolves its own status text, the ViewModel resolves the
+    toast shown when an APK is still shareable.
+  -->
+    <string name="prepare_apk_error_rate_limited">%1$s へのアクセスが一時的に制限されています。しばらくしてからもう一度お試しください。</string>
+    <string name="prepare_apk_error_no_universal">現在、%1$s にユニバーサル APK はありません。</string>
+    <string name="prepare_apk_error_http">%1$s からのダウンロードに失敗しました: HTTP %2$s %3$s</string>
+    <string name="prepare_apk_error_generic">ダウンロードに失敗しました。もう一度お試しください。</string>
+    <string name="prepare_apk_error_storage_needed">ストレージの空きが足りません。必要な容量: %1$s MB、空き容量: %2$s MB。</string>
+    <string name="prepare_apk_error_no_sources">APK のダウンロード元が設定されていません。</string>
+    <string name="prepare_apk_error_tor_connecting">Tor はまだ接続中です。Tor の準備ができてからもう一度お試しください。</string>
+    <string name="prepare_apk_error_no_url">%1$s に使用可能な APK の URL がありません。</string>
+    <string name="prepare_apk_error_unreachable">%1$s に接続できませんでした。</string>
+    <string name="prepare_apk_error_insecure_redirect">%1$s が安全でない URL にリダイレクトしました。</string>
+    <string name="prepare_apk_error_resume_rejected">%1$s で、保存した位置からの再開が拒否されました。次回は最初からダウンロードします。</string>
+    <string name="prepare_apk_error_incomplete">%1$s からのダウンロードが途中で終了しました。続きから再開できます。</string>
+    <string name="prepare_apk_error_invalid_resume">%1$s から無効な再開応答が返されました。次回は最初からダウンロードします。</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s の APK は、信頼できる bitchat のリリース鍵で署名されていません。</string>
+    <string name="prepare_apk_error_not_universal">%1$s から返されたのは特定のアーキテクチャ用の APK で、必要なユニバーサル APK ではありません。</string>
+    <string name="prepare_apk_error_apk_unreadable">ダウンロードした APK を読み取れませんでした。</string>
+    <string name="prepare_apk_error_not_bitchat">ダウンロードしたファイルは bitchat の APK ではありません。</string>
+    <string name="prepare_apk_error_no_version">ダウンロードした APK にバージョン情報がありません。</string>
+    <string name="prepare_apk_error_source_failed">%1$s からのダウンロードに失敗しました。</string>
+    <string name="prepare_apk_error_all_sources">設定済みのすべてのダウンロード元で APK を取得できませんでした。</string>
+    <string name="prepare_apk_delete_confirm">キャッシュした APK を削除しますか？</string>
+    <string name="prepare_apk_delete_message">約 %1$d MB のストレージが空きます。</string>
+    <string name="prepare_apk_download_interrupted">ダウンロードが中断されました</string>
+    <string name="prepare_apk_download_cancelled">ダウンロードをキャンセルしました</string>
+    <string name="apk_download_notification_title">ユニバーサル APK をダウンロード中</string>
+    <string name="apk_download_channel_name">APK のダウンロード</string>
+
+    <!-- Hotspot Sharing -->
+    <string name="hotspot_share_via">アクセスポイントで共有</string>
+    <string name="hotspot_share_via_subtitle">Wi-Fi アクセスポイントを作成してオフラインで共有</string>
+    <string name="hotspot_share_other">Quick Share で共有</string>
+    <string name="hotspot_share_other_subtitle">Android 標準の共有機能を使用</string>
+    <string name="hotspot_disconnect_title">現在の Wi-Fi Direct 接続を切断しますか？</string>
+    <string name="hotspot_disconnect_message">アクセスポイントを開始すると、現在の Wi-Fi Direct 接続が切断されます。キャスト、Android Auto、Quick Share など、近くのデバイスとの接続が中断される場合があります。</string>
+    <string name="hotspot_disconnect_confirm">切断して開始</string>
+
+    <!-- Generic content descriptions -->
+    <string name="cd_direct_wifi_aware">Wi-Fi Aware で直接接続</string>
+    <string name="cd_direct_bluetooth">Bluetooth で直接接続</string>
+    <string name="cd_routed_mesh">メッシュ経由で中継</string>
     <string name="cd_open_map">地図を開く</string>
     <string name="cd_remove_bookmark">ブックマークを削除</string>
-    <string name="cd_teleport">テレポート</string>
-    <string name="cd_leave_channel">チャンネルから退出</string>
+    <string name="notification_action_quit_bitchat">bitchat を終了</string>
+    <string name="about_background_title">バックグラウンドで実行</string>
+    <string name="about_background_desc">アプリを閉じてもメッシュを維持 (フォアグラウンドサービス)</string>
+    <string name="cd_leave_channel">チャンネルを退出</string>
     <string name="cd_decrease_precision">精度を下げる</string>
     <string name="cd_increase_precision">精度を上げる</string>
     <string name="cd_scroll_to_bottom">一番下へスクロール</string>
@@ -125,125 +534,337 @@
     <string name="cd_image">画像</string>
     <string name="cd_cancel">キャンセル</string>
     <string name="cd_link">リンク</string>
+    <string name="cd_record_voice">音声メッセージを録音</string>
     <string name="cd_pick_media">メディアを選択</string>
-    <string name="cd_pick_file">ファイルを選択</string>
-    <string name="cd_save_current_image">現在の画像を保存</string>
-    <string name="cd_close">閉じる</string>
-    <string name="cd_image_index_of">画像 %1$d / %2$d</string>
-    <string name="cd_record_voice">ボイスメモを録音</string>
-    <string name="cd_offline_mesh_chat">オフライン・メッシュチャット</string>
-    <string name="cd_online_geohash_channels">オンライン Geohash チャンネル</string>
-    <string name="cd_end_to_end_encryption">エンドツーエンド暗号化</string>
 
-    <!-- 画像 &amp; ファイル -->
-    <string name="image_page_of">画像 %1$d / %2$d</string>
-    <string name="image_unavailable">画像は利用できません</string>
-    <string name="image_saved_to_downloads">画像を「ダウンロード」に保存しました</string>
-    <string name="image_save_failed">画像を保存できませんでした</string>
-    <string name="toast_image_saved">画像を「ダウンロード」に保存しました</string>
-    <string name="toast_failed_to_save_image">画像を保存できませんでした</string>
-    <string name="pick_file">ファイルを選択</string>
-    <string name="file_unavailable">[ファイルは利用できません]</string>
+    <string name="image_unavailable">画像を利用できません</string>
+    <string name="remote_media_photo">写真</string>
+    <string name="remote_media_voice_note">音声メッセージ</string>
+    <string name="remote_media_file">ファイル</string>
+    <string name="remote_media_tap_to_load">タップしてインターネットから読み込む</string>
+    <string name="remote_media_loading">読み込み中…</string>
+    <string name="remote_media_tap_to_retry">%1$s タップして再試行。</string>
+    <string name="remote_media_not_sent">プライベートメディアを送信できませんでした: %1$s</string>
+    <string name="private_media_unsupported_standard_nostr">この Nostr の連絡先にはプライベートメディアを送信できません。相手のアプリはテキストのみに対応しています。</string>
+    <string name="remote_media_error_tor">Tor にまだ接続されていません。</string>
+    <string name="remote_media_error_server">メディアサーバーに接続できませんでした。</string>
+    <string name="remote_media_error_gone">ファイルはもう利用できません。</string>
+    <string name="remote_media_error_unsafe">ファイルが安全性チェックに通りませんでした。</string>
+    <string name="remote_media_error_too_large">ファイルが 2 MB を超えています。</string>
+    <string name="remote_media_error_type">インターネット経由で送れるのは写真と音声メッセージだけです。</string>
+    <string name="remote_media_error_recipient">この連絡先にはインターネット経由で連絡できなくなりました。</string>
+    <string name="remote_media_error_storage">ファイルの読み取りまたは保存ができませんでした。</string>
+    <string name="file_unavailable">[ファイルを利用できません]</string>
     <string name="unknown">不明</string>
 
-    <!-- ユーザーアクション シート -->
-    <string name="choose_action_message_or_user">このメッセージまたはユーザーの操作を選択</string>
-    <string name="choose_action_user">このユーザーの操作を選択</string>
+    <!-- Chat user sheet actions -->
+    <string name="choose_action_message_or_user">このメッセージまたはユーザーに対する操作を選択</string>
+    <string name="choose_action_user">このユーザーに対する操作を選択</string>
     <string name="action_reply_title">返信</string>
-    <string name="reply_banner_title">\@%1$sに返信</string>
+    <string name="reply_banner_title">\@%1$s に返信中</string>
     <string name="cd_cancel_reply">返信をキャンセル</string>
-    <string name="cd_quoted_message">%1$sへの返信: %2$s</string>
+    <string name="cd_quoted_message">%1$s への返信: %2$s</string>
     <string name="reply_show_original">元のメッセージを表示</string>
     <string name="reply_original_not_loaded">元のメッセージはこのチャットにありません</string>
+    <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
     <string name="reply_preview_photo">写真</string>
     <string name="reply_preview_voice">音声メッセージ</string>
     <string name="reply_preview_file">ファイル</string>
+    <string name="action_save_photo_title">写真を保存</string>
     <string name="action_copy_message_title">メッセージをコピー</string>
     <string name="action_copy_message_subtitle">このメッセージをクリップボードにコピー</string>
     <string name="action_block_title">%1$s をブロック</string>
-    <string name="action_block_subtitle">このユーザーからのすべてのメッセージをブロック</string>
+    <string name="action_block_subtitle">このユーザーからのメッセージをすべてブロック</string>
+    <string name="action_private_message_title">%1$s にメッセージを送る</string>
+    <string name="action_private_message_subtitle">プライベートメッセージを送信</string>
 
-    <!-- Geohash チャンネル シート -->
-    <string name="location_channels_title">#ロケーション・チャンネル</string>
-    <string name="location_channels_desc">Geohash チャンネルで近くの人とチャットしましょう。共有されるのは大まかな geohash のみで、正確な GPS データは共有されません。プライバシー保護のため、この画面のスクリーンショットや共有は行わないでください。</string>
-    <string name="grant_location_permission">位置情報の許可を与える</string>
-    <string name="location_permission_denied">位置情報の許可が拒否されました。ロケーション・チャンネルを使用するには設定で有効にしてください。</string>
-    <string name="open_settings">設定を開く</string>
-    <string name="location_permission_granted">\u2713 位置情報の許可が付与されました</string>
-    <string name="checking_permissions">権限を確認中…</string>
+    <!-- Location channels sheet -->
+    <string name="location_channels_title">チャンネル</string>
+    <string name="location_channels_heading">ロケーションチャンネル</string>
+    <string name="location_channels_desc">おおまかな位置でチャットします。正確な GPS の位置は共有されません。</string>
+
+    <!-- Location channels sheet: sections and Tor routing -->
+    <string name="section_nearby">近く</string>
+
+    <!-- People sheet -->
+    <string name="people_count_title">ユーザー (%1$d)</string>
+    <string name="section_on_location">現地にいる人</string>
+    <string name="section_teleported_in">テレポートで参加</string>
+
+    <string name="location_permission_denied">位置情報が許可されていません。ロケーションチャンネルを使うには、設定で許可してください。</string>
+
     <string name="finding_nearby_channels">近くのチャンネルを検索中…</string>
-    <string name="bookmarked">ブックマーク</string>
-    <string name="geohash_placeholder">Geohash</string>
+    <string name="bookmarked">ブックマーク済み</string>
+    <string name="geohash_placeholder">geohash</string>
     <string name="teleport">テレポート</string>
-    <string name="disable_location_services">位置情報サービスを無効にする</string>
+    <string name="disable_location_services">位置情報へのアクセスを解除</string>
     <string name="enable_location_services">位置情報サービスを有効にする</string>
-    <string name="location_level_block">ブロック</string>
-    <string name="location_level_neighborhood">近隣</string>
-    <string name="location_level_city">市</string>
-    <string name="location_level_province">州 / 県</string>
-    <string name="location_level_region">地域</string>
+    <string name="location_level_block">街区</string>
+    <string name="location_level_neighborhood">地区</string>
+    <string name="location_level_city">都市</string>
+    <string name="location_level_province">州・県</string>
+    <string name="location_level_region">地方</string>
 
-    <!-- デバッグ / 診断 -->
+    <string name="dismiss">閉じる</string>
+    <string name="location_level_building">建物</string>
+
+    <!-- Place Feed (all of it lives in the sheet opened from the top-bar Place Feed button) -->
+    <string name="place_feed_title">場所フィード</string>
+    <string name="place_feed_channels_subtitle">ある場所の周辺にいる人の投稿</string>
+    <string name="place_feed_switch_place">場所を切り替え</string>
+    <string name="place_feed_choose_place">場所を選択</string>
+    <string name="place_feed_search">投稿を検索</string>
+    <string name="place_feed_search_placeholder">投稿や @名前 を検索</string>
+    <string name="place_feed_scope_live">近く</string>
+    <string name="place_feed_scope_remote">テレポート中</string>
+    <string name="place_feed_sort_latest">最新</string>
+    <string name="place_feed_sort_top">人気</string>
+    <string name="place_feed_filter_all">すべて</string>
+    <string name="place_feed_filter_on_site">現地</string>
+    <string name="place_feed_filter_pow">PoW</string>
+    <string name="place_feed_filter_verified">検証済み</string>
+    <string name="place_feed_loading">投稿を読み込み中…</string>
+    <string name="place_feed_empty_title">まだ投稿はありません</string>
+    <string name="place_feed_empty_body">最初の投稿をしてみましょう。</string>
+    <string name="place_feed_filtered_empty_title">一致する投稿はありません</string>
+    <string name="place_feed_clear_filters">フィルターを解除</string>
+    <string name="place_feed_no_relays_title">リレーに接続できません</string>
+    <string name="place_feed_no_relays_body">接続を確認して、もう一度お試しください。</string>
+    <string name="place_feed_connecting_title">接続中…</string>
+    <string name="place_feed_sort_toggle">並べ替え: %s</string>
+    <string name="place_feed_retry">再試行</string>
+    <string name="place_feed_time_now">たった今</string>
+    <string name="place_feed_time_minutes">%d 分</string>
+    <string name="place_feed_time_hours">%d 時間</string>
+    <string name="place_feed_time_days">%d 日</string>
+    <string name="place_feed_tag_you">あなた</string>
+    <string name="place_feed_tag_urgent">緊急</string>
+    <string name="place_feed_tag_teleported">テレポート中</string>
+    <string name="place_feed_tag_fades">%s後に消えます</string>
+    <string name="place_feed_trust_verified">対面で検証済み</string>
+    <string name="place_feed_trust_favorite">お気に入り</string>
+    <string name="place_feed_open_thread">スレッドを開く</string>
+    <string name="place_feed_view_author">投稿者を表示</string>
+    <string name="place_feed_more_actions">その他の操作</string>
+    <string name="place_feed_copy_npub">npub をコピー</string>
+    <string name="place_feed_action_reply">返信</string>
+    <string name="place_feed_action_react">リアクションを追加</string>
+    <string name="place_feed_action_delete">削除</string>
+    <string name="place_feed_action_block">ブロック</string>
+    <string name="place_feed_photo">写真</string>
+    <string name="place_feed_photo_n">写真 %d</string>
+    <string name="place_feed_photo_load">写真を読み込む</string>
+    <string name="place_feed_photo_tap_to_load">タップして読み込む</string>
+    <string name="place_feed_photo_size_kb">%d KB</string>
+    <string name="place_feed_photo_failed">写真を読み込めませんでした</string>
+    <string name="place_feed_photo_retry">タップして再試行</string>
+    <string name="place_feed_photo_remove">写真を削除</string>
+    <string name="place_feed_photo_uploading">アップロード中…</string>
+    <string name="place_feed_photo_upload_failed">写真をアップロードできませんでした</string>
+    <string name="place_feed_composer_placeholder">この場所に投稿</string>
+    <string name="place_feed_reply_placeholder">返信を入力</string>
+    <string name="place_feed_replying_to">%s に返信中</string>
+    <string name="place_feed_cancel_reply">返信をキャンセル</string>
+    <string name="place_feed_identity_persona_short">匿名</string>
+    <string name="place_feed_identity_public_short">公開</string>
+    <string name="place_feed_expiry_title">投稿の表示期間</string>
+    <string name="place_feed_expiry_permanent_long">消えない</string>
+    <string name="place_feed_expiry_fades_after">%s後に消える</string>
+    <string name="place_feed_send">投稿</string>
+    <string name="place_feed_sending">投稿中</string>
+    <string name="place_feed_mining">プルーフ・オブ・ワークを計算中</string>
+    <string name="place_feed_back_to_feed">フィードに戻る</string>
+    <string name="place_feed_thread_title">スレッド</string>
+    <string name="place_feed_thread_no_replies">まだ返信はありません</string>
+    <string name="place_feed_thread_gone_title">投稿を表示できません</string>
+    <string name="place_feed_thread_gone_body">削除、期限切れ、またはブロックされた投稿です。</string>
+    <plurals name="place_feed_reply_count">
+        <item quantity="other">返信 %d 件</item>
+    </plurals>
+    <string name="place_feed_author_title">投稿者</string>
+    <string name="place_feed_author_you">これはあなたです</string>
+    <string name="place_feed_author_verified">対面で検証済み</string>
+    <string name="place_feed_author_favorite">お気に入りに登録済み</string>
+    <string name="place_feed_author_unknown">連絡先にいない人です</string>
+    <string name="place_feed_author_posts_here">この場所での投稿</string>
+    <string name="place_feed_copy">コピー</string>
+    <string name="place_feed_copied">コピーしました</string>
+    <string name="place_feed_block_author">投稿者をブロック</string>
+    <string name="place_feed_unblock_author">投稿者のブロックを解除</string>
+    <string name="place_feed_unblock">ブロックを解除</string>
+    <string name="place_feed_block_confirm_title">%s をブロックしますか？</string>
+    <string name="place_feed_block_confirm_body">ここやロケーションチャンネルで、この相手の投稿が表示されなくなります。設定からいつでも解除できます。</string>
+    <string name="place_feed_delete_post_title">投稿を削除しますか？</string>
+    <string name="place_feed_delete_reply_title">返信を削除しますか？</string>
+    <string name="place_feed_delete_body">リレーに削除を依頼します。コピーが残る場合があります。</string>
+    <string name="place_feed_picker_title">場所を選択</string>
+    <string name="place_feed_picker_active">現在のチャンネル</string>
+    <string name="place_feed_picker_active_channel">現在のロケーションチャンネル</string>
+    <string name="place_feed_picker_nearby">近く</string>
+    <string name="place_feed_picker_locating">近くのエリアを検索中…</string>
+    <string name="place_feed_picker_bookmarks">ブックマーク済み</string>
+    <string name="place_feed_picker_custom">任意の geohash</string>
+    <string name="place_feed_picker_invalid">有効な geohash ではありません</string>
+    <string name="place_feed_picker_open">開く</string>
+    <string name="place_feed_enable_location">現在地を使用</string>
+    <string name="place_feed_enable_location_desc">このデバイスの外には送信されません</string>
+    <string name="place_feed_settings_title">設定</string>
+    <string name="place_feed_settings_identity">投稿の名義</string>
+    <string name="place_feed_identity_persona">ここでは匿名</string>
+    <string name="place_feed_identity_persona_desc">場所ごとに異なる鍵を使用</string>
+    <string name="place_feed_identity_public">自分の公開プロフィール</string>
+    <string name="place_feed_identity_public_desc">どこでも同じ鍵を使用</string>
+    <string name="place_feed_settings_posting">投稿</string>
+    <string name="place_feed_settings_expiry">投稿の表示期間</string>
+    <string name="place_feed_settings_pow_toggle">プルーフ・オブ・ワーク</string>
+    <string name="place_feed_settings_pow_desc">投稿時の計算でスパムを抑制</string>
+    <string name="place_feed_settings_pow_estimate">1 件の投稿につき約 %s</string>
+    <string name="place_feed_settings_scope">フィード</string>
+    <string name="place_feed_settings_neighbors">近くのエリア</string>
+    <string name="place_feed_settings_neighbors_desc">周辺のエリアも含める</string>
+    <string name="place_feed_settings_default_sort">デフォルトの並べ替え</string>
+    <string name="place_feed_settings_default_filter">デフォルトのフィルター</string>
+    <string name="place_feed_settings_media">プライバシー</string>
+    <string name="place_feed_settings_autoload">写真を自動で読み込む</string>
+    <string name="place_feed_settings_autoload_desc">オフの場合はタップして読み込み</string>
+    <string name="place_feed_settings_tor_desc">リレーと写真の通信を Tor 経由にします</string>
+    <string name="place_feed_tor_connected">接続済み</string>
+    <string name="place_feed_tor_connecting">接続中 %d%%</string>
+    <string name="place_feed_tor_starting">起動中</string>
+    <string name="place_feed_tor_off">オフ</string>
+    <string name="tor_status_failed">失敗</string>
+    <string name="place_feed_settings_blocked">ブロック中</string>
+    <string name="place_feed_settings_blocked_empty">ブロック中の人はいません</string>
+
+    <!-- Debug / Diagnostics -->
     <string name="debug_tools">デバッグツール</string>
+    <string name="debug_tab_mesh">メッシュ</string>
+    <string name="debug_tab_radio">無線</string>
+    <string name="debug_tab_logs">ログ</string>
+    <string name="debug_tab_app">アプリ</string>
+    <string name="debug_topology">トポロジー</string>
+    <string name="debug_topology_empty">アナウンスを送信したピアはまだありません</string>
+    <string name="debug_topology_summary">ピア: %1$d • リンク: %2$d</string>
+    <string name="debug_packet_relay_hint">直接届かないピア間でパケットを転送します</string>
+    <string name="debug_traffic">トラフィック</string>
+    <string name="debug_traffic_overall">全体</string>
+    <string name="debug_traffic_by_device">デバイス別</string>
+    <string name="debug_traffic_by_peer">ピア別</string>
+    <string name="debug_traffic_incoming">受信</string>
+    <string name="debug_traffic_outgoing">送信</string>
+    <string name="debug_traffic_rate_fmt">%1$d/秒</string>
+    <string name="debug_traffic_peak_fmt">ピーク %1$d/秒</string>
+    <string name="debug_traffic_counts_fmt">1 分間 %1$d • 合計 %2$d</string>
+    <string name="debug_traffic_counts_long_fmt">1 分間 %1$d • 15 分間 %2$d • 合計 %3$d</string>
+    <string name="debug_no_connected_devices">接続中のデバイスはありません</string>
+    <string name="debug_no_scan_results">近くではまだ何も見つかっていません</string>
+    <string name="debug_transports">通信方式</string>
+    <string name="debug_transport_ble_desc">Bluetooth LE メッシュ</string>
+    <string name="debug_wifi_aware_unsupported">このデバイスでは対応していません</string>
+    <string name="debug_wifi_aware_unavailable">現在利用できません</string>
+    <string name="debug_wifi_aware_running">実行中</string>
+    <string name="debug_wifi_aware_stopped">停止中</string>
+    <string name="debug_wifi_aware_verbose">Wi‑Fi Aware の詳細ログ</string>
+    <string name="debug_wifi_aware_announce">アナウンス</string>
+    <string name="debug_wifi_aware_discovered">検出済み</string>
+    <string name="debug_wifi_aware_connected">接続済み</string>
+    <string name="debug_log_mesh">メッシュ</string>
+    <string name="debug_log_empty">ログメッセージはまだありません</string>
+    <string name="debug_tor_off_hint">Tor はオフです。設定でオンにしてください。</string>
+    <string name="debug_tor_socks_fmt">SOCKS プロキシ (ポート %1$d)</string>
+    <string name="debug_install_info">インストール情報</string>
     <string name="debug_verbose_logging">詳細ログ</string>
-    <string name="debug_verbose_hint">ピアの参加/離脱、接続方向、パケット転送、リレーを記録</string>
+    <string name="debug_verbose_hint">ピアの参加/離脱、接続方向、パケットの経路とリレーを記録します</string>
     <string name="debug_bluetooth_roles">Bluetooth ロール</string>
     <string name="debug_gatt_server">GATT サーバー</string>
     <string name="debug_connections_fmt">接続: %1$d / %2$d</string>
-    <string name="debug_max_server">最大サーバー</string>
+    <string name="debug_max_server">サーバー接続の上限</string>
     <string name="debug_gatt_client">GATT クライアント</string>
-    <string name="debug_max_client">最大クライアント</string>
-    <string name="debug_max_overall">合計最大</string>
+    <string name="debug_max_client">クライアント接続の上限</string>
+    <string name="debug_max_overall">全体の接続の上限</string>
     <string name="debug_packet_relay">パケットリレー</string>
-    <string name="debug_since_start_fmt">開始以降: %1$d</string>
-    <string name="debug_roles_hint">ロールのオン/オフを切り替え、オフ時にすべての接続を閉じる</string>
+    <string name="debug_roles_hint">ロールのオン/オフを切り替えます。オフにするとすべての接続を閉じます</string>
     <string name="debug_sync_settings">同期設定</string>
-    <string name="debug_max_packets_per_sync_fmt">同期あたりの最大パケット: %1$d</string>
-    <string name="debug_max_gcs_filter_size_fmt">GCS フィルター最大サイズ: %1$d バイト (128–1024)</string>
+    <string name="debug_max_packets_per_sync_fmt">1 回の同期の最大パケット数: %1$d</string>
+    <string name="debug_max_gcs_filter_size_fmt">GCS フィルターの最大サイズ: %1$d バイト (128–1024)</string>
     <string name="debug_target_fpr_fmt">目標 FPR: %1$.2f%%</string>
-    <string name="debug_connected_devices">接続済みデバイス</string>
+    <string name="debug_connected_devices">接続中のデバイス</string>
     <string name="debug_disconnect">切断</string>
-    <string name="debug_recent_scan_results">最近スキャンしたデバイス</string>
+    <string name="debug_recent_scan_results">最近のスキャン結果</string>
+
+    <string name="verify_title">検証</string>
+    <string name="verify_tab_my_qr">マイ QR</string>
+    <string name="verify_tab_scan">スキャン</string>
+    <string name="verify_my_qr_title">スキャンして私を検証</string>
+    <string name="verify_scan_prompt_friend">相手の QR をスキャン</string>
+    <string name="verify_scan_someone">相手の QR をスキャン</string>
+    <string name="verify_remove">検証を取り消す</string>
+    <string name="verify_qr_unavailable">QR を利用できません</string>
+    <string name="verify_camera_permission">QR コードのスキャンにはカメラの権限が必要です</string>
+    <string name="verify_request_camera">カメラを有効にする</string>
+    <string name="security_verification_title">セキュリティの検証</string>
+    <string name="fingerprint_their">相手のフィンガープリント</string>
+    <string name="fingerprint_yours">あなたのフィンガープリント</string>
+    <string name="fingerprint_pending">ハンドシェイク待ち</string>
+    <string name="fingerprint_no_peer">フィンガープリントを見るには、プライベートチャットを開いてください</string>
+    <string name="fingerprint_status_verified">暗号化・検証済み</string>
+    <string name="fingerprint_status_encrypted">暗号化済み</string>
+    <string name="fingerprint_status_handshaking">ハンドシェイク中</string>
+    <string name="fingerprint_status_failed">ハンドシェイクに失敗しました</string>
+    <string name="fingerprint_status_uninitialized">暗号化されていません</string>
+    <string name="fingerprint_verified_label">検証済み</string>
+    <string name="fingerprint_verified_message">この相手が本人であることを検証しました。</string>
+    <string name="fingerprint_not_verified_label">未検証</string>
+    <string name="fingerprint_not_verified_message_fmt">安全な手段で、%1$s とこのフィンガープリントを照合してください。</string>
+    <string name="fingerprint_mark_verified">検証済みにする</string>
+    <string name="fingerprint_start_handshake">ハンドシェイクを開始</string>
+    <string name="fingerprint_copy">コピー</string>
+
+    <string name="verify_mutual_match_title">相互検証</string>
+    <string name="verify_mutual_match_body">あなたと %1$s はお互いを検証しました</string>
+    <string name="verify_mutual_system_message">%1$s と相互に検証しました</string>
+    <string name="verify_success_title">検証済み</string>
+    <string name="verify_success_body">%1$s を検証しました</string>
+    <string name="verify_success_system_message">%1$s を検証しました</string>
+
     <string name="debug_connect">接続</string>
     <string name="debug_debug_console">デバッグコンソール</string>
     <string name="debug_clear">クリア</string>
-    <string name="debug_relays_window_fmt">直近 10 秒: %1$d • 1 分: %2$d • 15 分: %3$d</string>
-    <string name="debug_derived_p_fmt">導出 P: %1$s • 推定最大アイテム: %2$s</string>
-    <string name="debug_direct_suffix"> • 直接</string>
-    <string name="debug_role_server">サーバーとして (自分がホスト)</string>
-    <string name="debug_role_client">クライアントとして (自分が接続)</string>
+    <string name="debug_derived_p_fmt">導出された P: %1$s • 推定最大要素数: %2$s</string>
+    <string name="debug_direct_suffix">" • 直接"</string>
+    <string name="debug_role_server">サーバーとして (こちらがホスト)</string>
+    <string name="debug_role_client">クライアントとして (こちらから接続)</string>
 
-    <!-- オンボーディング画面 -->
+    <!-- Onboarding screens -->
     <string name="location_services_required">位置情報サービスが必要です</string>
+    <string name="background_location_settings_tip">次の画面で「常に許可」を選択してください。</string>
     <string name="open_location_settings">位置情報の設定を開く</string>
-    <string name="location_services_unavailable">位置情報サービスが利用できません</string>
+    <string name="location_services_unavailable">位置情報サービスを利用できません</string>
     <string name="enable_bluetooth">Bluetooth を有効にする</string>
-    <string name="bluetooth_not_supported">Bluetooth はサポートされていません</string>
+    <string name="bluetooth_not_supported">Bluetooth に対応していません</string>
     <string name="continue_btn">続行</string>
     <string name="initializing_mesh_network">メッシュネットワークを初期化中</string>
     <string name="setup_not_complete">設定が完了していません</string>
     <string name="try_again">再試行</string>
-    <string name="grant_permissions">権限を付与</string>
-    <string name="location_tracking_warning">bitchat はあなたの位置情報を追跡しません</string>
-    <string name="you_suffix"> (あなた)</string>
+    <string name="open_settings">設定を開く</string>
+    <string name="grant_permissions">権限を許可</string>
+    <string name="you_suffix">" (あなた)"</string>
     <string name="type_a_message_placeholder">メッセージを入力…</string>
     <string name="mention">メンション</string>
-    <string name="version_prefix">v%1$s</string>
-    <string name="image_star">image/*</string>
     <string name="media_type_image">画像</string>
     <string name="media_type_file">ファイル</string>
 
-    <!-- 通知テキストヘルパー -->
-    <string name="reaction_preview">リアクション: %1$s</string>
-    <string name="cd_react_with">%1$sでリアクション</string>
+    <!-- Notification text helpers -->
+    <string name="reaction_preview">%1$s でリアクションしました</string>
+    <string name="cd_react_with">%1$s でリアクション</string>
     <string name="cd_more_emoji">その他の絵文字</string>
     <string name="emoji_search_hint">絵文字を検索</string>
     <string name="emoji_search_results">検索結果</string>
-    <string name="emoji_search_empty">「%1$s」の絵文字はありません</string>
+    <string name="emoji_search_empty">「%1$s」に一致する絵文字はありません</string>
     <string name="cd_clear_search">検索をクリア</string>
     <string name="cd_emoji_variants">肌の色</string>
-    <string name="emoji_category_recent">最近使用</string>
-    <string name="emoji_category_smileys">スマイリーと感情</string>
+    <string name="emoji_category_recent">最近使用した絵文字</string>
+    <string name="emoji_category_smileys">顔と感情</string>
     <string name="emoji_category_people">人</string>
     <string name="emoji_category_animals">動物と自然</string>
     <string name="emoji_category_food">食べ物と飲み物</string>
@@ -252,118 +873,73 @@
     <string name="emoji_category_objects">物</string>
     <string name="emoji_category_symbols">記号</string>
     <string name="emoji_category_flags">旗</string>
-    <string name="notification_sent_image">📷 画像を送信しました</string>
-    <string name="notification_sent_voice">🎤 ボイスメモを送信しました</string>
-    <string name="notification_sent_file">📎 ファイルを送信しました</string>
 
-    <!-- ボイスプレイヤー アクセシビリティ -->
+    <!-- Voice player accessibility -->
     <string name="cd_play_voice">再生</string>
     <string name="cd_pause_voice">一時停止</string>
 
-    <!-- 権限の説明 -->
-    <string name="onboarding_privacy">追跡はありません。Bluetoothチャットはオフラインで動作し、geohashチャットはインターネットを使用します。</string>
-    <string name="location_privacy_note">bitchatが位置情報を追跡することはありません。</string>
+    <!-- Permission descriptions -->
+    <string name="onboarding_privacy">追跡はありません。Bluetooth チャットはオフラインで動作し、geohash チャットはインターネットを使用します。</string>
+    <string name="location_privacy_note">bitchat があなたの位置を追跡することはありません。</string>
     <string name="perm_granted">許可済み</string>
-    <string name="perm_nearby_devices_desc">Bluetoothで近くの人とチャットします。</string>
-    <string name="perm_location_desc">Bluetoothデバイスのスキャンに必要です（Androidの要件）。</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fiで近くの人とチャットします。</string>
-    <string name="perm_background_location_desc">アプリを閉じていても近くの人を見つけます。</string>
-    <string name="perm_notifications_desc">プライベートメッセージの受信をお知らせします。</string>
+    <string name="perm_nearby_devices_desc">Bluetooth で近くの人とチャットします。</string>
+    <string name="perm_location_desc">Android で Bluetooth デバイスをスキャンするために必要です。</string>
+    <string name="perm_wifi_aware_desc">Wi‑Fi で近くの人とチャットします。</string>
+    <string name="perm_background_location_desc">アプリを閉じていても人を見つけます。</string>
+    <string name="perm_notifications_desc">プライベートメッセージが届いたらお知らせします。</string>
     <string name="perm_background_activity_desc">アプリを閉じていてもメッシュ接続を維持します。</string>
-    <string name="perm_type_nearby_devices">近くのデバイス</string>
+    <string name="perm_type_nearby_devices">付近のデバイス</string>
     <string name="perm_type_precise_location">正確な位置情報</string>
-    <string name="perm_type_background_location">バックグラウンドの位置情報</string>
+    <string name="perm_type_background_location">バックグラウンドでの位置情報</string>
     <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_background_activity">バックグラウンド動作</string>
-    <string name="background_location_settings_tip">次の画面で「常に許可」を選択してください。</string>
+    <string name="perm_type_background_activity">バックグラウンドでの動作</string>
 
-    <!-- パスワード ダイアログ -->
+    <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">チャンネルのパスワードを入力</string>
     <string name="pwd_prompt_message">チャンネル %1$s はパスワードで保護されています。参加するにはパスワードを入力してください。</string>
     <string name="pwd_label">パスワード</string>
     <string name="join">参加</string>
     <string name="cancel">キャンセル</string>
+    <string name="tor_not_available_in_this_build">このビルドでは Tor を利用できません</string>
+    <string name="checking">確認中…</string>
+    <string name="apk_not_ready_please_prepare_it_first">APK の準備ができていません。先に準備してください。</string>
 
-    <!-- 複数形 -->
-    <plurals name="notification_and_more">
-        <item quantity="one">ほか %d</item>
-        <item quantity="other">ほか %d</item>
-    </plurals>
+    <!-- Plurals -->
 
     <plurals name="people_count">
-        <item quantity="one">1 人</item>
         <item quantity="other">%d 人</item>
     </plurals>
 
-  <string name="dismiss">閉じる</string>
-    <string name="bluetooth_recommended">Bluetooth推奨</string>
-    <string name="mesh_service_notification_content">メッシュ実行中 — %1$d ピア</string>
-
-  <string name="verify_title">検証</string>
-  <string name="verify_my_qr_title">私を検証するためにスキャン</string>
-  <string name="verify_scan_prompt_friend">他人のQRをスキャン</string>
-  <string name="verify_scan_someone">他人のQRをスキャン</string>
-  <string name="verify_show_my_qr">QRコードを表示</string>
-  <string name="verify_remove">検証を削除</string>
-  <string name="verify_qr_unavailable">QR利用不可</string>
-  <string name="verify_camera_permission">QRスキャンにカメラ権限が必要です</string>
-  <string name="verify_request_camera">カメラを有効化</string>
-  <string name="verify_paste_label">検証URLを貼り付け</string>
-  <string name="verify_validate">検証する</string>
-  <string name="verify_scanned">検証をリクエストしました</string>
-  <string name="security_verification_title">セキュリティ検証</string>
-  <string name="fingerprint_their">相手の指紋</string>
-  <string name="fingerprint_yours">あなたの指紋</string>
-  <string name="fingerprint_pending">ハンドシェイク保留中</string>
-  <string name="fingerprint_no_peer">指紋を見るにはプライベートチャットを開いてください</string>
-  <string name="fingerprint_status_verified">暗号化＆検証済み</string>
-  <string name="fingerprint_status_encrypted">暗号化済み</string>
-  <string name="fingerprint_status_handshaking">ハンドシェイク中</string>
-  <string name="fingerprint_status_failed">ハンドシェイク失敗</string>
-  <string name="fingerprint_status_uninitialized">未暗号化</string>
-  <string name="fingerprint_verified_label">検証済み</string>
-  <string name="fingerprint_verified_message">この人物の身元を検証しました。</string>
-  <string name="fingerprint_not_verified_label">未検証</string>
-  <string name="fingerprint_not_verified_message_fmt">安全な経路で %1$s と指紋を比較してください。</string>
-  <string name="fingerprint_mark_verified">検証済みにする</string>
-  <string name="fingerprint_start_handshake">ハンドシェイク開始</string>
-  <string name="fingerprint_copy">コピー</string>
-  <string name="verify_mutual_match_title">相互検証</string>
-  <string name="verify_mutual_match_body">あなたと %1$s は相互に検証しました</string>
-  <string name="verify_mutual_system_message">%1$s と相互検証しました</string>
-  <string name="verify_success_title">検証済み</string>
-  <string name="verify_success_body">%1$s を検証しました</string>
-  <string name="verify_success_system_message">%1$s を検証しました</string>
-    <string name="cd_open_about">このアプリについてを開く</string>
+    <string name="bluetooth_recommended">Bluetooth の使用をおすすめします</string>
     <string name="about_language">言語</string>
     <string name="about_app_language">アプリの言語</string>
     <string name="about_system_default">システムのデフォルト</string>
-    <string name="about_select_language">言語を選択</string>
-    <string name="about_spam_filter_title">スパムフィルター</string>
-    <string name="about_spam_filter_desc">短時間に大量のメッセージを送信したり、同じ内容を繰り返したり、リンクを大量に投稿したりする人の公開メッセージを非表示にします。</string>
     <string name="globe_live">ライブ</string>
     <string name="globe_connecting">接続中</string>
     <string name="globe_offline">オフライン</string>
     <string name="globe_hint_drag">回転</string>
     <string name="globe_hint_pinch">ズーム</string>
-    <string name="globe_hint_tap">ドットをタップ</string>
-    <string name="globe_no_activity">最近のアクティビティなし</string>
+    <string name="globe_hint_tap">点をタップ</string>
+    <!-- Messages in an hour, such as 41/h. -->
+    <string name="globe_messages_per_hour">%1$s/時間</string>
+    <string name="globe_no_activity">最近の動きはありません</string>
     <string name="cd_show_whole_globe">地球全体を表示</string>
     <string name="cd_globe_activity">アクティブなチャット %1$d 件、オンライン %2$d 人</string>
-    <string name="cd_channel_activity">%1$d 人、過去1時間のメッセージ %2$d 件</string>
+    <string name="cd_channel_activity">%1$d 人、過去 1 時間のメッセージ %2$d 件</string>
+
     <!-- Walkie-talkie -->
     <string name="walkie_title">トランシーバー</string>
     <string name="cd_open_walkie">トランシーバーを開く</string>
-    <string name="walkie_nearby_count">近くに%1$d人</string>
+    <string name="walkie_nearby_count">近くに %1$d 人</string>
     <string name="walkie_hold_to_talk">長押しで話す</string>
     <string name="walkie_on_air">オンエア中</string>
     <string name="walkie_recording">録音中</string>
     <string name="walkie_release_to_cancel">指を離すとキャンセル</string>
     <string name="walkie_sent">送信済み</string>
-    <string name="walkie_sent_at_limit">送信済み · 1分の上限</string>
+    <string name="walkie_sent_at_limit">送信済み · 上限の 1 分に到達</string>
     <string name="walkie_failed">マイクを使用できません</string>
-    <string name="walkie_talking">%1$sが話しています</string>
-    <string name="walkie_ready_voice_note">ボイスメモのみ</string>
+    <string name="walkie_talking">%1$s が話しています</string>
+    <string name="walkie_ready_voice_note">音声メッセージのみ</string>
     <string name="walkie_ready_live_off">ライブ音声オフ</string>
     <string name="walkie_hint_slide_cancel">上にスライドでキャンセル</string>
     <string name="walkie_a11y_talk">話し始める</string>
@@ -372,5 +948,56 @@
     <string name="walkie_a11y_channel">チャンネル %1$s、%3$d 件中 %2$d 件目</string>
     <string name="walkie_a11y_next_channel">次のチャンネル</string>
     <string name="walkie_a11y_previous_channel">前のチャンネル</string>
-    <string name="walkie_alone_title">まだ範囲内に誰もいません</string>
+    <string name="walkie_alone_title">まだ圏内に誰もいません</string>
+    <!-- Mesh bridge & internet gateway -->
+    <string name="about_mesh_bridge_title">メッシュブリッジ</string>
+    <string name="about_mesh_bridge_desc">近くにある離れたメッシュ同士をインターネット経由でつなぎ、オフラインのピアもロケーションチャンネルを使えるようにインターネットを共有します</string>
+    <string name="about_mesh_bridge_cell">合流エリア: %1$s</string>
+    <string name="about_mesh_bridge_no_cell">合流エリアはまだありません — 位置情報へのアクセスか、近くのブリッジピアが必要です</string>
+    <string name="bridge_people_section_title">ブリッジの向こう側</string>
+    <string name="cd_bridge_scope_bridged">ブリッジ中: メッセージはメッシュブリッジの向こう側の人にも届きます</string>
+    <string name="cd_bridge_scope_nearby_only">近くのみ: メッセージは電波の届く範囲にのみ送られます</string>
+    <string name="cd_bridged_message">メッシュブリッジ経由で届きました</string>
+    <string name="cd_bridged_peers">ブリッジの向こう側に %1$d 人</string>
+
+    <!-- Offline app sharing over a hotspot -->
+    <string name="hotspot_title">bitchat を共有</string>
+    <string name="hotspot_intro_title">オフラインでアプリを共有</string>
+    <string name="hotspot_how_title">仕組み</string>
+    <string name="hotspot_how_1">あなたのデバイスが Wi-Fi アクセスポイントを作成します</string>
+    <string name="hotspot_how_2">ほかの人がアクセスポイントに接続します</string>
+    <string name="hotspot_how_3">QR コードをスキャンするか、URL を入力してもらいます</string>
+    <string name="hotspot_how_4">bitchat が相手のデバイスに直接ダウンロードされます</string>
+    <string name="hotspot_permission_title">権限が必要です</string>
+    <string name="hotspot_permission_nearby_and_network">Wi-Fi アクセスポイントを作成し、接続したデバイスにアプリを配布するには、付近のデバイスとローカルネットワークへのアクセスが必要です。</string>
+    <string name="hotspot_permission_nearby">Wi-Fi アクセスポイントを作成してアプリをオフラインで共有するには、付近のデバイスの権限が必要です。</string>
+    <string name="hotspot_permission_location">Wi-Fi アクセスポイントを作成するには、位置情報の権限が必要です。これは Wi-Fi スキャンに関する Android の要件で、位置データは収集されません。</string>
+    <string name="hotspot_note_title">ご注意</string>
+    <string name="hotspot_note_body">このデバイスに Wi-Fi アクセスポイントを作成します。現在の Wi-Fi 接続が中断される場合があります。</string>
+    <string name="hotspot_start">アクセスポイントを開始</string>
+    <string name="hotspot_starting">アクセスポイントを開始中…</string>
+    <string name="hotspot_tab_wifi">Wi-Fi</string>
+    <string name="hotspot_tab_website">ウェブサイト</string>
+    <string name="hotspot_active">アクセスポイント起動中</string>
+    <string name="hotspot_step_1_title">ステップ 1: Wi-Fi に接続</string>
+    <string name="hotspot_step_1_body">相手にこの QR コードをスキャンして接続してもらいます:</string>
+    <string name="cd_hotspot_wifi_qr">Wi-Fi の QR コード</string>
+    <string name="hotspot_enter_manually">または手動で入力</string>
+    <string name="hotspot_ssid">ネットワーク名 (SSID)</string>
+    <string name="hotspot_step_2_title">ステップ 2: bitchat をダウンロード</string>
+    <string name="hotspot_step_2_body">Wi-Fi に接続したら、この QR コードをスキャンします:</string>
+    <string name="cd_hotspot_url_qr">ウェブサイトの URL の QR コード</string>
+    <string name="hotspot_open_in_browser">またはブラウザで開く</string>
+    <string name="hotspot_url">ウェブサイトの URL</string>
+    <string name="hotspot_instructions_title">手順</string>
+    <string name="hotspot_instructions_1">上記の Wi-Fi ネットワークに接続していることを確認します</string>
+    <string name="hotspot_instructions_2">デバイスでウェブブラウザを開きます</string>
+    <string name="hotspot_instructions_3">上記の URL にアクセスするか、QR コードをスキャンします</string>
+    <string name="hotspot_instructions_4">「Download bitchat」をタップします</string>
+    <string name="hotspot_instructions_5">ダウンロードした APK をインストールします</string>
+    <string name="hotspot_error_title">エラー</string>
+    <string name="cd_cancel_recording">録音をキャンセル</string>
+    <string name="voice_slide_to_cancel">スライドでキャンセル</string>
+    <string name="voice_live_label">ライブ</string>
+    <string name="file_too_large_to_send">%1$s を送信できません: ファイルが大きすぎます (%2$d MB、上限 %3$d MB)</string>
 </resources>

@@ -421,10 +421,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                                             entry = entry,
                                             geohash = globeState.selectedGeohash,
                                             level = geohashLevelForLength(globeState.precision),
-                                            coverage = formatGeohashCoverage(
-                                                globeState.precision,
-                                                preferMetersBelowKm = true
-                                            ),
+                                            coverage = geohashCoverage(globeState.precision),
                                             channel = activity.activityWithin(globeState.selectedGeohash),
                                             busiestInside = busiestInside(activity, globeState.selectedGeohash)
                                                     .takeUnless { typing && isShortScreen },
@@ -798,7 +795,7 @@ private fun SelectionSummary(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MonoLabel(text = "${level.displayName} · $coverage")
+                MonoLabel(text = "${levelName(level)} · $coverage")
                 if (channel != null) {
                     ChannelActivityLine(channel, colors, Modifier.padding(top = 4.dp))
                 } else {
@@ -927,6 +924,11 @@ private fun busiestInside(snapshot: GeohashActivitySnapshot, geohash: String): G
         .maxWithOrNull(compareBy<GeohashChannelActivity> { it.messages }.thenBy { it.people })
 }
 
+/** `41/h`, in the units of the user's language. */
+@Composable
+private fun messagesPerHour(count: Int): String =
+    RtlBidiHelper.isolate(stringResource(R.string.globe_messages_per_hour, compactCount(count)))
+
 /** Heat dot, people and messages/hour — the same encoding as the marker on the globe. */
 @Composable
 private fun ChannelActivityLine(
@@ -943,7 +945,7 @@ private fun ChannelActivityLine(
         PaperDot(color = markerColor(channel.messages, colors))
         StatValue(PaperIcons.User, compactCount(channel.people))
         if (channel.messages > 0) {
-            StatValue(PaperIcons.MessageCircle, RtlBidiHelper.isolateLtr("${compactCount(channel.messages)}/h"))
+            StatValue(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
         }
     }
 }
@@ -1025,7 +1027,7 @@ private fun ChannelRow(
         )
         StatValue(PaperIcons.User, compactCount(channel.people))
         if (channel.messages > 0) {
-            StatValue(PaperIcons.MessageCircle, RtlBidiHelper.isolateLtr("${compactCount(channel.messages)}/h"))
+            StatValue(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
         }
         Icon(
             PaperIcons.ArrowRight,

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
 import java.util.Date
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
@@ -427,7 +428,7 @@ internal fun conversationTimeLabel(timestampMs: Long): String {
     val timeFormatter = rememberMessageTimeFormatter()
     return when {
         // Written exactly as under a message.
-        DateUtils.isToday(timestampMs) -> timeFormatter.format(Date(timestampMs))
+        DateUtils.isToday(timestampMs) -> RtlBidiHelper.isolate(timeFormatter.format(Date(timestampMs)))
         DateUtils.isToday(timestampMs + DateUtils.DAY_IN_MILLIS) ->
             DateUtils.getRelativeTimeSpanString(
                 timestampMs, nowMs, DateUtils.DAY_IN_MILLIS

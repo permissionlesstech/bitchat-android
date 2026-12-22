@@ -124,7 +124,7 @@ class NotificationManagerTest {
         val removed = shadowOf(systemManager).getNotification(removedId)
         assertNotNull(removed)
         assertEquals("Removed from Trail Crew", removed.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("You were removed from #Trail Crew", removed.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("You were removed from Trail Crew", removed.extras.getString(Notification.EXTRA_TEXT))
         assertEquals("Group update", removed.publicVersion.extras.getString(Notification.EXTRA_TITLE))
 
         manager.showGroupAdminChangedNotification(groupPeerID, "Trail Crew", isNowAdmin = true)
@@ -151,7 +151,7 @@ class NotificationManagerTest {
         manager.showGroupInviteNotification(
             groupPeerID,
             "Trail Crew",
-            "you joined #Trail Crew, invited by alice"
+            "you joined Trail Crew, invited by alice"
         )
         manager.showCrewCheckInNotification(
             groupPeerID = groupPeerID,
@@ -459,7 +459,7 @@ class NotificationManagerTest {
         val removedId = NotificationManager.groupRemovedNotificationId(groupPeerID)
         assertNotNull(shadowOf(systemManager).getNotification(removedId))
 
-        manager.showGroupInviteNotification(groupPeerID, "Trail Crew", "you joined #Trail Crew, invited by alice")
+        manager.showGroupInviteNotification(groupPeerID, "Trail Crew", "you joined Trail Crew, invited by alice")
         assertNull(shadowOf(systemManager).getNotification(removedId))
         assertNotNull(shadowOf(systemManager).getNotification(NotificationManager.groupInviteNotificationId(groupPeerID)))
     }
@@ -579,7 +579,7 @@ class NotificationManagerTest {
         manager.showGroupInviteNotification(
             groupPeerID,
             "Trail Crew",
-            "you joined #Trail Crew, invited by alice"
+            "you joined Trail Crew, invited by alice"
         )
         manager.showCrewCheckInNotification(
             groupPeerID = groupPeerID,
