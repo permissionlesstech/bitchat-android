@@ -1,11 +1,10 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.onHold
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -331,7 +330,6 @@ private fun FingerprintBlock(
     val palette = LocalPaperPalette.current
     val clipboardManager = LocalClipboardManager.current
     var showMenu by remember(fingerprint) { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
 
     Column(
         modifier = Modifier
@@ -356,12 +354,7 @@ private fun FingerprintBlock(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.sunken, PaperShapes.Well)
-                        .combinedClickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = {},
-                            onLongClick = { showMenu = true }
-                        )
+                        .onHold { showMenu = true }
                         .padding(horizontal = 12.dp, vertical = 14.dp),
                 )
                 PaperDropdownMenu(

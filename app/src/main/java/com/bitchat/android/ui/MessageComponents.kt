@@ -970,7 +970,6 @@ internal fun TextMessageLayout(
         showSender = showSender,
         timeFormatter = timeFormatter,
         onNicknameClick = onNicknameClick,
-        // PaperMessageFrame triggers the long-press haptic itself.
         onLongPress = { onMessageLongPress?.invoke(message) },
         modifier = modifier,
     )
@@ -1068,7 +1067,11 @@ private fun PaperTextMessage(
                             else -> false
                         }
                     },
-                    onLongPress = onLongPress,
+                    // The words take the press before the card around them does, so they buzz too.
+                    onLongPress = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongPress()
+                    },
                     softWrap = true,
                     overflow = TextOverflow.Visible,
                     // Each message reads in the direction of its own language, not the app's.
