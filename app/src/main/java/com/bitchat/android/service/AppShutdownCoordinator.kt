@@ -6,7 +6,6 @@ import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
-import com.bitchat.android.net.TorMode
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.services.AppStateStore
@@ -59,7 +58,7 @@ class AppShutdownCoordinator internal constructor(
         relayManager = relayManager,
         powerManager = powerManager,
         restarter = restarter,
-        stopTor = { app -> torManager.get().applyMode(app, TorMode.OFF) },
+        stopTor = { _ -> torManager.get().shutdownForExit() },
         awaitConversations = {
             flushPersistentStateBeforeKill()
             try {
