@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR-koden är inte tillgänglig</string>
     <string name="verify_camera_permission">Kamerabehörighet krävs för att skanna QR-koder</string>
     <string name="verify_request_camera">Aktivera kameran</string>
+    <string name="verify_deeplink_confirm_title">Verifiera %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Ansluten direkt i närheten. Bekräfta bara om fingeravtrycket stämmer.</string>
+    <string name="verify_deeplink_confirm_relayed">Ansluten via ett relä, inte direkt i närheten. Bekräfta bara om fingeravtrycket stämmer.</string>
     <string name="security_verification_title">Säkerhetskontroll</string>
     <string name="fingerprint_their">Den andras fingeravtryck</string>
     <string name="fingerprint_yours">Ditt fingeravtryck</string>

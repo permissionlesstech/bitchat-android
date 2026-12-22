@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">Hindi available ang QR</string>
     <string name="verify_camera_permission">Kailangan ng pahintulot sa camera para mag-scan ng mga QR code</string>
     <string name="verify_request_camera">I-enable ang camera</string>
+    <string name="verify_deeplink_confirm_title">I-verify si %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Direktang nakakonekta sa malapit. Kumpirmahin lang kung tugma ang fingerprint na ito.</string>
+    <string name="verify_deeplink_confirm_relayed">Nakakonekta sa pamamagitan ng relay, hindi direkta sa malapit. Kumpirmahin lang kung tugma ang fingerprint na ito.</string>
     <string name="security_verification_title">Pag-verify</string>
     <string name="fingerprint_their">Fingerprint niya</string>
     <string name="fingerprint_yours">Fingerprint mo</string>

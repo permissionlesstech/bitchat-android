@@ -487,6 +487,13 @@ class MainActivity : OrientationAwareActivity() {
                             legacyPrivateMediaConsent = chatViewModel.legacyPrivateMediaConsent,
                             onApproveLegacyPrivateMedia = chatViewModel::approveLegacyPrivateMedia,
                             onCancelLegacyPrivateMedia = chatViewModel::cancelLegacyPrivateMedia,
+                            pendingDeepLinkVerification = chatViewModel.pendingDeepLinkVerification,
+                            onConfirmDeepLinkVerification = {
+                                chatViewModel.confirmDeepLinkVerification(it)
+                            },
+                            onDismissDeepLinkVerification = {
+                                chatViewModel.dismissDeepLinkVerification(it)
+                            },
                             showPanicConfirmation = showPanicConfirmation,
                             onConfirmPanic = {
                                 showPanicConfirmation = false
@@ -669,7 +676,9 @@ class MainActivity : OrientationAwareActivity() {
         navigator.goTo(VerificationRoute(peerID = null))
         val qr = VerificationService.verifyScannedQR(uri.toString())
         if (qr != null) {
-            chatViewModel.beginQRVerification(qr)
+            chatViewModel.requestDeepLinkVerification(qr)
+        } else {
+            chatViewModel.dismissDeepLinkVerification()
         }
     }
 

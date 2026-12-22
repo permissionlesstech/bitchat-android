@@ -802,6 +802,9 @@
     <string name="verify_qr_unavailable">QR을 사용할 수 없음</string>
     <string name="verify_camera_permission">QR 코드를 스캔하려면 카메라 권한이 필요합니다</string>
     <string name="verify_request_camera">카메라 사용</string>
+    <string name="verify_deeplink_confirm_title">%1$s님을 확인할까요?</string>
+    <string name="verify_deeplink_confirm_direct">가까이에서 직접 연결되어 있습니다. 이 키 지문이 일치할 때만 확인하세요.</string>
+    <string name="verify_deeplink_confirm_relayed">직접 연결이 아닌 릴레이를 통해 연결되어 있습니다. 이 키 지문이 일치할 때만 확인하세요.</string>
     <string name="security_verification_title">보안 확인</string>
     <string name="fingerprint_their">상대방의 키 지문</string>
     <string name="fingerprint_yours">내 키 지문</string>

@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR-Code nicht verfügbar</string>
     <string name="verify_camera_permission">Zum Scannen von QR-Codes ist die Kameraberechtigung nötig</string>
     <string name="verify_request_camera">Kamera aktivieren</string>
+    <string name="verify_deeplink_confirm_title">%1$s verifizieren?</string>
+    <string name="verify_deeplink_confirm_direct">Direkt in der Nähe verbunden. Nur bestätigen, wenn dieser Fingerabdruck übereinstimmt.</string>
+    <string name="verify_deeplink_confirm_relayed">Über ein Relay verbunden, nicht direkt in der Nähe. Nur bestätigen, wenn dieser Fingerabdruck übereinstimmt.</string>
     <string name="security_verification_title">Sicherheitsprüfung</string>
     <string name="fingerprint_their">Fingerabdruck der anderen Person</string>
     <string name="fingerprint_yours">Dein Fingerabdruck</string>

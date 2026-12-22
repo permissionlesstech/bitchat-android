@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">Tsy misy ny QR</string>
     <string name="verify_camera_permission">Mila alalana hampiasa ny fakan-tsary raha hanao scan QR</string>
     <string name="verify_request_camera">Hampandeha ny fakan-tsary</string>
+    <string name="verify_deeplink_confirm_title">Hanamarina an\'i %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Mifandray mivantana eo akaiky eo. Hamarino ihany raha mifanaraka ity dian-tondro ity.</string>
+    <string name="verify_deeplink_confirm_relayed">Mifandray amin\'ny alalan\'ny mpanelanelana, fa tsy mivantana eo akaiky eo. Hamarino ihany raha mifanaraka ity dian-tondro ity.</string>
     <string name="security_verification_title">Fanamarinana</string>
     <string name="fingerprint_their">Ny dian-tondrony</string>
     <string name="fingerprint_yours">Ny dian-tondronao</string>

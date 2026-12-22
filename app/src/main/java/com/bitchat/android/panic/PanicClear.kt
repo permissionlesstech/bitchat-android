@@ -20,6 +20,7 @@ import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.PrivateChatManager
+import com.bitchat.android.ui.VerificationHandler
 import com.bitchat.android.ui.session.ChatSessionScope
 import com.bitchat.android.ui.session.ChatSessionStartup
 import com.bitchat.android.ui.session.GeohashSession
@@ -92,6 +93,7 @@ class PanicClear internal constructor(
         groupRuntime: GroupRuntime,
         bridgeRuntime: BridgeRuntime,
         mediaSendingManager: MediaSendingManager,
+        verificationHandler: VerificationHandler,
         remoteMediaService: RemoteMediaService,
         liveVoiceManager: LiveVoiceManager,
         geohashSession: GeohashSession,
@@ -113,6 +115,7 @@ class PanicClear internal constructor(
             runCatching { groupRuntime.suspendForPanic() }
             runCatching { bridgeRuntime.suspendForPanic() }
             runCatching { mediaSendingManager.clearPendingPrivateMediaConsent() }
+            runCatching { verificationHandler.clearForPanic() }
             runCatching { remoteMediaService.cancelAll() }
             runCatching { liveVoiceManager.reset() }
         },

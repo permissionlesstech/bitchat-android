@@ -820,6 +820,9 @@
     <string name="verify_qr_unavailable">QR indisponible</string>
     <string name="verify_camera_permission">L\'accès à l\'appareil photo est nécessaire pour scanner les codes QR</string>
     <string name="verify_request_camera">Activer l\'appareil photo</string>
+    <string name="verify_deeplink_confirm_title">Vérifier %1$s ?</string>
+    <string name="verify_deeplink_confirm_direct">Connecté directement à proximité. Confirme uniquement si cette empreinte correspond.</string>
+    <string name="verify_deeplink_confirm_relayed">Connecté via un relais, pas directement à proximité. Confirme uniquement si cette empreinte correspond.</string>
     <string name="security_verification_title">Contrôle de sécurité</string>
     <string name="fingerprint_their">Son empreinte</string>
     <string name="fingerprint_yours">Ton empreinte</string>

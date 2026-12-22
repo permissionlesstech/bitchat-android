@@ -825,6 +825,9 @@
     <string name="verify_qr_unavailable">QR unavailable</string>
     <string name="verify_camera_permission">Camera permission is needed to scan QR codes</string>
     <string name="verify_request_camera">Enable camera</string>
+    <string name="verify_deeplink_confirm_title">Verify %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Connected directly nearby. Confirm only if this fingerprint matches.</string>
+    <string name="verify_deeplink_confirm_relayed">Connected through a relay, not directly nearby. Confirm only if this fingerprint matches.</string>
     <string name="security_verification_title">Security verification</string>
     <string name="fingerprint_their">Their fingerprint</string>
     <string name="fingerprint_yours">Your fingerprint</string>

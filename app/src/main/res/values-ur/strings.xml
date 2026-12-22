@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR دستیاب نہیں</string>
     <string name="verify_camera_permission">QR کوڈ اسکین کرنے کے لیے کیمرے کی اجازت درکار ہے</string>
     <string name="verify_request_camera">کیمرا آن کریں</string>
+    <string name="verify_deeplink_confirm_title">%1$s کی تصدیق کریں؟</string>
+    <string name="verify_deeplink_confirm_direct">قریب براہِ راست منسلک ہے۔ صرف تب تصدیق کریں جب یہ فنگر پرنٹ مماثل ہو۔</string>
+    <string name="verify_deeplink_confirm_relayed">ریلے کے ذریعے منسلک ہے، قریب براہِ راست نہیں۔ صرف تب تصدیق کریں جب یہ فنگر پرنٹ مماثل ہو۔</string>
     <string name="security_verification_title">سیکیورٹی تصدیق</string>
     <string name="fingerprint_their">ان کا فنگر پرنٹ</string>
     <string name="fingerprint_yours">آپ کا فنگر پرنٹ</string>

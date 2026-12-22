@@ -820,6 +820,9 @@
     <string name="verify_qr_unavailable">QR no disponible</string>
     <string name="verify_camera_permission">Se necesita permiso de cámara para escanear códigos QR</string>
     <string name="verify_request_camera">Activar cámara</string>
+    <string name="verify_deeplink_confirm_title">¿Verificar a %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Conectado directamente cerca. Confirma solo si esta huella coincide.</string>
+    <string name="verify_deeplink_confirm_relayed">Conectado a través de un relé, no directamente cerca. Confirma solo si esta huella coincide.</string>
     <string name="security_verification_title">Control de seguridad</string>
     <string name="fingerprint_their">Su huella</string>
     <string name="fingerprint_yours">Tu huella</string>

@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR دستیاب نئیں</string>
     <string name="verify_camera_permission">QR کوڈ سکین کرن لئی کیمرے دی اجازت چاہیدی اے</string>
     <string name="verify_request_camera">کیمرا چالو کرو</string>
+    <string name="verify_deeplink_confirm_title">%1$s دی تصدیق کرنی اے؟</string>
+    <string name="verify_deeplink_confirm_direct">نیڑے سدھا جُڑیا ہویا اے۔ صرف تدوں تصدیق کرو جے ایہہ فنگر پرنٹ ملدا ہووے۔</string>
+    <string name="verify_deeplink_confirm_relayed">ریلے راہیں جُڑیا ہویا اے، نیڑے سدھا نہیں۔ صرف تدوں تصدیق کرو جے ایہہ فنگر پرنٹ ملدا ہووے۔</string>
     <string name="security_verification_title">سکیورٹی تصدیق</string>
     <string name="fingerprint_their">اوہناں دا فنگر پرنٹ</string>
     <string name="fingerprint_yours">تہاڈا فنگر پرنٹ</string>

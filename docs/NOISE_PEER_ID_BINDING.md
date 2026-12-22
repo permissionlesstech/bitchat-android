@@ -157,3 +157,18 @@ Fixed freshness vectors at synthetic receiver time `1700000000` seconds:
 | `9223372036854775807` | greater than 300 | reject |
 
 Signature and key validation still apply after this freshness check.
+
+## Verification deep-link confirmation
+
+External `bitchat://verify` deep links never auto-start QR verification on
+arrival, and QR verification never mutates cached peer identity metadata before
+challenge-response verification succeeds. After signature and freshness
+validation, the client resolves the currently connected mesh peer matching the
+QR Noise key and fails closed if no matching peer is connected or if the peer
+is blocked by Noise fingerprint or Nostr public key. Otherwise, it presents a
+confirmation dialog showing the peer's live display name (never the untrusted
+QR nickname or an internal peer ID), the formatted Noise fingerprint, and
+whether the peer is on a direct nearby connection or a relayed path. QR
+challenge-response verification begins only after explicit user confirmation,
+and blocked peers are also rejected across inbound verification challenges,
+deferred challenge delivery, and response processing.

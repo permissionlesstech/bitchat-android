@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QRa ez dago erabilgarri</string>
     <string name="verify_camera_permission">Kamera-baimena behar da QR kodeak eskaneatzeko</string>
     <string name="verify_request_camera">Gaitu kamera</string>
+    <string name="verify_deeplink_confirm_title">%1$s egiaztatu nahi duzu?</string>
+    <string name="verify_deeplink_confirm_direct">Gertuan zuzenean konektatuta. Berretsi hatz-marka hau bat badator bakarrik.</string>
+    <string name="verify_deeplink_confirm_relayed">Errele baten bidez konektatuta, ez zuzenean gertuan. Berretsi hatz-marka hau bat badator bakarrik.</string>
     <string name="security_verification_title">Egiaztapena</string>
     <string name="fingerprint_their">Haren hatz-marka</string>
     <string name="fingerprint_yours">Zure hatz-marka</string>

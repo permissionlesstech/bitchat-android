@@ -7,6 +7,7 @@ import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.GeohashAliasRegistry
@@ -18,11 +19,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.Date
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import com.bitchat.android.service.notifications.NotificationManager
+
+/**
+ * Confirmation prompt shown before an external `bitchat://verify` deep link starts QR verification.
+ */
+data class PendingDeepLinkVerification(
+    val requestId: String,
+    val liveNickname: String,
+    val fingerprint: String,
+    val isDirectConnection: Boolean,
+    val qr: VerificationService.VerificationQR
+)
 
 /**
  * Handles QR verification logic and state, extracted from ChatViewModel.
@@ -37,7 +52,10 @@ class VerificationHandler(
     private val messageManager: MessageManager,
     private val findNoiseKeyByNostrPubkey: (String) -> ByteArray? = {
         FavoritesPersistenceService.shared.findNoiseKey(it)
-    }
+    },
+    private val isUserBlocked: (String) -> Boolean = { false },
+    private val isPeerBlocked: (String) -> Boolean = { false },
+    private val isNostrPubkeyBlocked: (String) -> Boolean = { false }
 ) {
     // Helper to get current mesh service (may change after panic clear)
     private val meshService: MeshService
@@ -45,6 +63,10 @@ class VerificationHandler(
 
     private val _verifiedFingerprints = MutableStateFlow<Set<String>>(emptySet())
     val verifiedFingerprints: StateFlow<Set<String>> = _verifiedFingerprints.asStateFlow()
+
+    private val _pendingDeepLinkVerification = MutableStateFlow<PendingDeepLinkVerification?>(null)
+    val pendingDeepLinkVerification: StateFlow<PendingDeepLinkVerification?> =
+        _pendingDeepLinkVerification.asStateFlow()
 
     private val pendingQRVerifications = ConcurrentHashMap<String, PendingVerification>()
     private val _hasUnsentPendingVerifications = MutableStateFlow(false)
@@ -80,17 +102,57 @@ class VerificationHandler(
         _verifiedFingerprints.value = current
     }
 
+    fun requestDeepLinkVerification(qr: VerificationService.VerificationQR): Boolean {
+        val matched = findConnectedPeerByNoiseHex(qr.noiseKeyHex.lowercase())
+        val fingerprint = fingerprintFromNoiseHex(qr.noiseKeyHex)
+        if (matched == null || fingerprint == null || isTargetBlocked(matched.first, fingerprint, qr.npub)) {
+            dismissDeepLinkVerification()
+            return false
+        }
+
+        val (peerID, peerInfo) = matched
+        _pendingDeepLinkVerification.value = PendingDeepLinkVerification(
+            requestId = UUID.randomUUID().toString(),
+            liveNickname = resolvePeerDisplayNameForFingerprint(peerID),
+            fingerprint = fingerprint,
+            isDirectConnection = peerInfo.isDirectConnection,
+            qr = qr
+        )
+        return true
+    }
+
+    fun confirmDeepLinkVerification(requestId: String): Boolean {
+        val confirmed = _pendingDeepLinkVerification.getAndUpdate { current ->
+            if (current?.requestId == requestId) null else current
+        }?.takeIf { it.requestId == requestId } ?: return false
+        return beginQRVerification(confirmed.qr)
+    }
+
+    fun dismissDeepLinkVerification(requestId: String? = null) {
+        _pendingDeepLinkVerification.update { current ->
+            if (requestId == null || current?.requestId == requestId) null else current
+        }
+    }
+
+    fun clearForPanic() {
+        dismissDeepLinkVerification()
+        pendingQRVerifications.clear()
+        _hasUnsentPendingVerifications.value = false
+        _verifiedFingerprints.value = emptySet()
+        lastVerifyNonceByPeer.clear()
+        lastInboundVerifyChallengeAt.clear()
+        lastMutualToastAt.clear()
+    }
+
     fun beginQRVerification(qr: VerificationService.VerificationQR): Boolean {
-        val targetNoise = qr.noiseKeyHex.lowercase()
-        val peerID = state.getConnectedPeersValue().firstOrNull { pid ->
-            val noiseKeyHex = meshService.getPeerInfo(pid)?.noisePublicKey?.hexEncodedString()?.lowercase()
-            noiseKeyHex == targetNoise
-        } ?: return false
+        val peerID = findConnectedPeerByNoiseHex(qr.noiseKeyHex.lowercase())?.first ?: return false
+        val fingerprint = fingerprintFromNoiseHex(qr.noiseKeyHex) ?: return false
+        if (isTargetBlocked(peerID, fingerprint, qr.npub)) return false
 
         if (pendingQRVerifications.containsKey(peerID)) return true
         val nonce = ByteArray(16)
         java.security.SecureRandom().nextBytes(nonce)
-        val pending = PendingVerification(qr.noiseKeyHex, qr.signKeyHex, nonce, System.currentTimeMillis(), false)
+        val pending = PendingVerification(qr.noiseKeyHex, qr.signKeyHex, qr.npub, nonce, System.currentTimeMillis(), false)
         pendingQRVerifications[peerID] = pending
 
         if (meshService.getSessionState(peerID) is NoiseSession.NoiseSessionState.Established) {
@@ -100,17 +162,18 @@ class VerificationHandler(
             meshService.initiateNoiseHandshake(peerID)
         }
         refreshUnsentPendingState()
-        fingerprintFromNoiseHex(qr.noiseKeyHex)?.let { fp ->
-            identityManager.cacheFingerprintNickname(fp, qr.nickname)
-            identityManager.cacheNoiseFingerprint(qr.noiseKeyHex, fp)
-            identityManager.cachePeerNoiseKey(peerID, qr.noiseKeyHex)
-        }
         return true
     }
 
     fun sendPendingVerificationIfNeeded(peerID: String) {
         val pending = pendingQRVerifications[peerID] ?: return
         if (pending.sent) return
+        val fingerprint = fingerprintFromNoiseHex(pending.noiseKeyHex)
+        if (fingerprint == null || isTargetBlocked(peerID, fingerprint, pending.npub)) {
+            pendingQRVerifications.remove(peerID)
+            refreshUnsentPendingState()
+            return
+        }
         meshService.sendVerifyChallenge(peerID, pending.noiseKeyHex, pending.nonceA)
         pendingQRVerifications[peerID] = pending.copy(sent = true)
         refreshUnsentPendingState()
@@ -118,6 +181,7 @@ class VerificationHandler(
 
     fun didReceiveVerifyChallenge(peerID: String, payload: ByteArray) {
         scope.launch {
+            if (isTargetBlocked(peerID)) return@launch
             val parsed = VerificationService.parseVerifyChallenge(payload) ?: return@launch
             val myNoiseHex = meshService.getStaticNoisePublicKey()?.hexEncodedString()?.lowercase() ?: return@launch
             if (parsed.first.lowercase() != myNoiseHex) return@launch
@@ -163,6 +227,9 @@ class VerificationHandler(
             pendingQRVerifications.remove(peerID)
             refreshUnsentPendingState()
             val fp = meshService.getPeerFingerprint(peerID) ?: return@launch
+            if (isTargetBlocked(peerID, fingerprintFromNoiseHex(pending.noiseKeyHex) ?: fp, pending.npub)) {
+                return@launch
+            }
             identityManager.setVerifiedFingerprint(fp, true)
             val current = _verifiedFingerprints.value.toMutableSet()
             current.add(fp)
@@ -280,15 +347,19 @@ class VerificationHandler(
      * them, and last the name on the messages they sent. Null when nobody told us one.
      */
     private fun knownPeerName(peerID: String): String? {
-        fun String?.usable(): String? =
-            this?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
-
         fun <T> attempt(block: () -> T?): T? = try { block() } catch (_: Exception) { null }
+        val contact = attempt { ContactDirectory.resolve(peerID) }
+        fun String?.usable(): String? =
+            this?.takeIf {
+                it.isNotBlank() &&
+                    !it.equals("Unknown", ignoreCase = true) &&
+                    !it.equals(peerID, ignoreCase = true) &&
+                    !it.equals(contact?.meshPeerID, ignoreCase = true)
+            }
 
         state.peerNicknames.value[peerID].usable()?.let { return it }
         attempt { meshService.getPeerInfo(peerID)?.nickname }.usable()?.let { return it }
 
-        val contact = attempt { ContactDirectory.resolve(peerID) }
         contact?.meshPeerID?.let { state.peerNicknames.value[it] }.usable()?.let { return it }
         contact?.displayName.usable()?.let { return it }
 
@@ -356,6 +427,31 @@ class VerificationHandler(
         notificationManager.showVerificationNotification(title, body, peerID)
     }
 
+    private fun findConnectedPeerByNoiseHex(targetNoiseLower: String): Pair<String, PeerInfo>? {
+        for (pid in state.getConnectedPeersValue()) {
+            val peerInfo = meshService.getPeerInfo(pid) ?: continue
+            if (!peerInfo.isConnected) continue
+            val noiseKeyHex = peerInfo.noisePublicKey?.hexEncodedString()?.lowercase()
+            if (noiseKeyHex == targetNoiseLower) {
+                return pid to peerInfo
+            }
+        }
+        return null
+    }
+
+    private fun isTargetBlocked(
+        peerID: String,
+        fingerprint: String? = null,
+        npub: String? = null
+    ): Boolean {
+        if (isPeerBlocked(peerID)) return true
+        if (fingerprint != null && isUserBlocked(fingerprint)) return true
+        val meshFingerprint = meshService.getPeerFingerprint(peerID)
+        if (meshFingerprint != null && isUserBlocked(meshFingerprint)) return true
+        val nostrHex = npub?.let(ContactIdentityResolver::nostrPubkeyHex)
+        return nostrHex != null && isNostrPubkeyBlocked(nostrHex)
+    }
+
     private fun fingerprintFromNoiseHex(noiseHex: String): String? {
         val bytes = noiseHex.dataFromHexString() ?: return null
         return fingerprintFromNoiseBytes(bytes)
@@ -369,6 +465,7 @@ class VerificationHandler(
     private data class PendingVerification(
         val noiseKeyHex: String,
         val signKeyHex: String,
+        val npub: String?,
         val nonceA: ByteArray,
         val startedAtMs: Long,
         val sent: Boolean
@@ -383,6 +480,7 @@ class VerificationHandler(
             if (sent != other.sent) return false
             if (noiseKeyHex != other.noiseKeyHex) return false
             if (signKeyHex != other.signKeyHex) return false
+            if (npub != other.npub) return false
             if (!nonceA.contentEquals(other.nonceA)) return false
 
             return true
@@ -393,6 +491,7 @@ class VerificationHandler(
             result = 31 * result + sent.hashCode()
             result = 31 * result + noiseKeyHex.hashCode()
             result = 31 * result + signKeyHex.hashCode()
+            result = 31 * result + (npub?.hashCode() ?: 0)
             result = 31 * result + nonceA.contentHashCode()
             return result
         }

@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR கிடைக்கவில்லை</string>
     <string name="verify_camera_permission">QR குறியீடுகளை ஸ்கேன் செய்ய கேமரா அனுமதி தேவை</string>
     <string name="verify_request_camera">கேமராவை இயக்கு</string>
+    <string name="verify_deeplink_confirm_title">%1$s-ஐச் சரிபார்க்கவா?</string>
+    <string name="verify_deeplink_confirm_direct">அருகில் நேரடியாக இணைக்கப்பட்டுள்ளது. இந்தக் கைரேகை பொருந்தினால் மட்டுமே உறுதிப்படுத்தவும்.</string>
+    <string name="verify_deeplink_confirm_relayed">நேரடியாக அருகில் இல்லாமல் ரிலே வழியாக இணைக்கப்பட்டுள்ளது. இந்தக் கைரேகை பொருந்தினால் மட்டுமே உறுதிப்படுத்தவும்.</string>
     <string name="security_verification_title">பாதுகாப்புச் சோதனை</string>
     <string name="fingerprint_their">அவருடைய கைரேகை</string>
     <string name="fingerprint_yours">உங்கள் கைரேகை</string>
