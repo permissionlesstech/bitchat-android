@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">taldearen sortzailea beti da administratzailea</string>
     <string name="group_unavailable">talde pribatu hau ez dago erabilgarri</string>
     <string name="group_send_failed">ezin izan da mezua zifratu</string>
-    <string name="group_media_voice_only">taldeetan ahots-oharrak bidal daitezke, baina beste fitxategirik ez oraingoz</string>
     <string name="message_not_delivered_retry">Entregatu gabe · Sakatu berriro saiatzeko</string>
     <string name="media_retry_file_gone">Ezin da berriro bidali: fitxategia jada ez dago telefono honetan.</string>
     <string name="group_message_not_delivered">Entregatu gabe</string>
@@ -967,6 +966,8 @@
     <string name="bridge_people_section_title">Zubiaz bestaldean</string>
     <string name="cd_bridge_scope_bridged">Zubiarekin: mezuak mesh zubiaz bestaldeko jendearengana ere iristen dira</string>
     <string name="cd_bridge_scope_nearby_only">Inguruan soilik: mezuak ez dira tokiko irrati-irismenetik ateratzen</string>
+    <string name="bridge_scope_bridged_hint">Inguruan + internet</string>
+    <string name="bridge_scope_nearby_only">Inguruan soilik</string>
     <string name="cd_bridged_message">Mesh zubi batetik iritsi da</string>
     <string name="cd_bridged_peers">%1$d pertsona zubiaz bestaldean</string>
 

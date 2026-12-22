@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.foundation.combinedClickable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import com.bitchat.android.R
@@ -21,7 +22,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalIconButton
@@ -40,7 +40,9 @@ fun VoiceNotePlayer(
     path: String,
     modifier: Modifier = Modifier,
     progressOverride: Float? = null,
-    progressColor: Color? = null
+    progressColor: Color? = null,
+    /** Holding the button or the waveform; both take their own taps from the card around them. */
+    onLongPress: (() -> Unit)? = null
 ) {
     var isPlaying by remember { mutableStateOf(false) }
     var isPrepared by remember { mutableStateOf(false) }
@@ -162,7 +164,12 @@ fun VoiceNotePlayer(
                 .clip(CircleShape)
                 // Preparing takes a moment and is no reason to flash grey.
                 .background(buttonFill.copy(alpha = if (isError || progressOverride != null) 0.35f else 1f))
-                .clickable(enabled = controlsEnabled, role = Role.Button, onClickLabel = playLabel) { isPlaying = !isPlaying }
+                .combinedClickable(
+                    enabled = controlsEnabled,
+                    role = Role.Button,
+                    onClickLabel = playLabel,
+                    onLongClick = onLongPress,
+                ) { isPlaying = !isPlaying }
                 .semantics { contentDescription = playLabel },
             contentAlignment = Alignment.Center,
         ) {
@@ -181,7 +188,8 @@ fun VoiceNotePlayer(
             sendProgress = progressOverride,
             playbackProgress = if (progressOverride == null) progress else null,
             sendingColor = progressColor ?: paper?.content ?: palette.action,
-            onSeek = seekTo
+            onSeek = seekTo,
+            onLongPress = onLongPress
         )
         val shownMs = if (isPlaying || progress in 0.001f..0.999f) (durationMs * progress).toInt() else durationMs
         val durText = if (durationMs > 0) String.format(java.util.Locale.ROOT, "%d:%02d", (shownMs / 1000) / 60, (shownMs / 1000) % 60) else "–:––"

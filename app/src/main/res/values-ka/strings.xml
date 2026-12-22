@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">ჯგუფის შემქმნელი ყოველთვის ადმინია</string>
     <string name="group_unavailable">ეს პირადი ჯგუფი მიუწვდომელია</string>
     <string name="group_send_failed">შეტყობინების დაშიფვრა ვერ მოხერხდა</string>
-    <string name="group_media_voice_only">ჯგუფში ხმოვანი ჩანაწერების გაგზავნა შეიძლება, სხვა ფაილების — ჯერ არა</string>
     <string name="message_not_delivered_retry">არ მიეწოდა · შეეხეთ ხელახლა საცდელად</string>
     <string name="media_retry_file_gone">ხელახლა ვერ გაიგზავნება: ფაილი ამ ტელეფონზე აღარ არის.</string>
     <string name="group_message_not_delivered">არ მიეწოდა</string>
@@ -967,6 +966,8 @@
     <string name="bridge_people_section_title">ხიდის გაღმა</string>
     <string name="cd_bridge_scope_bridged">ხიდით: შეტყობინებები mesh ხიდის გაღმა მყოფებსაც მიუვათ</string>
     <string name="cd_bridge_scope_nearby_only">მხოლოდ ახლოს: შეტყობინებები რადიოს დაფარვის არეში რჩება</string>
+    <string name="bridge_scope_bridged_hint">ახლოს + ინტერნეტი</string>
+    <string name="bridge_scope_nearby_only">მხოლოდ ახლოს</string>
     <string name="cd_bridged_message">მოვიდა mesh ხიდით</string>
     <string name="cd_bridged_peers">%1$d ადამიანი ხიდის გაღმა</string>
 

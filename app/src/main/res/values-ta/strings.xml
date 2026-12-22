@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">குழுவை உருவாக்கியவர் எப்போதும் நிர்வாகியாக இருப்பார்</string>
     <string name="group_unavailable">இந்தத் தனிப்பட்ட குழு கிடைக்கவில்லை</string>
     <string name="group_send_failed">செய்தியை என்க்ரிப்ட் செய்ய முடியவில்லை</string>
-    <string name="group_media_voice_only">குழுக்களில் குரல் செய்திகளை அனுப்பலாம், மற்ற கோப்புகளை இன்னும் அனுப்ப முடியாது</string>
     <string name="message_not_delivered_retry">சென்றடையவில்லை · மீண்டும் முயல தட்டவும்</string>
     <string name="media_retry_file_gone">மீண்டும் அனுப்ப முடியவில்லை: கோப்பு இப்போது இந்த மொபைலில் இல்லை.</string>
     <string name="group_message_not_delivered">சென்றடையவில்லை</string>
@@ -967,6 +966,8 @@
     <string name="bridge_people_section_title">பிரிட்ஜுக்கு அப்பால்</string>
     <string name="cd_bridge_scope_bridged">பிரிட்ஜ் இயக்கத்தில்: மெஷ் பிரிட்ஜுக்கு அப்பால் உள்ளவர்களையும் செய்திகள் சென்றடையும்</string>
     <string name="cd_bridge_scope_nearby_only">அருகில் மட்டும்: செய்திகள் உள்ளூர் ரேடியோ வரம்புக்குள்ளேயே இருக்கும்</string>
+    <string name="bridge_scope_bridged_hint">அருகில் + இணையம்</string>
+    <string name="bridge_scope_nearby_only">அருகில் மட்டும்</string>
     <string name="cd_bridged_message">மெஷ் பிரிட்ஜ் வழியாக வந்தது</string>
     <string name="cd_bridged_peers">பிரிட்ஜுக்கு அப்பால் %1$d பேர்</string>
 

@@ -82,7 +82,6 @@
     <string name="group_cannot_demote_creator">il creatore di un gruppo è sempre admin</string>
     <string name="group_unavailable">questo gruppo privato non è disponibile</string>
     <string name="group_send_failed">impossibile crittografare il messaggio</string>
-    <string name="group_media_voice_only">nei gruppi si possono inviare messaggi vocali, ma non ancora altri file</string>
     <string name="message_not_delivered_retry">Non consegnato · Tocca per riprovare</string>
     <string name="media_retry_file_gone">Impossibile inviare di nuovo: il file non è più su questo telefono.</string>
     <string name="group_message_not_delivered">Non consegnato</string>
@@ -977,6 +976,8 @@
     <string name="bridge_people_section_title">Oltre il ponte</string>
     <string name="cd_bridge_scope_bridged">Con ponte: i messaggi raggiungono anche le persone oltre il ponte mesh</string>
     <string name="cd_bridge_scope_nearby_only">Solo nelle vicinanze: i messaggi restano nel raggio radio locale</string>
+    <string name="bridge_scope_bridged_hint">Vicinanze + internet</string>
+    <string name="bridge_scope_nearby_only">Solo nelle vicinanze</string>
     <string name="cd_bridged_message">Arrivato tramite un ponte mesh</string>
     <string name="cd_bridged_peers">Persone oltre il ponte: %1$d</string>
 

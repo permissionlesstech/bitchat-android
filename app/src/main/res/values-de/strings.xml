@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">Der Ersteller einer Gruppe ist immer Admin</string>
     <string name="group_unavailable">Diese private Gruppe ist nicht verfügbar</string>
     <string name="group_send_failed">Die Nachricht konnte nicht verschlüsselt werden</string>
-    <string name="group_media_voice_only">In Gruppen kannst du Sprachnachrichten senden, andere Dateien noch nicht</string>
     <string name="message_not_delivered_retry">Nicht zugestellt · Zum Wiederholen tippen</string>
     <string name="media_retry_file_gone">Erneutes Senden nicht möglich: Die Datei ist nicht mehr auf diesem Handy.</string>
     <string name="group_message_not_delivered">Nicht zugestellt</string>
@@ -967,6 +966,8 @@
     <string name="bridge_people_section_title">Jenseits der Brücke</string>
     <string name="cd_bridge_scope_bridged">Mit Brücke: Nachrichten erreichen auch Leute jenseits der Mesh-Brücke</string>
     <string name="cd_bridge_scope_nearby_only">Nur in der Nähe: Nachrichten bleiben in lokaler Funkreichweite</string>
+    <string name="bridge_scope_bridged_hint">In der Nähe + Internet</string>
+    <string name="bridge_scope_nearby_only">Nur in der Nähe</string>
     <string name="cd_bridged_message">Über eine Mesh-Brücke angekommen</string>
     <string name="cd_bridged_peers">Personen jenseits der Brücke: %1$d</string>
 

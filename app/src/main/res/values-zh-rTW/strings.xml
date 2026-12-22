@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">群組的建立者一律是管理員</string>
     <string name="group_unavailable">這個私人群組無法使用</string>
     <string name="group_send_failed">無法加密這則訊息</string>
-    <string name="group_media_voice_only">群組目前可以傳送語音訊息，但還不支援其他檔案</string>
     <string name="message_not_delivered_retry">未送達 · 輕觸即可重試</string>
     <string name="media_retry_file_gone">無法重新傳送：檔案已不在這支手機上。</string>
     <string name="group_message_not_delivered">未送達</string>
@@ -957,6 +956,8 @@
     <string name="bridge_people_section_title">橋接的另一端</string>
     <string name="cd_bridge_scope_bridged">已橋接：訊息也會送達 mesh 橋接另一端的人</string>
     <string name="cd_bridge_scope_nearby_only">僅限附近：訊息只在本地無線範圍內傳遞</string>
+    <string name="bridge_scope_bridged_hint">附近 + 網際網路</string>
+    <string name="bridge_scope_nearby_only">僅限附近</string>
     <string name="cd_bridged_message">經由 mesh 橋接收到</string>
     <string name="cd_bridged_peers">橋接的另一端有 %1$d 人</string>
 

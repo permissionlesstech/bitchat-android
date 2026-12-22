@@ -82,7 +82,6 @@
     <string name="group_cannot_demote_creator">el creador de un grupo siempre es admin</string>
     <string name="group_unavailable">este grupo privado no está disponible</string>
     <string name="group_send_failed">no se pudo cifrar el mensaje</string>
-    <string name="group_media_voice_only">los grupos admiten mensajes de voz, pero todavía no otros archivos</string>
     <string name="message_not_delivered_retry">No entregado · Toca para reintentar</string>
     <string name="media_retry_file_gone">No se puede reenviar: el archivo ya no está en este teléfono.</string>
     <string name="group_message_not_delivered">No entregado</string>
@@ -977,6 +976,8 @@
     <string name="bridge_people_section_title">Al otro lado del puente</string>
     <string name="cd_bridge_scope_bridged">Con puente: los mensajes también llegan a las personas al otro lado del puente mesh</string>
     <string name="cd_bridge_scope_nearby_only">Solo cerca: los mensajes se quedan dentro del alcance de radio local</string>
+    <string name="bridge_scope_bridged_hint">Cerca + internet</string>
+    <string name="bridge_scope_nearby_only">Solo cerca</string>
     <string name="cd_bridged_message">Llegó por un puente mesh</string>
     <string name="cd_bridged_peers">Personas al otro lado del puente: %1$d</string>
 

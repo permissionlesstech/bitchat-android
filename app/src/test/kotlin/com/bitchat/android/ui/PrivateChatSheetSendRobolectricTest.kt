@@ -503,8 +503,9 @@ class PrivateChatSheetSendRobolectricTest {
             val opened = mutableListOf<String>()
             privateChatSession().onNavigateToPrivateChat = { opened += it }
 
+            // The chat is selected at once. Running the dispatcher here would let its history finish
+            // loading on a fast machine, and then there is no opening left to cancel.
             viewModel.sendMessage("/msg fixture-otter")
-            runCurrent()
             assertEquals(otherPeerID, viewModel.selectedPrivateChatPeer.value)
             viewModel.cancelPendingChatOpen()
             assertNull(viewModel.selectedPrivateChatPeer.value)

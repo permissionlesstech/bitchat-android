@@ -1,5 +1,10 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.scale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
@@ -338,16 +343,23 @@ fun ConversationHeader(
         ) {
             navigation?.invoke()
 
-            // The avatar and the name are one target.
+            // The avatar and the name are one target, which reaches to the actions: a short name
+            // would otherwise be a small thing to hit.
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressScale = rememberPressScale(interactionSource)
             Row(
                 modifier = if (onTitleClick != null) {
                     Modifier
-                        .clip(HeaderClusterShape)
-                        .pressScaleClickable(
-                            onClick = onTitleClick,
+                        .weight(1f)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
                             onClickLabel = onTitleClickLabel,
-                            role = Role.Button
+                            role = Role.Button,
+                            onClick = onTitleClick
                         )
+                        .wrapContentWidth(Alignment.Start)
+                        .scale(pressScale)
                 } else {
                     Modifier
                 },

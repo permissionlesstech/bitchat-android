@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">سازندهٔ گروه همیشه مدیر است</string>
     <string name="group_unavailable">این گروه خصوصی در دسترس نیست</string>
     <string name="group_send_failed">پیام رمزگذاری نشد</string>
-    <string name="group_media_voice_only">در گروه‌ها می‌توان پیام صوتی فرستاد، اما فایل‌های دیگر هنوز نه</string>
     <string name="message_not_delivered_retry">تحویل نشد · برای تلاش دوباره ضربه بزنید</string>
     <string name="media_retry_file_gone">ارسال دوباره ممکن نیست: فایل دیگر در این گوشی نیست.</string>
     <string name="group_message_not_delivered">تحویل نشد</string>
@@ -967,6 +966,8 @@
     <string name="bridge_people_section_title">آن سوی پل</string>
     <string name="cd_bridge_scope_bridged">با پل: پیام‌ها به افراد آن سوی پل مِش هم می‌رسد</string>
     <string name="cd_bridge_scope_nearby_only">فقط نزدیک: پیام‌ها در بُرد رادیویی محلی می‌مانند</string>
+    <string name="bridge_scope_bridged_hint">نزدیک + اینترنت</string>
+    <string name="bridge_scope_nearby_only">فقط نزدیک</string>
     <string name="cd_bridged_message">از پل مِش رسیده است</string>
     <string name="cd_bridged_peers">%1$d نفر آن سوی پل</string>
 

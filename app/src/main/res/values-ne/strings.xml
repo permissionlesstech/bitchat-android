@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">समूहको निर्माता सधैँ एडमिन रहन्छन्</string>
     <string name="group_unavailable">यो निजी समूह उपलब्ध छैन</string>
     <string name="group_send_failed">सन्देश इन्क्रिप्ट गर्न सकिएन</string>
-    <string name="group_media_voice_only">समूहमा भ्वाइस सन्देश पठाउन मिल्छ, तर अरू फाइल अहिले मिल्दैन</string>
     <string name="message_not_delivered_retry">पुगेन · फेरि पठाउन ट्याप गर्नुहोस्</string>
     <string name="media_retry_file_gone">फेरि पठाउन मिलेन: फाइल अब यो फोनमा छैन।</string>
     <string name="group_message_not_delivered">पुगेन</string>
@@ -967,6 +966,8 @@
     <string name="bridge_people_section_title">ब्रिजपारि</string>
     <string name="cd_bridge_scope_bridged">ब्रिज चालु: सन्देश मेश ब्रिजपारिका मानिसकहाँ पनि पुग्छ</string>
     <string name="cd_bridge_scope_nearby_only">नजिकै मात्र: सन्देश स्थानीय रेडियो दायराभित्रै रहन्छ</string>
+    <string name="bridge_scope_bridged_hint">नजिकै + इन्टरनेट</string>
+    <string name="bridge_scope_nearby_only">नजिकै मात्र</string>
     <string name="cd_bridged_message">मेश ब्रिज हुँदै आएको</string>
     <string name="cd_bridged_peers">ब्रिजपारि %1$d जना</string>
 

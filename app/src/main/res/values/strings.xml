@@ -84,7 +84,6 @@
     <string name="group_cannot_demote_creator">the creator of a group is always an admin</string>
     <string name="group_unavailable">this private group is not available</string>
     <string name="group_send_failed">the message could not be encrypted</string>
-    <string name="group_media_voice_only">groups can carry voice notes, but no other files yet</string>
     <string name="message_not_delivered_retry">Not delivered · Tap to retry</string>
     <string name="media_retry_file_gone">Can’t send again: the file is no longer on this phone.</string>
     <string name="group_message_not_delivered">Not delivered</string>
@@ -987,6 +986,8 @@
     <string name="bridge_people_section_title">Across the bridge</string>
     <string name="cd_bridge_scope_bridged">Bridged: messages also reach people across the mesh bridge</string>
     <string name="cd_bridge_scope_nearby_only">Nearby only: messages stay within local radio range</string>
+    <string name="bridge_scope_bridged_hint">Nearby + internet</string>
+    <string name="bridge_scope_nearby_only">Nearby only</string>
     <string name="cd_bridged_message">Arrived across a mesh bridge</string>
     <string name="cd_bridged_peers">%1$d people across the bridge</string>
 

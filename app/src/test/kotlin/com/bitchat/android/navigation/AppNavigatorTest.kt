@@ -1,5 +1,6 @@
 package com.bitchat.android.navigation
 
+import kotlin.reflect.KClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -157,6 +158,7 @@ class AppNavigatorTest {
             ChatRoute,
             MeshPeerListRoute,
             PrivateChatRoute("conv-1"),
+            ConversationInfoRoute("conv-1"),
             AboutRoute,
             DebugSettingsRoute,
             LocationChannelsRoute,
@@ -173,13 +175,51 @@ class AppNavigatorTest {
             WalkieTalkieRoute(peerID = "peer-1", meshPeerID = "mesh-1", displayName = "alice")
         )
         val coveredClasses = sampleRoutes.map { it::class }.toSet()
-        val declaredClasses = AppRoute::class.sealedSubclasses.toSet()
+        val declaredClasses = leafClasses(AppRoute::class)
         assertEquals("Every AppRoute subtype must be covered by codec tests", declaredClasses, coveredClasses)
 
         sampleRoutes.forEach { route ->
             val encoded = AppRouteCodec.encode(route)
             assertEquals(route, encoded?.let(AppRouteCodec::decode))
         }
+    }
+
+    private fun leafClasses(type: KClass<out AppRoute>): Set<KClass<out AppRoute>> =
+        if (type.isSealed) type.sealedSubclasses.flatMap(::leafClasses).toSet() else setOf(type)
+
+    @Test
+    fun `a chat stays open while its overview is in front, and ends with the last of the two`() {
+        val chat = PrivateChatRoute("peer-a")
+        val info = ConversationInfoRoute("peer-a")
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(chat)
+        nav.goTo(info)
+        assertTrue(nav.staysInConversation(left = chat))
+
+        // Verification opens as a sheet over the overview.
+        nav.goTo(SecurityVerificationRoute("peer-a"))
+        assertTrue(nav.staysInConversation(left = chat))
+
+        nav.goBack()
+        nav.goBack()
+        assertTrue(nav.staysInConversation(left = info))
+
+        nav.goBack()
+        assertFalse(nav.staysInConversation(left = chat))
+    }
+
+    @Test
+    fun `a chat does not stay open behind another one or when the activity goes`() {
+        val chat = PrivateChatRoute("peer-a")
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(chat)
+        // The activity is destroyed with the page still on the stack.
+        assertFalse(nav.staysInConversation(left = chat))
+
+        nav.goTo(ConversationInfoRoute("peer-b"))
+        assertFalse(nav.staysInConversation(left = chat))
     }
 
     @Test

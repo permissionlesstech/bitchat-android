@@ -83,7 +83,6 @@
     <string name="group_cannot_demote_creator">создатель группы всегда остаётся админом</string>
     <string name="group_unavailable">эта частная группа недоступна</string>
     <string name="group_send_failed">не удалось зашифровать сообщение</string>
-    <string name="group_media_voice_only">в группы пока можно отправлять голосовые сообщения, но не другие файлы</string>
     <string name="message_not_delivered_retry">Не доставлено · Нажмите, чтобы повторить</string>
     <string name="media_retry_file_gone">Нельзя отправить снова: файла больше нет на этом телефоне.</string>
     <string name="group_message_not_delivered">Не доставлено</string>
@@ -987,6 +986,8 @@
     <string name="bridge_people_section_title">За мостом</string>
     <string name="cd_bridge_scope_bridged">Через мост: сообщения доходят и до людей по ту сторону моста mesh</string>
     <string name="cd_bridge_scope_nearby_only">Только рядом: сообщения не выходят за пределы радиосвязи</string>
+    <string name="bridge_scope_bridged_hint">Рядом + интернет</string>
+    <string name="bridge_scope_nearby_only">Только рядом</string>
     <string name="cd_bridged_message">Пришло через мост mesh</string>
     <string name="cd_bridged_peers">Людей за мостом: %1$d</string>
 

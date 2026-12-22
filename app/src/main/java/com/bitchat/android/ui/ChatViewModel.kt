@@ -66,7 +66,6 @@ class ChatViewModel @Inject constructor(
     private val messageManager: MessageManager,
     private val channelManager: ChannelManager,
     val privateChatManager: PrivateChatManager,
-    private val commandProcessor: CommandProcessor,
     private val notificationManager: NotificationManager,
     private val verificationHandler: VerificationHandler,
     private val mediaSendingManager: MediaSendingManager,
@@ -303,7 +302,6 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 channelManager = channelManager,
                 privateChatManager = privateChatManager,
-                commandProcessor = commandProcessor,
                 notificationManager = notificationManager,
                 verificationHandler = verificationHandler,
                 mediaSendingManager = mediaSendingManager,
@@ -356,10 +354,6 @@ class ChatViewModel @Inject constructor(
     val passwordPromptChannel: StateFlow<String?> = state.passwordPromptChannel
     val hasUnreadChannels = state.hasUnreadChannels
     val hasUnreadPrivateMessages = state.hasUnreadPrivateMessages
-    val showCommandSuggestions: StateFlow<Boolean> = state.showCommandSuggestions
-    val commandSuggestions: StateFlow<List<CommandSuggestion>> = state.commandSuggestions
-    val showMentionSuggestions: StateFlow<Boolean> = state.showMentionSuggestions
-    val mentionSuggestions: StateFlow<List<String>> = state.mentionSuggestions
     val favoritePeers: StateFlow<Set<String>> = state.favoritePeers
     val peerFavoritedUs: StateFlow<Set<String>> = state.peerFavoritedUs
     val peerSessionStates: StateFlow<Map<String, String>> = state.peerSessionStates
@@ -566,7 +560,7 @@ class ChatViewModel @Inject constructor(
     internal fun setConversationDraft(conversationID: String?, text: String) =
         conversationDirectory.setConversationDraft(conversationID, text)
 
-    // MARK: - Messaging, Replies, Reactions, Autocomplete
+    // MARK: - Messaging, Replies, Reactions, Mentions
     fun sendMessage(content: String, onAccepted: (Boolean) -> Unit = {}) =
         messageSender.sendMessage(content, onAccepted)
 
@@ -594,14 +588,40 @@ class ChatViewModel @Inject constructor(
         onAccepted: (Boolean) -> Unit = {}
     ) = messageSender.sendPrivateChatSheetMessage(sheetPeerID, content, onAccepted)
 
-    fun updateCommandSuggestions(input: String) = commandProcessor.updateCommandSuggestions(input)
-    fun clearSuggestions() = commandProcessor.clearSuggestions()
-    fun selectCommandSuggestion(suggestion: CommandSuggestion): String =
-        commandProcessor.selectCommandSuggestion(suggestion)
-    fun updateMentionSuggestions(input: String) =
-        messageSender.updateMentionSuggestions(input, ::isGeohashPubkeyBlocked)
-    fun selectMentionSuggestion(nickname: String, currentText: String): String =
-        commandProcessor.selectMentionSuggestion(nickname, currentText)
+    /** Who can be mentioned in the public chat on screen. */
+    internal fun publicMentionCandidates(): List<String> =
+        if (state.getCurrentChannelValue() == null && selectedLocationChannel.value is ChannelID.Location) {
+            geohashMentionCandidates(
+                people = geohashPeople.value,
+                myNickname = state.getNicknameValue(),
+                isPubkeyBlocked = ::isGeohashPubkeyBlocked
+            )
+        } else {
+            nearbyMentionCandidates() +
+                bridgedMentionCandidates(bridgeUiState.value, ::isGeohashPubkeyBlocked)
+        }
+
+    /**
+     * Who can be mentioned in a private chat: the members of a group, or [partnerName] and then
+     * whoever is nearby. Nobody else is named in a chat with someone from a location channel.
+     */
+    internal fun privateMentionCandidates(
+        peerID: String,
+        partnerName: String,
+        isLocationContact: Boolean
+    ): List<String> = when {
+        GroupIds.isGroup(peerID) -> groups.value.firstOrNull { it.peerID == peerID }
+            ?.let { groupMentionCandidates(it, getMyFingerprint()) }
+            .orEmpty()
+        isLocationContact -> listOf(partnerName)
+        else -> listOf(partnerName) + nearbyMentionCandidates()
+    }
+
+    private fun nearbyMentionCandidates(): List<String> = meshMentionCandidates(
+        peerNicknames = meshServiceFacade.getPeerNicknames(),
+        myPeerID = meshServiceFacade.myPeerID,
+        isPeerBlocked = privateChatManager::isPeerBlocked
+    )
 
     // MARK: - Favorites & Peer Lookup
     fun getPeerIDForNickname(nickname: String): String? = contactFavorites.getPeerIDForNickname(nickname)

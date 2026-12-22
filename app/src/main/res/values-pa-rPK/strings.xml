@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">گروپ بناؤن والا ہمیشہ ایڈمن رہندا اے</string>
     <string name="group_unavailable">ایہہ نجی گروپ دستیاب نئیں</string>
     <string name="group_send_failed">سنیہا انکرپٹ نئیں ہو سکیا</string>
-    <string name="group_media_voice_only">گروپاں وچ وائس نوٹ بھیجے جا سکدے نیں، دوجیاں فائلاں حالے نئیں</string>
     <string name="message_not_delivered_retry">نئیں پہنچیا · دوبارہ کوشش لئی ٹیپ کرو</string>
     <string name="media_retry_file_gone">دوبارہ نئیں بھیجیا جا سکدا: فائل ہُن ایس فون تے نئیں اے۔</string>
     <string name="group_message_not_delivered">نئیں پہنچیا</string>
@@ -967,6 +966,8 @@
     <string name="bridge_people_section_title">پُل دے پار</string>
     <string name="cd_bridge_scope_bridged">پُل دے نال: سنیہے میش پُل دے پار لوکاں تک وی پہنچدے نیں</string>
     <string name="cd_bridge_scope_nearby_only">صرف نیڑے: سنیہے مقامی ریڈیو رینج دے اندر رہندے نیں</string>
+    <string name="bridge_scope_bridged_hint">نیڑے + انٹرنیٹ</string>
+    <string name="bridge_scope_nearby_only">صرف نیڑے</string>
     <string name="cd_bridged_message">میش پُل دے پار توں آیا</string>
     <string name="cd_bridged_peers">پُل دے پار لوک: %1$d</string>
 

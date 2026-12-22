@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.replies.SwipeToReply
+import androidx.compose.runtime.snapshots.Snapshot
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.draw.clipToBounds
@@ -20,6 +22,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -118,7 +121,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.MotionDurationScale
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -144,25 +150,28 @@ import java.text.SimpleDateFormat
  * Extracted from ChatScreen.kt for better organization
  */
 
-/** How far a newly arrived message travels up into place. */
-private val MessageEntrySlide = 14.dp
-
-/**
- * Entry motion for a new message: quick, with just enough damping to settle rather than snap.
- * Runs entirely on a graphics layer, so it costs a transform and nothing else.
+/*
+ * An arrival is one movement: the new message rises from behind the composer and pushes the
+ * conversation up ahead of it. Both halves therefore share one spring. The rows above are moved by
+ * LazyColumn's own placement animation, the new row by a graphics layer.
  */
+private const val ArrivalDamping = Spring.DampingRatioNoBouncy
+private const val ArrivalStiffness = 520f
+
 private val MessageEntrySpec: AnimationSpec<Float> =
-    spring(dampingRatio = 0.85f, stiffness = 1200f)
+    spring(dampingRatio = ArrivalDamping, stiffness = ArrivalStiffness)
 
-/**
- * Motion for messages being pushed out of the way by an arrival. Softer than the entry so the
- * conversation glides up while the new message itself lands crisply.
- */
 private val MessagePlacementSpec: FiniteAnimationSpec<IntOffset> = spring(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow,
+    dampingRatio = ArrivalDamping,
+    stiffness = ArrivalStiffness,
     visibilityThreshold = IntOffset.VisibilityThreshold
 )
+
+/** The new message is fully opaque by this much of its way, before it has cleared the composer. */
+private const val ArrivalOpaqueAt = 0.4f
+
+/** Further from the newest message than this, following jumps there rather than scrolling past all. */
+private const val MaxAnimatedFollowDistance = 12
 
 /** Removals are not worth dwelling on. */
 private val MessageFadeOutSpec: FiniteAnimationSpec<Float> = tween(BitchatMotion.QUICK_MS)
@@ -171,7 +180,7 @@ private val MessageFadeOutSpec: FiniteAnimationSpec<Float> = tween(BitchatMotion
  * How long placement animation stays armed after the list gains or loses a message.
  *
  * Comfortably longer than [MessagePlacementSpec] takes to settle, so an arrival's push is never cut
- * short.
+ * short. Stretched with the system's animation speed.
  */
 private const val PlacementArmWindowMs = 600L
 
@@ -303,6 +312,8 @@ fun MessagesList(
      */
     reactionPicker: ReactionPickerState? = null,
     onToggleReaction: ((BitchatMessage, String) -> Unit)? = null,
+    /** Starts a reply, by dragging a message to the left. */
+    onReply: ((BitchatMessage) -> Unit)? = null,
     /** How this user's language names photos, voice notes and files in a quote. */
     replyLabels: ReplyPreviewLabels = ReplyPreviewLabels.ENGLISH
 ) {
@@ -366,11 +377,11 @@ fun MessagesList(
             if (!isFirstLoad && reactionPicker != null) {
                 snapshotFlow { reactionPicker.target }.first { it == null }
             }
-            if (isFirstLoad || followIncomingMessages) {
+            if (isFirstLoad) {
                 listState.scrollToItem(0)
-                if (isFirstLoad) {
-                    hasScrolledToInitialPosition = true
-                }
+                hasScrolledToInitialPosition = true
+            } else if (followIncomingMessages) {
+                listState.followToLatest()
             }
         }
     }
@@ -425,7 +436,7 @@ fun MessagesList(
             if (messages.isNotEmpty()) {
                 // With reverseLayout=true and reversed data, latest is at index 0
                 followIncomingMessages = true
-                listState.scrollToItem(0)
+                listState.followToLatest()
             }
         }
     }
@@ -452,20 +463,35 @@ fun MessagesList(
     // growing a line — and animating those made the whole conversation lurch. So it is armed only
     // briefly around a genuine change to the list, and is otherwise off, letting items track the
     // viewport exactly.
-    var placementArmed by remember(conversationKey) { mutableStateOf(false) }
+    //
+    // Derived during composition: an effect would arm it one frame after the change, by when the
+    // rows have already been laid out in their new places.
     // Keyed on the newest message as well as the count: at the retention cap every arrival evicts
     // the oldest message, so the count alone stops changing.
-    var previousListShape by remember(conversationKey) { mutableStateOf<Pair<Int, String?>?>(null) }
-    LaunchedEffect(conversationKey, messages.size, messages.lastOrNull()?.id) {
-        val previous = previousListShape
-        val current = messages.size to messages.lastOrNull()?.id
-        previousListShape = current
-        // Skip the first composition: the list settling into its initial padding is not a change
-        // worth animating.
-        if (previous == null || previous == current) return@LaunchedEffect
-        placementArmed = true
-        delay(PlacementArmWindowMs)
-        placementArmed = false
+    val listShape = messages.size to messages.lastOrNull()?.id
+    var settledShape by remember(conversationKey) { mutableStateOf(listShape) }
+    val placementArmed = listShape != settledShape
+    LaunchedEffect(conversationKey, listShape) {
+        delay((PlacementArmWindowMs * motionTimeScale()).toLong())
+        settledShape = listShape
+    }
+
+    // Whether the reader rests on the newest message, so that an arrival can push the rest up.
+    // Decided once per change of the list.
+    val risesInPlace = remember(conversationKey, listShape) {
+        Snapshot.withoutReadObservation {
+            followIncomingMessages && reactionPicker?.target == null && listState.isAtRestOnLatest()
+        }
+    }
+    // LazyColumn otherwise holds on to the row it showed first, which leaves the arrival out of view
+    // below it. Asked for before the new list is measured, and without a change of position, this
+    // keeps its item animations running; scrolling afterwards would cancel them all.
+    val pinnedShape = remember(conversationKey) { arrayOf<Any>(listShape) }
+    SideEffect {
+        if (pinnedShape[0] != listShape) {
+            pinnedShape[0] = listShape
+            if (risesInPlace) listState.requestScrollToItem(0)
+        }
     }
 
     // Tapping a quote scrolls to the message it quotes and lights it up briefly, as on iOS.
@@ -564,19 +590,30 @@ fun MessagesList(
             val endsRun = next == null || startsNewDay(message, next) ||
                 !MessageGrouping.shouldGroup(message, next)
 
+            // The time label moves on to an arrival by the same sender, as part of its movement.
+            val handsOnTime = !endsRun && risesInPlace && placementArmed && next?.id in enteringIds
+
             // Decided once per item instance, so an item recycling back into view during a scroll
             // never re-animates. Items that are not arriving skip the animation machinery
             // entirely: no Animatable, no coroutine, and no extra render layer per row.
-            val isArriving = remember(message.id) { message.id in enteringIds }
-            val entryModifier = if (isArriving) {
+            val arrivedWith = remember(message.id) {
+                enteringIds.takeIf { risesInPlace && placementArmed && message.id in it }
+            }
+            val entryModifier = if (arrivedWith != null) {
                 val entry = remember(message.id) { Animatable(0f) }
                 LaunchedEffect(message.id) { entry.animateTo(1f, MessageEntrySpec) }
                 // A draw-time transform only: no measure, no layout, and no recomposition of the
                 // message content on any frame of the animation.
                 Modifier.graphicsLayer {
                     val progress = entry.value
-                    alpha = progress
-                    translationY = (1f - progress) * MessageEntrySlide.toPx()
+                    if (progress < 1f) {
+                        // Everything that arrived together starts below the edge as one block.
+                        val block = listState.layoutInfo.visibleItemsInfo.sumOf { item ->
+                            if (item.key in arrivedWith) item.size else 0
+                        }
+                        alpha = (progress / ArrivalOpaqueAt).coerceIn(0f, 1f)
+                        translationY = (1f - progress) * block
+                    }
                 }
             } else {
                 Modifier
@@ -634,48 +671,108 @@ fun MessagesList(
                         placementSpec = if (placementArmed) MessagePlacementSpec else null,
                         fadeOutSpec = MessageFadeOutSpec
                     )
+                    .riseWithList(enabled = handsOnTime, spec = MessageEntrySpec)
                     .then(entryModifier)
             ) {
             if (newDay) {
                 PaperDayDivider(date = message.timestamp)
             }
-            MessageItem(
-                message = message,
-                messages = messages,
-                endsRun = endsRun,
-                namesSpeaker = isGroupConversation || !message.isPrivate,
-                shownQuote = shownQuote,
-                onQuoteClick = { shownQuote?.let { showQuoted(message, it) } },
-                currentUserNickname = currentUserNickname,
-                meshService = meshService,
-                mentionPeerIdentities = resolvedMentionPeerIdentities,
-                showSender = !isGrouped,
-                spamVerdict = spamFlags[message.id],
-                reactions = reactions.byMessageID[message.id].orEmpty(),
-                onToggleReaction = { emoji -> onToggleReaction?.invoke(message, emoji) },
-                topSpacing = topSpacing,
-                onNicknameClick = onNicknameClick,
-                onMessageLongPress = { pressed ->
-                    if (reactionPicker != null && pressed.sender != "system") {
-                        reactionPicker.open(
-                            message = pressed,
-                            alignEnd = pressed.isFromSelf(currentUserNickname, myPeerID)
-                        )
+            SwipeToReply(
+                enabled = onReply != null && QuotedReplies.canReply(message),
+                onReply = { onReply?.invoke(message) }
+            ) {
+                MessageItem(
+                    message = message,
+                    messages = messages,
+                    endsRun = endsRun,
+                    handsOnTime = handsOnTime,
+                    namesSpeaker = isGroupConversation || !message.isPrivate,
+                    shownQuote = shownQuote,
+                    onQuoteClick = { shownQuote?.let { showQuoted(message, it) } },
+                    currentUserNickname = currentUserNickname,
+                    meshService = meshService,
+                    mentionPeerIdentities = resolvedMentionPeerIdentities,
+                    showSender = !isGrouped,
+                    spamVerdict = spamFlags[message.id],
+                    reactions = reactions.byMessageID[message.id].orEmpty(),
+                    onToggleReaction = { emoji -> onToggleReaction?.invoke(message, emoji) },
+                    topSpacing = topSpacing,
+                    onNicknameClick = onNicknameClick,
+                    // Null where nothing would open: a press that knocks must lead somewhere.
+                    onMessageLongPress = if (reactionPicker != null && message.sender != "system") {
+                        { pressed ->
+                            reactionPicker.open(
+                                message = pressed,
+                                alignEnd = pressed.isFromSelf(currentUserNickname, myPeerID)
+                            )
+                        }
                     } else {
-                        onMessageLongPress?.invoke(pressed)
-                    }
-                },
-                onCancelTransfer = onCancelTransfer,
-                onRetryFailed = onRetryFailed,
-                onImageClick = onImageClick,
-                imageGallery = imageGallery,
-                modifier = Modifier
-                    .then(pickedRowModifier)
-                    .then(highlightModifier)
-            )
+                        onMessageLongPress
+                    },
+                    onCancelTransfer = onCancelTransfer,
+                    onRetryFailed = onRetryFailed,
+                    onImageClick = onImageClick,
+                    imageGallery = imageGallery,
+                    modifier = Modifier
+                        .then(pickedRowModifier)
+                        .then(highlightModifier)
+                )
+            }
             }
         }
     }
+}
+
+private fun LazyListState.isAtRestOnLatest(): Boolean =
+    firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0 && !isScrollInProgress
+
+/** Brings the newest message into view: gliding from nearby, at once from far up. */
+private suspend fun LazyListState.followToLatest() {
+    // A scroll that goes nowhere would still cut short the movement of an arrival.
+    if (isAtRestOnLatest()) return
+    if (firstVisibleItemIndex <= MaxAnimatedFollowDistance) glideToLatest() else scrollToItem(0)
+}
+
+/**
+ * Glides to the newest message in one movement, on the spring of an arrival.
+ *
+ * `animateScrollToItem` heads for a guessed distance while the message is still out of view, brakes
+ * there, and only then sets off for the rest. This aims anew on every frame and keeps its speed, so
+ * a wrong guess, or another message on the way, bends the movement instead of interrupting it.
+ */
+private suspend fun LazyListState.glideToLatest() {
+    val timeScale = motionTimeScale()
+    if (timeScale <= 0f) {
+        scrollToItem(0)
+        return
+    }
+    val spring = FloatSpringSpec(ArrivalDamping, ArrivalStiffness)
+    scroll {
+        var velocity = 0f
+        var lastFrame = withFrameNanos { it }
+        while (firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0) {
+            val frame = withFrameNanos { it }
+            val elapsed = ((frame - lastFrame) / timeScale).toLong()
+            lastFrame = frame
+            val distance = distanceToLatest()
+            val left = spring.getValueFromNanos(elapsed, distance, 0f, velocity)
+            velocity = spring.getVelocityFromNanos(elapsed, distance, 0f, velocity)
+            // The newest message is at the start of the reversed list. The last pixel is not eased.
+            val step = if (left < 1f) distance else distance - left
+            if (step > 0f && scrollBy(-step) == 0f) break
+        }
+    }
+}
+
+/** How much slower than designed the system plays animations; 0 when they are turned off. */
+private suspend fun motionTimeScale(): Float =
+    currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+
+/** Exact once the newest message is in view; until then its unseen neighbours count as average. */
+private fun LazyListState.distanceToLatest(): Float {
+    val visible = layoutInfo.visibleItemsInfo
+    val averageSize = if (visible.isEmpty()) 0f else visible.sumOf { it.size }.toFloat() / visible.size
+    return firstVisibleItemIndex * averageSize + firstVisibleItemScrollOffset
 }
 
 /** How long a message shown from a quote stays fully lit before fading, together ~1.8 s as on iOS. */
@@ -692,6 +789,8 @@ fun MessageItem(
     messages: List<BitchatMessage> = emptyList(),
     /** Whether this is the last message of its author's run (meta label sits under it). */
     endsRun: Boolean = true,
+    /** See [PaperRowContext.handsOnTime]. */
+    handsOnTime: Boolean = false,
     /** False in a chat with one person, where the header already says who writes. */
     namesSpeaker: Boolean = true,
     /** The quote at the top of a reply, or null for any other message. */
@@ -726,9 +825,10 @@ fun MessageItem(
     val latestRetry by rememberUpdatedState(onRetryFailed)
     val canRetry = onRetryFailed != null
     val latestMessage by rememberUpdatedState(message)
-    val rowContext = remember(endsRun, namesSpeaker, reactions, canRetry) {
+    val rowContext = remember(endsRun, handsOnTime, namesSpeaker, reactions, canRetry) {
         PaperRowContext(
             endsRun = endsRun,
+            handsOnTime = handsOnTime,
             namesSpeaker = namesSpeaker,
             reactions = reactions,
             onToggleReaction = { emoji -> latestToggleReaction?.invoke(emoji) },
@@ -902,7 +1002,7 @@ private fun MessageTextWithClickableNicknames(
             message = message,
             text = actionLine ?: message.content,
             timeFormatter = timeFormatter,
-            onLongPress = { onMessageLongPress?.invoke(message) },
+            onLongPress = onMessageLongPress?.let { { it(message) } },
             modifier = modifier,
         )
     } else {
@@ -1067,11 +1167,8 @@ private fun PaperTextMessage(
                             else -> false
                         }
                     },
-                    // The words take the press before the card around them does, so they buzz too.
-                    onLongPress = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onLongPress()
-                    },
+                    // The words take the press before the card around them does.
+                    onLongPress = onLongPress,
                     softWrap = true,
                     overflow = TextOverflow.Visible,
                     // Each message reads in the direction of its own language, not the app's.

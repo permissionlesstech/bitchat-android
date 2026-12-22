@@ -8,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
@@ -49,7 +47,6 @@ fun PaperFileMessage(
     modifier: Modifier = Modifier,
 ) {
     val path = message.content.trim()
-    val haptic = LocalHapticFeedback.current
     // Read file metadata off the main thread; the bytes themselves load only when the viewer opens.
     val headerState by produceState<FileHeaderState>(initialValue = FileHeaderState.Loading, key1 = path) {
         value = withContext(Dispatchers.IO) {
@@ -113,12 +110,7 @@ fun PaperFileMessage(
                 onFileClick = {},
                 sendProgress = sendProgress,
                 framed = false,
-                onLongClick = onMessageLongPress?.let {
-                    {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        it(message)
-                    }
-                },
+                onLongClick = onMessageLongPress?.let { { it(message) } },
                 trailing = if (showCancel) {
                     {
                         PaperIconButton(
