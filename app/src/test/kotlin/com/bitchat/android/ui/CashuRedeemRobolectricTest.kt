@@ -48,19 +48,19 @@ class CashuRedeemRobolectricTest {
     }
 
     @Test
-    fun `explicit web redeem requires Tor confirmation when Tor is on and opens when Tor is off`() {
+    fun `explicit web redeem requires confirmation whether Tor is on or off`() {
         val app = RuntimeEnvironment.getApplication()
         val launched = mutableListOf<Intent>()
 
         TorPreferenceManager.set(app, TorMode.ON)
-        val blocked = redeemCashu(app, validToken, preferWallet = false) { launched += it }
-        assertEquals(CashuWebConfirmReason.WEB_TOR_ON, blocked)
+        val torOnReason = redeemCashu(app, validToken, preferWallet = false) { launched += it }
+        assertEquals(CashuWebConfirmReason.WEB_TOR_ON, torOnReason)
         assertTrue(launched.isEmpty())
 
         TorPreferenceManager.set(app, TorMode.OFF)
-        val opened = redeemCashu(app, validToken, preferWallet = false) { launched += it }
-        assertNull(opened)
-        assertEquals(listOf(CashuTokenDecoder.webRedeemUri(validToken)), launched.map { it.dataString })
+        val torOffReason = redeemCashu(app, validToken, preferWallet = false) { launched += it }
+        assertEquals(CashuWebConfirmReason.WEB_TOR_OFF, torOffReason)
+        assertTrue(launched.isEmpty())
     }
 
     @Test
@@ -79,6 +79,7 @@ class CashuRedeemRobolectricTest {
 
         launched.clear()
         assertNull(redeemCashu(app, "not-a-token", preferWallet = true) { launched += it })
+        assertNull(redeemCashu(app, "not-a-token", preferWallet = false) { launched += it })
         assertTrue(launched.isEmpty())
         assertFalse(openCashuWebRedeem(app, "not-a-token") { launched += it })
     }

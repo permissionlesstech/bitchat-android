@@ -42,8 +42,10 @@ to its generic label instead of attributing proofs from one mint to another.
 Tapping a payment chip or choosing wallet redemption opens `cashu:<token>`. If
 no native `cashu:` wallet handles the intent, the client does not silently open
 `redeem.cashu.me`; it prompts for explicit confirmation before launching an
-external browser. Choosing web redemption directly also requires confirmation
-while Tor routing is enabled (`TorMode.ON`).
+external browser. Choosing web redemption directly also requires explicit
+confirmation before launching an external browser, whether Tor routing is
+enabled (`TorMode.ON`) or disabled (`TorMode.OFF`), so the bearer token never
+leaves the app unconfirmed.
 
 ## Contract vectors
 

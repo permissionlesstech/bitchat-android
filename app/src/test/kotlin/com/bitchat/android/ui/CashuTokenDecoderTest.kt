@@ -298,6 +298,29 @@ class CashuTokenDecoderTest {
     }
 
     @Test
+    fun `v4 rejects invalid or non-text mint urls in strict and display modes`() {
+        val proof = cborMap("a" to cborUnsigned(21))
+        val group = cborMap("p" to cborArray(proof))
+        val badMints = listOf(
+            cborText("https://trusted.example@attacker.example"),
+            cborText("javascript://trusted.example/x"),
+            cborText("https://mint.example.com:99999"),
+            cborUnsigned(123)
+        )
+
+        for (badMint in badMints) {
+            val token = "cashuB" + base64Url(
+                cborMap("m" to badMint, "d" to cborText("spoofed"), "t" to cborArray(group))
+            )
+            assertNull(CashuTokenDecoder.decode(token, strict = true))
+            val displayInfo = CashuTokenDecoder.decode(token)
+            assertNull(displayInfo?.amount)
+            assertNull(displayInfo?.mintHost)
+            assertNull(displayInfo?.memo)
+        }
+    }
+
+    @Test
     fun `malformed utf8 is rejected instead of replaced in json and cbor`() {
         val json = """{"token":[{"proofs":[{"amount":1}]}],"memo":"""".toByteArray() +
             byteArrayOf(0xff.toByte()) + "\"}".toByteArray()

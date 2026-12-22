@@ -1311,6 +1311,7 @@ internal fun CashuPaymentChip(
                 CashuWebConfirmReason.NO_WALLET_TOR_ON -> R.string.cashu_web_confirm_no_wallet_tor_message
                 CashuWebConfirmReason.NO_WALLET_TOR_OFF -> R.string.cashu_web_confirm_no_wallet_message
                 CashuWebConfirmReason.WEB_TOR_ON -> R.string.cashu_web_confirm_tor_message
+                CashuWebConfirmReason.WEB_TOR_OFF -> R.string.cashu_web_confirm_message
             }
             PaperAlertDialog(
                 onDismissRequest = { pendingWebConfirm = null },
@@ -1357,6 +1358,7 @@ internal enum class CashuWebConfirmReason {
     NO_WALLET_TOR_ON,
     NO_WALLET_TOR_OFF,
     WEB_TOR_ON,
+    WEB_TOR_OFF,
 }
 
 internal fun redeemCashu(
@@ -1365,27 +1367,26 @@ internal fun redeemCashu(
     preferWallet: Boolean,
     startActivity: (Intent) -> Unit = { context.startActivity(it) },
 ): CashuWebConfirmReason? {
-    val wallet = CashuTokenDecoder.walletUri(token)
-    val web = CashuTokenDecoder.webRedeemUri(token) ?: return null
-    val torEnabled = TorPreferenceManager.get(context) == TorMode.ON
-    if (preferWallet && wallet != null) {
+    if (preferWallet) {
+        val wallet = CashuTokenDecoder.walletUri(token) ?: return null
         val walletIntent = Intent(Intent.ACTION_VIEW, wallet.toUri())
         try {
             startActivity(walletIntent)
             return null
         } catch (_: ActivityNotFoundException) {
-            return if (torEnabled) {
+            return if (TorPreferenceManager.get(context) == TorMode.ON) {
                 CashuWebConfirmReason.NO_WALLET_TOR_ON
             } else {
                 CashuWebConfirmReason.NO_WALLET_TOR_OFF
             }
         }
     }
-    if (torEnabled) {
-        return CashuWebConfirmReason.WEB_TOR_ON
+    if (CashuTokenDecoder.bareToken(token) == null) return null
+    return if (TorPreferenceManager.get(context) == TorMode.ON) {
+        CashuWebConfirmReason.WEB_TOR_ON
+    } else {
+        CashuWebConfirmReason.WEB_TOR_OFF
     }
-    openCashuWebRedeem(web, startActivity)
-    return null
 }
 
 internal fun openCashuWebRedeem(
@@ -1394,15 +1395,10 @@ internal fun openCashuWebRedeem(
     startActivity: (Intent) -> Unit = { context.startActivity(it) },
 ): Boolean {
     val web = CashuTokenDecoder.webRedeemUri(token) ?: return false
-    return openCashuWebRedeem(web, startActivity)
+    return runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, web.toUri()))
+    }.isSuccess
 }
-
-private fun openCashuWebRedeem(
-    webUri: String,
-    startActivity: (Intent) -> Unit,
-): Boolean = runCatching {
-    startActivity(Intent(Intent.ACTION_VIEW, webUri.toUri()))
-}.isSuccess
 
 /**
  * Per-check target colours for the delivery marker.

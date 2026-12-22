@@ -8,6 +8,7 @@
     <string name="cashu_ticket_label">ecash</string>
     <string name="cashu_web_confirm_title" tools:ignore="MissingTranslation">Open in external browser?</string>
     <string name="cashu_web_confirm_tor_message" tools:ignore="MissingTranslation">Opening redeem.cashu.me leaves BitChat\u2019s Tor connection and exposes your IP address and bearer token to the external browser and website.</string>
+    <string name="cashu_web_confirm_message" tools:ignore="MissingTranslation">Opening redeem.cashu.me sends this bearer token to an external browser.</string>
     <string name="cashu_web_confirm_no_wallet_tor_message" tools:ignore="MissingTranslation">No Cashu wallet app is installed. Opening redeem.cashu.me leaves BitChat\u2019s Tor connection and exposes your IP address and bearer token to the external browser and website.</string>
     <string name="cashu_web_confirm_no_wallet_message" tools:ignore="MissingTranslation">No Cashu wallet app is installed. Opening redeem.cashu.me sends this bearer token to an external browser.</string>
     <string name="cashu_web_confirm_action" tools:ignore="MissingTranslation">Open in browser</string>

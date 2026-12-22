@@ -205,7 +205,7 @@ object CashuTokenDecoder {
         var memo: String? = null
         for ((key, value) in root.pairs) {
             when ((key as? CborValue.Text)?.value) {
-                "m" -> mintHost = sanitizeHost((value as? CborValue.Text)?.value)
+                "m" -> mintHost = canonicalMint((value as? CborValue.Text)?.value)?.second ?: return null
                 "u" -> unit = sanitizeUnit((value as? CborValue.Text)?.value)
                 "d" -> memo = sanitizeMemo((value as? CborValue.Text)?.value)
                 "t" -> {
@@ -322,8 +322,6 @@ object CashuTokenDecoder {
         }
         return canonical to host.take(48)
     }
-
-    private fun sanitizeHost(value: String?): String? = canonicalMint(value)?.second
 
     private fun sanitizeUnit(value: String?): String? =
         value?.takeIf { it.isNotEmpty() && it.length <= 12 && it.all(Char::isLetterOrDigit) }
