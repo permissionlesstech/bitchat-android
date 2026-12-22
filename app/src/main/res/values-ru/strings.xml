@@ -829,6 +829,9 @@
     <string name="verify_qr_unavailable">QR недоступен</string>
     <string name="verify_camera_permission">Чтобы сканировать QR-коды, нужен доступ к камере</string>
     <string name="verify_request_camera">Включить камеру</string>
+    <string name="verify_deeplink_confirm_title">Проверить %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Подключен напрямую поблизости. Подтверждайте, только если этот отпечаток совпадает.</string>
+    <string name="verify_deeplink_confirm_relayed">Подключен через ретранслятор, а не напрямую поблизости. Подтверждайте, только если этот отпечаток совпадает.</string>
     <string name="security_verification_title">Проверка ключей</string>
     <string name="fingerprint_their">Отпечаток собеседника</string>
     <string name="fingerprint_yours">Ваш отпечаток</string>

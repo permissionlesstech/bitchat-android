@@ -802,6 +802,9 @@
     <string name="verify_qr_unavailable">QR 碼無法使用</string>
     <string name="verify_camera_permission">需要相機權限才能掃描 QR 碼</string>
     <string name="verify_request_camera">啟用相機</string>
+    <string name="verify_deeplink_confirm_title">要驗證 %1$s 嗎？</string>
+    <string name="verify_deeplink_confirm_direct">已在附近直接連線。請僅在此指紋相符時確認。</string>
+    <string name="verify_deeplink_confirm_relayed">透過中繼連線，並非在附近直接連線。請僅在此指紋相符時確認。</string>
     <string name="security_verification_title">安全性驗證</string>
     <string name="fingerprint_their">對方的指紋</string>
     <string name="fingerprint_yours">你的指紋</string>

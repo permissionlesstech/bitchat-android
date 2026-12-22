@@ -164,7 +164,10 @@ class ChatViewModel @Inject constructor(
                 identityManager = identityManager,
                 state = state,
                 notificationManager = notificationManager,
-                messageManager = messageManager
+                messageManager = messageManager,
+                isUserBlocked = dataManager::isUserBlocked,
+                isPeerBlocked = privateChatManager::isPeerBlocked,
+                isNostrPubkeyBlocked = dataManager::isGeohashUserBlocked
             )
             val mediaSendingManager = MediaSendingManager(
                 state = state,
@@ -282,6 +285,7 @@ class ChatViewModel @Inject constructor(
                 groupRuntime = groupRuntime,
                 bridgeRuntime = bridgeRuntime,
                 mediaSendingManager = mediaSendingManager,
+                verificationHandler = verificationHandler,
                 remoteMediaService = remoteMediaService,
                 liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),
                 geohashSession = geohashSession,
@@ -373,6 +377,8 @@ class ChatViewModel @Inject constructor(
     val showVerificationSheet: StateFlow<Boolean> = state.showVerificationSheet
     val showSecurityVerificationSheet: StateFlow<Boolean> = state.showSecurityVerificationSheet
     val verifiedFingerprints = verificationHandler.verifiedFingerprints
+    val pendingDeepLinkVerification: StateFlow<PendingDeepLinkVerification?> =
+        verificationHandler.pendingDeepLinkVerification
     val legacyPrivateMediaConsent: StateFlow<LegacyPrivateMediaConsentRequest?> =
         mediaSendingManager.legacyPrivateMediaConsent
     val selectedLocationChannel: StateFlow<ChannelID?> = state.selectedLocationChannel
@@ -466,6 +472,12 @@ class ChatViewModel @Inject constructor(
     }
 
     fun unverifyFingerprint(peerID: String) = verificationHandler.unverifyFingerprint(peerID)
+    fun requestDeepLinkVerification(qr: VerificationService.VerificationQR): Boolean =
+        verificationHandler.requestDeepLinkVerification(qr)
+    fun confirmDeepLinkVerification(requestId: String): Boolean =
+        verificationHandler.confirmDeepLinkVerification(requestId)
+    fun dismissDeepLinkVerification(requestId: String? = null) =
+        verificationHandler.dismissDeepLinkVerification(requestId)
     fun beginQRVerification(qr: VerificationService.VerificationQR): Boolean =
         verificationHandler.beginQRVerification(qr)
     fun getPeerFingerprintForDisplay(peerID: String): String? =

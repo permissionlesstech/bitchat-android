@@ -802,6 +802,9 @@
     <string name="verify_qr_unavailable">二维码不可用</string>
     <string name="verify_camera_permission">扫描二维码需要相机权限</string>
     <string name="verify_request_camera">启用相机</string>
+    <string name="verify_deeplink_confirm_title">验证 %1$s？</string>
+    <string name="verify_deeplink_confirm_direct">已在附近直接连接。仅当此指纹一致时才确认。</string>
+    <string name="verify_deeplink_confirm_relayed">通过中继连接，并非在附近直接连接。仅当此指纹一致时才确认。</string>
     <string name="security_verification_title">安全验证</string>
     <string name="fingerprint_their">对方的指纹</string>
     <string name="fingerprint_yours">你的指纹</string>

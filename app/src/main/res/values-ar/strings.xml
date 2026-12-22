@@ -847,6 +847,9 @@
     <string name="verify_qr_unavailable">رمز QR غير متاح</string>
     <string name="verify_camera_permission">يلزم إذن الكاميرا لمسح رموز QR</string>
     <string name="verify_request_camera">تفعيل الكاميرا</string>
+    <string name="verify_deeplink_confirm_title">التحقق من %1$s؟</string>
+    <string name="verify_deeplink_confirm_direct">متصل مباشرة بالقرب منك. أكّد فقط إذا تطابقت هذه البصمة.</string>
+    <string name="verify_deeplink_confirm_relayed">متصل عبر وسيط وليس مباشرة بالقرب منك. أكّد فقط إذا تطابقت هذه البصمة.</string>
     <string name="security_verification_title">التحقق الأمني</string>
     <string name="fingerprint_their">بصمة الطرف الآخر</string>
     <string name="fingerprint_yours">بصمتك</string>

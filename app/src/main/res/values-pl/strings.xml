@@ -829,6 +829,9 @@
     <string name="verify_qr_unavailable">Kod QR niedostępny</string>
     <string name="verify_camera_permission">Do skanowania kodów QR potrzebny jest dostęp do aparatu</string>
     <string name="verify_request_camera">Włącz aparat</string>
+    <string name="verify_deeplink_confirm_title">Zweryfikować %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Połączono bezpośrednio w pobliżu. Potwierdź tylko wtedy, gdy ten odcisk się zgadza.</string>
+    <string name="verify_deeplink_confirm_relayed">Połączono przez przekaźnik, a nie bezpośrednio w pobliżu. Potwierdź tylko wtedy, gdy ten odcisk się zgadza.</string>
     <string name="security_verification_title">Weryfikacja kluczy</string>
     <string name="fingerprint_their">Odcisk drugiej osoby</string>
     <string name="fingerprint_yours">Twój odcisk</string>

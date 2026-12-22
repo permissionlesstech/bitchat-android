@@ -802,6 +802,9 @@
     <string name="verify_qr_unavailable">Mã QR không khả dụng</string>
     <string name="verify_camera_permission">Cần quyền camera để quét mã QR</string>
     <string name="verify_request_camera">Bật camera</string>
+    <string name="verify_deeplink_confirm_title">Xác minh %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Đã kết nối trực tiếp ở gần. Chỉ xác nhận nếu dấu vân tay khóa này trùng khớp.</string>
+    <string name="verify_deeplink_confirm_relayed">Đã kết nối qua nút chuyển tiếp, không trực tiếp ở gần. Chỉ xác nhận nếu dấu vân tay khóa này trùng khớp.</string>
     <string name="security_verification_title">Xác minh bảo mật</string>
     <string name="fingerprint_their">Dấu vân tay khóa của họ</string>
     <string name="fingerprint_yours">Dấu vân tay khóa của bạn</string>

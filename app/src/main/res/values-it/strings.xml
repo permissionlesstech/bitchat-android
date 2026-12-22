@@ -820,6 +820,9 @@
     <string name="verify_qr_unavailable">QR non disponibile</string>
     <string name="verify_camera_permission">Serve l\'accesso alla fotocamera per scansionare i codici QR</string>
     <string name="verify_request_camera">Attiva fotocamera</string>
+    <string name="verify_deeplink_confirm_title">Verificare %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Connesso direttamente nelle vicinanze. Conferma solo se questa impronta corrisponde.</string>
+    <string name="verify_deeplink_confirm_relayed">Connesso tramite relay, non direttamente nelle vicinanze. Conferma solo se questa impronta corrisponde.</string>
     <string name="security_verification_title">Verifica sicurezza</string>
     <string name="fingerprint_their">La sua impronta</string>
     <string name="fingerprint_yours">La tua impronta</string>

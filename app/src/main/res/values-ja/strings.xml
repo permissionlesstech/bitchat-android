@@ -802,6 +802,9 @@
     <string name="verify_qr_unavailable">QR を利用できません</string>
     <string name="verify_camera_permission">QR コードのスキャンにはカメラの権限が必要です</string>
     <string name="verify_request_camera">カメラを有効にする</string>
+    <string name="verify_deeplink_confirm_title">%1$s を検証しますか？</string>
+    <string name="verify_deeplink_confirm_direct">近くで直接接続されています。このフィンガープリントが一致する場合のみ確認してください。</string>
+    <string name="verify_deeplink_confirm_relayed">中継接続であり、近くで直接接続されていません。このフィンガープリントが一致する場合のみ確認してください。</string>
     <string name="security_verification_title">セキュリティの検証</string>
     <string name="fingerprint_their">相手のフィンガープリント</string>
     <string name="fingerprint_yours">あなたのフィンガープリント</string>

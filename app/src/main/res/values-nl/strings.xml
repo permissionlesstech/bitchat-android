@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR-code niet beschikbaar</string>
     <string name="verify_camera_permission">Cameratoestemming is nodig om QR-codes te scannen</string>
     <string name="verify_request_camera">Camera inschakelen</string>
+    <string name="verify_deeplink_confirm_title">%1$s verifiëren?</string>
+    <string name="verify_deeplink_confirm_direct">Direct dichtbij verbonden. Bevestig alleen als deze vingerafdruk overeenkomt.</string>
+    <string name="verify_deeplink_confirm_relayed">Verbonden via een relay, niet direct dichtbij. Bevestig alleen als deze vingerafdruk overeenkomt.</string>
     <string name="security_verification_title">Veiligheidscontrole</string>
     <string name="fingerprint_their">Vingerafdruk van de ander</string>
     <string name="fingerprint_yours">Jouw vingerafdruk</string>

@@ -147,6 +147,8 @@ object ChatSessionModule {
         sessionScope: ChatSessionScope,
         meshAccess: MeshAccess,
         identityManager: SecureIdentityStateManager,
+        dataManager: DataManager,
+        privateChatManager: PrivateChatManager,
         state: ChatState,
         notificationManager: NotificationManager,
         messageManager: MessageManager
@@ -157,7 +159,10 @@ object ChatSessionModule {
         identityManager = identityManager,
         state = state,
         notificationManager = notificationManager,
-        messageManager = messageManager
+        messageManager = messageManager,
+        isUserBlocked = dataManager::isUserBlocked,
+        isPeerBlocked = privateChatManager::isPeerBlocked,
+        isNostrPubkeyBlocked = dataManager::isGeohashUserBlocked
     )
 
     @Provides

@@ -802,6 +802,9 @@
     <string name="verify_qr_unavailable">QR ใช้งานไม่ได้</string>
     <string name="verify_camera_permission">ต้องใช้สิทธิ์เข้าถึงกล้องเพื่อสแกนรหัส QR</string>
     <string name="verify_request_camera">เปิดใช้กล้อง</string>
+    <string name="verify_deeplink_confirm_title">ยืนยันตัวตน %1$s ไหม</string>
+    <string name="verify_deeplink_confirm_direct">เชื่อมต่อโดยตรงในระยะใกล้ ยืนยันเฉพาะเมื่อลายนิ้วมือคีย์นี้ตรงกันเท่านั้น</string>
+    <string name="verify_deeplink_confirm_relayed">เชื่อมต่อผ่านรีเลย์ ไม่ได้เชื่อมต่อโดยตรงในระยะใกล้ ยืนยันเฉพาะเมื่อลายนิ้วมือคีย์นี้ตรงกันเท่านั้น</string>
     <string name="security_verification_title">ยืนยันความปลอดภัย</string>
     <string name="fingerprint_their">ลายนิ้วมือคีย์ของเขา</string>
     <string name="fingerprint_yours">ลายนิ้วมือคีย์ของคุณ</string>

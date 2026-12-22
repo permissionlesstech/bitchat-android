@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR kullanılamıyor</string>
     <string name="verify_camera_permission">QR kodlarını taramak için kamera izni gerekiyor</string>
     <string name="verify_request_camera">Kamerayı etkinleştir</string>
+    <string name="verify_deeplink_confirm_title">%1$s doğrulansın mı?</string>
+    <string name="verify_deeplink_confirm_direct">Yakında doğrudan bağlı. Yalnızca bu parmak izi eşleşiyorsa onayla.</string>
+    <string name="verify_deeplink_confirm_relayed">Yakında doğrudan değil, aktarıcı üzerinden bağlı. Yalnızca bu parmak izi eşleşiyorsa onayla.</string>
     <string name="security_verification_title">Güvenlik doğrulaması</string>
     <string name="fingerprint_their">Karşı tarafın parmak izi</string>
     <string name="fingerprint_yours">Senin parmak izin</string>

@@ -820,6 +820,9 @@
     <string name="verify_qr_unavailable">קוד ה-QR לא זמין</string>
     <string name="verify_camera_permission">כדי לסרוק קודי QR נדרשת הרשאת מצלמה</string>
     <string name="verify_request_camera">הפעלת המצלמה</string>
+    <string name="verify_deeplink_confirm_title">לאמת את %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">מחובר ישירות בקרבת מקום. יש לאשר רק אם טביעת האצבע הזו תואמת.</string>
+    <string name="verify_deeplink_confirm_relayed">מחובר דרך ממסר, לא ישירות בקרבת מקום. יש לאשר רק אם טביעת האצבע הזו תואמת.</string>
     <string name="security_verification_title">אימות אבטחה</string>
     <string name="fingerprint_their">טביעת האצבע של הצד השני</string>
     <string name="fingerprint_yours">טביעת האצבע שלך</string>

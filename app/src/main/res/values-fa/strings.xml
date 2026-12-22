@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">کد QR در دسترس نیست</string>
     <string name="verify_camera_permission">برای اسکن کدهای QR به مجوز دوربین نیاز است</string>
     <string name="verify_request_camera">فعال کردن دوربین</string>
+    <string name="verify_deeplink_confirm_title">تأیید هویت %1$s؟</string>
+    <string name="verify_deeplink_confirm_direct">به‌طور مستقیم در نزدیکی متصل است. فقط در صورت مطابقت این اثر انگشت تأیید کنید.</string>
+    <string name="verify_deeplink_confirm_relayed">از طریق رله متصل است، نه مستقیم در نزدیکی. فقط در صورت مطابقت این اثر انگشت تأیید کنید.</string>
     <string name="security_verification_title">تأیید امنیتی</string>
     <string name="fingerprint_their">اثر انگشت طرف مقابل</string>
     <string name="fingerprint_yours">اثر انگشت شما</string>

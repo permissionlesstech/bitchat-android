@@ -820,6 +820,9 @@
     <string name="verify_qr_unavailable">QR indisponível</string>
     <string name="verify_camera_permission">É necessária a permissão da câmara para ler códigos QR</string>
     <string name="verify_request_camera">Ativar câmara</string>
+    <string name="verify_deeplink_confirm_title">Verificar %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Ligado diretamente por perto. Confirme apenas se esta impressão digital coincidir.</string>
+    <string name="verify_deeplink_confirm_relayed">Ligado através de um retransmissor, não diretamente por perto. Confirme apenas se esta impressão digital coincidir.</string>
     <string name="security_verification_title">Verificar segurança</string>
     <string name="fingerprint_their">Impressão digital da outra pessoa</string>
     <string name="fingerprint_yours">A sua impressão digital</string>

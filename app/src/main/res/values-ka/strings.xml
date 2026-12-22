@@ -811,6 +811,9 @@
     <string name="verify_qr_unavailable">QR მიუწვდომელია</string>
     <string name="verify_camera_permission">QR კოდების სკანირებისთვის საჭიროა კამერის ნებართვა</string>
     <string name="verify_request_camera">კამერის ჩართვა</string>
+    <string name="verify_deeplink_confirm_title">შევამოწმოთ %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">პირდაპირ ახლოსაა დაკავშირებული. დაადასტურეთ მხოლოდ მაშინ, თუ ეს ანაბეჭდი ემთხვევა.</string>
+    <string name="verify_deeplink_confirm_relayed">დაკავშირებულია გადამცემით და არა პირდაპირ ახლოს. დაადასტურეთ მხოლოდ მაშინ, თუ ეს ანაბეჭდი ემთხვევა.</string>
     <string name="security_verification_title">დაცვის შემოწმება</string>
     <string name="fingerprint_their">მისი ანაბეჭდი</string>
     <string name="fingerprint_yours">თქვენი ანაბეჭდი</string>

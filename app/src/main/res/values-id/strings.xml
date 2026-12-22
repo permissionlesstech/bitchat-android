@@ -802,6 +802,9 @@
     <string name="verify_qr_unavailable">QR tidak tersedia</string>
     <string name="verify_camera_permission">Izin kamera diperlukan untuk memindai kode QR</string>
     <string name="verify_request_camera">Aktifkan kamera</string>
+    <string name="verify_deeplink_confirm_title">Verifikasi %1$s?</string>
+    <string name="verify_deeplink_confirm_direct">Terhubung langsung di sekitar. Konfirmasi hanya jika sidik jari ini cocok.</string>
+    <string name="verify_deeplink_confirm_relayed">Terhubung lewat relai, tidak langsung di sekitar. Konfirmasi hanya jika sidik jari ini cocok.</string>
     <string name="security_verification_title">Verifikasi keamanan</string>
     <string name="fingerprint_their">Sidik jari orang ini</string>
     <string name="fingerprint_yours">Sidik jari Anda</string>
