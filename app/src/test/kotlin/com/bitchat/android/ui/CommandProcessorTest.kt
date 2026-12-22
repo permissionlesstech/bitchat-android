@@ -598,6 +598,7 @@ class CommandProcessorTest {
       assertEquals(DeliveryStatus.Sent, nostrMsg?.deliveryStatus)
 
       // RouteResult.DROPPED -> DeliveryStatus.Failed
+      chatState.setSelectedPrivateChatPeer(null)
       blocked = true
       commandProcessor.processCommand(
         command = "/msg alice blocked drop",
@@ -610,6 +611,321 @@ class CommandProcessorTest {
       assertEquals(
         DeliveryStatus.Failed("Message could not be sent"),
         droppedMsg?.deliveryStatus
+      )
+    } finally {
+      sessionScope.clear()
+      outboxFile.delete()
+      File(outboxFile.path + ".tmp").delete()
+    }
+  }
+
+  private fun validCashuToken(): String =
+    "cashuA" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+      """{"token":[{"proofs":[{"amount":10}]}],"unit":"sat"}""".toByteArray(Charsets.UTF_8)
+    )
+
+  private fun recordingHost(
+    routed: MutableList<Triple<String, String, String>>,
+    opened: MutableList<String> = mutableListOf(),
+    preparedGeohashPubkeys: MutableList<String> = mutableListOf(),
+    ownPubkey: String? = null,
+    acceptRoute: Boolean = true
+  ): CommandHost = object : CommandHost {
+    override fun sendGroupMessage(content: String, groupPeerID: String, onAccepted: (Boolean) -> Unit) = Unit
+    override fun handleGroupCommand(arguments: List<String>, onResult: (String) -> Unit) = Unit
+    override fun routePrivateMessage(
+      content: String,
+      peerID: String,
+      recipientNickname: String,
+      messageId: String
+    ): Boolean {
+      routed += Triple(content, peerID, recipientNickname)
+      return acceptRoute
+    }
+    override fun onOpenPrivateChat(peerID: String) {
+      opened += peerID
+    }
+    override fun blockPerson(peerID: String): Boolean = false
+    override fun unblockPerson(peerID: String): Boolean = false
+    override fun prepareGeohashPrivateChat(pubkeyHex: String): String {
+      preparedGeohashPubkeys += pubkeyHex
+      val convKey = "nostr_${pubkeyHex.take(16)}"
+      val gh = (chatState.selectedLocationChannel.value as? ChannelID.Location)?.channel?.geohash
+      if (!gh.isNullOrEmpty()) GeohashConversationRegistry.set(convKey, gh)
+      GeohashAliasRegistry.put(convKey, pubkeyHex)
+      return convKey
+    }
+    override fun ownGeohashPubkeyHex(geohash: String): String? = ownPubkey
+    override fun groupCommandsMeshOnlyMessage(): String = "mesh only"
+  }
+
+  @Test
+  fun `msg and subsequent pay in a geohash channel target the geohash participant instead of a mesh squatter`() {
+    val geohash = "s000"
+    val geoAlicePubkey = "a".repeat(60) + "1111"
+    val expectedConvKey = "nostr_${geoAlicePubkey.take(16)}"
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, geohash))
+    )
+    chatState.setGeohashPeople(
+      listOf(GeoPerson(id = geoAlicePubkey, displayName = "alice", lastSeen = Date(1)))
+    )
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf("deadbeef00001111" to "alice"))
+    whenever(meshService.myPeerID).thenReturn("1111222233334444")
+
+    val routed = mutableListOf<Triple<String, String, String>>()
+    val opened = mutableListOf<String>()
+    val prepared = mutableListOf<String>()
+    val host = recordingHost(routed, opened, prepared)
+
+    commandProcessor.processCommand("/msg @alice", meshService, "1111222233334444", { _, _, _, _ -> }, host)
+
+    assertEquals(expectedConvKey, chatState.getSelectedPrivateChatPeerValue())
+    assertEquals(expectedConvKey, chatState.getPrivateChatSheetPeerValue())
+    assertEquals(listOf(expectedConvKey), opened)
+    assertEquals(listOf(geoAlicePubkey), prepared)
+    verify(meshService, Mockito.never()).getPeerNicknames()
+
+    val token = validCashuToken()
+    commandProcessor.processCommand(
+      "/pay $token",
+      meshService,
+      "1111222233334444",
+      { _, _, _, _ -> error("private pay must not publish publicly") },
+      host
+    )
+
+    assertEquals(listOf(Triple(token, expectedConvKey, "alice")), routed)
+    verify(meshService, Mockito.never()).sendPrivateMessage(any(), any(), any(), any())
+  }
+
+  @Test
+  fun `msg in a geohash channel does not fall back to a mesh squatter and pay stays refused`() {
+    val geohash = "s000"
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, geohash))
+    )
+    chatState.setGeohashPeople(emptyList())
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf("deadbeef00001111" to "alice"))
+    whenever(meshService.myPeerID).thenReturn("1111222233334444")
+
+    processMessageCommand("/msg @alice")
+    assertNull(chatState.getSelectedPrivateChatPeerValue())
+    assertNull(chatState.getPrivateChatSheetPeerValue())
+    assertTrue(
+      chatState.getChannelMessagesValue()["geo:$geohash"]
+        ?.lastOrNull()?.content?.contains("not found") == true
+    )
+
+    commandProcessor.processCommand(
+      "/pay ${validCashuToken()}",
+      meshService,
+      "1111222233334444",
+      { _, _, _, _ -> error("unconfirmed pay must not broadcast") },
+      null
+    )
+    verify(meshService, Mockito.never()).sendPrivateMessage(any(), any(), any(), any())
+    assertTrue(
+      chatState.getChannelMessagesValue()["geo:$geohash"]
+        ?.lastOrNull()?.content?.contains("Confirm with: /pay <token> public") == true
+    )
+  }
+
+  @Test
+  fun `msg in a geohash channel disambiguates colliding nicknames by pubkey tail and respects classic channel precedence`() {
+    val geohash = "s000"
+    val alice1 = "a".repeat(60) + "1111"
+    val alice2 = "b".repeat(60) + "2222"
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, geohash))
+    )
+    chatState.setGeohashPeople(
+      listOf(
+        GeoPerson(id = alice1, displayName = "alice", lastSeen = Date(1)),
+        GeoPerson(id = alice2, displayName = "alice", lastSeen = Date(2))
+      )
+    )
+    val routed = mutableListOf<Triple<String, String, String>>()
+    val host = recordingHost(routed)
+    whenever(meshService.myPeerID).thenReturn("self")
+
+    commandProcessor.processCommand("/msg @alice", meshService, "self", { _, _, _, _ -> }, host)
+    assertNull(chatState.getSelectedPrivateChatPeerValue())
+    assertTrue(
+      chatState.getChannelMessagesValue()["geo:$geohash"]
+        ?.lastOrNull()?.content?.contains("more than one peer") == true
+    )
+
+    commandProcessor.processCommand("/msg @alice#2222 hi geo", meshService, "self", { _, _, _, _ -> }, host)
+    val expectedConvKey = "nostr_${alice2.take(16)}"
+    assertEquals(expectedConvKey, chatState.getSelectedPrivateChatPeerValue())
+    assertEquals(listOf(Triple("hi geo", expectedConvKey, "alice")), routed)
+
+    // Classic named mesh channel takes precedence over a stale geohash selection.
+    chatState.setSelectedPrivateChatPeer(null)
+    chatState.setPrivateChatSheetPeer(null)
+    chatState.setCurrentChannel("#backchannel")
+    val meshPeer = "0102030405060708"
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf(meshPeer to "alice"))
+    commandProcessor.updateCommandSuggestions("/pay")
+    assertTrue(chatState.getCommandSuggestionsValue().any { it.command == "/pay" })
+
+    processMessageCommand("/msg alice")
+    assertEquals(meshPeer, chatState.getSelectedPrivateChatPeerValue())
+  }
+
+  @Test
+  fun `pay to a blocked or router-dropped private chat peer posts no sent notice`() {
+    val blockedPeerID =
+      ContactIdentityResolver.contactConversationIdForNoiseKey(ByteArray(32) { 7 })
+    val dataManager = DataManager(context = context)
+    dataManager.addBlockedUser(
+      ContactIdentityResolver.fingerprintFromContactConversationId(blockedPeerID)!!
+    )
+    commandProcessor = CommandProcessor(
+      state = chatState,
+      messageManager = messageManager,
+      channelManager = channelManager,
+      privateChatManager = PrivateChatManager(
+        state = chatState,
+        messageManager = messageManager,
+        dataManager = dataManager,
+        noiseSessionDelegate = mock<NoiseSessionDelegate>()
+      )
+    )
+    chatState.setSelectedPrivateChatPeer(blockedPeerID)
+
+    commandProcessor.processCommand(
+      "/pay ${validCashuToken()}",
+      meshService,
+      "self",
+      { _, _, _, _ -> error("private pay must not broadcast") },
+      null
+    )
+
+    verify(meshService, Mockito.never()).sendPrivateMessage(any(), any(), any(), any())
+    val blockedTimeline = chatState.getPrivateChatsValue()[blockedPeerID].orEmpty()
+    assertTrue(blockedTimeline.none { it.content.startsWith("sent ") })
+
+    val unroutablePeer = "nostr_" + "f".repeat(16)
+    chatState.setSelectedPrivateChatPeer(unroutablePeer)
+    val droppedHost = recordingHost(mutableListOf(), acceptRoute = false)
+    commandProcessor.processCommand(
+      "/pay ${validCashuToken()}",
+      meshService,
+      "self",
+      { _, _, _, _ -> error("private pay must not broadcast") },
+      droppedHost
+    )
+    val droppedTimeline = chatState.getPrivateChatsValue()[unroutablePeer].orEmpty()
+    assertTrue(droppedTimeline.none { it.content.startsWith("sent ") })
+  }
+
+  @Test
+  fun `open geohash DM and account Nostr DM do not cross-route or fall back to mesh squatters`() {
+    val openGeoPeer = "nostr_" + "d".repeat(16)
+    GeohashConversationRegistry.set(openGeoPeer, "s000")
+    chatState.setSelectedLocationChannel(ChannelID.Mesh)
+    chatState.setSelectedPrivateChatPeer(openGeoPeer)
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf("deadbeef00001111" to "alice"))
+
+    val routed = mutableListOf<Triple<String, String, String>>()
+    val host = recordingHost(routed)
+    commandProcessor.processCommand("/msg @alice hi", meshService, "self", { _, _, _, _ -> }, host)
+
+    assertEquals(openGeoPeer, chatState.getSelectedPrivateChatPeerValue())
+    assertTrue(routed.isEmpty())
+    verify(meshService, Mockito.never()).getPeerNicknames()
+
+    // An Account-mailbox Nostr DM (no GeohashConversationRegistry entry) open over a background
+    // geohash channel must not resolve background geohash participants or tag a geohash DM.
+    val accountNostrPeer = "nostr_" + "e".repeat(16)
+    val geoBobPubkey = "b".repeat(60) + "4444"
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "s000"))
+    )
+    chatState.setGeohashPeople(
+      listOf(GeoPerson(id = geoBobPubkey, displayName = "bob", lastSeen = Date(1)))
+    )
+    chatState.setSelectedPrivateChatPeer(accountNostrPeer)
+    whenever(meshService.getPeerNicknames()).thenReturn(emptyMap())
+
+    commandProcessor.processCommand("/msg @bob hi", meshService, "self", { _, _, _, _ -> }, host)
+
+    assertEquals(accountNostrPeer, chatState.getSelectedPrivateChatPeerValue())
+    assertNull(GeohashConversationRegistry.get("nostr_${geoBobPubkey.take(16)}"))
+  }
+
+  @Test
+  fun `geohash msg excludes own derived persona and prepares end-to-end geohash DM routing`() {
+    val geohash = "s000"
+    val ownPubkey =
+      com.bitchat.android.nostr.NostrIdentityBridge.deriveIdentity(geohash, context).publicKeyHex.lowercase()
+    val remoteAlicePubkey = "c".repeat(60) + "3333"
+    val expectedConvKey = "nostr_${remoteAlicePubkey.take(16)}"
+    chatState.setNickname("alice")
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, geohash))
+    )
+    chatState.setGeohashPeople(
+      listOf(
+        GeoPerson(id = ownPubkey, displayName = "alice", lastSeen = Date(2)),
+        GeoPerson(id = remoteAlicePubkey, displayName = "alice", lastSeen = Date(1))
+      )
+    )
+    whenever(meshService.myPeerID).thenReturn("1111222233334444")
+    val meshAccess: com.bitchat.android.ui.session.MeshAccess = mock()
+    whenever(meshAccess.unified).thenReturn(meshService)
+    val sessionScope = com.bitchat.android.ui.session.ChatSessionScope.forTest(testScope)
+    val outboxFile = File(context.cacheDir, "cmd-geo-e2e-${UUID.randomUUID()}.sealed")
+    try {
+      MessageRouter.disableSchedulerForTesting = true
+      MessageRouter.resetForTesting()
+      MessageRouter.outboxStoreFactory = {
+        MessageOutboxStore(outboxFile, InMemoryConversationStorageCipher())
+      }
+      MessageRouter.nostrTransportFactory = { mock() }
+      val geohashSession = com.bitchat.android.ui.session.GeohashSession(
+        application = context as Application,
+        state = chatState,
+        messageManager = messageManager,
+        dataManager = DataManager(context),
+        notificationManager = mock(),
+        channelManager = channelManager,
+        locationChannelManagerLazy = dagger.Lazy { mock() },
+        nostrRelayManager = mock(),
+        placeFeedManager = mock(),
+        sessionScope = sessionScope
+      )
+      val messageSender = com.bitchat.android.ui.session.MessageSender(
+        application = context as Application,
+        state = chatState,
+        messageManager = messageManager,
+        channelManager = channelManager,
+        privateChatManager = PrivateChatManager(
+          state = chatState,
+          messageManager = messageManager,
+          dataManager = DataManager(context),
+          noiseSessionDelegate = mock<NoiseSessionDelegate>()
+        ),
+        commandProcessor = commandProcessor,
+        geohashSession = geohashSession,
+        groupChatSession = mock(),
+        privateChatSession = mock(),
+        contactFavorites = mock(),
+        mediaSendingManager = mock(),
+        meshAccess = meshAccess,
+        sessionScope = sessionScope
+      )
+
+      messageSender.sendMessage("/msg @alice hello geo")
+
+      assertEquals(expectedConvKey, chatState.getSelectedPrivateChatPeerValue())
+      assertEquals(geohash, GeohashConversationRegistry.get(expectedConvKey))
+      assertEquals(remoteAlicePubkey, GeohashAliasRegistry.get(expectedConvKey))
+      assertEquals(
+        DeliveryStatus.Sent,
+        chatState.getPrivateChatsValue()[expectedConvKey]?.single()?.deliveryStatus
       )
     } finally {
       sessionScope.clear()
