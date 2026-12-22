@@ -140,8 +140,8 @@ read as a second family.
   an upload bar is `action`.
 - **Selection.** A trailing check, with the row's glyph in `ink` and its title bold. Never an inverted
   tile.
-- **One glyph per concept.** Mesh links are `Mesh`, Tor and privacy are `ShieldCheck`, proof of work
-  is `Gauge`, a place is `MapPin`, a group is `Users`, a channel is `Hash`.
+- **One glyph per concept.** The mesh and its links are `Mesh`, Tor and privacy are `ShieldCheck`,
+  proof of work is `Gauge`, a place is `MapPin`, a group is `Users`, a channel is `Hash`.
 - **Solid shapes** are kept for state and playback: small verified badges, favourites, bookmarked,
   play and pause, and the bearing arrow in Crew Radar.
 - **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
