@@ -21,7 +21,9 @@ internal data class GroupRecord(
     val isUnseen: Boolean = false,
     /** Members who are still owed the current state, by fingerprint. */
     val pending: Map<String, PendingState> = emptyMap(),
-    val verifiedRoutes: Map<String, VerifiedRoute> = emptyMap()
+    val verifiedRoutes: Map<String, VerifiedRoute> = emptyMap(),
+    /** When this device created or joined the group. Zero for groups stored before this existed. */
+    val addedAtMs: Long = 0
 )
 
 /** Group key with value equality. */
@@ -58,7 +60,10 @@ internal data class GroupSnapshot(
  * pending deliveries therefore never disagree after a crash. Calls that change anything must come
  * from one thread at a time; [GroupRuntime] provides it. The flows may be read from anywhere.
  */
-class GroupStore internal constructor(private val vault: GroupVault) {
+class GroupStore internal constructor(
+    private val vault: GroupVault,
+    private val nowMs: () -> Long = System::currentTimeMillis
+) {
     private val random = SecureRandom()
 
     @Volatile
@@ -74,6 +79,10 @@ class GroupStore internal constructor(private val vault: GroupVault) {
     private val _unseenGroupIDs = MutableStateFlow<Set<String>>(emptySet())
     /** Conversation IDs of groups we were added to and have not opened. */
     val unseenGroupIDs: StateFlow<Set<String>> = _unseenGroupIDs.asStateFlow()
+
+    private val _groupAddedAtMs = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** When each group was created or joined here, by conversation ID. Zero if not known. */
+    val groupAddedAtMs: StateFlow<Map<String, Long>> = _groupAddedAtMs.asStateFlow()
 
     /** Returns false while the key store is unavailable. Safe to call again. */
     fun load(): Boolean {
@@ -107,7 +116,7 @@ class GroupStore internal constructor(private val vault: GroupVault) {
             creator.fingerprint
         )
         if (!group.isWellFormed) return null
-        return GroupRecord(group, newKey()).takeIf(::save)
+        return GroupRecord(group, newKey(), addedAtMs = nowMs()).takeIf(::save)
     }
 
     /**
@@ -150,7 +159,9 @@ class GroupStore internal constructor(private val vault: GroupVault) {
         val current = record(group.peerID)
         if (current == null && !hasRoomFor(group)) return null
         val accepted = current?.copy(group = group, key = key)?.reconciled()
-            ?: GroupRecord(group, key, isUnsolicited = true, isUnseen = true)
+            ?: GroupRecord(
+                group, key, isUnsolicited = true, isUnseen = true, addedAtMs = nowMs()
+            )
         return accepted.takeIf(::save)
     }
 
@@ -238,6 +249,8 @@ class GroupStore internal constructor(private val vault: GroupVault) {
 
     private fun publish(next: GroupSnapshot) {
         snapshot = next
+        // Before the groups, so that a new group is never listed without its time.
+        _groupAddedAtMs.value = next.records.mapValues { it.value.addedAtMs }
         _groups.value = next.records.values.map { it.group }
         _unseenGroupIDs.value = next.records.filterValues { it.isUnseen }.keys
     }

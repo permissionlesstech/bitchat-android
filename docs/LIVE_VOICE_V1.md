@@ -58,6 +58,31 @@ There are no delivery acknowledgements or retransmissions for live packets.
 If no established session exists when recording begins, the client records and
 sends only the ordinary voice note.
 
+### Private group
+
+Live voice into a private group is not sealed with the group key. The sender
+encrypts one [group-scoped](#group-scope) packet separately for each member that
+is in range and has an established Noise session, in the same envelope as a
+direct message. The members are chosen when the hold begins.
+
+Android checks its own copy of the group again for every packet it sends: a
+member removed during the hold receives no more of it, and once the user has left
+the group nobody does. iOS keeps the members it chose until the hold ends.
+
+A receiver accepts a group-scoped packet only if all of these hold:
+
+- it arrived over an authenticated Noise session, never as a public
+  `VOICE_FRAME (0x29)`;
+- the receiver is in the group that the packet names; and
+- the sender, identified by the static key of that session, is a member of that
+  group and not blocked.
+
+Any other group-scoped packet is dropped. It must never be shown or played as a
+direct message. Clients without groups, such as Wear OS, drop all of them.
+
+If no member can be reached this way when recording begins, the client records
+and sends only the voice note.
+
 ## `VoiceBurstPacket`
 
 Every packet in one press-and-hold gesture shares an opaque, randomly generated
@@ -70,8 +95,26 @@ eight-byte burst ID.
 +------------+-------------+-------------+------------------+
 ```
 
-The fixed header is 11 bytes. `flags` is a complete discriminator, not a
-bitset that may combine values. Unknown or combined flag values are invalid.
+The fixed header is 11 bytes. The low seven bits of `flags` are a complete
+discriminator, not a bitset that may combine values. Unknown or combined values
+are invalid.
+
+### Group scope
+
+The high bit of `flags` (`0x80`) marks a burst spoken into a private group. The
+16-byte group ID then follows `flags`, before the payload, in every packet of the
+burst:
+
+```text
++------------+-------------+---------------+----------+------------------+
+| burstID    | sequence    | flags | 0x80  | groupID  | payload          |
+| 8 bytes    | UInt16 BE   | UInt8         | 16 bytes | variant-specific |
++------------+-------------+---------------+----------+------------------+
+```
+
+A packet with this bit and fewer than 16 bytes after `flags` is invalid. Packets
+without it are unchanged. Clients that predate the bit reject the flag value and
+hear nothing. The group ID counts against the 210-byte sender budget.
 
 ### START (`flags = 0x01`)
 
@@ -163,6 +206,25 @@ wait 550 ms for a sequence gap before skipping it and finalize an idle partial
 burst after 3 seconds. These timers are receiver policy rather than additional
 wire fields.
 
+## Finalized notes in groups
+
+A group's voice note travels as an encrypted file on a server
+([Remote media v1](REMOTE_MEDIA_V1.md)), and its reference is an ordinary group
+message. The reference carries the file name above, so a receiver finds the live
+row by group, sender and burst ID. The row takes over the message's ID, which
+reactions refer to, and keeps playing the recording made from the stream. If
+packets were lost, Android drops the recording and the row becomes the note:
+like any received media it loads by itself from trusted people and on tap from
+everyone else, and a failed download can be repeated.
+
+The note and the stream take different routes, so the note may arrive first. It
+must not end the stream: Android gives the row the message's ID at once and
+keeps adding frames to it, and a stream that starts after its note uses the
+note's row.
+
+Without a server the upload fails. A note that was streamed live then still
+counts as sent, because the members in range heard it; any other fails.
+
 ## Relay behavior
 
 Public `VOICE_FRAME` packets use the normal mesh relay path only after signature,
@@ -192,13 +254,32 @@ For burst ID `01 02 03 04 05 06 07 08`, the canonical encodings are:
 01 02 03 04 05 06 07 08 00 03 04
 ```
 
+For the same burst ID, sequence 5 and group ID `A0 A1 A2 … AF`:
+
+```text
+# START, AAC-LC/16 kHz/mono
+01 02 03 04 05 06 07 08 00 05 81 A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 AA AB AC AD AE AF 01
+
+# One data packet with the frames 09 08 and 07
+01 02 03 04 05 06 07 08 00 05 80 A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 AA AB AC AD AE AF 00 02 09 08 00 01 07
+
+# END, 41 data packets, duration 2688 ms
+01 02 03 04 05 06 07 08 00 05 82 A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 AA AB AC AD AE AF 00 29 00 00 0A 80
+
+# CANCELED
+01 02 03 04 05 06 07 08 00 05 84 A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 AA AB AC AD AE AF
+```
+
 The corresponding executable Android vectors live in
-`VoiceBurstPacketTest.encodedGoldenVectorsMatchIos`.
+`VoiceBurstPacketTest.encodedGoldenVectorsMatchIos` and
+`VoiceBurstPacketTest.groupScopedGoldenVectorsMatchIos`.
 
 ## Implementation references
 
 - `app/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt`
 - `app/src/main/java/com/bitchat/android/model/NoiseEncrypted.kt`
-- `app/src/main/java/com/bitchat/android/features/voice/VoiceBurstPacket.kt`
-- `app/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt`
-- `app/src/test/java/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
+- `core/mesh/src/main/java/com/bitchat/android/features/voice/VoiceBurstPacket.kt`
+- `core/mesh/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt`
+- `app/src/main/java/com/bitchat/android/groups/GroupVoice.kt`
+- `app/src/test/kotlin/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
+- `app/src/test/kotlin/com/bitchat/android/features/voice/GroupLiveVoiceTest.kt`

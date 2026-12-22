@@ -29,7 +29,8 @@ internal object IncomingMessageAdmission {
             isHiddenAsSpam(message) -> false
 
             message.channel != null -> {
-                AppStateStore.addChannelMessage(message.channel, message)
+                val channel = message.channel ?: return false
+                AppStateStore.addChannelMessage(channel, message)
                 true
             }
 

@@ -190,7 +190,12 @@ internal class GroupKeyDelivery(
     private fun publish(payload: ByteArray, recipient: Recipient, attempt: Attempt) {
         inFlight[recipient] = attempt
         val sentOn = connection
-        environment.sendStateViaNostr(payload, attempt.kind, attempt.pubkeyHex) { accepted ->
+        environment.sendStateViaNostr(
+            payload = payload,
+            kind = attempt.kind,
+            pubkeyHex = attempt.pubkeyHex,
+            conversationID = recipient.conversationID
+        ) { accepted ->
             if (sentOn != connection || inFlight[recipient] != attempt) return@sendStateViaNostr
             inFlight.remove(recipient)
             if (!isStillOwed(recipient, attempt)) {

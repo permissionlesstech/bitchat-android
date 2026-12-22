@@ -1,27 +1,24 @@
 package com.bitchat.android.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.NoEncryption
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Warning as OutlinedWarning
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,22 +35,35 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.ui.theme.PaperPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 
 private data class SecurityStatusInfo(
     val text: String,
     val icon: ImageVector,
-    val tint: Color
+    val tint: Color,
+    /** True when the state carries meaning worth a hue (verified/encrypted/failed). */
+    val emphasized: Boolean
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,83 +72,78 @@ fun SecurityVerificationSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     viewModel: ChatViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    peerIDOverride: String? = null
 ) {
     if (!isPresented) return
 
-    val peerID by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+    val selectedPeer by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+    val peerID = peerIDOverride ?: selectedPeer
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val peerSessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
 
-    val colorScheme = MaterialTheme.colorScheme
-    val accent = colorScheme.primary
-    val boxColor = colorScheme.surfaceVariant
+    val palette = LocalPaperPalette.current
     val peerHexRegex = remember { Regex("^[0-9a-fA-F]{16}$") }
 
-    BitchatBottomSheet(
-        modifier = modifier,
-        onDismissRequest = onDismiss,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SecurityVerificationHeader(
-                accent = accent,
-                onClose = onDismiss
+    Column(modifier = modifier.fillMaxSize()) {
+        BitchatSheetTopBar(
+            onClose = onDismiss,
+            title = { BitchatSheetTitle(text = stringResource(R.string.security_verification_title)) }
+        )
+
+        if (peerID == null) {
+            PaperEmptyState(
+                icon = PaperIcons.Fingerprint,
+                title = stringResource(R.string.fingerprint_no_peer),
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        } else {
+            val selectedPeerID = peerID!!
+            val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
+            val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)
+            val isVerified = fingerprint != null && verifiedFingerprints.contains(fingerprint)
+            val activeMeshPeerID = ContactDirectory.resolve(selectedPeerID).meshPeerID
+            val sessionState = resolveConversationSessionState(
+                conversationID = selectedPeerID,
+                activeMeshPeerID = activeMeshPeerID,
+                peerSessionStates = peerSessionStates
+            )
+            val statusInfo = buildStatusInfo(
+                isVerified = isVerified,
+                sessionState = sessionState,
+                palette = palette
             )
 
-            if (peerID == null) {
-                Text(
-                    text = stringResource(R.string.fingerprint_no_peer),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = BitchatFontFamily),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-            } else {
-                val selectedPeerID = peerID!!
-                val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
-                val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)
-                val isVerified = fingerprint != null && verifiedFingerprints.contains(fingerprint)
-                val activeMeshPeerID = ContactDirectory.resolve(selectedPeerID).meshPeerID
-                val sessionState = resolveConversationSessionState(
-                    conversationID = selectedPeerID,
-                    activeMeshPeerID = activeMeshPeerID,
-                    peerSessionStates = peerSessionStates
-                )
-                val statusInfo = buildStatusInfo(
-                    isVerified = isVerified,
-                    sessionState = sessionState,
-                    accent = accent
-                )
-
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = PaperSpacing.Screen)
+                    .padding(top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
+            ) {
                 SecurityStatusCard(
                     displayName = displayName,
-                    accent = accent,
-                    boxColor = boxColor,
                     statusInfo = statusInfo
                 )
 
-                FingerprintBlock(
-                    title = stringResource(R.string.fingerprint_their),
-                    fingerprint = fingerprint,
-                    boxColor = boxColor,
-                    accent = accent
-                )
-
-                FingerprintBlock(
-                    title = stringResource(R.string.fingerprint_yours),
-                    fingerprint = viewModel.getMyFingerprint(),
-                    boxColor = boxColor,
-                    accent = accent
-                )
+                PaperCard(modifier = Modifier.fillMaxWidth()) {
+                    FingerprintBlock(
+                        title = stringResource(R.string.fingerprint_their),
+                        fingerprint = fingerprint
+                    )
+                    PaperDivider()
+                    FingerprintBlock(
+                        title = stringResource(R.string.fingerprint_yours),
+                        fingerprint = viewModel.getMyFingerprint()
+                    )
+                }
 
                 SecurityVerificationActions(
                     isVerified = isVerified,
                     fingerprint = fingerprint,
                     displayName = displayName,
-                    accent = accent,
                     canStartHandshake = fingerprint == null && selectedPeerID.matches(peerHexRegex),
                     onStartHandshake = { viewModel.initiateMeshHandshake(selectedPeerID) },
                     onVerify = { fp -> viewModel.verifyFingerprintValue(fp) },
@@ -150,94 +155,65 @@ fun SecurityVerificationSheet(
 }
 
 @Composable
-private fun SecurityVerificationHeader(
-    accent: Color,
-    onClose: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.security_verification_title),
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = accent
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        val dismiss = LocalSheetDismiss.current
-        CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
-    }
-}
-
-@Composable
 private fun buildStatusInfo(
     isVerified: Boolean,
     sessionState: String?,
-    accent: Color
+    palette: PaperPalette
 ): SecurityStatusInfo {
-    val text = when {
-        isVerified -> stringResource(R.string.fingerprint_status_verified)
-        sessionState == "established" -> stringResource(R.string.fingerprint_status_encrypted)
-        sessionState == "handshaking" -> stringResource(R.string.fingerprint_status_handshaking)
-        sessionState == "failed" -> stringResource(R.string.fingerprint_status_failed)
-        else -> stringResource(R.string.fingerprint_status_uninitialized)
-    }
+    val text = stringResource(conversationSecurityLabel(isVerified, sessionState))
+    val hasFailed = isFailedSession(sessionState)
     val icon = when {
-        isVerified -> Icons.Filled.Verified
-        sessionState == "handshaking" -> Icons.Outlined.Sync
-        sessionState == "failed" -> Icons.Outlined.OutlinedWarning
-        sessionState == "established" -> Icons.Filled.Lock
-        else -> Icons.Outlined.NoEncryption
+        hasFailed -> PaperIcons.TriangleAlert
+        isVerified -> PaperIcons.BadgeCheck
+        sessionState == "handshaking" -> PaperIcons.RefreshCw
+        sessionState == "established" -> PaperIcons.Lock
+        else -> PaperIcons.LockOpen
     }
+    // Colour is information: green when the channel is secure, warm red when it broke, and
+    // plain ink for the in-between states.
     val tint = when {
-        isVerified -> Color(0xFF32D74B)
-        sessionState == "failed" -> Color(0xFFFF3B30)
-        sessionState == "handshaking" -> Color(0xFFFF9500)
-        sessionState == "established" -> Color(0xFF32D74B)
-        else -> accent.copy(alpha = 0.6f)
+        hasFailed -> palette.accentRed
+        isVerified -> palette.accentGreen
+        sessionState == "established" -> palette.accentGreen
+        sessionState == "handshaking" -> palette.inkMuted
+        else -> palette.inkFaint
     }
-    return SecurityStatusInfo(text, icon, tint)
+    val emphasized = isVerified || sessionState == "established" || hasFailed
+    return SecurityStatusInfo(text, icon, tint, emphasized)
 }
 
 @Composable
 private fun SecurityStatusCard(
     displayName: String,
-    accent: Color,
-    boxColor: Color,
     statusInfo: SecurityStatusInfo
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(boxColor, shape = MaterialTheme.shapes.medium)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = statusInfo.icon,
-            contentDescription = null,
-            tint = statusInfo.tint
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = accent
-            )
-            Text(
-                text = statusInfo.text,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = BitchatFontFamily
-                ),
-                color = accent.copy(alpha = 0.8f)
-            )
+    val palette = LocalPaperPalette.current
+    PaperCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .padding(horizontal = PaperSpacing.Card, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            PaperRowIcon(icon = statusInfo.icon, tint = statusInfo.tint)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                MonoLabel(
+                    text = statusInfo.text,
+                    color = if (statusInfo.emphasized) statusInfo.tint else palette.inkFaint
+                )
+            }
         }
     }
 }
@@ -247,88 +223,73 @@ private fun SecurityVerificationActions(
     isVerified: Boolean,
     fingerprint: String?,
     displayName: String,
-    accent: Color,
     canStartHandshake: Boolean,
     onStartHandshake: () -> Unit,
     onVerify: (String) -> Unit,
     onUnverify: (String) -> Unit
 ) {
-    if (canStartHandshake) {
-        Button(
-            onClick = onStartHandshake,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accent,
-                contentColor = Color.White
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
+    val palette = LocalPaperPalette.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (canStartHandshake) {
+            PaperButton(
                 text = stringResource(R.string.fingerprint_start_handshake),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp
-            )
-        }
-    }
-
-    if (isVerified) {
-        VerificationStatusRow(
-            icon = Icons.Filled.Verified,
-            iconTint = Color(0xFF32D74B),
-            text = stringResource(R.string.fingerprint_verified_label),
-            textTint = Color(0xFF32D74B)
-        )
-        Text(
-            text = stringResource(R.string.fingerprint_verified_message),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily
-            ),
-            color = accent.copy(alpha = 0.7f),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
-        )
-        Button(
-            onClick = { fingerprint?.let(onUnverify) },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF3B30),
-                contentColor = Color.White
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = stringResource(R.string.verify_remove),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp
-            )
-        }
-    } else {
-        VerificationStatusRow(
-            icon = Icons.Filled.Warning,
-            iconTint = Color(0xFFFF9500),
-            text = stringResource(R.string.fingerprint_not_verified_label),
-            textTint = Color(0xFFFF9500)
-        )
-        Text(
-            text = stringResource(R.string.fingerprint_not_verified_message_fmt, displayName),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily
-            ),
-            color = accent.copy(alpha = 0.7f),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
-        )
-        if (fingerprint != null) {
-            Button(
-                onClick = { onVerify(fingerprint) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF34C759),
-                    contentColor = Color.White
-                ),
+                onClick = onStartHandshake,
+                style = PaperButtonStyle.Primary,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
+            )
+        }
+
+        if (isVerified) {
+            VerificationStatusRow(
+                icon = PaperIcons.BadgeCheck,
+                tint = palette.accentGreen,
+                text = stringResource(R.string.fingerprint_verified_label),
+                textTint = palette.accentGreen,
+            )
+            Text(
+                text = stringResource(R.string.fingerprint_verified_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            PaperButton(
+                text = stringResource(R.string.verify_remove),
+                onClick = { fingerprint?.let(onUnverify) },
+                style = PaperButtonStyle.Destructive,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            VerificationStatusRow(
+                icon = PaperIcons.ShieldAlert,
+                tint = palette.inkMuted,
+                text = stringResource(R.string.fingerprint_not_verified_label),
+                textTint = palette.ink,
+            )
+            Text(
+                text = stringResource(R.string.fingerprint_not_verified_message_fmt, displayName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                textAlign = TextAlign.Center
+            )
+            if (fingerprint != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                PaperButton(
                     text = stringResource(R.string.fingerprint_mark_verified),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp
+                    onClick = { onVerify(fingerprint) },
+                    style = PaperButtonStyle.Primary,
+                    leadingIcon = PaperIcons.BadgeCheck,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -338,7 +299,7 @@ private fun SecurityVerificationActions(
 @Composable
 private fun VerificationStatusRow(
     icon: ImageVector,
-    iconTint: Color,
+    tint: Color,
     text: String,
     textTint: Color
 ) {
@@ -350,15 +311,13 @@ private fun VerificationStatusRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = iconTint
+            tint = tint,
+            modifier = Modifier.size(20.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.size(6.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
+            style = MaterialTheme.typography.titleSmall,
             color = textTint
         )
     }
@@ -367,67 +326,78 @@ private fun VerificationStatusRow(
 @Composable
 private fun FingerprintBlock(
     title: String,
-    fingerprint: String?,
-    boxColor: Color,
-    accent: Color
+    fingerprint: String?
 ) {
+    val palette = LocalPaperPalette.current
     val clipboardManager = LocalClipboardManager.current
     var showMenu by remember(fingerprint) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(PaperSpacing.Card),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = accent.copy(alpha = 0.8f)
-        )
+        MonoLabel(text = title, style = PaperType.monoSection)
         if (fingerprint != null) {
-            Column {
+            Box {
                 Text(
                     text = formatFingerprint(fingerprint),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 14.sp
+                    style = PaperType.monoValue.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp,
+                        letterSpacing = 0.04.em,
+                        // A line of digits only would otherwise read right to left in RTL.
+                        textDirection = TextDirection.Ltr
                     ),
-                    color = accent,
+                    color = palette.ink,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(palette.sunken, PaperShapes.Well)
                         .combinedClickable(
                             interactionSource = interactionSource,
                             indication = null,
                             onClick = {},
                             onLongClick = { showMenu = true }
                         )
-                        .background(boxColor, shape = MaterialTheme.shapes.small)
-                        .padding(16.dp),
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
                 )
-                DropdownMenu(
+                PaperDropdownMenu(
                     expanded = showMenu,
-                    onDismissRequest = { showMenu = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(R.string.fingerprint_copy)) },
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(fingerprint))
-                            showMenu = false
-                        }
+                    onDismissRequest = { showMenu = false },
+                    actions = listOf(
+                        PaperMenuAction(
+                            title = stringResource(R.string.fingerprint_copy),
+                            icon = PaperIcons.Copy,
+                            onClick = { clipboardManager.setText(AnnotatedString(fingerprint)) }
+                        )
                     )
-                }
+                )
             }
         } else {
-            Text(
-                text = stringResource(R.string.fingerprint_pending),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = BitchatFontFamily),
-                color = Color(0xFFFF9500),
-                modifier = Modifier.padding(16.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.sunken, PaperShapes.Well)
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = PaperIcons.RefreshCw,
+                    contentDescription = null,
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = stringResource(R.string.fingerprint_pending),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.inkMuted
+                )
+            }
         }
     }
 }

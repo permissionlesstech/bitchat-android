@@ -1,32 +1,80 @@
 package com.bitchat.android
 
+import android.app.ActivityManager
 import android.app.Application
-import com.bitchat.android.nostr.RelayDirectory
-import com.bitchat.android.ui.theme.ThemePreferenceManager
+import android.content.Context
+import android.os.Build
+import android.os.Process
+import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
+import com.bitchat.android.net.TorAppBackground
+import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.panic.PanicCleanup
+import com.bitchat.android.panic.PanicOutcome
+import com.bitchat.android.panic.StartupWipe
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.TransportToggles
+import com.bitchat.android.ui.theme.ThemePreferenceManager
+import dagger.Lazy
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 /**
  * Main application class for bitchat Android
  */
+@HiltAndroidApp
 class BitchatApplication : Application() {
 
+    @Inject lateinit var powerManager: Lazy<PowerManager>
+    @Inject lateinit var torAppBackground: Lazy<TorAppBackground>
+    @Inject lateinit var torManager: Lazy<ArtiTorManager>
+    @Inject lateinit var debugSettingsManager: Lazy<DebugSettingsManager>
+    @Inject lateinit var transportToggles: Lazy<TransportToggles>
+    @Inject lateinit var panicCleanups: Lazy<Set<@JvmSuppressWildcards PanicCleanup>>
+
     override fun onCreate() {
+        val restartHelper = isRestartHelperProcess()
+        // Must execute BEFORE super.onCreate() / Hilt injection / Tor / Nostr / SQLite / FGS.
+        // Skipped in the lightweight `:restart` helper process, which only hosts ProcessRestartActivity.
+        val pendingWipe = if (restartHelper) null else StartupWipe.finishPendingWipe(this)
         super.onCreate()
 
+        if (restartHelper) {
+            return
+        }
+
+        if (StartupWipe.isIncompleteOnLaunch) {
+            // Fail-closed: do not initialize identity, databases, Tor, Nostr, or transports.
+            // MainActivity displays WipeIncompleteScreen so the user can retry without a crash loop.
+            return
+        }
+
+        if (pendingWipe?.foundPending == true) {
+            val cleanupsConfirmed = StartupWipe.replayCleanups(panicCleanups.get())
+            if (!cleanupsConfirmed) {
+                PanicOutcome.record(this, PanicOutcome.INCOMPLETE)
+            }
+        }
+
         // Start the single process-wide power policy before transport components are constructed.
-        com.bitchat.android.mesh.PowerManager.getInstance(this).start()
+        powerManager.get().start()
+
+        // Bind :core:tor's background-state port to PowerManager before Tor initializes.
+        ArtiTorManager.setAppBackgroundProvider(torAppBackground.get())
+
+        // Bind :core:mesh's debug transport toggle port to phone-owned transports.
+        debugSettingsManager.get().setTransportToggles(transportToggles.get())
 
         // Initialize Tor first so any early network goes over Tor
         try {
-            val torProvider = ArtiTorManager.getInstance()
-            torProvider.init(this)
+            torManager.get().init(this)
         } catch (_: Exception){}
 
         // Initialize relay directory (loads assets/nostr_relays.csv)
         RelayDirectory.initialize(this)
 
-        // Initialize LocationNotesManager dependencies early so sheet subscriptions can start immediately
-        try { com.bitchat.android.nostr.LocationNotesInitializer.initialize(this) } catch (_: Exception) { }
+        // Initialize PlaceFeedManager dependencies early so Place Feed subscriptions can start immediately
+        try { com.bitchat.android.nostr.placefeed.PlaceFeedInitializer.initialize(this) } catch (_: Exception) { }
 
         // Initialize favorites persistence early so MessageRouter/NostrTransport can use it on startup
         try {
@@ -51,26 +99,30 @@ class BitchatApplication : Application() {
         // Initialize theme preference
         ThemePreferenceManager.init(this)
 
-        // Initialize chat UI mode (matrix transcript vs bubbles)
+        // Initialize visual theme style (Paper vs Matrix)
         com.bitchat.android.ui.theme.ChatUiModeManager.init(this)
 
         // Initialize debug preference manager (persists debug toggles)
-        try { com.bitchat.android.ui.debug.DebugPreferenceManager.init(this) } catch (_: Exception) { }
+        try { com.bitchat.android.diagnostics.DebugPreferenceManager.init(this) } catch (_: Exception) { }
 
         // Initialize Wi‑Fi Aware controller with persisted default
         try {
-            val enabled = com.bitchat.android.ui.debug.DebugPreferenceManager.getWifiAwareEnabled(false)
+            val enabled = com.bitchat.android.diagnostics.DebugPreferenceManager.getWifiAwareEnabled(false)
             com.bitchat.android.wifiaware.WifiAwareController.initialize(this, enabled)
         } catch (_: Exception) { }
 
-        // Initialize Geohash Registries for persistence
+        // Initialize Geohash Registries and encrypted Nostr peer interop store for persistence
         try {
             com.bitchat.android.nostr.GeohashAliasRegistry.initialize(this)
             com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
+            com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }
 
         // Private groups must be listening before any transport delivers keys or messages
         try { com.bitchat.android.groups.GroupRuntime.getInstance(this).start() } catch (_: Exception) { }
+
+        // Mesh bridge & internet gateway listen for verified announces and 0x28 carriers
+        try { com.bitchat.android.bridge.BridgeRuntime.getInstance(this).start() } catch (_: Exception) { }
 
         // Own relay connectivity, selected-channel subscriptions, and presence scheduling at the
         // process level so closing the Activity does not disconnect Nostr.
@@ -83,5 +135,23 @@ class BitchatApplication : Application() {
         try { com.bitchat.android.service.MeshForegroundService.start(this) } catch (_: Exception) { }
 
         // TorManager already initialized above
+    }
+
+    private fun isRestartHelperProcess(): Boolean {
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            val pid = Process.myPid()
+            (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                ?.runningAppProcesses
+                ?.firstOrNull { it.pid == pid }
+                ?.processName
+        }
+        return isRestartHelperProcessName(processName)
+    }
+
+    internal companion object {
+        fun isRestartHelperProcessName(processName: String?): Boolean =
+            processName?.endsWith(":restart") == true
     }
 }

@@ -2,9 +2,15 @@ package com.bitchat.android.features.media.remote
 
 import com.bitchat.android.model.BitchatFilePacket
 
-/** Sends private media to contacts that are not on the mesh. */
+/**
+ * Sends private media to contacts that are not on the mesh, and to private groups, whose members
+ * can be anywhere.
+ */
 interface InternetMediaSender {
-    /** Whether [peerID] is a contact that private messages reach over the internet. */
+    /**
+     * Whether [peerID] is a contact that private messages reach over the internet, or a private
+     * group we are in.
+     */
     fun canReach(peerID: String): Boolean
 
     /** User-facing reason why [file] cannot go over the internet, or null if it can. */

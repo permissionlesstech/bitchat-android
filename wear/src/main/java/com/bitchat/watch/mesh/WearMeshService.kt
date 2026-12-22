@@ -110,7 +110,12 @@ class WearMeshService private constructor(private val context: Context) {
                 leavePayloadProvider = { nickname.toByteArray(Charsets.UTF_8) }
             )
         )
-        connectionManager = BluetoothConnectionManager(context, myPeerID, meshCore.fragmentManager)
+        connectionManager = BluetoothConnectionManager(
+            context = context,
+            myPeerID = myPeerID,
+            fragmentManager = meshCore.fragmentManager,
+            requireLocationPermission = false,
+        )
         bleTransport.connectionManager = connectionManager
         wireBluetoothDelegate()
     }
@@ -153,7 +158,7 @@ class WearMeshService private constructor(private val context: Context) {
                 ingressLinkID: String
             ) {
                 try {
-                    com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().logIncoming(
+                    com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().logIncoming(
                         packet = packet,
                         fromPeerID = peerID,
                         fromNickname = null,
@@ -247,7 +252,8 @@ class WearMeshService private constructor(private val context: Context) {
             !SpamFilter.isLocalNotice(message) &&
                 SpamFilter.shared.shouldHide(message, SpamFilter.meshSenderKey(message)) -> false
             message.channel != null -> {
-                AppStateStore.addChannelMessage(message.channel, message)
+                val channel = message.channel ?: return false
+                AppStateStore.addChannelMessage(channel, message)
                 true
             }
             else -> {
@@ -269,7 +275,12 @@ class WearMeshService private constructor(private val context: Context) {
             // API marks such managers single-use, so build a fresh one instead of starting
             // a zombie mesh that reports active while scanning nothing.
             Log.i(TAG, "Recreating BluetoothConnectionManager after terminal stop")
-            connectionManager = BluetoothConnectionManager(context, myPeerID, meshCore.fragmentManager)
+            connectionManager = BluetoothConnectionManager(
+            context = context,
+            myPeerID = myPeerID,
+            fragmentManager = meshCore.fragmentManager,
+            requireLocationPermission = false,
+        )
             bleTransport.connectionManager = connectionManager
             wireBluetoothDelegate()
         }

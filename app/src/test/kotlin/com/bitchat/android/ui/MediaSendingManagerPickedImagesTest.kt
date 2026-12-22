@@ -68,6 +68,8 @@ class MediaSendingManagerPickedImagesTest {
             mock(),
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             internetMedia = mock(),
+            // Unit tests run without the app's resources.
+            getString = { id -> "text $id" },
             mediaWorkDispatcher = Dispatchers.Unconfined,
             prepareImage = { uri ->
                 onPrepare(uri)

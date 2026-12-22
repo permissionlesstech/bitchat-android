@@ -49,6 +49,19 @@ class GroupMessagePacketPolicyTest {
         }
     }
 
+    @Test
+    fun `silent telemetry envelopes are recognized without rejecting them`() {
+        val silent = envelope() + byteArrayOf(0x05, 0x00, 0x01, 0x01)
+        assertTrue(GroupMessagePacketPolicy.isAcceptable(packet(payload = silent), NOW_MS))
+        assertTrue(GroupMessagePacketPolicy.isSilentTelemetry(silent))
+
+        assertFalse(GroupMessagePacketPolicy.isSilentTelemetry(envelope()))
+        assertFalse(GroupMessagePacketPolicy.isSilentTelemetry(envelope() + byteArrayOf(0x05, 0x00, 0x01, 0x02)))
+        assertFalse(GroupMessagePacketPolicy.isSilentTelemetry(envelope() + byteArrayOf(0x05, 0x00, 0x02, 0x01, 0x01)))
+        assertFalse(GroupMessagePacketPolicy.isSilentTelemetry(ByteArray(0)))
+        assertFalse(GroupMessagePacketPolicy.isSilentTelemetry(byteArrayOf(0x05, 0x00, 0x01)))
+    }
+
     private fun packet(
         timestampMs: Long = NOW_MS,
         recipient: ByteArray? = SpecialRecipients.BROADCAST,

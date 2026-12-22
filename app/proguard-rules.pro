@@ -46,3 +46,8 @@
 -keepclassmembers class * implements android.location.LocationListener {
     public <methods>;
 }
+
+# Gson reads and writes these classes reflectively by field name.
+-keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmResponse { *; }
+-keep class com.bitchat.android.geohash.OpenStreetMapGeocoderProvider$OsmAddress { *; }
+-keep class com.bitchat.android.geohash.LocationChannelManager$PersistedChannel { *; }

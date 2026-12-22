@@ -1,19 +1,18 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,16 +21,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.ui.theme.LocalPaperPalette
+
+/** Size of the paper circle that opens the picker. */
+private val TriggerSize = 40.dp
+
+/** Space between the trigger and the card that rises above it; also room for the card's shadow. */
+private val MenuGap = 8.dp
 
 /**
- * Media picker that offers image and file options
- * Clicking opens a quick selection menu
+ * Media picker that offers image and file options.
+ *
+ * A paper circle with a plus; tapping it raises a small floating card of attachment tiles above
+ * it. Tapping a tile picks it, tapping anywhere else puts the card away.
  */
 @Composable
 fun MediaPickerOptions(
@@ -40,112 +57,93 @@ fun MediaPickerOptions(
     onFilePick: (() -> Unit)? = null
 ) {
     var showOptions by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
 
     Box(modifier = modifier) {
-        // Main button
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(color = Color.Gray.copy(alpha = 0.5f))
-                .clickable {
-                    showOptions = true
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = stringResource(R.string.cd_pick_media),
-                tint = Color.Black,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        PaperIconButton(
+            icon = PaperIcons.Plus,
+            contentDescription = stringResource(R.string.cd_pick_media),
+            onClick = { showOptions = !showOptions },
+            size = TriggerSize,
+            iconSize = 20.dp,
+        )
 
-        // Options menu (shown when clicked)
         if (showOptions) {
-            Column(
-                modifier = Modifier
-                    .graphicsLayer {
-                        translationY = -120f // Position above the button
-                        scaleX = 0.8f
-                        scaleY = 0.8f
-                    }
-                    .zIndex(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(color = MaterialTheme.colorScheme.surface)
-                    .clickable {
-                        showOptions = false
-                    }
-                    .padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            // Bottom-aligned with the trigger and lifted by its height, so the card opens upward.
+            // The card keeps a margin inside the popup so its shadow is not clipped; the offset
+            // takes that margin back horizontally, and it doubles as the gap above the trigger.
+            val lift = with(density) { TriggerSize.roundToPx() }
+            val margin = with(density) { MenuGap.roundToPx() }
+            Popup(
+                alignment = Alignment.BottomStart,
+                offset = IntOffset(-margin, -lift),
+                onDismissRequest = { showOptions = false },
+                properties = PopupProperties(focusable = true),
             ) {
-                // Image option
-                onImagePick?.let { imagePick ->
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(color = MaterialTheme.colorScheme.primaryContainer)
-                            .clickable {
-                                showOptions = false
-                                imagePick()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        androidx.compose.material3.Text(
-                            text = stringResource(R.string.media_type_image),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-
-                // File option
-                onFilePick?.let { filePick ->
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(color = MaterialTheme.colorScheme.secondaryContainer)
-                            .clickable {
-                                showOptions = false
-                                filePick()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        androidx.compose.material3.Text(
-                            text = stringResource(R.string.media_type_file),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
+                PaperCard(
+                    shape = PaperShapes.CardSmall,
+                    elevation = PaperElevation.Floating,
+                    contentPadding = PaddingValues(6.dp),
+                    modifier = Modifier.padding(MenuGap),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        onImagePick?.let { imagePick ->
+                            AttachmentTile(
+                                icon = PaperIcons.Image,
+                                label = stringResource(R.string.media_type_image),
+                                onClick = {
+                                    showOptions = false
+                                    imagePick()
+                                }
+                            )
+                        }
+                        onFilePick?.let { filePick ->
+                            AttachmentTile(
+                                icon = PaperIcons.File,
+                                label = stringResource(R.string.media_type_file),
+                                onClick = {
+                                    showOptions = false
+                                    filePick()
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
 
-        // Clickable overlay to dismiss options
-        if (showOptions) {
-            Box(
-                modifier = Modifier
-                    .size(400.dp)
-                    .clickable {
-                        showOptions = false
-                    }
-            )
-        }
+/** One attachment kind: a bare glyph over a short sans label, 72dp across. */
+@Composable
+private fun AttachmentTile(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPaperPalette.current
+    Column(
+        modifier = Modifier
+            .widthIn(min = 72.dp)
+            .heightIn(min = 72.dp)
+            .clip(PaperShapes.Well)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = palette.ink,
+            modifier = Modifier.size(26.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.ink,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
     }
 }

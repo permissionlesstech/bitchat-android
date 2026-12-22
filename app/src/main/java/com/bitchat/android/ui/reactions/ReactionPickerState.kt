@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.reactions
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
@@ -42,6 +43,13 @@ class ReactionPickerState {
     /** The open message's row, in root coordinates. Kept after closing for the exit animation. */
     internal var rowBounds by mutableStateOf<Rect?>(null)
 
+    /** The part of the message list not covered by a header or composer, in root coordinates. */
+    internal var viewport by mutableStateOf<Rect?>(null)
+
+    /** How far the list should move up to make room for the menu, and how far it has by now. */
+    internal var lift by mutableFloatStateOf(0f)
+    internal var appliedLift = 0f
+
     /** Reactions of the conversation on screen, published by the message list. */
     internal var summary by mutableStateOf(ReactionSummary.EMPTY)
 
@@ -67,6 +75,7 @@ class ReactionPickerState {
         this.alignEnd = alignEnd
         slots = null
         rowBounds = null
+        lift = 0f
         hovered = NONE
         hasTravelled = false
         hasHovered = false

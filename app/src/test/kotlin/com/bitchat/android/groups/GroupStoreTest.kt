@@ -45,6 +45,8 @@ class GroupStoreTest {
         assertEquals(PendingState.INVITE, reloaded.record(id)!!.pending[member.fingerprint])
         assertEquals(5L, reloaded.departedEpoch(GroupIds.peerID(ByteArray(16))))
         assertEquals(setOf(id), reloaded.unseenGroupIDs.value)
+        assertTrue(store.groupAddedAtMs.value.getValue(id) > 0)
+        assertEquals(store.groupAddedAtMs.value, reloaded.groupAddedAtMs.value)
         assertEquals(store.groups.value, reloaded.groups.value)
     }
 

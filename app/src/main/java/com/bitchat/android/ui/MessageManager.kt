@@ -12,6 +12,8 @@ import java.util.Collections
  * Handles all message-related operations including deduplication and organization
  */
 class MessageManager(private val state: ChatState) {
+    private val mentionRegex = Regex("@([a-zA-Z0-9_]+)")
+    private val channelRegex = Regex("#([a-zA-Z0-9_]+)")
     
     // Message deduplication for duplicate deliveries from multiple local transports.
     private val processedUIMessages = Collections.synchronizedSet(mutableSetOf<String>())
@@ -39,23 +41,27 @@ class MessageManager(private val state: ChatState) {
     
     /** Adds a system message to whichever conversation the user is currently looking at. */
     fun addSystemMessageToActiveTimeline(content: String) {
-        val message = BitchatMessage(
-            sender = "system",
-            content = content,
-            timestamp = Date(),
-            isRelay = false
+        addCommandReply(
+            BitchatMessage(
+                sender = "system",
+                content = content,
+                timestamp = Date(),
+                isRelay = false
+            )
         )
-        val selectedPeer = state.getSelectedPrivateChatPeerValue()
-        val selectedLocationChannel = state.selectedLocationChannel.value
+    }
+
+    /** Local command feedback belongs to the conversation currently being viewed. */
+    fun addCommandReply(message: BitchatMessage) {
+        val peer = state.getSelectedPrivateChatPeerValue()
+        val location = state.selectedLocationChannel.value
         val channel = state.getCurrentChannelValue()
         when {
-            selectedPeer != null -> {
-                addPrivateMessageNoUnread(selectedPeer, message.copy(isPrivate = true))
-            }
-            selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location -> {
-                addChannelMessage("geo:${selectedLocationChannel.channel.geohash}", message)
-            }
-            channel != null -> addChannelMessage(channel, message)
+            peer != null -> addPrivateMessageNoUnread(peer, message.copy(isPrivate = true))
+            // Match ChatScreen: a named mesh channel is visible before a geohash selection.
+            channel != null -> addChannelMessage(channel, message.copy(channel = channel))
+            location is com.bitchat.android.geohash.ChannelID.Location ->
+                addChannelMessage("geo:${location.channel.geohash}", message)
             else -> addMessage(message)
         }
     }
@@ -64,6 +70,12 @@ class MessageManager(private val state: ChatState) {
         com.bitchat.android.services.AppStateStore.clearPublicTimelines()
         state.setMessages(emptyList())
         state.setChannelMessages(emptyMap())
+    }
+
+    /** `/clear` on mesh. Does not drop joined channel timelines. */
+    fun clearMeshTimeline() {
+        com.bitchat.android.services.AppStateStore.clearPublicMessages()
+        state.setMessages(emptyList())
     }
     
     // MARK: - Channel Message Management
@@ -99,6 +111,7 @@ class MessageManager(private val state: ChatState) {
     fun clearChannelMessages(channel: String) {
         com.bitchat.android.services.AppStateStore.clearChannelMessages(channel)
         state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+        clearChannelUnreadCount(channel)
     }
     
     fun removeChannelMessages(channel: String) {
@@ -299,18 +312,46 @@ class MessageManager(private val state: ChatState) {
     
     // MARK: - Delivery Status Updates
     
+    /**
+     * A replayed receipt is the same state even when `Read`/`Delivered` carry
+     * a new timestamp. Rewriting the chat list for that copies every thread
+     * onto main during a cold-start backlog.
+     */
+    private fun isUnchangedDelivery(current: DeliveryStatus?, updated: DeliveryStatus?): Boolean {
+        if (current === updated || current == updated) return true
+        return when {
+            current is DeliveryStatus.Read && updated is DeliveryStatus.Read -> true
+            current is DeliveryStatus.Delivered && updated is DeliveryStatus.Delivered -> true
+            else -> false
+        }
+    }
+
+    /** Like [com.bitchat.android.services.AppStateStore.claimFailedPrivateMessage], and shows it. */
+    fun claimFailedPrivateMessage(messageID: String): Boolean {
+        if (!com.bitchat.android.services.AppStateStore.claimFailedPrivateMessage(messageID)) return false
+        // Taken from the store as a whole: later updates are only stored if they change what the
+        // screen has, so it must not lag behind.
+        state.setPrivateChats(
+            ContactDirectory.canonicalizePrivateChats(
+                com.bitchat.android.services.AppStateStore.privateMessages.value
+            )
+        )
+        return true
+    }
+
     fun updateMessageDeliveryStatus(messageID: String, status: DeliveryStatus) {
-        // Update in private chats
+        // Update in private chats. Copy a thread only when one of its messages
+        // actually changes, so a no-op receipt does not rebuild the map.
         val updatedPrivateChats = state.getPrivateChatsValue().toMutableMap()
         var updated = false
-        
+
         updatedPrivateChats.forEach { (peerID, messages) ->
-            val updatedMessages = messages.toMutableList()
-            val messageIndex = updatedMessages.indexOfFirst { it.id == messageID }
+            val messageIndex = messages.indexOfFirst { it.id == messageID }
             if (messageIndex >= 0) {
-                val current = updatedMessages[messageIndex].deliveryStatus
+                val current = messages[messageIndex].deliveryStatus
                 val finalStatus = if (current.canBecome(status)) status else current
-                if (finalStatus !== current) {
+                if (!isUnchangedDelivery(current, finalStatus)) {
+                    val updatedMessages = messages.toMutableList()
                     updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                     updatedPrivateChats[peerID] = updatedMessages
                     updated = true
@@ -330,33 +371,43 @@ class MessageManager(private val state: ChatState) {
         if (messageIndex >= 0) {
             val current = updatedMessages[messageIndex].deliveryStatus
             val finalStatus = if (current.canBecome(status)) status else current
-            if (finalStatus !== current) {
+            if (!isUnchangedDelivery(current, finalStatus)) {
                 updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                 state.setMessages(updatedMessages)
             }
         }
-        
+
         // Update in channel messages
         val updatedChannelMessages = state.getChannelMessagesValue().toMutableMap()
+        var channelUpdated = false
         updatedChannelMessages.forEach { (channel, messages) ->
-            val channelMessagesList = messages.toMutableList()
-            val channelMessageIndex = channelMessagesList.indexOfFirst { it.id == messageID }
+            val channelMessageIndex = messages.indexOfFirst { it.id == messageID }
             if (channelMessageIndex >= 0) {
-                val current = channelMessagesList[channelMessageIndex].deliveryStatus
+                val current = messages[channelMessageIndex].deliveryStatus
                 val finalStatus = if (current.canBecome(status)) status else current
-                if (finalStatus !== current) {
+                if (!isUnchangedDelivery(current, finalStatus)) {
+                    val channelMessagesList = messages.toMutableList()
                     channelMessagesList[channelMessageIndex] = channelMessagesList[channelMessageIndex].copy(deliveryStatus = finalStatus)
                     updatedChannelMessages[channel] = channelMessagesList
+                    channelUpdated = true
                 }
             }
         }
-        state.setChannelMessages(updatedChannelMessages)
+        if (channelUpdated) {
+            state.setChannelMessages(updatedChannelMessages)
+        }
     }
 
     // Drop a blocked sender's messages from every geohash timeline
     fun removeGeohashMessagesFromSender(pubkeyHex: String) {
         com.bitchat.android.services.AppStateStore.removeGeohashMessagesFromSender(pubkeyHex)
         state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+    }
+
+    // Drop a blocked sender's bridged messages from the public #mesh timeline
+    fun removeBridgedMessagesFromSender(pubkeyHex: String) {
+        com.bitchat.android.services.AppStateStore.removeBridgedMessagesFromSender(pubkeyHex)
+        state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
     }
 
     // Remove a message from all locations (main timeline, private chats, channels)
@@ -408,7 +459,6 @@ class MessageManager(private val state: ChatState) {
     // MARK: - Utility Functions
     
     fun parseMentions(content: String, peerNicknames: Set<String>, currentNickname: String?): List<String> {
-        val mentionRegex = "@([a-zA-Z0-9_]+)".toRegex()
         val allNicknames = peerNicknames + (currentNickname ?: "")
         
         return mentionRegex.findAll(content)
@@ -419,7 +469,6 @@ class MessageManager(private val state: ChatState) {
     }
     
     fun parseChannels(content: String): List<String> {
-        val channelRegex = "#([a-zA-Z0-9_]+)".toRegex()
         return channelRegex.findAll(content)
             .map { it.groupValues[0] } // Include the #
             .distinct()
