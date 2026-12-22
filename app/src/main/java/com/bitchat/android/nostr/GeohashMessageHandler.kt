@@ -108,7 +108,8 @@ class GeohashMessageHandler(
                 // Presence (20001) and chat (20000) both count, under the rule the globe uses too.
                 repo.recordActivity(subscribedGeohash, event)
                 
-                event.tags.find { it.size >= 2 && it[0] == "n" }?.let { repo.cacheNickname(pubkey, it[1]) }
+                event.tags.find { it.size >= 2 && it[0] == "n" }?.get(1)?.trim()
+                    ?.takeIf { it.isNotEmpty() }?.let { repo.cacheNickname(pubkey, it) }
                 event.tags.find { it.size >= 2 && it[0] == "t" && it[1] == "teleport" }?.let { repo.markTeleported(pubkey) }
                 // Register a geohash DM alias for this participant so MessageRouter can route DMs via Nostr
                 try {

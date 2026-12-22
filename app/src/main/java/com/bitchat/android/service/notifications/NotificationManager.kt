@@ -26,6 +26,7 @@ import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.service.ConversationNotificationReceiver
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import java.util.Collections
 import java.util.WeakHashMap
@@ -48,6 +49,9 @@ class NotificationManager(
   },
   private val resolveString: (Int, Array<out Any>) -> String = { resId, args ->
       if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args)
+  },
+  private val resolveShortcutIcon: () -> IconCompat = {
+      IconCompat.createWithResource(context, R.mipmap.ic_launcher)
   }
 ) {
 
@@ -71,6 +75,7 @@ class NotificationManager(
         private const val GEOHASH_SUMMARY_NOTIFICATION_ID = 998
         internal const val PLACE_FEED_NOTIFICATION_ID = 4001
         private const val MAX_MESSAGES_IN_NOTIFICATION = 25
+        private const val MAX_SHORTCUT_LABEL_CHARS = 40
 
         // Intent extras for notification handling
         const val EXTRA_OPEN_PRIVATE_CHAT = "open_private_chat"
@@ -333,11 +338,13 @@ class NotificationManager(
             return
         }
 
-        Log.d(TAG, "Showing notification for message from $senderNickname (conversationID: $conversationID)")
+        val displaySender = resolvePrivateMessageSender(senderPeerID, conversationID, senderNickname)
+
+        Log.d(TAG, "Showing notification for message from $displaySender (conversationID: $conversationID)")
 
         val notification = PendingNotification(
             senderPeerID = conversationID,
-            senderNickname = senderNickname,
+            senderNickname = displaySender,
             messageContent = messageContent,
             timestamp = System.currentTimeMillis()
         )
@@ -384,6 +391,7 @@ class NotificationManager(
         val shortcutID = conversationShortcutID(senderPeerID)
         publishConversationShortcut(
             shortcutID = shortcutID,
+            shortLabel = truncateShortcutLabel(latestNotification.senderNickname),
             person = person,
             contentIntent = intent
         )
@@ -430,15 +438,15 @@ class NotificationManager(
             .addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_notification,
-                    context.getString(R.string.notification_mark_read),
+                    text(R.string.notification_mark_read),
                     markReadPendingIntent
                 ).build()
             )
             .setPublicVersion(
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(context.getString(R.string.notification_private_message))
-                    .setContentText(context.getString(R.string.notification_content_hidden))
+                    .setContentTitle(text(R.string.notification_private_message))
+                    .setContentText(text(R.string.notification_content_hidden))
                     .build()
             )
 
@@ -457,12 +465,12 @@ class NotificationManager(
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
-                .setLabel(context.getString(R.string.notification_reply))
+                .setLabel(text(R.string.notification_reply))
                 .build()
             builder.addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_notification,
-                    context.getString(R.string.notification_reply),
+                    text(R.string.notification_reply),
                     replyPendingIntent
                 )
                     .addRemoteInput(remoteInput)
@@ -477,7 +485,7 @@ class NotificationManager(
         }
 
         val self = Person.Builder()
-            .setName(context.getString(R.string.you))
+            .setName(text(R.string.you))
             .setKey("bitchat-self")
             .build()
         val messagingStyle = NotificationCompat.MessagingStyle(self)
@@ -503,20 +511,45 @@ class NotificationManager(
             conversationID.lowercase().toByteArray(Charsets.UTF_8)
         ).toString()
 
+    private fun resolvePrivateMessageSender(
+        senderPeerID: String,
+        conversationID: String,
+        senderNickname: String
+    ): String =
+        senderNickname.trim().takeIf { it.isNotEmpty() }
+            ?: senderPeerID.trim().takeIf { it.isNotEmpty() && !ContactDirectory.isContactConversationID(it) }
+            ?: ContactIdentityResolver.fingerprintFromContactConversationId(conversationID)?.take(16)
+            ?: text(R.string.unknown)
+
+    private fun truncateShortcutLabel(label: String): String {
+        if (label.length <= MAX_SHORTCUT_LABEL_CHARS) return label
+        val end = if (Character.isHighSurrogate(label[MAX_SHORTCUT_LABEL_CHARS - 1])) {
+            MAX_SHORTCUT_LABEL_CHARS - 1
+        } else {
+            MAX_SHORTCUT_LABEL_CHARS
+        }
+        return label.substring(0, end).trimEnd()
+    }
+
     private fun publishConversationShortcut(
         shortcutID: String,
+        shortLabel: String,
         person: Person,
         contentIntent: Intent
     ) {
-        val shortcut = ShortcutInfoCompat.Builder(context, shortcutID)
-            .setShortLabel(person.name?.toString()?.take(40).orEmpty())
-            .setLongLived(true)
-            .setPerson(person)
-            .setLocusId(LocusIdCompat(shortcutID))
-            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-            .setIntent(Intent(contentIntent).apply { action = Intent.ACTION_VIEW })
-            .build()
-        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+        runCatching {
+            val shortcut = ShortcutInfoCompat.Builder(context, shortcutID)
+                .setShortLabel(shortLabel)
+                .setLongLived(true)
+                .setPerson(person)
+                .setLocusId(LocusIdCompat(shortcutID))
+                .setIcon(resolveShortcutIcon())
+                .setIntent(Intent(contentIntent).apply { action = Intent.ACTION_VIEW })
+                .build()
+            ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to publish conversation shortcut: ${error.message}")
+        }
     }
 
     /**
