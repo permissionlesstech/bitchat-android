@@ -38,8 +38,10 @@ internal class GroupMessageDelivery(
         val messageID: String,
         val timestampMs: Long,
         val payload: ByteArray,
-        /** Fingerprints of the other members. */
+        /** Fingerprints of the unblocked other members. */
         val others: List<String>,
+        /** Whether the group has any member other than us, including blocked ones. */
+        val hasOtherMembers: Boolean,
         val isOnMesh: Boolean
     )
 
@@ -64,7 +66,7 @@ internal class GroupMessageDelivery(
         }
         val sealed = seal(conversationID, content, crew = null) ?: return false
         appendOwn(sealed, content, initialStatus(sealed))
-        environment.broadcastMessage(sealed.payload)
+        if (sealed.others.isNotEmpty()) environment.broadcastMessage(sealed.payload)
         enqueue(sealed)
         return true
     }
@@ -78,7 +80,7 @@ internal class GroupMessageDelivery(
             conversationID, content, crew = null, reportsFailure = false, messageID = messageID
         ) ?: return false
         environment.setDeliveryStatus(messageID, initialStatus(sealed))
-        environment.broadcastMessage(sealed.payload)
+        if (sealed.others.isNotEmpty()) environment.broadcastMessage(sealed.payload)
         enqueue(sealed)
         return true
     }
@@ -105,8 +107,11 @@ internal class GroupMessageDelivery(
             reportsFailure = false,
             includeNostrBinding = false
         ) ?: return CrewPinDispatch.NOT_SENT
+        if (sealed.hasOtherMembers && sealed.others.isEmpty()) return CrewPinDispatch.NOT_SENT
         recordOwn(sealed, crew)
-        environment.broadcastMessage(sealed.payload, recordForGossip = false)
+        if (sealed.others.isNotEmpty()) {
+            environment.broadcastMessage(sealed.payload, recordForGossip = false)
+        }
         val recipients = if (viaRelays) relayRecipients(sealed) else emptyList()
         if (recipients.isNotEmpty()) {
             sendOnceOverNostr(sealed, recipients, messageHasText = false)
@@ -137,19 +142,22 @@ internal class GroupMessageDelivery(
             includeNostrBinding = location == null
         ) ?: return false
         if (location == null) {
-            recordOwn(sealed, crew)
+            val canSend = sealed.others.isNotEmpty() || !sealed.hasOtherMembers
+            if (canSend) recordOwn(sealed, crew)
             appendOwn(sealed, text, initialStatus(sealed))
-            environment.broadcastMessage(sealed.payload)
+            if (sealed.others.isNotEmpty()) environment.broadcastMessage(sealed.payload)
             enqueue(sealed)
-            return true
+            return canSend
         }
         val relayRecipients = if (viaRelays) relayRecipients(sealed) else emptyList()
-        val hasRoute = sealed.isOnMesh || relayRecipients.isNotEmpty() || sealed.others.isEmpty()
+        val hasRoute = sealed.isOnMesh || relayRecipients.isNotEmpty() || !sealed.hasOtherMembers
         if (hasRoute) {
             recordOwn(sealed, crew)
         }
         appendOwn(sealed, text, initialStatus(sealed, canUseRelays = relayRecipients.isNotEmpty()))
-        environment.broadcastMessage(sealed.payload, recordForGossip = false)
+        if (sealed.others.isNotEmpty()) {
+            environment.broadcastMessage(sealed.payload, recordForGossip = false)
+        }
         if (viaRelays && relayRecipients.isNotEmpty()) {
             sendOnceOverNostr(sealed, relayRecipients, messageHasText = true)
         }
@@ -218,11 +226,14 @@ internal class GroupMessageDelivery(
     private fun flushOverMesh() {
         val audible = outbox.messages.filterTo(HashSet()) { message ->
             !message.sentOverMesh &&
-                message.waiting.keys.any { environment.connectedPeerID(it) != null }
+                message.waiting.keys.any {
+                    !environment.isBlocked(it) && environment.connectedPeerID(it) != null
+                }
         }
         // Whoever is in range without a session gets one, and is offered the messages then.
         outbox.messages.filterNot { it.sentOverMesh || it in audible }
             .flatMapTo(HashSet()) { it.waiting.keys }
+            .filterNot(environment::isBlocked)
             .forEach(environment::requestSession)
         audible.forEach { message ->
             environment.broadcastMessage(message.payload.bytes)
@@ -235,6 +246,7 @@ internal class GroupMessageDelivery(
         outbox.messages.forEach { message ->
             val group = store.group(message.conversationID) ?: return@forEach
             message.waiting.keys.forEach { fingerprint ->
+                if (environment.isBlocked(fingerprint)) return@forEach
                 val pubkeyHex = group.member(fingerprint)?.let(environment::nostrPubkeyHex)
                 val delivery = Delivery(message.messageID, fingerprint)
                 if (pubkeyHex != null && inFlight.add(delivery)) {
@@ -324,7 +336,8 @@ internal class GroupMessageDelivery(
             }
             return null
         }
-        val others = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
+        val otherMembers = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
+        val others = otherMembers.filterNot(environment::isBlocked)
         store.update(conversationID) { it.copy(isUnsolicited = false) }
         return SealedMessage(
             record,
@@ -332,6 +345,7 @@ internal class GroupMessageDelivery(
             nowMs,
             payload,
             others,
+            hasOtherMembers = otherMembers.isNotEmpty(),
             isOnMesh = others.any { environment.connectedPeerID(it) != null }
         )
     }
@@ -341,8 +355,8 @@ internal class GroupMessageDelivery(
         sealed: SealedMessage,
         canUseRelays: Boolean = true
     ): DeliveryStatus = when {
-        sealed.isOnMesh || sealed.others.isEmpty() -> DeliveryStatus.Sent
-        canUseRelays -> DeliveryStatus.Sending
+        sealed.isOnMesh || !sealed.hasOtherMembers -> DeliveryStatus.Sent
+        sealed.others.isNotEmpty() && canUseRelays -> DeliveryStatus.Sending
         else -> notDelivered()
     }
 

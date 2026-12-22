@@ -61,13 +61,14 @@ sends only the ordinary voice note.
 ### Private group
 
 Live voice into a private group is not sealed with the group key. The sender
-encrypts one [group-scoped](#group-scope) packet separately for each member that
-is in range and has an established Noise session, in the same envelope as a
-direct message. The members are chosen when the hold begins.
+encrypts one [group-scoped](#group-scope) packet separately for each unblocked
+member that is in range and has an established Noise session, in the same
+envelope as a direct message. The members are chosen when the hold begins.
 
-Android checks its own copy of the group again for every packet it sends: a
-member removed during the hold receives no more of it, and once the user has left
-the group nobody does. iOS keeps the members it chose until the hold ends.
+Android checks its own copy of the group and blocklist again for every packet it
+sends: a member removed or blocked during the hold receives no more of it, and
+once the user has left the group nobody does. iOS keeps the members it chose
+until the hold ends.
 
 A receiver accepts a group-scoped packet only if all of these hold:
 

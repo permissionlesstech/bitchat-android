@@ -266,6 +266,7 @@ class GroupRuntime private constructor(private val context: Context) {
             group.groupID,
             listeners,
             currentGroup = { currentGroup(conversationID) },
+            isBlocked = environment::isBlocked,
             sendFrame = environment::sendVoiceFrame
         )
     }
@@ -274,7 +275,7 @@ class GroupRuntime private constructor(private val context: Context) {
     fun prepareLiveVoice(conversationID: String) = post {
         val ownFingerprint = environment.myFingerprint()
         store.group(conversationID)?.members.orEmpty()
-            .filter { it.fingerprint != ownFingerprint }
+            .filter { it.fingerprint != ownFingerprint && !environment.isBlocked(it.fingerprint) }
             .forEach { environment.requestSession(it.fingerprint) }
     }
 
@@ -294,7 +295,12 @@ class GroupRuntime private constructor(private val context: Context) {
         store.groups.value.firstOrNull { it.peerID == conversationID }.takeUnless { isSuspended }
 
     private fun liveListeners(group: BitchatGroup): Map<String, String> =
-        GroupVoice.listeners(group, environment.myFingerprint(), environment::connectedPeerID)
+        GroupVoice.listeners(
+            group,
+            environment.myFingerprint(),
+            environment::connectedPeerID,
+            environment::isBlocked
+        )
 
     /** Current route to every other member, by fingerprint. */
     suspend fun memberRoutes(conversationID: String): Map<String, MemberRoute> =

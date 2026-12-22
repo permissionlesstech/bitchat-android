@@ -257,9 +257,12 @@ still shown.
   sender repeats queued messages from the last 10 minutes that the member may have
   missed. A message reaches the whole mesh, so it is repeated at most every 10 seconds
   however many members return. Older ones are left to gossip sync.
-- A message goes out on the mesh at once and to each member with a known Nostr key.
-  If no member is nearby and no relay accepted it, it waits in an encrypted outbox for
-  up to 24 hours and is then marked as not delivered.
+- A message goes out on the mesh at once and to each unblocked member with a known
+  Nostr key. Blocked members are excluded from outgoing state, key, message, and Crew
+  Mode relay fan-out and mesh session requests, and mesh broadcasts are skipped when
+  every other member of the group is blocked. If no unblocked member is nearby and no
+  relay accepted it, it waits in an encrypted outbox for up to 24 hours and is then
+  marked as not delivered.
 - Members' Nostr keys come from favorites first, then from proofs in messages, then
   from the roster.
 - Devices keep the latest 200 group messages from the mesh, at most 4 MiB and at most
@@ -272,10 +275,10 @@ still shown.
 ## Voice
 
 - **Live.** A hold on the composer's microphone or in the
-  [walkie-talkie](WALKIE_TALKIE.md) streams to each member in range over their own Noise
-  session. Packets name the group, and both ends check membership against their own copy
-  of it ([Live voice v1](LIVE_VOICE_V1.md#private-group)). Opening a group starts sessions
-  with the members in range.
+  [walkie-talkie](WALKIE_TALKIE.md) streams to each unblocked member in range over their
+  own Noise session. Packets name the group, and both ends check membership against their
+  own copy of it ([Live voice v1](LIVE_VOICE_V1.md#private-group)). Opening a group starts
+  sessions with the unblocked members in range.
 - **Voice note.** The finished recording is encrypted, uploaded to a public server and
   announced to the group in an ordinary group message that holds the key
   ([Remote media v1](REMOTE_MEDIA_V1.md)). It therefore needs internet, also when members
@@ -284,8 +287,8 @@ still shown.
   loads without a tap only from members who are favorites or verified, because a download
   shows the server this device's address. Being in a group together is not enough, which is
   stricter than iOS.
-- **Leaving.** Someone removed during a hold hears no more of it. Audio recorded for a
-  group we have left meanwhile is deleted and sent to nobody.
+- **Leaving.** Someone removed or blocked during a hold hears no more of it. Audio
+  recorded for a group we have left meanwhile is deleted and sent to nobody.
 
 ## Limits
 

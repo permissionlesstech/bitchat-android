@@ -125,6 +125,7 @@ internal class GroupKeyDelivery(
             removed.remove(Recipient(record.group.peerID, member.fingerprint))
             return
         }
+        if (environment.isBlocked(member.fingerprint)) return
         val throwaway = GroupKey(
             ByteArray(BitchatGroup.KEY_LENGTH).also(SecureRandom()::nextBytes)
         )
@@ -143,6 +144,7 @@ internal class GroupKeyDelivery(
         val payload by lazy(LazyThreadSafetyMode.NONE) { signedState(record.group, record.key) }
         val delivered = mutableSetOf<String>()
         recipients.forEach { (fingerprint, kind) ->
+            if (environment.isBlocked(fingerprint)) return@forEach
             val member = record.group.member(fingerprint) ?: return@forEach
             val peerID = environment.connectedPeerID(fingerprint)
             if (peerID == null) {

@@ -389,6 +389,57 @@ class GroupCoordinatorTest {
         assertEquals(1, carol.store.groups.value.size)
     }
 
+    @Test
+    fun `blocked members do not receive queued messages, mesh sessions, or rotated keys`() {
+        listOf(alice, bob, carol).forEach(network::connectRelays)
+        listOf(bob, carol).forEach {
+            alice.environment.favorites += it.fingerprint
+            it.environment.favorites += alice.fingerprint
+        }
+        val group = created()
+        assertTrue(alice.coordinator.invite(group, listOf(bob.fingerprint, carol.fingerprint)).success)
+        network.run()
+
+        // Queue a message while everyone is offline, then block Bob before flushing.
+        network.disconnectRelays(alice)
+        send(alice, "queued before block")
+        assertEquals(DeliveryStatus.Sending, alice.status("queued before block"))
+
+        alice.environment.blocked += bob.fingerprint
+        alice.environment.requestedSessions.clear()
+        val broadcastsBefore = alice.environment.broadcasts.size
+        network.link(alice, bob)
+        alice.coordinator.flush()
+        network.run()
+        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertFalse(bob.fingerprint in alice.environment.requestedSessions)
+        assertEquals(DeliveryStatus.Sending, alice.status("queued before block"))
+
+        val nostrBefore = alice.environment.nostrMessages.size
+        network.connectRelays(alice)
+        assertEquals(nostrBefore + 1, alice.environment.nostrMessages.size)
+        assertEquals(listOf("queued before block"), carol.texts(group))
+        assertTrue(bob.texts(group).isEmpty())
+
+        // Rotating keys or removing blocked Bob sends neither mesh nor Nostr states to him.
+        val bobStatesBefore = alice.environment.sentStates.count {
+            it.to == bob.environment.myPeerID || it.to == bob.person.nostr.publicKeyHex
+        }
+        alice.environment.requestedSessions.clear()
+        assertTrue(alice.coordinator.setAdmin(group, carol.fingerprint, true).success)
+        network.run()
+        assertEquals(3, carol.group.epoch)
+        assertEquals(2, bob.group.epoch)
+        assertFalse(bob.fingerprint in alice.environment.requestedSessions)
+
+        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
+        network.run()
+        val bobStatesAfter = alice.environment.sentStates.count {
+            it.to == bob.environment.myPeerID || it.to == bob.person.nostr.publicKeyHex
+        }
+        assertEquals(bobStatesBefore, bobStatesAfter)
+    }
+
     // Delivery of states
 
     @Test

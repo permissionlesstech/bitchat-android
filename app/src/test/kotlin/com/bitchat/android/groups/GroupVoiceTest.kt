@@ -26,22 +26,29 @@ class GroupVoiceTest {
     }
 
     @Test
-    fun `other members in range hear us`() {
-        val inRange = mapOf(alice.fingerprint to "a", bob.fingerprint to "b", dave.fingerprint to "d")
+    fun `other unblocked members in range hear us`() {
+        val inRange = mapOf(
+            alice.fingerprint to "a",
+            bob.fingerprint to "b",
+            carol.fingerprint to "c",
+            dave.fingerprint to "d"
+        )
         assertEquals(
             mapOf(bob.fingerprint to "b"),
-            GroupVoice.listeners(group, alice.fingerprint, inRange::get)
+            GroupVoice.listeners(group, alice.fingerprint, inRange::get) { it == carol.fingerprint }
         )
     }
 
     @Test
-    fun `a hold reaches each listener until they are removed or we leave`() {
+    fun `a hold reaches each listener until they are removed, blocked, or we leave`() {
         var current: BitchatGroup? = group
+        val blocked = mutableSetOf<String>()
         val sent = mutableListOf<Pair<String, ByteArray>>()
         val target = GroupLiveVoiceTarget(
             group.groupID,
             listeners = mapOf(bob.fingerprint to "b", carol.fingerprint to "c"),
             currentGroup = { current },
+            isBlocked = { it in blocked },
             sendFrame = { peerID, packet -> sent += peerID to packet }
         )
         fun heardBy(): List<String> {
@@ -53,6 +60,9 @@ class GroupVoiceTest {
         assertArrayEquals(group.groupID, target.groupID)
         assertEquals(listOf("b", "c"), heardBy())
         assertArrayEquals(byteArrayOf(1), sent.first().second)
+        blocked += carol.fingerprint
+        assertEquals(listOf("b"), heardBy())
+        blocked.clear()
         current = group(alice, bob)
         assertEquals(listOf("b"), heardBy())
         current = null
