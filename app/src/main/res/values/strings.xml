@@ -986,9 +986,8 @@
     <string name="bridge_people_section_title">Across the bridge</string>
     <string name="cd_bridge_scope_bridged">Bridged: messages also reach people across the mesh bridge</string>
     <string name="cd_bridge_scope_nearby_only">Nearby only: messages stay within local radio range</string>
-    <string name="bridge_scope_bridged_hint">Also reaches people nearby but out of range, over the internet</string>
+    <string name="bridge_scope_bridged_hint">Nearby + internet</string>
     <string name="bridge_scope_nearby_only">Nearby only</string>
-    <string name="bridge_scope_nearby_only_hint">Reaches only people in radio range</string>
     <string name="cd_bridged_message">Arrived across a mesh bridge</string>
     <string name="cd_bridged_peers">%1$d people across the bridge</string>
 

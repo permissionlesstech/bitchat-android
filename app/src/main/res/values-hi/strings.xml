@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">ब्रिज के पार</string>
     <string name="cd_bridge_scope_bridged">ब्रिज के साथ: संदेश मेश ब्रिज के पार के लोगों तक भी पहुँचते हैं</string>
     <string name="cd_bridge_scope_nearby_only">केवल आस-पास: संदेश स्थानीय रेडियो रेंज में ही रहते हैं</string>
-    <string name="bridge_scope_bridged_hint">इंटरनेट से आस-पास के उन लोगों तक भी पहुँचता है जो रेंज से बाहर हैं</string>
+    <string name="bridge_scope_bridged_hint">आस-पास + इंटरनेट</string>
     <string name="bridge_scope_nearby_only">केवल आस-पास</string>
-    <string name="bridge_scope_nearby_only_hint">केवल रेडियो रेंज के लोगों तक पहुँचता है</string>
     <string name="cd_bridged_message">मेश ब्रिज के पार से आया</string>
     <string name="cd_bridged_peers">ब्रिज के पार लोग: %1$d</string>
 

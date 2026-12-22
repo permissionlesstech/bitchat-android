@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">ब्रिजपारि</string>
     <string name="cd_bridge_scope_bridged">ब्रिज चालु: सन्देश मेश ब्रिजपारिका मानिसकहाँ पनि पुग्छ</string>
     <string name="cd_bridge_scope_nearby_only">नजिकै मात्र: सन्देश स्थानीय रेडियो दायराभित्रै रहन्छ</string>
-    <string name="bridge_scope_bridged_hint">इन्टरनेटमार्फत नजिकै तर दायराबाहिर रहेका मानिसकहाँ पनि पुग्छ</string>
+    <string name="bridge_scope_bridged_hint">नजिकै + इन्टरनेट</string>
     <string name="bridge_scope_nearby_only">नजिकै मात्र</string>
-    <string name="bridge_scope_nearby_only_hint">रेडियो दायराभित्रका मानिसकहाँ मात्र पुग्छ</string>
     <string name="cd_bridged_message">मेश ब्रिज हुँदै आएको</string>
     <string name="cd_bridged_peers">ब्रिजपारि %1$d जना</string>
 

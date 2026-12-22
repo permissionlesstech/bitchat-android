@@ -1006,9 +1006,8 @@
     <string name="bridge_people_section_title">عبر الجسر</string>
     <string name="cd_bridge_scope_bridged">عبر الجسر: تصل الرسائل أيضًا إلى من هم على الجانب الآخر من جسر mesh</string>
     <string name="cd_bridge_scope_nearby_only">القريبون فقط: تبقى الرسائل ضمن نطاق الراديو المحلي</string>
-    <string name="bridge_scope_bridged_hint">تصل أيضًا عبر الإنترنت إلى أشخاص قريبين خارج النطاق</string>
+    <string name="bridge_scope_bridged_hint">القريبون + الإنترنت</string>
     <string name="bridge_scope_nearby_only">القريبون فقط</string>
-    <string name="bridge_scope_nearby_only_hint">تصل فقط إلى من هم ضمن نطاق الراديو</string>
     <string name="cd_bridged_message">وصلت عبر جسر mesh</string>
     <string name="cd_bridged_peers">الأشخاص عبر الجسر: %1$d</string>
 

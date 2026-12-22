@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">Any ampitan\'ny tetezana</string>
     <string name="cd_bridge_scope_bridged">Misy tetezana: tonga any amin\'ny olona ampitan\'ny tetezana mesh koa ny hafatra</string>
     <string name="cd_bridge_scope_nearby_only">Eo akaiky ihany: mijanona ao anatin\'ny elanelana tratran\'ny radio ny hafatra</string>
-    <string name="bridge_scope_bridged_hint">Tonga amin\'ny olona eo akaiky nefa tsy tratran\'ny radio koa, amin\'ny alalan\'ny internet</string>
+    <string name="bridge_scope_bridged_hint">Eo akaiky + internet</string>
     <string name="bridge_scope_nearby_only">Eo akaiky ihany</string>
-    <string name="bridge_scope_nearby_only_hint">Tonga amin\'ny olona tratran\'ny radio ihany</string>
     <string name="cd_bridged_message">Tonga namakivaky tetezana mesh</string>
     <string name="cd_bridged_peers">Olona %1$d any ampitan\'ny tetezana</string>
 

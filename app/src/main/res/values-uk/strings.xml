@@ -986,9 +986,8 @@
     <string name="bridge_people_section_title">За мостом</string>
     <string name="cd_bridge_scope_bridged">Через міст: повідомлення доходять і до людей по той бік моста mesh</string>
     <string name="cd_bridge_scope_nearby_only">Лише поруч: повідомлення не виходять за межі радіозв’язку</string>
-    <string name="bridge_scope_bridged_hint">Через інтернет доходить і до людей поруч, але поза зоною зв’язку</string>
+    <string name="bridge_scope_bridged_hint">Поруч + інтернет</string>
     <string name="bridge_scope_nearby_only">Лише поруч</string>
-    <string name="bridge_scope_nearby_only_hint">Доходить лише до людей у зоні радіозв’язку</string>
     <string name="cd_bridged_message">Надійшло через міст mesh</string>
     <string name="cd_bridged_peers">Людей за мостом: %1$d</string>
 

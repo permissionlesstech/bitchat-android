@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">ხიდის გაღმა</string>
     <string name="cd_bridge_scope_bridged">ხიდით: შეტყობინებები mesh ხიდის გაღმა მყოფებსაც მიუვათ</string>
     <string name="cd_bridge_scope_nearby_only">მხოლოდ ახლოს: შეტყობინებები რადიოს დაფარვის არეში რჩება</string>
-    <string name="bridge_scope_bridged_hint">ინტერნეტით ახლოს მყოფ, მაგრამ დაფარვის არის გარეთ დარჩენილ ადამიანებსაც მიუვა</string>
+    <string name="bridge_scope_bridged_hint">ახლოს + ინტერნეტი</string>
     <string name="bridge_scope_nearby_only">მხოლოდ ახლოს</string>
-    <string name="bridge_scope_nearby_only_hint">მიუვა მხოლოდ რადიოს დაფარვის არეში მყოფებს</string>
     <string name="cd_bridged_message">მოვიდა mesh ხიდით</string>
     <string name="cd_bridged_peers">%1$d ადამიანი ხიდის გაღმა</string>
 

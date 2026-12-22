@@ -956,9 +956,8 @@
     <string name="bridge_people_section_title">Di seberang jambatan</string>
     <string name="cd_bridge_scope_bridged">Melalui jambatan: mesej juga sampai kepada orang di seberang jambatan mesh</string>
     <string name="cd_bridge_scope_nearby_only">Berdekatan sahaja: mesej kekal dalam jarak radio setempat</string>
-    <string name="bridge_scope_bridged_hint">Melalui internet, juga sampai kepada orang berdekatan yang di luar jarak</string>
+    <string name="bridge_scope_bridged_hint">Berdekatan + internet</string>
     <string name="bridge_scope_nearby_only">Berdekatan sahaja</string>
-    <string name="bridge_scope_nearby_only_hint">Hanya sampai kepada orang dalam jarak radio</string>
     <string name="cd_bridged_message">Diterima melalui jambatan mesh</string>
     <string name="cd_bridged_peers">%1$d orang di seberang jambatan</string>
 

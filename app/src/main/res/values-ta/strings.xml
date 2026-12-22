@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">பிரிட்ஜுக்கு அப்பால்</string>
     <string name="cd_bridge_scope_bridged">பிரிட்ஜ் இயக்கத்தில்: மெஷ் பிரிட்ஜுக்கு அப்பால் உள்ளவர்களையும் செய்திகள் சென்றடையும்</string>
     <string name="cd_bridge_scope_nearby_only">அருகில் மட்டும்: செய்திகள் உள்ளூர் ரேடியோ வரம்புக்குள்ளேயே இருக்கும்</string>
-    <string name="bridge_scope_bridged_hint">அருகில் இருந்தாலும் வரம்புக்கு வெளியே உள்ளவர்களையும் இணையம் வழியாகச் சென்றடையும்</string>
+    <string name="bridge_scope_bridged_hint">அருகில் + இணையம்</string>
     <string name="bridge_scope_nearby_only">அருகில் மட்டும்</string>
-    <string name="bridge_scope_nearby_only_hint">ரேடியோ வரம்பில் உள்ளவர்களை மட்டுமே சென்றடையும்</string>
     <string name="cd_bridged_message">மெஷ் பிரிட்ஜ் வழியாக வந்தது</string>
     <string name="cd_bridged_peers">பிரிட்ஜுக்கு அப்பால் %1$d பேர்</string>
 

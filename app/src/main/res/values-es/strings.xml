@@ -976,9 +976,8 @@
     <string name="bridge_people_section_title">Al otro lado del puente</string>
     <string name="cd_bridge_scope_bridged">Con puente: los mensajes también llegan a las personas al otro lado del puente mesh</string>
     <string name="cd_bridge_scope_nearby_only">Solo cerca: los mensajes se quedan dentro del alcance de radio local</string>
-    <string name="bridge_scope_bridged_hint">También llega por internet a personas cercanas que están fuera de alcance</string>
+    <string name="bridge_scope_bridged_hint">Cerca + internet</string>
     <string name="bridge_scope_nearby_only">Solo cerca</string>
-    <string name="bridge_scope_nearby_only_hint">Solo llega a personas dentro del alcance de radio</string>
     <string name="cd_bridged_message">Llegó por un puente mesh</string>
     <string name="cd_bridged_peers">Personas al otro lado del puente: %1$d</string>
 

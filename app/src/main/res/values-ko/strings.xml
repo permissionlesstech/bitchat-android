@@ -956,9 +956,8 @@
     <string name="bridge_people_section_title">브리지 너머</string>
     <string name="cd_bridge_scope_bridged">브리지 연결: 메시 브리지 너머의 사람들에게도 메시지가 전달됩니다</string>
     <string name="cd_bridge_scope_nearby_only">근처만: 메시지가 근거리 무선 범위 안에만 전달됩니다</string>
-    <string name="bridge_scope_bridged_hint">근처에 있지만 무선 범위 밖인 사람에게도 인터넷으로 전달됩니다</string>
+    <string name="bridge_scope_bridged_hint">근처 + 인터넷</string>
     <string name="bridge_scope_nearby_only">근처만</string>
-    <string name="bridge_scope_nearby_only_hint">무선 범위 안의 사람에게만 전달됩니다</string>
     <string name="cd_bridged_message">메시 브리지를 통해 도착함</string>
     <string name="cd_bridged_peers">브리지 너머에 %1$d명</string>
 

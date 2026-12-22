@@ -956,9 +956,8 @@
     <string name="bridge_people_section_title">桥接的另一端</string>
     <string name="cd_bridge_scope_bridged">已桥接：消息也会送达 mesh 桥接另一端的人</string>
     <string name="cd_bridge_scope_nearby_only">仅限附近：消息只在本地无线范围内传递</string>
-    <string name="bridge_scope_bridged_hint">也会通过互联网送达附近但超出范围的人</string>
+    <string name="bridge_scope_bridged_hint">附近 + 互联网</string>
     <string name="bridge_scope_nearby_only">仅限附近</string>
-    <string name="bridge_scope_nearby_only_hint">只送达无线范围内的人</string>
     <string name="cd_bridged_message">经 mesh 桥接收到</string>
     <string name="cd_bridged_peers">桥接的另一端有 %1$d 人</string>
 

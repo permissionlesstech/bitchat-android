@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">پُل دے پار</string>
     <string name="cd_bridge_scope_bridged">پُل دے نال: سنیہے میش پُل دے پار لوکاں تک وی پہنچدے نیں</string>
     <string name="cd_bridge_scope_nearby_only">صرف نیڑے: سنیہے مقامی ریڈیو رینج دے اندر رہندے نیں</string>
-    <string name="bridge_scope_bridged_hint">انٹرنیٹ راہیں نیڑے دے اوہناں لوکاں تک وی پہنچدا اے جیہڑے رینج توں باہر نیں</string>
+    <string name="bridge_scope_bridged_hint">نیڑے + انٹرنیٹ</string>
     <string name="bridge_scope_nearby_only">صرف نیڑے</string>
-    <string name="bridge_scope_nearby_only_hint">صرف ریڈیو رینج دے اندر لوکاں تک پہنچدا اے</string>
     <string name="cd_bridged_message">میش پُل دے پار توں آیا</string>
     <string name="cd_bridged_peers">پُل دے پار لوک: %1$d</string>
 

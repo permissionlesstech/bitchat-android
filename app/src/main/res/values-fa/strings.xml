@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">آن سوی پل</string>
     <string name="cd_bridge_scope_bridged">با پل: پیام‌ها به افراد آن سوی پل مِش هم می‌رسد</string>
     <string name="cd_bridge_scope_nearby_only">فقط نزدیک: پیام‌ها در بُرد رادیویی محلی می‌مانند</string>
-    <string name="bridge_scope_bridged_hint">از راه اینترنت به افراد نزدیکِ خارج از بُرد هم می‌رسد</string>
+    <string name="bridge_scope_bridged_hint">نزدیک + اینترنت</string>
     <string name="bridge_scope_nearby_only">فقط نزدیک</string>
-    <string name="bridge_scope_nearby_only_hint">فقط به افراد داخل بُرد رادیویی می‌رسد</string>
     <string name="cd_bridged_message">از پل مِش رسیده است</string>
     <string name="cd_bridged_peers">%1$d نفر آن سوی پل</string>
 

@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">Zubiaz bestaldean</string>
     <string name="cd_bridge_scope_bridged">Zubiarekin: mezuak mesh zubiaz bestaldeko jendearengana ere iristen dira</string>
     <string name="cd_bridge_scope_nearby_only">Inguruan soilik: mezuak ez dira tokiko irrati-irismenetik ateratzen</string>
-    <string name="bridge_scope_bridged_hint">Internet bidez, inguruan baina irismenetik kanpo dauden pertsonengana ere iristen da</string>
+    <string name="bridge_scope_bridged_hint">Inguruan + internet</string>
     <string name="bridge_scope_nearby_only">Inguruan soilik</string>
-    <string name="bridge_scope_nearby_only_hint">Irrati-irismenean dauden pertsonengana soilik iristen da</string>
     <string name="cd_bridged_message">Mesh zubi batetik iritsi da</string>
     <string name="cd_bridged_peers">%1$d pertsona zubiaz bestaldean</string>
 

@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">پُل کے پار</string>
     <string name="cd_bridge_scope_bridged">پُل کے ساتھ: پیغامات میش پُل کے پار لوگوں تک بھی پہنچتے ہیں</string>
     <string name="cd_bridge_scope_nearby_only">صرف قریب: پیغامات مقامی ریڈیو رینج کے اندر رہتے ہیں</string>
-    <string name="bridge_scope_bridged_hint">انٹرنیٹ کے ذریعے قریب کے ان لوگوں تک بھی پہنچتا ہے جو رینج سے باہر ہیں</string>
+    <string name="bridge_scope_bridged_hint">قریب + انٹرنیٹ</string>
     <string name="bridge_scope_nearby_only">صرف قریب</string>
-    <string name="bridge_scope_nearby_only_hint">صرف ریڈیو رینج کے اندر لوگوں تک پہنچتا ہے</string>
     <string name="cd_bridged_message">میش پُل کے پار سے آیا</string>
     <string name="cd_bridged_peers">پُل کے پار لوگ: %1$d</string>
 

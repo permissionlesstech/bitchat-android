@@ -205,7 +205,7 @@ read as a second family.
   mentioned; it keeps no suggestions of its own. Camera and microphone are missing only where no
   media can be sent: location channels, people met in one, and contacts on plain Nostr clients.
 - **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
-  message goes and opens a menu that explains both choices.
+  message goes and opens a menu that names both choices in a few words.
 - **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
   clipped to the shape it is in, never a bare rectangle.
 

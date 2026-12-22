@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">Aan de andere kant van de brug</string>
     <string name="cd_bridge_scope_bridged">Met brug: berichten bereiken ook mensen aan de andere kant van de meshbrug</string>
     <string name="cd_bridge_scope_nearby_only">Alleen in de buurt: berichten blijven binnen lokaal radiobereik</string>
-    <string name="bridge_scope_bridged_hint">Bereikt via internet ook mensen in de buurt die buiten bereik zijn</string>
+    <string name="bridge_scope_bridged_hint">In de buurt + internet</string>
     <string name="bridge_scope_nearby_only">Alleen in de buurt</string>
-    <string name="bridge_scope_nearby_only_hint">Bereikt alleen mensen binnen radiobereik</string>
     <string name="cd_bridged_message">Binnengekomen via een meshbrug</string>
     <string name="cd_bridged_peers">Mensen aan de andere kant van de brug: %1$d</string>
 

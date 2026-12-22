@@ -966,9 +966,8 @@
     <string name="bridge_people_section_title">På andra sidan bryggan</string>
     <string name="cd_bridge_scope_bridged">Via brygga: meddelanden når även personer på andra sidan meshbryggan</string>
     <string name="cd_bridge_scope_nearby_only">Bara i närheten: meddelanden stannar inom lokal radioräckvidd</string>
-    <string name="bridge_scope_bridged_hint">Når via internet även personer i närheten som är utom räckhåll</string>
+    <string name="bridge_scope_bridged_hint">I närheten + internet</string>
     <string name="bridge_scope_nearby_only">Bara i närheten</string>
-    <string name="bridge_scope_nearby_only_hint">Når bara personer inom radioräckvidd</string>
     <string name="cd_bridged_message">Kom via en meshbrygga</string>
     <string name="cd_bridged_peers">Personer på andra sidan bryggan: %1$d</string>
 

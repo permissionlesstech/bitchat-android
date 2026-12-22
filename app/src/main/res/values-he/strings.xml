@@ -976,9 +976,8 @@
     <string name="bridge_people_section_title">מעבר לגשר</string>
     <string name="cd_bridge_scope_bridged">דרך הגשר: ההודעות מגיעות גם לאנשים שמעבר לגשר ה-mesh</string>
     <string name="cd_bridge_scope_nearby_only">רק בסביבה: ההודעות נשארות בטווח הרדיו המקומי</string>
-    <string name="bridge_scope_bridged_hint">מגיע דרך האינטרנט גם לאנשים בסביבה שמחוץ לטווח</string>
+    <string name="bridge_scope_bridged_hint">בסביבה + אינטרנט</string>
     <string name="bridge_scope_nearby_only">רק בסביבה</string>
-    <string name="bridge_scope_nearby_only_hint">מגיע רק לאנשים בטווח הרדיו</string>
     <string name="cd_bridged_message">הגיעה דרך גשר mesh</string>
     <string name="cd_bridged_peers">אנשים מעבר לגשר: %1$d</string>
 

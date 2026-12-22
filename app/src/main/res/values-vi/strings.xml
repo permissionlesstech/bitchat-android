@@ -956,9 +956,8 @@
     <string name="bridge_people_section_title">Qua cầu nối</string>
     <string name="cd_bridge_scope_bridged">Qua cầu nối: tin nhắn cũng đến được những người ở bên kia cầu nối mesh</string>
     <string name="cd_bridge_scope_nearby_only">Chỉ ở gần: tin nhắn chỉ nằm trong phạm vi sóng tại chỗ</string>
-    <string name="bridge_scope_bridged_hint">Qua internet, cũng đến được người ở gần nhưng ngoài tầm sóng</string>
+    <string name="bridge_scope_bridged_hint">Ở gần + internet</string>
     <string name="bridge_scope_nearby_only">Chỉ ở gần</string>
-    <string name="bridge_scope_nearby_only_hint">Chỉ đến được người trong tầm sóng</string>
     <string name="cd_bridged_message">Đến qua cầu nối mesh</string>
     <string name="cd_bridged_peers">%1$d người qua cầu nối</string>
 
