@@ -259,9 +259,10 @@ still shown.
   however many members return. Older ones are left to gossip sync.
 - A message goes out on the mesh at once and to each unblocked member with a known
   Nostr key. Blocked members are excluded from outgoing state, key, message, and Crew
-  Mode relay fan-out and mesh session requests, and mesh broadcasts are skipped when
-  every other member of the group is blocked. If no unblocked member is nearby and no
-  relay accepted it, it waits in an encrypted outbox for up to 24 hours and is then
+  Mode relay fan-out and mesh session requests, and mesh broadcasts are skipped while
+  the group contains a blocked member (who still holds the shared group key until
+  removed) or has no other members. If no unblocked member received it on the mesh and
+  no relay accepted it, it waits in an encrypted outbox for up to 24 hours and is then
   marked as not delivered.
 - Members' Nostr keys come from favorites first, then from proofs in messages, then
   from the roster.

@@ -327,41 +327,54 @@ class CrewModeDeliveryTest {
         network.run()
 
         alice.environment.blocked += bob.fingerprint
+        network.link(alice, bob)
+        val broadcastsWithBlockedMember = alice.environment.broadcasts.size
         val nostrBeforePin = alice.environment.nostrMessages.size
         assertTrue(alice.coordinator.sendCrewLocation(group, pin))
         network.run()
+        assertEquals(broadcastsWithBlockedMember, alice.environment.broadcasts.size)
         assertEquals(nostrBeforePin + 1, alice.environment.nostrMessages.size)
         assertEquals(pin, carol.crewRadar.activePins(group).single().location?.value)
         assertTrue(bob.crewRadar.activePins(group).isEmpty())
 
-        // Blocking Bob excludes him from SOS relay fan-out while Carol still receives it.
+        // Mesh-only live pin ticks stay accepted while Carol has a relay route, without broadcasting to Bob.
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin, viaRelays = false))
+        network.run()
+        assertEquals(broadcastsWithBlockedMember, alice.environment.broadcasts.size)
+        assertEquals(nostrBeforePin + 1, alice.environment.nostrMessages.size)
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
+
+        // Blocking Bob suppresses mesh broadcasts on SOS too while Carol still receives it over relays.
         val nostrBeforeSos = alice.environment.nostrMessages.size
         assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
         network.run()
+        assertEquals(broadcastsWithBlockedMember, alice.environment.broadcasts.size)
         assertEquals(nostrBeforeSos + 1, alice.environment.nostrMessages.size)
         assertEquals(1, carol.texts(group).size)
         assertTrue(bob.texts(group).isEmpty())
         assertTrue(bob.crewRadar.activePins(group).isEmpty())
 
-        // Blocked Bob connected on mesh must not make an unreachable SOS look delivered.
+        // Without relays, neither pins nor SOS broadcast over mesh while blocked Bob holds the group key.
         network.disconnectRelays(alice)
-        network.link(alice, bob)
+        assertFalse(alice.coordinator.sendCrewLocation(group, pin))
         assertFalse(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
         network.run()
+        assertEquals(broadcastsWithBlockedMember, alice.environment.broadcasts.size)
+        assertTrue(bob.texts(group).isEmpty())
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
 
-        // When every other member is blocked, neither pins nor SOS broadcast or go to relays.
+        // When every other member is blocked, neither pins nor check-ins broadcast or go to relays.
         alice.environment.blocked += carol.fingerprint
         network.connectRelays(alice)
-        val broadcastsBefore = alice.environment.broadcasts.size
         val nostrBefore = alice.environment.nostrMessages.size
-        val bobTextsBefore = bob.texts(group).size
         assertFalse(alice.coordinator.sendCrewLocation(group, pin))
         assertFalse(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
         assertFalse(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SAFE, location = null))
         network.run()
-        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertEquals(broadcastsWithBlockedMember, alice.environment.broadcasts.size)
         assertEquals(nostrBefore, alice.environment.nostrMessages.size)
-        assertEquals(bobTextsBefore, bob.texts(group).size)
+        assertTrue(bob.texts(group).isEmpty())
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
         assertTrue(alice.status("✅ Safe") is DeliveryStatus.Failed)
     }
 

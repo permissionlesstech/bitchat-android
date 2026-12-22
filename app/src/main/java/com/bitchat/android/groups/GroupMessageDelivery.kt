@@ -42,6 +42,8 @@ internal class GroupMessageDelivery(
         val others: List<String>,
         /** Whether the group has any member other than us, including blocked ones. */
         val hasOtherMembers: Boolean,
+        /** False when empty or when a blocked member still holds this epoch's shared group key. */
+        val canBroadcastOnMesh: Boolean,
         val isOnMesh: Boolean
     )
 
@@ -66,7 +68,7 @@ internal class GroupMessageDelivery(
         }
         val sealed = seal(conversationID, content, crew = null) ?: return false
         appendOwn(sealed, content, initialStatus(sealed))
-        if (sealed.others.isNotEmpty()) environment.broadcastMessage(sealed.payload)
+        if (sealed.canBroadcastOnMesh) environment.broadcastMessage(sealed.payload)
         enqueue(sealed)
         return true
     }
@@ -80,7 +82,7 @@ internal class GroupMessageDelivery(
             conversationID, content, crew = null, reportsFailure = false, messageID = messageID
         ) ?: return false
         environment.setDeliveryStatus(messageID, initialStatus(sealed))
-        if (sealed.others.isNotEmpty()) environment.broadcastMessage(sealed.payload)
+        if (sealed.canBroadcastOnMesh) environment.broadcastMessage(sealed.payload)
         enqueue(sealed)
         return true
     }
@@ -107,12 +109,20 @@ internal class GroupMessageDelivery(
             reportsFailure = false,
             includeNostrBinding = false
         ) ?: return CrewPinDispatch.NOT_SENT
-        if (sealed.hasOtherMembers && sealed.others.isEmpty()) return CrewPinDispatch.NOT_SENT
+        val relayTargets = relayRecipients(sealed)
+        val recipients = if (viaRelays) relayTargets else emptyList()
+        if (!sealed.canBroadcastOnMesh && recipients.isEmpty()) {
+            if (!sealed.hasOtherMembers) recordOwn(sealed, crew)
+            val hasThrottledRelayRoute = !viaRelays && relayTargets.isNotEmpty()
+            return CrewPinDispatch(
+                accepted = !sealed.hasOtherMembers || hasThrottledRelayRoute,
+                sentOverRelays = false
+            )
+        }
         recordOwn(sealed, crew)
-        if (sealed.others.isNotEmpty()) {
+        if (sealed.canBroadcastOnMesh) {
             environment.broadcastMessage(sealed.payload, recordForGossip = false)
         }
-        val recipients = if (viaRelays) relayRecipients(sealed) else emptyList()
         if (recipients.isNotEmpty()) {
             sendOnceOverNostr(sealed, recipients, messageHasText = false)
         }
@@ -145,7 +155,7 @@ internal class GroupMessageDelivery(
             val canSend = sealed.others.isNotEmpty() || !sealed.hasOtherMembers
             if (canSend) recordOwn(sealed, crew)
             appendOwn(sealed, text, initialStatus(sealed))
-            if (sealed.others.isNotEmpty()) environment.broadcastMessage(sealed.payload)
+            if (sealed.canBroadcastOnMesh) environment.broadcastMessage(sealed.payload)
             enqueue(sealed)
             return canSend
         }
@@ -155,7 +165,7 @@ internal class GroupMessageDelivery(
             recordOwn(sealed, crew)
         }
         appendOwn(sealed, text, initialStatus(sealed, canUseRelays = relayRecipients.isNotEmpty()))
-        if (sealed.others.isNotEmpty()) {
+        if (sealed.canBroadcastOnMesh) {
             environment.broadcastMessage(sealed.payload, recordForGossip = false)
         }
         if (viaRelays && relayRecipients.isNotEmpty()) {
@@ -186,7 +196,7 @@ internal class GroupMessageDelivery(
         lastMeshResendMs.values.removeAll { it < sinceMs }
         outbox.messages.forEach { message ->
             if (!message.sentOverMesh || fingerprint !in message.waiting) return@forEach
-            if (message.createdAtMs < sinceMs) return@forEach
+            if (message.createdAtMs < sinceMs || !canBroadcastTo(message.conversationID)) return@forEach
             val id = message.conversationID to message.messageID
             val lastMs = lastMeshResendMs[id]
             if (lastMs != null && nowMs - lastMs < MESH_RESEND_INTERVAL_MS) return@forEach
@@ -224,16 +234,15 @@ internal class GroupMessageDelivery(
 
     /** Repeats messages that no member was near enough to hear. */
     private fun flushOverMesh() {
-        val audible = outbox.messages.filterTo(HashSet()) { message ->
-            !message.sentOverMesh &&
-                message.waiting.keys.any {
-                    !environment.isBlocked(it) && environment.connectedPeerID(it) != null
-                }
+        val broadcastable = outbox.messages.filter {
+            !it.sentOverMesh && canBroadcastTo(it.conversationID)
+        }
+        val audible = broadcastable.filterTo(HashSet()) { message ->
+            message.waiting.keys.any { environment.connectedPeerID(it) != null }
         }
         // Whoever is in range without a session gets one, and is offered the messages then.
-        outbox.messages.filterNot { it.sentOverMesh || it in audible }
+        broadcastable.filterNot { it in audible }
             .flatMapTo(HashSet()) { it.waiting.keys }
-            .filterNot(environment::isBlocked)
             .forEach(environment::requestSession)
         audible.forEach { message ->
             environment.broadcastMessage(message.payload.bytes)
@@ -338,6 +347,7 @@ internal class GroupMessageDelivery(
         }
         val otherMembers = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
         val others = otherMembers.filterNot(environment::isBlocked)
+        val canBroadcastOnMesh = others.isNotEmpty() && others.size == otherMembers.size
         store.update(conversationID) { it.copy(isUnsolicited = false) }
         return SealedMessage(
             record,
@@ -346,8 +356,18 @@ internal class GroupMessageDelivery(
             payload,
             others,
             hasOtherMembers = otherMembers.isNotEmpty(),
-            isOnMesh = others.any { environment.connectedPeerID(it) != null }
+            canBroadcastOnMesh = canBroadcastOnMesh,
+            isOnMesh = canBroadcastOnMesh && others.any { environment.connectedPeerID(it) != null }
         )
+    }
+
+    /** True while no blocked member still holds this group's shared symmetric key. */
+    private fun canBroadcastTo(conversationID: String): Boolean {
+        val group = store.group(conversationID) ?: return false
+        val ownFingerprint = environment.myFingerprint()
+        return group.members.none {
+            it.fingerprint != ownFingerprint && environment.isBlocked(it.fingerprint)
+        }
     }
 
     /** Sent once it reached the mesh. Otherwise relays decide, if there is any to use. */
