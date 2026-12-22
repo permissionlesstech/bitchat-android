@@ -36,27 +36,32 @@ import androidx.wear.compose.material3.Text
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 private const val MENU_PAGE = 0
 private const val CHAT_PAGE = 1
+private const val WALKIE_PAGE = 2
 
 /**
- * Home of the app: the public mesh chat, with an app menu one page to its left. Swiping the
- * chat to the right reveals the menu (the Wear pattern used by Fitbit, Health and similar
- * apps); swiping right again from the menu's left edge falls through to the system
- * swipe-to-dismiss, so leaving the app still works as everywhere else on the watch.
+ * Home of the app: the public mesh chat, with an app menu one page to its left and the mesh
+ * walkie-talkie one page to its right. Swiping the chat to the right reveals the menu (the Wear
+ * pattern used by Fitbit, Health and similar apps); swiping right again from the menu's left
+ * edge falls through to the system swipe-to-dismiss, so leaving the app still works as
+ * everywhere else on the watch. Swiping the chat to the left turns the watch into a radio.
  *
  * [swipeEnabled] is false while the chat owns a horizontal gesture (push-to-talk drag,
- * full-screen image), so the pager never steals the pointer mid-gesture.
+ * full-screen image), so the pager never steals the pointer mid-gesture. A walkie-talkie hold
+ * needs no switch: its pad consumes the whole gesture.
+ * [walkie] is told whether it is the settled page, so it only holds the screen awake there.
  */
 @Composable
 fun ChatHomePager(
     swipeEnabled: Boolean,
     menu: @Composable () -> Unit,
     chat: @Composable () -> Unit,
+    walkie: @Composable (isCurrentPage: Boolean) -> Unit,
 ) {
-    val pagerState = rememberPagerState(initialPage = CHAT_PAGE) { 2 }
+    val pagerState = rememberPagerState(initialPage = CHAT_PAGE) { 3 }
     // No page indicator: the menu is a peek-behind page, not a peer of the chat, and the
     // dots would crowd the chat's edge action bar.
     HorizontalPagerScaffold(pagerState = pagerState, pageIndicator = null) {
@@ -69,6 +74,7 @@ fun ChatHomePager(
             when (page) {
                 MENU_PAGE -> menu()
                 CHAT_PAGE -> chat()
+                WALKIE_PAGE -> walkie(pagerState.currentPage == WALKIE_PAGE && !pagerState.isScrollInProgress)
             }
         }
     }

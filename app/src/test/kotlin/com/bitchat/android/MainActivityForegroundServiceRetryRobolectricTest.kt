@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
+import com.bitchat.android.service.ForegroundServiceStartRetry
+import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServicePreferences
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +15,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.*
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -46,22 +47,18 @@ class MainActivityForegroundServiceRetryRobolectricTest {
         val lifecycle = mock<Lifecycle> {
             on { currentState } doReturn Lifecycle.State.STARTED
         }
-        // Attach without onCreate: the retry contract needs no transports, UI, or user data.
-        val activity = spy(Robolectric.buildActivity(MainActivity::class.java).get())
-        doReturn(caller).whenever(activity).applicationContext
-        doReturn(lifecycle).whenever(activity).lifecycle
-        val start = MainActivity::class.java.getDeclaredMethod("startMeshForegroundServiceBestEffort")
-            .apply { isAccessible = true }
-        start.invoke(activity)
-        val pending = MainActivity::class.java.getDeclaredField("pendingMeshForegroundServiceStart")
-            .apply { isAccessible = true }
-        assertTrue("Denied start must retain the activity retry", pending.getBoolean(activity))
+        val retry = ForegroundServiceStartRetry(lifecycle) {
+            MeshForegroundService.start(caller)
+        }
+
+        retry.requestStart()
+        assertTrue("Denied start must retain the activity retry", retry.isPending)
         verify(caller).startForegroundService(any())
 
-        start.invoke(activity)
+        retry.requestStart()
 
         verify(caller, times(2)).startForegroundService(any())
         verify(caller, never()).startService(any())
-        assertFalse("An accepted retry must clear the pending flag", pending.getBoolean(activity))
+        assertFalse("An accepted retry must clear the pending flag", retry.isPending)
     }
 }

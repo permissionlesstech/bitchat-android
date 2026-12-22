@@ -6,20 +6,23 @@ import android.content.Intent
 import androidx.core.app.RemoteInput
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.MessageRouter
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Date
 import java.util.UUID
 
 /** Handles privacy-scoped direct reply and mark-read actions from DM notifications. */
 class ConversationNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (StartupWipe.isIncompleteOnLaunch) return
         val conversationID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
             ?.let(ContactDirectory::canonicalConversationId)
             ?: return
@@ -65,13 +68,29 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                             forceRead = true
                         )
                         if (persisted) {
-                            MessageRouter.getInstance(context.applicationContext, mesh)
-                                .sendPrivate(
-                                    content = reply,
-                                    toPeerID = conversationID,
-                                    recipientNickname = message.recipientNickname.orEmpty(),
-                                    messageID = message.id
-                                )
+                            val router = MessageRouter.getInstance(context.applicationContext, mesh)
+                            val route = router.sendPrivate(
+                                content = reply,
+                                toPeerID = conversationID,
+                                recipientNickname = message.recipientNickname.orEmpty(),
+                                messageID = message.id
+                            )
+                            withTimeoutOrNull(2_000L) {
+                                router.awaitPersistenceIdle()
+                            }
+                            when (route) {
+                                MessageRouter.RouteResult.NOSTR ->
+                                    AppStateStore.updatePrivateMessageStatus(
+                                        message.id,
+                                        DeliveryStatus.Sent
+                                    )
+                                MessageRouter.RouteResult.DROPPED ->
+                                    AppStateStore.updatePrivateMessageStatus(
+                                        message.id,
+                                        DeliveryStatus.Failed("Message could not be sent")
+                                    )
+                                else -> Unit
+                            }
                             acknowledged =
                                 AppStateStore.setPrivateConversationRead(conversationID, true)
                         }

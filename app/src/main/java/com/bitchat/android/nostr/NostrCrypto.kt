@@ -126,31 +126,6 @@ object NostrCrypto {
         
         return result
     }
-
-    /**
-     * Perform ECDH with explicit parity choice for the x-only public key
-     * If preferOddY is true, use the odd-y lift; otherwise even-y lift.
-     */
-    private fun performECDHWithParity(privateKeyHex: String, publicKeyHex: String, preferOddY: Boolean): ByteArray {
-        val privateKeyBytes = privateKeyHex.hexToByteArray()
-        val publicKeyBytes = publicKeyHex.hexToByteArray()
-        val privateKeyBigInt = BigInteger(1, privateKeyBytes)
-        val privateKeyParams = ECPrivateKeyParameters(privateKeyBigInt, secp256k1Params)
-        val point = recoverPublicKeyPointWithParity(publicKeyBytes, preferOddY)
-        val publicKeyParams = ECPublicKeyParameters(point, secp256k1Params)
-        val agreement = ECDHBasicAgreement()
-        agreement.init(privateKeyParams)
-        val sharedSecret = agreement.calculateAgreement(publicKeyParams)
-        val sharedSecretBytes = sharedSecret.toByteArray()
-        val result = ByteArray(32)
-        if (sharedSecretBytes.size <= 32) {
-            System.arraycopy(sharedSecretBytes, maxOf(0, sharedSecretBytes.size - 32), result, maxOf(0, 32 - sharedSecretBytes.size), minOf(sharedSecretBytes.size, 32))
-        } else {
-            // If BigInteger added a leading sign byte, keep the last 32 bytes
-            System.arraycopy(sharedSecretBytes, sharedSecretBytes.size - 32, result, 0, 32)
-        }
-        return result
-    }
     
     /**
      * Recover full EC point from x-only coordinate
@@ -238,10 +213,14 @@ object NostrCrypto {
     }
 
     /**
-     * NIP-44 v2 encryption using XChaCha20-Poly1305
-     * Output format: "v2:" + base64url(nonce24 || ciphertext || tag)
+     * BitChat legacy `v2:` envelope encryption using XChaCha20-Poly1305.
+     *
+     * Note: This is NOT standard NIP-44 v2 (which lives in [Nip44v2]). The `v2:` prefix,
+     * base64url(nonce24 || ciphertext || tag) framing, XChaCha20-Poly1305 cipher, and
+     * compressed-point HKDF schedule are BitChat-specific and retained solely for backward
+     * compatibility with deployed BitChat clients.
      */
-    fun encryptNIP44(
+    fun encryptLegacyBitChatEnvelope(
         plaintext: String,
         recipientPublicKeyHex: String,
         senderPrivateKeyHex: String
@@ -254,21 +233,26 @@ object NostrCrypto {
             val aead = XChaCha20Poly1305(encryptionKey)
             val combined = aead.encrypt(plaintext.toByteArray(Charsets.UTF_8), null) // nonce||ct||tag
             val b64 = base64UrlNoPad(combined)
-            android.util.Log.d("NostrCrypto", "NIP44 v2 encrypt: len=${b64.length}")
+            android.util.Log.d("NostrCrypto", "Legacy v2 envelope encrypt: len=${b64.length}")
             return "v2:$b64"
         } catch (e: Exception) {
-            throw RuntimeException("NIP-44 v2 encryption failed: ${e.message}", e)
+            throw RuntimeException("Legacy BitChat v2 envelope encryption failed: ${e.message}", e)
         }
     }
 
     /**
-     * NIP-44 v2 decryption using XChaCha20-Poly1305
-     * Only accepts the exact "v2:" base64url format.
-     * Tries both even/odd Y parities for x-only pubkeys.
+     * BitChat legacy `v2:` envelope decryption using XChaCha20-Poly1305.
+     *
+     * Note: This is NOT standard NIP-44 v2 (see [Nip44v2]). Only accepts the exact `"v2:"`
+     * base64url format and tries both even/odd Y parities for x-only pubkeys.
      */
-    fun decryptNIP44(ciphertext: String, senderPublicKeyHex: String, recipientPrivateKeyHex: String): String {
+    fun decryptLegacyBitChatEnvelope(
+        ciphertext: String,
+        senderPublicKeyHex: String,
+        recipientPrivateKeyHex: String
+    ): String {
         try {
-            require(ciphertext.startsWith("v2:")) { "Invalid NIP-44 version prefix" }
+            require(ciphertext.startsWith("v2:")) { "Invalid legacy BitChat v2 prefix" }
             val encoded = ciphertext.substring(3)
             val encryptedData = base64UrlDecode(encoded)
                 ?: throw IllegalArgumentException("Invalid base64url payload")
@@ -288,11 +272,31 @@ object NostrCrypto {
                     lastError = e
                 }
             }
-            throw lastError ?: RuntimeException("NIP-44 v2 decryption failed")
+            throw lastError ?: RuntimeException("Legacy BitChat v2 envelope decryption failed")
         } catch (e: Exception) {
-            throw RuntimeException("NIP-44 v2 decryption failed: ${e.message}", e)
+            throw RuntimeException("Legacy BitChat v2 envelope decryption failed: ${e.message}", e)
         }
     }
+
+    /**
+     * Compatibility alias for [encryptLegacyBitChatEnvelope].
+     * Does NOT implement standard NIP-44 v2; use [Nip44v2] for standard NIP-44 v2 encryption.
+     */
+    fun encryptNIP44(
+        plaintext: String,
+        recipientPublicKeyHex: String,
+        senderPrivateKeyHex: String
+    ): String = encryptLegacyBitChatEnvelope(plaintext, recipientPublicKeyHex, senderPrivateKeyHex)
+
+    /**
+     * Compatibility alias for [decryptLegacyBitChatEnvelope].
+     * Does NOT implement standard NIP-44 v2; use [Nip44v2] for standard NIP-44 v2 decryption.
+     */
+    fun decryptNIP44(
+        ciphertext: String,
+        senderPublicKeyHex: String,
+        recipientPrivateKeyHex: String
+    ): String = decryptLegacyBitChatEnvelope(ciphertext, senderPublicKeyHex, recipientPrivateKeyHex)
 
     private fun base64UrlNoPad(data: ByteArray): String {
         val b64 = android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP)

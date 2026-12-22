@@ -42,16 +42,18 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.ui.media.FileMessageChip
 import com.bitchat.watch.ui.media.FullScreenImageViewer
 import com.bitchat.watch.ui.media.ImageMessageItem
 import com.bitchat.watch.ui.media.VoiceNoteItem
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.peerIdentityForMessage
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -59,7 +61,6 @@ import java.util.Locale
 
 @Composable
 fun ChatScreen(
-    active: Boolean = true,
     onOpenPeople: () -> Unit,
     onOpenTextInput: () -> Unit,
     onHorizontalGestureActive: (Boolean) -> Unit = {},
@@ -93,17 +94,8 @@ fun ChatScreen(
     val horizontalGestureActive = voice.recording || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
 
-    // Only the foreground copy claims the conversation; a copy revealed behind a swipe must
-    // not clear the screen it is revealed from when the swipe is cancelled.
-    if (active) {
-        androidx.compose.runtime.DisposableEffect(liveVoiceManager) {
-            liveVoiceManager.showPublicMesh()
-            onDispose { liveVoiceManager.clearVisibleConversation() }
-        }
-    }
-
     ChatScaffold(
-        messages = messages,
+        timeline = messages,
         myPeerID = myPeerID,
         emptyText = "No messages yet\nSay hi to the mesh",
         voice = voice,
@@ -215,13 +207,14 @@ fun MessageItem(
     myPeerID: String,
     onOpenImage: (String) -> Unit = {},
     modifier: Modifier = Modifier,
-    animateAppear: Boolean = true
+    animateAppear: Boolean = true,
+    reactions: List<MessageReaction> = emptyList()
 ) {
     val palette = LocalBitchatPalette.current
     val isSelf = message.senderPeerID == myPeerID
     val senderColor = when {
         isSelf -> palette.accentOrange
-        else -> colorForPeer(message.sender + (message.senderPeerID ?: ""), palette)
+        else -> colorForPeer(peerIdentityForMessage(message), palette)
     }
 
     // Snappy appear animation for new messages (BitchatMotion.EMPHASIZED_MS)
@@ -284,8 +277,20 @@ fun MessageItem(
                 modifier = Modifier.padding(top = 1.dp)
             )
         }
+        if (reactions.isNotEmpty()) {
+            Text(
+                text = reactionLine(reactions),
+                style = ChatVisualTokens.TimestampStyle,
+                color = palette.textTertiary,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
     }
 }
+
+/** `👍 2  ❤️` — counts only where more than one person agrees. */
+internal fun reactionLine(reactions: List<MessageReaction>): String =
+    reactions.joinToString("  ") { if (it.count > 1) "${it.emoji} ${it.count}" else it.emoji }
 
 internal fun unreadDescription(count: Int): String =
     if (count == 1) "1 unread message" else "$count unread messages"

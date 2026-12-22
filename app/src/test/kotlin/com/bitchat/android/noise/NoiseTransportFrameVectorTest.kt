@@ -18,7 +18,7 @@ class NoiseTransportFrameVectorTest {
         initialSendNonce: Long = 0L
     ): NoiseSession {
         val dummyKey = ByteArray(32) { 0x11 }
-        val session = NoiseSession("0102030405060708", isInitiator, dummyKey, dummyKey)
+        val session = NoiseSession("0102030405060708", isInitiator, dummyKey, dummyKey, clock = { 0L })
         val sendCipher = Noise.createCipher("ChaChaPoly").apply { initializeKey(sendKey, 0) }
         val receiveCipher = Noise.createCipher("ChaChaPoly").apply { initializeKey(receiveKey, 0) }
         NoiseSession::class.java.getDeclaredField("sendCipher").apply {
@@ -112,8 +112,8 @@ class NoiseTransportFrameVectorTest {
 
         val peerIdA = NoisePeerIdentity.derivePeerID(pubA)!!
         val peerIdB = NoisePeerIdentity.derivePeerID(pubB)!!
-        val initiator = NoiseSession(peerIdB, isInitiator = true, localStaticPrivateKey = privA, localStaticPublicKey = pubA)
-        val responder = NoiseSession(peerIdA, isInitiator = false, localStaticPrivateKey = privB, localStaticPublicKey = pubB)
+        val initiator = NoiseSession(peerIdB, isInitiator = true, localStaticPrivateKey = privA, localStaticPublicKey = pubA, clock = { 0L })
+        val responder = NoiseSession(peerIdA, isInitiator = false, localStaticPrivateKey = privB, localStaticPublicKey = pubB, clock = { 0L })
         try {
             val m1 = initiator.startHandshake()
             val m2 = responder.processHandshakeMessage(m1)!!

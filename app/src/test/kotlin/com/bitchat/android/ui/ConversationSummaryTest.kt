@@ -1,11 +1,14 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Date
@@ -64,31 +67,97 @@ class ConversationSummaryTest {
     }
 
     @Test
-    fun `online conversations sort before newer offline conversations`() {
-        val offline = summary(
-            id = "offline",
-            isConnected = false,
-            unreadCount = 3,
-            activity = 300L
-        )
-        val onlineRead = summary(
-            id = "online-read",
-            isConnected = true,
-            unreadCount = 0,
-            activity = 100L
-        )
-        val onlineUnread = summary(
-            id = "online-unread",
-            isConnected = true,
-            unreadCount = 1,
-            activity = 50L
-        )
+    fun `conversations sort by latest message whoever is online or unread`() {
+        val oldest = summary("oldest", isConnected = true, unreadCount = 2, activity = 100L)
+        val newest = summary("newest", isConnected = false, unreadCount = 0, activity = 300L)
+        val middle = summary("middle", isConnected = true, unreadCount = 0, activity = 200L)
+        val pinned = summary("pinned", isConnected = false, unreadCount = 0, activity = 50L)
+            .copy(isPinned = true)
 
         assertEquals(
-            listOf("online-unread", "online-read", "offline"),
-            sortConversationSummaries(listOf(offline, onlineRead, onlineUnread))
+            listOf("pinned", "newest", "middle", "oldest"),
+            sortConversationSummaries(listOf(oldest, newest, middle, pinned))
                 .map { it.conversationID }
         )
+    }
+
+    @Test
+    fun `groups take their place among people by latest message`() {
+        val busy = group(1, "Busy")
+        val quiet = group(2, "Quiet")
+        val groups = groupSummaries(
+            groups = listOf(busy, quiet),
+            addedAtMs = mapOf(busy.peerID to 10L, quiet.peerID to 200L),
+            privateChats = mapOf(busy.peerID to listOf(incoming("m", "alice", 400L)))
+        )
+        val people = listOf(
+            summary("recent", isConnected = false, unreadCount = 0, activity = 300L),
+            summary("old", isConnected = true, unreadCount = 1, activity = 100L)
+        )
+
+        // A group nobody has written to counts as active since we joined it.
+        assertEquals(
+            listOf(busy.peerID, "recent", quiet.peerID, "old"),
+            sortConversationSummaries(people + groups).map { it.conversationID }
+        )
+    }
+
+    @Test
+    fun `group preview names its author`() {
+        val group = group(1, "Trip")
+        val summary = groupSummaries(
+            listOf(group),
+            privateChats = mapOf(group.peerID to listOf(incoming("m", "alice", 100L)))
+        ).single()
+
+        assertEquals("Trip", summary.displayName)
+        assertEquals("alice", summary.latestSenderName)
+        assertEquals("hello", summary.latestMessagePreview)
+        assertFalse(summary.latestMessageIsOutgoing)
+        assertTrue(summary.hasMessages)
+    }
+
+    @Test
+    fun `group notice has no author`() {
+        val group = group(1, "Trip")
+        val summary = groupSummaries(
+            listOf(group),
+            privateChats = mapOf(group.peerID to listOf(incoming("m", "system", 100L)))
+        ).single()
+
+        assertNull(summary.latestSenderName)
+    }
+
+    @Test
+    fun `own group messages are told apart from a member with our nickname`() {
+        val group = group(1, "Trip")
+        val memberID = group.members.single().fingerprint.take(16)
+        fun isOutgoing(senderPeerID: String) = groupSummaries(
+            listOf(group),
+            privateChats = mapOf(
+                group.peerID to
+                    listOf(incoming("m", "me", 100L).copy(senderPeerID = senderPeerID))
+            )
+        ).single().latestMessageIsOutgoing
+
+        assertTrue(isOutgoing("my-peer-id"))
+        assertTrue("sent in an earlier session", isOutgoing("my-old-peer-id"))
+        assertFalse(isOutgoing(memberID))
+    }
+
+    @Test
+    fun `group without messages is new until opened`() {
+        val group = group(1, "Trip")
+        val summary = groupSummaries(
+            listOf(group),
+            newGroupIDs = setOf(group.peerID),
+            addedAtMs = mapOf(group.peerID to 70L)
+        ).single()
+
+        assertTrue(summary.isNewGroup)
+        assertFalse(summary.hasMessages)
+        assertEquals(70L, summary.latestMessageAt)
+        assertEquals(0, summary.unreadCount)
     }
 
     @Test
@@ -204,6 +273,115 @@ class ConversationSummaryTest {
     }
 
     @Test
+    fun `geohash nickname replaces the name saved from an older message`() {
+        val pubkey = "ab".repeat(32)
+        assertEquals(
+            "renamed",
+            resolveConversationDisplayName(
+                fallbackName = "anon6765",
+                connectedPeerID = null,
+                peerNicknames = emptyMap(),
+                resolvedContactName = null,
+                persistedDisplayName = "anon6765",
+                geohashNicknames = mapOf(pubkey to "renamed"),
+                nostrPubkey = pubkey,
+                identityAliases = setOf("nostr_${pubkey.take(16)}")
+            )
+        )
+    }
+
+    @Test
+    fun `live mesh nickname takes precedence over geohash alias`() {
+        val pubkey = "ab".repeat(32)
+        assertEquals(
+            "Alice Mesh",
+            resolveConversationDisplayName(
+                fallbackName = "anon6765",
+                connectedPeerID = "peer-a",
+                peerNicknames = mapOf("peer-a" to "Alice Mesh"),
+                resolvedContactName = "Alice Contact",
+                persistedDisplayName = "Alice Persisted",
+                geohashNicknames = mapOf(pubkey to "Alice Geo"),
+                nostrPubkey = pubkey,
+                identityAliases = setOf("peer-a", "nostr_${pubkey.take(16)}")
+            )
+        )
+    }
+
+    @Test
+    fun `connected display names put live mesh nicknames after geohash aliases`() {
+        val pubkey = "ab".repeat(32)
+        val geohashAlias = "nostr_${pubkey.take(16)}"
+
+        val names = buildConnectedConversationDisplayNames(
+            peerNicknames = mapOf(
+                "peer-a" to "Alice Mesh",
+                "offline-peer" to "Offline Mesh"
+            ),
+            connectedPeers = listOf("peer-a"),
+            geohashConversationNames = mapOf(pubkey to "Alice Geo")
+        )
+
+        assertEquals(listOf(geohashAlias, "peer-a"), names.keys.toList())
+        assertEquals("Alice Geo", names[geohashAlias])
+        assertEquals("Alice Mesh", names["peer-a"])
+        assertEquals(null, names["offline-peer"])
+    }
+
+    @Test
+    fun `geohash conversation names distinguish colliding nicknames`() {
+        val alice = GeoPerson("ab".repeat(32), "Alice", Date(1))
+        val otherAlice = GeoPerson("cd".repeat(32), "alice#9876", Date(1))
+        val placeholder = GeoPerson("ef".repeat(32), "anon", Date(1))
+
+        val names = projectGeohashConversationNames(listOf(alice, otherAlice, placeholder))
+
+        assertEquals(mapOf(alice.id to "Alice#abab", otherAlice.id to "alice#cdcd"), names)
+        assertEquals(
+            "alice#cdcd",
+            resolveConversationDisplayName(
+                fallbackName = "alice",
+                connectedPeerID = null,
+                peerNicknames = emptyMap(),
+                resolvedContactName = null,
+                persistedDisplayName = "alice#9876",
+                geohashNicknames = names,
+                nostrPubkey = otherAlice.id
+            )
+        )
+    }
+
+    @Test
+    fun `presence heartbeats leave the name projection unchanged`() {
+        val alice = GeoPerson("ab".repeat(32), "Alice", Date(1))
+        val initialNames = projectGeohashConversationNames(listOf(alice))
+        val heartbeat = alice.copy(lastSeen = Date(2))
+
+        assertEquals(initialNames, projectGeohashConversationNames(listOf(heartbeat)))
+        assertEquals(
+            mapOf(alice.id to "Renamed"),
+            projectGeohashConversationNames(listOf(heartbeat.copy(displayName = "Renamed")))
+        )
+    }
+
+    @Test
+    fun `anon geohash placeholder does not hide a saved nickname`() {
+        val pubkey = "cd".repeat(32)
+        assertEquals(
+            "kept",
+            resolveConversationDisplayName(
+                fallbackName = "old",
+                connectedPeerID = null,
+                peerNicknames = emptyMap(),
+                resolvedContactName = null,
+                persistedDisplayName = "kept",
+                geohashNicknames = mapOf(pubkey to "anon"),
+                nostrPubkey = pubkey
+            )
+        )
+    }
+
+    @Test
     fun `persisted nickname is used when no live or contact name remains`() {
         assertEquals(
             "Alice Persisted",
@@ -232,6 +410,49 @@ class ConversationSummaryTest {
 
         assertEquals(47, conversation.unreadCount)
     }
+
+    @Test
+    fun `a reaction previews as its emoji and a withdrawn one previews what came before`() {
+        val hello = incoming("m1", "alice", 100L)
+        val added = incoming("r1", "alice", 200L, content = "[react:abcd1234:👍]")
+        val removed = incoming("r2", "alice", 300L, content = "[react:abcd1234:👍]")
+
+        fun preview(vararg messages: BitchatMessage) = buildConversationSummaries(
+            unreadConversationIDs = emptySet(),
+            privateChats = mapOf("alice-peer" to messages.toList()),
+            currentUserIdentifiers = setOf("me"),
+            canonicalize = { it },
+            isMessageRead = { true }
+        ).single()
+
+        assertEquals("👍", preview(hello, added).latestReaction)
+        val withdrawn = preview(hello, added, removed)
+        assertEquals(null, withdrawn.latestReaction)
+        assertEquals("hello", withdrawn.latestMessagePreview)
+    }
+
+    private fun group(number: Int, name: String) = BitchatGroup(
+        groupID = ByteArray(16) { number.toByte() },
+        name = name,
+        epoch = 1,
+        members = listOf(GroupMember("ab".repeat(32), ByteArray(32), "alice")),
+        creatorFingerprint = "ab".repeat(32)
+    )
+
+    private fun groupSummaries(
+        groups: List<BitchatGroup>,
+        newGroupIDs: Set<String> = emptySet(),
+        addedAtMs: Map<String, Long> = emptyMap(),
+        privateChats: Map<String, List<BitchatMessage>> = emptyMap()
+    ) = buildGroupConversationSummaries(
+        groups = groups,
+        newGroupIDs = newGroupIDs,
+        addedAtMs = addedAtMs,
+        unreadConversationIDs = emptySet(),
+        privateChats = privateChats,
+        myPeerID = "my-peer-id",
+        myNickname = "me"
+    )
 
     private fun incoming(
         id: String,
