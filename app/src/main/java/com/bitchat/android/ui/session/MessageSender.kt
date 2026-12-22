@@ -16,6 +16,7 @@ import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ConversationAliasResolver
@@ -101,7 +102,7 @@ class MessageSender @Inject constructor(
         peerID: String,
         recipientNickname: String,
         messageId: String
-    ) {
+    ): Boolean {
         val route = MessageRouter
             .getInstance(application, meshAccess.unified)
             .sendPrivate(content, peerID, recipientNickname, messageId)
@@ -115,6 +116,7 @@ class MessageSender @Inject constructor(
                 )
             else -> Unit
         }
+        return route != MessageRouter.RouteResult.DROPPED
     }
 
     override fun onOpenPrivateChat(peerID: String) {
@@ -124,6 +126,19 @@ class MessageSender @Inject constructor(
     override fun blockPerson(peerID: String): Boolean = privateChatSession.blockPerson(peerID)
 
     override fun unblockPerson(peerID: String): Boolean = privateChatSession.unblockPerson(peerID)
+
+    override fun prepareGeohashPrivateChat(pubkeyHex: String): String {
+        var conversationID = "nostr_${pubkeyHex.take(16)}"
+        geohashSession.startGeohashDM(pubkeyHex) { convKey ->
+            conversationID = convKey
+        }
+        GeohashAliasRegistry.put(conversationID, pubkeyHex)
+        return conversationID
+    }
+
+    override fun ownGeohashPubkeyHex(geohash: String): String? =
+        runCatching { NostrIdentityBridge.deriveIdentity(geohash, application).publicKeyHex }
+            .getOrNull()
 
     override fun blockUserInGeohash(targetNickname: String, pubkeyHex: String?) {
         geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)

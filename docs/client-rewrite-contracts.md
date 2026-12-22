@@ -33,6 +33,14 @@ A displayed or typed `#xxxx` suffix is derived from the actual mesh peer ID
 an announced nickname is untrusted decoration. It cannot override the identity
 suffix or grant self styling to a remote peer named `You`.
 
+Group member selectors (`/group invite` and `/group remove`) follow the same
+mesh identity rule, matching a prefix of the peer's Noise fingerprint (four or
+more hex characters) rather than its trailing characters. Direct-message and
+payment commands (`/msg` and `/pay`) stay scoped to the active timeline: in a
+geohash location channel `/msg` resolves only that channel's participants and
+never falls back to nearby mesh peers, and `/pay` posts a sent notice only when
+delivery is accepted.
+
 ## Golden-vector policy
 
 Golden vectors compare literal externally visible bytes or hashes. Do not update

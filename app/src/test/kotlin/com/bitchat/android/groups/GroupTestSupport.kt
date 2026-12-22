@@ -11,11 +11,13 @@ import kotlinx.coroutines.test.TestScope
 import org.bouncycastle.crypto.signers.Ed25519Signer
 
 /** Synthetic person with keys derived from a small number, the same way as in the iOS vectors. */
-internal class TestPerson(val number: Int) {
+internal class TestPerson(
+    val number: Int,
+    val nickname: String = "member-$number",
+    val fingerprint: String = sha256(ByteArray(32) { (number + 0x80).toByte() }).hexEncodedString()
+) {
     private val privateKey = Ed25519PrivateKeyParameters(ByteArray(32) { number.toByte() }, 0)
     val signingKey: ByteArray = privateKey.generatePublicKey().encoded
-    val fingerprint: String = sha256(ByteArray(32) { (number + 0x80).toByte() }).hexEncodedString()
-    val nickname = "member-$number"
     val nostr: NostrIdentity = ByteArray(32) { (number + 0x10).toByte() }.hexEncodedString().let {
         NostrIdentity(it, NostrCrypto.derivePublicKey(it), "", 0)
     }

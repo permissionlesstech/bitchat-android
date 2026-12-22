@@ -97,7 +97,7 @@ class GroupCoordinatorTest {
         network.link(alice, bob)
         network.link(alice, carol)
         val same = alice.environment.contacts().filter { it.isOnMesh }
-        val selector = MemberSelector.parse("@sam#${same[0].fingerprint.takeLast(8)}")!!
+        val selector = MemberSelector.parse("@sam#${same[0].fingerprint.take(8)}")!!
         assertTrue(selector.matches("Sam", same[0].fingerprint))
         assertFalse(selector.matches("Sam", same[1].fingerprint))
         assertTrue(MemberSelector.parse("sam")!!.matches("sam", same[1].fingerprint))
@@ -108,6 +108,46 @@ class GroupCoordinatorTest {
         assertFalse(alice.coordinator.inviteByName(group, "@nobody").success)
         assertTrue(alice.coordinator.removeByName(group, bob.person.nickname).success)
         assertEquals(1, alice.group.members.size)
+    }
+
+    @Test
+    fun `group invite and remove match the UI fingerprint prefix instead of the tail`() {
+        val group = created()
+        val honest = TestPhone(
+            network,
+            TestPerson(10, nickname = "alice", fingerprint = "cdef" + "1".repeat(56) + "0001")
+        )
+        val suffixGrinder = TestPhone(
+            network,
+            TestPerson(11, nickname = "alice", fingerprint = "9999" + "2".repeat(56) + "cdef")
+        )
+        val fakeClaim = TestPhone(
+            network,
+            TestPerson(12, nickname = "alice#cdef", fingerprint = "8888" + "3".repeat(56) + "4444")
+        )
+        network.phones += listOf(honest, suffixGrinder, fakeClaim)
+        alice.knows(honest, suffixGrinder, fakeClaim)
+        listOf(honest, suffixGrinder, fakeClaim).forEach { network.link(alice, it) }
+
+        val ambiguous = alice.coordinator.inviteByName(group, "@alice")
+        assertFalse(ambiguous.success)
+        assertTrue(ambiguous.message.contains("@alice#cdef1111"))
+        assertTrue(ambiguous.message.contains("@alice#99992222"))
+        assertTrue(ambiguous.message.contains("@alice#88883333"))
+
+        assertTrue(alice.coordinator.inviteByName(group, "@alice#cdef").success)
+        network.run()
+        assertTrue(alice.group.isMember(honest.fingerprint))
+        assertFalse(alice.group.isMember(suffixGrinder.fingerprint))
+        assertFalse(alice.group.isMember(fakeClaim.fingerprint))
+        assertTrue(suffixGrinder.store.groups.value.isEmpty())
+
+        assertTrue(alice.coordinator.invite(group, listOf(suffixGrinder.fingerprint)).success)
+        network.run()
+        assertTrue(alice.coordinator.removeByName(group, "@alice#cdef").success)
+        network.run()
+        assertFalse(alice.group.isMember(honest.fingerprint))
+        assertTrue(alice.group.isMember(suffixGrinder.fingerprint))
     }
 
     @Test
