@@ -15,8 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
@@ -244,6 +246,71 @@ class MessagesListFollowTest {
         compose.onNodeWithText(body(TimelineSize), substring = true).assertIsDisplayed()
         assertFalse(scrolledUp ?: true)
     }
+
+    @Test
+    fun `sending while reading a little further up glides to the message without a stop`() {
+        // The newest message is far taller than the rest, so once out of view its height cannot be
+        // guessed from the rows on screen.
+        val tall = msg(TimelineSize).copy(content = List(10) { "line $it" }.joinToString("\n"))
+        messages = messages + tall
+        setContent()
+        compose.onNode(hasScrollToIndexAction()).performTouchInput {
+            swipe(Offset(centerX, 100f), Offset(centerX, 100f + 400.dp.toPx()), durationMillis = 2_000)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("line 0", substring = true).assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = false
+        messages = messages + msg(TimelineSize + 1)
+        forceScroll = !forceScroll
+        val tops = List(90) {
+            compose.mainClock.advanceTimeByFrame()
+            visibleTops()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.onNodeWithText(body(TimelineSize + 1), substring = true).assertIsDisplayed()
+        // Rows come and go on the way, and those that left stand still until they are dropped.
+        val steps = tops.zipWithNext { before, after ->
+            before.keys.filter { it in after }.maxOf { before.getValue(it) - after.getValue(it) }
+        }
+        val moving = steps.dropWhile { it < 2f }.dropLastWhile { it < 2f }
+        assertTrue("never moved: $steps", moving.isNotEmpty())
+        assertTrue("stopped on the way: $steps", moving.all { it >= 1f })
+    }
+
+    @Test
+    fun `another message by the same sender raises the ones before it without sinking back`() {
+        setContent()
+        val before = visibleTops()
+        val last = body(TimelineSize - 1)
+
+        compose.mainClock.autoAdvance = false
+        messages = messages + msg(TimelineSize)
+        val frames = List(60) {
+            compose.mainClock.advanceTimeByFrame()
+            visibleTops()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        // The time label under the last message moves on to the new one, and that room closes as
+        // part of the same movement.
+        val path = frames.map { it.getValue(last) }
+        val previous = frames.map { it.getValue(body(TimelineSize - 2)) }
+        val sunk = (listOf(before.getValue(last)) + path).zipWithNext { a, b -> b - a }.max()
+        assertTrue("sank back by $sunk: $path", sunk <= 1f)
+        val gaps = path.zip(previous) { a, b -> a - b }
+        assertTrue("the two drifted apart: $gaps", gaps.max() - gaps.min() <= 2f)
+        assertTrue(path.last() < path.first())
+    }
+
+    /** By row, in dp and including those partly out of view. */
+    private fun visibleTops(): Map<String, Float> =
+        compose.onAllNodes(hasText("synthetic message", substring = true) or hasText("line 0", substring = true))
+            .fetchSemanticsNodes()
+            .associate { it.config[SemanticsProperties.Text].joinToString() to it.positionInRoot.y }
 
     private fun top(index: Int): Float =
         compose.onNodeWithText(body(index), substring = true).getUnclippedBoundsInRoot().top.value

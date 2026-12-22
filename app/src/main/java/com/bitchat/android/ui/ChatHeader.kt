@@ -651,7 +651,7 @@ private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
-                    imageVector = PaperIcons.Globe,
+                    imageVector = PaperIcons.Mesh,
                     contentDescription = stringResource(R.string.cd_bridged_peers, bridgedCount),
                     modifier = Modifier.size(15.dp),
                     tint = palette.accentPurple

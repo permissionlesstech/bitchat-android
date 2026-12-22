@@ -140,9 +140,8 @@ read as a second family.
   an upload bar is `action`.
 - **Selection.** A trailing check, with the row's glyph in `ink` and its title bold. Never an inverted
   tile.
-- **One glyph per concept.** Mesh links are `Mesh`, what crossed the internet to get here (the mesh
-  bridge) is `Globe`, reaching only those nearby is `RadioTower`, Tor and privacy are `ShieldCheck`, proof of work
-  is `Gauge`, a place is `MapPin`, a group is `Users`, a channel is `Hash`.
+- **One glyph per concept.** Mesh links and the mesh bridge are `Mesh`, reaching only those nearby is
+  `RadioTower`, Tor and privacy are `ShieldCheck`, proof of work is `Gauge`, a place is `MapPin`, a group is `Users`, a channel is `Hash`.
 - **Solid shapes** are kept for state and playback: small verified badges, favourites, bookmarked,
   play and pause, and the bearing arrow in Crew Radar.
 - **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
@@ -192,8 +191,10 @@ read as a second family.
 ## Conversation
 
 - **Arrival.** A new message rises from behind the composer and pushes the conversation up ahead of
-  it, as one movement on one spring. This happens only while the reader rests on the newest message.
-  Someone reading further up is never moved.
+  it, as one movement on one spring. A time label that moves on to the next
+  message folds away within that movement. This happens only while the reader rests on the newest
+  message. Someone reading further up is never moved, except by sending: then the chat glides down
+  to the new message in one go, or jumps there from far up.
 - **Reply.** Dragging a message to the left, wherever in its row, replies to it. The arrow behind it
   turns to ink, with a knock, once letting go is enough. The long-press menu offers the same.
 - **Knock.** Every long press that opens something knocks once (`HapticFeedbackType.LongPress`).

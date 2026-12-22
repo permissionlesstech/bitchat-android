@@ -879,8 +879,8 @@ private fun SendButton(
 }
 
 /**
- * How far a message in `#mesh` travels while the mesh bridge is on: a globe while it also goes over
- * the internet, the tower of the "Nearby" chat while it stays in radio range. An icon alone cannot
+ * How far a message in `#mesh` travels while the mesh bridge is on: the bridge's glyph while it also
+ * goes over the internet, the tower of the "Nearby" chat while it stays in radio range. An icon alone cannot
  * explain that, so a tap opens both choices in words instead of switching at once.
  */
 @Composable
@@ -909,7 +909,7 @@ internal fun BridgeScopeButton(
             ) { isMenuOpen = true }
         ) { tint ->
             Icon(
-                imageVector = if (nearbyOnly) PaperIcons.RadioTower else PaperIcons.Globe,
+                imageVector = if (nearbyOnly) PaperIcons.RadioTower else PaperIcons.Mesh,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(ComposerIconSize)
@@ -922,7 +922,7 @@ internal fun BridgeScopeButton(
                 PaperMenuAction(
                     title = stringResource(R.string.about_mesh_bridge_title),
                     description = stringResource(R.string.bridge_scope_bridged_hint),
-                    icon = PaperIcons.Globe,
+                    icon = PaperIcons.Mesh,
                     isSelected = !nearbyOnly,
                     onClick = { onNearbyOnlyChange(false) }
                 ),

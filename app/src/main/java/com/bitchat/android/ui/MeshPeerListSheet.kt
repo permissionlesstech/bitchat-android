@@ -508,7 +508,7 @@ private fun BridgedPersonRow(person: com.bitchat.android.bridge.BridgedParticipa
                 color = color,
                 badge = {
                     Icon(
-                        imageVector = PaperIcons.Globe,
+                        imageVector = PaperIcons.Mesh,
                         contentDescription = null,
                         modifier = Modifier.size(12.dp),
                         tint = color

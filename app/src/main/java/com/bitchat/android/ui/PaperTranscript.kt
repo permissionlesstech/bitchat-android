@@ -118,6 +118,8 @@ val LocalPaperBubbleStyle = staticCompositionLocalOf<PaperBubbleStyle?> { null }
 @Immutable
 data class PaperRowContext(
     val endsRun: Boolean = true,
+    /** The same sender's next message is just arriving, so the time label moves on to that one. */
+    val handsOnTime: Boolean = false,
     /** False in a chat with one person, where the header already says who writes. */
     val namesSpeaker: Boolean = true,
     val reactions: List<MessageReaction> = emptyList(),
@@ -210,7 +212,7 @@ fun PaperSenderLine(
         PaperDot(color = dot, size = 8.dp)
         if (message.isBridged) {
             Icon(
-                imageVector = PaperIcons.Globe,
+                imageVector = PaperIcons.Mesh,
                 contentDescription = stringResource(R.string.cd_bridged_message),
                 tint = palette.inkFaint,
                 modifier = Modifier.size(12.dp),
@@ -408,7 +410,8 @@ fun PaperMessageFrame(
                 }
             } else {
                 null
-            }
+            },
+            leavesAtOnce = row.handsOnTime
         )
     }
 }
@@ -425,29 +428,47 @@ private class HeldSlot { var content: (@Composable () -> Unit)? = null }
  *
  * Unclipped, so reaction chips tucked onto the card keep their overlap and shadow. The last
  * content is held through the exit, which otherwise would have nothing left to show.
+ *
+ * With [leavesAtOnce] the room is given up immediately and only the content fades. This is for an
+ * arrival, where the list already moves every row: a second movement would make them overshoot.
  */
 @Composable
-internal fun ColumnScope.AnimatedRowSlot(content: (@Composable () -> Unit)?) {
+internal fun ColumnScope.AnimatedRowSlot(
+    content: (@Composable () -> Unit)?,
+    leavesAtOnce: Boolean = false
+) {
     val held = remember { HeldSlot() }
     if (content != null) held.content = content
+    val isGivenUp = leavesAtOnce && content == null
     AnimatedVisibility(
         visible = content != null,
+        modifier = if (isGivenUp) Modifier.withoutHeight() else Modifier,
         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(
             animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
             expandFrom = Alignment.Top,
             clip = false,
         ),
-        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(
-            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-            shrinkTowards = Alignment.Top,
-            clip = false,
-        ),
+        exit = if (isGivenUp) {
+            fadeOut(tween(BitchatMotion.QUICK_MS))
+        } else {
+            fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top,
+                clip = false,
+            )
+        },
     ) {
         // Capture [content] directly so Strong Skipping recomposes when live data inside a
         // visible slot updates (delivery receipts, reaction counts), falling back to [held] only
         // while animating out.
         (content ?: held.content)?.invoke()
     }
+}
+
+/** Drawn, but taking no room below what comes before it. */
+private fun Modifier.withoutHeight(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, 0) { placeable.place(0, 0) }
 }
 
 /**

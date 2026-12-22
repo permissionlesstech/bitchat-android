@@ -22,6 +22,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -120,7 +121,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.MotionDurationScale
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -176,7 +180,7 @@ private val MessageFadeOutSpec: FiniteAnimationSpec<Float> = tween(BitchatMotion
  * How long placement animation stays armed after the list gains or loses a message.
  *
  * Comfortably longer than [MessagePlacementSpec] takes to settle, so an arrival's push is never cut
- * short.
+ * short. Stretched with the system's animation speed.
  */
 private const val PlacementArmWindowMs = 600L
 
@@ -468,7 +472,7 @@ fun MessagesList(
     var settledShape by remember(conversationKey) { mutableStateOf(listShape) }
     val placementArmed = listShape != settledShape
     LaunchedEffect(conversationKey, listShape) {
-        delay(PlacementArmWindowMs)
+        delay((PlacementArmWindowMs * motionTimeScale()).toLong())
         settledShape = listShape
     }
 
@@ -586,6 +590,9 @@ fun MessagesList(
             val endsRun = next == null || startsNewDay(message, next) ||
                 !MessageGrouping.shouldGroup(message, next)
 
+            // The time label moves on to an arrival by the same sender, as part of its movement.
+            val handsOnTime = !endsRun && risesInPlace && placementArmed && next?.id in enteringIds
+
             // Decided once per item instance, so an item recycling back into view during a scroll
             // never re-animates. Items that are not arriving skip the animation machinery
             // entirely: no Animatable, no coroutine, and no extra render layer per row.
@@ -664,6 +671,7 @@ fun MessagesList(
                         placementSpec = if (placementArmed) MessagePlacementSpec else null,
                         fadeOutSpec = MessageFadeOutSpec
                     )
+                    .riseWithList(enabled = handsOnTime, spec = MessageEntrySpec)
                     .then(entryModifier)
             ) {
             if (newDay) {
@@ -677,6 +685,7 @@ fun MessagesList(
                     message = message,
                     messages = messages,
                     endsRun = endsRun,
+                    handsOnTime = handsOnTime,
                     namesSpeaker = isGroupConversation || !message.isPrivate,
                     shownQuote = shownQuote,
                     onQuoteClick = { shownQuote?.let { showQuoted(message, it) } },
@@ -721,7 +730,49 @@ private fun LazyListState.isAtRestOnLatest(): Boolean =
 private suspend fun LazyListState.followToLatest() {
     // A scroll that goes nowhere would still cut short the movement of an arrival.
     if (isAtRestOnLatest()) return
-    if (firstVisibleItemIndex <= MaxAnimatedFollowDistance) animateScrollToItem(0) else scrollToItem(0)
+    if (firstVisibleItemIndex <= MaxAnimatedFollowDistance) glideToLatest() else scrollToItem(0)
+}
+
+/**
+ * Glides to the newest message in one movement, on the spring of an arrival.
+ *
+ * `animateScrollToItem` heads for a guessed distance while the message is still out of view, brakes
+ * there, and only then sets off for the rest. This aims anew on every frame and keeps its speed, so
+ * a wrong guess, or another message on the way, bends the movement instead of interrupting it.
+ */
+private suspend fun LazyListState.glideToLatest() {
+    val timeScale = motionTimeScale()
+    if (timeScale <= 0f) {
+        scrollToItem(0)
+        return
+    }
+    val spring = FloatSpringSpec(ArrivalDamping, ArrivalStiffness)
+    scroll {
+        var velocity = 0f
+        var lastFrame = withFrameNanos { it }
+        while (firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0) {
+            val frame = withFrameNanos { it }
+            val elapsed = ((frame - lastFrame) / timeScale).toLong()
+            lastFrame = frame
+            val distance = distanceToLatest()
+            val left = spring.getValueFromNanos(elapsed, distance, 0f, velocity)
+            velocity = spring.getVelocityFromNanos(elapsed, distance, 0f, velocity)
+            // The newest message is at the start of the reversed list. The last pixel is not eased.
+            val step = if (left < 1f) distance else distance - left
+            if (step > 0f && scrollBy(-step) == 0f) break
+        }
+    }
+}
+
+/** How much slower than designed the system plays animations; 0 when they are turned off. */
+private suspend fun motionTimeScale(): Float =
+    currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+
+/** Exact once the newest message is in view; until then its unseen neighbours count as average. */
+private fun LazyListState.distanceToLatest(): Float {
+    val visible = layoutInfo.visibleItemsInfo
+    val averageSize = if (visible.isEmpty()) 0f else visible.sumOf { it.size }.toFloat() / visible.size
+    return firstVisibleItemIndex * averageSize + firstVisibleItemScrollOffset
 }
 
 /** How long a message shown from a quote stays fully lit before fading, together ~1.8 s as on iOS. */
@@ -738,6 +789,8 @@ fun MessageItem(
     messages: List<BitchatMessage> = emptyList(),
     /** Whether this is the last message of its author's run (meta label sits under it). */
     endsRun: Boolean = true,
+    /** See [PaperRowContext.handsOnTime]. */
+    handsOnTime: Boolean = false,
     /** False in a chat with one person, where the header already says who writes. */
     namesSpeaker: Boolean = true,
     /** The quote at the top of a reply, or null for any other message. */
@@ -772,9 +825,10 @@ fun MessageItem(
     val latestRetry by rememberUpdatedState(onRetryFailed)
     val canRetry = onRetryFailed != null
     val latestMessage by rememberUpdatedState(message)
-    val rowContext = remember(endsRun, namesSpeaker, reactions, canRetry) {
+    val rowContext = remember(endsRun, handsOnTime, namesSpeaker, reactions, canRetry) {
         PaperRowContext(
             endsRun = endsRun,
+            handsOnTime = handsOnTime,
             namesSpeaker = namesSpeaker,
             reactions = reactions,
             onToggleReaction = { emoji -> latestToggleReaction?.invoke(emoji) },
