@@ -31,6 +31,31 @@ data class GeohashActivitySnapshot(
 
     fun channel(geohash: String): GeohashChannelActivity? = byGeohash[geohash]
 
+    /**
+     * Everything going on in [geohash], the smaller areas inside it included: a region is not
+     * quiet just because its people all write in a city channel. Messages add up, people are
+     * estimated as in [estimateDistinctPeople], and the position stays the area's own. Null when
+     * nothing inside it is active.
+     */
+    fun activityWithin(geohash: String): GeohashChannelActivity? {
+        if (geohash.isEmpty()) return null
+        val inside = channels.filter { it.geohash.startsWith(geohash) }
+        if (inside.isEmpty()) return null
+        val own = byGeohash[geohash]
+        if (inside.size == 1 && own != null) return own
+        val anchor = own ?: inside.first()
+        return GeohashChannelActivity(
+            geohash = geohash,
+            latitude = anchor.latitude,
+            longitude = anchor.longitude,
+            online = estimateDistinctPeople(inside) { it.online },
+            chatters = estimateDistinctPeople(inside) { it.chatters },
+            messages = inside.sumOf { it.messages },
+            people = estimateDistinctPeople(inside),
+            lastActiveAt = inside.maxOf { it.lastActiveAt }
+        )
+    }
+
     companion object {
         val EMPTY = GeohashActivitySnapshot(emptyList(), 0, 0)
     }

@@ -163,6 +163,9 @@ class AppNavigatorTest {
             PlaceFeedRoute,
             VerificationRoute(null),
             VerificationRoute("peer-1"),
+            VerificationRoute(scans = true),
+            VerificationRoute("peer-1", scans = true),
+            ProfileRoute,
             ChatUserRoute("alice", null),
             ChatUserRoute("alice", "msg-1"),
             SecurityVerificationRoute("conv-1"),
@@ -251,5 +254,27 @@ class AppNavigatorTest {
 
         nav.switchRoot(ChatRoute)
         assertEquals(listOf(ChatRoute, MeshPeerListRoute), nav.backStack.toList())
+    }
+
+    @Test
+    fun `going somewhere is reported but a screen removing itself is not`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        var reports = 0
+        nav.onUserNavigation = { reports++ }
+
+        nav.goTo(MeshPeerListRoute)
+        assertEquals(1, reports)
+        nav.remove(MeshPeerListRoute)
+        assertEquals(1, reports)
+        nav.goTo(MeshPeerListRoute)
+        nav.goBack()
+        assertEquals(3, reports)
+        nav.popTo(ChatRoute)
+        assertEquals(4, reports)
+        nav.switchRoot(ChatRoute)
+        assertEquals("no switch", 4, reports)
+        nav.switchRoot(OnboardingRoute)
+        assertEquals(5, reports)
     }
 }

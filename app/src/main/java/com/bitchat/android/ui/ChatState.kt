@@ -1,15 +1,13 @@
 package com.bitchat.android.ui
 
+import androidx.annotation.StringRes
 import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -17,12 +15,17 @@ import kotlinx.coroutines.flow.stateIn
  * Centralized state definitions and data classes for the chat system
  */
 
-// Command suggestion data class
+/** A command offered above the composer while one is typed. */
 data class CommandSuggestion(
     val command: String,
     val aliases: List<String> = emptyList(),
-    val syntax: String? = null,
-    val description: String
+    @StringRes val description: Int,
+    /** What to do once the command itself is typed. */
+    @StringRes val nextStep: Int,
+    /** False for commands that have a button. They still work when typed. */
+    val isListed: Boolean = true,
+    /** The command is typed, so [nextStep] stands in for its description. */
+    val isChosen: Boolean = false
 )
 
 /**

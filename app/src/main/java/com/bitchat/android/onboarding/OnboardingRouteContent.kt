@@ -9,6 +9,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.ui.BitchatScreenContainer
+import com.bitchat.android.ui.theme.BitchatMotion
 
 /**
  * Composable host for the onboarding flow. Connects [OnboardingViewModel] effects to Android
@@ -127,68 +133,88 @@ fun OnboardingRouteContent(
 
     BitchatScreenContainer(modifier = modifier) {
         val contentModifier = Modifier.fillMaxSize()
-        when (val state = uiState) {
-            OnboardingUiState.Checking -> {
-                InitializingScreen(modifier = contentModifier)
-            }
-            is OnboardingUiState.BluetoothCheck -> {
-                BluetoothCheckScreen(
-                    modifier = contentModifier,
-                    status = state.status,
-                    onEnableBluetooth = { viewModel.onAction(OnboardingAction.EnableBluetooth) },
-                    onSkip = { viewModel.onAction(OnboardingAction.SkipBluetooth) },
-                    isLoading = state.isLoading
-                )
-            }
-            is OnboardingUiState.LocationCheck -> {
-                LocationCheckScreen(
-                    modifier = contentModifier,
-                    status = state.status,
-                    onEnableLocation = { viewModel.onAction(OnboardingAction.EnableLocation) },
-                    isLoading = state.isLoading
-                )
-            }
-            is OnboardingUiState.BatteryOptimization -> {
-                BatteryOptimizationScreen(
-                    modifier = contentModifier,
-                    status = state.status,
-                    onDisableBatteryOptimization = {
-                        viewModel.onAction(OnboardingAction.DisableBatteryOptimization)
-                    },
-                    onSkip = { viewModel.onAction(OnboardingAction.SkipBatteryOptimization) },
-                    isLoading = state.isLoading
-                )
-            }
-            is OnboardingUiState.PermissionExplanation -> {
-                PermissionExplanationScreen(
-                    modifier = contentModifier,
-                    permissionCategories = state.categories,
-                    onContinue = { viewModel.onAction(OnboardingAction.ContinuePermissions) }
-                )
-            }
-            is OnboardingUiState.PermissionRequesting -> {
-                PermissionExplanationScreen(
-                    modifier = contentModifier,
-                    permissionCategories = state.categories,
-                    onContinue = {},
-                    isRequesting = true
-                )
-            }
-            OnboardingUiState.BackgroundLocation -> {
-                BackgroundLocationPermissionScreen(
-                    modifier = contentModifier,
-                    onContinue = { viewModel.onAction(OnboardingAction.ContinueBackgroundLocation) },
-                    onSkip = { viewModel.onAction(OnboardingAction.SkipBackgroundLocation) }
-                )
-            }
-            is OnboardingUiState.Error -> {
-                InitializationErrorScreen(
-                    modifier = contentModifier,
-                    errorMessage = state.message,
-                    onRetry = { viewModel.onAction(OnboardingAction.RetryFromError) },
-                    onOpenSettings = { viewModel.onAction(OnboardingAction.OpenAppSettings) }
-                )
+        // Steps settle into one another instead of cutting; within a step the content updates in
+        // place, so a loading button or a freshly granted permission does not fade the screen.
+        AnimatedContent(
+            targetState = uiState,
+            transitionSpec = {
+                fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) togetherWith
+                    fadeOut(tween(BitchatMotion.EMPHASIZED_MS))
+            },
+            contentKey = { it.stepKey },
+            label = "onboardingStep"
+        ) { state ->
+            when (state) {
+                OnboardingUiState.Checking -> {
+                    InitializingScreen(modifier = contentModifier)
+                }
+                is OnboardingUiState.BluetoothCheck -> {
+                    BluetoothCheckScreen(
+                        modifier = contentModifier,
+                        status = state.status,
+                        onEnableBluetooth = { viewModel.onAction(OnboardingAction.EnableBluetooth) },
+                        onSkip = { viewModel.onAction(OnboardingAction.SkipBluetooth) },
+                        isLoading = state.isLoading
+                    )
+                }
+                is OnboardingUiState.LocationCheck -> {
+                    LocationCheckScreen(
+                        modifier = contentModifier,
+                        status = state.status,
+                        onEnableLocation = { viewModel.onAction(OnboardingAction.EnableLocation) },
+                        isLoading = state.isLoading
+                    )
+                }
+                is OnboardingUiState.BatteryOptimization -> {
+                    BatteryOptimizationScreen(
+                        modifier = contentModifier,
+                        status = state.status,
+                        onDisableBatteryOptimization = {
+                            viewModel.onAction(OnboardingAction.DisableBatteryOptimization)
+                        },
+                        onSkip = { viewModel.onAction(OnboardingAction.SkipBatteryOptimization) },
+                        isLoading = state.isLoading
+                    )
+                }
+                is OnboardingUiState.PermissionExplanation -> {
+                    PermissionExplanationScreen(
+                        modifier = contentModifier,
+                        permissionCategories = state.categories,
+                        onContinue = { viewModel.onAction(OnboardingAction.ContinuePermissions) }
+                    )
+                }
+                is OnboardingUiState.PermissionRequesting -> {
+                    PermissionExplanationScreen(
+                        modifier = contentModifier,
+                        permissionCategories = state.categories,
+                        onContinue = {},
+                        isRequesting = true
+                    )
+                }
+                OnboardingUiState.BackgroundLocation -> {
+                    BackgroundLocationPermissionScreen(
+                        modifier = contentModifier,
+                        onContinue = { viewModel.onAction(OnboardingAction.ContinueBackgroundLocation) },
+                        onSkip = { viewModel.onAction(OnboardingAction.SkipBackgroundLocation) }
+                    )
+                }
+                is OnboardingUiState.Error -> {
+                    InitializationErrorScreen(
+                        modifier = contentModifier,
+                        errorMessage = state.message,
+                        onRetry = { viewModel.onAction(OnboardingAction.RetryFromError) },
+                        onOpenSettings = { viewModel.onAction(OnboardingAction.OpenAppSettings) }
+                    )
+                }
             }
         }
     }
 }
+
+/** Asking for permissions is still the screen that explains them. */
+private val OnboardingUiState.stepKey: Any
+    get() = if (this is OnboardingUiState.PermissionRequesting) {
+        OnboardingUiState.PermissionExplanation::class
+    } else {
+        this::class
+    }

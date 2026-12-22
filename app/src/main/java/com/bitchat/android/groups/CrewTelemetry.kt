@@ -133,7 +133,15 @@ enum class CrewCheckInStatus(val wireValue: Int, val emoji: String, private val 
         "$emoji $englishText" + (batteryPercent?.let { " · $it%" } ?: "")
 
     companion object {
+        private val BATTERY_SUFFIX = Regex(" · \\d{1,3}%$")
+
         fun fromWire(value: Int): CrewCheckInStatus? = entries.firstOrNull { it.wireValue == value }
+
+        /** The check-in that [text] is the [fallbackText] of, or null for any other text. */
+        fun ofFallbackText(text: String): CrewCheckInStatus? {
+            val withoutBattery = text.replace(BATTERY_SUFFIX, "")
+            return entries.firstOrNull { it.fallbackText(null) == withoutBattery }
+        }
     }
 }
 

@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,7 +19,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.R
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import java.util.*
 
 data class GeoPerson(
@@ -134,6 +135,7 @@ internal fun rememberGeohashPeople(
     }
 }
 
+/** People who are here, then those who teleported in, each as one card. */
 internal fun LazyListScope.geohashPeopleItems(
     people: GeohashPeople,
     viewModel: ChatViewModel,
@@ -142,23 +144,33 @@ internal fun LazyListScope.geohashPeopleItems(
     fun section(@StringRes title: Int, members: List<GeoPerson>, isTeleported: Boolean) {
         if (members.isEmpty()) return
         item(key = "geohash_label:$title", contentType = "label") {
-            NetworkSectionLabel("${stringResource(title)} (${members.size})")
-        }
-        items(
-            items = members,
-            key = { "geohash:${it.id}" },
-            contentType = { "person" }
-        ) { person ->
-            val isMe = person.id.equals(people.myPubkey, ignoreCase = true)
-            GeohashPersonRow(
-                person = person,
-                isMe = isMe,
-                isTeleported = isTeleported,
-                showHashSuffix = canonicalNicknameBase(person.displayName) in people.duplicateNames,
-                viewModel = viewModel,
-                onClick = if (isMe) null else ({ onOpen(person) }),
-                modifier = Modifier.animateItem()
+            val palette = LocalPaperPalette.current
+            NetworkSectionLabel(
+                text = stringResource(title),
+                count = members.size,
+                dotColor = if (isTeleported) palette.accentPurple else palette.accentGreen
             )
+        }
+        itemsIndexed(
+            items = members,
+            key = { _, person -> "geohash:${person.id}" },
+            contentType = { _, _ -> "person" }
+        ) { index, person ->
+            val isMe = person.id.equals(people.myPubkey, ignoreCase = true)
+            NetworkCardRow(
+                isFirst = index == 0,
+                isLast = index == members.lastIndex,
+                modifier = Modifier.animateItem()
+            ) {
+                GeohashPersonRow(
+                    person = person,
+                    isMe = isMe,
+                    isTeleported = isTeleported,
+                    showHashSuffix = canonicalNicknameBase(person.displayName) in people.duplicateNames,
+                    viewModel = viewModel,
+                    onClick = if (isMe) null else ({ onOpen(person) })
+                )
+            }
         }
     }
     section(R.string.section_on_location, people.sections.onLocation, isTeleported = false)
@@ -243,11 +255,11 @@ private fun GeohashPersonRow(
     isTeleported: Boolean,
     showHashSuffix: Boolean,
     viewModel: ChatViewModel,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    onClick: (() -> Unit)?
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val name = splitSuffix(person.displayName).first
+    // The identity hue lives on the avatar; the name stays ink so it reads first. Orange is self.
     val color = if (isMe) palette.accentOrange
     else colorForPeer(viewModel.peerIdentityForNostrPubkey(person.id), palette)
     NetworkRow(
@@ -265,21 +277,21 @@ private fun GeohashPersonRow(
                             if (isTeleported) R.string.cd_teleported
                             else R.string.section_on_location
                         ),
-                        modifier = Modifier.size(13.dp),
-                        tint = if (isTeleported) palette.accentPurple
-                        else MaterialTheme.colorScheme.primary
+                        modifier = Modifier.size(12.dp),
+                        tint = if (isTeleported) palette.accentPurple else palette.accentGreen
                     )
                 }
             )
         },
-        modifier = modifier,
         onClick = onClick
     ) {
         NetworkName(
             name = truncateNickname(name),
             suffix = if (isMe) stringResource(R.string.you_suffix)
             else geohashIdentitySuffix(person, showHashSuffix),
-            isEmphasized = isMe
+            suffixStyle = if (isMe) MaterialTheme.typography.bodyMedium else PaperType.monoValue,
+            isEmphasized = isMe,
+            color = if (isMe) palette.accentOrange else palette.ink
         )
     }
 }

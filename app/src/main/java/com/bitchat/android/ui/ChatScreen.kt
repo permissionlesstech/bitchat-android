@@ -1,15 +1,17 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.sheet.pageTop
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import android.os.Build
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 // [Goose] Bridge file share events to ViewModel via dispatcher is installed in ChatScreen composition
 
 // [Goose] Installing FileShareDispatcher handler in ChatScreen to forward file sends to ViewModel
 
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -23,27 +25,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
-import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.media.FullScreenImageViewer
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.reactions.ReactionPickerHost
@@ -63,9 +53,8 @@ import com.bitchat.android.ui.reactions.rememberReactionPickerState
 fun ChatScreen(
     viewModel: ChatViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
-    onOpenAbout: () -> Unit = { viewModel.showAppInfo() },
+    onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
-    onOpenPlaceFeed: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
     onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
     onRequestPanicConfirmation: () -> Unit = {},
@@ -218,18 +207,21 @@ fun ChatScreen(
     ) {
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         val headerHeight = ChatHeaderHeight
-        val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
 
-        // Both bars are translucent and the conversation scrolls underneath them, so their
-        // heights are reserved as list padding instead of as layout space. The composer's height
-        // varies (suggestion rows, wrapped lines), so it is measured rather than assumed.
-        var composerHeight by remember { mutableStateOf(0.dp) }
-        val density = LocalDensity.current
+        // Bridge file share from lower-level input to ViewModel
+        LaunchedEffect(Unit) {
+            com.bitchat.android.ui.events.FileShareDispatcher.setHandler { peer, channel, path ->
+                viewModel.sendFileNote(peer, channel, path)
+            }
+        }
 
         // Main content area that responds to keyboard/window insets
-        Column(
+        ConversationScaffold(
+            topContentPadding = statusBarHeight + headerHeight + ConversationHeaderFadeHeight,
             modifier = Modifier
                 .fillMaxSize()
+                .readableContentWidth()
                 .then(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         // Android 11+: Handle both IME and navigation bar insets in Compose
@@ -237,188 +229,208 @@ fun ChatScreen(
                             WindowInsets.ime.union(WindowInsets.navigationBars)
                         )
                     } else {
-
                         // Android 10 and below: Window is resized by the system (adjustResize),
                         // so only account for the navigation bar.
                         Modifier.windowInsetsPadding(WindowInsets.navigationBars)
                     }
-                )
-        ) {
-          Box(modifier = Modifier.weight(1f)) {
-            // Messages area - takes up available space, will compress when keyboard appears
-            MessagesList(
-                timeline = displayMessages,
-                currentUserNickname = nickname,
-                meshService = viewModel.meshServiceFacade,
-                mentionPeerIdentities = mentionPeerIdentities,
-                modifier = Modifier.fillMaxSize(),
-                conversationKey = conversationKey,
-                replyLabels = replyLabels,
-                contentPadding = PaddingValues(
-                    top = statusBarHeight + headerHeight,
-                    bottom = composerHeight
                 ),
-                forceScrollToBottom = forceScrollToBottom,
-                onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
-                onNicknameClick = { fullSenderName ->
-                    // Single click - mention user in text input
-                    val currentText = messageText.text
-
-                    // Extract base nickname and hash suffix from full sender name
-                    val (baseName, hashSuffix) = splitSuffix(fullSenderName)
-
-                    // Check if we're in a geohash channel to include hash suffix
-                    val selectedLocationChannel = viewModel.selectedLocationChannel.value
-                    val mentionText = if (
-                        selectedLocationChannel is ChannelID.Location &&
-                        hashSuffix.isNotEmpty()
-                    ) {
-                        // In geohash chat - include the hash suffix from the full display name
-                        "@$baseName$hashSuffix"
-                    } else {
-                        // Regular chat - just the base nickname
-                        "@$baseName"
-                    }
-
-                    val newText = when {
-                        currentText.isEmpty() -> "$mentionText "
-                        currentText.endsWith(" ") -> "$currentText$mentionText "
-                        else -> "$currentText $mentionText "
-                    }
-
-                    messageText = TextFieldValue(
-                        text = newText,
-                        selection = TextRange(newText.length)
-                    )
-                },
-                reactionPicker = reactionPicker,
-                onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
-                onMessageLongPress = { message ->
-                    // Only system lines get here; people's messages open the reaction picker.
-                    val (baseName, _) = splitSuffix(message.sender)
-                    onOpenChatUser(baseName, message.id)
-                },
-                onCancelTransfer = { msg ->
-                    viewModel.cancelMediaSend(msg.id)
-                },
-                onImageClick = { currentPath, allImagePaths, initialIndex ->
-                    viewerImagePaths = allImagePaths
-                    initialViewerIndex = initialIndex
-                    showFullScreenImageViewer = true
-                }
-            )
-
-            // Input area - overlays the bottom of the conversation
-        // Bridge file share from lower-level input to ViewModel
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        com.bitchat.android.ui.events.FileShareDispatcher.setHandler { peer, channel, path ->
-            viewModel.sendFileNote(peer, channel, path)
-        }
-    }
-
-    ChatInputSection(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .onSizeChanged { size ->
-                composerHeight = with(density) { size.height.toDp() }
-            },
-        messageText = messageText,
-        onMessageTextChange = { newText: TextFieldValue ->
-            messageText = newText
-            viewModel.setConversationDraft(selectedPrivatePeer, newText.text)
-            viewModel.updateCommandSuggestions(newText.text)
-            viewModel.updateMentionSuggestions(newText.text)
-        },
-        onSend = {
-            if (messageText.text.trim().isNotEmpty()) {
-                viewModel.sendComposerMessage(composerKey, messageText.text.trim()) { accepted ->
-                    if (accepted) {
-                        messageText = TextFieldValue("")
-                        viewModel.setConversationDraft(selectedPrivatePeer, "")
-                        // Clearing the field in code does not run onMessageTextChange,
-                        // so the popups have to be dismissed here.
-                        viewModel.clearSuggestions()
-                        forceScrollToBottom = !forceScrollToBottom
-                    }
-                }
-            }
-        },
-        onSendVoiceNote = { peer, onionOrChannel, path ->
-            viewModel.sendVoiceNote(peer, onionOrChannel, path)
-        },
-        onSendImageNote = { peer, onionOrChannel, path ->
-            viewModel.sendImageNote(peer, onionOrChannel, path)
-        },
-        onSendFileNote = { peer, onionOrChannel, path ->
-            viewModel.sendFileNote(peer, onionOrChannel, path)
-        },
-        recorderFactory = viewModel::createVoiceRecorder,
-        
-        showCommandSuggestions = showCommandSuggestions,
-        commandSuggestions = commandSuggestions,
-        showMentionSuggestions = showMentionSuggestions,
-        mentionSuggestions = mentionSuggestions,
-        mentionPeerIdentities = mentionPeerIdentities,
-        onCommandSuggestionClick = { suggestion: CommandSuggestion ->
-                    val commandText = viewModel.selectCommandSuggestion(suggestion)
-                    messageText = TextFieldValue(
-                        text = commandText,
-                        selection = TextRange(commandText.length)
-                    )
-                },
-                onMentionSuggestionClick = { mention: String ->
-                    // A retained callback may run before visibility has recomposed.
-                    if (viewModel.showMentionSuggestions.value &&
-                        mention in viewModel.mentionSuggestions.value) {
-                        val mentionText = viewModel.selectMentionSuggestion(mention, messageText.text)
+            composer = {
+                ChatInputSection(
+                    messageText = messageText,
+                    onMessageTextChange = { newText: TextFieldValue ->
+                        messageText = newText
+                        viewModel.setConversationDraft(selectedPrivatePeer, newText.text)
+                        viewModel.updateCommandSuggestions(newText.text)
+                        viewModel.updateMentionSuggestions(newText.text)
+                    },
+                    onSend = {
+                        if (messageText.text.trim().isNotEmpty()) {
+                            viewModel.sendComposerMessage(composerKey, messageText.text.trim()) { accepted ->
+                                if (accepted) {
+                                    messageText = TextFieldValue("")
+                                    viewModel.setConversationDraft(selectedPrivatePeer, "")
+                                    // Clearing the field in code does not run onMessageTextChange,
+                                    // so the popups have to be dismissed here.
+                                    viewModel.clearSuggestions()
+                                    forceScrollToBottom = !forceScrollToBottom
+                                }
+                            }
+                        }
+                    },
+                    onSendVoiceNote = { peer, onionOrChannel, path ->
+                        viewModel.sendVoiceNote(peer, onionOrChannel, path)
+                    },
+                    onSendImageNote = { peer, onionOrChannel, path ->
+                        viewModel.sendImageNote(peer, onionOrChannel, path)
+                    },
+                    onSendFileNote = { peer, onionOrChannel, path ->
+                        viewModel.sendFileNote(peer, onionOrChannel, path)
+                    },
+                    recorderFactory = viewModel::createVoiceRecorder,
+                    showCommandSuggestions = showCommandSuggestions,
+                    commandSuggestions = commandSuggestions,
+                    showMentionSuggestions = showMentionSuggestions,
+                    mentionSuggestions = mentionSuggestions,
+                    mentionPeerIdentities = mentionPeerIdentities,
+                    onCommandSuggestionClick = { suggestion: CommandSuggestion ->
+                        val commandText = viewModel.selectCommandSuggestion(suggestion)
                         messageText = TextFieldValue(
-                            text = mentionText,
-                            selection = TextRange(mentionText.length)
+                            text = commandText,
+                            selection = TextRange(commandText.length)
+                        )
+                    },
+                    onMentionSuggestionClick = { mention: String ->
+                        // A retained callback may run before visibility has recomposed.
+                        if (viewModel.showMentionSuggestions.value &&
+                            mention in viewModel.mentionSuggestions.value) {
+                            val mentionText = viewModel.selectMentionSuggestion(mention, messageText.text)
+                            messageText = TextFieldValue(
+                                text = mentionText,
+                                selection = TextRange(mentionText.length)
+                            )
+                        }
+                    },
+                    selectedPrivatePeer = null,
+                    currentChannel = currentChannel,
+                    nickname = nickname,
+                    colorScheme = colorScheme,
+                    showMediaButtons = showMediaButtons,
+                    showBridgeScopeToggle = bridgeUiState.enabled &&
+                        currentChannel == null &&
+                        selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
+                    bridgeNearbyOnly = bridgeUiState.nearbyOnly,
+                    onToggleBridgeNearbyOnly = {
+                        viewModel.setBridgeNearbyOnly(!bridgeUiState.nearbyOnly)
+                    },
+                    // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
+                    onOpenWalkieTalkie = if (
+                        currentChannel == null && selectedLocationChannel is ChannelID.Mesh
+                    ) {
+                        {
+                            focusManager.clearFocus()
+                            onOpenWalkieTalkie()
+                        }
+                    } else null,
+                    replyTarget = replyTarget,
+                    replyAccent = replyAccent,
+                    onCancelReply = { viewModel.cancelReply(composerKey) }
+                )
+            },
+            messages = { listPadding ->
+                if (!displayMessages.hasVisibleMessages()) {
+                    val isMesh = currentChannel == null && selectedLocationChannel !is ChannelID.Location
+                    val isAlone = isMesh && connectedPeers.none { it != viewModel.myPeerID }
+                    EmptyConversation(
+                        text = stringResource(
+                            if (isAlone) R.string.chat_empty_mesh else R.string.chat_empty
+                        ),
+                        contentPadding = listPadding
+                    ) {
+                        PaperHeroIcon(
+                            icon = if (isAlone) PaperIcons.Mesh else PaperIcons.MessageCircle,
+                            tint = LocalPaperPalette.current.inkMuted,
+                            size = PaperEmptyIconSize
                         )
                     }
-                },
-                selectedPrivatePeer = null,
-                currentChannel = currentChannel,
-                nickname = nickname,
-                colorScheme = colorScheme,
-                showMediaButtons = showMediaButtons,
-                showBridgeScopeToggle = bridgeUiState.enabled &&
-                    currentChannel == null &&
-                    selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
-                bridgeNearbyOnly = bridgeUiState.nearbyOnly,
-                onToggleBridgeNearbyOnly = {
-                    viewModel.setBridgeNearbyOnly(!bridgeUiState.nearbyOnly)
-                },
-                // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
-                onOpenWalkieTalkie = if (
-                    currentChannel == null && selectedLocationChannel is ChannelID.Mesh
-                ) {
-                    {
-                        focusManager.clearFocus()
-                        onOpenWalkieTalkie()
+                }
+                MessagesList(
+                    timeline = displayMessages,
+                    currentUserNickname = nickname,
+                    meshService = viewModel.meshServiceFacade,
+                    mentionPeerIdentities = mentionPeerIdentities,
+                    modifier = Modifier.fillMaxSize(),
+                    conversationKey = conversationKey,
+                    replyLabels = replyLabels,
+                    contentPadding = listPadding,
+                    forceScrollToBottom = forceScrollToBottom,
+                    onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
+                    onNicknameClick = { fullSenderName ->
+                        // Single click - mention user in text input
+                        val currentText = messageText.text
+
+                        // Extract base nickname and hash suffix from full sender name
+                        val (baseName, hashSuffix) = splitSuffix(fullSenderName)
+
+                        // Check if we're in a geohash channel to include hash suffix
+                        val selectedLocationChannel = viewModel.selectedLocationChannel.value
+                        val mentionText = if (
+                            selectedLocationChannel is ChannelID.Location &&
+                            hashSuffix.isNotEmpty()
+                        ) {
+                            // In geohash chat - include the hash suffix from the full display name
+                            "@$baseName$hashSuffix"
+                        } else {
+                            // Regular chat - just the base nickname
+                            "@$baseName"
+                        }
+
+                        val newText = when {
+                            currentText.isEmpty() -> "$mentionText "
+                            currentText.endsWith(" ") -> "$currentText$mentionText "
+                            else -> "$currentText $mentionText "
+                        }
+
+                        messageText = TextFieldValue(
+                            text = newText,
+                            selection = TextRange(newText.length)
+                        )
+                    },
+                    reactionPicker = reactionPicker,
+                    onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
+                    onMessageLongPress = { message ->
+                        // Only system lines get here; people's messages open the reaction picker.
+                        val (baseName, _) = splitSuffix(message.sender)
+                        onOpenChatUser(baseName, message.id)
+                    },
+                    onCancelTransfer = { msg ->
+                        viewModel.cancelMediaSend(msg.id)
+                    },
+                    onImageClick = { currentPath, allImagePaths, initialIndex ->
+                        viewerImagePaths = allImagePaths
+                        initialViewerIndex = initialIndex
+                        showFullScreenImageViewer = true
                     }
-                } else null,
-                replyTarget = replyTarget,
-                replyAccent = replyAccent,
-                onCancelReply = { viewModel.cancelReply(composerKey) }
-            )
-          }
-        }
+                )
+            },
+            scrollToBottom = {
+                AnimatedVisibility(
+                    visible = isScrolledUp,
+                    // Short and eased: the button appears mid-scroll, so a slow entrance draws the eye
+                    // away from the messages the user is actually reading.
+                    enter = slideInVertically(
+                        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                        initialOffsetY = { it / 2 }
+                    ) + fadeIn(tween(BitchatMotion.STANDARD_MS)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
+                        targetOffsetY = { it / 2 }
+                    ) + fadeOut(tween(BitchatMotion.QUICK_MS)),
+                ) {
+                    // A floating paper disc, lifted above the transcript by its shadow.
+                    com.bitchat.android.core.ui.component.paper.PaperIconButton(
+                        icon = PaperIcons.ArrowDown,
+                        contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
+                        onClick = { forceScrollToBottom = !forceScrollToBottom },
+                        size = 44.dp,
+                        iconSize = 20.dp,
+                    )
+                }
+            },
+        )
 
         // Floating header - positioned absolutely at top, ignores keyboard
         ChatFloatingHeader(
-            selectedPrivatePeer = null,
             currentChannel = currentChannel,
             nickname = nickname,
             viewModel = viewModel,
             colorScheme = colorScheme,
-            onSidebarToggle = {
+            onMessagesClick = {
                 focusManager.clearFocus()
                 onOpenPeerList()
             },
-            onShowAppInfo = {
+            onProfileClick = {
                 focusManager.clearFocus()
-                onOpenAbout()
+                onOpenProfile()
             },
             onPanicClear = {
                 focusManager.clearFocus()
@@ -427,50 +439,8 @@ fun ChatScreen(
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
-            },
-            onPlaceFeedClick = {
-                focusManager.clearFocus()
-                onOpenPlaceFeed()
             }
         )
-
-        // Scroll-to-bottom floating button
-        AnimatedVisibility(
-            visible = isScrolledUp,
-            // Short and eased: the button appears mid-scroll, so a slow entrance draws the eye
-            // away from the messages the user is actually reading.
-            enter = slideInVertically(
-                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                initialOffsetY = { it / 2 }
-            ) + fadeIn(tween(BitchatMotion.STANDARD_MS)),
-            exit = slideOutVertically(
-                animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-                targetOffsetY = { it / 2 }
-            ) + fadeOut(tween(BitchatMotion.QUICK_MS)),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = composerHeight + 8.dp)
-                .zIndex(1.5f)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .windowInsetsPadding(WindowInsets.ime)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 3.dp,
-                shadowElevation = 6.dp,
-                border = BorderStroke(1.dp, colorScheme.primary)
-            ) {
-                IconButton(onClick = { forceScrollToBottom = !forceScrollToBottom }) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowDownward,
-                        contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
-                        modifier = Modifier.size(22.dp),
-                        tint = colorScheme.primary
-                    )
-                }
-            }
-        }
 
         ReactionPickerHost(
             state = reactionPicker,
@@ -537,69 +507,101 @@ fun ChatInputSection(
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activePublicTalker
     }.collectAsState()
     Column(
-        // Flat, slightly translucent screen background — the same treatment as the top bar, so the
-        // two bars are visibly the same kind of surface. No gradient: a soft ramp here just looked
-        // like a smudge above a crisp hairline. The rule is inside the background so the whole bar
-        // is one surface with a top border, rather than a line floating over the conversation.
+        // Soft Paper: no rule. The composer floats on its own card and the transcript fades out
+        // under it, so the bar never reads as a separate strip.
         modifier = modifier
             .fillMaxWidth()
-            .background(colorScheme.background.copy(alpha = BarBackgroundAlpha))
-    ) {
-        // Hairline marking where chrome begins. Faint on purpose — it is a hint, not a border.
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-
-        // Command suggestions box
-        if (showCommandSuggestions && commandSuggestions.isNotEmpty()) {
-            CommandSuggestionsBox(
-                suggestions = commandSuggestions,
-                onSuggestionClick = onCommandSuggestionClick,
-                modifier = Modifier.fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0f to colorScheme.background.copy(alpha = 0f),
+                    0.4f to colorScheme.background.copy(alpha = BarBackgroundAlpha),
+                    // Solid from behind the field down, so no line of an older message shows below it.
+                    0.55f to colorScheme.background,
+                    1f to colorScheme.background,
+                )
             )
-            HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-        }
-        // Retain the final populated list while the picker exits. The state layer clears
-        // suggestions together with visibility; without this snapshot the panel would empty and
-        // snap shut before its shrink/fade animation had a frame to run.
-        var retainedMentionSuggestions by remember { mutableStateOf(emptyList<String>()) }
-        LaunchedEffect(mentionSuggestions) {
-            if (mentionSuggestions.isNotEmpty()) {
-                retainedMentionSuggestions = mentionSuggestions
-            }
-        }
-        val mentionPickerVisible = showMentionSuggestions && mentionSuggestions.isNotEmpty()
-        val displayedMentionSuggestions = mentionSuggestions.ifEmpty {
-            retainedMentionSuggestions
-        }
+    ) {
 
-        AnimatedVisibility(
-            visible = mentionPickerVisible,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-                expandVertically(
-                    animationSpec = tween(
-                        BitchatMotion.STANDARD_MS,
-                        easing = FastOutSlowInEasing
+        // Weighted, so the field below is measured first: with little room above the keyboard the
+        // lists give way (they scroll) and the composer keeps its full height.
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            // Command suggestions box. Opens and closes like the mention picker below, rather than
+            // popping in at full height and moving the whole conversation in one frame.
+            var retainedCommandSuggestions by remember { mutableStateOf(emptyList<CommandSuggestion>()) }
+            LaunchedEffect(commandSuggestions) {
+                if (commandSuggestions.isNotEmpty()) {
+                    retainedCommandSuggestions = commandSuggestions
+                }
+            }
+            val commandPanelVisible = showCommandSuggestions && commandSuggestions.isNotEmpty()
+            AnimatedVisibility(
+                visible = commandPanelVisible,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    expandVertically(
+                        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                        expandFrom = Alignment.Bottom
                     ),
-                    expandFrom = Alignment.Bottom
-                ),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-                shrinkVertically(
-                    animationSpec = tween(
-                        BitchatMotion.QUICK_MS,
-                        easing = FastOutSlowInEasing
-                    ),
-                    shrinkTowards = Alignment.Bottom
-                )
-        ) {
-            Column {
-                MentionSuggestionsBox(
-                    suggestions = displayedMentionSuggestions,
-                    mentionPeerIdentities = mentionPeerIdentities,
-                    onSuggestionClick = { nickname ->
-                        if (mentionPickerVisible) onMentionSuggestionClick(nickname)
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+                    shrinkVertically(
+                        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
+                        shrinkTowards = Alignment.Bottom
+                    )
+            ) {
+                CommandSuggestionsBox(
+                    suggestions = commandSuggestions.ifEmpty { retainedCommandSuggestions },
+                    onSuggestionClick = { suggestion ->
+                        if (commandPanelVisible) onCommandSuggestionClick(suggestion)
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 )
-                HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+            }
+            // Retain the final populated list while the picker exits. The state layer clears
+            // suggestions together with visibility; without this snapshot the panel would empty and
+            // snap shut before its shrink/fade animation had a frame to run.
+            var retainedMentionSuggestions by remember { mutableStateOf(emptyList<String>()) }
+            LaunchedEffect(mentionSuggestions) {
+                if (mentionSuggestions.isNotEmpty()) {
+                    retainedMentionSuggestions = mentionSuggestions
+                }
+            }
+            val mentionPickerVisible = showMentionSuggestions && mentionSuggestions.isNotEmpty()
+            val displayedMentionSuggestions = mentionSuggestions.ifEmpty {
+                retainedMentionSuggestions
+            }
+
+            AnimatedVisibility(
+                visible = mentionPickerVisible,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    expandVertically(
+                        animationSpec = tween(
+                            BitchatMotion.STANDARD_MS,
+                            easing = FastOutSlowInEasing
+                        ),
+                        expandFrom = Alignment.Bottom
+                    ),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+                    shrinkVertically(
+                        animationSpec = tween(
+                            BitchatMotion.QUICK_MS,
+                            easing = FastOutSlowInEasing
+                        ),
+                        shrinkTowards = Alignment.Bottom
+                    )
+            ) {
+                Column {
+                    MentionSuggestionsBox(
+                        suggestions = displayedMentionSuggestions,
+                        mentionPeerIdentities = mentionPeerIdentities,
+                        onSuggestionClick = { nickname ->
+                            if (mentionPickerVisible) onMentionSuggestionClick(nickname)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                    )
+                }
             }
         }
         // Kept through the exit animation, which would otherwise have nothing left to show.
@@ -662,64 +664,52 @@ fun ChatInputSection(
 private const val BarBackgroundAlpha = 0.88f
 
 /**
- * Fraction of the header that stays fully opaque, measured from the top.
+ * Height of the soft fade under the header.
  *
- * The header is the one place a gradient earns its keep: the status bar is transparent, so the
- * header has to be the true background colour where the two meet or the system bar stops looking
- * like part of the app. Everything below that stop matches the composer's flat translucency.
+ * The header itself is solid paper, so nothing ghosts through behind its title. Below it the
+ * transcript dissolves over this short ramp instead of being cut off at a hard edge, the same way
+ * it fades out above the floating composer.
  */
-private const val HeaderOpaqueStop = 0.72f
+private val HeaderFadeHeight = 14.dp
+
 @Composable
 private fun ChatFloatingHeader(
-    selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
     viewModel: ChatViewModel,
     colorScheme: ColorScheme,
-    onSidebarToggle: () -> Unit,
-    onShowAppInfo: () -> Unit,
+    onMessagesClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onPanicClear: () -> Unit,
-    onLocationChannelsClick: () -> Unit,
-    onPlaceFeedClick: () -> Unit
+    onLocationChannelsClick: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .zIndex(1f)
-            // Fully opaque where it meets the system status bar, fading to translucent at its
-            // lower edge. The status bar itself is transparent, so anything less than opaque at
-            // the top would let the wallpaper or a light system-bar scrim bleed through and the
-            // header would stop reading as part of the app.
-            .background(
-                Brush.verticalGradient(
-                    0f to colorScheme.background,
-                    HeaderOpaqueStop to colorScheme.background,
-                    1f to colorScheme.background.copy(alpha = BarBackgroundAlpha)
-                )
+
+    Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                // Solid paper, extended under the transparent status bar so the system bar reads as
+                // part of the app and no scrolled text shows through behind the title.
+                .background(colorScheme.background)
+                .windowInsetsPadding(WindowInsets.pageTop) // Extend into status bar area
+                .readableContentWidth()
+        ) {
+            // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
+            // applies its own minimum heights, which made the header's spacing impossible to specify
+            // exactly. Height and edge insets belong to each header variant, so that a conversation
+            // header rendered here and one rendered in a sheet are laid out identically.
+            ChatHeaderContent(
+                currentChannel = currentChannel,
+                nickname = nickname,
+                viewModel = viewModel,
+                onBackClick = { viewModel.switchToChannel(null) },
+                onMessagesClick = onMessagesClick,
+                onProfileClick = onProfileClick,
+                onProfileTripleClick = onPanicClear,
+                onLocationChannelsClick = onLocationChannelsClick
             )
-            .windowInsetsPadding(WindowInsets.statusBars) // Extend into status bar area
-    ) {
-        // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
-        // applies its own minimum heights, which made the header's spacing impossible to specify
-        // exactly. Height and edge insets belong to each header variant, so that a conversation
-        // header rendered here and one rendered in a sheet are laid out identically.
-        ChatHeaderContent(
-            selectedPrivatePeer = selectedPrivatePeer,
-            currentChannel = currentChannel,
-            nickname = nickname,
-            viewModel = viewModel,
-            onBackClick = {
-                when {
-                    selectedPrivatePeer != null -> viewModel.endPrivateChat()
-                    currentChannel != null -> viewModel.switchToChannel(null)
-                }
-            },
-            onSidebarClick = onSidebarToggle,
-            onTripleClick = onPanicClear,
-            onShowAppInfo = onShowAppInfo,
-            onLocationChannelsClick = onLocationChannelsClick,
-            onPlaceFeedClick = onPlaceFeedClick
-        )
+        }
+        ConversationHeaderFade()
     }
 }
 

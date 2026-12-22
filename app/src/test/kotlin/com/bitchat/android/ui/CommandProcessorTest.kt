@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -239,11 +240,39 @@ class CommandProcessorTest {
   }
 
   @Test
-  fun `join help includes optional password in usage and suggestions`() {
+  fun `join help includes the optional password`() {
     execute("/join")
     assertEquals("usage: /join <channel> [password]", chatState.getMessagesValue().single().content)
-    commandProcessor.updateCommandSuggestions("/j")
-    assertEquals("<channel> [password]", chatState.getCommandSuggestionsValue().first().syntax)
+  }
+
+  @Test
+  fun `suggestions leave out commands that have a button`() {
+    commandProcessor.updateCommandSuggestions("/")
+    assertEquals(
+      listOf("/clear", "/hug", "/j", "/pay", "/slap", "/unblock"),
+      chatState.getCommandSuggestionsValue().map { it.command }
+    )
+    commandProcessor.updateCommandSuggestions("/bl")
+    assertFalse(chatState.getShowCommandSuggestionsValue())
+  }
+
+  @Test
+  fun `a chosen command shows its next step until something follows it`() {
+    commandProcessor.updateCommandSuggestions("/h")
+    val text = commandProcessor.selectCommandSuggestion(chatState.getCommandSuggestionsValue().single())
+    assertEquals("/hug ", text)
+    val chosen = chatState.getCommandSuggestionsValue().single()
+    assertTrue(chosen.isChosen)
+    assertEquals(R.string.command_name_next, chosen.nextStep)
+
+    commandProcessor.updateCommandSuggestions("/hug a")
+    assertFalse(chatState.getShowCommandSuggestionsValue())
+  }
+
+  @Test
+  fun `commands with a button still explain their next step when typed`() {
+    commandProcessor.updateCommandSuggestions("/ban ")
+    assertEquals("/block", chatState.getCommandSuggestionsValue().single().command)
   }
 
   private fun execute(command: String) {
@@ -542,7 +571,8 @@ class CommandProcessorTest {
       privateChatSession = mock(),
       contactFavorites = mock(),
       meshAccess = meshAccess,
-      sessionScope = sessionScope
+      sessionScope = sessionScope,
+      mediaSendingManager = mock()
     )
     val nostrTransport: NostrTransport = mock()
     val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")

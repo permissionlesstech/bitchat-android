@@ -1,8 +1,15 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.saveable.listSaver
 import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,10 +18,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,26 +29,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,9 +58,25 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -76,20 +86,30 @@ import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.colorForPeer
+import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.delay
+
+/** Divider inset for rows led by a [PeerAvatar]. */
+private val GroupPersonDividerInset = PaperSpacing.Card + PeerAvatarSize + 12.dp
+
+private val GroupHeroAvatarSize = 88.dp
+
+private val StringSetSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toSet() }
+)
 
 @Composable
 internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
     val candidates = inviteCandidates(viewModel)
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     fun create() {
         if (name.isBlank() || isCreating) return
@@ -113,36 +133,51 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
     ) {
         item {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AboutHorizontalPadding),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // The group's own avatar, taking shape as it gets a name and members.
                 GroupAvatar(
                     name = name,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = palette.inkMuted,
                     members = selected.mapNotNull { fingerprint ->
                         candidates?.firstOrNull { it.fingerprint == fingerprint }?.let {
                             AvatarMember(it.nickname, groupMemberColor(fingerprint, palette))
                         }
                     } + AvatarMember(nickname, palette.accentOrange),
-                    size = 88.dp,
+                    size = GroupHeroAvatarSize,
                     modifier = Modifier.clearAndSetSemantics { }
                 )
-                GroupNameField(
-                    name = name,
-                    problem = problem,
-                    onNameChange = {
+                val nameLabel = stringResource(R.string.group_name_hint)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
                         name = it
                         problem = null
                     },
-                    onDone = ::create
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = nameLabel },
+                    placeholder = { Text(nameLabel) },
+                    singleLine = true,
+                    isError = problem != null,
+                    supportingText = problem?.let { message ->
+                        { Text(message, color = palette.accentRed) }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { create() }),
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    colors = paperTextFieldColors(),
+                    shape = PaperShapes.CardSmall
                 )
                 SecondaryText(
-                    stringResource(R.string.group_create_explanation),
-                    textAlign = TextAlign.Center
+                    text = stringResource(R.string.group_create_explanation),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 )
             }
         }
@@ -162,58 +197,28 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
     }
 }
 
-@Composable
-private fun GroupNameField(
-    name: String,
-    problem: String?,
-    onNameChange: (String) -> Unit,
-    onDone: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    TextField(
-        value = name,
-        onValueChange = onNameChange,
-        modifier = Modifier.fillMaxWidth(),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-        placeholder = { BodyText(stringResource(R.string.group_name_hint)) },
-        singleLine = true,
-        isError = problem != null,
-        supportingText = problem?.let { { BodyText(it) } },
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences,
-            imeAction = ImeAction.Done
-        ),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        shape = RoundedCornerShape(16.dp),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = colorScheme.surfaceVariant,
-            unfocusedContainerColor = colorScheme.surfaceVariant,
-            errorContainerColor = colorScheme.surfaceVariant,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Color.Transparent
-        )
-    )
-}
-
 /** The one action a group sheet leads up to, always in reach below its list. */
 @Composable
 private fun GroupSheetButton(text: String, isEnabled: Boolean, onClick: () -> Unit) {
-    Button(
+    PaperButton(
+        text = text,
         onClick = onClick,
         enabled = isEnabled,
-        shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding, vertical = 12.dp)
-            .defaultMinSize(minHeight = 52.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+            .padding(horizontal = PaperSpacing.Screen, vertical = 12.dp)
+    )
+}
+
+/** Section label with the number of people picked so far beside it. */
+@Composable
+private fun GroupHeading(@StringRes title: Int, count: Int) {
+    PaperSectionHeader(
+        text = stringResource(title),
+        trailing = if (count == 0) null else {
+            { MonoLabel(text = count.toString(), style = PaperType.monoSection) }
+        }
+    )
 }
 
 /** Members of a group, and for admins the ways to change who they are. */
@@ -223,6 +228,7 @@ internal fun GroupInfoSheet(
     viewModel: ChatViewModel,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalPaperPalette.current
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val canManage = group.isAdmin(myFingerprint)
     val routes = memberRoutes(group, viewModel)
@@ -245,33 +251,54 @@ internal fun GroupInfoSheet(
     }
 
     GroupSheet(title = R.string.group_info, onDismiss = onDismiss) {
+        // Identity of the group: its avatar, its name, and a whispered member count.
         item {
             Column(
-                modifier = Modifier.padding(horizontal = AboutHorizontalPadding),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "#${group.name}",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                GroupAvatar(
+                    name = group.name,
+                    color = colorForPeer(PeerIdentity.mesh(group.peerID), palette),
+                    members = remember(group.members, myFingerprint, palette) {
+                        groupAvatarMembers(group.members, myFingerprint, palette)
+                    },
+                    size = GroupHeroAvatarSize,
+                    modifier = Modifier
+                        .padding(bottom = 4.dp)
+                        .clearAndSetSemantics { }
                 )
-                SecondaryText(
-                    stringResource(
+                Text(
+                    text = group.name,
+                    style = PaperType.title,
+                    color = palette.ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                MonoLabel(
+                    text = stringResource(
                         R.string.group_members_summary,
                         group.members.size,
                         BitchatGroup.MAX_MEMBERS
                     )
                 )
-                problem?.let { BodyText(it, color = MaterialTheme.colorScheme.error) }
+                problem?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.accentRed,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
         item {
-            GroupHeading(R.string.group_members)
-            GroupCard {
+            PaperSectionHeader(stringResource(R.string.group_members))
+            PaperCard(modifier = Modifier.fillMaxWidth()) {
                 group.members.forEachIndexed { index, member ->
-                    if (index > 0) SheetCardDivider()
+                    if (index > 0) PaperDivider(startInset = GroupPersonDividerInset)
                     MemberRow(
                         member = member,
                         isSelf = member.fingerprint == myFingerprint,
@@ -292,22 +319,30 @@ internal fun GroupInfoSheet(
                     )
                 }
                 if (canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
-                    SheetCardDivider()
-                    AddRow(R.string.group_add_members) { isAdding = true }
+                    PaperDivider(startInset = GroupPersonDividerInset)
+                    AddMembersRow(onClick = { isAdding = true })
                 }
             }
         }
         item {
-            TextButton(
-                onClick = { isLeaving = true },
-                enabled = !isBusy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(AboutHorizontalPadding)
-            ) {
-                BodyText(
-                    stringResource(R.string.group_leave),
-                    color = MaterialTheme.colorScheme.error
+            PaperCard(modifier = Modifier.fillMaxWidth()) {
+                PaperRow(
+                    title = stringResource(R.string.group_leave),
+                    titleColor = palette.accentRed,
+                    enabled = !isBusy,
+                    leading = {
+                        // As wide as the avatars above, so the text lines up with their names.
+                        Box(
+                            modifier = Modifier.width(PeerAvatarSize - 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PaperRowIcon(
+                                icon = PaperIcons.LogOut,
+                                tint = palette.accentRed
+                            )
+                        }
+                    },
+                    onClick = { isLeaving = true }
                 )
             }
         }
@@ -351,7 +386,7 @@ private fun AddMembersSheet(
     onAdd: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     val candidates = inviteCandidates(viewModel)?.filterNot { group.isMember(it.fingerprint) }
     GroupSheet(
         title = R.string.group_add_members,
@@ -386,57 +421,56 @@ private fun MemberRow(
     onSetAdmin: (Boolean) -> Unit,
     onRemove: () -> Unit
 ) {
+    val palette = LocalPaperPalette.current
     var isMenuOpen by remember { mutableStateOf(false) }
     val routeLabel = when (route) {
         MemberRoute.MESH -> R.string.group_route_mesh
         MemberRoute.NOSTR -> R.string.group_route_nostr
         MemberRoute.NONE, null -> null
     }
+    val routeColor = when (route) {
+        MemberRoute.MESH -> palette.accentGreen
+        MemberRoute.NOSTR -> palette.accentPurple
+        MemberRoute.NONE, null -> null
+    }
     val details = listOfNotNull(role, routeLabel).map { stringResource(it) }
     PersonRow(
         fingerprint = member.fingerprint,
-        avatarColor = LocalBitchatPalette.current.accentOrange.takeIf { isSelf },
-        avatarName = member.nickname,
         name = if (isSelf) stringResource(R.string.group_you, member.nickname) else member.nickname,
-        details = details.joinToString(" · ")
+        avatarName = member.nickname,
+        details = details.joinToString(" · "),
+        detailDot = routeColor,
+        isSelf = isSelf
     ) {
         if (!canManage) return@PersonRow
         Box {
-            IconButton(onClick = { isMenuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(
-                        R.string.cd_group_member_actions, member.nickname
+            PaperIconButton(
+                icon = PaperIcons.EllipsisVertical,
+                contentDescription = stringResource(
+                    R.string.cd_group_member_actions, member.nickname
+                ),
+                onClick = { isMenuOpen = true },
+                elevated = false,
+                container = Color.Transparent,
+                tint = palette.inkMuted
+            )
+            PaperDropdownMenu(
+                expanded = isMenuOpen,
+                onDismissRequest = { isMenuOpen = false },
+                actions = listOf(
+                    PaperMenuAction(
+                        title = stringResource(if (isAdmin) R.string.group_demote else R.string.group_make_admin),
+                        icon = PaperIcons.ShieldCheck,
+                        onClick = { onSetAdmin(!isAdmin) }
+                    ),
+                    PaperMenuAction(
+                        title = stringResource(R.string.group_remove),
+                        icon = PaperIcons.LogOut,
+                        isDestructive = true,
+                        onClick = onRemove
                     )
                 )
-            }
-            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                DropdownMenuItem(
-                    text = {
-                        BodyText(
-                            stringResource(
-                                if (isAdmin) R.string.group_demote else R.string.group_make_admin
-                            )
-                        )
-                    },
-                    onClick = {
-                        isMenuOpen = false
-                        onSetAdmin(!isAdmin)
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        BodyText(
-                            stringResource(R.string.group_remove),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    },
-                    onClick = {
-                        isMenuOpen = false
-                        onRemove()
-                    }
-                )
-            }
+            )
         }
     }
 }
@@ -449,17 +483,41 @@ private fun CandidateList(
     @StringRes emptyText: Int,
     onToggle: (String) -> Unit
 ) {
-    if (candidates == null) return
-    if (candidates.isEmpty()) {
-        SecondaryText(
-            stringResource(emptyText),
-            modifier = Modifier.padding(horizontal = AboutHorizontalPadding)
-        )
+    val palette = LocalPaperPalette.current
+    if (candidates == null) {
+        PaperCard(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = palette.inkMuted,
+                    trackColor = palette.sunken,
+                    strokeWidth = 2.dp
+                )
+            }
+        }
         return
     }
-    GroupCard {
+    if (candidates.isEmpty()) {
+        PaperCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.padding(PaperSpacing.Card),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PaperRowIcon(icon = PaperIcons.UserPlus, tint = palette.inkMuted)
+                SecondaryText(stringResource(emptyText), modifier = Modifier.weight(1f))
+            }
+        }
+        return
+    }
+    PaperCard(modifier = Modifier.fillMaxWidth()) {
         candidates.forEachIndexed { index, candidate ->
-            if (index > 0) SheetCardDivider()
+            if (index > 0) PaperDivider(startInset = GroupPersonDividerInset)
             val isSelected = candidate.fingerprint in selected
             PersonRow(
                 fingerprint = candidate.fingerprint,
@@ -467,18 +525,51 @@ private fun CandidateList(
                 details = stringResource(
                     if (candidate.isOnMesh) R.string.group_route_mesh else R.string.group_route_nostr
                 ),
+                detailDot = if (candidate.isOnMesh) palette.accentGreen else palette.accentPurple,
                 modifier = Modifier.toggleable(
                     value = isSelected,
                     role = Role.Checkbox,
                     onValueChange = { onToggle(candidate.fingerprint) }
                 )
             ) {
-                SelectionMark(isSelected)
+                PaperCheckMark(checked = isSelected)
             }
         }
     }
 }
 
+/**
+ * A round selection mark: an empty hairline ring, or an ink disc with a check. Purely visual; the
+ * enclosing row carries the checkbox semantics.
+ */
+@Composable
+private fun PaperCheckMark(checked: Boolean) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = Modifier
+            .padding(end = 4.dp)
+            .size(24.dp)
+            .then(
+                if (checked) {
+                    Modifier.background(palette.action, CircleShape)
+                } else {
+                    Modifier.border(1.5.dp, palette.inkFaint.copy(alpha = 0.6f), CircleShape)
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = PaperIcons.Check,
+                contentDescription = null,
+                tint = palette.onAction,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+/** A person in a group list, in the colour they have in chat. */
 @Composable
 private fun PersonRow(
     fingerprint: String,
@@ -486,88 +577,69 @@ private fun PersonRow(
     details: String,
     modifier: Modifier = Modifier,
     avatarName: String = name,
-    avatarColor: Color? = null,
+    detailDot: Color? = null,
+    isSelf: Boolean = false,
     trailing: @Composable () -> Unit
 ) {
+    val palette = LocalPaperPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
-            .padding(horizontal = SheetRowHorizontal, vertical = 4.dp),
+            .heightIn(min = 60.dp)
+            .padding(start = PaperSpacing.Card, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PeerAvatar(
             name = avatarName,
-            color = avatarColor ?: groupMemberColor(fingerprint, LocalBitchatPalette.current),
+            color = if (isSelf) palette.accentOrange else groupMemberColor(fingerprint, palette),
             modifier = Modifier.clearAndSetSemantics { }
         )
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
             Text(
                 text = name,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (details.isNotEmpty()) SecondaryText(details)
+            if (details.isNotEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (detailDot != null) PaperDot(color = detailDot, size = 6.dp)
+                    MonoLabel(text = details)
+                }
+            }
         }
         trailing()
     }
 }
 
-/** A round check mark, filled when [isSelected]. The row it sits in is the actual control. */
+/** The way to add someone, lined up with the people above it. */
 @Composable
-private fun SelectionMark(isSelected: Boolean) {
-    val colorScheme = MaterialTheme.colorScheme
-    val fill by animateColorAsState(
-        targetValue = if (isSelected) colorScheme.primary else Color.Transparent,
-        animationSpec = tween(BitchatMotion.QUICK_MS),
-        label = "selectionMark"
-    )
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .background(fill, CircleShape)
-            .border(
-                width = 1.5.dp,
-                color = if (isSelected) colorScheme.primary
-                else LocalBitchatPalette.current.textTertiary,
-                shape = CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (isSelected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = colorScheme.onPrimary
-            )
-        }
-    }
-}
-
-@Composable
-private fun AddRow(@StringRes label: Int, onClick: () -> Unit) {
+private fun AddMembersRow(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = 60.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            imageVector = Icons.Filled.Add,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(width = PersonAvatarSize, height = SheetRowLeadingSlot)
+        Box(modifier = Modifier.width(PeerAvatarSize), contentAlignment = Alignment.Center) {
+            PaperRowIcon(icon = PaperIcons.UserPlus)
+        }
+        Text(
+            text = stringResource(R.string.group_add_members),
+            style = MaterialTheme.typography.bodyLarge,
+            color = LocalPaperPalette.current.ink
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        BodyText(stringResource(label), color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -577,28 +649,26 @@ internal fun ConfirmationDialog(
     text: String,
     @StringRes confirm: Int,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    confirmStyle: PaperButtonStyle = PaperButtonStyle.Destructive
 ) {
-    AlertDialog(
+    PaperAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        title = { Text(title, fontFamily = BitchatFontFamily) },
-        text = { BodyText(text) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onDismiss()
-                    onConfirm()
-                }
-            ) {
-                BodyText(stringResource(confirm), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                BodyText(stringResource(android.R.string.cancel))
-            }
-        }
+        title = title,
+        text = text,
+        confirm = PaperDialogAction(
+            text = stringResource(confirm),
+            onClick = {
+                onDismiss()
+                onConfirm()
+            },
+            style = confirmStyle
+        ),
+        dismiss = PaperDialogAction(
+            text = stringResource(android.R.string.cancel),
+            onClick = onDismiss,
+            style = PaperButtonStyle.Text
+        )
     )
 }
 
@@ -611,57 +681,39 @@ internal fun GroupSheet(
     bottomBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
-    BitchatBottomSheet(onDismissRequest = onDismiss) {
+    val listState = rememberLazyListState()
+    // The list runs on behind the navigation bar, unless a button stays below it.
+    BitchatBottomSheet(
+        onDismissRequest = onDismiss,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
+        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Column(modifier = Modifier.fillMaxSize().imePadding()) {
             BitchatSheetTopBar(
                 title = { BitchatSheetTitle(text = stringResource(title)) },
-                onClose = onDismiss
+                onClose = onDismiss,
+                backgroundAlpha = rememberTopBarAlpha(listState),
+                modifier = Modifier.zIndex(1f)
             )
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(
+                    start = PaperSpacing.Screen,
+                    end = PaperSpacing.Screen,
+                    top = 8.dp,
+                    bottom = 32.dp + if (bottomBar == null) navigationBar else 0.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group),
                 content = content
             )
-            bottomBar?.invoke()
+            if (bottomBar != null) {
+                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { bottomBar() }
+            }
         }
     }
-}
-
-@Composable
-internal fun GroupHeading(@StringRes title: Int, count: Int = 0) {
-    Text(
-        text = stringResource(title) + if (count > 0) " ($count)" else "",
-        fontFamily = BitchatFontFamily,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(horizontal = AboutHorizontalPadding)
-            .padding(bottom = 10.dp)
-            .semantics { heading() }
-    )
-}
-
-@Composable
-internal fun GroupCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding),
-        color = MaterialTheme.colorScheme.surface,
-        shape = AboutCardShape
-    ) {
-        Column { content() }
-    }
-}
-
-@Composable
-internal fun BodyText(
-    text: String,
-    color: Color = Color.Unspecified
-) {
-    Text(text = text, fontFamily = BitchatFontFamily, fontSize = 14.sp, color = color)
 }
 
 @Composable
@@ -674,10 +726,8 @@ internal fun SecondaryText(
         text = text,
         textAlign = textAlign,
         modifier = modifier,
-        fontFamily = BitchatFontFamily,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalPaperPalette.current.inkMuted
     )
 }
 

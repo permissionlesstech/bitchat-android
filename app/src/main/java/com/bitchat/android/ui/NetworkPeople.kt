@@ -96,7 +96,8 @@ internal fun rememberNetworkPeople(
                 fingerprints = fingerprints,
                 verifiedFingerprints = verifiedFingerprints,
                 directPeers = directPeers,
-                wifiAwarePeerIDs = wifiAwarePeers.keys
+                wifiAwarePeerIDs = wifiAwarePeers.keys,
+                unnamedLabel = unknownPersonLabel(context)
             )
         }
     }
@@ -117,7 +118,9 @@ private fun collectNetworkPeople(
     fingerprints: Map<String, String>,
     verifiedFingerprints: Set<String>,
     directPeers: Map<String, Boolean>,
-    wifiAwarePeerIDs: Set<String>
+    wifiAwarePeerIDs: Set<String>,
+    /** Stands in for a name we have not heard yet, instead of a raw ID. */
+    unnamedLabel: String
 ): NetworkPeople {
     val ourFavorites = runCatching { FavoritesPersistenceService.shared.getOurFavorites() }
         .getOrDefault(emptyList())
@@ -142,7 +145,7 @@ private fun collectNetworkPeople(
         val fingerprint = fingerprints[peerID]
         NetworkPerson(
             peerID = peerID,
-            displayName = nicknames[peerID] ?: peerID.take(12),
+            displayName = nicknames[peerID] ?: unnamedLabel,
             isConnected = true,
             isFavorite = if (fingerprint != null) fingerprint in favoritePeers
             else viewModel.isFavorite(peerID),

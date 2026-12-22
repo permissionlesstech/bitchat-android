@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.session
 
+import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.ui.MediaSendingManager
+import com.bitchat.android.model.BitchatMessageType
 import android.app.Application
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -48,6 +51,7 @@ class MessageSender @Inject constructor(
     private val groupChatSession: GroupChatSession,
     private val privateChatSession: PrivateChatSession,
     private val contactFavorites: ContactFavorites,
+    private val mediaSendingManager: MediaSendingManager,
     private val meshAccess: MeshAccess,
     private val sessionScope: ChatSessionScope
 ) : CommandHost {
@@ -107,7 +111,7 @@ class MessageSender @Inject constructor(
             MessageRouter.RouteResult.DROPPED ->
                 messageManager.updateMessageDeliveryStatus(
                     messageId,
-                    DeliveryStatus.Failed("Message could not be sent")
+                    SEND_FAILED
                 )
             else -> Unit
         }
@@ -117,9 +121,9 @@ class MessageSender @Inject constructor(
         privateChatSession.showSheet(peerID)
     }
 
-    override fun onPeerBlocked(peerID: String) {
-        privateChatSession.closeIfShowing(peerID)
-    }
+    override fun blockPerson(peerID: String): Boolean = privateChatSession.blockPerson(peerID)
+
+    override fun unblockPerson(peerID: String): Boolean = privateChatSession.unblockPerson(peerID)
 
     override fun blockUserInGeohash(targetNickname: String, pubkeyHex: String?) {
         geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)
@@ -308,6 +312,39 @@ class MessageSender @Inject constructor(
         }
     }
 
+    /**
+     * Sends a private message that failed once more, in place: it keeps its ID, so a recipient who
+     * did get it the first time will not see it twice. See [MediaSendingManager.retryFailed] for
+     * media.
+     *
+     * [message] is what the screen showed. Nothing is sent if it has arrived since, or is already
+     * being sent again. A Crew Mode check-in is refused: sent as text it would lose its signed
+     * status and position, so an SOS would alert nobody.
+     */
+    fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) {
+        if (!message.isPrivate) return
+        if (isCrewCheckIn(message, conversationPeerID)) return
+        if (message.type != BitchatMessageType.Message) {
+            mediaSendingManager.retryFailed(message, conversationPeerID)
+            return
+        }
+        if (!messageManager.claimFailedPrivateMessage(message.id)) return
+        sessionScope.scope.launch {
+            if (GroupIds.isGroup(conversationPeerID)) {
+                if (!groupChatSession.resend(message, conversationPeerID)) {
+                    messageManager.updateMessageDeliveryStatus(message.id, SEND_FAILED)
+                }
+            } else {
+                routePrivateMessage(
+                    content = message.content,
+                    peerID = ContactDirectory.canonicalConversationId(conversationPeerID),
+                    recipientNickname = message.recipientNickname.orEmpty(),
+                    messageId = message.id
+                )
+            }
+        }
+    }
+
     private fun sendPrivateConversationMessage(
         targetPeerID: String,
         content: String,
@@ -364,12 +401,21 @@ class MessageSender @Inject constructor(
                     MessageRouter.RouteResult.DROPPED ->
                         messageManager.updateMessageDeliveryStatus(
                             messageId,
-                            DeliveryStatus.Failed("Message could not be sent")
+                            SEND_FAILED
                         )
                     else -> Unit
                 }
             }
             onAccepted(accepted)
         }
+    }
+
+    companion object {
+        /** Whether [message] is a check-in to a group, which only Crew Radar can send again. */
+        internal fun isCrewCheckIn(message: BitchatMessage, conversationPeerID: String): Boolean =
+            message.type == BitchatMessageType.Message && GroupIds.isGroup(conversationPeerID) &&
+                CrewCheckInStatus.ofFallbackText(message.content) != null
+
+        private val SEND_FAILED = DeliveryStatus.Failed("Message could not be sent")
     }
 }

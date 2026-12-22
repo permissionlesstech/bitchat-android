@@ -1,19 +1,12 @@
 package com.bitchat.android.ui.debug
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Article
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,31 +17,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSegmented
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorLogLine
 import com.bitchat.android.net.TorMode
-import com.bitchat.android.ui.AboutHorizontalPadding
-import com.bitchat.android.ui.SettingsToggleRow
-import com.bitchat.android.ui.SheetRowHorizontal
-import com.bitchat.android.ui.SheetRowLeadingGutter
-import com.bitchat.android.ui.SheetRowLeadingSlot
-import com.bitchat.android.ui.SheetRowVertical
-import com.bitchat.android.ui.placefeed.PlaceFeedChoiceBar
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.torStatusDisplay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 internal enum class DebugLogSource { MESH, TOR }
+
+/** Log lines run to hundreds of rows, so they are set a size below other machine values. */
+private val LogLineStyle = PaperType.monoValue.copy(fontSize = 11.sp, lineHeight = 16.sp)
 
 @Immutable
 internal data class DebugLogLine(
@@ -80,8 +75,8 @@ internal fun LazyListScope.debugLogsTab(
     formatTime: (Long) -> String
 ) {
     item(key = "log_source") {
-        Box(Modifier.padding(start = AboutHorizontalPadding, end = AboutHorizontalPadding, top = 20.dp)) {
-            PlaceFeedChoiceBar(
+        Box(Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = PaperSpacing.Group)) {
+            PaperSegmented(
                 options = DebugLogSource.entries,
                 selected = source,
                 label = {
@@ -129,8 +124,8 @@ internal fun LazyListScope.debugLogsTab(
 private fun VerboseLoggingCard(manager: DebugSettingsManager) {
     val verbose by manager.verboseLoggingEnabled.collectAsStateWithLifecycle()
     DebugCard {
-        SettingsToggleRow(
-            icon = Icons.AutoMirrored.Filled.Article,
+        PaperToggleRow(
+            icon = PaperIcons.Terminal,
             title = stringResource(R.string.debug_verbose_logging),
             subtitle = stringResource(R.string.debug_verbose_hint),
             checked = verbose,
@@ -144,58 +139,32 @@ private fun TorStatusCard() {
     val tor = remember { ArtiTorManager.getInstance() }
     val status by tor.statusFlow.collectAsStateWithLifecycle()
     val display = torStatusDisplay(status)
-    val colorScheme = MaterialTheme.colorScheme
     DebugCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {}
-                .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SheetRowLeadingGutter)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Security,
-                contentDescription = null,
-                tint = colorScheme.primary,
-                modifier = Modifier.size(SheetRowLeadingSlot)
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.about_tor_title),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurface
-                )
-                val port = status.socksPort ?: tor.currentSocksAddress()?.port
-                DebugCaption(
-                    when {
-                        status.mode == TorMode.OFF -> stringResource(R.string.debug_tor_off_hint)
-                        status.state != ArtiTorManager.TorState.ERROR && port != null ->
-                            stringResource(R.string.debug_tor_socks_fmt, port)
-                        else -> stringResource(R.string.about_tor_route)
-                    }
-                )
+        val port = status.socksPort ?: tor.currentSocksAddress()?.port
+        PaperRow(
+            title = stringResource(R.string.about_tor_title),
+            subtitle = when {
+                status.mode == TorMode.OFF -> stringResource(R.string.debug_tor_off_hint)
+                status.state != ArtiTorManager.TorState.ERROR && port != null ->
+                    stringResource(R.string.debug_tor_socks_fmt, port)
+                else -> stringResource(R.string.about_tor_route)
+            },
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+            leading = { PaperRowIcon(icon = PaperIcons.ShieldCheck) },
+            trailing = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PaperDot(color = display.color)
+                    Text(
+                        text = display.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = display.color
+                    )
+                }
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .background(display.color, CircleShape)
-                )
-                Text(
-                    text = display.label,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = display.color
-                )
-            }
-        }
+        )
     }
 }
 
@@ -206,13 +175,13 @@ private fun LogRow(
     isLast: Boolean,
     formatTime: (Long) -> String
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                start = SheetRowHorizontal,
-                end = SheetRowHorizontal,
+                start = PaperSpacing.Card,
+                end = PaperSpacing.Card,
                 top = if (isFirst) 14.dp else 3.dp,
                 bottom = if (isLast) 14.dp else 3.dp
             ),
@@ -220,17 +189,13 @@ private fun LogRow(
     ) {
         Text(
             text = remember(line.timestampMs, formatTime) { formatTime(line.timestampMs) },
-            fontFamily = BitchatFontFamily,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = LocalBitchatPalette.current.textTertiary
+            style = LogLineStyle,
+            color = palette.inkFaint
         )
         Text(
             text = line.text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = if (line.isError) colorScheme.error else colorScheme.onSurface,
+            style = LogLineStyle,
+            color = if (line.isError) palette.accentRed else palette.ink,
             modifier = Modifier.weight(1f)
         )
     }

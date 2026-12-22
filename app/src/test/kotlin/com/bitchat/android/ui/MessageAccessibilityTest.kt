@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -21,7 +22,9 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -153,6 +156,21 @@ class MessageAccessibilityTest {
                 SemanticsProperties.Text in semantics,
             )
         }
+    }
+
+    @Test
+    fun `a private file on its way out shows its progress, not a delivery count`() {
+        val message = BitchatMessage(
+            sender = "alex",
+            content = "synthetic.m4a",
+            timestamp = Date(1_000L),
+            isPrivate = true,
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(reached = 3, total = 4),
+        )
+        compose.setContent {
+            PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
+        }
+        compose.onNodeWithText("${RtlBidiHelper.isolate("TIME")} · 75%").assertIsDisplayed()
     }
 
     @Test

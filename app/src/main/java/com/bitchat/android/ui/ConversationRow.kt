@@ -1,26 +1,13 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.MarkEmailRead
-import androidx.compose.material.icons.outlined.MarkEmailUnread
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -47,15 +34,23 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.launch
+
+/** Two lines of text beside the avatar. */
+private val ConversationRowMinHeight = 68.dp
 
 /** What the list can do with a conversation besides opening it. */
 internal class ConversationActions(
@@ -95,6 +90,8 @@ internal fun ConversationItem(
     viewModel: ChatViewModel,
     myFingerprint: String,
     actions: ConversationActions,
+    isFirst: Boolean,
+    isLast: Boolean,
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
@@ -104,14 +101,13 @@ internal fun ConversationItem(
     val canToggleRead = conversation.hasMessages || conversation.isNewGroup
     val readAction = RowAction(
         label = stringResource(if (isUnread) R.string.mark_read else R.string.mark_unread),
-        icon = if (isUnread) Icons.Outlined.MarkEmailRead else Icons.Outlined.MarkEmailUnread
+        icon = if (isUnread) PaperIcons.MailOpen else PaperIcons.Mail
     ) { actions.onSetRead(conversation, isUnread) }
     val removeAction = RowAction(
         label = stringResource(
             if (conversation.group != null) R.string.group_leave else R.string.delete
         ),
-        icon = if (conversation.group != null) Icons.AutoMirrored.Outlined.Logout
-        else Icons.Outlined.Delete,
+        icon = if (conversation.group != null) PaperIcons.LogOut else PaperIcons.Trash,
         isDestructive = true
     ) { actions.onRemove(conversation) }
     val menu = buildList {
@@ -121,7 +117,7 @@ internal fun ConversationItem(
                     if (conversation.isPinned) R.string.unpin_conversation
                     else R.string.pin_conversation
                 ),
-                icon = Icons.Outlined.PushPin
+                icon = PaperIcons.Pin
             ) { actions.onTogglePinned(conversation) }
         )
         add(
@@ -130,8 +126,7 @@ internal fun ConversationItem(
                     if (conversation.isMuted) R.string.unmute_conversation
                     else R.string.mute_conversation
                 ),
-                icon = if (conversation.isMuted) Icons.Outlined.Notifications
-                else Icons.Outlined.NotificationsOff
+                icon = if (conversation.isMuted) PaperIcons.Bell else PaperIcons.BellOff
             ) { actions.onToggleMuted(conversation) }
         )
         if (canToggleRead) add(readAction)
@@ -160,55 +155,62 @@ internal fun ConversationItem(
         }
     }
 
-    SwipeToDismissBox(
-        state = dismissState,
-        modifier = modifier,
-        enableDismissFromStartToEnd = canToggleRead,
-        onDismiss = onSwiped,
-        backgroundContent = {
-            when (dismissState.dismissDirection) {
-                SwipeToDismissBoxValue.StartToEnd -> SwipeBackground(readAction, Alignment.CenterStart)
-                SwipeToDismissBoxValue.EndToStart -> SwipeBackground(removeAction, Alignment.CenterEnd)
-                SwipeToDismissBoxValue.Settled -> Unit
+    NetworkCardRow(isFirst = isFirst, isLast = isLast, modifier = modifier) {
+        SwipeToDismissBox(
+            state = dismissState,
+            enableDismissFromStartToEnd = canToggleRead,
+            onDismiss = onSwiped,
+            backgroundContent = {
+                // Nothing behind the row at rest: a coloured layer there bleeds through the card's
+                // anti-aliased corners as a faint rim.
+                when (dismissState.dismissDirection) {
+                    SwipeToDismissBoxValue.StartToEnd -> SwipeBackground(readAction, Alignment.CenterStart)
+                    SwipeToDismissBoxValue.EndToStart -> SwipeBackground(removeAction, Alignment.CenterEnd)
+                    SwipeToDismissBoxValue.Settled -> Unit
+                }
             }
+        ) {
+            ConversationRow(
+                conversation = conversation,
+                presence = rememberPresence(conversation, directPeerIDs, wifiAwarePeerIDs, viewModel),
+                marks = rememberMarks(conversation, viewModel),
+                color = conversationColor(conversation, viewModel),
+                myFingerprint = myFingerprint,
+                menu = menu,
+                onClick = { actions.onOpen(conversation) }
+            )
         }
-    ) {
-        ConversationRow(
-            conversation = conversation,
-            presence = rememberPresence(conversation, directPeerIDs, wifiAwarePeerIDs, viewModel),
-            marks = rememberMarks(conversation, viewModel),
-            color = conversationColor(conversation, viewModel),
-            myFingerprint = myFingerprint,
-            menu = menu,
-            onClick = { actions.onOpen(conversation) }
-        )
     }
 }
 
+/**
+ * What a swipe is about to do. Reading is ordinary and reversible: ink on the sunken well. Removing
+ * is destructive: warm red.
+ */
 @Composable
 private fun SwipeBackground(action: RowAction, alignment: Alignment) {
-    val colorScheme = MaterialTheme.colorScheme
-    val content = if (action.isDestructive) colorScheme.onErrorContainer
-    else colorScheme.onPrimaryContainer
+    val palette = LocalPaperPalette.current
+    val content = if (action.isDestructive) palette.onAccentRed else palette.ink
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (action.isDestructive) colorScheme.errorContainer
-                else colorScheme.primaryContainer
-            )
+            .background(if (action.isDestructive) palette.accentRed else palette.sunken)
             .padding(horizontal = 24.dp),
         contentAlignment = alignment
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(action.icon, contentDescription = null, tint = content)
+            Icon(
+                imageVector = action.icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = content
+            )
             Text(
                 text = action.label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge,
                 color = content
             )
         }
@@ -225,14 +227,15 @@ private fun ConversationRow(
     menu: List<RowAction>,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     var showsMenu by remember { mutableStateOf(false) }
     val group = conversation.group
     val isUnread = conversation.unreadCount > 0 || conversation.isNewGroup
-    val draft = conversation.draft?.takeIf(String::isNotBlank)
+    val hasDraft = !conversation.draft.isNullOrBlank()
     val (name, suffix) = if (group != null) conversation.displayName to ""
     else splitSuffix(conversation.displayName)
+    // People out of range read as inactive at a glance.
+    val isOffline = group == null && !conversation.isConnected
     val preview = conversationPreviewText(conversation)
     val time = if (conversation.latestMessageAt > 0) {
         conversationTimeLabel(conversation.latestMessageAt)
@@ -280,7 +283,10 @@ private fun ConversationRow(
                     PeerAvatar(
                         name = name,
                         color = color,
-                        size = ConversationAvatarSize,
+                        isFavorite = marks.isFavorite,
+                        theyFavoritedUs = marks.theyFavoritedUs,
+                        isVerified = marks.isVerified,
+                        isOffline = isOffline,
                         badge = if (!isReachable) null else {
                             {
                                 ReachabilityBadge(
@@ -295,7 +301,7 @@ private fun ConversationRow(
             },
             modifier = Modifier
                 // Opaque, so that swiping it reveals the action behind it.
-                .background(colorScheme.background)
+                .background(palette.card)
                 .semantics(mergeDescendants = true) {
                     contentDescription = description
                     customActions = menu.map { action ->
@@ -305,93 +311,71 @@ private fun ConversationRow(
                         }
                     }
                 },
-            verticalPadding = 11.dp,
+            minHeight = ConversationRowMinHeight,
             onClick = onClick,
             onLongClick = { showsMenu = true },
             onLongClickLabel = stringResource(R.string.conversation_actions),
             details = {
-                NetworkDetail(
+                Text(
                     text = preview,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (hasDraft) FontWeight.Medium else FontWeight.Normal
+                    ),
                     color = when {
-                        draft != null -> palette.accentOrange
-                        isUnread -> colorScheme.onSurface
-                        else -> colorScheme.onSurfaceVariant
-                    }
+                        hasDraft -> palette.accentOrange
+                        isUnread -> palette.ink
+                        else -> palette.inkMuted
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                if (conversation.isPinned) {
-                    Icon(
-                        imageVector = Icons.Filled.PushPin,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = palette.textTertiary
-                    )
-                }
                 if (conversation.isNewGroup && conversation.unreadCount == 0) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .background(palette.accentOrange, CircleShape)
-                    )
+                    PaperDot(color = palette.accentOrange, size = 10.dp)
                 }
-                UnreadBadge(count = conversation.unreadCount, isQuiet = conversation.isMuted)
+                PeerUnreadBadge(count = conversation.unreadCount, isQuiet = conversation.isMuted)
             }
         ) {
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 NetworkName(
                     name = if (group != null) name else truncateNickname(name),
                     suffix = suffix,
                     isEmphasized = isUnread,
-                    isVerified = marks.isVerified,
-                    isFavorite = marks.isFavorite,
-                    theyFavoritedUs = marks.theyFavoritedUs
+                    color = if (isOffline && !isUnread) palette.inkMuted else palette.ink
                 )
-                if (conversation.isMuted) {
-                    Icon(
-                        imageVector = Icons.Outlined.NotificationsOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = palette.textTertiary
-                    )
-                }
+                if (conversation.isPinned) StateGlyph(PaperIcons.Pin)
+                if (conversation.isMuted) StateGlyph(PaperIcons.BellOff)
             }
-            Text(
+            MonoLabel(
                 text = time,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isUnread && !conversation.isMuted) colorScheme.onSurface
-                else palette.textTertiary,
-                maxLines = 1
+                color = if (isUnread && !conversation.isMuted) palette.accentOrange else palette.inkFaint
             )
         }
 
         // Anchored under the text, where the finger that opened it is not in the way.
-        Box(modifier = Modifier.align(Alignment.BottomStart).padding(start = 78.dp)) {
-            DropdownMenu(
+        Box(modifier = Modifier.align(Alignment.BottomStart).padding(start = NetworkRowDividerInset)) {
+            PaperDropdownMenu(
                 expanded = showsMenu,
                 onDismissRequest = { showsMenu = false },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = colorScheme.surfaceVariant
-            ) {
-                menu.forEach { action ->
-                    val tint = if (action.isDestructive) colorScheme.error else colorScheme.onSurface
-                    DropdownMenuItem(
-                        text = { Text(action.label, color = tint) },
-                        leadingIcon = {
-                            Icon(action.icon, contentDescription = null, tint = tint)
-                        },
-                        onClick = {
-                            showsMenu = false
-                            action.run()
-                        }
-                    )
-                }
-            }
+                actions = menu.map { PaperMenuAction(it.label, it.icon, it.isDestructive, onClick = it.run) }
+            )
         }
     }
+}
+
+/** Pinned or muted. The row's description and menu say the same in words. */
+@Composable
+private fun StateGlyph(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(13.dp),
+        tint = LocalPaperPalette.current.inkFaint
+    )
 }
 
 /** The latest message in one line, with its author where that is not obvious. */
@@ -406,16 +390,18 @@ private fun conversationPreviewText(conversation: ConversationSummary): String {
             R.plurals.group_member_count, group.members.size, group.members.size
         )
     }
+    if (conversation.latestReaction != null && conversation.latestMessageIsOutgoing) {
+        return stringResource(R.string.conversation_you_reacted, conversation.latestReaction)
+    }
     val text = when {
         conversation.latestReaction != null ->
             stringResource(R.string.reaction_preview, conversation.latestReaction)
         conversation.latestMessageType == BitchatMessageType.Image ->
-            stringResource(R.string.notification_sent_image)
+            stringResource(R.string.reply_preview_photo)
         conversation.latestMessageType == BitchatMessageType.Audio ->
-            stringResource(R.string.notification_sent_voice)
+            stringResource(R.string.reply_preview_voice)
         conversation.latestMessageType == BitchatMessageType.File ->
-            conversation.latestMessagePreview.takeIf(String::isNotBlank)?.let { "📎 $it" }
-                ?: stringResource(R.string.notification_sent_file)
+            conversation.latestMessagePreview.ifBlank { stringResource(R.string.reply_preview_file) }
         else -> conversation.latestMessagePreview.ifBlank { "…" }
     }
     return when {
@@ -429,12 +415,10 @@ private fun conversationPreviewText(conversation: ConversationSummary): String {
 
 @Composable
 private fun conversationColor(conversation: ConversationSummary, viewModel: ChatViewModel): Color {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     return when {
         conversation.group != null ->
             colorForPeer(PeerIdentity.mesh(conversation.conversationID), palette)
-        // People out of range lose their identity color, so they read as inactive at a glance.
-        !conversation.isConnected -> palette.textTertiary
         else -> colorForPeer(
             conversation.nostrPubkey?.let(viewModel::peerIdentityForNostrPubkey)
                 ?: viewModel.peerIdentityForMeshPeer(conversation.conversationID),

@@ -37,7 +37,7 @@ data class PeerColorStyle(
  * The djb2 hash and hue adjustment are byte-identical to the iOS implementation. Orange is
  * avoided because it is reserved for the current user.
  */
-fun colorForPeer(identity: PeerIdentity, palette: BitchatPalette): Color {
+fun colorForPeer(identity: PeerIdentity, style: PeerColorStyle): Color {
     var hash = 5381UL
     for (byte in identity.stableKey.toByteArray()) {
         hash = ((hash shl 5) + hash) + byte.toUByte().toULong()
@@ -49,10 +49,12 @@ fun colorForPeer(identity: PeerIdentity, palette: BitchatPalette): Color {
         hue = (hue + 0.12) % 1.0
     }
 
-    val style = palette.peerColors
     return Color.hsv(
         hue = (hue * 360).toFloat(),
         saturation = style.saturation,
         value = style.value
     )
 }
+
+fun colorForPeer(identity: PeerIdentity, palette: BitchatPalette): Color =
+    colorForPeer(identity, palette.peerColors)
