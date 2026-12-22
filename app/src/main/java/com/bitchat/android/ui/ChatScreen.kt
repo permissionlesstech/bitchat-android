@@ -99,9 +99,12 @@ fun ChatScreen(
 
     LaunchedEffect(selectedPrivatePeer) {
         if (selectedPrivatePeer != null) {
-            messageText = TextFieldValue(
-                viewModel.conversationDraft(selectedPrivatePeer)
-            )
+            val draft = viewModel.conversationDraft(selectedPrivatePeer)
+            messageText = TextFieldValue(draft)
+            // Setting the field in code does not run onMessageTextChange, so the
+            // popups have to be re-synced with the restored draft here.
+            viewModel.updateCommandSuggestions(draft)
+            viewModel.updateMentionSuggestions(draft)
         }
     }
 
@@ -278,6 +281,11 @@ fun ChatScreen(
                             text = commandText,
                             selection = TextRange(commandText.length)
                         )
+                        // A code-driven edit skips onMessageTextChange; call the same
+                        // draft and popup handlers here.
+                        viewModel.setConversationDraft(selectedPrivatePeer, commandText)
+                        viewModel.updateCommandSuggestions(commandText)
+                        viewModel.updateMentionSuggestions(commandText)
                     },
                     onMentionSuggestionClick = { mention: String ->
                         // A retained callback may run before visibility has recomposed.
@@ -288,6 +296,11 @@ fun ChatScreen(
                                 text = mentionText,
                                 selection = TextRange(mentionText.length)
                             )
+                            // A code-driven edit skips onMessageTextChange; call the same
+                            // draft and popup handlers here.
+                            viewModel.setConversationDraft(selectedPrivatePeer, mentionText)
+                            viewModel.updateCommandSuggestions(mentionText)
+                            viewModel.updateMentionSuggestions(mentionText)
                         }
                     },
                     selectedPrivatePeer = null,
@@ -374,6 +387,14 @@ fun ChatScreen(
                             text = newText,
                             selection = TextRange(newText.length)
                         )
+                        // Setting the field in code does not run onMessageTextChange, so
+                        // the popups have to be re-synced with the new text here. The
+                        // inserted mention ends with a space, which hides an open popup.
+                        // Match the typing handler: setConversationDraft returns before
+                        // updating storage when selectedPrivatePeer is null or blank.
+                        viewModel.setConversationDraft(selectedPrivatePeer, newText)
+                        viewModel.updateCommandSuggestions(newText)
+                        viewModel.updateMentionSuggestions(newText)
                     },
                     reactionPicker = reactionPicker,
                     onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
