@@ -617,7 +617,7 @@ private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
             )
         } else {
             Icon(
-                painter = painterResource(R.drawable.ic_spec_range),
+                imageVector = PaperIcons.Mesh,
                 contentDescription = null,
                 modifier = Modifier.size(HeaderIconSize),
                 tint = palette.accentGreen

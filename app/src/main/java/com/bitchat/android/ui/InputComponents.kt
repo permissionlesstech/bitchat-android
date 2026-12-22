@@ -880,8 +880,8 @@ private fun SendButton(
 
 /**
  * How far a message in `#mesh` travels while the mesh bridge is on: the bridge's glyph while it also
- * goes over the internet, the tower of the "Nearby" chat while it stays in radio range. An icon alone cannot
- * explain that, so a tap names both choices instead of switching at once.
+ * goes over the internet, a radio tower while it stays in radio range. An icon alone cannot explain
+ * that, so a tap names both choices instead of switching at once.
  */
 @Composable
 internal fun BridgeScopeButton(
