@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">グループの作成者は常に管理者です</string>
     <string name="group_unavailable">このプライベートグループは利用できません</string>
     <string name="group_send_failed">メッセージを暗号化できませんでした</string>
-    <string name="group_media_voice_only">グループで送れるのは今のところ音声メッセージだけです。ほかのファイルにはまだ対応していません</string>
     <string name="message_not_delivered_retry">未配信 · タップして再試行</string>
     <string name="media_retry_file_gone">再送信できません。ファイルがこのスマートフォンに残っていません。</string>
     <string name="group_message_not_delivered">未配信</string>
@@ -957,6 +956,9 @@
     <string name="bridge_people_section_title">ブリッジの向こう側</string>
     <string name="cd_bridge_scope_bridged">ブリッジ中: メッセージはメッシュブリッジの向こう側の人にも届きます</string>
     <string name="cd_bridge_scope_nearby_only">近くのみ: メッセージは電波の届く範囲にのみ送られます</string>
+    <string name="bridge_scope_bridged_hint">近くにいて電波の届かない人にも、インターネット経由で届きます</string>
+    <string name="bridge_scope_nearby_only">近くのみ</string>
+    <string name="bridge_scope_nearby_only_hint">電波の届く範囲の人にだけ届きます</string>
     <string name="cd_bridged_message">メッシュブリッジ経由で届きました</string>
     <string name="cd_bridged_peers">ブリッジの向こう側に %1$d 人</string>
 

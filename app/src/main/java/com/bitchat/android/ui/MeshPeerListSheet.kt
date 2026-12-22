@@ -9,8 +9,6 @@ import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import com.bitchat.android.ui.session.MessageSender
 import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.content.Context
-import com.bitchat.android.ui.theme.colorForPeer
-import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.ui.reactions.ReactionPickerHost
@@ -48,16 +46,11 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
-import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.nostr.AccountNostrConversations
-import com.bitchat.android.nostr.GeohashAliasRegistry
-import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.launch
 import com.bitchat.android.services.ConversationStoreState
 
@@ -515,7 +508,7 @@ private fun BridgedPersonRow(person: com.bitchat.android.bridge.BridgedParticipa
                 color = color,
                 badge = {
                     Icon(
-                        imageVector = PaperIcons.Mesh,
+                        imageVector = PaperIcons.Globe,
                         contentDescription = null,
                         modifier = Modifier.size(12.dp),
                         tint = color
@@ -546,9 +539,7 @@ internal class OpenTimeline {
     }
 }
 
-/**
- * Nested Private Chat Sheet - iOS-style nested bottom sheet
- */
+/** A chat with one person or a private group. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrivateChatSheet(
@@ -556,26 +547,22 @@ fun PrivateChatSheet(
     peerID: String,
     viewModel: ChatViewModel,
     onDismiss: () -> Unit,
+    /** Called once this page has gone, whichever way. */
+    onLeft: () -> Unit,
+    /** Opens the overview of the group or the person. */
+    onOpenInfo: () -> Unit,
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
     onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget) -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
-    val peerNicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
-    val peerDirectMap by viewModel.peerDirect.collectAsStateWithLifecycle()
-    val peerSessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
-    val favoritePeers by viewModel.favoritePeers.collectAsStateWithLifecycle()
-    val peerFavoritedUs by viewModel.peerFavoritedUs.collectAsStateWithLifecycle()
-    val peerFingerprints by viewModel.peerFingerprints.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val group = remember(peerID, groups) { groups.firstOrNull { it.peerID == peerID } }
     val isGroupConversation = GroupIds.isGroup(peerID)
-    var showGroupInfo by remember(peerID) { mutableStateOf(false) }
-    if (isPresented && showGroupInfo && group != null) {
-        GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
-    }
+    val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     var showCrewRadar by rememberSaveable(peerID) { mutableStateOf(false) }
     val pendingCrewRadarPeer by viewModel.pendingCrewRadarPeer.collectAsStateWithLifecycle()
     LaunchedEffect(peerID, pendingCrewRadarPeer) {
@@ -586,190 +573,73 @@ fun PrivateChatSheet(
     if (isPresented && showCrewRadar && group != null) {
         CrewRadarSheet(
             group = group,
-            myFingerprint = remember(group) { viewModel.getMyFingerprint().lowercase() },
+            myFingerprint = myFingerprint,
             onDismiss = { showCrewRadar = false }
         )
     }
 
     // Someone in the group asking for help shows here too, not only on the radar.
     val crewAlerts = if (isPresented && group != null) {
-        rememberCrewAlerts(group, remember(group) { viewModel.getMyFingerprint().lowercase() })
+        rememberCrewAlerts(group, myFingerprint)
     } else {
         emptyList()
     }
-
-    val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
-    val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
-    val contactResolution = remember(peerID, connectedPeers, favoritePeers) {
-        ContactDirectory.resolve(peerID)
-    }
-    val activeMeshPeerID = contactResolution.meshPeerID
-    val isWifiAware = activeMeshPeerID in wifiAwareConnected.keys || peerID in wifiAwareConnected.keys
 
     // Start private chat when screen opens and release ownership cleanly when popped.
     LaunchedEffect(peerID) {
         viewModel.startPrivateChat(peerID)
     }
+    val currentOnLeft by rememberUpdatedState(onLeft)
     DisposableEffect(peerID) {
-        onDispose {
-            viewModel.endPrivateChatIfShowing(peerID)
-        }
+        onDispose { currentOnLeft() }
     }
 
-    val isNostrPeer = peerID.startsWith("nostr_") || peerID.startsWith("nostr:")
-    // Account-mailbox Nostr DMs share the `nostr_` prefix with geohash DMs but must never be
-    // titled or handled as a location persona.
-    val accountNostrPubkey = remember(peerID) {
-        if (isNostrPeer) AccountNostrConversations.pubkeyHex(peerID) else null
-    }
-    val favoriteRelationship = remember(peerID, favoritePeers, peerFavoritedUs) {
-        try {
-            FavoritesPersistenceService.shared.getFavoriteStatus(peerID)
-        } catch (_: Exception) {
-            null
-        }
-    }
-    val isDirect = activeMeshPeerID?.let { peerDirectMap[it] } == true || peerDirectMap[peerID] == true
-    val isConnected = activeMeshPeerID?.let { connectedPeers.contains(it) } == true || connectedPeers.contains(peerID) || isDirect
-    val isNostrReachableFavorite =
-        !isConnected && favoriteRelationship?.isMutual == true && favoriteRelationship.peerNostrPublicKey != null
-    val privateGroupLabel = stringResource(R.string.private_group)
-
-    // Compute display name and title text reactively
-    val displayName = remember(peerID, peerNicknames, favoriteRelationship) {
-        peerNicknames[peerID]
-            ?: activeMeshPeerID?.let { peerNicknames[it] }
-            ?: contactResolution.displayName
-            ?: favoriteRelationship?.peerNickname?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
-            ?: viewModel.resolvePeerDisplayNameForFingerprint(peerID)
-    }
-    val titleText = remember(peerID, peerNicknames, favoriteRelationship, group) {
-        if (isGroupConversation) {
-            group?.name ?: privateGroupLabel
-        } else if (accountNostrPubkey != null) {
-            contactResolution.displayName
-                ?: favoriteRelationship?.peerNickname?.takeIf {
-                    it.isNotBlank() && !it.equals("Unknown", ignoreCase = true)
-                }
-                ?: AccountNostrConversations.shortNpub(accountNostrPubkey)
-                ?: displayName
-        } else if (isNostrPeer) {
-            val gh = GeohashConversationRegistry.get(peerID) ?: "geohash"
-            val fullPubkey = GeohashAliasRegistry.get(peerID) ?: ""
-            val name = if (fullPubkey.isNotEmpty()) {
-                viewModel.displayNameForGeohashConversation(fullPubkey, gh)
-            } else {
-                peerNicknames[peerID] ?: "Unknown"
-            }
-            RtlBidiHelper.isolateLtr("#$gh/@$name")
-        } else {
-            displayName
-        }
+    val person = rememberConversationPerson(peerID, viewModel)
+    val titleText = when {
+        group != null -> group.name
+        isGroupConversation -> stringResource(R.string.private_group)
+        else -> person.title
     }
 
-    val conversationID = if (isGroupConversation) peerID else contactResolution.conversationID
     val loadedConversationID by viewModel.loadedConversationID.collectAsStateWithLifecycle()
     val selectedConversationID by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
     val openTimeline = remember(peerID) { OpenTimeline() }
     val timeline = openTimeline.update(
-        live = privateChats[conversationID] ?: privateChats[peerID] ?: emptyList(),
+        live = privateChats[person.conversationID] ?: privateChats[peerID] ?: emptyList(),
         isLoaded = loadedConversationID?.let { viewModel.isSameConversation(it, peerID) } == true,
         isSelected = selectedConversationID != null
     )
     val messages = timeline.orEmpty()
-    // Plain NIP-17 clients have no Noise key, so BitChat favorites cannot reach them.
-    val isStandardNostrContact = remember(peerID, messages.size) {
-        isNostrPeer && AccountNostrConversations.isStandardNip17Plaintext(peerID)
-    }
-    val sessionState = resolveConversationSessionState(
-        conversationID = peerID,
-        activeMeshPeerID = activeMeshPeerID,
-        peerSessionStates = peerSessionStates
-    )
-    val fingerprint = activeMeshPeerID?.let { peerFingerprints[it] }
-        ?: peerFingerprints[peerID]
-        ?: ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
-    val isFavorite = remember(
-        favoritePeers,
-        fingerprint,
-        peerID,
-        favoriteRelationship,
-        isGroupConversation
-    ) {
-        !isGroupConversation &&
-            if (fingerprint != null) favoritePeers.contains(fingerprint) else viewModel.isFavorite(peerID)
-    }
-    val theyFavoritedUs = remember(peerFavoritedUs, fingerprint, favoriteRelationship) {
-        (fingerprint != null && peerFavoritedUs.contains(fingerprint)) ||
-            favoriteRelationship?.theyFavoritedUs == true
-    }
 
-    val isVerified = remember(peerID, verifiedFingerprints) {
-        viewModel.isPeerVerified(peerID, verifiedFingerprints)
+    // A name in the text has the colour its owner has in this chat.
+    val knownMentionPeers = remember(group, person.name, person.identity) {
+        group?.members?.map { it.nickname to PeerIdentity.fingerprint(it.fingerprint) }
+            ?: listOf(person.name to person.identity)
     }
+    val mentionPeerIdentities = rememberMentionPeerIdentities(messages, knownMentionPeers, "dm:$peerID")
 
-    val palette = LocalPaperPalette.current
-    val isReachedOverNostr = isNostrPeer || isNostrReachableFavorite
-    val hasFailedSession = !isReachedOverNostr && isFailedSession(sessionState)
-    val personColor = colorForPeer(
-        (accountNostrPubkey ?: GeohashAliasRegistry.get(peerID)?.takeIf { isNostrPeer })
-            ?.let(viewModel::peerIdentityForNostrPubkey)
-            ?: viewModel.peerIdentityForMeshPeer(peerID),
-        palette
-    )
-    val personAvatar: @Composable () -> Unit = {
-        PeerAvatar(
-            name = if (isNostrPeer) titleText.substringAfterLast('@') else displayName,
-            color = personColor,
-            isFavorite = isFavorite,
-            theyFavoritedUs = theyFavoritedUs,
-            isVerified = isVerified,
-            isOffline = !isConnected && !isReachedOverNostr,
-            badge = if (!isConnected && !isReachedOverNostr) null else {
-                { ReachabilityBadge(isConnected = !isReachedOverNostr, isWifiAware = isWifiAware, isDirect = isDirect) }
-            }
-        )
-    }
-    val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val conversationAvatar: @Composable () -> Unit = {
         if (group != null) {
             GroupAvatar(
                 name = group.name,
-                color = personColor,
+                color = person.color,
                 members = groupAvatarMembers(group.members, myFingerprint, palette),
                 size = 40.dp
             )
         } else {
-            personAvatar()
+            ConversationPersonAvatar(person)
         }
-    }
-    var showPersonProfile by remember(peerID) { mutableStateOf(false) }
-    if (isPresented && showPersonProfile && !isGroupConversation) {
-        PersonProfileSheet(
-            peerID = peerID,
-            name = if (isNostrPeer) titleText else displayName,
-            viewModel = viewModel,
-            canFavorite = !isStandardNostrContact && viewModel.canFavorite(peerID),
-            canBlock = viewModel.canBlock(peerID),
-            isFavorite = isFavorite,
-            isVerified = isVerified,
-            // As in the header, a mesh session does not matter while Nostr carries the chat.
-            sessionState = sessionState.takeUnless { isReachedOverNostr },
-            avatar = personAvatar,
-            onVerify = if (isNostrPeer) null else ({ onShowSecurityVerification(peerID) }),
-            onDismiss = { showPersonProfile = false }
-        )
     }
     // Live voice runs over Noise sessions on the mesh: with one person, or each group member.
     val walkieTarget = when {
         isGroupConversation -> group?.let {
             com.bitchat.android.ui.walkie.WalkieTarget.Group(it.peerID, it.name)
         }
-        isNostrPeer || isNostrReachableFavorite -> null
+        person.isReachedOverNostr -> null
         else -> com.bitchat.android.ui.walkie.WalkieTarget.Direct(
             peerID = peerID,
-            meshPeerID = activeMeshPeerID ?: peerID,
-            displayName = displayName
+            meshPeerID = person.meshPeerID ?: peerID,
+            displayName = person.name
         )
     }
     if (isPresented && group != null) {
@@ -792,8 +662,13 @@ fun PrivateChatSheet(
             val composerKey = com.bitchat.android.ui.replies.privateComposerKey(peerID)
             val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
             val replyTarget = replyTargets[composerKey]
+            fun reply(message: BitchatMessage) {
+                com.bitchat.android.ui.replies.QuotedReplies.target(message, replyLabels)
+                    ?.let { viewModel.startReply(composerKey, it) }
+            }
             Box(modifier = Modifier.fillMaxSize()) {
-                var forceScrollToBottom by remember { mutableStateOf(false) }
+                // Saved, as the list remembers which value it has acted on.
+                var forceScrollToBottom by rememberSaveable { mutableStateOf(false) }
                 var isScrolledUp by remember { mutableStateOf(false) }
                 var viewedImage by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
                 var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
@@ -834,9 +709,6 @@ fun PrivateChatSheet(
                             onMessageTextChange = { newText ->
                                 messageText = newText
                                 viewModel.setConversationDraft(peerID, newText.text)
-                                // Do not update the shared suggestion state here: this screen
-                                // renders its own popups as hidden, so an update only leaves
-                                // a stale popup behind for the main composer.
                             },
                             onSend = {
                                 if (messageText.text.trim().isNotEmpty()) {
@@ -860,20 +732,23 @@ fun PrivateChatSheet(
                                 viewModel.sendFileNote(peer, channel, path)
                             },
                             recorderFactory = viewModel::createVoiceRecorder,
-                            showCommandSuggestions = false,
-                            commandSuggestions = emptyList(),
-                            showMentionSuggestions = false,
-                            mentionSuggestions = emptyList(),
-                            onCommandSuggestionClick = { },
-                            onMentionSuggestionClick = { },
+                            commandContext = CommandContext(
+                                isPrivate = true,
+                                isLocation = person.isNostrPeer
+                            ),
+                            mentionCandidates = {
+                                viewModel.privateMentionCandidates(
+                                    peerID = peerID,
+                                    partnerName = splitSuffix(person.name).first,
+                                    isLocationContact = person.isLocationContact
+                                )
+                            },
+                            mentionPeerIdentities = mentionPeerIdentities,
                             selectedPrivatePeer = peerID,
                             currentChannel = null,
                             nickname = nickname,
                             colorScheme = colorScheme,
-                            // Groups carry voice but no photos. A throwaway geohash identity gets
-                            // no media at all.
-                            showMediaButtons = if (isGroupConversation) group != null else !isNostrPeer,
-                            showImageButton = !isGroupConversation,
+                            showMediaButtons = if (isGroupConversation) group != null else person.acceptsMedia,
                             onOpenWalkieTalkie = walkieTarget?.let { target ->
                                 {
                                     focusManager.clearFocus()
@@ -897,7 +772,7 @@ fun PrivateChatSheet(
                     messages = { listPadding ->
                         if (timeline != null && !timeline.hasVisibleMessages()) {
                             EmptyConversation(
-                                title = group?.name ?: titleText,
+                                title = titleText,
                                 text = stringResource(R.string.chat_empty_private),
                                 contentPadding = listPadding,
                                 leading = conversationAvatar
@@ -915,10 +790,15 @@ fun PrivateChatSheet(
                                 contentPadding = listPadding,
                                 forceScrollToBottom = forceScrollToBottom,
                                 onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
-                                onNicknameClick = { /* handle mention */ },
+                                mentionPeerIdentities = mentionPeerIdentities,
+                                onNicknameClick = { sender ->
+                                    messageText = appendMention(messageText, splitSuffix(sender).first)
+                                    viewModel.setConversationDraft(peerID, messageText.text)
+                                },
+                                onReply = ::reply,
                                 reactionPicker = reactionPicker,
                                 // Plain NIP-17 clients would get BitChat's reaction text as a message.
-                                onToggleReaction = if (isStandardNostrContact) null else { message, emoji ->
+                                onToggleReaction = if (person.isStandardNostrContact) null else { message, emoji ->
                                     viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
                                 },
                                 onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
@@ -971,10 +851,10 @@ fun PrivateChatSheet(
                                 },
                                 onTitleClick = {
                                     focusManager.clearFocus()
-                                    if (group != null) showGroupInfo = true else showPersonProfile = true
+                                    onOpenInfo()
                                 },
                                 onTitleClickLabel = stringResource(
-                                    if (group != null) R.string.group_info else R.string.profile_title
+                                    if (isGroupConversation) R.string.group_info else R.string.profile_title
                                 )
                             ) {
                                 if (group != null) {
@@ -1004,7 +884,7 @@ fun PrivateChatSheet(
                                     }
                                 }
                                 // A chat is encrypted unless this says otherwise.
-                                if (!isGroupConversation && hasFailedSession) {
+                                if (!isGroupConversation && person.hasFailedSession) {
                                     ConversationHeaderAction(
                                         onClick = { onShowSecurityVerification(peerID) },
                                         contentDescription = stringResource(R.string.cd_handshake_failed)
@@ -1035,17 +915,13 @@ fun PrivateChatSheet(
                             message,
                             viewModel,
                             aboutAuthor = false,
-                            onReply = { replied ->
-                                com.bitchat.android.ui.replies.QuotedReplies
-                                    .target(replied, replyLabels)
-                                    ?.let { viewModel.startReply(composerKey, it) }
-                            }
+                            onReply = ::reply
                         )
                     },
                     onReact = { message, emoji ->
                         viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
                     },
-                    reactionsEnabled = !isStandardNostrContact
+                    reactionsEnabled = !person.isStandardNostrContact
                 )
 
                 viewedImage?.let { (paths, index) ->

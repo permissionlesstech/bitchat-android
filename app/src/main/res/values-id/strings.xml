@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">pembuat grup selalu menjadi admin</string>
     <string name="group_unavailable">grup pribadi ini tidak tersedia</string>
     <string name="group_send_failed">pesan tidak bisa dienkripsi</string>
-    <string name="group_media_voice_only">grup bisa mengirim pesan suara, tetapi belum bisa mengirim file lain</string>
     <string name="message_not_delivered_retry">Tidak terkirim · Ketuk untuk mencoba lagi</string>
     <string name="media_retry_file_gone">Tidak bisa dikirim ulang: file sudah tidak ada di ponsel ini.</string>
     <string name="group_message_not_delivered">Tidak terkirim</string>
@@ -957,6 +956,9 @@
     <string name="bridge_people_section_title">Di seberang jembatan</string>
     <string name="cd_bridge_scope_bridged">Lewat jembatan: pesan juga menjangkau orang di seberang jembatan mesh</string>
     <string name="cd_bridge_scope_nearby_only">Hanya di sekitar: pesan tetap dalam jangkauan radio lokal</string>
+    <string name="bridge_scope_bridged_hint">Lewat internet, juga menjangkau orang di sekitar yang di luar jangkauan</string>
+    <string name="bridge_scope_nearby_only">Hanya di sekitar</string>
+    <string name="bridge_scope_nearby_only_hint">Hanya menjangkau orang dalam jangkauan radio</string>
     <string name="cd_bridged_message">Diterima lewat jembatan mesh</string>
     <string name="cd_bridged_peers">%1$d orang di seberang jembatan</string>
 

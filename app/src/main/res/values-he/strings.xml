@@ -82,7 +82,6 @@
     <string name="group_cannot_demote_creator">מי שיצר את הקבוצה תמיד מנהל אותה</string>
     <string name="group_unavailable">הקבוצה הפרטית הזו לא זמינה</string>
     <string name="group_send_failed">לא ניתן להצפין את ההודעה</string>
-    <string name="group_media_voice_only">אפשר לשלוח בקבוצות הודעות קוליות, אבל עדיין לא קבצים אחרים</string>
     <string name="message_not_delivered_retry">לא נמסרה · יש להקיש כדי לנסות שוב</string>
     <string name="media_retry_file_gone">לא ניתן לשלוח שוב: הקובץ כבר לא נמצא בטלפון הזה.</string>
     <string name="group_message_not_delivered">לא נמסרה</string>
@@ -977,6 +976,9 @@
     <string name="bridge_people_section_title">מעבר לגשר</string>
     <string name="cd_bridge_scope_bridged">דרך הגשר: ההודעות מגיעות גם לאנשים שמעבר לגשר ה-mesh</string>
     <string name="cd_bridge_scope_nearby_only">רק בסביבה: ההודעות נשארות בטווח הרדיו המקומי</string>
+    <string name="bridge_scope_bridged_hint">מגיע דרך האינטרנט גם לאנשים בסביבה שמחוץ לטווח</string>
+    <string name="bridge_scope_nearby_only">רק בסביבה</string>
+    <string name="bridge_scope_nearby_only_hint">מגיע רק לאנשים בטווח הרדיו</string>
     <string name="cd_bridged_message">הגיעה דרך גשר mesh</string>
     <string name="cd_bridged_peers">אנשים מעבר לגשר: %1$d</string>
 

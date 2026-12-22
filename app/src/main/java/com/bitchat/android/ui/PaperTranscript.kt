@@ -210,7 +210,7 @@ fun PaperSenderLine(
         PaperDot(color = dot, size = 8.dp)
         if (message.isBridged) {
             Icon(
-                imageVector = PaperIcons.Mesh,
+                imageVector = PaperIcons.Globe,
                 contentDescription = stringResource(R.string.cd_bridged_message),
                 tint = palette.inkFaint,
                 modifier = Modifier.size(12.dp),
@@ -328,7 +328,6 @@ fun PaperMessageFrame(
     val row = LocalPaperRowContext.current
     val endsRun = row.endsRun
     val palette = LocalPaperPalette.current
-    val haptic = LocalHapticFeedback.current
     val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
     val failed = isSelf && message.deliveryStatus is DeliveryStatus.Failed
     // A failed send drops out of ink onto a plain card, so it reads as "not sent" at a glance;
@@ -339,10 +338,6 @@ fun PaperMessageFrame(
     val topCorner by animateDpAsState(paperRunCorner(showSender), RunChangeSpec, label = "runTopCorner")
     val bottomCorner by animateDpAsState(paperRunCorner(endsRun), RunChangeSpec, label = "runBottomCorner")
     val shape = remember(isSelf, topCorner, bottomCorner) { paperBubbleShape(isSelf, topCorner, bottomCorner) }
-    val longPress: () -> Unit = {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        onLongPress?.invoke()
-    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -354,7 +349,7 @@ fun PaperMessageFrame(
                 currentUserNickname = currentUserNickname,
                 myPeerID = myPeerID,
                 onNicknameClick = onNicknameClick,
-                onLongPress = longPress,
+                onLongPress = { onLongPress?.invoke() },
             )
         }
         Column(horizontalAlignment = if (isSelf) Alignment.End else Alignment.Start) {
@@ -374,7 +369,7 @@ fun PaperMessageFrame(
                             ).then(
                                 if (failed) Modifier.border(1.dp, palette.accentRed.copy(alpha = 0.45f), shape) else Modifier
                             )
-                            .then(if (onLongPress != null) Modifier.onHold(longPress) else Modifier)
+                            .then(if (onLongPress != null) Modifier.onHold(onLongPress) else Modifier)
                             .padding(contentPadding),
                         content = content,
                     )
@@ -482,7 +477,6 @@ fun PaperSystemLine(
     text: String = message.content,
 ) {
     val palette = LocalPaperPalette.current
-    val haptic = LocalHapticFeedback.current
     // Plain centred text; its time shows when it is tapped.
     var showsTime by rememberSaveable(message.id) { mutableStateOf(false) }
     val time = RtlBidiHelper.isolate(timeFormatter.format(message.timestamp))
@@ -494,10 +488,7 @@ fun PaperSystemLine(
                 interactionSource = null,
                 indication = null,
                 onClick = { showsTime = !showsTime },
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongPress?.invoke()
-                },
+                onLongClick = onLongPress,
             )
             // A screen reader hears the time either way.
             .semantics(mergeDescendants = true) { contentDescription = "$text, $time" },

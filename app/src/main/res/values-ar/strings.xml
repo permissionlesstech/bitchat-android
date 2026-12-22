@@ -85,7 +85,6 @@
     <string name="group_cannot_demote_creator">يبقى منشئ المجموعة مشرفًا دائمًا</string>
     <string name="group_unavailable">هذه المجموعة الخاصة غير متاحة</string>
     <string name="group_send_failed">تعذّر تشفير الرسالة</string>
-    <string name="group_media_voice_only">يمكن إرسال الرسائل الصوتية في المجموعات، أما الملفات الأخرى فغير متاحة بعد</string>
     <string name="message_not_delivered_retry">لم يتم التسليم · اضغط لإعادة المحاولة</string>
     <string name="media_retry_file_gone">تتعذّر إعادة الإرسال: لم يعد الملف موجودًا على هذا الهاتف.</string>
     <string name="group_message_not_delivered">لم يتم التسليم</string>
@@ -1007,6 +1006,9 @@
     <string name="bridge_people_section_title">عبر الجسر</string>
     <string name="cd_bridge_scope_bridged">عبر الجسر: تصل الرسائل أيضًا إلى من هم على الجانب الآخر من جسر mesh</string>
     <string name="cd_bridge_scope_nearby_only">القريبون فقط: تبقى الرسائل ضمن نطاق الراديو المحلي</string>
+    <string name="bridge_scope_bridged_hint">تصل أيضًا عبر الإنترنت إلى أشخاص قريبين خارج النطاق</string>
+    <string name="bridge_scope_nearby_only">القريبون فقط</string>
+    <string name="bridge_scope_nearby_only_hint">تصل فقط إلى من هم ضمن نطاق الراديو</string>
     <string name="cd_bridged_message">وصلت عبر جسر mesh</string>
     <string name="cd_bridged_peers">الأشخاص عبر الجسر: %1$d</string>
 

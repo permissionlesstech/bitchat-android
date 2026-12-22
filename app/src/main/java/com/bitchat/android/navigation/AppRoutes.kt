@@ -19,8 +19,16 @@ data object ChatRoute : AppRoute
 @Serializable
 data object MeshPeerListRoute : AppRoute
 
+/** A full page of one private chat: the chat itself, or the overview behind its title. */
+sealed interface ConversationRoute : AppRoute {
+    val conversationID: String
+}
+
 @Serializable
-data class PrivateChatRoute(val conversationID: String) : AppRoute
+data class PrivateChatRoute(override val conversationID: String) : ConversationRoute
+
+@Serializable
+data class ConversationInfoRoute(override val conversationID: String) : ConversationRoute
 
 @Serializable
 data object ProfileRoute : AppRoute
@@ -71,6 +79,7 @@ object AppRouteCodec {
         ChatRoute -> "chat"
         MeshPeerListRoute -> "mesh_peer_list"
         is PrivateChatRoute -> "private_chat$SEP${route.conversationID}"
+        is ConversationInfoRoute -> "conversation_info$SEP${route.conversationID}"
         ProfileRoute -> "profile"
         AboutRoute -> "about"
         DebugSettingsRoute -> "debug_settings"
@@ -94,6 +103,8 @@ object AppRouteCodec {
             "chat" -> ChatRoute
             "mesh_peer_list" -> MeshPeerListRoute
             "private_chat" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::PrivateChatRoute)
+            "conversation_info" ->
+                parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::ConversationInfoRoute)
             "profile" -> ProfileRoute
             "about" -> AboutRoute
             "debug_settings" -> DebugSettingsRoute

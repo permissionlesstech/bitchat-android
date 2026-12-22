@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">laging admin ang gumawa ng grupo</string>
     <string name="group_unavailable">hindi available ang pribadong grupong ito</string>
     <string name="group_send_failed">hindi na-encrypt ang mensahe</string>
-    <string name="group_media_voice_only">puwedeng magpadala ng mga voice note sa mga grupo, pero hindi pa puwede ang ibang file</string>
     <string name="message_not_delivered_retry">Hindi naipadala · I-tap para subukan ulit</string>
     <string name="media_retry_file_gone">Hindi maipadala ulit: wala na ang file sa teleponong ito.</string>
     <string name="group_message_not_delivered">Hindi naipadala</string>
@@ -967,6 +966,9 @@
     <string name="bridge_people_section_title">Sa kabila ng bridge</string>
     <string name="cd_bridge_scope_bridged">Naka-bridge: umaabot din ang mga mensahe sa mga tao sa kabila ng mesh bridge</string>
     <string name="cd_bridge_scope_nearby_only">Malapit lang: nananatili ang mga mensahe sa abot ng lokal na radio</string>
+    <string name="bridge_scope_bridged_hint">Umaabot din sa internet sa mga taong malapit pero wala sa saklaw</string>
+    <string name="bridge_scope_nearby_only">Malapit lang</string>
+    <string name="bridge_scope_nearby_only_hint">Umaabot lang sa mga taong nasa saklaw ng radio</string>
     <string name="cd_bridged_message">Dumating sa pamamagitan ng mesh bridge</string>
     <string name="cd_bridged_peers">%1$d tao sa kabila ng bridge</string>
 

@@ -1,5 +1,12 @@
 package com.bitchat.android.ui
 
+import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.geometry.Offset
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
@@ -61,6 +68,9 @@ class MessagesListFollowTest {
     private var messages by mutableStateOf(List(TimelineSize) { msg(it) })
     private var scrolledUp: Boolean? = null
 
+    private var forceScroll by mutableStateOf(false)
+    private val replies = mutableListOf<String>()
+
     private fun setContent(reactionPicker: ReactionPickerState? = null) {
         compose.setContent {
             MessagesList(
@@ -71,6 +81,8 @@ class MessagesListFollowTest {
                 conversationKey = "geo:test",
                 onScrolledUpChanged = { scrolledUp = it },
                 reactionPicker = reactionPicker,
+                forceScrollToBottom = forceScroll,
+                onReply = { replies += it.id },
             )
         }
         compose.waitForIdle()
@@ -169,6 +181,72 @@ class MessagesListFollowTest {
 
         assertTrue("reader was pulled back down after scrolling away", scrolledUp ?: false)
     }
+
+    @Test
+    fun `an arrival pushes the conversation up from where it stood`() {
+        setContent()
+        val lastBefore = top(TimelineSize - 1)
+
+        compose.mainClock.autoAdvance = false
+        messages = messages + msg(TimelineSize)
+        // The new message has been laid out. Nothing may have jumped yet.
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val lastAtStart = top(TimelineSize - 1)
+        assertTrue("the conversation jumped by ${lastBefore - lastAtStart}", lastBefore - lastAtStart < 12f)
+
+        // Then both move together: the new message stays right below the one before it.
+        val start = top(TimelineSize - 1)
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue("the conversation did not move", top(TimelineSize - 1) < start)
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals("the new message ends where the last one was", lastBefore, top(TimelineSize), 1f)
+        assertTrue(top(TimelineSize - 1) < lastBefore)
+    }
+
+    @Test
+    fun `dragging a message to the left replies to it`() {
+        setContent()
+        val message = compose.onNodeWithText(body(TimelineSize - 1), substring = true)
+
+        message.performTouchInput { swipeLeft(startX = centerX, endX = centerX - 90.dp.toPx()) }
+        compose.waitForIdle()
+        assertEquals(listOf("m${TimelineSize - 1}"), replies)
+
+        // Not far enough, or the other way.
+        message.performTouchInput { swipeLeft(startX = centerX, endX = centerX - 40.dp.toPx()) }
+        message.performTouchInput { swipeRight(startX = centerX, endX = centerX + 90.dp.toPx()) }
+        compose.waitForIdle()
+        assertEquals(1, replies.size)
+    }
+
+    @Test
+    fun `scrolling the conversation starts no reply`() {
+        setContent()
+        compose.onNodeWithText(body(TimelineSize - 1), substring = true).performTouchInput {
+            swipe(start = center, end = center + Offset(-90.dp.toPx(), 200.dp.toPx()))
+        }
+        compose.waitForIdle()
+        assertTrue(replies.isEmpty())
+    }
+
+    @Test
+    fun `sending from far up comes back to the newest message`() {
+        setContent()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(TimelineSize - 1)
+        compose.waitForIdle()
+
+        messages = messages + msg(TimelineSize)
+        forceScroll = !forceScroll
+        compose.waitForIdle()
+
+        compose.onNodeWithText(body(TimelineSize), substring = true).assertIsDisplayed()
+        assertFalse(scrolledUp ?: true)
+    }
+
+    private fun top(index: Int): Float =
+        compose.onNodeWithText(body(index), substring = true).getUnclippedBoundsInRoot().top.value
 
     private fun msg(index: Int) = BitchatMessage(
         id = "m$index",

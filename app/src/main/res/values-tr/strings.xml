@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">grubun kurucusu her zaman yöneticidir</string>
     <string name="group_unavailable">bu özel grup kullanılamıyor</string>
     <string name="group_send_failed">mesaj şifrelenemedi</string>
-    <string name="group_media_voice_only">gruplarda sesli not gönderilebilir, diğer dosyalar henüz desteklenmiyor</string>
     <string name="message_not_delivered_retry">İletilmedi · Yeniden denemek için dokun</string>
     <string name="media_retry_file_gone">Yeniden gönderilemiyor: dosya artık bu telefonda değil.</string>
     <string name="group_message_not_delivered">İletilmedi</string>
@@ -967,6 +966,9 @@
     <string name="bridge_people_section_title">Köprünün diğer ucunda</string>
     <string name="cd_bridge_scope_bridged">Köprülü: mesajlar mesh köprüsünün diğer ucundakilere de ulaşır</string>
     <string name="cd_bridge_scope_nearby_only">Yalnızca yakındakiler: mesajlar yerel menzilde kalır</string>
+    <string name="bridge_scope_bridged_hint">Yakında olup menzil dışında kalanlara da internet üzerinden ulaşır</string>
+    <string name="bridge_scope_nearby_only">Yalnızca yakındakiler</string>
+    <string name="bridge_scope_nearby_only_hint">Yalnızca radyo menzilindekilere ulaşır</string>
     <string name="cd_bridged_message">Mesh köprüsü üzerinden geldi</string>
     <string name="cd_bridged_peers">Köprünün diğer ucunda %1$d kişi</string>
 

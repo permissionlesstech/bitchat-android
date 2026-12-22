@@ -1,5 +1,8 @@
 package com.bitchat.android
 
+import com.bitchat.android.ui.ConversationInfoScreen
+import com.bitchat.android.navigation.ConversationRoute
+import com.bitchat.android.navigation.ConversationInfoRoute
 import com.bitchat.android.ui.ProfileScreen
 import com.bitchat.android.navigation.ProfileRoute
 import android.content.BroadcastReceiver
@@ -247,7 +250,7 @@ class MainActivity : OrientationAwareActivity() {
             runOnUiThread {
                 navigator.removeMatching { route ->
                     val routeConversationID = when (route) {
-                        is PrivateChatRoute -> route.conversationID
+                        is ConversationRoute -> route.conversationID
                         is SecurityVerificationRoute -> route.conversationID
                         is WalkieTalkieRoute -> route.peerID
                         else -> null
@@ -306,10 +309,10 @@ class MainActivity : OrientationAwareActivity() {
                 }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
-                        topRoute is PrivateChatRoute &&
+                        topRoute is ConversationRoute &&
                             GroupIds.isGroup(topRoute.conversationID) ->
                             liveVoiceManager.showGroup(topRoute.conversationID)
-                        topRoute is PrivateChatRoute -> {
+                        topRoute is ConversationRoute -> {
                             val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
                                 ?: topRoute.conversationID
                             liveVoiceManager.showDirectMessage(meshPeerID)
@@ -381,11 +384,25 @@ class MainActivity : OrientationAwareActivity() {
                                     chatViewModel.endPrivateChatIfShowing(route.conversationID)
                                     navigator.remove(route)
                                 },
+                                onLeft = { endChatUnlessStillOpen(route, navigator) },
+                                onOpenInfo = { navigator.goTo(ConversationInfoRoute(route.conversationID)) },
                                 onShowSecurityVerification = { convId ->
                                     navigator.goTo(SecurityVerificationRoute(convId))
                                 },
                                 onOpenWalkieTalkie = { target ->
                                     navigator.goTo(target.toRoute())
+                                }
+                            )
+                        }
+
+                        entry<ConversationInfoRoute> { route ->
+                            ConversationInfoScreen(
+                                peerID = route.conversationID,
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(route) },
+                                onLeft = { endChatUnlessStillOpen(route, navigator) },
+                                onVerify = {
+                                    navigator.goTo(SecurityVerificationRoute(route.conversationID))
                                 }
                             )
                         }
@@ -494,7 +511,6 @@ class MainActivity : OrientationAwareActivity() {
                                 // may stay on screen.
                                 navigator.popTo(ChatRoute)
                                 composerResetGeneration++
-                                chatViewModel.clearSuggestions()
                                 chatViewModel.panicClearAllData()
                             },
                             onDismissPanicConfirmation = { showPanicConfirmation = false }
@@ -599,6 +615,13 @@ class MainActivity : OrientationAwareActivity() {
             unregisterReceiver(forceFinishReceiver)
         } catch (_: Exception) { }
         super.onDestroy()
+    }
+
+    /** The chat and its overview are two pages of one conversation, which ends with the last of them. */
+    private fun endChatUnlessStillOpen(left: ConversationRoute, navigator: AppNavigator) {
+        if (!navigator.staysInConversation(left)) {
+            chatViewModel.endPrivateChatIfShowing(left.conversationID)
+        }
     }
 
     private fun handleNotificationIntent(intent: Intent, navigator: AppNavigator) {

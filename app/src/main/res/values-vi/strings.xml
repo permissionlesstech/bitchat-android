@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">người tạo nhóm luôn là quản trị viên</string>
     <string name="group_unavailable">nhóm riêng tư này không khả dụng</string>
     <string name="group_send_failed">không thể mã hóa tin nhắn</string>
-    <string name="group_media_voice_only">nhóm có thể nhận tin nhắn thoại, nhưng chưa hỗ trợ các tệp khác</string>
     <string name="message_not_delivered_retry">Chưa gửi được · Chạm để thử lại</string>
     <string name="media_retry_file_gone">Không thể gửi lại: tệp không còn trên điện thoại này.</string>
     <string name="group_message_not_delivered">Chưa gửi được</string>
@@ -957,6 +956,9 @@
     <string name="bridge_people_section_title">Qua cầu nối</string>
     <string name="cd_bridge_scope_bridged">Qua cầu nối: tin nhắn cũng đến được những người ở bên kia cầu nối mesh</string>
     <string name="cd_bridge_scope_nearby_only">Chỉ ở gần: tin nhắn chỉ nằm trong phạm vi sóng tại chỗ</string>
+    <string name="bridge_scope_bridged_hint">Qua internet, cũng đến được người ở gần nhưng ngoài tầm sóng</string>
+    <string name="bridge_scope_nearby_only">Chỉ ở gần</string>
+    <string name="bridge_scope_nearby_only_hint">Chỉ đến được người trong tầm sóng</string>
     <string name="cd_bridged_message">Đến qua cầu nối mesh</string>
     <string name="cd_bridged_peers">%1$d người qua cầu nối</string>
 

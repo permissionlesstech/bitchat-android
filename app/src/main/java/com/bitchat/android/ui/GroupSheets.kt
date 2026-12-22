@@ -94,8 +94,6 @@ import kotlinx.coroutines.delay
 /** Divider inset for rows led by a [PeerAvatar]. */
 private val GroupPersonDividerInset = PaperSpacing.Card + PeerAvatarSize + 12.dp
 
-private val GroupHeroAvatarSize = 88.dp
-
 private val StringSetSaver = listSaver<Set<String>, String>(
     save = { it.toList() },
     restore = { it.toSet() }
@@ -146,7 +144,7 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
                             AvatarMember(it.nickname, groupMemberColor(fingerprint, palette))
                         }
                     } + AvatarMember(nickname, palette.accentOrange),
-                    size = GroupHeroAvatarSize,
+                    size = OverviewAvatarSize,
                     modifier = Modifier.clearAndSetSemantics { }
                 )
                 val nameLabel = stringResource(R.string.group_name_hint)
@@ -223,7 +221,7 @@ private fun GroupHeading(@StringRes title: Int, count: Int) {
 
 /** Members of a group, and for admins the ways to change who they are. */
 @Composable
-internal fun GroupInfoSheet(
+internal fun GroupInfoPage(
     group: BitchatGroup,
     viewModel: ChatViewModel,
     onDismiss: () -> Unit
@@ -250,13 +248,15 @@ internal fun GroupInfoSheet(
         }
     }
 
-    GroupSheet(title = R.string.group_info, onDismiss = onDismiss) {
-        // Identity of the group: its avatar, its name, and a whispered member count.
+    OverviewPage(title = R.string.group_info, onDismiss = onDismiss) {
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            OverviewHero(
+                name = group.name,
+                caption = stringResource(
+                    R.string.group_members_summary,
+                    group.members.size,
+                    BitchatGroup.MAX_MEMBERS
+                )
             ) {
                 GroupAvatar(
                     name = group.name,
@@ -264,34 +264,20 @@ internal fun GroupInfoSheet(
                     members = remember(group.members, myFingerprint, palette) {
                         groupAvatarMembers(group.members, myFingerprint, palette)
                     },
-                    size = GroupHeroAvatarSize,
-                    modifier = Modifier
-                        .padding(bottom = 4.dp)
-                        .clearAndSetSemantics { }
+                    size = OverviewAvatarSize,
+                    modifier = Modifier.clearAndSetSemantics { }
                 )
+            }
+            problem?.let {
                 Text(
-                    text = group.name,
-                    style = PaperType.title,
-                    color = palette.ink,
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.accentRed,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
                 )
-                MonoLabel(
-                    text = stringResource(
-                        R.string.group_members_summary,
-                        group.members.size,
-                        BitchatGroup.MAX_MEMBERS
-                    )
-                )
-                problem?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.accentRed,
-                        textAlign = TextAlign.Center
-                    )
-                }
             }
         }
         item {
@@ -681,37 +667,50 @@ internal fun GroupSheet(
     bottomBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
-    val listState = rememberLazyListState()
-    // The list runs on behind the navigation bar, unless a button stays below it.
     BitchatBottomSheet(
         onDismissRequest = onDismiss,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        Column(modifier = Modifier.fillMaxSize().imePadding()) {
-            BitchatSheetTopBar(
-                title = { BitchatSheetTitle(text = stringResource(title)) },
-                onClose = onDismiss,
-                backgroundAlpha = rememberTopBarAlpha(listState),
-                modifier = Modifier.zIndex(1f)
-            )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(
-                    start = PaperSpacing.Screen,
-                    end = PaperSpacing.Screen,
-                    top = 8.dp,
-                    bottom = 32.dp + if (bottomBar == null) navigationBar else 0.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group),
-                content = content
-            )
-            if (bottomBar != null) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { bottomBar() }
-            }
+        TitledList(title, onDismiss, bottomBar, content)
+    }
+}
+
+/**
+ * The bar and the list of a page or sheet about one thing. The list runs on behind the navigation
+ * bar, unless [bottomBar] stays below it.
+ */
+@Composable
+internal fun TitledList(
+    @StringRes title: Int,
+    onDismiss: () -> Unit,
+    bottomBar: (@Composable () -> Unit)? = null,
+    content: LazyListScope.() -> Unit
+) {
+    val listState = rememberLazyListState()
+    val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        BitchatSheetTopBar(
+            title = { BitchatSheetTitle(text = stringResource(title)) },
+            onClose = onDismiss,
+            backgroundAlpha = rememberTopBarAlpha(listState),
+            modifier = Modifier.zIndex(1f)
+        )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(
+                start = PaperSpacing.Screen,
+                end = PaperSpacing.Screen,
+                top = 8.dp,
+                bottom = 32.dp + if (bottomBar == null) navigationBar else 0.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group),
+            content = content
+        )
+        if (bottomBar != null) {
+            Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { bottomBar() }
         }
     }
 }

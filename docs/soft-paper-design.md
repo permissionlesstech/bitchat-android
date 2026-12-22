@@ -98,9 +98,9 @@ components:
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
 - Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: messages, private
-  chat, profile, settings, channels, Place Feed, verification, debug) slide in from the side, so their header
-  offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, group
-  sheets, a person's profile, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
+  chat, the overview of a person or group, profile, settings, channels, Place Feed, verification, debug) slide in from the side, so their header
+  offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, new
+  group, adding members, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
   which one they are in; a sheet opened from inside a page still gets its close button.
 - Every header, the chat's included, is `PageHeaderHeight` (52dp) tall, so the way back stays in one
   place from page to page. A second line under a title (a group's member count) is `bodySmall` in
@@ -140,7 +140,8 @@ read as a second family.
   an upload bar is `action`.
 - **Selection.** A trailing check, with the row's glyph in `ink` and its title bold. Never an inverted
   tile.
-- **One glyph per concept.** Mesh links are `Mesh`, Tor and privacy are `ShieldCheck`, proof of work
+- **One glyph per concept.** Mesh links are `Mesh`, what crossed the internet to get here (the mesh
+  bridge) is `Globe`, reaching only those nearby is `RadioTower`, Tor and privacy are `ShieldCheck`, proof of work
   is `Gauge`, a place is `MapPin`, a group is `Users`, a channel is `Hash`.
 - **Solid shapes** are kept for state and playback: small verified badges, favourites, bookmarked,
   play and pause, and the bearing arrow in Crew Radar.
@@ -179,12 +180,33 @@ read as a second family.
   never raise the dot. Three taps on the avatar still ask to erase everything.
 - **Your profile** holds your nickname, your QR code, the scanner and Settings. "Erase everything" is
   the last row of Settings, in red.
-- In a private chat the avatar and name are one target. It opens the person's profile: Verify,
-  Favorite, Mute, Block. In a group it opens the group's members. Actions that cannot work, such as
+- In a private chat the avatar and name are one target, which reaches to the actions on the right.
+  It opens the overview, a page of its own: a large avatar, the name and one line of state
+  (`OverviewHero`), then Verify, Favorite, Mute and Block for a person, or the members of a group.
+  The chat stays open behind it. Actions that cannot work, such as
   Favorite for someone known only by a Nostr key, are left out.
 - A chat is encrypted unless the header says otherwise: a lock appears only when the secure session
   failed, open and red. A failed session is red everywhere, even for a verified person.
 - Blocking covers every identity we know, mesh and Nostr, and closes the chat. Tapping a blocked person in Messages offers to unblock them.
+
+## Conversation
+
+- **Arrival.** A new message rises from behind the composer and pushes the conversation up ahead of
+  it, as one movement on one spring. This happens only while the reader rests on the newest message.
+  Someone reading further up is never moved.
+- **Reply.** Dragging a message to the left, wherever in its row, replies to it. The arrow behind it
+  turns to ink, with a knock, once letting go is enough. The long-press menu offers the same.
+- **Knock.** Every long press that opens something knocks once (`HapticFeedbackType.LongPress`).
+  `combinedClickable`, `Modifier.onHold` and `AnnotatedClickableText` do this themselves, so callers
+  add none. Where a long press would open nothing, there is none.
+- **Composer.** Every chat has the same `ChatInputSection`: `@` suggests who can be mentioned there
+  and `/` the commands that work there (`ComposerSuggestions.kt`). A chat passes who can be
+  mentioned; it keeps no suggestions of its own. Camera and microphone are missing only where no
+  media can be sent: location channels, people met in one, and contacts on plain Nostr clients.
+- **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
+  message goes and opens a menu that explains both choices.
+- **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
+  clipped to the shape it is in, never a bare rectangle.
 
 ## Channels
 

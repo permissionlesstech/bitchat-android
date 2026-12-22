@@ -719,7 +719,7 @@ private fun NetworkGroup() {
 
         // Mesh Bridge & Internet Gateway Toggle (unified, off by default)
         PaperToggleRow(
-            icon = PaperIcons.Mesh,
+            icon = PaperIcons.Globe,
             title = stringResource(R.string.about_mesh_bridge_title),
             subtitle = stringResource(R.string.about_mesh_bridge_desc),
             checked = bridgeState.enabled,

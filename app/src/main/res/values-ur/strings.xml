@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">گروپ بنانے والا ہمیشہ ایڈمن رہتا ہے</string>
     <string name="group_unavailable">یہ نجی گروپ دستیاب نہیں</string>
     <string name="group_send_failed">پیغام انکرپٹ نہیں ہو سکا</string>
-    <string name="group_media_voice_only">گروپس میں وائس نوٹ بھیجے جا سکتے ہیں، دوسری فائلیں ابھی نہیں</string>
     <string name="message_not_delivered_retry">نہیں پہنچا · دوبارہ کوشش کے لیے ٹیپ کریں</string>
     <string name="media_retry_file_gone">دوبارہ نہیں بھیجا جا سکتا: فائل اب اس فون پر نہیں ہے۔</string>
     <string name="group_message_not_delivered">نہیں پہنچا</string>
@@ -967,6 +966,9 @@
     <string name="bridge_people_section_title">پُل کے پار</string>
     <string name="cd_bridge_scope_bridged">پُل کے ساتھ: پیغامات میش پُل کے پار لوگوں تک بھی پہنچتے ہیں</string>
     <string name="cd_bridge_scope_nearby_only">صرف قریب: پیغامات مقامی ریڈیو رینج کے اندر رہتے ہیں</string>
+    <string name="bridge_scope_bridged_hint">انٹرنیٹ کے ذریعے قریب کے ان لوگوں تک بھی پہنچتا ہے جو رینج سے باہر ہیں</string>
+    <string name="bridge_scope_nearby_only">صرف قریب</string>
+    <string name="bridge_scope_nearby_only_hint">صرف ریڈیو رینج کے اندر لوگوں تک پہنچتا ہے</string>
     <string name="cd_bridged_message">میش پُل کے پار سے آیا</string>
     <string name="cd_bridged_peers">پُل کے پار لوگ: %1$d</string>
 

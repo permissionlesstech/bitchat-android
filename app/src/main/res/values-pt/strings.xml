@@ -82,7 +82,6 @@
     <string name="group_cannot_demote_creator">o criador de um grupo é sempre admin</string>
     <string name="group_unavailable">este grupo privado não está disponível</string>
     <string name="group_send_failed">não foi possível encriptar a mensagem</string>
-    <string name="group_media_voice_only">os grupos aceitam notas de voz, mas ainda não outros ficheiros</string>
     <string name="message_not_delivered_retry">Não entregue · Toque para tentar novamente</string>
     <string name="media_retry_file_gone">Não é possível reenviar: o ficheiro já não está neste telemóvel.</string>
     <string name="group_message_not_delivered">Não entregue</string>
@@ -977,6 +976,9 @@
     <string name="bridge_people_section_title">Do outro lado da ponte</string>
     <string name="cd_bridge_scope_bridged">Com ponte: as mensagens também chegam a pessoas do outro lado da ponte mesh</string>
     <string name="cd_bridge_scope_nearby_only">Só por perto: as mensagens ficam dentro do alcance de rádio local</string>
+    <string name="bridge_scope_bridged_hint">Também chega, pela internet, a pessoas próximas mas fora de alcance</string>
+    <string name="bridge_scope_nearby_only">Só por perto</string>
+    <string name="bridge_scope_nearby_only_hint">Só chega a pessoas ao alcance do rádio</string>
     <string name="cd_bridged_message">Chegou por uma ponte mesh</string>
     <string name="cd_bridged_peers">Pessoas do outro lado da ponte: %1$d</string>
 

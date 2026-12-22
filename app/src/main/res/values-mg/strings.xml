@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">mpitantana foana ny mpamorona ny vondrona</string>
     <string name="group_unavailable">tsy misy io vondrona manokana io</string>
     <string name="group_send_failed">tsy voakaody ny hafatra</string>
-    <string name="group_media_voice_only">afaka mandefa hafatra feo ny vondrona, fa mbola tsy afaka mandefa rakitra hafa</string>
     <string name="message_not_delivered_retry">Tsy tonga · Tsindrio raha hanandrana indray</string>
     <string name="media_retry_file_gone">Tsy azo alefa indray: tsy ao amin\'ity finday ity intsony ny rakitra.</string>
     <string name="group_message_not_delivered">Tsy tonga</string>
@@ -967,6 +966,9 @@
     <string name="bridge_people_section_title">Any ampitan\'ny tetezana</string>
     <string name="cd_bridge_scope_bridged">Misy tetezana: tonga any amin\'ny olona ampitan\'ny tetezana mesh koa ny hafatra</string>
     <string name="cd_bridge_scope_nearby_only">Eo akaiky ihany: mijanona ao anatin\'ny elanelana tratran\'ny radio ny hafatra</string>
+    <string name="bridge_scope_bridged_hint">Tonga amin\'ny olona eo akaiky nefa tsy tratran\'ny radio koa, amin\'ny alalan\'ny internet</string>
+    <string name="bridge_scope_nearby_only">Eo akaiky ihany</string>
+    <string name="bridge_scope_nearby_only_hint">Tonga amin\'ny olona tratran\'ny radio ihany</string>
     <string name="cd_bridged_message">Tonga namakivaky tetezana mesh</string>
     <string name="cd_bridged_peers">Olona %1$d any ampitan\'ny tetezana</string>
 

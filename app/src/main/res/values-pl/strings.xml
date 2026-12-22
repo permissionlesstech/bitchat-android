@@ -83,7 +83,6 @@
     <string name="group_cannot_demote_creator">założyciel grupy zawsze jest adminem</string>
     <string name="group_unavailable">ta grupa prywatna jest niedostępna</string>
     <string name="group_send_failed">nie udało się zaszyfrować wiadomości</string>
-    <string name="group_media_voice_only">w grupach można na razie wysyłać wiadomości głosowe, ale nie inne pliki</string>
     <string name="message_not_delivered_retry">Nie dostarczono · Dotknij, aby ponowić</string>
     <string name="media_retry_file_gone">Nie można wysłać ponownie: pliku nie ma już na tym telefonie.</string>
     <string name="group_message_not_delivered">Nie dostarczono</string>
@@ -987,6 +986,9 @@
     <string name="bridge_people_section_title">Za mostem</string>
     <string name="cd_bridge_scope_bridged">Przez most: wiadomości docierają też do osób po drugiej stronie mostu mesh</string>
     <string name="cd_bridge_scope_nearby_only">Tylko w pobliżu: wiadomości nie wychodzą poza lokalny zasięg radiowy</string>
+    <string name="bridge_scope_bridged_hint">Przez internet dociera też do osób w pobliżu, ale poza zasięgiem</string>
+    <string name="bridge_scope_nearby_only">Tylko w pobliżu</string>
+    <string name="bridge_scope_nearby_only_hint">Dociera tylko do osób w zasięgu radiowym</string>
     <string name="cd_bridged_message">Dotarło przez most mesh</string>
     <string name="cd_bridged_peers">Osoby za mostem: %1$d</string>
 

@@ -73,13 +73,6 @@ class MessageSender @Inject constructor(
         composerReplies.clearAll()
     }
 
-    fun updateMentionSuggestions(
-        input: String,
-        isGeohashPubkeyBlocked: (String) -> Boolean = { false }
-    ) {
-        commandProcessor.updateMentionSuggestions(input, meshAccess.unified, isGeohashPubkeyBlocked)
-    }
-
     override fun sendGroupMessage(
         content: String,
         groupPeerID: String,

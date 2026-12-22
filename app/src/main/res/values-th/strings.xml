@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">ผู้สร้างกลุ่มเป็นผู้ดูแลเสมอ</string>
     <string name="group_unavailable">กลุ่มส่วนตัวนี้ใช้งานไม่ได้</string>
     <string name="group_send_failed">เข้ารหัสข้อความไม่ได้</string>
-    <string name="group_media_voice_only">กลุ่มส่งข้อความเสียงได้ แต่ยังส่งไฟล์อื่นไม่ได้</string>
     <string name="message_not_delivered_retry">ส่งไม่ถึง · แตะเพื่อลองอีกครั้ง</string>
     <string name="media_retry_file_gone">ส่งอีกครั้งไม่ได้: ไฟล์ไม่อยู่ในโทรศัพท์เครื่องนี้แล้ว</string>
     <string name="group_message_not_delivered">ส่งไม่ถึง</string>
@@ -957,6 +956,9 @@
     <string name="bridge_people_section_title">ผ่านบริดจ์</string>
     <string name="cd_bridge_scope_bridged">ผ่านบริดจ์: ข้อความจะไปถึงคนที่อยู่อีกฝั่งของบริดจ์เมชด้วย</string>
     <string name="cd_bridge_scope_nearby_only">ใกล้เคียงเท่านั้น: ข้อความจะอยู่ภายในระยะสัญญาณในพื้นที่</string>
+    <string name="bridge_scope_bridged_hint">ไปถึงคนที่อยู่ใกล้แต่นอกระยะสัญญาณด้วย ผ่านอินเทอร์เน็ต</string>
+    <string name="bridge_scope_nearby_only">ใกล้เคียงเท่านั้น</string>
+    <string name="bridge_scope_nearby_only_hint">ไปถึงเฉพาะคนในระยะสัญญาณวิทยุ</string>
     <string name="cd_bridged_message">มาถึงผ่านบริดจ์เมช</string>
     <string name="cd_bridged_peers">%1$d คนผ่านบริดจ์</string>
 
