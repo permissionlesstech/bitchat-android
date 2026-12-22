@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.onHold
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -248,7 +249,10 @@ fun PaperMessageMeta(
     onRetry: (() -> Unit)? = null,
 ) {
     val palette = LocalPaperPalette.current
-    val status = if (isSelf && message.isPrivate) message.deliveryStatus else null
+    // Receipts exist only in private chats, but a photo or file can fail to go out anywhere.
+    val status = message.deliveryStatus.takeIf {
+        isSelf && (message.isPrivate || it is DeliveryStatus.Failed)
+    }
     val failed = status is DeliveryStatus.Failed
     val color = if (failed) palette.accentRed else palette.inkFaint
     val canRetry = failed && onRetry != null
@@ -370,13 +374,7 @@ fun PaperMessageFrame(
                             ).then(
                                 if (failed) Modifier.border(1.dp, palette.accentRed.copy(alpha = 0.45f), shape) else Modifier
                             )
-                            .combinedClickable(
-                                interactionSource = null,
-                                indication = null,
-                                enabled = onLongPress != null,
-                                onClick = {},
-                                onLongClick = longPress,
-                            )
+                            .then(if (onLongPress != null) Modifier.onHold(longPress) else Modifier)
                             .padding(contentPadding),
                         content = content,
                     )

@@ -1,5 +1,8 @@
 package com.bitchat.android.onboarding
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.animation.EnterExitState
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
@@ -132,7 +135,6 @@ fun OnboardingRouteContent(
     }
 
     BitchatScreenContainer(modifier = modifier) {
-        val contentModifier = Modifier.fillMaxSize()
         // Steps settle into one another instead of cutting; within a step the content updates in
         // place, so a loading button or a freshly granted permission does not fade the screen.
         AnimatedContent(
@@ -144,6 +146,9 @@ fun OnboardingRouteContent(
             contentKey = { it.stepKey },
             label = "onboardingStep"
         ) { state ->
+            // A step that is fading out has been answered. Another tap on it would bring it back.
+            val isLeaving = transition.targetState == EnterExitState.PostExit
+            val contentModifier = Modifier.fillMaxSize().ignoreTouches(isLeaving)
             when (state) {
                 OnboardingUiState.Checking -> {
                     InitializingScreen(modifier = contentModifier)
@@ -208,6 +213,13 @@ fun OnboardingRouteContent(
                 }
             }
         }
+    }
+}
+
+/** Takes every touch away from the content while [ignores] is true. */
+internal fun Modifier.ignoreTouches(ignores: Boolean): Modifier = if (!ignores) this else pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
     }
 }
 

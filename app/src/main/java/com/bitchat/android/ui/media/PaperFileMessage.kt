@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,69 +87,56 @@ fun PaperFileMessage(
         modifier = modifier,
         contentPadding = PaddingValues(10.dp),
     ) {
-        when (val state = headerState) {
-            FileHeaderState.Loading -> {
-                val fallbackName = File(path).name.ifBlank { path }
-                FileMessageItem(
-                    packet = BitchatFilePacket(
-                        fileName = fallbackName,
-                        fileSize = 0L,
-                        mimeType = FileUtils.getMimeTypeFromExtension(fallbackName),
-                        content = ByteArray(0),
-                    ),
-                    contentPath = path,
-                    onFileClick = {},
-                    sendProgress = sendProgress,
-                    framed = false,
-                    onLongClick = onMessageLongPress?.let {
-                        {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            it(message)
-                        }
-                    },
+        if (headerState == FileHeaderState.Missing) {
+            Text(
+                text = stringResource(R.string.file_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalPaperBubbleStyle.current?.muted ?: LocalPaperPalette.current.inkMuted,
+            )
+        } else {
+            val bubble = LocalPaperBubbleStyle.current
+            val palette = LocalPaperPalette.current
+            val packet = (headerState as? FileHeaderState.Ready)?.packet ?: remember(path) {
+                val name = File(path).name.ifBlank { path }
+                BitchatFilePacket(
+                    fileName = name,
+                    fileSize = 0L,
+                    mimeType = FileUtils.getMimeTypeFromExtension(name),
+                    content = ByteArray(0),
                 )
             }
-            FileHeaderState.Missing -> {
-                Text(
-                    text = stringResource(R.string.file_unavailable),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LocalPaperBubbleStyle.current?.muted ?: LocalPaperPalette.current.inkMuted,
-                )
-            }
-            is FileHeaderState.Ready -> {
-                val bubble = LocalPaperBubbleStyle.current
-                val palette = LocalPaperPalette.current
-                FileMessageItem(
-                    packet = state.packet,
-                    contentPath = path,
-                    onFileClick = {},
-                    sendProgress = sendProgress,
-                    framed = false,
-                    onLongClick = onMessageLongPress?.let {
-                        {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            it(message)
-                        }
-                    },
-                    trailing = if (showCancel) {
-                        {
-                            PaperIconButton(
-                                icon = PaperIcons.Close,
-                                contentDescription = stringResource(R.string.cd_cancel),
-                                onClick = { onCancelTransfer?.invoke(message) },
-                                size = 30.dp,
-                                iconSize = 15.dp,
-                                elevated = false,
-                                filled = true,
-                                container = bubble?.well ?: palette.sunken,
-                                tint = bubble?.content ?: palette.ink,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
-            }
+            // The same card before and after the file's details are read, so what was opened from
+            // it in the meantime stays open.
+            FileMessageItem(
+                packet = packet,
+                contentPath = path,
+                onFileClick = {},
+                sendProgress = sendProgress,
+                framed = false,
+                onLongClick = onMessageLongPress?.let {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        it(message)
+                    }
+                },
+                trailing = if (showCancel) {
+                    {
+                        PaperIconButton(
+                            icon = PaperIcons.Close,
+                            contentDescription = stringResource(R.string.cd_cancel),
+                            onClick = { onCancelTransfer?.invoke(message) },
+                            size = 30.dp,
+                            iconSize = 15.dp,
+                            elevated = false,
+                            filled = true,
+                            container = bubble?.well ?: palette.sunken,
+                            tint = bubble?.content ?: palette.ink,
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
         }
     }
 }
