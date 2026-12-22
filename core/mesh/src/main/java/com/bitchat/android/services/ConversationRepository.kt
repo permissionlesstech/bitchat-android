@@ -469,6 +469,7 @@ internal class ConversationDatabase(
         private const val PRUNE_INTERVAL = 64
         private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
+        private const val MAX_UNREAD_SHARE_DIVISOR = 4
     }
 
     private val applicationContext = context.applicationContext
@@ -1405,49 +1406,80 @@ internal class ConversationDatabase(
                 }
             }
 
+            val maxUnreadMessages = unreadBudget(maxMessagesTotal.toLong())
+            val maxUnreadPayloadBytes = unreadBudget(maxPayloadBytes)
+            val maxUnreadMediaBytes = unreadBudget(maxMediaBytes)
             var stats = storageStatsLocked(this)
             while (
                 stats.messageCount > maxMessagesTotal ||
                 stats.payloadBytes > maxPayloadBytes ||
                 stats.mediaBytes > maxMediaBytes
             ) {
-                val candidateLimit = if (stats.messageCount > maxMessagesTotal) {
+                val unreadOverMessageBudget =
+                    stats.messageCount > maxMessagesTotal &&
+                        stats.unreadMessageCount > maxUnreadMessages
+                val unreadOverPayloadBudget =
+                    stats.payloadBytes > maxPayloadBytes &&
+                        stats.unreadPayloadBytes > maxUnreadPayloadBytes
+                val unreadOverMediaBudget =
+                    stats.mediaBytes > maxMediaBytes &&
+                        stats.unreadMediaBytes > maxUnreadMediaBytes
+                val unreadOverBudget =
+                    unreadOverMessageBudget || unreadOverPayloadBudget || unreadOverMediaBudget
+                val candidateLimit = if (unreadOverMessageBudget) {
+                    minOf(
+                        stats.messageCount - maxMessagesTotal,
+                        stats.unreadMessageCount - maxUnreadMessages
+                    ).coerceAtMost(PRUNE_BATCH_SIZE.toLong()).toInt()
+                } else if (!unreadOverBudget && stats.messageCount > maxMessagesTotal) {
                     (stats.messageCount - maxMessagesTotal)
                         .coerceAtMost(PRUNE_BATCH_SIZE.toLong())
                         .toInt()
                 } else {
-                    // Payload sizes vary, so recalculate after each removal instead of
+                    // Payload or media sizes vary, so recalculate after each removal instead of
                     // discarding an entire batch unnecessarily.
                     1
                 }
-                val candidates = pruneCandidatesLocked(
-                    db = this,
-                    readOnly = true,
-                    preserveLatest = true,
-                    limit = candidateLimit
-                ).ifEmpty {
+                val candidates = if (unreadOverBudget) {
                     pruneCandidatesLocked(
                         db = this,
-                        readOnly = false,
+                        readFilter = PruneReadFilter.UNREAD_ONLY,
+                        preserveLatest = false,
+                        limit = candidateLimit,
+                        mediaOnly = unreadOverMediaBudget &&
+                            !unreadOverMessageBudget &&
+                            !unreadOverPayloadBudget
+                    )
+                } else {
+                    pruneCandidatesLocked(
+                        db = this,
+                        readFilter = PruneReadFilter.READ_ONLY,
                         preserveLatest = true,
                         limit = candidateLimit
-                    )
-                }.ifEmpty {
-                    // A store with one message in every conversation still needs a hard bound.
-                    // Prefer retiring read conversations before unread ones.
-                    pruneCandidatesLocked(
-                        db = this,
-                        readOnly = true,
-                        preserveLatest = false,
-                        limit = candidateLimit
-                    )
-                }.ifEmpty {
-                    pruneCandidatesLocked(
-                        db = this,
-                        readOnly = false,
-                        preserveLatest = false,
-                        limit = candidateLimit
-                    )
+                    ).ifEmpty {
+                        pruneCandidatesLocked(
+                            db = this,
+                            readFilter = PruneReadFilter.ANY,
+                            preserveLatest = true,
+                            limit = candidateLimit
+                        )
+                    }.ifEmpty {
+                        // A store with one message in every conversation still needs a hard bound.
+                        // Prefer retiring read conversations before unread ones within the unread budget.
+                        pruneCandidatesLocked(
+                            db = this,
+                            readFilter = PruneReadFilter.READ_ONLY,
+                            preserveLatest = false,
+                            limit = candidateLimit
+                        )
+                    }.ifEmpty {
+                        pruneCandidatesLocked(
+                            db = this,
+                            readFilter = PruneReadFilter.ANY,
+                            preserveLatest = false,
+                            limit = candidateLimit
+                        )
+                    }
                 }
                 if (candidates.isEmpty()) break
                 tombstoneMessagesLocked(this, candidates)
@@ -1691,6 +1723,28 @@ internal class ConversationDatabase(
                         FROM message_attachments
                         GROUP BY path_hash
                     ) AS unique_attachment
+                ), 0),
+                COALESCE(SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(
+                    CASE WHEN is_read = 0 THEN COALESCE(length(payload_ciphertext), 0) ELSE 0 END
+                ), 0),
+                COALESCE((
+                    SELECT SUM(unique_unread_attachment.byte_size)
+                    FROM (
+                        SELECT MAX(ma.byte_size) AS byte_size
+                        FROM message_attachments AS ma
+                        INNER JOIN private_messages AS pm ON pm.message_id = ma.message_id
+                        WHERE pm.is_read = 0
+                            AND NOT EXISTS (
+                                SELECT 1
+                                FROM message_attachments AS read_ma
+                                INNER JOIN private_messages AS read_pm
+                                    ON read_pm.message_id = read_ma.message_id
+                                WHERE read_ma.path_hash = ma.path_hash
+                                    AND read_pm.is_read = 1
+                            )
+                        GROUP BY ma.path_hash
+                    ) AS unique_unread_attachment
                 ), 0)
             FROM private_messages
             """.trimIndent(),
@@ -1700,7 +1754,10 @@ internal class ConversationDatabase(
             ConversationStorageStats(
                 messageCount = cursor.getLong(0),
                 payloadBytes = cursor.getLong(1),
-                mediaBytes = cursor.getLong(2)
+                mediaBytes = cursor.getLong(2),
+                unreadMessageCount = cursor.getLong(3),
+                unreadPayloadBytes = cursor.getLong(4),
+                unreadMediaBytes = cursor.getLong(5)
             )
         }
 
@@ -1835,10 +1892,19 @@ internal class ConversationDatabase(
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
+    private enum class PruneReadFilter {
+        ANY,
+        READ_ONLY,
+        UNREAD_ONLY
+    }
+
     private data class ConversationStorageStats(
         val messageCount: Long,
         val payloadBytes: Long,
-        val mediaBytes: Long
+        val mediaBytes: Long,
+        val unreadMessageCount: Long,
+        val unreadPayloadBytes: Long,
+        val unreadMediaBytes: Long
     )
 
     private data class AttachmentCandidate(
@@ -1852,13 +1918,61 @@ internal class ConversationDatabase(
         BitchatMessageType.File
     )
 
+    private fun unreadBudget(limit: Long): Long =
+        if (limit > 0L) (limit / MAX_UNREAD_SHARE_DIVISOR).coerceAtLeast(1L) else 0L
+
     private fun pruneCandidatesLocked(
         db: SQLiteDatabase,
-        readOnly: Boolean,
+        readFilter: PruneReadFilter,
         preserveLatest: Boolean,
-        limit: Int
+        limit: Int,
+        mediaOnly: Boolean = false
     ): List<String> {
-        val readClause = if (readOnly) "AND candidate.is_read = 1" else ""
+        val readClause = when (readFilter) {
+            PruneReadFilter.ANY -> ""
+            PruneReadFilter.READ_ONLY -> "AND candidate.is_read = 1"
+            PruneReadFilter.UNREAD_ONLY -> "AND candidate.is_read = 0"
+        }
+        val mediaClause = if (mediaOnly) {
+            """
+            AND EXISTS (
+                SELECT 1
+                FROM message_attachments AS ma
+                WHERE ma.message_id = candidate.message_id
+                    AND ma.byte_size > 0
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM message_attachments AS read_ma
+                        INNER JOIN private_messages AS read_pm
+                            ON read_pm.message_id = read_ma.message_id
+                        WHERE read_ma.path_hash = ma.path_hash
+                            AND read_pm.is_read = 1
+                    )
+            )
+            """.trimIndent()
+        } else {
+            ""
+        }
+        val orderClause = if (readFilter == PruneReadFilter.UNREAD_ONLY) {
+            """
+            (
+                candidate.conversation_id IN (
+                    SELECT DISTINCT read_peer.conversation_id
+                    FROM private_messages AS read_peer
+                    WHERE read_peer.is_read = 1
+                )
+            ) ASC,
+            NOT EXISTS (
+                SELECT 1
+                FROM private_messages AS newer
+                WHERE newer.conversation_id = candidate.conversation_id
+                    AND newer.arrival_sequence > candidate.arrival_sequence
+            ) ASC,
+            candidate.arrival_sequence ASC
+            """.trimIndent()
+        } else {
+            "candidate.arrival_sequence ASC"
+        }
         val newerMessageClause = if (preserveLatest) {
             """
             AND EXISTS (
@@ -1878,7 +1992,8 @@ internal class ConversationDatabase(
             WHERE 1 = 1
             $newerMessageClause
             $readClause
-            ORDER BY candidate.arrival_sequence ASC
+            $mediaClause
+            ORDER BY $orderClause
             LIMIT $limit
             """.trimIndent(),
             null
