@@ -125,6 +125,9 @@ class VerificationHandler(
         val confirmed = _pendingDeepLinkVerification.getAndUpdate { current ->
             if (current?.requestId == requestId) null else current
         }?.takeIf { it.requestId == requestId } ?: return false
+        val matched = findConnectedPeerByNoiseHex(confirmed.qr.noiseKeyHex.lowercase()) ?: return false
+        if (matched.second.isDirectConnection != confirmed.isDirectConnection) return false
+        if (pendingQRVerifications.containsKey(matched.first)) return false
         return beginQRVerification(confirmed.qr)
     }
 

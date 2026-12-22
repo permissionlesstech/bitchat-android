@@ -378,4 +378,68 @@ class VerificationDeepLinkConfirmationRobolectricTest {
         assertFalse(identityManager.isVerifiedFingerprint(fingerprint))
         assertFalse(handler.verifiedFingerprints.value.contains(fingerprint))
     }
+
+    @Test
+    fun `confirmDeepLinkVerification rejects when another QR challenge is already pending`() {
+        val peerID = "0123456789abcdef"
+        val noiseKey = ByteArray(32) { (it + 41).toByte() }
+        val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val priorQr = createSignedPeerQr(noiseKey = noiseKey, nickname = "PriorPeer")
+        val secondQr = priorQr.copy(signKeyHex = "cd".repeat(32))
+
+        val meshService = mock<MeshService>()
+        whenever(meshService.getPeerInfo(peerID)).thenReturn(
+            peerInfo(peerID, nickname = "Peer", noiseKey = noiseKey, isDirectConnection = true)
+        )
+        whenever(meshService.getPeerFingerprint(peerID)).thenReturn(fingerprint)
+        whenever(meshService.getSessionState(peerID)).thenReturn(NoiseSession.NoiseSessionState.Established)
+        state.setConnectedPeers(listOf(peerID))
+
+        val handler = createHandler(meshService)
+        assertTrue(handler.beginQRVerification(priorQr))
+        verify(meshService, times(1)).sendVerifyChallenge(eq(peerID), eq(priorQr.noiseKeyHex), any())
+
+        assertTrue(handler.requestDeepLinkVerification(secondQr))
+        val prompt = handler.pendingDeepLinkVerification.value!!
+        assertFalse(handler.confirmDeepLinkVerification(prompt.requestId))
+        assertNull(handler.pendingDeepLinkVerification.value)
+        verify(meshService, times(1)).sendVerifyChallenge(any(), any(), any())
+    }
+
+    @Test
+    fun `confirmDeepLinkVerification invalidates stale prompt when connection path changes`() {
+        val peerID = "fedcba9876543210"
+        val noiseKey = ByteArray(32) { (it + 51).toByte() }
+        val fingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
+        val qr = createSignedPeerQr(noiseKey = noiseKey, nickname = "NearbyPeer")
+
+        val meshService = mock<MeshService>()
+        whenever(meshService.getPeerInfo(peerID)).thenReturn(
+            peerInfo(peerID, nickname = "NearbyPeer", noiseKey = noiseKey, isDirectConnection = true)
+        )
+        whenever(meshService.getPeerFingerprint(peerID)).thenReturn(fingerprint)
+        whenever(meshService.getSessionState(peerID)).thenReturn(NoiseSession.NoiseSessionState.Established)
+        state.setConnectedPeers(listOf(peerID))
+
+        val handler = createHandler(meshService)
+        assertTrue(handler.requestDeepLinkVerification(qr))
+        val prompt = handler.pendingDeepLinkVerification.value!!
+        assertTrue(prompt.isDirectConnection)
+
+        // Peer falls back from direct nearby link to relayed path before confirmation.
+        whenever(meshService.getPeerInfo(peerID)).thenReturn(
+            peerInfo(peerID, nickname = "NearbyPeer", noiseKey = noiseKey, isDirectConnection = false)
+        )
+        assertFalse(handler.confirmDeepLinkVerification(prompt.requestId))
+        assertNull(handler.pendingDeepLinkVerification.value)
+        verify(meshService, never()).sendVerifyChallenge(any(), any(), any())
+        verify(meshService, never()).initiateNoiseHandshake(any())
+
+        // A fresh prompt reflects the relayed path and succeeds when the path stays unchanged.
+        assertTrue(handler.requestDeepLinkVerification(qr))
+        val relayedPrompt = handler.pendingDeepLinkVerification.value!!
+        assertFalse(relayedPrompt.isDirectConnection)
+        assertTrue(handler.confirmDeepLinkVerification(relayedPrompt.requestId))
+        verify(meshService, times(1)).sendVerifyChallenge(eq(peerID), eq(qr.noiseKeyHex), any())
+    }
 }
