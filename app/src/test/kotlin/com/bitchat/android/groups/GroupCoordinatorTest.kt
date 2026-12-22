@@ -389,6 +389,93 @@ class GroupCoordinatorTest {
         assertEquals(1, carol.store.groups.value.size)
     }
 
+    @Test
+    fun `blocked members do not receive queued messages, mesh sessions, or rotated keys`() {
+        listOf(alice, bob, carol).forEach(network::connectRelays)
+        listOf(bob, carol).forEach {
+            alice.environment.favorites += it.fingerprint
+            it.environment.favorites += alice.fingerprint
+        }
+        val group = created()
+        assertTrue(alice.coordinator.invite(group, listOf(bob.fingerprint, carol.fingerprint)).success)
+        network.run()
+
+        // A message already broadcast on mesh is not re-broadcast on Carol's return once Bob is blocked.
+        network.disconnectRelays(alice)
+        network.link(alice, carol)
+        network.lossyLinks += carol
+        send(alice, "sent over mesh before block")
+        network.lossyLinks -= carol
+        network.unlink(alice, carol)
+
+        // Queue a second message while everyone is offline, then block Bob before flushing.
+        send(alice, "queued before block")
+        assertEquals(DeliveryStatus.Sending, alice.status("queued before block"))
+
+        alice.environment.blocked += bob.fingerprint
+        alice.environment.requestedSessions.clear()
+        val broadcastsBefore = alice.environment.broadcasts.size
+        network.link(alice, bob)
+        network.link(alice, carol)
+        alice.coordinator.flush()
+        network.run()
+        // Even with unblocked Carol in range, mesh broadcasts stay off while blocked Bob holds the key.
+        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertTrue(alice.environment.requestedSessions.isEmpty())
+        assertEquals(DeliveryStatus.Sending, alice.status("queued before block"))
+
+        val nostrBefore = alice.environment.nostrMessages.size
+        network.connectRelays(alice)
+        assertEquals(nostrBefore + 2, alice.environment.nostrMessages.size)
+        assertEquals(
+            listOf("sent over mesh before block", "queued before block"),
+            carol.texts(group)
+        )
+        assertTrue(bob.texts(group).isEmpty())
+
+        // New messages sent while Bob is blocked also skip mesh broadcasts and reach Carol over Nostr.
+        send(alice, "while bob blocked")
+        assertEquals(broadcastsBefore, alice.environment.broadcasts.size)
+        assertEquals(
+            listOf("sent over mesh before block", "queued before block", "while bob blocked"),
+            carol.texts(group)
+        )
+        assertTrue(bob.texts(group).isEmpty())
+
+        // Rotating keys or removing blocked Bob sends neither mesh nor Nostr states to him.
+        val bobStatesBefore = alice.environment.sentStates.count {
+            it.to == bob.environment.myPeerID || it.to == bob.person.nostr.publicKeyHex
+        }
+        alice.environment.requestedSessions.clear()
+        assertTrue(alice.coordinator.setAdmin(group, carol.fingerprint, true).success)
+        network.run()
+        assertEquals(3, carol.group.epoch)
+        assertEquals(2, bob.group.epoch)
+        assertFalse(bob.fingerprint in alice.environment.requestedSessions)
+
+        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
+        network.run()
+        val bobStatesAfter = alice.environment.sentStates.count {
+            it.to == bob.environment.myPeerID || it.to == bob.person.nostr.publicKeyHex
+        }
+        assertEquals(bobStatesBefore, bobStatesAfter)
+
+        // Once blocked Bob is removed and the key has rotated, mesh broadcasts resume for Carol.
+        network.disconnectRelays(alice)
+        send(alice, "after bob removed")
+        assertEquals(broadcastsBefore + 1, alice.environment.broadcasts.size)
+        assertEquals(
+            listOf(
+                "sent over mesh before block",
+                "queued before block",
+                "while bob blocked",
+                "after bob removed"
+            ),
+            carol.texts(group)
+        )
+        assertTrue(bob.texts(group).isEmpty())
+    }
+
     // Delivery of states
 
     @Test
