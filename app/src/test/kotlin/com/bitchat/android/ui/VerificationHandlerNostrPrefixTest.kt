@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +33,7 @@ class VerificationHandlerNostrPrefixTest {
 
     @Before
     fun setUp() {
-        GeohashAliasRegistry.clear()
+        GeohashConversationRegistry.clear()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         state = ChatState(scope)
         val context = RuntimeEnvironment.getApplication()
@@ -46,7 +46,7 @@ class VerificationHandlerNostrPrefixTest {
 
     @After
     fun tearDown() {
-        GeohashAliasRegistry.clear()
+        GeohashConversationRegistry.clear()
         scope.cancel()
     }
 
@@ -70,8 +70,8 @@ class VerificationHandlerNostrPrefixTest {
         val noiseKey = ByteArray(32) { (it + 1).toByte() }
         val expectedFingerprint = ContactIdentityResolver.fingerprintHex(noiseKey)
 
-        GeohashAliasRegistry.put("nostr_deadbeef11111111", pubkey)
-        GeohashAliasRegistry.put("temp_alias_same_user", pubkey.uppercase())
+        GeohashConversationRegistry.set("nostr_deadbeef11111111", "zzzzzz", pubkey)
+        GeohashConversationRegistry.set("temp_alias_same_user", "zzzzzz", pubkey.uppercase())
 
         val handler = createHandler(mapOf(pubkey to noiseKey))
 
@@ -86,8 +86,8 @@ class VerificationHandlerNostrPrefixTest {
         val firstNoiseKey = ByteArray(32) { 0x11 }
         val secondNoiseKey = ByteArray(32) { 0x22 }
 
-        GeohashAliasRegistry.put("nostr_cafebabeaaaaaaaa", firstPubkey)
-        GeohashAliasRegistry.put("nostr_cafebabebbbbbbbb", secondPubkey)
+        GeohashConversationRegistry.set("nostr_cafebabeaaaaaaaa", "zzzzzz", firstPubkey)
+        GeohashConversationRegistry.set("nostr_cafebabebbbbbbbb", "zzzzzz", secondPubkey)
 
         val handler = createHandler(
             mapOf(

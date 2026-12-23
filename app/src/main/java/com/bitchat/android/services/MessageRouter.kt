@@ -8,7 +8,6 @@ import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.nostr.AccountNostrConversations
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrPeerInteropStore
@@ -234,7 +233,7 @@ class MessageRouter private constructor(
                         AccountNostrConversations.pubkeyHex(peerID)?.let { add(it.lowercase()) }
                         resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
                             ?.let { add(it.lowercase()) }
-                        GeohashAliasRegistry.get(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
+                        GeohashConversationRegistry.pubkey(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
                             ?.let { add(it.lowercase()) }
                     }
                     if (candidatePubkeys.any { candidate ->
@@ -462,7 +461,7 @@ class MessageRouter private constructor(
             // A nostr_<16hex> conversation is a geohash DM iff it has a recorded source geohash.
             val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
             if (sourceGeohash != null) {
-                val recipientHex = GeohashAliasRegistry.get(toPeerID)
+                val recipientHex = GeohashConversationRegistry.pubkey(toPeerID)
                     ?: return@synchronized RouteResult.DROPPED
                 if (isPeerBlocked(recipientHex, currentMesh)) {
                     Log.d(TAG, "Dropping geohash PM for blocked recipient ${toPeerID.take(12)}… id=${messageID.take(8)}…")
@@ -762,7 +761,7 @@ class MessageRouter private constructor(
     fun sendReadReceipt(receipt: ReadReceipt, toPeerID: String) {
         val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
         if (sourceGeohash != null) {
-            val recipientHex = GeohashAliasRegistry.get(toPeerID) ?: return
+            val recipientHex = GeohashConversationRegistry.pubkey(toPeerID) ?: return
             val geoIdentity = runCatching { NostrIdentityBridge.deriveIdentity(sourceGeohash, context) }.getOrNull()
                 ?: return
             nostr.sendReadReceiptGeohash(receipt.originalMessageID, recipientHex, geoIdentity)
@@ -786,7 +785,7 @@ class MessageRouter private constructor(
         // Only route via Nostr when mesh path isn't available or when this is a geohash DM.
         val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
         if (sourceGeohash != null) {
-            val recipientHex = GeohashAliasRegistry.get(toPeerID) ?: return
+            val recipientHex = GeohashConversationRegistry.pubkey(toPeerID) ?: return
             val geoIdentity = runCatching { NostrIdentityBridge.deriveIdentity(sourceGeohash, context) }.getOrNull()
                 ?: return
             nostr.sendDeliveryAckGeohash(messageID, recipientHex, geoIdentity)
@@ -1559,7 +1558,7 @@ class MessageRouter private constructor(
             }
         }
         runCatching {
-            GeohashAliasRegistry.get(trimmed)?.takeIf { it.isNotBlank() }?.let {
+            GeohashConversationRegistry.pubkey(trimmed)?.takeIf { it.isNotBlank() }?.let {
                 scopes.add(it.lowercase())
             }
             AccountNostrConversations.pubkeyHex(trimmed, trimmed)?.takeIf { it.isNotBlank() }?.let {

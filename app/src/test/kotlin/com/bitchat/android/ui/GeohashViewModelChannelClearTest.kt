@@ -106,7 +106,6 @@ class GeohashViewModelChannelClearTest {
             scope.cancel()
         }
         AppStateStore.clear()
-        com.bitchat.android.nostr.GeohashAliasRegistry.clear()
         com.bitchat.android.nostr.GeohashConversationRegistry.clear()
         Dispatchers.resetMain()
     }
@@ -192,7 +191,7 @@ class GeohashViewModelChannelClearTest {
         viewModel!!.startGeohashDM(pubkeyUpper) { openedPeer = it }
 
         assertEquals(expectedConvKey, openedPeer)
-        assertEquals(expectedPubkey, com.bitchat.android.nostr.GeohashAliasRegistry.get(expectedConvKey))
+        assertEquals(expectedPubkey, com.bitchat.android.nostr.GeohashConversationRegistry.pubkey(expectedConvKey))
         assertEquals("s0000", com.bitchat.android.nostr.GeohashConversationRegistry.get(expectedConvKey))
     }
 }

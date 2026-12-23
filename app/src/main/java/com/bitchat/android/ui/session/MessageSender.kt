@@ -15,7 +15,7 @@ import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.nostr.AccountNostrConversations
-import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ConversationAliasResolver
@@ -355,7 +355,7 @@ class MessageSender @Inject constructor(
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
                 nostrPubHexForAlias = { alias ->
                     NostrPeerInteropStore.shared.accountDmPubkey(alias)
-                        ?: GeohashAliasRegistry.get(alias)
+                        ?: GeohashConversationRegistry.pubkey(alias)
                 },
                 findNoiseKeyForNostr = { key ->
                     FavoritesPersistenceService.shared.findNoiseKey(key)

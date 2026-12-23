@@ -8,7 +8,7 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrBackgroundRuntime
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.service.MeshServiceHolder
@@ -93,7 +93,7 @@ class BlockConversationTest {
         MessageRouter.disableSchedulerForTesting = false
         ContactDirectory.identityManagerProvider = { SecureIdentityStateManager(it) }
         FavoritesPersistenceService.resetForTesting()
-        GeohashAliasRegistry.clear()
+        GeohashConversationRegistry.clear()
         NostrBackgroundRuntime.participants.clear()
         MeshServiceHolder.clear()
         DataManager(application).clearAllData()
@@ -165,7 +165,7 @@ class BlockConversationTest {
     fun `someone from a location channel leaves it without a notice and returns when unblocked`() {
         val pubkey = NostrIdentity.generate().publicKeyHex
         val conversationID = "nostr_${pubkey.take(16)}"
-        GeohashAliasRegistry.put(conversationID, pubkey)
+        GeohashConversationRegistry.set(conversationID, "zzzzzz", pubkey)
         NostrBackgroundRuntime.participants.updateParticipant(geohash, pubkey, System.currentTimeMillis())
         AppStateStore.addChannelMessage("geo:$geohash", postedBy(pubkey))
 
