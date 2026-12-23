@@ -149,7 +149,10 @@ read as a second family.
 
 ## Permissions, startup and recovery
 
-- There are no onboarding steps: each permission is asked for where it is used. Nearby chat is a
+- A fresh install opens on the First Hop welcome, once: a held "hi" hops across phones, then a
+  name, then **Turn on nearby chat**, which lands in chat with Android's dialog over the nearby
+  card. Skipping lands there too, without the dialog. Updates never show it.
+- There are no permission steps: each permission is asked for where it is used. Nearby chat is a
   `card` in the empty timeline with a hero glyph, then a slim row under the header. The other
   prompts are cards above the composer, with **Not now** as a text button before the ink pill.
 - A row for something that is off (people list, walkie-talkie, groups, the Permissions group in

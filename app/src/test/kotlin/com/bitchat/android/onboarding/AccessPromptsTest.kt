@@ -56,6 +56,18 @@ class AccessPromptsTest {
     }
 
     @Test
+    fun `a nearby request from the welcome is made once`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertFalse(viewModel.takeNearbyRequest())
+
+        viewModel.requestNearby()
+        assertTrue(viewModel.nearbyRequested.value)
+        assertTrue(viewModel.takeNearbyRequest())
+        assertFalse(viewModel.takeNearbyRequest())
+        assertFalse(viewModel.nearbyRequested.value)
+    }
+
+    @Test
     fun `background activity is offered only after someone has been in range`() = runTest(dispatcher) {
         readiness.notificationsMissing = false
         val viewModel = viewModel()

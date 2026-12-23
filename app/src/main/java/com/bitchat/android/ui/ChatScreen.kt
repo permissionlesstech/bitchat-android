@@ -205,6 +205,13 @@ fun ChatScreen(
     // a slim banner once there is something to read or the user has said "not now".
     val access by accessPrompts.state.collectAsStateWithLifecycle()
     val nearbySwitch = rememberNearbySwitch(accessPrompts, access.nearby)
+    // The welcome ended on "Turn on nearby chat": ask right away, over the card that explains it.
+    val nearbyRequested by accessPrompts.nearbyRequested.collectAsStateWithLifecycle()
+    LaunchedEffect(nearbyRequested) {
+        if (nearbyRequested && accessPrompts.takeNearbyRequest() && access.nearby != NearbyStatus.READY) {
+            nearbySwitch.turnOn()
+        }
+    }
     val nearbyMissing = access.nearby != NearbyStatus.READY &&
         (currentChannel != null || selectedLocationChannel !is ChannelID.Location)
     val showNearbyBanner = nearbyMissing && (access.nearbyMinimized || displayMessages.isNotEmpty())

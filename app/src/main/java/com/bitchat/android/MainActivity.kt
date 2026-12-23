@@ -1,5 +1,6 @@
 package com.bitchat.android
 
+import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ConversationInfoScreen
 import com.bitchat.android.navigation.ConversationRoute
 import com.bitchat.android.navigation.ConversationInfoRoute
@@ -48,6 +49,7 @@ import com.bitchat.android.navigation.DebugSettingsRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.StartupErrorRoute
+import com.bitchat.android.navigation.WelcomeRoute
 import com.bitchat.android.navigation.PlaceFeedRoute
 import com.bitchat.android.navigation.PrivateChatRoute
 import com.bitchat.android.services.ContactIdentityResolver
@@ -64,6 +66,7 @@ import com.bitchat.android.navigation.sheetEntry
 import com.bitchat.android.onboarding.AppPhase
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.StartupErrorScreen
+import com.bitchat.android.onboarding.FirstHopScreen
 import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.ProcessRestarter
@@ -213,6 +216,7 @@ class MainActivity : OrientationAwareActivity() {
         val privateChatSession = activeSession.privateChatSession
         val chatSessionStartup = activeSession.chatSessionStartup
         val liveVoiceManager = activeSession.liveVoiceManager
+        val welcomeHistory = activeSession.welcomeHistory
 
         val staleSavedScreens = StartupWipe.takeStaleSavedScreens(this)
         val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
@@ -227,7 +231,7 @@ class MainActivity : OrientationAwareActivity() {
         startupGate.setForegroundServiceRequester(foregroundServiceStartRetry::requestStart)
         startupGate.startIfNeeded()
 
-        val initialRoot = rootRouteFor(startupGate.phase.value)
+        val initialRoot = rootRouteFor(startupGate.phase.value, welcomeHistory.isDue.value)
         if (navigator.backStack.isEmpty()) {
             val savedStack = if (staleSavedScreens) null else {
                 savedInstanceState?.getStringArrayList(KEY_NAV_BACK_STACK)
@@ -266,6 +270,7 @@ class MainActivity : OrientationAwareActivity() {
         setContent {
             BitchatTheme {
                 val phase by startupGate.phase.collectAsState()
+                val welcomeDue by welcomeHistory.isDue.collectAsState()
                 var showPanicConfirmation by remember { mutableStateOf(false) }
                 var composerResetGeneration by remember { mutableIntStateOf(0) }
 
@@ -273,13 +278,13 @@ class MainActivity : OrientationAwareActivity() {
                     chatSessionStartup.start()
                 }
 
-                // Keep the Navigation 3 root synchronized with AppStartupGate.phase.
-                LaunchedEffect(phase) {
-                    val desiredRoot = rootRouteFor(phase)
+                // Keep the Navigation 3 root synchronized with AppStartupGate.phase and the welcome.
+                LaunchedEffect(phase, welcomeDue) {
+                    val desiredRoot = rootRouteFor(phase, welcomeDue)
                     if (navigator.root != desiredRoot) {
                         navigator.switchRoot(desiredRoot)
                     }
-                    if (phase == AppPhase.READY) {
+                    if (phase == AppPhase.READY && !welcomeDue) {
                         val pending = launchIntentState.consumePendingIntent()
                         if (pending != null) {
                             handleNotificationIntent(pending, navigator)
@@ -354,6 +359,20 @@ class MainActivity : OrientationAwareActivity() {
                                 retrying = retrying,
                                 onRetry = startupGate::retry
                             )
+                        }
+
+                        entry<WelcomeRoute>(metadata = ScreenTransitions.rootMetadata()) {
+                            BitchatScreenContainer {
+                                FirstHopScreen(
+                                    modifier = Modifier.fillMaxSize(),
+                                    onFinish = { nickname, turnOnNearby ->
+                                        nickname.trim().takeIf { it.isNotEmpty() }?.let(chatViewModel::setNickname)
+                                        // Chat asks, so that the answer lands where the user does.
+                                        if (turnOnNearby) accessPrompts.requestNearby()
+                                        welcomeHistory.finish()
+                                    }
+                                )
+                            }
                         }
 
                         entry<ChatRoute>(metadata = ScreenTransitions.rootMetadata()) {

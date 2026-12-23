@@ -17,6 +17,13 @@ class NavigationPolicyTest {
     }
 
     @Test
+    fun `a fresh install sees the welcome first, unless the app failed to start`() {
+        assertEquals(WelcomeRoute, rootRouteFor(AppPhase.STARTING, welcomeDue = true))
+        assertEquals(WelcomeRoute, rootRouteFor(AppPhase.READY, welcomeDue = true))
+        assertEquals(StartupErrorRoute, rootRouteFor(AppPhase.INIT_FAILED, welcomeDue = true))
+    }
+
+    @Test
     fun `launchIntentAlreadyHandled blocks replay after rotation, prior handling, or Recents relaunch`() {
         assertFalse(LaunchIntentPolicy.launchIntentAlreadyHandled(false, false))
         assertTrue(LaunchIntentPolicy.launchIntentAlreadyHandled(true, false))

@@ -95,10 +95,11 @@ internal enum class FirstHopStep { SEND, DELIVERED, NAME, LIVE }
  * The welcome on a fresh install. One scene runs through it: a held "hi" hops from phone to phone
  * and gets an answer without a signal, then our own dot takes the name we choose and becomes the
  * middle of the radar. [onFinish] gets the name typed so far, also when skipping; blank if there is none.
+ * [turnOnNearby] is true when the last step asked for nearby chat rather than the welcome being skipped.
  */
 @Composable
 internal fun FirstHopScreen(
-    onFinish: (nickname: String) -> Unit,
+    onFinish: (nickname: String, turnOnNearby: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var step by rememberSaveable { mutableStateOf(FirstHopStep.SEND) }
@@ -169,11 +170,11 @@ internal fun FirstHopScreen(
                 modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                // The last step only leads on to the permissions, so there is nothing left to skip.
+                // The last step only turns nearby chat on, which chat offers anyway, so it needs no skip.
                 if (step != FirstHopStep.LIVE) {
                     PaperButton(
                         text = stringResource(R.string.skip),
-                        onClick = { onFinish(name) },
+                        onClick = { onFinish(name, false) },
                         style = PaperButtonStyle.Text,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -189,7 +190,7 @@ internal fun FirstHopScreen(
                     )
                     FirstHopStep.DELIVERED -> PrimaryAction(R.string.first_hop_next) { step = FirstHopStep.NAME }
                     FirstHopStep.NAME -> PrimaryAction(R.string.first_hop_name_action) { step = FirstHopStep.LIVE }
-                    FirstHopStep.LIVE -> PrimaryAction(R.string.first_hop_live_action) { onFinish(name) }
+                    FirstHopStep.LIVE -> PrimaryAction(R.string.first_hop_live_action) { onFinish(name, true) }
                 }
             }
         },
