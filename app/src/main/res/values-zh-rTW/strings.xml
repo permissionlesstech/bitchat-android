@@ -238,6 +238,25 @@
     <string name="channels_nearby_wifi">藍牙和 Wi-Fi</string>
     <string name="channels_teleport_subtitle">在地圖上選個地點，或輸入 geohash</string>
 
+    <string name="skip">略過</string>
+    <string name="first_hop_no_signal">沒有訊號</string>
+    <string name="first_hop_hi">嗨</string>
+    <string name="first_hop_reply">嘿！</string>
+    <string name="first_hop_hops">4 跳 ✓✓</string>
+    <string name="first_hop_send_title">沒有訊號？\n照樣打個招呼。</string>
+    <string name="first_hop_send_body">你身邊到處都是手機。</string>
+    <string name="first_hop_send_keep_holding">請按住，直到按鈕填滿。</string>
+    <string name="first_hop_sending">正在從一支手機傳到另一支手機。</string>
+    <string name="first_hop_send_action">按住傳送</string>
+    <string name="first_hop_delivered_title">沒有網路，\n也送到了。</string>
+    <string name="first_hop_delivered_body">你身邊的手機一路傳了過去。</string>
+    <string name="first_hop_next">下一步</string>
+    <string name="first_hop_name_title">大家該怎麼稱呼你？</string>
+    <string name="first_hop_name_body">不需要電話號碼，也不需要帳號。</string>
+    <string name="first_hop_name_action">就叫這個</string>
+    <string name="first_hop_live_title">現在來真的</string>
+    <string name="first_hop_live_body">bitchat 使用藍牙尋找你身邊的手機。</string>
+    <string name="first_hop_live_action">開啟附近聊天</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">來自 %2$d 人的 %1$d 則訊息</string>

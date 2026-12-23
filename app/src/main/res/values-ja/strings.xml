@@ -238,6 +238,25 @@
     <string name="channels_nearby_wifi">Bluetooth と Wi-Fi</string>
     <string name="channels_teleport_subtitle">地図で場所を選ぶか、geohash を入力</string>
 
+    <string name="skip">スキップ</string>
+    <string name="first_hop_no_signal">圏外</string>
+    <string name="first_hop_hi">やあ</string>
+    <string name="first_hop_reply">やあ！</string>
+    <string name="first_hop_hops">4ホップ ✓✓</string>
+    <string name="first_hop_send_title">圏外でも\nあいさつしよう。</string>
+    <string name="first_hop_send_body">まわりにはスマホがたくさんあります。</string>
+    <string name="first_hop_send_keep_holding">ボタンがいっぱいになるまで長押ししてください。</string>
+    <string name="first_hop_sending">スマホからスマホへ届けています。</string>
+    <string name="first_hop_send_action">長押しで送信</string>
+    <string name="first_hop_delivered_title">インターネットなしで\n届きました。</string>
+    <string name="first_hop_delivered_body">まわりのスマホがリレーしました。</string>
+    <string name="first_hop_next">次へ</string>
+    <string name="first_hop_name_title">どんな名前で呼ばれたいですか？</string>
+    <string name="first_hop_name_body">電話番号もアカウントも不要です。</string>
+    <string name="first_hop_name_action">この名前にする</string>
+    <string name="first_hop_live_title">では、実際に試しましょう</string>
+    <string name="first_hop_live_body">bitchat は Bluetooth でまわりのスマホを見つけます。</string>
+    <string name="first_hop_live_action">近くのチャットをオンにする</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d 人からの %1$d 件のメッセージ</string>

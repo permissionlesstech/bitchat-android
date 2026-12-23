@@ -246,6 +246,25 @@
     <string name="channels_nearby_wifi">Bluetooth sy Wi-Fi</string>
     <string name="channels_teleport_subtitle">Misafidiana toerana eo amin\'ny sarintany na manorata geohash</string>
 
+    <string name="skip">Handingana</string>
+    <string name="first_hop_no_signal">Tsy misy tambajotra</string>
+    <string name="first_hop_hi">salama</string>
+    <string name="first_hop_reply">salama!</string>
+    <string name="first_hop_hops">Dingana 4 ✓✓</string>
+    <string name="first_hop_send_title">Tsy misy tambajotra?\nMiarahabà ihany.</string>
+    <string name="first_hop_send_body">Misy finday manodidina anao.</string>
+    <string name="first_hop_send_keep_holding">Tazony mandra-pahafeno ny bokotra.</string>
+    <string name="first_hop_sending">Mifindra amin\'ny finday iray mankany amin\'ny iray hafa.</string>
+    <string name="first_hop_send_action">Tazony raha handefa</string>
+    <string name="first_hop_delivered_title">Tonga izany\ntsy nisy aterineto.</string>
+    <string name="first_hop_delivered_body">Ny finday manodidina anao no nampita azy.</string>
+    <string name="first_hop_next">Manaraka</string>
+    <string name="first_hop_name_title">Inona no hiantsoan\'ny olona anao?</string>
+    <string name="first_hop_name_body">Tsy mila laharana finday na kaonty.</string>
+    <string name="first_hop_name_action">Izaho izany</string>
+    <string name="first_hop_live_title">Andramo tena izy izao</string>
+    <string name="first_hop_live_body">Mampiasa Bluetooth ny bitchat hahitana ny finday manodidina anao.</string>
+    <string name="first_hop_live_action">Alefaso ny resaka akaiky</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Hafatra %1$d avy amin\'ny olona %2$d</string>

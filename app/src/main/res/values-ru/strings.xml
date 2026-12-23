@@ -262,6 +262,25 @@
     <string name="channels_nearby_wifi">Bluetooth и Wi-Fi</string>
     <string name="channels_teleport_subtitle">Выберите место на карте или введите geohash</string>
 
+    <string name="skip">Пропустить</string>
+    <string name="first_hop_no_signal">Нет сети</string>
+    <string name="first_hop_hi">привет</string>
+    <string name="first_hop_reply">привет!</string>
+    <string name="first_hop_hops">4 прыжка ✓✓</string>
+    <string name="first_hop_send_title">Нет сети?\nВсё равно скажите привет.</string>
+    <string name="first_hop_send_body">Вокруг вас полно телефонов.</string>
+    <string name="first_hop_send_keep_holding">Удерживайте, пока кнопка не заполнится.</string>
+    <string name="first_hop_sending">Передаётся с телефона на телефон.</string>
+    <string name="first_hop_send_action">Удерживайте для отправки</string>
+    <string name="first_hop_delivered_title">Дошло\nбез интернета.</string>
+    <string name="first_hop_delivered_body">Сообщение передали телефоны вокруг вас.</string>
+    <string name="first_hop_next">Далее</string>
+    <string name="first_hop_name_title">Как вас называть?</string>
+    <string name="first_hop_name_body">Без номера телефона и аккаунта.</string>
+    <string name="first_hop_name_action">Это я</string>
+    <string name="first_hop_live_title">А теперь по-настоящему</string>
+    <string name="first_hop_live_body">bitchat находит телефоны вокруг вас по Bluetooth.</string>
+    <string name="first_hop_live_action">Включить чат рядом</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Сообщений: %1$d, отправителей: %2$d</string>
