@@ -254,7 +254,7 @@ internal class GroupKeyDelivery(
     }
 
     private fun isAdmin(record: GroupRecord): Boolean =
-        environment.myFingerprint()?.let(record.group::isAdmin) == true
+        !record.isUnsolicited && environment.myFingerprint()?.let(record.group::isAdmin) == true
 
     private fun signedState(group: BitchatGroup, key: GroupKey): ByteArray? {
         val ownFingerprint = environment.myFingerprint() ?: return null

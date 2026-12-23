@@ -389,6 +389,154 @@ class GroupCoordinatorTest {
         assertEquals(1, carol.store.groups.value.size)
     }
 
+    @Test
+    fun `unsolicited invite does not leak Nostr keys over BLE or answer key requests`() {
+        alice.environment.favorites += carol.fingerprint
+        network.link(bob, alice)
+        val groupID = ByteArray(16) { 0x31 }
+        val unsolicited = BitchatGroup(
+            groupID,
+            "Trap",
+            1,
+            listOf(bob.person.member(), alice.person.member(), carol.person.member()),
+            bob.fingerprint,
+            listOf(bob.fingerprint, alice.fingerprint)
+        )
+        receive(alice, unsolicited, bob, PendingState.INVITE)
+
+        assertNull(alice.group.member(alice.fingerprint)?.nostrPubkeyHex)
+        assertNull(alice.group.member(carol.fingerprint)?.nostrPubkeyHex)
+
+        val before = alice.environment.sentStates.size
+        network.unlink(bob, alice)
+        network.link(bob, alice)
+        val request = GroupKeySyncRequest.makeSigned(
+            groupID, 1, 2, bob.fingerprint, network.nowMs, bob.person::sign
+        )!!.encode()
+        alice.coordinator.onState(GroupStateSender(bob.fingerprint), PendingState.KEY_UPDATE, request)
+        network.run()
+        assertEquals(before, alice.environment.sentStates.size)
+
+        send(alice, "joining")
+        val afterJoin = alice.environment.sentStates.size
+        val nextRequest = GroupKeySyncRequest.makeSigned(
+            groupID, 1, 2, bob.fingerprint, network.nowMs + 1, bob.person::sign
+        )!!.encode()
+        alice.coordinator.onState(
+            GroupStateSender(bob.fingerprint), PendingState.KEY_UPDATE, nextRequest
+        )
+        network.run()
+        assertEquals(afterJoin + 1, alice.environment.sentStates.size)
+    }
+
+    @Test
+    fun `unsolicited group does not send Nostr key requests or open sessions for unknown admins`() {
+        network.connectRelays(alice)
+        network.link(bob, alice)
+        val groupID = ByteArray(16) { 0x32 }
+        val unsolicited = BitchatGroup(
+            groupID,
+            "Amp",
+            1,
+            listOf(
+                bob.person.member(withRoute = true),
+                alice.person.member(),
+                carol.person.member(withRoute = true),
+                dave.person.member(withRoute = true)
+            ),
+            bob.fingerprint,
+            listOf(bob.fingerprint, carol.fingerprint, dave.fingerprint)
+        )
+        receive(alice, unsolicited, bob, PendingState.INVITE)
+
+        val ahead = message(unsolicited.copy(epoch = 2), alice.record.key, bob.person, "probe")
+        alice.coordinator.onMessage(ahead, viaNostr = false)
+        network.run()
+
+        assertTrue(alice.environment.sentStates.none { it.to.length == 64 })
+        assertTrue(alice.environment.requestedSessions.isEmpty())
+
+        send(alice, "opting in")
+        val nextAhead = message(unsolicited.copy(epoch = 3), alice.record.key, bob.person, "probe2")
+        network.nowMs += 10_000
+        alice.coordinator.onMessage(nextAhead, viaNostr = false)
+        network.run()
+        assertTrue(alice.environment.sentStates.any { it.to == carol.person.nostr.publicKeyHex })
+        assertTrue(alice.environment.sentStates.any { it.to == dave.person.nostr.publicKeyHex })
+    }
+
+    @Test
+    fun `unsolicited group blocks cross-transport Nostr probes and non-favorite Nostr updates`() {
+        network.connectRelays(alice)
+        network.link(bob, alice)
+        val groupID = ByteArray(16) { 0x33 }
+        val unsolicited = BitchatGroup(
+            groupID,
+            "Oracle",
+            1,
+            listOf(bob.person.member(withRoute = true), alice.person.member()),
+            bob.fingerprint
+        )
+
+        // Forged Nostr message arriving before a BLE invite must not echo a BLE key request.
+        val forged = message(unsolicited, GroupKey(ByteArray(32) { 9 }), bob.person, "forged")
+        alice.coordinator.onMessage(forged, viaNostr = true)
+        val before = alice.environment.sentStates.size
+        receive(alice, unsolicited, bob, PendingState.INVITE, GroupKey(ByteArray(32) { 1 }))
+        assertEquals(before, alice.environment.sentStates.size)
+
+        // A future-epoch Nostr probe on an unsolicited group must not echo BLE or Nostr requests.
+        val probe = message(unsolicited.copy(epoch = 5), alice.record.key, bob.person, "probe")
+        alice.coordinator.onMessage(probe, viaNostr = true)
+        network.run()
+        assertEquals(before, alice.environment.sentStates.size)
+
+        // A non-favorite Nostr KEY_UPDATE must not mutate an unsolicited BLE group.
+        val epoch2 = unsolicited.copy(epoch = 2)
+        alice.coordinator.onState(
+            GroupStateSender(fingerprint = null, nostrPubkeyHex = bob.person.nostr.publicKeyHex),
+            PendingState.KEY_UPDATE,
+            signed(epoch2, bob, GroupKey(ByteArray(32) { 2 }))
+        )
+        network.run()
+        assertEquals(1L, alice.group.epoch)
+        assertEquals(before, alice.environment.sentStates.size)
+    }
+
+    @Test
+    fun `unsolicited Nostr state keeps pending BLE message from a concurrent rotation`() {
+        val group = trip(bob, carol)
+        network.link(bob, carol)
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        network.run()
+        assertTrue(carol.record.isUnsolicited)
+
+        val winningKey = GroupKey(ByteArray(32) { 1 })
+        val losingKey = GroupKey(ByteArray(32) { 2 })
+        val epoch4 = carol.group.copy(epoch = 4)
+        // Carol hears Bob's epoch-4 BLE message first (sealed with the winning key).
+        carol.coordinator.onMessage(
+            message(epoch4, winningKey, bob.person, "concurrent ble"), viaNostr = false
+        )
+        network.run()
+        assertTrue(carol.texts(group).isEmpty())
+
+        // Alice's losing epoch-4 state arrives over Nostr without echoing a new BLE key request.
+        val beforeNostrState = carol.environment.sentStates.size
+        carol.coordinator.onState(
+            GroupStateSender(alice.fingerprint, alice.person.nostr.publicKeyHex),
+            PendingState.KEY_UPDATE,
+            signed(epoch4, alice, losingKey)
+        )
+        network.run()
+        assertEquals(beforeNostrState, carol.environment.sentStates.size)
+        assertTrue(carol.texts(group).isEmpty())
+
+        // When Bob's winning epoch-4 state arrives over BLE, the queued BLE message is delivered.
+        receive(carol, epoch4, bob, PendingState.KEY_UPDATE, winningKey)
+        assertEquals(listOf("concurrent ble"), carol.texts(group))
+    }
+
     // Delivery of states
 
     @Test
