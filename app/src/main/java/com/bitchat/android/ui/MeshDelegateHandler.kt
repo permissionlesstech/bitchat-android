@@ -1,14 +1,25 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.mesh.BluetoothMeshDelegate
-import com.bitchat.android.ui.NotificationTextUtils
+import com.bitchat.android.services.ReactionNotificationPolicy
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.services.ContactDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import com.bitchat.android.services.PeerConversationReconciler
 import java.util.Date
+import com.bitchat.android.service.notifications.ChannelAttention
+import com.bitchat.android.service.notifications.ChannelNotificationMatcher
+import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.service.notifications.NotificationTextUtils
 
 /**
  * Handles all BluetoothMeshDelegate callbacks and routes them to appropriate managers
@@ -23,8 +34,28 @@ class MeshDelegateHandler(
     private val onHapticFeedback: () -> Unit,
     private val getMyPeerID: () -> String,
     private val getMeshService: () -> MeshService,
-    private val markMessageReadLocally: (messageID: String) -> Unit = {}
+    private val markMessageReadLocally: (messageID: String) -> Unit = {},
+    private val reconciliationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BluetoothMeshDelegate {
+    private val peerUpdates = Channel<List<String>>(Channel.CONFLATED)
+    private val peerConversations = PeerConversationReconciler(
+        com.bitchat.android.services.AppStateStore::reconcilePeerConversations
+    )
+
+    init {
+        coroutineScope.launch {
+            for (peers in peerUpdates) {
+                try {
+                    processPeerUpdate(peers)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep accepting snapshots after a failed reconciliation; the next one retries.
+                    android.util.Log.w("MeshDelegateHandler", "Peer reconciliation failed")
+                }
+            }
+        }
+    }
 
     override fun didReceiveMessage(message: BitchatMessage) {
         coroutineScope.launch {
@@ -41,8 +72,9 @@ class MeshDelegateHandler(
                 }
             }
             
-            // Trigger haptic feedback
-            onHapticFeedback()
+            // A reaction is not a new message: no buzz, unread mark or mention alert.
+            val isReaction = MessageReactionCodec.isReaction(message)
+            if (!isReaction) onHapticFeedback()
 
             if (message.isPrivate) {
                 if (message.sender == "system") {
@@ -58,7 +90,9 @@ class MeshDelegateHandler(
                     }
 
                     // Show notification with enhanced information - now includes senderPeerID
-                    message.senderPeerID?.let { senderPeerID ->
+                    message.senderPeerID?.takeIf {
+                        ReactionNotificationPolicy.shouldNotify(message, getMyPeerID())
+                    }?.let { senderPeerID ->
                         // Use nickname if available, fall back to sender or senderPeerID
                         val senderNickname = message.sender.takeIf { it != senderPeerID } ?: senderPeerID
                         val preview = NotificationTextUtils.buildPrivateMessagePreview(message)
@@ -70,9 +104,9 @@ class MeshDelegateHandler(
                     }
                 }
             } else if (message.channel != null) {
+                val channel = message.channel
                 // Channel message: AppStateStore is the source of truth for list; only manage unread
-                if (state.getJoinedChannelsValue().contains(message.channel)) {
-                    val channel = message.channel
+                if (channel != null && state.getJoinedChannelsValue().contains(channel)) {
                     val viewingClassic = state.getCurrentChannelValue() == channel
                     val viewingGeohash = try {
                         if (channel.startsWith("geo:")) {
@@ -81,7 +115,7 @@ class MeshDelegateHandler(
                             selected is com.bitchat.android.geohash.ChannelID.Location && selected.channel.geohash.equals(geo, ignoreCase = true)
                         } else false
                     } catch (_: Exception) { false }
-                    if (!viewingClassic && !viewingGeohash) {
+                    if (!viewingClassic && !viewingGeohash && !isReaction) {
                         val currentUnread = state.getUnreadChannelMessagesValue().toMutableMap()
                         currentUnread[channel] = (currentUnread[channel] ?: 0) + 1
                         state.setUnreadChannelMessages(currentUnread)
@@ -90,7 +124,7 @@ class MeshDelegateHandler(
             } else {
                 // Public mesh message: AppStateStore is the source of truth; avoid double-adding to UI state
                 // Still run mention detection/notifications
-                checkAndTriggerMeshMentionNotification(message)
+                if (!isReaction) checkAndTriggerMeshMentionNotification(message)
             }
             
             // Periodic cleanup
@@ -101,9 +135,7 @@ class MeshDelegateHandler(
     }
     
     override fun didUpdatePeerList(peers: List<String>) {
-        coroutineScope.launch {
-            processPeerUpdate(peers.distinct())
-        }
+        peerUpdates.trySend(peers.distinct())
     }
 
     private suspend fun processPeerUpdate(mergedPeers: List<String>) {
@@ -116,7 +148,15 @@ class MeshDelegateHandler(
         // Clean up channel members who disconnected
         channelManager.cleanupDisconnectedMembers(mergedPeers, getMyPeerID())
 
-        runCatching { com.bitchat.android.services.AppStateStore.canonicalizePrivateChats() }
+        withContext(reconciliationDispatcher) {
+            peerConversations.reconcile(mergedPeers.map { peerID ->
+                PeerConversationReconciler.PeerAliases(
+                    peerID,
+                    ContactDirectory.canonicalConversationId(peerID),
+                    ContactDirectory.aliasesForConversation(peerID)
+                )
+            })
+        }
 
         state.getSelectedPrivateChatPeerValue()?.let { currentPeer ->
             val canonical = ContactDirectory.canonicalConversationId(currentPeer)
@@ -137,19 +177,6 @@ class MeshDelegateHandler(
             }
         }
 
-        mergedPeers.forEach { pid ->
-            try {
-                val canonical = ContactDirectory.canonicalConversationId(pid)
-                unifyChatsIntoPeer(canonical, ContactDirectory.aliasesForConversation(pid).toList())
-            } catch (_: Exception) { }
-        }
-    }
-
-    /**
-     * Merge any chats stored under the given keys into the connected peer's chat entry.
-     */
-    private fun unifyChatsIntoPeer(targetPeerID: String, keysToMerge: List<String>) {
-        com.bitchat.android.services.ConversationAliasResolver.unifyChatsIntoPeer(state, targetPeerID, keysToMerge)
     }
 
     override fun didReceiveChannelLeave(channel: String, fromPeer: String) {
@@ -159,12 +186,22 @@ class MeshDelegateHandler(
     }
     
     override fun didReceiveDeliveryAck(messageID: String, recipientPeerID: String) {
+        runCatching {
+            com.bitchat.android.services.MessageRouter
+                .tryGetInstance()
+                ?.onMessageAcknowledged(messageID, recipientPeerID)
+        }
         coroutineScope.launch {
             messageManager.updateMessageDeliveryStatus(messageID, DeliveryStatus.Delivered(recipientPeerID, Date()))
         }
     }
     
     override fun didReceiveReadReceipt(messageID: String, recipientPeerID: String) {
+        runCatching {
+            com.bitchat.android.services.MessageRouter
+                .tryGetInstance()
+                ?.onMessageAcknowledged(messageID, recipientPeerID)
+        }
         coroutineScope.launch {
             messageManager.updateMessageDeliveryStatus(messageID, DeliveryStatus.Read(recipientPeerID, Date()))
         }
@@ -189,7 +226,7 @@ class MeshDelegateHandler(
     }
     
     /**
-     * Check for mentions in mesh messages and trigger notifications
+     * Check for mentions (`@username`) or direct quoted replies in mesh messages and trigger notifications
      */
     private fun checkAndTriggerMeshMentionNotification(message: BitchatMessage) {
         try {
@@ -199,34 +236,22 @@ class MeshDelegateHandler(
                 return
             }
 
-            // Check if this message mentions the current user using @username format
-            val isMention = checkForMeshMention(message.content, currentNickname)
-
-            if (isMention) {
-                android.util.Log.d("MeshDelegateHandler", "🔔 Triggering mesh mention notification from ${message.sender}")
+            val attention = ChannelNotificationMatcher.classify(message.content, currentNickname)
+            if (attention != ChannelAttention.NONE) {
+                android.util.Log.d(
+                    "MeshDelegateHandler",
+                    "Triggering mesh notification (attention=$attention) from ${message.sender}"
+                )
 
                 notificationManager.showMeshMentionNotification(
                     senderNickname = message.sender,
                     messageContent = message.content,
-                    senderPeerID = message.senderPeerID
+                    senderPeerID = message.senderPeerID,
+                    isReply = attention == ChannelAttention.REPLY
                 )
             }
         } catch (e: Exception) {
             android.util.Log.e("MeshDelegateHandler", "Error checking mesh mentions: ${e.message}")
-        }
-    }
-
-    /**
-     * Check if the content mentions the current user with @username format (simple, no hash suffix)
-     */
-    private fun checkForMeshMention(content: String, currentNickname: String): Boolean {
-        // Simple mention pattern for mesh: @username (no hash suffix like geohash)
-        val mentionPattern = "@([\\p{L}0-9_]+)".toRegex()
-
-        return mentionPattern.findAll(content).any { match ->
-            val mentionedUsername = match.groupValues[1]
-            // Direct comparison for mesh mentions (no hash suffix to remove)
-            mentionedUsername.equals(currentNickname, ignoreCase = true)
         }
     }
 

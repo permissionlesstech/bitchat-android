@@ -1,46 +1,115 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import com.bitchat.android.core.ui.component.sheet.pageTop
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.Layout
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
+import com.bitchat.android.util.RtlBidiHelper
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.nostr.GeohashActivityMonitor
+import com.bitchat.android.nostr.GeohashActivitySnapshot
+import com.bitchat.android.nostr.GeohashChannelActivity
+import com.bitchat.android.nostr.estimateDistinctPeople
+import com.bitchat.android.ui.globe.GlobeActivityColors
 import com.bitchat.android.ui.globe.GlobeColors
+import com.bitchat.android.ui.globe.GlobeMath
+import com.bitchat.android.ui.globe.GlobeMarker
 import com.bitchat.android.ui.globe.GlobeState
 import com.bitchat.android.ui.globe.GlobeView
 import com.bitchat.android.ui.globe.LandData
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.globe.compactCount
+import com.bitchat.android.ui.globe.markerColor
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatTheme
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 class GeohashPickerActivity : OrientationAwareActivity() {
@@ -50,16 +119,37 @@ class GeohashPickerActivity : OrientationAwareActivity() {
         const val EXTRA_RESULT_GEOHASH = "result_geohash"
     }
 
+    private val activityMonitor by lazy { GeohashActivityMonitor(applicationContext) }
+
+    override fun onStart() {
+        super.onStart()
+        if (com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            finish()
+            return
+        }
+        activityMonitor.start()
+    }
+
+    override fun onStop() {
+        if (!com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            activityMonitor.stop()
+        }
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            finish()
+            return
+        }
 
         val initialGeohash = intent.getStringExtra(EXTRA_INITIAL_GEOHASH)?.trim()?.lowercase()
-        var geohashToFocus: String? = null
         var initLat = 20.0
-        var initLon = 0.0
+        var initLon = 10.0
 
         if (!initialGeohash.isNullOrEmpty()) {
-            geohashToFocus = initialGeohash
             try {
                 val (lat, lon) = Geohash.decodeToCenter(initialGeohash)
                 initLat = lat
@@ -72,7 +162,6 @@ class GeohashPickerActivity : OrientationAwareActivity() {
             if (!channels.isNullOrEmpty()) {
                 val coarsestChannel = channels.minByOrNull { it.geohash.length }
                 if (coarsestChannel != null) {
-                    geohashToFocus = coarsestChannel.geohash
                     try {
                         val (lat, lon) = Geohash.decodeToCenter(coarsestChannel.geohash)
                         initLat = lat
@@ -82,7 +171,9 @@ class GeohashPickerActivity : OrientationAwareActivity() {
             }
         }
 
-        val initialPrecision = (geohashToFocus?.length ?: 2).coerceIn(1, 12)
+        // Always open on the whole globe, turning to face the selected location (if any) rather
+        // than diving into it, so the world's activity stays in view.
+        val initialPrecision = 1
         val targetLat = initLat
         val targetLon = initLon
 
@@ -114,52 +205,127 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     value = withContext(Dispatchers.IO) { LandData.loadCities(context) }
                 }
 
-                val colorScheme = MaterialTheme.colorScheme
-                val dark = colorScheme.background.luminance() < 0.5f
-                val globeColors = remember(colorScheme, dark) {
-                    if (dark) {
-                        GlobeColors(
-                            accent = colorScheme.primary,
-                            land = Color(0xFF16241B),
-                            coastline = colorScheme.primary.copy(alpha = 0.45f),
-                            border = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            oceanCenter = Color(0xFF0A1410),
-                            oceanEdge = Color(0xFF020604),
-                            atmosphere = colorScheme.primary,
-                            graticule = colorScheme.onSurface.copy(alpha = 0.055f),
-                            grid = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            label = colorScheme.onSurfaceVariant,
-                            labelHalo = colorScheme.background,
-                            star = colorScheme.onSurface
-                        )
-                    } else {
-                        GlobeColors(
-                            accent = colorScheme.primary,
-                            land = Color(0xFFBCD2C0),
-                            coastline = colorScheme.primary.copy(alpha = 0.5f),
-                            border = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            oceanCenter = Color(0xFFEAF2EC),
-                            oceanEdge = Color(0xFFD4E2D7),
-                            atmosphere = colorScheme.primary,
-                            graticule = colorScheme.onSurface.copy(alpha = 0.08f),
-                            grid = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            label = colorScheme.onSurfaceVariant,
-                            labelHalo = colorScheme.background,
-                            star = colorScheme.onSurfaceVariant
-                        )
+                val activity by activityMonitor.snapshot.collectAsState()
+                val activityStatus by activityMonitor.status.collectAsState()
+
+                // Pull in the relays nearest wherever the user parks the globe.
+                LaunchedEffect(globeState) {
+                    snapshotFlow {
+                        if (globeState.isInMotion) null
+                        else globeState.centerLat to globeState.centerLon
+                    }.collect { center ->
+                        if (center != null) {
+                            activityMonitor.focusOn(center.first, center.second)
+                        }
                     }
+                }
+
+                val palette = LocalPaperPalette.current
+                // Soft Paper globe: a white (or lifted charcoal) sphere on the paper, land as a
+                // warm ink wash, coastlines and the selection drawn in ink. Green and orange stay
+                // reserved for live activity markers.
+                val globeColors = remember(palette) {
+                    // A warm grey wash, a clear step darker (lighter at night) than the ocean.
+                    val land = palette.inkMuted.copy(alpha = if (palette.isDark) 0.16f else 0.22f)
+                        .compositeOver(palette.card)
+                    GlobeColors(
+                        accent = palette.ink,
+                        land = land,
+                        coastline = palette.ink.copy(alpha = if (palette.isDark) 0.38f else 0.34f),
+                        border = palette.inkFaint.copy(alpha = if (palette.isDark) 0.45f else 0.55f),
+                        oceanCenter = palette.card,
+                        oceanEdge = palette.paper,
+                        atmosphere = palette.ink,
+                        graticule = palette.ink.copy(alpha = if (palette.isDark) 0.06f else 0.07f),
+                        grid = palette.inkMuted.copy(alpha = 0.65f),
+                        label = palette.inkMuted,
+                        labelHalo = palette.card,
+                        star = palette.inkFaint.copy(alpha = if (palette.isDark) 1f else 0.45f),
+                        shade = if (palette.isDark) Color.Black else palette.shadow,
+                        shadeStrength = if (palette.isDark) 0.85f else 0.28f,
+                        atmosphereStrength = if (palette.isDark) 0.35f else 0.4f
+                    )
+                }
+                val activityColors = remember(palette) {
+                    GlobeActivityColors(
+                        quiet = palette.inkMuted,
+                        active = palette.accentGreen,
+                        hot = palette.accentOrange,
+                        text = palette.onInk,
+                        quietText = palette.ink,
+                        selection = palette.ink
+                    )
                 }
 
                 val labelTypeface = remember { ResourcesCompat.getFont(context, R.font.geist_mono_medium) }
                 val labelTypefaceBold = remember { ResourcesCompat.getFont(context, R.font.geist_mono_semibold) }
 
+                // Geohashes of a tapped cluster, shown as a pick list until one is chosen.
+                var cluster by remember { mutableStateOf<List<String>?>(null) }
+                var hasInteracted by remember { mutableStateOf(false) }
+                LaunchedEffect(globeState) {
+                    snapshotFlow { globeState.isInteracting }.filter { it }.first()
+                    hasInteracted = true
+                }
+
+                val entry = remember { GeohashEntry() }
+                val focusManager = LocalFocusManager.current
+
+                /** For every move of the map that does not come from the text field. */
+                fun leaveField() {
+                    entry.followMap()
+                    focusManager.clearFocus()
+                }
+
+                LaunchedEffect(globeState) {
+                    snapshotFlow { globeState.isInteracting }.filter { it }.collect { leaveField() }
+                }
+
+                fun showOnMap(geohash: String) {
+                    val (lat, lon) = Geohash.decodeToCenter(geohash)
+                    val zoom = GlobeMath.zoomForPrecision(geohash.length, globeState.baseRadiusPx, globeState.screenMinPx)
+                    globeState.animateTo(lat, lon, zoom, geohash.length, durationMs = 650)
+                }
+
+                fun focusChannel(geohash: String) {
+                    leaveField()
+                    showOnMap(geohash)
+                }
+
+                fun onMarkerTap(marker: GlobeMarker) {
+                    hasInteracted = true
+                    if (!marker.isCluster) {
+                        cluster = null
+                        focusChannel(marker.primary.geohash)
+                        return
+                    }
+                    leaveField()
+                    cluster = marker.channels.map { it.geohash }
+                    val (lat, lon) = marker.centroid
+                    val zoom = (globeState.zoom * CLUSTER_ZOOM_STEP).coerceAtMost(GlobeMath.MAX_ZOOM)
+                    globeState.animateTo(lat, lon, zoom, null, durationMs = 600)
+                }
+
+                fun join(geohash: String) {
+                    if (geohash.isEmpty()) return
+                    setResult(Activity.RESULT_OK, Intent().apply { putExtra(EXTRA_RESULT_GEOHASH, geohash) })
+                    finish()
+                }
+
+                // The keyboard leaves little room on a small phone, so the card keeps to the field.
+                val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                val isShortScreen = LocalConfiguration.current.screenHeightDp < 640
+
+                // The floating controls, so the map keeps its names out from under them.
+                val chromeBounds = remember { mutableStateMapOf<String, Rect>() }
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(colorScheme.background)
+                        .background(palette.paper)
                 ) {
                     land?.let { rings ->
                         GlobeView(
+                            obstacles = chromeBounds.values,
                             state = globeState,
                             colors = globeColors,
                             land = rings,
@@ -167,158 +333,707 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                             cities = cities,
                             labelTypeface = labelTypeface,
                             labelTypefaceBold = labelTypefaceBold,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            activity = activity.channels,
+                            activityColors = activityColors,
+                            onMarkerTap = ::onMarkerTap,
+                            onBackgroundTap = {
+                                cluster = null
+                                leaveField()
+                            }
                         )
                     }
 
-                    // Floating info pill
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            .padding(top = 20.dp)
-                            .fillMaxWidth(0.8f),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                        shape = RoundedCornerShape(12.dp),
-                        tonalElevation = 3.dp,
-                        shadowElevation = 6.dp
-                    ) {
-                        Text(
-                            text = stringResource(R.string.pan_zoom_instruction),
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center,
-                            fontFamily = BitchatFontFamily,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
-                    }
+                    // Scrims keep the floating chrome legible over bright land.
+                    EdgeScrim(Alignment.TopCenter, palette.paper, 132.dp)
+                    EdgeScrim(Alignment.BottomCenter, palette.paper, 220.dp)
 
-                    // Floating bottom controls
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(bottom = 20.dp, start = 16.dp, end = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Geohash label (monospace, app style)
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(12.dp),
-                            tonalElevation = 3.dp,
-                            shadowElevation = 6.dp
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = if (globeState.selectedGeohash.isNotEmpty()) "#${globeState.selectedGeohash}" else "select location",
-                                    fontSize = BASE_FONT_SIZE.sp,
-                                    fontFamily = BitchatFontFamily,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (globeState.selectedGeohash.isNotEmpty()) {
-                                    Text(
-                                        text = "${levelForLength(globeState.precision).displayName} • ${coverageString(globeState.precision)}",
-                                        fontSize = (BASE_FONT_SIZE - 4).sp,
-                                        fontFamily = BitchatFontFamily,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                        // Button row
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Decrease precision
-                            Button(
-                                onClick = { globeState.animatePrecision(globeState.precision - 1) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                )
-                            ) {
-                                Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.cd_decrease_precision))
-                            }
-
-                            // Increase precision
-                            Button(
-                                onClick = { globeState.animatePrecision(globeState.precision + 1) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                )
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cd_increase_precision))
-                            }
-
-                            // Select button
-                            Button(
-                                onClick = {
-                                    val gh = globeState.selectedGeohash
-                                    if (gh.isNotEmpty()) {
-                                        val result = Intent().apply { putExtra(EXTRA_RESULT_GEOHASH, gh) }
-                                        setResult(Activity.RESULT_OK, result)
-                                        finish()
-                                    }
+                    PickerChrome(
+                        topBar = {
+                            PickerTopBar(
+                                status = activityStatus,
+                                snapshot = activity,
+                                onClose = { finish() },
+                                modifier = Modifier
+                                    .windowInsetsPadding(WindowInsets.pageTop)
+                                    // Its back button centred where every page header centres its own.
+                                    .padding(horizontal = 16.dp, vertical = (PageHeaderHeight - ControlSize) / 2)
+                                    .onGloballyPositioned { chromeBounds["top"] = it.boundsInRoot() }
+                            )
+                        },
+                        zoomRail = {
+                            ZoomRail(
+                                precision = globeState.precision,
+                                canZoomOut = globeState.canZoomOut,
+                                onZoomIn = {
+                                    leaveField()
+                                    globeState.animatePrecision(globeState.precision + 1)
                                 },
-                                enabled = globeState.selectedGeohash.isNotEmpty(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                )
+                                onZoomOut = {
+                                    leaveField()
+                                    globeState.zoomOut()
+                                },
+                                onWholeGlobe = {
+                                    leaveField()
+                                    cluster = null
+                                    globeState.animateTo(
+                                        globeState.centerLat,
+                                        globeState.centerLon,
+                                        GlobeMath.MIN_ZOOM,
+                                        1,
+                                        durationMs = 700
+                                    )
+                                },
+                                modifier = Modifier
+                                    .padding(end = 16.dp)
+                                    .onGloballyPositioned { chromeBounds["zoom"] = it.boundsInRoot() }
+                            )
+                        },
+                        card = {
+                            PickerCard(
+                                modifier = Modifier
+                                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                                    .widthIn(max = 520.dp)
+                                    .onGloballyPositioned { chromeBounds["bottom"] = it.boundsInRoot() }
                             ) {
-                                Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.cd_select_geohash))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.select),
-                                    fontSize = (BASE_FONT_SIZE - 2).sp,
-                                    fontFamily = BitchatFontFamily
+                                AnimatedContent(
+                                    targetState = cluster,
+                                    transitionSpec = {
+                                        fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) togetherWith
+                                            fadeOut(tween(BitchatMotion.QUICK_MS))
+                                    },
+                                    label = "pickerCard"
+                                ) { clusterGeohashes ->
+                                    if (clusterGeohashes != null) {
+                                        ClusterList(
+                                            geohashes = clusterGeohashes,
+                                            snapshot = activity,
+                                            colors = activityColors,
+                                            onPick = { geohash ->
+                                                cluster = null
+                                                focusChannel(geohash)
+                                            },
+                                            onDismiss = { cluster = null }
+                                        )
+                                    } else {
+                                        SelectionSummary(
+                                            entry = entry,
+                                            geohash = globeState.selectedGeohash,
+                                            level = geohashLevelForLength(globeState.precision),
+                                            coverage = geohashCoverage(globeState.precision),
+                                            channel = activity.activityWithin(globeState.selectedGeohash),
+                                            busiestInside = busiestInside(activity, globeState.selectedGeohash)
+                                                    .takeUnless { typing && isShortScreen },
+                                            colors = activityColors,
+                                            onTeleport = ::join,
+                                            onTyped = ::showOnMap,
+                                            onPick = ::focusChannel
+                                        )
+                                    }
+                                }
+                                GestureHints(
+                                    visible = !hasInteracted && !typing,
+                                    showTapHint = activity.channels.isNotEmpty()
                                 )
                             }
                         }
-                    }
+                    )
                 }
             }
         }
     }
+}
 
-    private fun levelForLength(length: Int): GeohashChannelLevel {
-        return when (length) {
-            in 0..2 -> GeohashChannelLevel.REGION
-            in 3..4 -> GeohashChannelLevel.PROVINCE
-            5 -> GeohashChannelLevel.CITY
-            6 -> GeohashChannelLevel.NEIGHBORHOOD
-            7 -> GeohashChannelLevel.BLOCK
-            else -> GeohashChannelLevel.BUILDING
+/**
+ * Places the floating controls over the map: the bar on top, the card at the bottom, and the zoom
+ * buttons halfway down the side. Where the card would cover the buttons, as on a small phone,
+ * they move up above it. Without room for them, as with the keyboard open, they are left out.
+ */
+@Composable
+private fun PickerChrome(
+    topBar: @Composable () -> Unit,
+    zoomRail: @Composable () -> Unit,
+    card: @Composable () -> Unit
+) {
+    Layout(contents = listOf(topBar, zoomRail, card), modifier = Modifier.fillMaxSize()) { slots, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val bar = slots[0].map { it.measure(loose) }
+        val rail = slots[1].map { it.measure(loose) }
+        val cards = slots[2].map { it.measure(loose) }
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        layout(width, height) {
+            val gap = 12.dp.roundToPx()
+            val cardTop = height - (cards.maxOfOrNull { it.height } ?: 0)
+            val cardEnd = (width + (cards.maxOfOrNull { it.width } ?: 0)) / 2
+            bar.forEach { it.placeRelative(0, 0) }
+            cards.forEach { it.placeRelative((width - it.width) / 2, height - it.height) }
+            rail.forEach {
+                val x = width - it.width
+                val lowest = (if (x < cardEnd) cardTop - gap else height) - it.height
+                val y = ((height - it.height) / 2).coerceAtMost(lowest)
+                if (y >= (bar.maxOfOrNull { top -> top.height } ?: 0)) it.placeRelative(x, y)
+            }
         }
     }
+}
 
-    private fun coverageString(precision: Int): String {
-        val maxMeters = when (precision) {
-            2 -> 1_250_000.0
-            3 -> 156_000.0
-            4 -> 39_100.0
-            5 -> 4_890.0
-            6 -> 1_220.0
-            7 -> 153.0
-            8 -> 38.2
-            9 -> 4.77
-            10 -> 1.19
-            else -> if (precision <= 1) 5_000_000.0 else 1.19 * Math.pow(0.25, (precision - 10).toDouble())
+private const val CLUSTER_ZOOM_STEP = 2.6f
+private val ChromeShape = PaperShapes.Card
+private val ControlSize = 44.dp
+
+@Composable
+private fun BoxScope.EdgeScrim(alignment: Alignment, color: Color, height: Dp) {
+    val top = alignment == Alignment.TopCenter
+    Box(
+        Modifier
+            .align(alignment)
+            .fillMaxWidth()
+            .height(height)
+            .background(
+                Brush.verticalGradient(
+                    if (top) listOf(color.copy(alpha = 0.72f), Color.Transparent)
+                    else listOf(Color.Transparent, color.copy(alpha = 0.78f))
+                )
+            )
+    )
+}
+
+/**
+ * Floating surface shared by every piece of picker chrome: a white card (lifted charcoal at night)
+ * with the Soft Paper floating shadow. Opaque on purpose: a translucent surface lets its own
+ * shadow show through as a muddy inner box.
+ */
+@Composable
+private fun ChromeSurface(
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = ChromeShape,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier.paperCard(shape = shape, elevation = PaperElevation.Floating),
+        propagateMinConstraints = true
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun PickerTopBar(
+    status: GeohashActivityMonitor.Status,
+    snapshot: GeohashActivitySnapshot,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PaperIconButton(
+            icon = PaperIcons.ArrowLeft,
+            contentDescription = stringResource(R.string.back),
+            onClick = onClose,
+            size = ControlSize,
+            iconSize = 20.dp
+        )
+        Spacer(Modifier.weight(1f))
+        LiveActivityChip(status = status, snapshot = snapshot)
+    }
+}
+
+/** `● LIVE  💬 20  👤 202`, the at-a-glance pulse of the whole map. */
+@Composable
+private fun LiveActivityChip(
+    status: GeohashActivityMonitor.Status,
+    snapshot: GeohashActivitySnapshot
+) {
+    val palette = LocalPaperPalette.current
+    val live = status == GeohashActivityMonitor.Status.LIVE
+    // Green only when connected; a failure is red; connecting is a breathing neutral.
+    val dotColor = when (status) {
+        GeohashActivityMonitor.Status.LIVE -> palette.accentGreen
+        GeohashActivityMonitor.Status.CONNECTING -> palette.inkFaint
+        GeohashActivityMonitor.Status.OFFLINE -> palette.accentRed
+    }
+    val breathe = if (status != GeohashActivityMonitor.Status.OFFLINE) {
+        rememberInfiniteTransition(label = "liveDot").animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "liveDotAlpha"
+        ).value
+    } else {
+        1f
+    }
+    val description = stringResource(R.string.cd_globe_activity, snapshot.activeChats, snapshot.totalOnline)
+    ChromeSurface(
+        shape = PaperShapes.Pill,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description }
+    ) {
+        Row(
+            modifier = Modifier
+                .height(ControlSize)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .alpha(if (status == GeohashActivityMonitor.Status.OFFLINE) 1f else breathe)
+                    .background(dotColor, CircleShape)
+            )
+            MonoLabel(
+                text = stringResource(
+                    when (status) {
+                        GeohashActivityMonitor.Status.LIVE -> R.string.globe_live
+                        GeohashActivityMonitor.Status.CONNECTING -> R.string.globe_connecting
+                        GeohashActivityMonitor.Status.OFFLINE -> R.string.globe_offline
+                    }
+                ),
+                style = PaperType.monoSection,
+                color = if (live) palette.ink else palette.inkMuted
+            )
+            if (live || snapshot.channels.isNotEmpty()) {
+                StatValue(PaperIcons.MessageCircle, compactCount(snapshot.activeChats))
+                StatValue(PaperIcons.User, compactCount(snapshot.totalOnline))
+            }
         }
-        val km = maxMeters / 1000.0
-        return when {
-            km >= 100 -> "~${String.format(java.util.Locale.US, "%.0f", km)} km"
-            km >= 1 -> "~${String.format(java.util.Locale.US, "%.1f", km)} km"
-            else -> "~${String.format(java.util.Locale.US, "%.0f", maxMeters)} m"
+    }
+}
+
+/** A glyph and a count: counts are machine values, so they are mono. */
+@Composable
+private fun StatValue(
+    icon: ImageVector,
+    value: String,
+    tint: Color = LocalPaperPalette.current.inkFaint,
+    textColor: Color = LocalPaperPalette.current.ink
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Text(
+            text = value,
+            style = PaperType.monoValue,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            color = textColor
+        )
+    }
+}
+
+@Composable
+private fun ZoomRail(
+    precision: Int,
+    canZoomOut: Boolean,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onWholeGlobe: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PaperIconButton(
+            icon = PaperIcons.Globe,
+            contentDescription = stringResource(R.string.cd_show_whole_globe),
+            onClick = onWholeGlobe,
+            size = ControlSize,
+            iconSize = 20.dp
+        )
+        ChromeSurface(shape = PaperShapes.Pill) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val canZoomIn = precision < GlobeMath.MAX_PRECISION
+                IconButton(
+                    onClick = onZoomIn,
+                    enabled = canZoomIn,
+                    modifier = Modifier.size(ControlSize)
+                ) {
+                    Icon(
+                        PaperIcons.Plus,
+                        contentDescription = stringResource(R.string.cd_increase_precision),
+                        tint = railIconTint(canZoomIn)
+                    )
+                }
+                Box(
+                    Modifier
+                        .width(18.dp)
+                        .height(1.dp)
+                        .background(palette.hairline)
+                )
+                // Current geohash length: the "zoom level" the + and − buttons step through.
+                Text(
+                    text = precision.toString(),
+                    style = PaperType.monoValue,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = palette.ink,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                Box(
+                    Modifier
+                        .width(18.dp)
+                        .height(1.dp)
+                        .background(palette.hairline)
+                )
+                IconButton(
+                    onClick = onZoomOut,
+                    enabled = canZoomOut,
+                    modifier = Modifier.size(ControlSize)
+                ) {
+                    Icon(
+                        PaperIcons.Minus,
+                        contentDescription = stringResource(R.string.cd_decrease_precision),
+                        tint = railIconTint(canZoomOut)
+                    )
+                }
+            }
         }
+    }
+}
+
+/** An explicit tint overrides IconButton's disabled colour, so dim it here. */
+@Composable
+private fun railIconTint(enabled: Boolean): Color =
+    LocalPaperPalette.current.ink.copy(alpha = if (enabled) 1f else DISABLED_ICON_ALPHA)
+
+/** First-run gesture coaching in the card, so it covers none of the map. Gone once it is touched. */
+@Composable
+private fun GestureHints(visible: Boolean, showTapHint: Boolean) {
+    var timedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(GESTURE_HINT_TIMEOUT_MS)
+        timedOut = true
+    }
+    AnimatedVisibility(
+        visible = visible && !timedOut,
+        enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) + expandVertically(tween(BitchatMotion.EMPHASIZED_MS)),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(tween(BitchatMotion.STANDARD_MS))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+        ) {
+            GestureHint(PaperIcons.Rotate3d, stringResource(R.string.globe_hint_drag))
+            GestureHint(PaperIcons.ZoomIn, stringResource(R.string.globe_hint_pinch))
+            if (showTapHint) {
+                GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
+            }
+        }
+    }
+}
+
+private const val GESTURE_HINT_TIMEOUT_MS = 12_000L
+/** Material's disabled content alpha. */
+private const val DISABLED_ICON_ALPHA = 0.38f
+
+@Composable
+private fun GestureHint(icon: ImageVector, label: String) {
+    val palette = LocalPaperPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, contentDescription = null, tint = palette.ink, modifier = Modifier.size(15.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.inkMuted,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun PickerCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    ChromeSurface(modifier = modifier.fillMaxWidth(), shape = PaperShapes.Card) {
+        Column(Modifier.padding(PaperSpacing.Card + 2.dp)) { content() }
+    }
+}
+
+/**
+ * The cell under the crosshair: its geohash, which can also be typed, its level and coverage, its
+ * activity, and the button that takes you there.
+ */
+@Composable
+private fun SelectionSummary(
+    entry: GeohashEntry,
+    geohash: String,
+    level: GeohashChannelLevel,
+    coverage: String,
+    channel: GeohashChannelActivity?,
+    busiestInside: GeohashChannelActivity?,
+    colors: GlobeActivityColors,
+    onTeleport: (String) -> Unit,
+    /** Shows a typed place on the map. */
+    onTyped: (String) -> Unit,
+    /** Goes to a place that was tapped. */
+    onPick: (String) -> Unit
+) {
+    val palette = LocalPaperPalette.current
+    val focusManager = LocalFocusManager.current
+    val target = entry.target(geohash)
+    LaunchedEffect(entry.typed) {
+        val place = entry.typed?.takeIf(Geohash::isValidLowercase) ?: return@LaunchedEffect
+        // Turns the globe once the typing pauses, not on every key.
+        delay(TYPING_PAUSE_MS)
+        onTyped(place)
+    }
+    Column {
+        GeohashField(
+            value = entry.text(geohash),
+            onValueChange = entry::type,
+            onDone = {
+                focusManager.clearFocus()
+                target?.let(onTeleport)
+            },
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MonoLabel(text = "${levelName(level)} · $coverage")
+                if (channel != null) {
+                    ChannelActivityLine(channel, colors, Modifier.padding(top = 4.dp))
+                } else {
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PaperDot(color = palette.inkFaint.copy(alpha = 0.6f), size = 6.dp)
+                        Text(
+                            text = stringResource(R.string.globe_no_activity),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkMuted
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            PaperButton(
+                text = stringResource(R.string.teleport),
+                onClick = { target?.let(onTeleport) },
+                enabled = target != null
+            )
+        }
+        if (busiestInside != null) {
+            PaperDivider(modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+            ChannelRow(
+                channel = busiestInside,
+                colors = colors,
+                leadingIcon = PaperIcons.Flame,
+                onClick = { onPick(busiestInside.geohash) }
+            )
+        }
+    }
+}
+
+private const val TYPING_PAUSE_MS = 500L
+private const val MAX_GEOHASH_LENGTH = 12
+private const val GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
+
+/** The selected geohash in a well, so it reads as something to type into. */
+@Composable
+private fun GeohashField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
+    val style = PaperType.monoValue.copy(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        color = palette.ink,
+        textDirection = TextDirection.Ltr
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = { text ->
+            onValueChange(text.lowercase().filter { it in GEOHASH_ALPHABET }.take(MAX_GEOHASH_LENGTH))
+        },
+        textStyle = style,
+        cursorBrush = SolidColor(palette.action),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Ascii,
+            imeAction = ImeAction.Go
+        ),
+        keyboardActions = KeyboardActions(onGo = { onDone() }),
+        decorationBox = { field ->
+            // "#" and the geohash are one word, which reads left to right in every language.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .background(palette.sunken, PaperShapes.Well)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val label = stringResource(R.string.geohash_placeholder)
+                    // Spoken as the name of the field.
+                    Text(
+                        text = stringResource(R.string.hash_symbol),
+                        style = style,
+                        color = palette.inkFaint,
+                        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(label) }
+                    )
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = label,
+                                style = style,
+                                color = palette.inkFaint,
+                                modifier = Modifier.clearAndSetSemantics {}
+                            )
+                        }
+                        field()
+                    }
+                    Icon(
+                        imageVector = PaperIcons.Pencil,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = palette.inkFaint
+                    )
+                }
+            }
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+    )
+}
+
+/**
+ * The liveliest conversation nested inside [geohash], offered as a one-tap jump when the
+ * selection itself is quieter. Chats rank above heartbeats.
+ */
+private fun busiestInside(snapshot: GeohashActivitySnapshot, geohash: String): GeohashChannelActivity? {
+    if (geohash.isEmpty()) return null
+    val selectedMessages = snapshot.channel(geohash)?.messages ?: 0
+    return snapshot.channels
+        .filter { it.geohash.length > geohash.length && it.geohash.startsWith(geohash) && it.messages > selectedMessages }
+        .maxWithOrNull(compareBy<GeohashChannelActivity> { it.messages }.thenBy { it.people })
+}
+
+/** `41/h`, in the units of the user's language. */
+@Composable
+private fun messagesPerHour(count: Int): String =
+    RtlBidiHelper.isolate(stringResource(R.string.globe_messages_per_hour, compactCount(count)))
+
+/** Heat dot, people and messages/hour — the same encoding as the marker on the globe. */
+@Composable
+private fun ChannelActivityLine(
+    channel: GeohashChannelActivity,
+    colors: GlobeActivityColors,
+    modifier: Modifier = Modifier
+) {
+    val description = stringResource(R.string.cd_channel_activity, channel.people, channel.messages)
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PaperDot(color = markerColor(channel.messages, colors))
+        StatValue(PaperIcons.User, compactCount(channel.people))
+        if (channel.messages > 0) {
+            StatValue(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
+        }
+    }
+}
+
+@Composable
+private fun ClusterList(
+    geohashes: List<String>,
+    snapshot: GeohashActivitySnapshot,
+    colors: GlobeActivityColors,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalPaperPalette.current
+    val channels = remember(geohashes, snapshot) {
+        geohashes.mapNotNull(snapshot::channel).sortedByDescending { it.people }
+    }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StatValue(
+                PaperIcons.Layers,
+                compactCount(channels.size),
+                tint = palette.ink
+            )
+            Spacer(Modifier.width(14.dp))
+            StatValue(PaperIcons.User, compactCount(estimateDistinctPeople(channels)))
+            Spacer(Modifier.weight(1f))
+            PaperIconButton(
+                icon = PaperIcons.Close,
+                contentDescription = stringResource(R.string.cd_close),
+                onClick = onDismiss,
+                size = 36.dp,
+                iconSize = 18.dp,
+                elevated = false,
+                container = palette.sunken
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        channels.take(MAX_CLUSTER_ROWS).forEachIndexed { index, channel ->
+            if (index > 0) PaperDivider(startInset = 28.dp)
+            ChannelRow(channel, colors, onClick = { onPick(channel.geohash) })
+        }
+    }
+}
+
+private const val MAX_CLUSTER_ROWS = 4
+
+@Composable
+private fun ChannelRow(
+    channel: GeohashChannelActivity,
+    colors: GlobeActivityColors,
+    leadingIcon: ImageVector? = null,
+    onClick: () -> Unit
+) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(PaperShapes.Well)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (leadingIcon != null) {
+            Icon(leadingIcon, contentDescription = null, tint = markerColor(channel.messages, colors), modifier = Modifier.size(16.dp))
+        } else {
+            PaperDot(color = markerColor(channel.messages, colors), size = 10.dp)
+        }
+        Text(
+            text = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
+            style = PaperType.monoValue,
+            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            color = palette.ink,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        StatValue(PaperIcons.User, compactCount(channel.people))
+        if (channel.messages > 0) {
+            StatValue(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
+        }
+        Icon(
+            PaperIcons.ArrowRight,
+            contentDescription = null,
+            tint = palette.inkFaint,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }

@@ -8,9 +8,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.util.Log
 import androidx.core.app.ActivityCompat
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
-import com.bitchat.android.nostr.NostrIdentityBridge
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.*
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
@@ -31,7 +29,16 @@ class LocationChannelManager private constructor(private val context: Context) {
         
         @Volatile
         private var INSTANCE: LocationChannelManager? = null
-        
+        private val liveGeohashClearedListeners = CopyOnWriteArraySet<(Collection<String>) -> Unit>()
+
+        fun addLiveGeohashClearedListener(listener: (Collection<String>) -> Unit) {
+            liveGeohashClearedListeners.add(listener)
+        }
+
+        fun removeLiveGeohashClearedListener(listener: (Collection<String>) -> Unit) {
+            liveGeohashClearedListeners.remove(listener)
+        }
+
         fun getInstance(context: Context): LocationChannelManager {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: LocationChannelManager(context.applicationContext).also { INSTANCE = it }
@@ -55,7 +62,7 @@ class LocationChannelManager private constructor(private val context: Context) {
     private val geocoderProvider: GeocoderProvider = GeocoderFactory.get(context)
     private var geocodingJob: Job? = null
     private val gson = Gson()
-    private var dataManager: com.bitchat.android.ui.DataManager? = null
+    private var dataManager: com.bitchat.android.services.DataManager? = null
     private var selectedLocationSource: LocationSelectionSource? = null
     private var activeLocationUpdateCallback: ((Location) -> Unit)? = null
 
@@ -120,19 +127,12 @@ class LocationChannelManager private constructor(private val context: Context) {
 
 
     init {
-        // Choose the best location provider
-        val availability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
-        locationProvider = if (availability == ConnectionResult.SUCCESS) {
-            Log.i(TAG, "Using FusedLocationProvider (Google Play Services)")
-            FusedLocationProvider(context)
-        } else {
-            Log.i(TAG, "Using SystemLocationProvider (Native LocationManager)")
-            SystemLocationProvider(context)
-        }
+        locationProvider = createLocationProvider(context)
+        Log.i(TAG, "Using ${locationProvider.javaClass.simpleName}")
         LiveLocationPrivacyGate.addRevocationListener(::cancelLiveLocationWork)
 
         // Initialize DataManager and load persisted settings
-        dataManager = com.bitchat.android.ui.DataManager(context)
+        dataManager = com.bitchat.android.services.DataManager(context)
         loadLocationServicesState()
         syncPermissionState()
         if (!_systemLocationEnabled.value) clearLiveLocationState()
@@ -325,9 +325,10 @@ class LocationChannelManager private constructor(private val context: Context) {
         if (invalidateAccess) LiveLocationPrivacyGate.invalidate()
         cancelLiveLocationWork()
         _isLoadingLocation.value = false
-        NostrIdentityBridge.clearGeohashIdentityCache(
-            _availableChannels.value.map { it.geohash }
-        )
+        val clearedGeohashes = _availableChannels.value.map { it.geohash }
+        liveGeohashClearedListeners.forEach { listener ->
+            runCatching { listener(clearedGeohashes) }
+        }
         _availableChannels.value = emptyList()
         _locationNames.value = emptyMap()
 
@@ -413,6 +414,17 @@ class LocationChannelManager private constructor(private val context: Context) {
                 context,
                 Manifest.permission.ACCESS_COARSE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun syncSystemLocationState(): Boolean {
+        val isEnabled = checkSystemLocationEnabled()
+        if (_systemLocationEnabled.value != isEnabled) {
+            _systemLocationEnabled.value = isEnabled
+        }
+        if (!isEnabled) {
+            clearLiveLocationState()
+        }
+        return isEnabled
     }
 
     fun syncPermissionState(): PermissionState {

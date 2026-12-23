@@ -7,6 +7,8 @@ import com.bitchat.android.model.DeliveryStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +23,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Date
 import java.util.concurrent.atomic.AtomicInteger
+import com.bitchat.android.service.notifications.NotificationManager
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MeshDelegateHandlerStateContractTest {
@@ -33,10 +36,12 @@ class MeshDelegateHandlerStateContractTest {
     private lateinit var handler: MeshDelegateHandler
     private lateinit var haptics: AtomicInteger
     private lateinit var locallyReadMessageIDs: MutableList<String>
+    private lateinit var scope: TestScope
 
     @Before
     fun setUp() {
-        val scope = TestScope(UnconfinedTestDispatcher())
+        scope = TestScope(UnconfinedTestDispatcher())
+        com.bitchat.android.services.AppStateStore.clear()
         state = ChatState(scope)
         state.setNickname("Résumé")
         messages = MessageManager(state)
@@ -56,8 +61,15 @@ class MeshDelegateHandlerStateContractTest {
             onHapticFeedback = { haptics.incrementAndGet() },
             getMyPeerID = { "self" },
             getMeshService = { mesh },
-            markMessageReadLocally = locallyReadMessageIDs::add
+            markMessageReadLocally = locallyReadMessageIDs::add,
+            reconciliationDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
         )
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        com.bitchat.android.services.AppStateStore.clear()
     }
 
     @Test
@@ -163,7 +175,27 @@ class MeshDelegateHandlerStateContractTest {
         verify(notifications, times(1)).showMeshMentionNotification(
             senderNickname = eq("alice"),
             messageContent = eq("hello @résumé"),
-            senderPeerID = eq("peer-a")
+            senderPeerID = eq("peer-a"),
+            isReply = eq(false)
+        )
+    }
+
+    @Test
+    fun `quoted reply to our public mesh message notifies without explicit at-mention`() {
+        val incoming = message(
+            id = "reply-1",
+            sender = "alice",
+            content = "> @résumé: are we still on?\nyes, five minutes",
+            senderPeerID = "peer-a"
+        )
+
+        handler.didReceiveMessage(incoming)
+
+        verify(notifications, times(1)).showMeshMentionNotification(
+            senderNickname = eq("alice"),
+            messageContent = eq("> @résumé: are we still on?\nyes, five minutes"),
+            senderPeerID = eq("peer-a"),
+            isReply = eq(true)
         )
     }
 

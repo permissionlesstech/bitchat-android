@@ -1,7 +1,5 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Attachment
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.file.FileUtils
 
 @Composable
@@ -30,8 +29,8 @@ fun FilePickerButton(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            // Persist temporary read permission so we can copy
-            try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            // The picker's temporary grant covers the copy below; never persist a system URI grant
+            // that would outlive a panic wipe.
             val path = FileUtils.copyFileForSending(context, uri)
             if (!path.isNullOrBlank()) onFileReady(path)
         }
@@ -45,9 +44,9 @@ fun FilePickerButton(
         modifier = modifier.size(32.dp)
     ) {
         Icon(
-            imageVector = Icons.Filled.Attachment,
+            imageVector = PaperIcons.Paperclip,
             contentDescription = stringResource(R.string.cd_pick_file),
-            tint = Color.Gray,
+            tint = com.bitchat.android.ui.theme.LocalPaperPalette.current.inkMuted,
             modifier = Modifier.size(20.dp).rotate(90f)
         )
     }

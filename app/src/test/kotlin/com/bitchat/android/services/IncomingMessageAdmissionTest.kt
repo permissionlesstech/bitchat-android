@@ -5,7 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager
@@ -274,6 +274,65 @@ class IncomingMessageAdmissionTest {
         assertFalse(sent)
         assertFalse(callbackInvoked)
         assertTrue(state.getPrivateChatsValue().isEmpty())
+    }
+
+    @Test
+    fun `public flood from one peer is hidden while private messages still arrive`() {
+        val peer = "flood-${UUID.randomUUID()}"
+        val admitted = (1..7).map { index ->
+            IncomingMessageAdmission.admitToAppState(
+                BitchatMessage(
+                    id = "$peer-$index",
+                    sender = "flooder",
+                    content = "hi $index",
+                    timestamp = Date(),
+                    senderPeerID = peer
+                )
+            )
+        }
+
+        assertEquals(listOf(true, true, true, true, true, true, false), admitted)
+        assertFalse(AppStateStore.publicMessages.value.any { it.id == "$peer-7" })
+        assertTrue(
+            IncomingMessageAdmission.admitToAppState(
+                privateMessage(id = "$peer-dm").copy(senderPeerID = peer)
+            )
+        )
+    }
+
+    @Test
+    fun `peer calling itself system is still spam filtered`() {
+        val peer = "system-nick-${UUID.randomUUID()}"
+        val admitted = (1..7).map { index ->
+            IncomingMessageAdmission.admitToAppState(
+                BitchatMessage(
+                    id = "$peer-$index",
+                    sender = "system",
+                    content = "hi $index",
+                    timestamp = Date(),
+                    senderPeerID = peer
+                )
+            )
+        }
+
+        assertFalse(admitted.last())
+    }
+
+    @Test
+    fun `local system notices are never spam filtered`() {
+        val run = UUID.randomUUID().toString()
+        val admitted = (1..10).map { index ->
+            IncomingMessageAdmission.admitToAppState(
+                BitchatMessage(
+                    id = "notice-$run-$index",
+                    sender = "system",
+                    content = "peer$index favorited you — favorite back to continue DMs later.",
+                    timestamp = Date()
+                )
+            )
+        }
+
+        assertTrue(admitted.all { it })
     }
 
     private fun privateMessage(id: String) = BitchatMessage(

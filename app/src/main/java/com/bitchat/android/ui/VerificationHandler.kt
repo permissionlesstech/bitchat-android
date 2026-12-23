@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ContactDirectory
 import android.content.Context
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -20,6 +22,7 @@ import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
+import com.bitchat.android.service.notifications.NotificationManager
 
 /**
  * Handles QR verification logic and state, extracted from ChatViewModel.
@@ -31,7 +34,10 @@ class VerificationHandler(
     private val identityManager: SecureIdentityStateManager,
     private val state: ChatState,
     private val notificationManager: NotificationManager,
-    private val messageManager: MessageManager
+    private val messageManager: MessageManager,
+    private val findNoiseKeyByNostrPubkey: (String) -> ByteArray? = {
+        FavoritesPersistenceService.shared.findNoiseKey(it)
+    }
 ) {
     // Helper to get current mesh service (may change after panic clear)
     private val meshService: MeshService
@@ -41,9 +47,15 @@ class VerificationHandler(
     val verifiedFingerprints: StateFlow<Set<String>> = _verifiedFingerprints.asStateFlow()
 
     private val pendingQRVerifications = ConcurrentHashMap<String, PendingVerification>()
+    private val _hasUnsentPendingVerifications = MutableStateFlow(false)
+    val hasUnsentPendingVerifications: StateFlow<Boolean> = _hasUnsentPendingVerifications.asStateFlow()
     private val lastVerifyNonceByPeer = ConcurrentHashMap<String, ByteArray>()
     private val lastInboundVerifyChallengeAt = ConcurrentHashMap<String, Long>()
     private val lastMutualToastAt = ConcurrentHashMap<String, Long>()
+
+    private fun refreshUnsentPendingState() {
+        _hasUnsentPendingVerifications.value = pendingQRVerifications.values.any { !it.sent }
+    }
 
     fun loadVerifiedFingerprints() {
         _verifiedFingerprints.value = identityManager.getVerifiedFingerprints()
@@ -87,6 +99,7 @@ class VerificationHandler(
         } else {
             meshService.initiateNoiseHandshake(peerID)
         }
+        refreshUnsentPendingState()
         fingerprintFromNoiseHex(qr.noiseKeyHex)?.let { fp ->
             identityManager.cacheFingerprintNickname(fp, qr.nickname)
             identityManager.cacheNoiseFingerprint(qr.noiseKeyHex, fp)
@@ -100,6 +113,7 @@ class VerificationHandler(
         if (pending.sent) return
         meshService.sendVerifyChallenge(peerID, pending.noiseKeyHex, pending.nonceA)
         pendingQRVerifications[peerID] = pending.copy(sent = true)
+        refreshUnsentPendingState()
     }
 
     fun didReceiveVerifyChallenge(peerID: String, payload: ByteArray) {
@@ -119,7 +133,7 @@ class VerificationHandler(
                     val lastToast = lastMutualToastAt[fp] ?: 0L
                     if (System.currentTimeMillis() - lastToast > 60_000L) {
                         lastMutualToastAt[fp] = System.currentTimeMillis()
-                        val name = resolvePeerDisplayName(peerID)
+                        val name = resolvePeerDisplayNameForFingerprint(peerID)
                         val body = context.getString(R.string.verify_mutual_match_body, name)
                         addVerificationSystemMessage(peerID, context.getString(R.string.verify_mutual_system_message, name))
                         sendVerificationNotification(context.getString(R.string.verify_mutual_match_title), body, peerID)
@@ -147,14 +161,15 @@ class VerificationHandler(
             if (!ok) return@launch
 
             pendingQRVerifications.remove(peerID)
+            refreshUnsentPendingState()
             val fp = meshService.getPeerFingerprint(peerID) ?: return@launch
             identityManager.setVerifiedFingerprint(fp, true)
             val current = _verifiedFingerprints.value.toMutableSet()
             current.add(fp)
             _verifiedFingerprints.value = current
 
-            val name = resolvePeerDisplayName(peerID)
-            identityManager.cacheFingerprintNickname(fp, name)
+            val name = resolvePeerDisplayNameForFingerprint(peerID)
+            knownPeerName(peerID)?.let { identityManager.cacheFingerprintNickname(fp, it) }
             val noiseKeyHex = try {
                 meshService.getPeerInfo(peerID)?.noisePublicKey?.hexEncodedString()
             } catch (_: Exception) {
@@ -219,14 +234,17 @@ class VerificationHandler(
                     }
                 }
                 peerID.startsWith("nostr:") -> {
-                    val prefix = peerID.removePrefix("nostr:").lowercase()
+                    val prefix = peerID.removePrefix("nostr:").trim().lowercase()
+                    if (prefix.isEmpty()) return null
                     val pubHex = GeohashAliasRegistry
                         .snapshot()
                         .values
-                        .firstOrNull { it.lowercase().startsWith(prefix) }
-                    val noiseKey = pubHex?.let {
-                        FavoritesPersistenceService.shared.findNoiseKey(it)
-                    }
+                        .asSequence()
+                        .map { it.lowercase() }
+                        .filter { it.startsWith(prefix) }
+                        .distinct()
+                        .singleOrNull()
+                    val noiseKey = pubHex?.let(findNoiseKeyByNostrPubkey)
                     noiseKey?.let {
                         val noiseHex = it.hexEncodedString()
                         identityManager.getCachedNoiseFingerprint(noiseHex) ?: fingerprintFromNoiseBytes(it)
@@ -253,41 +271,53 @@ class VerificationHandler(
         }
     }
 
-    fun resolvePeerDisplayNameForFingerprint(peerID: String): String {
-        val nicknameMap = state.peerNicknames.value
-        nicknameMap[peerID]?.let { return it }
-        try {
-            meshService.getPeerInfo(peerID)?.nickname?.let { return it }
-        } catch (_: Exception) { }
+    /** The name to show for [peerID] anywhere in the app: never an internal ID. */
+    fun resolvePeerDisplayNameForFingerprint(peerID: String): String =
+        knownPeerName(peerID) ?: unknownPersonLabel(context)
+
+    /**
+     * Every source of a person's name in one order: what they announce now, what we saved about
+     * them, and last the name on the messages they sent. Null when nobody told us one.
+     */
+    private fun knownPeerName(peerID: String): String? {
+        fun String?.usable(): String? =
+            this?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
+
+        fun <T> attempt(block: () -> T?): T? = try { block() } catch (_: Exception) { null }
+
+        state.peerNicknames.value[peerID].usable()?.let { return it }
+        attempt { meshService.getPeerInfo(peerID)?.nickname }.usable()?.let { return it }
+
+        val contact = attempt { ContactDirectory.resolve(peerID) }
+        contact?.meshPeerID?.let { state.peerNicknames.value[it] }.usable()?.let { return it }
+        contact?.displayName.usable()?.let { return it }
 
         val fingerprint = getPeerFingerprintForDisplay(peerID)
+            ?: ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
         fingerprint?.let { fp ->
-            identityManager.getCachedFingerprintNickname(fp)?.let { cached ->
-                if (cached.isNotBlank()) return cached
-            }
+            identityManager.getCachedFingerprintNickname(fp).usable()
+                // Older versions saved the start of the fingerprint when no name was known.
+                ?.takeUnless { it.length == 8 && fp.startsWith(it, ignoreCase = true) }
+                ?.let { return it }
         }
 
-        val hexRegex = Regex("^[0-9a-fA-F]+$")
-        if (peerID.length == 64 && peerID.matches(hexRegex)) {
-            val noiseKeyBytes = try {
-                peerID.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-            } catch (_: Exception) { null }
-            val favorite = noiseKeyBytes?.let {
-                FavoritesPersistenceService.shared.getFavoriteStatus(it)
-            }
-            favorite?.peerNickname?.takeIf { it.isNotBlank() }?.let { return it }
-        }
+        attempt {
+            ContactIdentityResolver.bytesFromHex(peerID)
+                ?.takeIf { ContactIdentityResolver.isNoiseKeyHex(peerID) }
+                ?.let(FavoritesPersistenceService.shared::getFavoriteStatus)
+                ?: FavoritesPersistenceService.shared.getFavoriteStatus(peerID)
+        }?.peerNickname.usable()?.let { return it }
 
-        if (peerID.length == 16 && peerID.matches(hexRegex)) {
-            val favorite = try {
-                FavoritesPersistenceService.shared.getFavoriteStatus(peerID)
-            } catch (_: Exception) {
-                null
-            }
-            favorite?.peerNickname?.takeIf { it.isNotBlank() }?.let { return it }
+        val conversationIDs = setOfNotNull(peerID, contact?.conversationID)
+        conversationIDs.firstNotNullOfOrNull {
+            AppStateStore.privateConversationDisplayNames.value[it].usable()
+        }?.let { return it }
+        val me = attempt { meshService.myPeerID }
+        return conversationIDs.firstNotNullOfOrNull { id ->
+            state.privateChats.value[id].orEmpty().lastOrNull {
+                it.sender != "system" && it.senderPeerID != me && it.sender != state.nickname.value
+            }?.sender.usable()
         }
-
-        return peerID.take(8)
     }
 
     fun getMyFingerprint(): String {
@@ -320,11 +350,6 @@ class VerificationHandler(
             senderPeerID = peerID
         )
         messageManager.addPrivateMessageNoUnread(peerID, msg)
-    }
-
-    private fun resolvePeerDisplayName(peerID: String): String {
-        val nick = try { meshService.getPeerInfo(peerID)?.nickname } catch (_: Exception) { null }
-        return nick ?: peerID.take(8)
     }
 
     private fun sendVerificationNotification(title: String, body: String, peerID: String) {

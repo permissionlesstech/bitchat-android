@@ -1,11 +1,27 @@
 package com.bitchat.android.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.scale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Column
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import androidx.compose.ui.text.TextStyle
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.theme.PaperSansFamily
+import com.bitchat.android.ui.theme.PaperType
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,34 +29,30 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,20 +61,20 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.RowScope
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.BitChatBrandButton
-import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.button.BackButton
+import com.bitchat.android.core.ui.component.button.TripleTapButton
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Header components for ChatScreen
  * Extracted from ChatScreen.kt for better organization
  */
 
-/** Height of the chat top bar. Taller than the old 42.dp so 44.dp tap targets fit properly. */
-val ChatHeaderHeight = 52.dp
+/** Height of the chat top bar: the one all pages use, so 44.dp tap targets fit properly. */
+val ChatHeaderHeight = PageHeaderHeight
 
 /**
  * The single visible glyph size used by every icon in the top bar.
@@ -73,7 +85,7 @@ val ChatHeaderHeight = 52.dp
 internal val HeaderIconSize = 19.dp
 
 /**
- * Text size for the top bar's labels: nickname, channel name, peer count.
+ * Text size for the top bar's titles.
  *
  * A step up from the 15.sp body scale. The bar is the app's primary status readout and was
  * noticeably harder to read than the messages below it; the extra point costs nothing because
@@ -81,30 +93,24 @@ internal val HeaderIconSize = 19.dp
  */
 private val HeaderTextSize = 17.sp
 
+/** Header titles: sans, semibold. Names come in any script, so no letter spacing. */
+private val HeaderTitleStyle = TextStyle(
+    fontFamily = PaperSansFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = HeaderTextSize,
+    lineHeight = 22.sp,
+)
+
+/** Counts in the header cluster: machine values, so mono. */
+private val HeaderCountStyle = TextStyle(
+    fontFamily = BitchatFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 13.sp,
+    lineHeight = 16.sp,
+)
+
 /** Minimum tap target for every interactive element in the header. */
 private val HeaderTapTarget = 44.dp
-
-internal enum class HeaderCrowdingMode {
-    Full,
-    HideJoinedChannelCount,
-    IconOnlyLocationChannel,
-}
-
-internal fun headerCrowdingMode(availableWidth: Dp): HeaderCrowdingMode = when {
-    availableWidth < 360.dp -> HeaderCrowdingMode.IconOnlyLocationChannel
-    availableWidth < 400.dp -> HeaderCrowdingMode.HideJoinedChannelCount
-    else -> HeaderCrowdingMode.Full
-}
-
-internal fun locationChannelContentDescription(
-    actionDescription: String,
-    channelLabel: String,
-    showLabel: Boolean,
-): String = if (showLabel) {
-    actionDescription
-} else {
-    "$channelLabel. $actionDescription"
-}
 
 /** Corner radius for the header's tappable label+icon clusters. */
 private val HeaderClusterShape = RoundedCornerShape(8.dp)
@@ -135,7 +141,8 @@ private fun HeaderIconButton(
         modifier = modifier
             .size(HeaderTapTarget)
             .clip(CircleShape)
-            .pressScaleClickable(onClick = onClick, onClickLabel = contentDescription),
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
+            .semantics { contentDescription?.let { this.contentDescription = it } },
         contentAlignment = Alignment.Center
     ) {
         content()
@@ -146,17 +153,17 @@ private fun HeaderIconButton(
  * Tor health for location-channel header glyphs.
  *
  * Status colours are heavily muted (blended into [normal]) so they read as a soft signal
- * rather than an alarm. Connecting / not-yet-running also drives a slow glow pulse.
+ * rather than an alarm. Connecting / not-yet-running also drives the progress arc.
  */
 internal data class TorConnectionVisual(
     val tint: Color,
-    /** True while Tor is enabled but not fully bootstrapped — drives a pulse. */
+    /** True while Tor is enabled but not fully bootstrapped — drives the progress arc. */
     val isProgress: Boolean,
 )
 
 @Composable
 internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
     val torStatus by remember { ArtiTorManager.getInstance() }.statusFlow.collectAsState()
 
@@ -172,7 +179,7 @@ internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
         else -> TorConnectionVisual(mutedFailed, isProgress = true)
     }
 
-    val animatedTint by animateColorAsState(
+    val animatedTint by animatePaperColorAsState(
         targetValue = target.tint,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "torConnectionTint"
@@ -181,9 +188,9 @@ internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
 }
 
 /**
- * Soft, slow brightness pulse used while Tor is connecting. Keeps scale fixed so layout
- * does not shift; only opacity / a faint halo breathe. Glow strength itself cross-fades so
- * starting/stopping progress never pops.
+ * Header glyph with a connection state. While [isProgress] the glyph breathes softly inside a thin
+ * turning arc; the arc is drawn past the icon's bounds, so layout never shifts. Its strength
+ * cross-fades, so starting and stopping never pops.
  */
 @Composable
 internal fun TorAwareHeaderIcon(
@@ -192,64 +199,13 @@ internal fun TorAwareHeaderIcon(
     isProgress: Boolean,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-) {
-    val progressFade by animateFloatAsState(
-        targetValue = if (isProgress) 1f else 0f,
-        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
-        label = "torGlowFade"
-    )
-    val pulse = if (progressFade > 0.01f) {
-        val transition = rememberInfiniteTransition(label = "torGlow")
-        transition.animateFloat(
-            initialValue = 0.42f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "torGlowPulse"
-        ).value
-    } else {
-        1f
-    }
-
-    // Fixed layout footprint = icon size. Glow is drawn larger via requiredSize so it never
-    // pushes neighbouring text when the pulse starts/stops.
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.size(HeaderIconSize)
-    ) {
-        if (progressFade > 0.01f) {
-            val glowBrush = remember(tint) {
-                Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to tint.copy(alpha = 0.55f),
-                        0.45f to tint.copy(alpha = 0.22f),
-                        1.0f to Color.Transparent,
-                    )
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .requiredSize(HeaderIconSize + 14.dp)
-                    .graphicsLayer { alpha = pulse * 0.85f * progressFade }
-                    .background(glowBrush)
-            )
-        }
-        Icon(
-            imageVector = imageVector,
-            contentDescription = contentDescription,
-            modifier = Modifier
-                .size(HeaderIconSize)
-                .graphicsLayer {
-                    // Idle = solid; in-progress = breathing opacity, lerped by [progressFade].
-                    val breathing = 0.55f + pulse * 0.45f
-                    alpha = 1f - progressFade * (1f - breathing)
-                },
-            tint = tint
-        )
-    }
-}
+) = TorAwareHeaderIcon(
+    painter = rememberVectorPainter(imageVector),
+    tint = tint,
+    isProgress = isProgress,
+    contentDescription = contentDescription,
+    modifier = modifier,
+)
 
 /** Painter-resource counterpart used by the extracted Figma SVG family. */
 @Composable
@@ -263,43 +219,52 @@ internal fun TorAwareHeaderIcon(
     val progressFade by animateFloatAsState(
         targetValue = if (isProgress) 1f else 0f,
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
-        label = "torPainterGlowFade"
+        label = "headerProgressFade"
     )
-    val pulse = if (progressFade > 0.01f) {
-        val transition = rememberInfiniteTransition(label = "torPainterGlow")
-        transition.animateFloat(
-            initialValue = 0.42f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "torPainterGlowPulse"
-        ).value
-    } else {
-        1f
-    }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(HeaderIconSize)
     ) {
-        if (progressFade > 0.01f) {
-            val glowBrush = remember(tint) {
-                Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to tint.copy(alpha = 0.55f),
-                        0.45f to tint.copy(alpha = 0.22f),
-                        1.0f to Color.Transparent,
-                    )
+        val glyphAlpha = if (progressFade > 0.01f) {
+            val transition = rememberInfiniteTransition(label = "headerProgress")
+            val turn = transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(tween(durationMillis = 1600, easing = LinearEasing)),
+                label = "headerProgressTurn"
+            )
+            val breath = transition.animateFloat(
+                initialValue = 0.6f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "headerProgressBreath"
+            )
+            Canvas(
+                Modifier
+                    .requiredSize(HeaderIconSize + 12.dp)
+                    .graphicsLayer {
+                        rotationZ = turn.value
+                        alpha = progressFade
+                    }
+            ) {
+                val stroke = 1.5.dp.toPx()
+                drawArc(
+                    color = tint,
+                    startAngle = -90f,
+                    sweepAngle = 80f,
+                    useCenter = false,
+                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .requiredSize(HeaderIconSize + 14.dp)
-                    .graphicsLayer { alpha = pulse * 0.85f * progressFade }
-                    .background(glowBrush)
-            )
+            breath
+        } else {
+            null
         }
         Icon(
             painter = painter,
@@ -307,81 +272,10 @@ internal fun TorAwareHeaderIcon(
             modifier = Modifier
                 .size(HeaderIconSize)
                 .graphicsLayer {
-                    val breathing = 0.55f + pulse * 0.45f
-                    alpha = 1f - progressFade * (1f - breathing)
+                    // Idle = solid; in progress = breathing opacity, lerped by [progressFade].
+                    alpha = 1f - progressFade * (1f - (glyphAlpha?.value ?: 1f))
                 },
             tint = tint
-        )
-    }
-}
-
-/**
- * Noise session status for private-chat headers.
- *
- * Same visual language as the main header's Tor-aware globe: tint cross-fades between states,
- * and a soft radial glow pulse while the handshake is in flight. The glyph itself is the open
- * lock until a session is established (or fails), then the closed lock — both share the same
- * baseline so a [Crossfade] reads as the shackle settling shut rather than an icon swap.
- */
-@Composable
-fun NoiseSessionIcon(
-    sessionState: String?,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
-
-    val (targetTint, isProgress, contentDescription) = when {
-        sessionState == "handshaking" -> Triple(
-            palette.accentOrange,
-            true,
-            stringResource(R.string.cd_handshake_in_progress)
-        )
-        sessionState == "established" -> Triple(
-            colorScheme.primary,
-            false,
-            stringResource(R.string.cd_encrypted)
-        )
-        sessionState?.startsWith("failed") == true -> Triple(
-            colorScheme.error,
-            false,
-            stringResource(R.string.cd_handshake_failed)
-        )
-        else -> Triple(
-            // Not yet started — quiet grey open lock.
-            colorScheme.onSurfaceVariant,
-            false,
-            stringResource(R.string.cd_ready_for_handshake)
-        )
-    }
-
-    // Closed once the handshake resolves (success or failure); open while idle or in flight.
-    val lockIconRes = when {
-        sessionState == "established" || sessionState?.startsWith("failed") == true ->
-            R.drawable.ic_spec_lock
-        else -> R.drawable.ic_spec_lock_open
-    }
-
-    // Match the tint wash so open → closed and grey → orange → green land together.
-    val lockTransitionMs = 480
-
-    val animatedTint by animateColorAsState(
-        targetValue = targetTint,
-        animationSpec = tween(durationMillis = lockTransitionMs, easing = FastOutSlowInEasing),
-        label = "noiseSessionTint"
-    )
-
-    Crossfade(
-        targetState = lockIconRes,
-        animationSpec = tween(durationMillis = lockTransitionMs, easing = FastOutSlowInEasing),
-        modifier = modifier,
-        label = "noiseLockGlyph"
-    ) { iconRes ->
-        TorAwareHeaderIcon(
-            painter = painterResource(iconRes),
-            tint = animatedTint,
-            isProgress = isProgress,
-            contentDescription = contentDescription,
         )
     }
 }
@@ -409,8 +303,7 @@ internal fun conversationTransportIcon(
  *
  * Deliberately built from the same tokens as [MainHeader] rather than from `TopAppBar`: identical
  * height, identical 12/8.dp edge insets, the leading glyph in a [HeaderTapTarget]-sized slot so it
- * lands exactly where the brand mark does, the same -6.dp optical nudge pulling the title toward
- * that glyph, and the same [HeaderTextSize]. Anything less and the header visibly shifts as you
+ * lands exactly where our avatar does, and the same [HeaderTextSize]. Anything less and the header visibly shifts as you
  * move between the main timeline and a conversation.
  *
  * Actions are right-aligned and unweighted, so a long title yields space to them rather than
@@ -418,12 +311,20 @@ internal fun conversationTransportIcon(
  */
 @Composable
 fun ConversationHeader(
-    @DrawableRes leadingIconRes: Int,
-    leadingIconTint: Color,
     title: String,
+    leading: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens what stands behind the conversation: a person's profile or the group. */
     onTitleClick: (() -> Unit)? = null,
-    leadingContentDescription: String? = null,
+    /** Says where [onTitleClick] leads, for screen readers. */
+    onTitleClickLabel: String? = null,
+    /** A back control placed before the leading glyph, for a conversation shown as a page. */
+    navigation: (@Composable () -> Unit)? = null,
+    /**
+     * A quiet second line under the title, such as a group's member count. It stays readable on
+     * a narrow screen, where it would be the first thing cut from a single long title.
+     */
+    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -431,7 +332,8 @@ fun ConversationHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(ChatHeaderHeight)
+            // Taller only where large text needs it for its two lines.
+            .heightIn(min = ChatHeaderHeight)
             .padding(start = HeaderInsetStart, end = HeaderInsetEnd),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -439,41 +341,52 @@ fun ConversationHeader(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier.size(HeaderTapTarget),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(leadingIconRes),
-                    contentDescription = leadingContentDescription,
-                    modifier = Modifier.size(HeaderIconSize),
-                    tint = leadingIconTint
-                )
-            }
+            navigation?.invoke()
 
-            // Same optical correction as the main header: the 44.dp tap target leaves more gap
-            // than the design wants between glyph and label.
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .offset(x = (-6).dp)
-                    .then(
-                        if (onTitleClick != null) {
-                            Modifier
-                                .clip(HeaderClusterShape)
-                                .pressScaleClickable(onClick = onTitleClick)
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                        } else {
-                            Modifier
-                        }
+            // The avatar and the name are one target, which reaches to the actions: a short name
+            // would otherwise be a small thing to hit.
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressScale = rememberPressScale(interactionSource)
+            Row(
+                modifier = if (onTitleClick != null) {
+                    Modifier
+                        .weight(1f)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClickLabel = onTitleClickLabel,
+                            role = Role.Button,
+                            onClick = onTitleClick
+                        )
+                        .wrapContentWidth(Alignment.Start)
+                        .scale(pressScale)
+                } else {
+                    Modifier
+                },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(HeaderTapTarget), contentAlignment = Alignment.Center) {
+                    leading()
+                }
+                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Text(
+                        text = title,
+                        style = HeaderTitleStyle,
+                        color = LocalPaperPalette.current.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-            )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                            color = LocalPaperPalette.current.inkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
 
         Row(
@@ -482,6 +395,17 @@ fun ConversationHeader(
             content = actions
         )
     }
+}
+
+/** A bare glyph for the leading slot of a [ConversationHeader]. */
+@Composable
+fun HeaderGlyph(@DrawableRes iconRes: Int, tint: Color) {
+    Icon(
+        painter = painterResource(iconRes),
+        contentDescription = null,
+        modifier = Modifier.size(HeaderIconSize),
+        tint = tint
+    )
 }
 
 /** An action slot in a [ConversationHeader], matching the main header's icon buttons. */
@@ -498,184 +422,35 @@ fun ConversationHeaderAction(
     content = content
 )
 
-/** A read-only status slot matching the footprint of [ConversationHeaderAction]. */
-@Composable
-fun ConversationHeaderStatus(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = modifier.size(HeaderTapTarget),
-        contentAlignment = Alignment.Center,
-        content = { content() }
-    )
-}
-
-@Composable
-fun NicknameEditor(
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val focusManager = LocalFocusManager.current
-    val scrollState = rememberScrollState()
-    
-    // Auto-scroll to end when text changes (simulates cursor following)
-    LaunchedEffect(value) {
-        scrollState.animateScrollTo(scrollState.maxValue)
-    }
-    
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-    ) {
-        Text(
-            text = stringResource(R.string.at_symbol),
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = HeaderTextSize,
-            color = colorScheme.primary.copy(alpha = 0.7f)
-        )
-
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = colorScheme.primary,
-                fontFamily = BitchatFontFamily,
-                fontSize = HeaderTextSize
-            ),
-            cursorBrush = SolidColor(colorScheme.primary),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(
-                onDone = { 
-                    focusManager.clearFocus()
-                }
-            ),
-            modifier = Modifier
-                .weight(1f)
-                .widthIn(max = 150.dp)
-                .horizontalScroll(scrollState)
-        )
-    }
-}
-
-@Composable
-fun PeerCounter(
-    connectedPeers: List<String>,
-    joinedChannels: Set<String>,
-    hasUnreadChannels: Map<String, Int>,
-    isConnected: Boolean,
-    selectedLocationChannel: com.bitchat.android.geohash.ChannelID?,
-    geohashPeople: List<GeoPerson>,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showJoinedChannelCount: Boolean = true
-) {
-    val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
-
-    // Compute channel-aware people count and color (matches iOS logic exactly)
-    val (peopleCount, countColor) = when (selectedLocationChannel) {
-        is com.bitchat.android.geohash.ChannelID.Location -> {
-            // Geohash channel: show geohash participants
-            val count = geohashPeople.size
-            Pair(count, if (count > 0) colorScheme.primary else palette.textTertiary)
-        }
-        is com.bitchat.android.geohash.ChannelID.Mesh,
-        null -> {
-            // Mesh channel: show Bluetooth-connected peers (excluding self)
-            val count = connectedPeers.size
-            Pair(count, if (isConnected && count > 0) colorScheme.secondary else palette.textTertiary)
-        }
-    }
-
-    // Peers come and go constantly; fading the tint avoids a flicker every time the count
-    // crosses zero.
-    val animatedCountColor by animateColorAsState(
-        targetValue = countColor,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "peerCountColor"
-    )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier
-            .clip(HeaderClusterShape)
-            .pressScaleClickable(onClick = onClick)
-            .height(HeaderTapTarget)
-            .padding(horizontal = 6.dp)
-    ) {
-        Icon(
-            // The extracted people glyph stays legible at the compact header scale; the number
-            // beside it carries the precise count.
-            painter = painterResource(R.drawable.ic_spec_people),
-            contentDescription = when (selectedLocationChannel) {
-                is com.bitchat.android.geohash.ChannelID.Location -> stringResource(R.string.cd_geohash_participants)
-                else -> stringResource(R.string.cd_connected_peers)
-            },
-            modifier = Modifier.size(HeaderIconSize),
-            tint = animatedCountColor
-        )
-
-        AnimatedCount(
-            count = peopleCount,
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = HeaderTextSize,
-            color = animatedCountColor,
-            fontWeight = FontWeight.Medium
-        )
-
-        if (showJoinedChannelCount && joinedChannels.isNotEmpty()) {
-            AnimatedCount(
-                count = joinedChannels.size,
-                prefix = stringResource(R.string.channel_count_prefix),
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                color = if (isConnected) colorScheme.primary else colorScheme.error,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
-}
 
 @Composable
 fun ChatHeaderContent(
-    selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
     viewModel: ChatViewModel,
     onBackClick: () -> Unit,
-    onSidebarClick: () -> Unit,
-    onTripleClick: () -> Unit,
-    onShowAppInfo: () -> Unit,
-    onLocationChannelsClick: () -> Unit,
-    onLocationNotesClick: () -> Unit
+    onMessagesClick: () -> Unit,
+    onProfileClick: () -> Unit,
+    onProfileTripleClick: () -> Unit,
+    onLocationChannelsClick: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
     when {
         currentChannel != null -> {
             // Channel header
             ChannelHeader(
                 channel = currentChannel,
                 onBackClick = onBackClick,
-                onLeaveChannel = { viewModel.leaveChannel(currentChannel) },
-                onSidebarClick = onSidebarClick
+                onTitleClick = onMessagesClick
             )
         }
         else -> {
             // Main header
             MainHeader(
                 nickname = nickname,
-                onNicknameChange = viewModel::setNickname,
-                onTitleClick = onShowAppInfo,
-                onTripleTitleClick = onTripleClick,
-                onSidebarClick = onSidebarClick,
+                onProfileClick = onProfileClick,
+                onProfileTripleClick = onProfileTripleClick,
+                onMessagesClick = onMessagesClick,
                 onLocationChannelsClick = onLocationChannelsClick,
-                onLocationNotesClick = onLocationNotesClick,
                 viewModel = viewModel
             )
         }
@@ -688,216 +463,201 @@ fun ChatHeaderContent(
 private fun ChannelHeader(
     channel: String,
     onBackClick: () -> Unit,
-    onLeaveChannel: () -> Unit,
-    onSidebarClick: () -> Unit
+    onTitleClick: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    // No back affordance: the close action on the right is the way out, exactly as in a private
-    // chat. Leaving the channel outright lives on its row in the network sheet, so it does not
-    // need a second, easily-mistaken home next to the exit.
+    // Classic #channels open full screen like private chats, so they use a leading BackButton.
     ConversationHeader(
-        leadingIconRes = R.drawable.ic_spec_chat_bubbles,
-        leadingIconTint = colorScheme.primary,
-        leadingContentDescription = null,
-        title = "#$channel",
-        onTitleClick = onSidebarClick
-    ) {
-        CloseButton(onClick = onBackClick)
-    }
+        navigation = { BackButton(onClick = onBackClick, modifier = Modifier.padding(end = 2.dp)) },
+        leading = { HeaderGlyph(R.drawable.ic_spec_chat_bubbles, LocalPaperPalette.current.ink) },
+        title = RtlBidiHelper.isolateLtr("#${channel.removePrefix("#")}"),
+        onTitleClick = onTitleClick,
+        onTitleClickLabel = stringResource(R.string.messages_title)
+    )
 }
 
+/**
+ * Where you are and who wrote to you: your avatar, the current channel with its people count, and
+ * your messages. The avatar opens the profile; three quick taps on it start the emergency wipe.
+ */
 @Composable
 private fun MainHeader(
     nickname: String,
-    onNicknameChange: (String) -> Unit,
-    onTitleClick: () -> Unit,
-    onTripleTitleClick: () -> Unit,
-    onSidebarClick: () -> Unit,
+    onProfileClick: () -> Unit,
+    onProfileTripleClick: () -> Unit,
+    onMessagesClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onLocationNotesClick: () -> Unit,
     viewModel: ChatViewModel
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
+    val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val joinedChannels by viewModel.joinedChannels.collectAsStateWithLifecycle()
-    val hasUnreadChannels by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
-    val hasUnreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
-    val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
-    val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
-    val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
+    val unreadChannelMessages by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val crowdingMode = headerCrowdingMode(maxWidth)
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ChatHeaderHeight)
-                .padding(start = HeaderInsetStart, end = HeaderInsetEnd),
-            verticalAlignment = Alignment.CenterVertically
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ChatHeaderHeight)
+            .padding(start = HeaderInsetStart, end = HeaderInsetEnd),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TripleTapButton(
+            onClick = onProfileClick,
+            onTripleClick = onProfileTripleClick,
+            contentDescription = stringResource(R.string.profile_title),
+            modifier = Modifier.size(HeaderTapTarget),
         ) {
-            // Keep the brand and trailing actions fixed. Only the nickname yields under pressure.
-            BitChatBrandButton(
-                onClick = onTitleClick,
-                onTripleClick = onTripleTitleClick,
-                contentDescription = stringResource(R.string.cd_open_about),
-                modifier = Modifier.size(HeaderTapTarget),
+            OwnAvatar(name = nickname, size = 32.dp)
+        }
+        // The channel is measured last, so its name yields before the messages button moves.
+        Box(modifier = Modifier.weight(1f)) {
+            ChannelButton(viewModel = viewModel, onClick = onLocationChannelsClick)
+        }
+        MessagesButton(
+            hasUnread = hasUnreadMessages(conversations, joinedChannels, unreadChannelMessages),
+            onClick = onMessagesClick
+        )
+    }
+}
+
+/** Whether something in Messages waits to be read. Muted conversations stay quiet. */
+internal fun hasUnreadMessages(
+    conversations: List<ConversationSummary>,
+    joinedChannels: Set<String>,
+    unreadChannelMessages: Map<String, Int>
+): Boolean =
+    conversations.any { !it.isMuted && (it.unreadCount > 0 || it.isNewGroup) } ||
+        joinedChannels.any { (unreadChannelMessages[it] ?: 0) > 0 }
+
+@Composable
+private fun MessagesButton(hasUnread: Boolean, onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val description = stringResource(
+        if (hasUnread) R.string.cd_messages_unread else R.string.messages_title
+    )
+    HeaderIconButton(onClick = onClick, contentDescription = description) {
+        Box {
+            Icon(
+                imageVector = PaperIcons.MessagesSquare,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = palette.ink
             )
-
-            // Nudge toward the brand glyph: the 44.dp tap target leaves more optical gap than the
-            // spacing between the mark and path label.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // The ring of paper keeps the dot apart from the strokes it sits on.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = hasUnread,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(tween(BitchatMotion.STANDARD_MS)),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(tween(BitchatMotion.QUICK_MS)),
                 modifier = Modifier
-                    .weight(1f)
-                    .offset(x = (-6).dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
             ) {
-                Text(
-                    text = "/",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = HeaderTextSize,
-                    // Dimmed: the slash is a separator, not content. At full brightness it competed
-                    // with the nickname beside it.
-                    color = colorScheme.primary.copy(alpha = 0.45f),
-                    modifier = Modifier.padding(end = 2.dp)
-                )
-
-                NicknameEditor(
-                    value = nickname,
-                    onValueChange = onNicknameChange,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Order, left to right: unread DMs, notes, channel, people. This cluster is measured
-            // before the weighted nickname, so actions cannot be pushed off-screen by identity.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (hasUnreadPrivateMessages.isNotEmpty()) {
-                    HeaderIconButton(
-                        onClick = { viewModel.openLatestUnreadPrivateChat() },
-                        contentDescription = stringResource(R.string.cd_unread_private_messages)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_spec_envelope),
-                            contentDescription = stringResource(R.string.cd_unread_private_messages),
-                            modifier = Modifier.size(HeaderIconSize),
-                            tint = palette.accentOrange
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
-                ) {
-                    LocationNotesButton(
-                        viewModel = viewModel,
-                        onClick = onLocationNotesClick
-                    )
-
-                    LocationChannelsButton(
-                        viewModel = viewModel,
-                        onClick = onLocationChannelsClick,
-                        showLabel = crowdingMode != HeaderCrowdingMode.IconOnlyLocationChannel
-                    )
-                }
-
-                PeerCounter(
-                    connectedPeers = connectedPeers.filter { it != viewModel.myPeerID },
-                    joinedChannels = joinedChannels,
-                    hasUnreadChannels = hasUnreadChannels,
-                    isConnected = isConnected,
-                    selectedLocationChannel = selectedLocationChannel,
-                    geohashPeople = geohashPeople,
-                    onClick = onSidebarClick,
-                    showJoinedChannelCount = crowdingMode == HeaderCrowdingMode.Full
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .background(palette.paper, CircleShape)
+                        .padding(2.dp)
+                        .background(palette.accentOrange, CircleShape)
                 )
             }
         }
     }
 }
 
-/**
- * Current channel indicator: a globe for geohash channels, a mesh glyph for the local mesh.
- *
- * The design brief asked for the "addition of globe icon to represent channels". Previously this
- * was a text-only badge wrapped in an M3 [Button], which imposed a hidden 58.dp minimum width
- * and 40.dp minimum height that fought the header's explicit sizing.
- */
+/** Geohashes in the header are machine values, so mono. */
+private val HeaderGeohashStyle = PaperType.monoValue.copy(
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 16.sp,
+    lineHeight = 22.sp,
+    // `#u4pr` reads left to right in every language.
+    textDirection = TextDirection.Ltr,
+)
+
+/** The current channel and how many people are in it. Opens the list of channels. */
 @Composable
-private fun LocationChannelsButton(
-    viewModel: ChatViewModel,
-    onClick: () -> Unit,
-    showLabel: Boolean
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    // Get current channel selection from location manager
+private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
     val selectedChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
+    val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
+    val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
+    val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
 
-    val isLocation = selectedChannel is com.bitchat.android.geohash.ChannelID.Location
-    val badgeText = when (val channel = selectedChannel) {
-        // Geohashes keep the '#' because that is how they are written and typed everywhere else.
-        is com.bitchat.android.geohash.ChannelID.Location -> "#${channel.channel.geohash}"
-        // The local mesh is not a hashtag channel, and the mesh glyph already says what it is,
-        // so it is plain "mesh".
-        else -> stringResource(R.string.mesh_label)
-    }
-    val channelColor = if (isLocation) colorScheme.primary else colorScheme.secondary
-    // Tor status only tints the globe (location channels). The local mesh stays blue.
-    val torVisual = if (isLocation) {
-        rememberTorConnectionVisual(normal = channelColor)
+    val geohash = (selectedChannel as? com.bitchat.android.geohash.ChannelID.Location)?.channel?.geohash
+    val peopleCount = if (geohash != null) {
+        geohashPeople.size
     } else {
-        TorConnectionVisual(tint = channelColor, isProgress = false)
+        connectedPeers.count { it != viewModel.myPeerID }
     }
-    val badgeIconRes = if (isLocation) {
-        R.drawable.ic_spec_globe
-    } else {
-        R.drawable.ic_spec_range
-    }
-    val actionDescription = stringResource(R.string.cd_open_location_channels)
-    val contentDescription = locationChannelContentDescription(
-        actionDescription = actionDescription,
-        channelLabel = badgeText,
-        showLabel = showLabel
+    val bridgedCount = if (geohash != null) 0 else bridgeUiState.participants.size
+    val peopleTint by animatePaperColorAsState(
+        targetValue = if (peopleCount > 0) palette.accentGreen else palette.inkFaint,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "peopleTint"
     )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (showLabel) Arrangement.spacedBy(6.dp) else Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .clip(HeaderClusterShape)
             .pressScaleClickable(
                 onClick = onClick,
-                onClickLabel = actionDescription
+                onClickLabel = stringResource(R.string.cd_open_location_channels),
+                role = Role.Button
             )
             .height(HeaderTapTarget)
-            .widthIn(min = HeaderTapTarget)
-            .padding(end = if (showLabel) 6.dp else 0.dp)
+            .padding(horizontal = 6.dp)
     ) {
-        TorAwareHeaderIcon(
-            painter = painterResource(badgeIconRes),
-            tint = torVisual.tint,
-            isProgress = torVisual.isProgress,
-            contentDescription = contentDescription
-        )
-
-        if (showLabel) {
-            Text(
-                text = badgeText,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                fontWeight = FontWeight.Medium,
-                color = channelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 88.dp)
+        if (geohash != null) {
+            // Location channels run over the internet, so their globe carries the state of Tor.
+            val torVisual = rememberTorConnectionVisual(normal = palette.ink)
+            TorAwareHeaderIcon(
+                painter = painterResource(R.drawable.ic_spec_globe),
+                tint = torVisual.tint,
+                isProgress = torVisual.isProgress,
+                contentDescription = null
             )
+        } else {
+            Icon(
+                imageVector = PaperIcons.Mesh,
+                contentDescription = null,
+                modifier = Modifier.size(HeaderIconSize),
+                tint = palette.accentGreen
+            )
+        }
+        Text(
+            text = if (geohash != null) "#$geohash" else stringResource(R.string.section_nearby),
+            style = if (geohash != null) HeaderGeohashStyle else HeaderTitleStyle,
+            color = palette.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_spec_people),
+                contentDescription = stringResource(
+                    if (geohash != null) R.string.cd_geohash_participants else R.string.cd_connected_peers
+                ),
+                modifier = Modifier.size(16.dp),
+                tint = peopleTint
+            )
+            AnimatedCount(count = peopleCount, style = HeaderCountStyle, color = peopleTint)
+        }
+        if (bridgedCount > 0) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = PaperIcons.Mesh,
+                    contentDescription = stringResource(R.string.cd_bridged_peers, bridgedCount),
+                    modifier = Modifier.size(15.dp),
+                    tint = palette.accentPurple
+                )
+                AnimatedCount(count = bridgedCount, style = HeaderCountStyle, color = palette.accentPurple)
+            }
         }
     }
 }

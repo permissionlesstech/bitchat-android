@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.features.media.remote.InternetMediaSender
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PreparedPrivateMediaTransfer
@@ -15,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -41,8 +45,10 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 class MediaSendingManagerMigrationTest {
     private val peerID = "8877665544332211"
+    private val group = GroupIds.peerID(ByteArray(16) { 7 })
     private lateinit var state: ChatState
     private lateinit var mesh: MeshService
+    private val internetMedia = mock<InternetMediaSender>()
     private lateinit var manager: MediaSendingManager
     private lateinit var file: File
     private lateinit var conversationRepository: ConversationRepository
@@ -69,7 +75,12 @@ class MediaSendingManagerMigrationTest {
             MessageManager(state),
             mock(),
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
+            // Unit tests run without the app's resources.
+            getString = { id ->
+                if (id == com.bitchat.android.R.string.file_too_large_to_send) "%s is too large: %s of %s" else "text $id"
+            },
             getMeshService = { mesh }
         )
         file = kotlin.io.path.createTempFile("private-media", ".jpg").toFile().apply {
@@ -122,7 +133,9 @@ class MediaSendingManagerMigrationTest {
                 MessageManager(state),
                 mock(),
                 CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+                internetMedia = mock(),
                 mediaWorkDispatcher = dispatcher,
+                getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
                 getMeshService = { mesh }
             )
 
@@ -163,7 +176,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument<String>(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -183,6 +197,31 @@ class MediaSendingManagerMigrationTest {
         assertEquals(1, state.privateChats.value[peerID]?.size)
         verify(mesh, times(2)).prepareFilePrivate(eq(peerID), any(), any(), eq(false))
         verify(mesh, never()).sendFilePrivate(any(), any())
+    }
+
+    @Test
+    fun `a sent private photo is named like iOS and stored under the transfer's shared ID`() {
+        val sharedID = "media-00112233445566778899aabbccddeeff"
+        val sentNames = mutableListOf<String>()
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenAnswer { invocation ->
+                sentNames += invocation.getArgument<com.bitchat.android.model.BitchatFilePacket>(1).fileName
+                PrivateMediaPreparation.Ready(
+                    PreparedPrivateMediaTransfer(
+                        transferId = invocation.getArgument(2),
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = sharedID
+                    ) { true }
+                )
+            }
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        assertEquals(listOf(sharedID), state.privateChats.value[peerID].orEmpty().map { it.id })
+        assertTrue(
+            sentNames.single(),
+            Regex("img_\\d{8}_\\d{6}_[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\\.jpg").matches(sentNames.single())
+        )
     }
 
     @Test
@@ -208,7 +247,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -261,7 +301,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -308,7 +349,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument<String>(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -336,7 +378,8 @@ class MediaSendingManagerMigrationTest {
                         transferId = transferId,
                         // Simulate the capability becoming authenticated while
                         // the consent dialog was open: recheck must upgrade.
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -368,7 +411,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = "wrong-transfer-id",
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -389,7 +433,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         false
                     }
@@ -457,5 +502,293 @@ class MediaSendingManagerMigrationTest {
 
         assertTrue(state.privateChats.value[peerID].isNullOrEmpty())
         verify(mesh, never()).prepareFilePrivate(eq(peerID), any(), any(), eq(true))
+    }
+
+    @Test
+    fun `contact away from the mesh gets voice notes and photos over the internet`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+
+        manager.sendVoiceNote(peerID, null, file.absolutePath)
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        val messages = state.privateChats.value[peerID].orEmpty()
+        assertEquals(
+            listOf(BitchatMessageType.Audio, BitchatMessageType.Image),
+            messages.map { it.type }
+        )
+        messages.forEach { message ->
+            assertEquals(file.absolutePath, message.content)
+            assertEquals(DeliveryStatus.PartiallyDelivered(0, 100), message.deliveryStatus)
+            assertEquals(message.id, message.wireMessageID)
+            verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
+        }
+        verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a group gets photos and voice notes over the internet`() {
+        whenever(internetMedia.canReach(group)).thenReturn(true)
+
+        manager.sendVoiceNote(group, null, file.absolutePath)
+        manager.sendImageNote(group, null, file.absolutePath)
+
+        val messages = state.privateChats.value[group].orEmpty()
+        assertEquals(
+            listOf(BitchatMessageType.Audio, BitchatMessageType.Image),
+            messages.map { it.type }
+        )
+        messages.forEach { message ->
+            assertEquals(message.id, message.wireMessageID)
+            verify(internetMedia).send(eq(group), any(), eq(message.id), any())
+        }
+        verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `what was said into a group we left is deleted`() {
+        manager.sendVoiceNote(group, null, file.absolutePath)
+
+        assertTrue(state.privateChats.value[group].isNullOrEmpty())
+        assertTrue(!file.exists())
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `nearby contact gets media over the mesh even if the internet would work`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments"))
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        verify(mesh).prepareFilePrivate(eq(peerID), any(), any(), eq(false))
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `media moves to the internet when the contact leaves before the mesh send starts`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenAnswer {
+                peerIsConnected(false)
+                PrivateMediaPreparation.Rejected("peer left")
+            }
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        val message = state.privateChats.value[peerID].orEmpty().single()
+        verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
+    }
+
+    @Test
+    fun `media moves to the internet when the secure session times out after the contact left`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+
+        peerIsConnected(false)
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        val message = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals(BitchatMessageType.Image, message.type)
+        verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
+    }
+
+    @Test
+    fun `secure session timeout while the contact is still nearby stays on the mesh`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        val notice = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals("system", notice.sender)
+        assertTrue(notice.content.contains("secure session setup timed out"))
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `file the internet route refuses is explained and not echoed`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        whenever(internetMedia.rejectionReason(any())).thenReturn("unsupported")
+
+        manager.sendFileNote(peerID, null, file.absolutePath)
+
+        val message = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals("system", message.sender)
+        assertTrue(message.content.contains("unsupported"))
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `cancelling an internet send removes the message only if it was stopped in time`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        val messageID = state.privateChats.value[peerID].orEmpty().single().id
+
+        whenever(internetMedia.cancel(messageID)).thenReturn(false)
+        manager.cancelMediaSend(messageID)
+        assertEquals(1, state.privateChats.value[peerID].orEmpty().size)
+
+        whenever(internetMedia.cancel(messageID)).thenReturn(true)
+        manager.cancelMediaSend(messageID)
+        assertTrue(state.privateChats.value[peerID].isNullOrEmpty())
+    }
+
+    @Test
+    fun `retrying over the internet sends the same message once more, however often it is tapped`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        val id = state.privateChats.value[peerID].orEmpty().single().id
+        AppStateStore.updatePrivateMessageStatus(id, DeliveryStatus.Failed("offline"))
+        val failed = AppStateStore.privateThread(peerID).single()
+
+        manager.retryFailed(failed, peerID)
+        manager.retryFailed(failed, peerID)
+
+        assertEquals(listOf(id), AppStateStore.privateThread(peerID).map { it.id })
+        assertEquals(
+            DeliveryStatus.PartiallyDelivered(0, 100),
+            AppStateStore.privateThread(peerID).single().deliveryStatus
+        )
+        // The first send and one retry.
+        verify(internetMedia, times(2)).send(eq(peerID), any(), eq(id), any())
+    }
+
+    @Test
+    fun `a retry that waits for the contact can be tapped again after it timed out`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+        val failed = com.bitchat.android.model.BitchatMessage(
+            id = "failed-photo", sender = "me", content = file.absolutePath,
+            type = BitchatMessageType.Image, timestamp = java.util.Date(0), isPrivate = true,
+            deliveryStatus = DeliveryStatus.Failed("offline")
+        )
+        AppStateStore.addPrivateMessage(peerID, failed)
+
+        manager.retryFailed(failed, peerID)
+        manager.retryFailed(failed, peerID)
+        verify(mesh, times(1)).initiateNoiseHandshake(peerID)
+
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+        manager.retryFailed(failed, peerID)
+        verify(mesh, times(2)).initiateNoiseHandshake(peerID)
+    }
+
+    @Test
+    fun `a retry that waited for the contact is dropped if the message arrived meanwhile`() {
+        peerIsConnected(true)
+        val commits = AtomicInteger(0)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+            .thenAnswer { invocation ->
+                PrivateMediaPreparation.Ready(
+                    PreparedPrivateMediaTransfer(
+                        transferId = invocation.getArgument(2),
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
+                    ) { commits.incrementAndGet(); true }
+                )
+            }
+        val failed = failedMessage("failed-photo", BitchatMessageType.Image)
+        AppStateStore.addPrivateMessage(peerID, failed)
+
+        manager.retryFailed(failed, peerID)
+        val delivered = DeliveryStatus.Delivered("old peer", java.util.Date(1))
+        AppStateStore.updatePrivateMessageStatus(failed.id, delivered)
+        manager.retryPendingPrivateMedia(peerID)
+
+        assertEquals(0, commits.get())
+        assertEquals(listOf(failed.id), AppStateStore.privateThread(peerID).map { it.id })
+        assertEquals(delivered, AppStateStore.privateThread(peerID).single().deliveryStatus)
+    }
+
+    @Test
+    fun `a voice note sent again over the mesh under its own ID keeps its place`() {
+        peerIsConnected(true)
+        val commits = AtomicInteger(0)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenAnswer { invocation ->
+                PrivateMediaPreparation.Ready(
+                    PreparedPrivateMediaTransfer(
+                        transferId = invocation.getArgument(2),
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        // Taken from the recording's name, so the same as the first time.
+                        messageID = "failed-voice"
+                    ) { commits.incrementAndGet(); true }
+                )
+            }
+        val failed = failedMessage("failed-voice", BitchatMessageType.Audio)
+        AppStateStore.addPrivateMessage(peerID, failed)
+
+        manager.retryFailed(failed, peerID)
+
+        assertEquals(1, commits.get())
+        assertEquals(listOf(failed.id), AppStateStore.privateThread(peerID).map { it.id })
+        assertEquals(
+            DeliveryStatus.PartiallyDelivered(0, 100),
+            AppStateStore.privateThread(peerID).single().deliveryStatus
+        )
+    }
+
+    private fun failedMessage(id: String, type: BitchatMessageType) =
+        com.bitchat.android.model.BitchatMessage(
+            id = id, sender = "me", content = file.absolutePath, type = type,
+            timestamp = java.util.Date(0), isPrivate = true,
+            deliveryStatus = DeliveryStatus.Failed("offline")
+        )
+
+    @Test
+    fun `a photo for a channel that was left meanwhile goes nowhere`() {
+        manager.sendImageNote(null, "#left", file.absolutePath)
+
+        verify(mesh, never()).sendFileBroadcast(any())
+        assertTrue(!file.exists())
+    }
+
+    /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */
+    private fun managerWithVirtualTime(scheduler: TestCoroutineScheduler): MediaSendingManager {
+        val dispatcher = UnconfinedTestDispatcher(scheduler)
+        return MediaSendingManager(
+            state,
+            MessageManager(state),
+            mock(),
+            CoroutineScope(SupervisorJob() + dispatcher),
+            internetMedia = internetMedia,
+            mediaWorkDispatcher = dispatcher,
+            getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
+            getMeshService = { mesh }
+        )
+    }
+
+    private fun peerIsConnected(isConnected: Boolean) {
+        whenever(mesh.getPeerInfo(peerID)).thenReturn(
+            PeerInfo(
+                id = peerID,
+                nickname = "old peer",
+                isConnected = isConnected,
+                isDirectConnection = true,
+                noisePublicKey = null,
+                signingPublicKey = null,
+                isVerifiedNickname = true,
+                lastSeen = 0L
+            )
+        )
     }
 }

@@ -40,20 +40,25 @@ import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.ui.media.FullScreenImageViewer
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 
 @Composable
 fun DmScreen(
     peerID: String,
+    active: Boolean = true,
     onOpenUserDetail: () -> Unit,
-    onOpenTextInput: () -> Unit
+    onOpenTextInput: () -> Unit,
+    onHorizontalGestureActive: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val privateMessages by AppStateStore.privateMessages.collectAsState()
-    val messages = privateMessages[peerID] ?: emptyList()
+    val messages = remember(peerID, privateMessages) {
+        AppStateStore.privateThread(peerID, privateMessages)
+    }
     val mesh = WearMeshService.peek()
     val myPeerID = mesh?.myPeerID ?: ""
     val palette = LocalBitchatPalette.current
@@ -82,15 +87,23 @@ fun DmScreen(
         mutableStateOf(mesh?.hasEstablishedSession(peerID) == true)
     }
 
-    DisposableEffect(peerID) {
-        liveVoiceManager.showDirectMessage(peerID)
-        WearChatState.openDm(peerID)
-        WearNotificationCoordinator.getInstance(context).clearConversation(peerID)
-        onDispose {
-            WearChatState.closeDm()
-            liveVoiceManager.clearVisibleConversation()
+    // A copy revealed behind a swipe (from details or text input) stays passive, so a
+    // cancelled swipe leaves the open-thread and live-voice state exactly as it was.
+    if (active) {
+        DisposableEffect(peerID) {
+            liveVoiceManager.showDirectMessage(peerID)
+            WearChatState.openDm(peerID)
+            WearNotificationCoordinator.getInstance(context).clearConversation(peerID)
+            onDispose {
+                WearChatState.closeDm()
+                liveVoiceManager.clearVisibleConversation()
+            }
         }
     }
+
+    // Push-to-talk drags and the image viewer own the screen; swipe-back must not steal them.
+    val horizontalGestureActive = voice.recording || viewerPath != null
+    LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
 
     LaunchedEffect(peerID) {
         if (mesh?.hasEstablishedSession(peerID) != true) {
@@ -103,10 +116,9 @@ fun DmScreen(
     }
 
     ChatScaffold(
-        messages = messages,
+        timeline = messages,
         myPeerID = myPeerID,
-        emptyText = if (sessionEstablished) "Encrypted channel ready\nSay hi"
-        else "Setting up encryption…",
+        emptyText = if (sessionEstablished) "Encrypted\nSay hi" else "Securing…",
         voice = voice,
         onOpenImage = { viewerPath = it },
         header = { expanded ->
@@ -172,7 +184,7 @@ private fun DmHeader(
             fontSize = headerTitleSize.sp,
             lineHeight = (headerTitleSize * 1.3f).sp,
             fontWeight = FontWeight.Bold,
-            color = colorForPeer(nickname + peerID, palette),
+            color = colorForPeer(PeerIdentity.mesh(peerID), palette),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),

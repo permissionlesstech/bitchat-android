@@ -1,236 +1,340 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.app.Application
-import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import com.bitchat.android.favorites.FavoritesChangeListener
-import com.bitchat.android.favorites.FavoritesPersistenceService
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.Job
-import com.bitchat.android.mesh.BluetoothMeshDelegate
-import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.GeohashConversationRegistry
-import com.bitchat.android.protocol.BitchatPacket
-
-
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.delay
-import java.util.Date
-import kotlin.random.Random
-import com.bitchat.android.services.VerificationService
-import com.bitchat.android.identity.SecureIdentityStateManager
-import com.bitchat.android.noise.NoiseSession
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.util.hexEncodedString
+import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.bridge.BridgeUiState
+import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.VoiceRecorder
-
-private data class ConversationLiveIdentityState(
-    val connectedPeerIDs: List<String>,
-    val peerNicknames: Map<String, String>,
-    val persistedDisplayNames: Map<String, String>
-)
+import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.GroupCommandResult
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.nostr.placefeed.PlaceFeedManager
+import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.panic.PanicClear
+import com.bitchat.android.panic.ProcessRestarter
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ConversationListPreferences
+import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.SeenMessageStore
+import com.bitchat.android.services.VerificationService
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.ui.session.ChatMeshDelegate
+import com.bitchat.android.ui.session.ChatSessionScope
+import com.bitchat.android.ui.session.ChatSessionStartup
+import com.bitchat.android.ui.session.ContactFavorites
+import com.bitchat.android.ui.session.ConversationDirectory
+import com.bitchat.android.ui.session.GeohashSession
+import com.bitchat.android.ui.session.GroupChatSession
+import com.bitchat.android.ui.session.MeshAccess
+import com.bitchat.android.ui.session.MessageSender
+import com.bitchat.android.ui.session.PrivateChatSession
+import dagger.Lazy
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.service.notifications.NotificationManager
 
 /**
- * Refactored ChatViewModel - Main coordinator for bitchat functionality
- * Delegates specific responsibilities to specialized managers while maintaining 100% iOS compatibility
+ * Slim Hilt-injected ViewModel facade for the main chat UI.
+ * All session logic is decomposed into `@ActivityRetainedScoped` collaborators so every
+ * destination can inject only what it needs without prop-drilling a monolith.
  */
-class ChatViewModel(
+@HiltViewModel
+class ChatViewModel @Inject constructor(
     application: Application,
-    initialMeshService: BluetoothMeshService,
-    initialUnifiedMeshService: MeshService
-) : AndroidViewModel(application), BluetoothMeshDelegate {
-
-    // Made var to support mesh service replacement after panic clear
-    var meshService: BluetoothMeshService = initialMeshService
-        private set
-    private var unifiedMeshService: MeshService = initialUnifiedMeshService
-    private val mesh: MeshService
-        get() = unifiedMeshService
-    private val debugManager by lazy { try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance() } catch (e: Exception) { null } }
+    private val state: ChatState,
+    private val dataManager: DataManager,
+    private val messageManager: MessageManager,
+    private val channelManager: ChannelManager,
+    val privateChatManager: PrivateChatManager,
+    private val notificationManager: NotificationManager,
+    private val verificationHandler: VerificationHandler,
+    private val mediaSendingManager: MediaSendingManager,
+    private val geohashSession: GeohashSession,
+    private val groupChatSession: GroupChatSession,
+    private val privateChatSession: PrivateChatSession,
+    private val contactFavorites: ContactFavorites,
+    private val conversationDirectory: ConversationDirectory,
+    private val messageSender: MessageSender,
+    private val chatSessionStartup: ChatSessionStartup,
+    private val chatMeshDelegate: ChatMeshDelegate,
+    private val bridgeRuntime: BridgeRuntime,
+    private val panicClear: PanicClear,
+    private val meshAccess: MeshAccess
+) : AndroidViewModel(application) {
 
     companion object {
         private const val TAG = "ChatViewModel"
-        private const val CONVERSATION_DISCONNECT_GRACE_MS = 3_000L
-    }
 
-    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
-        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath)
-    }
+        /**
+         * Direct test constructor avoiding Hilt test-runner overhead in fast JVM/Robolectric tests.
+         */
+        fun createForTest(
+            application: Application,
+            bluetoothMeshService: BluetoothMeshService,
+            unifiedMeshService: MeshService,
+            scope: CoroutineScope
+        ): ChatViewModel {
+            val sessionScope = ChatSessionScope.forTest(scope)
+            val meshAccess = MeshAccess.forTest(bluetoothMeshService, unifiedMeshService)
+            val state = ChatState(scope = scope)
+            val dataManager = DataManager(application.applicationContext)
+            val identityManager = SecureIdentityStateManager(application.applicationContext)
+            val seenMessageStore = SeenMessageStore.getInstance(application.applicationContext)
+            val conversationListPreferences =
+                ConversationListPreferences.getInstance(application.applicationContext)
+            val locationChannelManagerLazy = Lazy {
+                LocationChannelManager.getInstance(application.applicationContext)
+            }
+            val nostrRelayManager = NostrRelayManager.getInstance(application.applicationContext)
+            val placeFeedManager = PlaceFeedManager.getInstance()
+            val groupRuntime = GroupRuntime.getInstance(application.applicationContext)
+            val bridgeRuntime = BridgeRuntime.getInstance(application.applicationContext)
+            val remoteMediaService = RemoteMediaService.getInstance(application.applicationContext)
+            val powerManager = PowerManager.getInstance(application.applicationContext)
+            val debugSettingsManager = DebugSettingsManager.getInstance()
 
-    fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
-        val context = getApplication<Application>().applicationContext
-        if (!LiveVoicePreferences.isEnabled(context)) return VoiceRecorder(context)
-        val recipientPeerID = toPeerIDOrNull?.let {
-            PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
+            val messageManager = MessageManager(state)
+            val channelManager = ChannelManager(
+                state = state,
+                messageManager = messageManager,
+                dataManager = dataManager,
+                coroutineScope = scope,
+                onSwitchToMeshLocation = {
+                    runCatching { locationChannelManagerLazy.get().select(ChannelID.Mesh) }
+                }
+            )
+            val noiseDelegate = object : NoiseSessionDelegate {
+                override fun hasEstablishedSession(peerID: String): Boolean = try {
+                    val m = meshAccess.unified
+                    m.getPeerInfo(peerID)?.isConnected == true && m.hasEstablishedSession(peerID)
+                } catch (_: Exception) {
+                    false
+                }
+
+                override fun initiateHandshake(peerID: String) {
+                    meshAccess.unified.initiateNoiseHandshake(peerID)
+                }
+
+                override fun getMyPeerID(): String = meshAccess.myPeerID
+            }
+            val privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = messageManager,
+                dataManager = dataManager,
+                noiseSessionDelegate = noiseDelegate,
+                hasReadReceiptBeenSent = { seenMessageStore.hasReadReceiptBeenSent(it) },
+                markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
+            )
+            val commandProcessor = CommandProcessor(
+                state = state,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                privateChatManager = privateChatManager,
+                coroutineScope = scope
+            )
+            val notificationManager = NotificationManager(
+                application.applicationContext,
+                NotificationManagerCompat.from(application.applicationContext)
+            )
+            val verificationHandler = VerificationHandler(
+                context = application.applicationContext,
+                scope = scope,
+                getMeshService = { meshAccess.unified },
+                identityManager = identityManager,
+                state = state,
+                notificationManager = notificationManager,
+                messageManager = messageManager
+            )
+            val mediaSendingManager = MediaSendingManager(
+                state = state,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                scope = scope,
+                internetMedia = remoteMediaService,
+                getString = application::getString,
+                getMeshService = { meshAccess.unified }
+            )
+            val meshDelegateHandler = MeshDelegateHandler(
+                state = state,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                privateChatManager = privateChatManager,
+                notificationManager = notificationManager,
+                coroutineScope = scope,
+                onHapticFeedback = {
+                    ChatViewModelUtils.triggerHapticFeedback(application.applicationContext)
+                },
+                getMyPeerID = { meshAccess.myPeerID },
+                getMeshService = { meshAccess.unified },
+                markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
+            )
+            val geohashSession = GeohashSession(
+                application = application,
+                state = state,
+                messageManager = messageManager,
+                dataManager = dataManager,
+                notificationManager = notificationManager,
+                channelManager = channelManager,
+                locationChannelManagerLazy = locationChannelManagerLazy,
+                nostrRelayManager = nostrRelayManager,
+                placeFeedManager = placeFeedManager,
+                sessionScope = sessionScope
+            )
+            val groupChatSession = GroupChatSession(
+                application = application,
+                groupRuntime = groupRuntime,
+                state = state,
+                sessionScope = sessionScope
+            )
+            val privateChatSession = PrivateChatSession(
+                state = state,
+                privateChatManager = privateChatManager,
+                notificationManager = notificationManager,
+                geohashSession = geohashSession,
+                groupRuntime = groupRuntime,
+                meshAccess = meshAccess,
+                sessionScope = sessionScope
+            )
+            val contactFavorites = ContactFavorites(
+                application = application,
+                state = state,
+                dataManager = dataManager,
+                privateChatManager = privateChatManager,
+                identityManager = identityManager,
+                meshAccess = meshAccess
+            )
+            val conversationDirectory = ConversationDirectory(
+                application = application,
+                state = state,
+                privateChatManager = privateChatManager,
+                notificationManager = notificationManager,
+                conversationListPreferences = conversationListPreferences,
+                seenMessageStore = seenMessageStore,
+                contactFavorites = contactFavorites,
+                privateChatSession = privateChatSession,
+                groupRuntime = groupRuntime,
+                meshAccess = meshAccess,
+                sessionScope = sessionScope
+            )
+            val messageSender = MessageSender(
+                application = application,
+                state = state,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                privateChatManager = privateChatManager,
+                commandProcessor = commandProcessor,
+                geohashSession = geohashSession,
+                groupChatSession = groupChatSession,
+                privateChatSession = privateChatSession,
+                contactFavorites = contactFavorites,
+                mediaSendingManager = mediaSendingManager,
+                meshAccess = meshAccess,
+                sessionScope = sessionScope
+            )
+            val chatSessionStartup = ChatSessionStartup(
+                application = application,
+                state = state,
+                dataManager = dataManager,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                privateChatManager = privateChatManager,
+                verificationHandler = verificationHandler,
+                mediaSendingManager = mediaSendingManager,
+                geohashSession = geohashSession,
+                contactFavorites = contactFavorites,
+                conversationDirectory = conversationDirectory,
+                identityManager = identityManager,
+                seenMessageStore = seenMessageStore,
+                debugSettingsManager = debugSettingsManager,
+                powerManager = powerManager,
+                meshAccess = meshAccess,
+                sessionScope = sessionScope
+            )
+            val chatMeshDelegate = ChatMeshDelegate(
+                meshDelegateHandler = meshDelegateHandler,
+                verificationHandler = verificationHandler,
+                mediaSendingManager = mediaSendingManager
+            )
+            val panicClear = PanicClear(
+                application = application,
+                locationChannelManager = locationChannelManagerLazy,
+                groupRuntime = groupRuntime,
+                bridgeRuntime = bridgeRuntime,
+                mediaSendingManager = mediaSendingManager,
+                remoteMediaService = remoteMediaService,
+                liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),
+                geohashSession = geohashSession,
+                meshAccess = meshAccess,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                privateChatManager = privateChatManager,
+                messageSender = messageSender,
+                conversationDirectory = conversationDirectory,
+                chatSessionStartup = chatSessionStartup,
+                sessionScope = sessionScope,
+                cleanups = emptySet(),
+                restarter = ProcessRestarter {}
+            )
+            return ChatViewModel(
+                application = application,
+                state = state,
+                dataManager = dataManager,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                privateChatManager = privateChatManager,
+                notificationManager = notificationManager,
+                verificationHandler = verificationHandler,
+                mediaSendingManager = mediaSendingManager,
+                geohashSession = geohashSession,
+                groupChatSession = groupChatSession,
+                privateChatSession = privateChatSession,
+                contactFavorites = contactFavorites,
+                conversationDirectory = conversationDirectory,
+                messageSender = messageSender,
+                chatSessionStartup = chatSessionStartup,
+                chatMeshDelegate = chatMeshDelegate,
+                bridgeRuntime = bridgeRuntime,
+                panicClear = panicClear,
+                meshAccess = meshAccess
+            )
         }
-        val liveTarget = when {
-            toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
-                LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipientPeerID, payload) }
-            toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
-                LiveVoiceTarget { payload -> mesh.sendVoiceFrame(null, payload) }
-            else -> null
-        }
-        return VoiceRecorder(context, liveTarget)
     }
 
-    fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
-        mediaSendingManager.sendFileNote(toPeerIDOrNull, channelOrNull, filePath)
+    init {
+        chatSessionStartup.start()
     }
 
-    fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
-        mediaSendingManager.sendImageNote(toPeerIDOrNull, channelOrNull, filePath)
-    }
+    // MARK: - Transport access
+    val meshService: BluetoothMeshService get() = meshAccess.bluetooth
+    val meshServiceFacade: MeshService get() = meshAccess.unified
+    val myPeerID: String get() = meshAccess.myPeerID
 
-    fun approveLegacyPrivateMedia(requestId: String) {
-        mediaSendingManager.approveLegacyPrivateMedia(requestId)
-    }
+    fun getMeshPeerFingerprint(peerID: String): String? = meshAccess.unified.getPeerFingerprint(peerID)
+    fun getMeshPeerInfo(peerID: String): PeerInfo? = meshAccess.unified.getPeerInfo(peerID)
+    fun initiateMeshHandshake(peerID: String) = meshAccess.unified.initiateNoiseHandshake(peerID)
+    fun getDebugStatus(): String = meshAccess.unified.getDebugStatus()
 
-    fun cancelLegacyPrivateMedia(requestId: String) {
-        mediaSendingManager.cancelLegacyPrivateMedia(requestId)
-    }
-
-    fun getCurrentNpub(): String? {
-        return try {
-            NostrIdentityBridge
-                .getCurrentNostrIdentity(getApplication())
-                ?.npub
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    fun buildMyQRString(nickname: String, npub: String?): String {
-        return VerificationService.buildMyQRString(nickname, npub) ?: ""
-    }
-
-    // MARK: - State management
-    private val state = ChatState(
-        scope = viewModelScope,
-    )
-
-    // Transfer progress tracking
-    private val transferMessageMap = mutableMapOf<String, String>()
-    private val messageTransferMap = mutableMapOf<String, String>()
-
-    // Specialized managers
-    private val dataManager = DataManager(application.applicationContext)
-    private val identityManager by lazy { SecureIdentityStateManager(getApplication()) }
-    private val seenMessageStore by lazy {
-        com.bitchat.android.services.SeenMessageStore.getInstance(getApplication())
-    }
-    private val conversationListPreferences =
-        com.bitchat.android.services.ConversationListPreferences.getInstance(getApplication())
-    private val messageManager = MessageManager(state)
-    private val channelManager = ChannelManager(
-        state,
-        messageManager,
-        dataManager,
-        viewModelScope,
-        onSwitchToMeshLocation = {
-            com.bitchat.android.geohash.LocationChannelManager
-                .getInstance(getApplication())
-                .select(com.bitchat.android.geohash.ChannelID.Mesh)
-        }
-    )
-
-    // Create Noise session delegate for clean dependency injection
-    private val noiseSessionDelegate = object : NoiseSessionDelegate {
-        override fun hasEstablishedSession(peerID: String): Boolean = hasEstablishedSessionOnAnyLocalTransport(peerID)
-        override fun initiateHandshake(peerID: String) = initiateNoiseHandshakeOnBestLocalTransport(peerID)
-        override fun getMyPeerID(): String = mesh.myPeerID
-    }
-
-    val privateChatManager = PrivateChatManager(
-        state,
-        messageManager,
-        dataManager,
-        noiseSessionDelegate,
-        hasReadReceiptBeenSent = { messageID ->
-            seenMessageStore.hasReadReceiptBeenSent(messageID)
-        },
-        markMessageReadLocally = { messageID ->
-            seenMessageStore.markReadLocally(messageID)
-        }
-    )
-    private val commandProcessor = CommandProcessor(
-        state,
-        messageManager,
-        channelManager,
-        privateChatManager,
-        viewModelScope
-    )
-    private val notificationManager = NotificationManager(
-      application.applicationContext,
-      NotificationManagerCompat.from(application.applicationContext)
-    )
-
-    private val verificationHandler = VerificationHandler(
-        context = application.applicationContext,
-        scope = viewModelScope,
-        getMeshService = { mesh },
-        identityManager = identityManager,
-        state = state,
-        notificationManager = notificationManager,
-        messageManager = messageManager
-    )
-    val verifiedFingerprints = verificationHandler.verifiedFingerprints
-
-    // Media file sending manager
-    private val mediaSendingManager = MediaSendingManager(
-        state,
-        messageManager,
-        channelManager,
-        viewModelScope
-    ) { mesh }
-    
-    // Delegate handler for mesh callbacks
-    private val meshDelegateHandler = MeshDelegateHandler(
-        state = state,
-        messageManager = messageManager,
-        channelManager = channelManager,
-        privateChatManager = privateChatManager,
-        notificationManager = notificationManager,
-        coroutineScope = viewModelScope,
-        onHapticFeedback = { ChatViewModelUtils.triggerHapticFeedback(application.applicationContext) },
-        getMyPeerID = { mesh.myPeerID },
-        getMeshService = { mesh },
-        markMessageReadLocally = { messageID ->
-            seenMessageStore.markReadLocally(messageID)
-        }
-    )
-    
-    // New Geohash architecture ViewModel (replaces God object service usage in UI path)
-    val geohashViewModel = GeohashViewModel(
-        application = application,
-        state = state,
-        messageManager = messageManager,
-        dataManager = dataManager,
-        notificationManager = notificationManager
-    )
-
-
-
-
-
+    // MARK: - Reactive UI state
     val messages: StateFlow<List<BitchatMessage>> = state.messages
     val connectedPeers: StateFlow<List<String>> = state.connectedPeers
     val nickname: StateFlow<String> = state.nickname
@@ -238,146 +342,9 @@ class ChatViewModel(
     val privateChats: StateFlow<Map<String, List<BitchatMessage>>> = state.privateChats
     val selectedPrivateChatPeer: StateFlow<String?> = state.selectedPrivateChatPeer
     val unreadPrivateMessages: StateFlow<Set<String>> = state.unreadPrivateMessages
-    internal val conversationStoreState =
-        com.bitchat.android.services.AppStateStore.conversationStoreState
-    private val conversationPresencePeers = MutableStateFlow<List<String>>(emptyList())
-    private val conversationPresenceRemovalJobs = mutableMapOf<String, Job>()
-    private val conversationDirectoryRevision = MutableStateFlow(0L)
-    private var favoriteRelationshipListenerRegistered = false
-    private val favoriteRelationshipChangeListener = object : FavoritesChangeListener {
-        override fun onFavoriteChanged(noiseKeyHex: String) {
-            refreshConversationDirectoryState()
-        }
-
-        override fun onAllCleared() {
-            refreshConversationDirectoryState()
-        }
-    }
-
-    private fun refreshConversationDirectoryState() {
-        viewModelScope.launch {
-            refreshPeerFavoritedUs()
-            conversationListPreferences.canonicalizeAliases()
-            conversationDirectoryRevision.update { it + 1L }
-        }
-    }
-
-    private val conversationLiveIdentityState = combine(
-        conversationPresencePeers,
-        state.peerNicknames,
-        state.peerFingerprints,
-        conversationDirectoryRevision,
-        com.bitchat.android.services.AppStateStore.privateConversationDisplayNames
-    ) { connectedPeerIDs, peerNicknames, _, _, persistedDisplayNames ->
-        ConversationLiveIdentityState(
-            connectedPeerIDs = connectedPeerIDs,
-            peerNicknames = peerNicknames,
-            persistedDisplayNames = persistedDisplayNames
-                .mapKeys { (conversationID, _) -> conversationID.lowercase() }
-        )
-    }
-    private val baseConversations = combine(
-        state.unreadPrivateMessages,
-        state.privateChats,
-        state.nickname,
-        conversationLiveIdentityState,
-        com.bitchat.android.services.AppStateStore.unreadPrivateMessageCounts
-    ) { unreadConversationIDs, chats, currentNickname, liveIdentity, unreadCounts ->
-        val seenStore = seenMessageStore
-        val connectedPeerByIdentity = buildMap {
-            liveIdentity.connectedPeerIDs.forEach { peerID ->
-                val identities = runCatching {
-                    ContactDirectory.aliasesForConversation(peerID) +
-                        ContactDirectory.canonicalConversationId(peerID)
-                }.getOrDefault(setOf(peerID))
-                identities.forEach { identity ->
-                    putIfAbsent(identity.lowercase(), peerID)
-                }
-            }
-        }
-        buildConversationSummaries(
-            unreadConversationIDs = unreadConversationIDs,
-            privateChats = chats,
-            currentUserIdentifiers = setOf(currentNickname, mesh.myPeerID),
-            canonicalize = ContactDirectory::canonicalConversationId,
-            isMessageRead = { message ->
-                com.bitchat.android.services.AppStateStore.isPrivateMessageRead(message.id) ||
-                    seenStore.hasBeenReadLocally(message.id)
-            },
-            persistedUnreadCounts = unreadCounts
-        ).map { summary ->
-            val resolution = ContactDirectory.resolve(summary.conversationID)
-            val resolvedNostrPubkey = summary.nostrPubkey
-                ?: resolution.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
-            val aliases = buildSet {
-                addAll(summary.identityAliases)
-                add(summary.conversationID)
-                add(resolution.conversationID)
-                resolution.meshPeerID?.let(::add)
-                resolution.noiseKeyHex?.let(::add)
-                resolvedNostrPubkey
-                    ?.let(ContactIdentityResolver::nostrAliasForPubkey)
-                    ?.let(::add)
-            }.mapTo(mutableSetOf()) { it.lowercase() }
-            val connectedPeerID = aliases
-                .asSequence()
-                .mapNotNull(connectedPeerByIdentity::get)
-                .firstOrNull()
-            val persistedDisplayName = liveIdentity.persistedDisplayNames[
-                summary.conversationID.lowercase()
-            ] ?: aliases
-                .asSequence()
-                .mapNotNull(liveIdentity.persistedDisplayNames::get)
-                .firstOrNull()
-
-            summary.copy(
-                displayName = resolveConversationDisplayName(
-                    fallbackName = summary.displayName,
-                    connectedPeerID = connectedPeerID,
-                    peerNicknames = liveIdentity.peerNicknames,
-                    resolvedContactName = resolution.displayName,
-                    persistedDisplayName = persistedDisplayName
-                ),
-                nostrPubkey = resolvedNostrPubkey,
-                transport = if (resolvedNostrPubkey != null) {
-                    DirectMessageTransport.NOSTR
-                } else {
-                    summary.transport
-                },
-                identityAliases = aliases,
-                isConnected = connectedPeerID != null,
-                connectedPeerID = connectedPeerID,
-                sourceGeohash = aliases
-                    .asSequence()
-                    .mapNotNull(GeohashConversationRegistry::get)
-                    .firstOrNull()
-            )
-        }
-    }
-
-    internal val conversations: StateFlow<List<ConversationSummary>> = combine(
-        baseConversations,
-        conversationListPreferences.pinned,
-        conversationListPreferences.muted,
-        conversationListPreferences.drafts
-    ) { summaries, pinned, muted, drafts ->
-        sortConversationSummaries(
-            summaries.map { summary ->
-                val key = summary.conversationID.lowercase()
-                summary.copy(
-                    isPinned = key in pinned,
-                    isMuted = key in muted,
-                    draft = drafts[key]
-                )
-            }
-        )
-    }
-        .flowOn(Dispatchers.IO)
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = emptyList()
-        )
+    internal val conversationStoreState = AppStateStore.conversationStoreState
+    internal val conversations: StateFlow<List<ConversationSummary>> = conversationDirectory.conversations
+    val groups: StateFlow<List<BitchatGroup>> = groupChatSession.groups
     val joinedChannels: StateFlow<Set<String>> = state.joinedChannels
     val currentChannel: StateFlow<String?> = state.currentChannel
     val channelMessages: StateFlow<Map<String, List<BitchatMessage>>> = state.channelMessages
@@ -387,10 +354,6 @@ class ChatViewModel(
     val passwordPromptChannel: StateFlow<String?> = state.passwordPromptChannel
     val hasUnreadChannels = state.hasUnreadChannels
     val hasUnreadPrivateMessages = state.hasUnreadPrivateMessages
-    val showCommandSuggestions: StateFlow<Boolean> = state.showCommandSuggestions
-    val commandSuggestions: StateFlow<List<CommandSuggestion>> = state.commandSuggestions
-    val showMentionSuggestions: StateFlow<Boolean> = state.showMentionSuggestions
-    val mentionSuggestions: StateFlow<List<String>> = state.mentionSuggestions
     val favoritePeers: StateFlow<Set<String>> = state.favoritePeers
     val peerFavoritedUs: StateFlow<Set<String>> = state.peerFavoritedUs
     val peerSessionStates: StateFlow<Map<String, String>> = state.peerSessionStates
@@ -403,861 +366,88 @@ class ChatViewModel(
     val privateChatSheetPeer: StateFlow<String?> = state.privateChatSheetPeer
     val showVerificationSheet: StateFlow<Boolean> = state.showVerificationSheet
     val showSecurityVerificationSheet: StateFlow<Boolean> = state.showSecurityVerificationSheet
+    val verifiedFingerprints = verificationHandler.verifiedFingerprints
     val legacyPrivateMediaConsent: StateFlow<LegacyPrivateMediaConsentRequest?> =
         mediaSendingManager.legacyPrivateMediaConsent
-    val selectedLocationChannel: StateFlow<com.bitchat.android.geohash.ChannelID?> = state.selectedLocationChannel
+    val selectedLocationChannel: StateFlow<ChannelID?> = state.selectedLocationChannel
     val isTeleported: StateFlow<Boolean> = state.isTeleported
     val geohashPeople: StateFlow<List<GeoPerson>> = state.geohashPeople
     val teleportedGeo: StateFlow<Set<String>> = state.teleportedGeo
     val geohashParticipantCounts: StateFlow<Map<String, Int>> = state.geohashParticipantCounts
-    val meshServiceFacade: MeshService
-        get() = mesh
-    val myPeerID: String
-        get() = mesh.myPeerID
+    val replyTargets: StateFlow<Map<String, ReplyTarget>> = messageSender.replyTargets
+    val bridgeUiState: StateFlow<BridgeUiState> = bridgeRuntime.uiState
 
-    fun getMeshPeerFingerprint(peerID: String): String? = mesh.getPeerFingerprint(peerID)
-
-    fun getMeshPeerInfo(peerID: String): com.bitchat.android.mesh.PeerInfo? = mesh.getPeerInfo(peerID)
-
-    fun initiateMeshHandshake(peerID: String) {
-        mesh.initiateNoiseHandshake(peerID)
+    fun setBridgeEnabled(enabled: Boolean) {
+        bridgeRuntime.setEnabled(enabled)
     }
 
-    init {
-        observeConversationPresenceWithDisconnectGrace()
-        // Note: Mesh service delegate is now set by MainActivity
-        loadAndInitialize()
-        ContactDirectory.initialize(getApplication()) { mesh }
-        com.bitchat.android.services.AppStateStore.canonicalizePrivateChats()
-        observeConversationDisplayNames()
-        // Application startup performs the initial restore. Repeat it for every new UI owner
-        // because a quick reopen can reuse a process whose in-memory state was cleared during
-        // controlled shutdown.
-        com.bitchat.android.services.AppStateStore.reloadConversationPersistence(
-            getApplication()
-        )
-        // Mark queued private messages as failed when the router gives up on them
-        try {
-            com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh).onMessageExpired = { messageID ->
-                messageManager.updateMessageDeliveryStatus(
-                    messageID,
-                    com.bitchat.android.model.DeliveryStatus.Failed("Message expired before delivery")
-                )
-            }
-        } catch (_: Exception) { }
-        // Hydrate UI state from process-wide AppStateStore to survive Activity recreation
-        viewModelScope.launch {
-            try { com.bitchat.android.services.AppStateStore.peers.collect { peers ->
-                state.setConnectedPeers(peers)
-                state.setIsConnected(peers.isNotEmpty())
-            } } catch (_: Exception) { }
-        }
-        viewModelScope.launch {
-            try { com.bitchat.android.services.AppStateStore.publicMessages.collect { msgs ->
-                // Source of truth is AppStateStore; replace to avoid duplicate keys in LazyColumn
-                state.setMessages(msgs)
-            } } catch (_: Exception) { }
-        }
-        viewModelScope.launch {
-            try {
-                combine(
-                    com.bitchat.android.services.AppStateStore.privateMessages,
-                    com.bitchat.android.services.AppStateStore.unreadPrivateMessageCounts
-                ) { byPeer, unreadCounts -> byPeer to unreadCounts }
-                    .collect { (byPeer, unreadCounts) ->
-                val (canonicalChats, unreadConversationIDs) = withContext(Dispatchers.IO) {
-                    val canonical = ContactDirectory.canonicalizePrivateChats(byPeer)
-                    val unread = try {
-                        val myNick = state.getNicknameValue().ifBlank { mesh.myPeerID }
-                        canonical
-                            .filterValues { messages ->
-                                messages.any { message ->
-                                    message.sender != myNick &&
-                                        message.sender != "system" &&
-                                        !com.bitchat.android.services.AppStateStore
-                                            .isPrivateMessageRead(message.id) &&
-                                        !seenMessageStore.hasBeenReadLocally(message.id)
-                                }
-                            }
-                            .keys + unreadCounts
-                                .filterValues { it > 0 }
-                                .keys
-                    } catch (_: Exception) {
-                        state.getUnreadPrivateMessagesValue()
-                    }
-                    canonical to unread
-                }
-                state.setPrivateChats(canonicalChats)
-                // Recompute unread set using SeenMessageStore for robustness across Activity recreation
-                state.setUnreadPrivateMessages(unreadConversationIDs)
-            } } catch (_: Exception) { }
-        }
-        viewModelScope.launch {
-            try { com.bitchat.android.services.AppStateStore.channelMessages.collect { byChannel ->
-                // Replace with store snapshot
-                state.setChannelMessages(byChannel)
-            } } catch (_: Exception) { }
-        }
-        // Subscribe to BLE transfer progress and reflect in message deliveryStatus
-        viewModelScope.launch {
-            com.bitchat.android.mesh.TransferProgressManager.events.collect { evt ->
-                mediaSendingManager.handleTransferProgressEvent(evt)
-            }
-        }
-        
-        // Removed background location notes subscription. Notes now load only when sheet opens.
+    fun setBridgeNearbyOnly(nearbyOnly: Boolean) {
+        bridgeRuntime.setNearbyOnly(nearbyOnly)
+    }
+
+    // MARK: - Media & Voice
+    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
+        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath)
+
+    fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
+        val context = getApplication<Application>().applicationContext
+        return VoiceRecorder(context, liveVoiceTarget(toPeerIDOrNull, channelOrNull))
     }
 
     /**
-     * Mesh discovery can briefly drop a peer while transports hand over. Preserve its online
-     * treatment for a short grace window to keep conversation rows from jumping between sections.
-     * New connections still appear immediately.
+     * Whether a hold to [toPeerIDOrNull] (or the public mesh, when null) would stream live right
+     * now, rather than only sending a voice note on release.
      */
-    private fun observeConversationPresenceWithDisconnectGrace() {
-        viewModelScope.launch {
-            state.connectedPeers.collect { connected ->
-                val current = connected.toSet()
-                current.forEach { peerID ->
-                    conversationPresenceRemovalJobs.remove(peerID)?.cancel()
-                }
+    fun canStreamLiveVoice(toPeerIDOrNull: String?): Boolean =
+        liveVoiceTarget(toPeerIDOrNull, channelOrNull = null) != null
 
-                val displayed = conversationPresencePeers.value.toMutableList()
-                connected.forEach { peerID ->
-                    if (peerID !in displayed) displayed.add(peerID)
-                }
-                if (displayed != conversationPresencePeers.value) {
-                    conversationPresencePeers.value = displayed
-                }
+    /** How many members of a private group would hear a hold live right now. */
+    fun groupLiveListenerCount(conversationID: String): Int =
+        groupChatSession.liveListenerCount(conversationID)
 
-                (displayed.toSet() - current).forEach { peerID ->
-                    if (peerID in conversationPresenceRemovalJobs) return@forEach
-                    conversationPresenceRemovalJobs[peerID] = launch {
-                        delay(CONVERSATION_DISCONNECT_GRACE_MS)
-                        if (peerID !in state.connectedPeers.value) {
-                            conversationPresencePeers.value =
-                                conversationPresencePeers.value - peerID
-                        }
-                        conversationPresenceRemovalJobs.remove(peerID)
-                    }
-                }
-            }
+    /** Opens the sessions that live voice to a private group needs. */
+    fun prepareGroupLiveVoice(conversationID: String) =
+        groupChatSession.prepareLiveVoice(conversationID)
+
+    private fun liveVoiceTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVoiceTarget? {
+        val context = getApplication<Application>().applicationContext
+        if (!LiveVoicePreferences.isEnabled(context)) return null
+        if (GroupIds.isGroup(toPeerIDOrNull)) {
+            return groupChatSession.liveVoiceTarget(requireNotNull(toPeerIDOrNull))
+        }
+        val mesh = meshAccess.unified
+        val recipientPeerID = toPeerIDOrNull?.let {
+            PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
+        }
+        return when {
+            toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
+                LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipientPeerID, payload) }
+            toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
+                LiveVoiceTarget { payload -> mesh.sendVoiceFrame(null, payload) }
+            else -> null
         }
     }
 
-    private fun observeConversationDisplayNames() {
-        viewModelScope.launch {
-            combine(
-                state.peerNicknames,
-                state.connectedPeers,
-                state.peerFingerprints
-            ) { peerNicknames, connectedPeers, _ ->
-                connectedPeers.mapNotNull { peerID ->
-                    peerNicknames[peerID]?.let { peerID to it }
-                }.toMap()
-            }.collect { connectedNames ->
-                conversationListPreferences.canonicalizeAliases()
-                com.bitchat.android.services.AppStateStore
-                    .updatePrivateConversationDisplayNames(connectedNames)
-            }
-        }
+    fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
+        mediaSendingManager.sendFileNote(toPeerIDOrNull, channelOrNull, filePath)
+
+    fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
+        mediaSendingManager.sendImageNote(toPeerIDOrNull, channelOrNull, filePath)
+
+    fun cancelMediaSend(messageId: String) = mediaSendingManager.cancelMediaSend(messageId)
+    fun approveLegacyPrivateMedia(requestId: String) = mediaSendingManager.approveLegacyPrivateMedia(requestId)
+    fun cancelLegacyPrivateMedia(requestId: String) = mediaSendingManager.cancelLegacyPrivateMedia(requestId)
+
+    // MARK: - Identity & Verification
+    fun getCurrentNpub(): String? = try {
+        NostrIdentityBridge.getCurrentNostrIdentity(getApplication())?.npub
+    } catch (_: Exception) {
+        null
     }
 
-    fun cancelMediaSend(messageId: String) {
-        // Delegate to MediaSendingManager which tracks transfer IDs and cleans up UI state
-        mediaSendingManager.cancelMediaSend(messageId)
-    }
-    
-    private fun loadAndInitialize() {
-        // Load nickname
-        val nickname = dataManager.loadNickname()
-        state.setNickname(nickname)
-        
-        // Load data
-        val (joinedChannels, protectedChannels) = channelManager.loadChannelData()
-        state.setJoinedChannels(joinedChannels)
-        state.setPasswordProtectedChannels(protectedChannels)
-        
-        // Initialize channel messages
-        joinedChannels.forEach { channel ->
-            if (!state.getChannelMessagesValue().containsKey(channel)) {
-                val updatedChannelMessages = state.getChannelMessagesValue().toMutableMap()
-                updatedChannelMessages[channel] = emptyList()
-                state.setChannelMessages(updatedChannelMessages)
-            }
-        }
-        
-        // Load other data
-        dataManager.loadFavorites()
-        state.setFavoritePeers(dataManager.favoritePeers.toSet())
-        dataManager.loadBlockedUsers()
-        dataManager.loadGeohashBlockedUsers()
+    fun buildMyQRString(nickname: String, npub: String?): String =
+        VerificationService.buildMyQRString(nickname, npub) ?: ""
 
-        // Log all favorites at startup
-        dataManager.logAllFavorites()
-        logCurrentFavoriteState()
-        
-        // Initialize session state monitoring
-        initializeSessionStateMonitoring()
-
-        // Bridge DebugSettingsManager -> Chat messages when verbose logging is on
-        viewModelScope.launch {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().debugMessages.collect { msgs ->
-                if (com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().verboseLoggingEnabled.value) {
-                    // Only show debug logs in the Mesh chat timeline to avoid leaking into geohash chats
-                    val selectedLocation = state.selectedLocationChannel.value
-                    if (selectedLocation is com.bitchat.android.geohash.ChannelID.Mesh) {
-                        // Append only latest debug message as system message to avoid flooding
-                        msgs.lastOrNull()?.let { dm ->
-                            messageManager.addSystemMessage(dm.content)
-                        }
-                    }
-                }
-            }
-        }
-        
-        // Initialize new geohash architecture
-        geohashViewModel.initialize()
-
-        // Initialize favorites persistence service
-        com.bitchat.android.favorites.FavoritesPersistenceService.initialize(getApplication())
-
-        // Reflect "they favorited us" changes into reactive UI state (drives star celebrations)
-        refreshPeerFavoritedUs()
-        try {
-            com.bitchat.android.favorites.FavoritesPersistenceService.shared.addListener(
-                favoriteRelationshipChangeListener
-            )
-            favoriteRelationshipListenerRegistered = true
-        } catch (_: Exception) { }
-
-        // Load verified fingerprints from secure storage
-        verificationHandler.loadVerifiedFingerprints()
-
-
-        // Ensure NostrTransport knows our mesh peer ID for embedded packets
-        try {
-            val nostrTransport = com.bitchat.android.nostr.NostrTransport.getInstance(getApplication())
-            nostrTransport.senderPeerID = mesh.myPeerID
-        } catch (_: Exception) { }
-
-        // Note: Mesh service is now started by MainActivity
-
-        // BLE receives are inserted by MessageHandler path; no VoiceNoteBus for Tor in this branch.
-    }
-    
-    override fun onCleared() {
-        if (favoriteRelationshipListenerRegistered) {
-            runCatching {
-                FavoritesPersistenceService.shared.removeListener(
-                    favoriteRelationshipChangeListener
-                )
-            }
-            favoriteRelationshipListenerRegistered = false
-        }
-        geohashViewModel.shutdownUiSubscriptions()
-        com.bitchat.android.services.AppStateStore.setSelectedPrivateChatPeer(null)
-        // Note: Mesh service lifecycle is now managed by MainActivity
-    }
-    
-    // MARK: - Nickname Management
-    
-    fun setNickname(newNickname: String) {
-        state.setNickname(newNickname)
-        dataManager.saveNickname(newNickname)
-        mesh.sendBroadcastAnnounce()
-    }
-    
-    /**
-     * Ensure Nostr DM subscription for a geohash conversation key if known
-     */
-    private fun ensureGeohashDMSubscriptionIfNeeded(convKey: String) {
-        geohashViewModel.ensureGeohashDMSubscriptionForConversation(convKey)
-    }
-
-    // MARK: - Channel Management (delegated)
-    
-    fun joinChannel(channel: String, password: String? = null): Boolean {
-        return channelManager.joinChannel(channel, password, mesh.myPeerID)
-    }
-    
-    fun switchToChannel(channel: String?) {
-        channelManager.switchToChannel(channel)
-    }
-    
-    fun leaveChannel(channel: String) {
-        channelManager.leaveChannel(channel)
-        mesh.sendMessage("left $channel", emptyList(), null)
-    }
-    
-    // MARK: - Private Chat Management (delegated)
-    
-    suspend fun startPrivateChat(peerID: String) {
-        // For geohash conversation keys, ensure DM subscription is active
-        if (peerID.startsWith("nostr_")) {
-            ensureGeohashDMSubscriptionIfNeeded(peerID)
-        }
-
-        val (conversationID, success) = withContext(Dispatchers.IO) {
-            val canonicalID = ContactDirectory.canonicalConversationId(peerID)
-            com.bitchat.android.services.AppStateStore
-                .loadPrivateConversationHistory(canonicalID)
-            state.setPrivateChats(
-                ContactDirectory.canonicalizePrivateChats(
-                    com.bitchat.android.services.AppStateStore.privateMessages.value
-                )
-            )
-            val unreadAliases = matchingUnreadAliases(
-                unreadConversationIDs = state.getUnreadPrivateMessagesValue(),
-                canonicalConversationID = canonicalID,
-                canonicalize = ContactDirectory::canonicalConversationId
-            )
-            canonicalID to privateChatManager.startPrivateChat(
-                peerID = canonicalID,
-                meshService = mesh,
-                unreadAliases = unreadAliases
-            )
-        }
-        if (success) {
-            // Notify notification manager about current private chat
-            setCurrentPrivateChatPeer(conversationID)
-            // Clear notifications for this sender since user is now viewing the chat
-            clearNotificationsForSender(conversationID)
-        }
-    }
-    
-    fun endPrivateChat() {
-        val conversationID = state.getSelectedPrivateChatPeerValue()
-        privateChatManager.endPrivateChat()
-        if (conversationID != null) {
-            com.bitchat.android.services.AppStateStore
-                .releasePrivateConversationHistory(conversationID)
-            state.setPrivateChats(
-                ContactDirectory.canonicalizePrivateChats(
-                    com.bitchat.android.services.AppStateStore.privateMessages.value
-                )
-            )
-        }
-        // Notify notification manager that no private chat is active
-        setCurrentPrivateChatPeer(null)
-        // Clear mesh mention notifications since user is now back in mesh chat
-        clearMeshMentionNotifications()
-        // Ensure sheet is hidden
-        hidePrivateChatSheet()
-    }
-
-    internal suspend fun deletePrivateConversation(
-        peerOrConversationID: String
-    ): com.bitchat.android.services.DeletedPrivateConversation? {
-        val canonicalID = ContactDirectory.canonicalConversationId(peerOrConversationID)
-        val wasPinned = conversationListPreferences.isPinned(canonicalID)
-        val wasMuted = conversationListPreferences.isMuted(canonicalID)
-        val draft = conversationListPreferences.draftFor(canonicalID)
-        val unreadAliases = matchingUnreadAliases(
-            unreadConversationIDs = state.getUnreadPrivateMessagesValue(),
-            canonicalConversationID = canonicalID,
-            canonicalize = ContactDirectory::canonicalConversationId
-        )
-        val deletion = withContext(Dispatchers.IO) {
-            com.bitchat.android.services.AppStateStore
-                .deletePrivateConversationAndWait(canonicalID)
-        }?.copy(
-            wasPinned = wasPinned,
-            wasMuted = wasMuted,
-            draft = draft
-        ) ?: return null
-        conversationListPreferences.removeConversation(canonicalID)
-
-        state.setPrivateChats(
-            ContactDirectory.canonicalizePrivateChats(
-                com.bitchat.android.services.AppStateStore.privateMessages.value
-            )
-        )
-        state.setUnreadPrivateMessages(
-            state.getUnreadPrivateMessagesValue() - unreadAliases
-        )
-        seenMessageStore.remove(deletion.messageIDs)
-
-        val selected = state.getSelectedPrivateChatPeerValue()
-        if (
-            selected != null &&
-            ContactDirectory.canonicalConversationId(selected)
-                .equals(canonicalID, ignoreCase = true)
-        ) {
-            privateChatManager.endPrivateChat()
-            setCurrentPrivateChatPeer(null)
-        }
-        val sheetPeer = state.getPrivateChatSheetPeerValue()
-        if (
-            sheetPeer != null &&
-            ContactDirectory.canonicalConversationId(sheetPeer)
-                .equals(canonicalID, ignoreCase = true)
-        ) {
-            hidePrivateChatSheet()
-        }
-        clearNotificationsForSender(canonicalID)
-        notificationManager.removeConversationShortcut(canonicalID)
-        return deletion
-    }
-
-    internal suspend fun restoreDeletedConversation(
-        deletion: com.bitchat.android.services.DeletedPrivateConversation
-    ): Boolean {
-        val restored = withContext(Dispatchers.IO) {
-            com.bitchat.android.services.AppStateStore
-                .restoreDeletedConversation(deletion)
-        }
-        if (!restored) return false
-        if (deletion.wasPinned != conversationListPreferences.isPinned(deletion.conversationID)) {
-            conversationListPreferences.togglePinned(deletion.conversationID)
-        }
-        if (deletion.wasMuted != conversationListPreferences.isMuted(deletion.conversationID)) {
-            conversationListPreferences.toggleMuted(deletion.conversationID)
-        }
-        deletion.draft?.let {
-            conversationListPreferences.setDraft(deletion.conversationID, it)
-        }
-        state.setPrivateChats(
-            ContactDirectory.canonicalizePrivateChats(
-                com.bitchat.android.services.AppStateStore.privateMessages.value
-            )
-        )
-        if (deletion.unreadMessageCount > 0) {
-            state.setUnreadPrivateMessages(
-                state.getUnreadPrivateMessagesValue() + deletion.conversationID
-            )
-        }
-        return true
-    }
-
-    internal suspend fun setConversationRead(
-        conversationID: String,
-        isRead: Boolean
-    ): Boolean {
-        val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
-        val updated = withContext(Dispatchers.IO) {
-            com.bitchat.android.services.AppStateStore
-                .setPrivateConversationRead(canonicalID, isRead)
-        }
-        if (!updated) return false
-        state.setUnreadPrivateMessages(
-            if (isRead) {
-                state.getUnreadPrivateMessagesValue().filterNotTo(mutableSetOf()) {
-                    ContactDirectory.canonicalConversationId(it)
-                        .equals(canonicalID, ignoreCase = true)
-                }
-            } else {
-                state.getUnreadPrivateMessagesValue() + canonicalID
-            }
-        )
-        return true
-    }
-
-    internal fun toggleConversationPinned(conversationID: String) {
-        conversationListPreferences.togglePinned(conversationID)
-    }
-
-    internal fun toggleConversationMuted(conversationID: String) {
-        conversationListPreferences.toggleMuted(conversationID)
-    }
-
-    internal fun conversationDraft(conversationID: String?): String =
-        conversationID
-            ?.let(ContactDirectory::canonicalConversationId)
-            ?.lowercase()
-            ?.let(conversationListPreferences.drafts.value::get)
-            .orEmpty()
-
-    internal fun setConversationDraft(conversationID: String?, text: String) {
-        if (conversationID.isNullOrBlank()) return
-        conversationListPreferences.setDraft(conversationID, text)
-    }
-
-    // MARK: - Open Latest Unread Private Chat
-
-    fun openLatestUnreadPrivateChat() {
-        try {
-            val unreadKeys = state.getUnreadPrivateMessagesValue()
-            if (unreadKeys.isEmpty()) return
-
-            val me = state.getNicknameValue() ?: mesh.myPeerID
-            val chats = state.getPrivateChatsValue()
-
-            // Pick the latest incoming message among unread conversations
-            var bestKey: String? = null
-            var bestTime: Long = Long.MIN_VALUE
-
-            unreadKeys.forEach { key ->
-                val list = chats[key]
-                if (!list.isNullOrEmpty()) {
-                    // Prefer the latest incoming message (sender != me), fallback to last message
-                    val latestIncoming = list.lastOrNull { it.sender != me }
-                    val candidateTime = (latestIncoming ?: list.last()).timestamp.time
-                    if (candidateTime > bestTime) {
-                        bestTime = candidateTime
-                        bestKey = key
-                    }
-                }
-            }
-
-            val targetKey = bestKey ?: unreadKeys.firstOrNull() ?: return
-
-            val openPeer: String = if (targetKey.startsWith("nostr_")) {
-                // Use the exact conversation key for geohash DMs and ensure DM subscription
-                ensureGeohashDMSubscriptionIfNeeded(targetKey)
-                targetKey
-            } else {
-                // Resolve to a canonical mesh peer if needed
-                val canonical = com.bitchat.android.services.ConversationAliasResolver.resolveCanonicalPeerID(
-                selectedPeerID = targetKey,
-                connectedPeers = state.getConnectedPeersValue(),
-                meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
-                findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
-                )
-                canonical ?: targetKey
-            }
-
-            showPrivateChatSheet(openPeer)
-        } catch (e: Exception) {
-            Log.w(TAG, "openLatestUnreadPrivateChat failed: ${e.message}")
-        }
-    }
-
-    // END - Open Latest Unread Private Chat
-
-    
-    // MARK: - Message Sending
-    
-    fun sendMessage(
-        content: String,
-        onAccepted: (Boolean) -> Unit = {}
-    ) {
-        if (content.isEmpty()) {
-            onAccepted(false)
-            return
-        }
-        
-        // Check for commands
-        if (content.startsWith("/")) {
-            val selectedLocationForCommand = state.selectedLocationChannel.value
-            commandProcessor.processCommand(content, mesh, mesh.myPeerID, { messageContent, mentions, channel ->
-                if (selectedLocationForCommand is com.bitchat.android.geohash.ChannelID.Location) {
-                    // Route command-generated public messages via Nostr in geohash channels
-                    geohashViewModel.sendGeohashMessage(
-                        messageContent,
-                        selectedLocationForCommand.channel,
-                        mesh.myPeerID,
-                        state.getNicknameValue()
-                    )
-                } else if (channel != null && channelManager.hasChannelKey(channel)) {
-                    channelManager.sendEncryptedChannelMessage(
-                        messageContent,
-                        mentions,
-                        channel,
-                        state.getNicknameValue(),
-                        mesh.myPeerID,
-                        onEncryptedPayload = {
-                            mesh.sendMessage(messageContent, mentions, channel)
-                        },
-                        onFallback = {
-                            mesh.sendMessage(messageContent, mentions, channel)
-                        }
-                    )
-                } else {
-                    mesh.sendMessage(messageContent, mentions, channel)
-                }
-            }, this)
-            onAccepted(true)
-            return
-        }
-        
-        val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
-        var selectedPeer = state.getSelectedPrivateChatPeerValue()
-        val currentChannelValue = state.getCurrentChannelValue()
-        
-        if (selectedPeer != null) {
-            // If the selected peer is a temporary Nostr alias or a noise-hex identity, resolve to a canonical target
-            selectedPeer = ContactDirectory.canonicalConversationId(
-                com.bitchat.android.services.ConversationAliasResolver.resolveCanonicalPeerID(
-                selectedPeerID = selectedPeer,
-                connectedPeers = state.getConnectedPeersValue(),
-                meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
-                findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
-                )
-            ).also { canonical ->
-                if (canonical != state.getSelectedPrivateChatPeerValue()) {
-                    privateChatManager.startPrivateChat(canonical, mesh)
-                    // If we're in the private chat sheet, update its active peer too
-                    if (state.getPrivateChatSheetPeerValue() != null) {
-                        showPrivateChatSheet(canonical)
-                    }
-                }
-            }
-            // Send private message
-            val recipientNickname = nicknameForPeer(selectedPeer)
-            val destination = selectedPeer
-            viewModelScope.launch {
-                val accepted = privateChatManager.sendPrivateMessageDurably(
-                    content,
-                    destination,
-                    recipientNickname,
-                    state.getNicknameValue(),
-                    mesh.myPeerID
-                ) { messageContent, peerID, recipientNicknameParam, messageId ->
-                    val router = com.bitchat.android.services.MessageRouter.getInstance(
-                        getApplication(),
-                        mesh
-                    )
-                    val route = router.sendPrivate(
-                        messageContent,
-                        peerID,
-                        recipientNicknameParam,
-                        messageId
-                    )
-                    if (route == com.bitchat.android.services.MessageRouter.RouteResult.NOSTR) {
-                        messageManager.updateMessageDeliveryStatus(
-                            messageId,
-                            com.bitchat.android.model.DeliveryStatus.Sent
-                        )
-                    }
-                }
-                onAccepted(accepted)
-            }
-        } else {
-            // Check if we're in a location channel
-            val selectedLocationChannel = state.selectedLocationChannel.value
-            if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
-                // Send to geohash channel via Nostr ephemeral event
-                geohashViewModel.sendGeohashMessage(content, selectedLocationChannel.channel, mesh.myPeerID, state.getNicknameValue())
-            } else {
-                // Send public/channel message via mesh
-                val message = BitchatMessage(
-                    sender = state.getNicknameValue() ?: mesh.myPeerID,
-                    content = content,
-                    timestamp = Date(),
-                    isRelay = false,
-                    senderPeerID = mesh.myPeerID,
-                    mentions = if (mentions.isNotEmpty()) mentions else null,
-                    channel = currentChannelValue
-                )
-
-                if (currentChannelValue != null) {
-                    channelManager.addChannelMessage(currentChannelValue, message, mesh.myPeerID)
-
-                    // Check if encrypted channel
-                    if (channelManager.hasChannelKey(currentChannelValue)) {
-                        channelManager.sendEncryptedChannelMessage(
-                            content,
-                            mentions,
-                            currentChannelValue,
-                            state.getNicknameValue(),
-                            mesh.myPeerID,
-                            onEncryptedPayload = { encryptedData ->
-                                mesh.sendMessage(content, mentions, currentChannelValue)
-                            },
-                            onFallback = {
-                                mesh.sendMessage(content, mentions, currentChannelValue)
-                            }
-                        )
-                    } else {
-                        mesh.sendMessage(content, mentions, currentChannelValue)
-                    }
-                } else {
-                    messageManager.addMessage(message)
-                    mesh.sendMessage(content, mentions, null)
-                }
-            }
-            onAccepted(true)
-        }
-    }
-
-    // MARK: - Utility Functions
-    
-    fun getPeerIDForNickname(nickname: String): String? {
-        return mesh.getPeerNicknames().entries.find { it.value == nickname }?.key
-    }
-    
-    fun toggleFavorite(peerID: String) {
-        Log.d("ChatViewModel", "toggleFavorite called for peerID: $peerID")
-        privateChatManager.toggleFavorite(peerID)
-
-        // Persist relationship in FavoritesPersistenceService
-        try {
-            var noiseKey: ByteArray? = null
-            var nickname: String = mesh.getPeerNicknames()[peerID] ?: peerID
-
-            val peerInfo = mesh.getPeerInfo(peerID)
-            if (peerInfo?.noisePublicKey != null) {
-                noiseKey = peerInfo.noisePublicKey
-                nickname = peerInfo.nickname
-            } else if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
-                noiseKey = ContactIdentityResolver.bytesFromHex(peerID)
-                val rel = noiseKey?.let {
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(it)
-                }
-                if (rel != null) nickname = rel.peerNickname
-            } else {
-                val contact = ContactDirectory.resolve(peerID)
-                noiseKey = contact.noisePublicKey
-                contact.displayName?.let { nickname = it }
-            }
-
-            if (noiseKey != null) {
-                val identityManager = com.bitchat.android.identity.SecureIdentityStateManager(getApplication())
-                val fingerprint = identityManager.generateFingerprint(noiseKey!!)
-                val isNowFavorite = dataManager.favoritePeers.contains(fingerprint)
-
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateFavoriteStatus(
-                    noisePublicKey = noiseKey!!,
-                    nickname = nickname,
-                    isFavorite = isNowFavorite
-                )
-
-                try {
-                    com.bitchat.android.services.MessageRouter
-                        .getInstance(getApplication(), mesh)
-                        .sendFavoriteNotification(peerID, isNowFavorite)
-                } catch (_: Exception) { }
-            }
-        } catch (_: Exception) { }
-
-        // Log current state after toggle
-        logCurrentFavoriteState()
-    }
-    
-    private fun refreshPeerFavoritedUs() {
-        try {
-            val fingerprints = com.bitchat.android.favorites.FavoritesPersistenceService.shared
-                .getAllRelationships()
-                .filter { it.theyFavoritedUs }
-                .mapNotNull { relationship ->
-                    runCatching {
-                        ContactIdentityResolver.fingerprintHex(relationship.peerNoisePublicKey)
-                    }.getOrNull()
-                }
-                .toSet()
-            state.setPeerFavoritedUs(fingerprints)
-        } catch (_: Exception) { }
-    }
-
-    private fun logCurrentFavoriteState() {        Log.i("ChatViewModel", "=== CURRENT FAVORITE STATE ===")
-        Log.i("ChatViewModel", "StateFlow favorite peers: ${favoritePeers.value}")
-        Log.i("ChatViewModel", "DataManager favorite peers: ${dataManager.favoritePeers}")
-        Log.i("ChatViewModel", "Peer fingerprints: ${privateChatManager.getAllPeerFingerprints()}")
-        Log.i("ChatViewModel", "==============================")
-    }
-
-    private fun isConnectedOnMesh(peerID: String): Boolean {
-        return try {
-            mesh.getPeerInfo(peerID)?.isConnected == true
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun hasEstablishedSessionOnMesh(peerID: String): Boolean {
-        return try {
-            mesh.getPeerInfo(peerID)?.isConnected == true &&
-                mesh.hasEstablishedSession(peerID)
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun hasEstablishedSessionOnAnyLocalTransport(peerID: String): Boolean {
-        return hasEstablishedSessionOnMesh(peerID)
-    }
-
-    private fun initiateNoiseHandshakeOnBestLocalTransport(peerID: String) {
-        mesh.initiateNoiseHandshake(peerID)
-    }
-
-    private fun nicknameForPeer(peerID: String): String? {
-        val contact = ContactDirectory.resolve(peerID)
-        val meshPeerID = contact.meshPeerID ?: peerID
-        return contact.displayName
-            ?: state.peerNicknames.value[meshPeerID]
-            ?: try { mesh.getPeerNicknames()[meshPeerID] } catch (_: Exception) { null }
-    }
-
-    private fun sessionStateForPeer(peerID: String): NoiseSession.NoiseSessionState {
-        return try { mesh.getSessionState(peerID) } catch (_: Exception) { NoiseSession.NoiseSessionState.Uninitialized }
-    }
-    
-    /**
-     * Initialize session state monitoring for reactive UI updates
-     */
-    private fun initializeSessionStateMonitoring() {
-        viewModelScope.launch {
-            while (true) {
-                delay(1000) // Check session states every second
-                updateReactiveStates()
-            }
-        }
-    }
-    
-    // Location notes subscription management moved to LocationNotesViewModelExtensions.kt
-    
-    /**
-     * Update reactive states for all connected peers (session states, fingerprints, nicknames, RSSI)
-     */
-    private fun updateReactiveStates() {
-        val currentPeers = state.getConnectedPeersValue()
-        
-        // Update session states
-        val prevStates = state.getPeerSessionStatesValue()
-        val sessionStates = currentPeers.associateWith { peerID ->
-            sessionStateForPeer(peerID).toString()
-        }
-        state.setPeerSessionStates(sessionStates)
-        // Detect new established sessions and flush router outbox for them and their noiseHex aliases
-        sessionStates.forEach { (peerID, newState) ->
-            val old = prevStates[peerID]
-            if (old != "established" && newState == "established") {
-                com.bitchat.android.services.MessageRouter
-                    .getInstance(getApplication(), mesh)
-                    .onSessionEstablished(peerID)
-            }
-        }
-        // Update fingerprint mappings from centralized manager
-        val fingerprints = privateChatManager.getAllPeerFingerprints()
-        state.setPeerFingerprints(fingerprints)
-        fingerprints.forEach { (peerID, fingerprint) ->
-            identityManager.cachePeerFingerprint(peerID, fingerprint)
-            val info = try { mesh.getPeerInfo(peerID) } catch (_: Exception) { null }
-            val noiseKeyHex = info?.noisePublicKey?.hexEncodedString()
-            if (noiseKeyHex != null) {
-                identityManager.cachePeerNoiseKey(peerID, noiseKeyHex)
-                identityManager.cacheNoiseFingerprint(noiseKeyHex, fingerprint)
-            }
-            info?.nickname?.takeIf { it.isNotBlank() }?.let { nickname ->
-                identityManager.cacheFingerprintNickname(fingerprint, nickname)
-            }
-        }
-
-        state.setPeerNicknames(mesh.getPeerNicknames())
-
-        state.setPeerRSSI(mesh.getPeerRSSI())
-
-        // Update directness per peer (driven by PeerManager state)
-        try {
-            val directMap = state.getConnectedPeersValue().associateWith { pid ->
-                mesh.getPeerInfo(pid)?.isDirectConnection == true
-            }
-            state.setPeerDirect(directMap)
-        } catch (_: Exception) { }
-
-        // Flush any pending QR verification once a Noise session is established
-        currentPeers.forEach { peerID ->
-            if (sessionStateForPeer(peerID) is NoiseSession.NoiseSessionState.Established) {
-                verificationHandler.sendPendingVerificationIfNeeded(peerID)
-            }
-        }
-    }
-
-    // MARK: - QR Verification
-    
     fun isPeerVerified(peerID: String, verifiedFingerprints: Set<String>): Boolean {
         if (peerID.startsWith("nostr_") || peerID.startsWith("nostr:")) return false
         val fingerprint = verificationHandler.getPeerFingerprintForDisplay(peerID)
@@ -1269,465 +459,290 @@ class ChatViewModel(
         return verifiedFingerprints.contains(fingerprint)
     }
 
-    fun unverifyFingerprint(peerID: String) {
-        verificationHandler.unverifyFingerprint(peerID)
-    }
+    fun unverifyFingerprint(peerID: String) = verificationHandler.unverifyFingerprint(peerID)
+    fun beginQRVerification(qr: VerificationService.VerificationQR): Boolean =
+        verificationHandler.beginQRVerification(qr)
+    fun getPeerFingerprintForDisplay(peerID: String): String? =
+        verificationHandler.getPeerFingerprintForDisplay(peerID)
+    fun getMyFingerprint(): String = verificationHandler.getMyFingerprint()
+    fun resolvePeerDisplayNameForFingerprint(peerID: String): String =
+        verificationHandler.resolvePeerDisplayNameForFingerprint(peerID)
+    fun verifyFingerprintValue(fingerprint: String) = verificationHandler.verifyFingerprintValue(fingerprint)
+    fun unverifyFingerprintValue(fingerprint: String) = verificationHandler.unverifyFingerprintValue(fingerprint)
 
-    fun beginQRVerification(qr: VerificationService.VerificationQR): Boolean {
-        return verificationHandler.beginQRVerification(qr)
-    }
-
-    // MARK: - Debug and Troubleshooting
-    
-    fun getDebugStatus(): String {
-        return mesh.getDebugStatus()
-    }
-    
-    fun setCurrentPrivateChatPeer(peerID: String?) {
-        notificationManager.setCurrentPrivateChatPeer(peerID)
-    }
-    
-    fun setCurrentGeohash(geohash: String?) {
-        notificationManager.setCurrentGeohash(geohash)
-    }
-
-    fun clearNotificationsForSender(peerID: String) {
-        notificationManager.clearNotificationsForSender(peerID)
-    }
-    
-    fun clearNotificationsForGeohash(geohash: String) {
-        notificationManager.clearNotificationsForGeohash(geohash)
-    }
-
-    fun clearMeshMentionNotifications() {
-        notificationManager.clearMeshMentionNotifications()
-    }
-
-    private var reopenSidebarAfterVerification = false
-
-    fun showVerificationSheet(fromSidebar: Boolean = false) {
-        if (fromSidebar) {
-            reopenSidebarAfterVerification = true
-        }
-        state.setShowVerificationSheet(true)
-    }
-
-    fun hideVerificationSheet() {
-        state.setShowVerificationSheet(false)
-        if (reopenSidebarAfterVerification) {
-            reopenSidebarAfterVerification = false
-            state.setShowMeshPeerList(true)
-        }
-    }
-
-    fun showSecurityVerificationSheet() {
-        state.setShowSecurityVerificationSheet(true)
-    }
-
-    fun hideSecurityVerificationSheet() {
-        state.setShowSecurityVerificationSheet(false)
-    }
-
-    fun showMeshPeerList() {
-        state.setShowMeshPeerList(true)
-    }
-
-    fun hideMeshPeerList() {
-        state.setShowMeshPeerList(false)
-    }
-
-    fun showPrivateChatSheet(peerID: String) {
-        val conversationID = ContactDirectory.canonicalConversationId(peerID)
-        state.setPrivateChatSheetPeer(conversationID)
-    }
-
-    fun hidePrivateChatSheet() {
-        state.setPrivateChatSheetPeer(null)
-    }
-
-    fun getPeerFingerprintForDisplay(peerID: String): String? {
-        return verificationHandler.getPeerFingerprintForDisplay(peerID)
-    }
-
-    fun getMyFingerprint(): String {
-        return verificationHandler.getMyFingerprint()
-    }
-
-    fun resolvePeerDisplayNameForFingerprint(peerID: String): String {
-        return verificationHandler.resolvePeerDisplayNameForFingerprint(peerID)
-    }
-
-    fun verifyFingerprintValue(fingerprint: String) {
-        verificationHandler.verifyFingerprintValue(fingerprint)
-    }
-
-    fun unverifyFingerprintValue(fingerprint: String) {
-        verificationHandler.unverifyFingerprintValue(fingerprint)
-    }
-
-    // MARK: - Command Autocomplete (delegated)
-    
-    fun updateCommandSuggestions(input: String) {
-        commandProcessor.updateCommandSuggestions(input)
-    }
-
-    fun clearSuggestions() {
-        commandProcessor.clearSuggestions()
-    }
-
-    fun selectCommandSuggestion(suggestion: CommandSuggestion): String {
-        return commandProcessor.selectCommandSuggestion(suggestion)
-    }
-    
-    // MARK: - Mention Autocomplete
-    
-    fun updateMentionSuggestions(input: String) {
-        commandProcessor.updateMentionSuggestions(input, mesh, this)
-    }
-    
-    fun selectMentionSuggestion(nickname: String, currentText: String): String {
-        return commandProcessor.selectMentionSuggestion(nickname, currentText)
-    }
-    
-    // MARK: - BluetoothMeshDelegate Implementation (delegated)
-    
-    override fun didReceiveMessage(message: BitchatMessage) {
-        meshDelegateHandler.didReceiveMessage(message)
-    }
-    
-    override fun didUpdatePeerList(peers: List<String>) {
-        meshDelegateHandler.didUpdatePeerList(peers)
-    }
-
-    override fun didReceiveChannelLeave(channel: String, fromPeer: String) {
-        meshDelegateHandler.didReceiveChannelLeave(channel, fromPeer)
-    }
-    
-    override fun didReceiveDeliveryAck(messageID: String, recipientPeerID: String) {
-        meshDelegateHandler.didReceiveDeliveryAck(messageID, recipientPeerID)
-    }
-    
-    override fun didReceiveReadReceipt(messageID: String, recipientPeerID: String) {
-        meshDelegateHandler.didReceiveReadReceipt(messageID, recipientPeerID)
-    }
-
-    override fun didReceiveVerifyChallenge(peerID: String, payload: ByteArray, timestampMs: Long) {
-        verificationHandler.didReceiveVerifyChallenge(peerID, payload)
-    }
-
-    override fun didReceiveVerifyResponse(peerID: String, payload: ByteArray, timestampMs: Long) {
-        verificationHandler.didReceiveVerifyResponse(peerID, payload)
-    }
-
-    override fun didResolvePrivateMediaPolicy(peerID: String) {
-        mediaSendingManager.retryPendingPrivateMedia(peerID)
-    }
-    
-    override fun decryptChannelMessage(encryptedContent: ByteArray, channel: String): String? {
-        return meshDelegateHandler.decryptChannelMessage(encryptedContent, channel)
-    }
-    
-    override fun getNickname(): String? {
-        return meshDelegateHandler.getNickname()
-    }
-    
-    override fun isFavorite(peerID: String): Boolean {
-        return meshDelegateHandler.isFavorite(peerID)
-    }
-    
-    // MARK: - Emergency Clear
-
-    private var panicClearInProgress = false
-
-    fun panicClearAllData() {
-        if (panicClearInProgress) return
-        panicClearInProgress = true
-        viewModelScope.launch {
-            try {
-                performPanicClearAllData()
-            } finally {
-                panicClearInProgress = false
-            }
-        }
-    }
-
-    private suspend fun performPanicClearAllData() {
-        Log.w(TAG, "🚨 PANIC MODE ACTIVATED - Clearing all sensitive data")
-        try {
-            com.bitchat.android.geohash.LocationChannelManager
-                .getInstance(getApplication())
-                .disableLocationServices()
-        } catch (_: Exception) { }
-
-        // A pending one-shot downgrade confirmation must not survive panic or
-        // become actionable against the fresh post-wipe identity.
-        mediaSendingManager.clearPendingPrivateMediaConsent()
-
-        // Stop all message admission before wiping storage. The AppStateStore gate also rejects
-        // any transport callback already in flight until the fresh identity is ready.
-        clearAllMeshServiceData()
-        val conversationsCleared =
-            com.bitchat.android.services.AppStateStore
-                .panicClearPrivateConversations()
-
-        // Clear all UI managers
-        com.bitchat.android.services.AppStateStore.clear()
-        messageManager.clearAllMessages()
-        channelManager.clearAllChannels()
-        privateChatManager.clearAllPrivateChats()
-        dataManager.clearAllData()
-        conversationListPreferences.clearAll()
-        
-        // Clear seen message store and MessageRouter outbox
-        try {
-            com.bitchat.android.services.SeenMessageStore.getInstance(getApplication()).clear()
-        } catch (_: Exception) { }
-        try {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.clearAll()
-        } catch (_: Exception) { }
-        
-        // Clear all cryptographic data
-        clearAllCryptographicData()
-        
-        // Clear all notifications
-        notificationManager.clearAllNotifications(removeConversationShortcuts = true)
-
-        // Clear all media files
-        com.bitchat.android.features.file.FileUtils.clearAllMedia(getApplication())
-        
-        // Clear Nostr/geohash state, keys, connections, bookmarks, and reinitialize from scratch
-        try {
-            // Clear geohash bookmarks too (panic should remove everything)
-            try {
-                val store = com.bitchat.android.geohash.GeohashBookmarksStore.getInstance(getApplication())
-                store.clearAll()
-            } catch (_: Exception) { }
-
-            try {
-                val locationManager = com.bitchat.android.geohash.LocationChannelManager.getInstance(getApplication())
-                locationManager.clearPersistedChannel()
-            } catch (_: Exception) { }
-
-            geohashViewModel.panicReset()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to reset Nostr/geohash: ${e.message}")
-        }
-
-        // Reset nickname
-        val newNickname = "anon${Random.nextInt(1000, 9999)}"
+    // MARK: - Nickname & Channels
+    fun setNickname(newNickname: String) {
         state.setNickname(newNickname)
         dataManager.saveNickname(newNickname)
+        meshAccess.unified.sendBroadcastAnnounce()
+    }
 
-        if (!conversationsCleared) {
-            // Privacy wins over availability: keep private-message admission and transports
-            // stopped if SQLite could not prove that the conversation history was erased.
-            Log.e(TAG, "🚨 PANIC MODE INCOMPLETE - conversation database wipe failed")
-            return
+    fun joinChannel(channel: String, password: String? = null): Boolean =
+        channelManager.joinChannel(channel, password, meshAccess.myPeerID)
+
+    fun hidePasswordPrompt() = channelManager.hidePasswordPrompt()
+    fun switchToChannel(channel: String?) = channelManager.switchToChannel(channel)
+
+    fun leaveChannel(channel: String) {
+        channelManager.leaveChannel(channel)
+        meshAccess.unified.sendMessage("left $channel", emptyList(), null)
+    }
+
+    // MARK: - Private Groups
+    fun sendGroupMessage(content: String, groupPeerID: String, onAccepted: (Boolean) -> Unit = {}) =
+        groupChatSession.sendGroupMessage(content, groupPeerID, onAccepted)
+
+    fun handleGroupCommand(arguments: List<String>, onResult: (String) -> Unit) =
+        groupChatSession.handleGroupCommand(arguments, privateChatSession::openGroup, onResult)
+
+    fun createGroup(name: String, invitees: List<String>, onResult: (GroupCommandResult) -> Unit) =
+        groupChatSession.createGroup(name, invitees, privateChatSession::openGroup, onResult)
+
+    fun changeGroup(
+        change: suspend GroupRuntime.() -> GroupCommandResult,
+        onResult: (GroupCommandResult) -> Unit
+    ) = groupChatSession.changeGroup(change, onResult)
+
+    suspend fun groupInviteCandidates() = groupChatSession.inviteCandidates()
+    suspend fun groupMemberRoutes(groupPeerID: String) = groupChatSession.memberRoutes(groupPeerID)
+
+    // MARK: - Private Chat & Conversations
+    suspend fun startPrivateChat(peerID: String) {
+        privateChatSession.start(peerID)
+    }
+
+    fun endPrivateChat() = privateChatSession.end()
+
+    fun endPrivateChatIfShowing(peerID: String) = privateChatSession.end(expectedConversationID = peerID)
+
+    fun findMessageById(messageID: String?): BitchatMessage? {
+        if (messageID == null) return null
+        state.messages.value.lastOrNull { it.id == messageID }?.let { return it }
+        state.channelMessages.value.values.forEach { list ->
+            list.lastOrNull { it.id == messageID }?.let { return it }
+        }
+        state.privateChats.value.values.forEach { list ->
+            list.lastOrNull { it.id == messageID }?.let { return it }
+        }
+        return null
+    }
+
+    internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
+        conversationDirectory.deletionNotice
+
+    internal fun deleteConversationWithUndo(conversationID: String, displayName: String) =
+        conversationDirectory.deleteWithUndo(conversationID, displayName)
+
+    internal fun undoConversationDeletion(notice: ConversationDeletionNotice.Deleted) =
+        conversationDirectory.undoDeletion(notice)
+
+    internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) =
+        conversationDirectory.dismissDeletionNotice(notice)
+
+    internal suspend fun setConversationRead(conversationID: String, isRead: Boolean): Boolean =
+        conversationDirectory.setConversationRead(conversationID, isRead)
+
+    internal fun toggleConversationPinned(conversationID: String) =
+        conversationDirectory.toggleConversationPinned(conversationID)
+
+    internal val mutedConversationIDs: StateFlow<Set<String>> =
+        conversationDirectory.mutedConversationIDs
+
+    internal fun isConversationMuted(conversationID: String): Boolean =
+        conversationDirectory.isConversationMuted(conversationID)
+
+    internal fun toggleConversationMuted(conversationID: String) =
+        conversationDirectory.toggleConversationMuted(conversationID)
+
+    internal fun conversationDraft(conversationID: String?): String =
+        conversationDirectory.conversationDraft(conversationID)
+
+    internal fun setConversationDraft(conversationID: String?, text: String) =
+        conversationDirectory.setConversationDraft(conversationID, text)
+
+    // MARK: - Messaging, Replies, Reactions, Mentions
+    fun sendMessage(content: String, onAccepted: (Boolean) -> Unit = {}) =
+        messageSender.sendMessage(content, onAccepted)
+
+    fun startReply(composer: String, target: ReplyTarget) = messageSender.startReply(composer, target)
+    fun cancelReply(composer: String) = messageSender.cancelReply(composer)
+
+    fun sendComposerMessage(composer: String, text: String, onAccepted: (Boolean) -> Unit = {}) =
+        messageSender.sendComposerMessage(composer, text, onAccepted)
+
+    fun sendPrivateChatSheetComposerMessage(
+        sheetPeerID: String,
+        text: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) = messageSender.sendPrivateChatSheetComposerMessage(sheetPeerID, text, onAccepted)
+
+    fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) =
+        messageSender.retryFailedMessage(message, conversationPeerID)
+
+    fun toggleReaction(message: BitchatMessage, emoji: String, conversationPeerID: String? = null) =
+        messageSender.toggleReaction(message, emoji, conversationPeerID)
+
+    fun sendPrivateChatSheetMessage(
+        sheetPeerID: String,
+        content: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) = messageSender.sendPrivateChatSheetMessage(sheetPeerID, content, onAccepted)
+
+    /** Who can be mentioned in the public chat on screen. */
+    internal fun publicMentionCandidates(): List<String> =
+        if (state.getCurrentChannelValue() == null && selectedLocationChannel.value is ChannelID.Location) {
+            geohashMentionCandidates(
+                people = geohashPeople.value,
+                myNickname = state.getNicknameValue(),
+                isPubkeyBlocked = ::isGeohashPubkeyBlocked
+            )
+        } else {
+            nearbyMentionCandidates() +
+                bridgedMentionCandidates(bridgeUiState.value, ::isGeohashPubkeyBlocked)
         }
 
-        // Recreate mesh service with fresh identity
-        com.bitchat.android.services.AppStateStore
-            .resumePrivateConversationsAfterPanic()
-        recreateMeshServiceAfterPanic()
-
-        Log.w(TAG, "🚨 PANIC MODE COMPLETED - New identity: ${mesh.myPeerID}")
+    /**
+     * Who can be mentioned in a private chat: the members of a group, or [partnerName] and then
+     * whoever is nearby. Nobody else is named in a chat with someone from a location channel.
+     */
+    internal fun privateMentionCandidates(
+        peerID: String,
+        partnerName: String,
+        isLocationContact: Boolean
+    ): List<String> = when {
+        GroupIds.isGroup(peerID) -> groups.value.firstOrNull { it.peerID == peerID }
+            ?.let { groupMentionCandidates(it, getMyFingerprint()) }
+            .orEmpty()
+        isLocationContact -> listOf(partnerName)
+        else -> listOf(partnerName) + nearbyMentionCandidates()
     }
 
-    /**
-     * Recreate the mesh service with a fresh identity after panic clear.
-     * This ensures the new cryptographic keys are used for a new peer ID.
-     */
-    private fun recreateMeshServiceAfterPanic() {
-        val oldPeerID = mesh.myPeerID
+    private fun nearbyMentionCandidates(): List<String> = meshMentionCandidates(
+        peerNicknames = meshServiceFacade.getPeerNicknames(),
+        myPeerID = meshServiceFacade.myPeerID,
+        isPeerBlocked = privateChatManager::isPeerBlocked
+    )
 
-        // Clear the holder so getOrCreate() returns a fresh instance
-        MeshServiceHolder.clear()
+    // MARK: - Favorites & Peer Lookup
+    fun getPeerIDForNickname(nickname: String): String? = contactFavorites.getPeerIDForNickname(nickname)
+    fun toggleFavorite(peerID: String) = contactFavorites.toggleFavorite(peerID)
+    fun isFavorite(peerID: String): Boolean = chatMeshDelegate.isFavorite(peerID)
+    internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
+    internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
 
-        // Create fresh mesh service with new identity (keys were regenerated in clearAllCryptographicData)
-        val freshMeshService = MeshServiceHolder.getOrCreate(getApplication())
-        val freshUnifiedMeshService = MeshServiceHolder.getUnifiedOrCreate(getApplication())
+    // MARK: - Notifications & Sheet Visibility
+    fun setCurrentPrivateChatPeer(peerID: String?) = notificationManager.setCurrentPrivateChatPeer(peerID)
+    fun setCurrentGeohash(geohash: String?) = notificationManager.setCurrentGeohash(geohash)
+    fun clearNotificationsForSender(peerID: String) = notificationManager.clearNotificationsForSender(peerID)
+    fun clearNotificationsForGeohash(geohash: String) = notificationManager.clearNotificationsForGeohash(geohash)
+    fun clearMeshMentionNotifications() = notificationManager.clearMeshMentionNotifications()
 
-        // Replace our reference and set up the new service
-        meshService = freshMeshService
-        unifiedMeshService = freshUnifiedMeshService
-        mesh.delegate = this
+    fun showVerificationSheet() = state.setShowVerificationSheet(true)
+    fun hideVerificationSheet() = state.setShowVerificationSheet(false)
+    fun showSecurityVerificationSheet() = state.setShowSecurityVerificationSheet(true)
+    fun hideSecurityVerificationSheet() = state.setShowSecurityVerificationSheet(false)
+    fun showMeshPeerList() = state.setShowMeshPeerList(true)
+    fun hideMeshPeerList() = state.setShowMeshPeerList(false)
+    val pendingCrewRadarPeer: StateFlow<String?> = privateChatSession.pendingCrewRadarPeer
 
-        // Restart mesh operations with new identity
-        mesh.startServices()
-        mesh.sendBroadcastAnnounce()
+    /** The chat whose whole history is loaded; see [PrivateChatSession.loadedConversationID]. */
+    val loadedConversationID: StateFlow<String?> = privateChatSession.loadedConversationID
 
-        Log.d(
-            TAG,
-            "✅ Mesh service recreated. Old peerID: $oldPeerID, New peerID: ${mesh.myPeerID}"
-        )
-    }
-    
-    /**
-     * Clear all mesh service related data
-     */
-    private fun clearAllMeshServiceData() {
-        try {
-            // Request mesh service to clear all its internal data
-            mesh.clearAllInternalData()
-            
-            Log.d(TAG, "✅ Cleared all mesh service data")
-        } catch (e: Exception) {
-            Log.e(TAG, "❌ Error clearing mesh service data: ${e.message}")
-        }
-    }
-    
-    /**
-     * Clear all cryptographic data including persistent identity
-     */
-    private fun clearAllCryptographicData() {
-        try {
-            // Clear encryption service persistent identity (Ed25519 signing keys)
-            mesh.clearAllEncryptionData()
-            
-            // Clear secure identity state (if used)
-            try {
-                val identityManager = SecureIdentityStateManager(getApplication())
-                identityManager.clearIdentityData()
-                // Also clear secure values used by FavoritesPersistenceService (favorites + peerID index)
-                try {
-                    identityManager.clearSecureValues("favorite_relationships", "favorite_peerid_index")
-                } catch (_: Exception) { }
-                Log.d(TAG, "✅ Cleared secure identity state and secure favorites store")
-            } catch (e: Exception) {
-                Log.d(TAG, "SecureIdentityStateManager not available or already cleared: ${e.message}")
-            }
+    fun isSameConversation(first: String, second: String): Boolean =
+        privateChatSession.isSameConversation(first, second)
+    fun showPrivateChatSheet(
+        peerID: String,
+        openCrewRadar: Boolean = false,
+        onOpening: () -> Unit = {}
+    ) = privateChatSession.showSheet(peerID, openCrewRadar, onOpening)
+    fun cancelPendingChatOpen() = privateChatSession.cancelPendingOpen()
+    fun consumePendingCrewRadar(peerID: String): Boolean =
+        privateChatSession.consumePendingCrewRadar(peerID)
+    fun hidePrivateChatSheet() = privateChatSession.hideSheet()
+    fun showAppInfo() = state.setShowAppInfo(true)
+    fun hideAppInfo() = state.setShowAppInfo(false)
 
-            // Clear FavoritesPersistenceService persistent relationships
-            try {
-                FavoritesPersistenceService.shared.clearAllFavorites()
-                Log.d(TAG, "✅ Cleared FavoritesPersistenceService relationships")
-            } catch (_: Exception) { }
-            
-            Log.d(TAG, "✅ Cleared all cryptographic data")
-        } catch (e: Exception) {
-            Log.e(TAG, "❌ Error clearing cryptographic data: ${e.message}")
-        }
-    }
-
-    /**
-     * Get participant count for a specific geohash (5-minute activity window)
-     */
-    fun geohashParticipantCount(geohash: String): Int {
-        return geohashViewModel.geohashParticipantCount(geohash)
-    }
-
-    /**
-     * Begin sampling multiple geohashes for participant activity
-     */
+    // MARK: - Geohash
+    fun geohashParticipantCount(geohash: String): Int = geohashSession.geohashParticipantCount(geohash)
     fun beginGeohashSampling(
         liveLocationGeohashes: Collection<String>,
-        userSelectedGeohashes: Collection<String>,
-    ) {
-        geohashViewModel.beginGeohashSampling(
-            liveLocationGeohashes = liveLocationGeohashes,
-            userSelectedGeohashes = userSelectedGeohashes
-        )
+        userSelectedGeohashes: Collection<String>
+    ) = geohashSession.beginGeohashSampling(liveLocationGeohashes, userSelectedGeohashes)
+    fun endGeohashSampling() = geohashSession.endGeohashSampling()
+    fun isPersonTeleported(pubkeyHex: String): Boolean = geohashSession.isPersonTeleported(pubkeyHex)
+    fun startGeohashDM(pubkeyHex: String, onOpening: () -> Unit = {}) =
+        geohashSession.startGeohashDM(pubkeyHex) { privateChatSession.showSheet(it, onOpening = onOpening) }
+    fun startGeohashDMByNickname(nickname: String) =
+        geohashSession.startGeohashDMByNickname(nickname, privateChatSession::showSheet)
+    fun startGeohashDMByShortId(shortId: String) =
+        geohashSession.startGeohashDMByShortId(shortId, privateChatSession::showSheet)
+    fun selectLocationChannel(channel: ChannelID) = geohashSession.selectLocationChannel(channel)
+    fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) =
+        geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)
+
+    /**
+     * Block a bridged `#mesh` author by their authenticated Nostr pubkey so subsequent bridged and
+     * geohash events from that sender are suppressed without touching local mesh peers.
+     */
+    fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
+        if (pubkeyHex.isBlank()) return
+        geohashSession.blockPubkey(pubkeyHex)
+        messageManager.addSystemMessage("blocked $targetNickname")
     }
 
     /**
-     * End geohash sampling
+     * Blocks the other side of a private conversation under every identity we know: the mesh
+     * fingerprint and the Nostr keys they post with. Closes their chat. False when we know neither.
      */
-    fun endGeohashSampling() {
-        geohashViewModel.endGeohashSampling()
+    internal fun blockConversation(peerID: String): Boolean = privateChatSession.blockPerson(peerID)
+
+    /** Lifts every block that [PrivateChatManager.isPeerBlocked] finds. */
+    internal fun unblockConversation(peerID: String) {
+        privateChatSession.unblockPerson(peerID)
     }
 
-    /**
-     * Check if a geohash person is teleported (iOS-compatible)
-     */
-    fun isPersonTeleported(pubkeyHex: String): Boolean {
-        return geohashViewModel.isPersonTeleported(pubkeyHex)
-    }
+    fun getBlockedNostrPubkeys(): Set<String> =
+        dataManager.geohashBlockedUsers.mapTo(HashSet()) { it.lowercase() }
 
-    /**
-     * Start geohash DM with pubkey hex (iOS-compatible)
-     */
-    fun startGeohashDM(pubkeyHex: String) {
-        geohashViewModel.startGeohashDM(pubkeyHex) { convKey ->
-            showPrivateChatSheet(convKey)
-        }
-    }
+    fun blockPlaceFeedAuthor(pubkeyHex: String) = geohashSession.blockPubkey(pubkeyHex)
 
-    fun startGeohashDMByNickname(nickname: String) {
-        geohashViewModel.startGeohashDMByNickname(nickname) { convKey ->
-            showPrivateChatSheet(convKey)
-        }
-    }
+    fun unblockPlaceFeedAuthor(pubkeyHex: String) = geohashSession.unblockPubkey(pubkeyHex)
 
-    fun startGeohashDMByShortId(shortId: String) {
-        geohashViewModel.startGeohashDMByShortId(shortId) { convKey ->
-            showPrivateChatSheet(convKey)
-        }
-    }
+    /** True when this Nostr pubkey is blocked for geohash/location chats. */
+    fun isGeohashPubkeyBlocked(pubkeyHex: String): Boolean =
+        dataManager.isGeohashUserBlocked(pubkeyHex.lowercase())
+    fun displayNameForGeohashConversation(pubkeyHex: String, sourceGeohash: String): String =
+        geohashSession.displayNameForGeohashConversation(pubkeyHex, sourceGeohash)
+    fun peerIdentityForMeshPeer(peerID: String): PeerIdentity = PeerIdentity.mesh(peerID)
+    fun peerIdentityForNostrPubkey(pubkeyHex: String): PeerIdentity =
+        geohashSession.peerIdentityForNostrPubkey(pubkeyHex)
 
-    fun selectLocationChannel(channel: com.bitchat.android.geohash.ChannelID) {
-        geohashViewModel.selectLocationChannel(channel)
-    }
-
-    /**
-     * Block a user in geohash channels by their nickname
-     */
-    fun blockUserInGeohash(targetNickname: String) {
-        geohashViewModel.blockUserInGeohash(targetNickname)
-    }
-
-    // MARK: - Navigation Management
-    
-    fun showAppInfo() {
-        state.setShowAppInfo(true)
-    }
-    
-    fun hideAppInfo() {
-        state.setShowAppInfo(false)
-    }
-
-    /**
-     * Handle Android back navigation
-     * Returns true if the back press was handled, false if it should be passed to the system
-     */
+    // MARK: - Back Navigation
     fun handleBackPressed(): Boolean {
         return when {
-            // Close app info dialog
             state.getShowAppInfoValue() -> {
                 hideAppInfo()
                 true
             }
-            // Close password dialog
             state.getShowPasswordPromptValue() -> {
                 state.setShowPasswordPrompt(false)
                 state.setPasswordPromptChannel(null)
                 true
             }
-            // Exit private chat
             state.getSelectedPrivateChatPeerValue() != null || state.getPrivateChatSheetPeerValue() != null -> {
                 endPrivateChat()
                 true
             }
-            // Exit channel view
             state.getCurrentChannelValue() != null -> {
                 switchToChannel(null)
                 true
             }
-            // No special navigation state - let system handle (usually exits app)
             else -> false
         }
     }
 
-    // MARK: - Canonical peer identities
-
-    /**
-     * Return the stable identity used by every UI surface to color a mesh peer.
-     */
-    fun peerIdentityForMeshPeer(peerID: String): PeerIdentity = PeerIdentity.mesh(peerID)
-
-    /**
-     * Return the stable identity used by every UI surface to color a Nostr peer.
-     */
-    fun peerIdentityForNostrPubkey(pubkeyHex: String): PeerIdentity =
-        geohashViewModel.peerIdentityForNostrPubkey(pubkeyHex)
-
+    // MARK: - Emergency Clear (Fail-closed SandboxWipe + fresh process restart)
+    fun panicClearAllData() {
+        panicClear.launch()
+    }
 }

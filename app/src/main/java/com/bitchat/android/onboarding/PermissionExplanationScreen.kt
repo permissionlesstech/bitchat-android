@@ -1,226 +1,119 @@
 package com.bitchat.android.onboarding
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Power
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconGap
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
- * Permission explanation screen shown before requesting permissions
- * Explains why bitchat needs each permission and reassures users about privacy
+ * Lists what bitchat needs, why, and what is already granted, before requesting permissions.
  */
 @Composable
 fun PermissionExplanationScreen(
     modifier: Modifier,
     permissionCategories: List<PermissionCategory>,
-    onContinue: () -> Unit
+    onContinue: () -> Unit,
+    isRequesting: Boolean = false
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val scrollState = rememberScrollState()
+    val palette = LocalPaperPalette.current
 
-    Box(
-        modifier = modifier
+    OnboardingScaffold(
+        modifier = modifier,
+        primary = OnboardingButton(stringResource(R.string.grant_permissions), onContinue),
+        isLoading = isRequesting
     ) {
-        // Scrollable content
-        Column(
+        Text(
+            text = stringResource(R.string.onboarding_privacy),
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.inkMuted,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 88.dp) // Leave space for the fixed button
-                .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Header Section - matching AboutSheet style
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontFamily = BitchatFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 32.sp
-                        ),
-                        color = colorScheme.onBackground
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.about_tagline),
-                    fontSize = 12.sp,
-                    fontFamily = BitchatFontFamily,
-                    color = colorScheme.onBackground.copy(alpha = 0.7f)
-                )
-            }
-
-            // Privacy assurance section - matching AboutSheet card style
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Security,
-                            contentDescription = stringResource(R.string.cd_privacy_protected),
-                            tint = colorScheme.primary,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .size(20.dp)
-                        )
-                        Column {
-                            Text(
-                                text = stringResource(R.string.privacy_protected),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = colorScheme.onBackground
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.privacy_bullets),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = BitchatFontFamily,
-                                color = colorScheme.onBackground.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Section header
-            Text(
-                text = stringResource(R.string.permissions_header),
-                style = MaterialTheme.typography.labelLarge,
-                color = colorScheme.onBackground.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
-            )
-
-            // Permission categories
-            permissionCategories.forEach { category ->
-                PermissionCategoryCard(
-                    category = category,
-                    colorScheme = colorScheme
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // Fixed button at bottom
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            color = colorScheme.surface,
-            shadowElevation = 8.dp
-        ) {
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.primary
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.grant_permissions),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = BitchatFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
+                .padding(horizontal = OnboardingCopyInset)
+                .padding(top = 10.dp)
+        )
+        Spacer(modifier = Modifier.height(28.dp))
+        PaperCard(modifier = Modifier.fillMaxWidth()) {
+            permissionCategories.forEachIndexed { index, category ->
+                if (index > 0) PaperDivider(startInset = PaperRowIconInset)
+                PermissionRow(category)
             }
         }
     }
 }
 
 @Composable
-private fun PermissionCategoryCard(
-    category: PermissionCategory,
-    colorScheme: ColorScheme
-) {
+private fun PermissionRow(category: PermissionCategory) {
+    val palette = LocalPaperPalette.current
+
     Row(
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PaperRowIconGap),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = 64.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp)
     ) {
-        Icon(
-            imageVector = getPermissionIcon(category.type),
-            contentDescription = category.type.nameValue,
-            tint = colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column {
+        PaperRowIcon(icon = category.type.icon)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
-                text = category.type.nameValue,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onBackground
+                text = stringResource(category.type.title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.ink
             )
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = category.description,
+                text = stringResource(category.type.description),
                 style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onBackground.copy(alpha = 0.8f)
+                color = palette.inkMuted
             )
-
+        }
+        // Space is always reserved so text does not reflow once a permission is granted.
+        Box(modifier = Modifier.size(20.dp)) {
+            if (category.isGranted) {
+                Icon(
+                    imageVector = PaperIcons.CircleCheck,
+                    contentDescription = stringResource(R.string.perm_granted),
+                    tint = palette.accentGreen,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
 
-private fun getPermissionIcon(permissionType: PermissionType): ImageVector {
-    return when (permissionType) {
-        PermissionType.NEARBY_DEVICES -> Icons.Filled.Bluetooth
-        PermissionType.PRECISE_LOCATION -> Icons.Filled.LocationOn
-        PermissionType.BACKGROUND_LOCATION -> Icons.Filled.LocationOn
-        PermissionType.MICROPHONE -> Icons.Filled.Mic
-        PermissionType.NOTIFICATIONS -> Icons.Filled.Notifications
-        PermissionType.WIFI_AWARE -> Icons.Filled.Wifi
-        PermissionType.BATTERY_OPTIMIZATION -> Icons.Filled.Power
-        PermissionType.OTHER -> Icons.Filled.Settings
+private val PermissionType.icon: ImageVector
+    get() = when (this) {
+        PermissionType.NEARBY_DEVICES -> PaperIcons.Bluetooth
+        PermissionType.PRECISE_LOCATION,
+        PermissionType.BACKGROUND_LOCATION -> PaperIcons.MapPin
+        PermissionType.NOTIFICATIONS -> PaperIcons.Bell
+        PermissionType.WIFI_AWARE -> PaperIcons.Wifi
+        PermissionType.BACKGROUND_ACTIVITY -> PaperIcons.Power
     }
-}

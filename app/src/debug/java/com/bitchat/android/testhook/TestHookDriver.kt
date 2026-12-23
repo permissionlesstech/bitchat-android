@@ -5,17 +5,28 @@ import android.content.Intent
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
+import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceEvent
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.LiveVoiceCapture
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.TransferProgressManager
+import com.bitchat.android.mesh.UnifiedMeshService
+import com.bitchat.android.wifiaware.WifiAwareController
+import com.bitchat.android.wifiaware.WifiAwareMeshService
 import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.protocol.BitchatPacket
@@ -23,7 +34,7 @@ import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.PrivateMediaRecipientResolver
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +42,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -38,6 +50,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.util.Date
+import java.util.UUID
 
 /**
  * Headless engine behind [TestHookReceiver]. Drives the public [MeshService] API and
@@ -91,9 +105,12 @@ object TestHookDriver {
             "raw_send" -> rawSend(context, intent)
             "ble" -> setBle(intent.getBooleanExtra("enabled", true))
             "inject_peers" -> injectPeers(intent.getStringExtra("peers"))
+            "inject_synthetic_peer" -> injectSyntheticPeer(context, intent)
             "state" -> state(context)
             "clear_results" -> clearResults(context)
-            else -> err(cmd, "unknown command: $cmd")
+            else -> GroupTestHook.execute(context, cmd, intent)
+                ?: BridgeTestHook.execute(context, cmd, intent)
+                ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)
     }
@@ -168,6 +185,170 @@ object TestHookDriver {
             .distinct()
         AppStateStore.setPeers(peers)
         return ok("inject_peers").put("peers", JSONArray(peers))
+    }
+
+    /**
+     * Debug-only synthetic peer for single-device UI testing: nickname, optional mesh timeline
+     * message, and optional private conversation thread (see issue #856).
+     *
+     * Extras: [name] (required unless clearing), [peer] (optional id), [mesh_message],
+     * [private_message]. Pass an empty [name] or set extra [clear]=true to remove the synthetic
+     * peer from mesh state and [AppStateStore], along with its injected messages.
+     */
+    private fun injectSyntheticPeer(context: Context, intent: Intent): JSONObject =
+        executeInjectSyntheticPeer(mesh(context), intent)
+
+    internal fun executeInjectSyntheticPeer(mesh: MeshService, intent: Intent): JSONObject {
+        val defaultPeerId = "debug-synthetic-peer"
+        val peerID = intent.getStringExtra("peer")?.trim().orEmpty().ifBlank { defaultPeerId }
+        val clearing = intent.getBooleanExtra("clear", false) ||
+            intent.getStringExtra("name")?.trim()?.isEmpty() == true
+
+        if (clearing) {
+            return clearSyntheticPeer(mesh, peerID)
+        }
+
+        val name = intent.getStringExtra("name")?.trim().orEmpty()
+        if (name.isEmpty()) {
+            return err("inject_synthetic_peer", "missing required extra: name")
+        }
+
+        val (noiseKey, signingKey) = syntheticPeerKeys(peerID)
+        mesh.updatePeerInfo(
+            peerID = peerID,
+            nickname = name,
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            isVerified = true
+        )
+
+        val peers = (AppStateStore.peers.value + peerID).distinct()
+        AppStateStore.setPeers(peers)
+
+        val meshMessage = intent.getStringExtra("mesh_message")?.trim().orEmpty()
+        if (meshMessage.isNotEmpty()) {
+            val msgId = syntheticMeshMessageId(peerID)
+            AppStateStore.removePublicMessage(msgId)
+            AppStateStore.addPublicMessage(
+                BitchatMessage(
+                    id = msgId,
+                    sender = name,
+                    content = meshMessage,
+                    timestamp = Date(),
+                    senderPeerID = peerID,
+                )
+            )
+        }
+
+        val privateMessage = intent.getStringExtra("private_message")?.trim().orEmpty()
+        if (privateMessage.isNotEmpty()) {
+            val msgId = syntheticPrivateMessageId(peerID)
+            AppStateStore.removePrivateMessage(msgId)
+            AppStateStore.addPrivateMessage(
+                peerID,
+                BitchatMessage(
+                    id = msgId,
+                    sender = name,
+                    content = privateMessage,
+                    timestamp = Date(),
+                    senderPeerID = peerID,
+                    isPrivate = true,
+                ),
+                forceRead = false
+            )
+        }
+
+        return ok("inject_synthetic_peer")
+            .put("peer", peerID)
+            .put("name", name)
+            .put("peers", JSONArray(peers))
+            .put("mesh_message", meshMessage.ifEmpty { JSONObject.NULL })
+            .put("private_message", privateMessage.ifEmpty { JSONObject.NULL })
+    }
+
+    private fun clearSyntheticPeer(mesh: MeshService, peerID: String): JSONObject {
+        val meshMsgId = syntheticMeshMessageId(peerID)
+        val dmMsgId = syntheticPrivateMessageId(peerID)
+
+        val hadPublicMessage = AppStateStore.hasPublicMessageById(meshMsgId)
+        AppStateStore.removePublicMessage(meshMsgId)
+
+        // Delete the private thread while mesh still resolves peerID -> fingerprint so canonical
+        // contact_<fingerprint> conversations, display names, and unread counts are all cleaned up.
+        val deletedPrivateMessageIds = AppStateStore.deletePrivateConversation(peerID)
+        val hadPrivateMessage = dmMsgId in deletedPrivateMessageIds ||
+            AppStateStore.privateMessages.value.values.any { list -> list.any { it.id == dmMsgId } }
+        AppStateStore.removePrivateMessage(dmMsgId)
+
+        val remaining = AppStateStore.peers.value.filter { it != peerID }
+        val removedFromMesh = removePeerFromMesh(mesh, peerID)
+        AppStateStore.setPeers(remaining)
+
+        return ok("inject_synthetic_peer")
+            .put("cleared", true)
+            .put("peer", peerID)
+            .put("peers", JSONArray(remaining))
+            .put("mesh_peer_removed", removedFromMesh)
+            .put("public_message_removed", hadPublicMessage)
+            .put("private_message_removed", hadPrivateMessage)
+            .put("nickname", mesh.getPeerNicknames()[peerID] ?: JSONObject.NULL)
+    }
+
+    private fun removePeerFromMesh(mesh: MeshService, peerID: String): Boolean {
+        var removed = false
+        val bluetooth = when (mesh) {
+            is UnifiedMeshService -> runCatching {
+                UnifiedMeshService::class.java.getDeclaredField("bluetooth").run {
+                    isAccessible = true
+                    get(mesh) as? BluetoothMeshService
+                }
+            }.getOrNull() ?: MeshServiceHolder.meshService
+            else -> MeshServiceHolder.meshService
+        }
+        if (bluetooth != null) {
+            val peerManager = runCatching {
+                BluetoothMeshService::class.java.getDeclaredField("peerManager").run {
+                    isAccessible = true
+                    get(bluetooth) as? PeerManager
+                }
+            }.getOrNull()
+            if (peerManager != null) {
+                val existed = peerManager.getPeerInfo(peerID) != null ||
+                    peerManager.getPeerNickname(peerID) != null
+                peerManager.removePeer(peerID)
+                removed = removed || existed
+            }
+        }
+
+        val wifi = (mesh as? WifiAwareMeshService)
+            ?: runCatching { WifiAwareController.getService() }.getOrNull()
+        if (wifi != null) {
+            val meshCore = runCatching {
+                WifiAwareMeshService::class.java.getDeclaredField("meshCore").run {
+                    isAccessible = true
+                    get(wifi) as? MeshCore
+                }
+            }.getOrNull()
+            if (meshCore != null) {
+                val existed = meshCore.getPeerInfo(peerID) != null ||
+                    meshCore.getPeerNickname(peerID) != null
+                meshCore.removePeer(peerID)
+                removed = removed || existed
+            }
+        }
+
+        return removed
+    }
+
+    private fun syntheticMeshMessageId(peerID: String): String = "testhook-synthetic-mesh-$peerID"
+
+    private fun syntheticPrivateMessageId(peerID: String): String = "testhook-synthetic-dm-$peerID"
+
+    private fun syntheticPeerKeys(peerID: String): Pair<ByteArray, ByteArray> {
+        val seed = MessageDigest.getInstance("SHA-256").digest("testhook-synthetic:$peerID".toByteArray())
+        val noiseKey = seed.copyOfRange(0, 32)
+        val signingKey = MessageDigest.getInstance("SHA-256").digest(noiseKey)
+        return noiseKey to signingKey
     }
 
     private suspend fun connect(peerID: String, intent: Intent): JSONObject {
@@ -247,24 +428,17 @@ object TestHookDriver {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_RECV_TIMEOUT_MS)
         val fromPeer = intent.getStringExtra("peer")
         val contains = intent.getStringExtra("contains")
-        val startTime = System.currentTimeMillis()
         val mesh = mesh(context)
-        val match = withTimeoutOrNull(timeoutMs) {
-            AppStateStore.privateMessages.first { conversations ->
-                conversations.values.flatten().any { msg ->
-                    msg.timestamp.time >= startTime &&
-                        msg.senderPeerID != mesh.myPeerID &&
-                        (fromPeer == null || msg.senderPeerID == fromPeer) &&
-                        (contains == null || msg.content.contains(contains))
-                }
-            }
-        } ?: return err("dm_recv", "timeout after ${timeoutMs}ms")
-        val msg = match.values.flatten().first { msg ->
-            msg.timestamp.time >= startTime &&
-                msg.senderPeerID != mesh.myPeerID &&
+        val matcher = ArrivedMessageMatcher(AppStateStore.privateMessages.value.values.flatten()) { msg ->
+            msg.senderPeerID != mesh.myPeerID &&
                 (fromPeer == null || msg.senderPeerID == fromPeer) &&
                 (contains == null || msg.content.contains(contains))
         }
+        val msg = withTimeoutOrNull(timeoutMs) {
+            AppStateStore.privateMessages
+                .mapNotNull { conversations -> matcher.firstArrived(conversations.values.flatten()) }
+                .first()
+        } ?: return err("dm_recv", "timeout after ${timeoutMs}ms")
         return ok("dm_recv")
             .put("from", msg.senderPeerID)
             .put("sender", msg.sender)
@@ -276,20 +450,19 @@ object TestHookDriver {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_RECV_TIMEOUT_MS)
         val contains = intent.getStringExtra("contains")
         val channel = intent.getStringExtra("channel")
-        val startTime = System.currentTimeMillis()
         val mesh = mesh(context)
-        val matches: (com.bitchat.android.model.BitchatMessage) -> Boolean = { msg ->
-            msg.timestamp.time >= startTime &&
-                msg.senderPeerID != mesh.myPeerID &&
+        val accepts: (com.bitchat.android.model.BitchatMessage) -> Boolean = { msg ->
+            msg.senderPeerID != mesh.myPeerID &&
                 (contains == null || msg.content.contains(contains)) &&
                 (channel == null || msg.channel == channel)
         }
         val found = withTimeoutOrNull(timeoutMs) {
             if (channel != null) {
-                AppStateStore.channelMessages.first { m -> m.values.flatten().any(matches) }
-                    .values.flatten().first(matches)
+                val matcher = ArrivedMessageMatcher(AppStateStore.channelMessages.value.values.flatten(), accepts)
+                AppStateStore.channelMessages.mapNotNull { m -> matcher.firstArrived(m.values.flatten()) }.first()
             } else {
-                AppStateStore.publicMessages.first { l -> l.any(matches) }.first(matches)
+                val matcher = ArrivedMessageMatcher(AppStateStore.publicMessages.value, accepts)
+                AppStateStore.publicMessages.mapNotNull(matcher::firstArrived).first()
             }
         } ?: return err("msg_recv", "timeout after ${timeoutMs}ms")
         return ok("msg_recv")
@@ -507,6 +680,9 @@ object TestHookDriver {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
         val mesh = mesh(context)
         LiveVoicePreferences.setEnabled(context, true)
+        intent.getStringExtra("group")?.let { group ->
+            return pttSendToGroup(context, group, durationMs, timeoutMs)
+        }
         val recipient = requestedPeer?.let {
             PrivateMediaRecipientResolver.resolve(it, mesh)
                 ?: return err("ptt_send", "no active mesh route for private conversation")
@@ -516,26 +692,9 @@ object TestHookDriver {
             if (handshake.optString("status") != "ok") return handshake.put("cmd", "ptt_send")
         }
         val target = LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipient?.meshPeerID, payload) }
-        val recorder = LiveVoiceCapture(
-            File(context.filesDir, "voicenotes/outgoing"),
-            target,
-            syntheticPcm = true
-        )
-        val pendingFile = recorder.start() ?: return err("ptt_send", "live codec failed to start")
-        delay(durationMs)
-        val finalFile = recorder.stop(canceled = false)
-            ?: return err("ptt_send", "capture did not produce a finalized note")
-        val captureStats = recorder.stats()
-        if (finalFile != pendingFile || !finalFile.isFile) {
-            return err("ptt_send", "finalized note is unavailable")
-        }
-        val content = withContext(Dispatchers.IO) { finalFile.readBytes() }
-        val packet = BitchatFilePacket(
-            fileName = finalFile.name,
-            fileSize = content.size.toLong(),
-            mimeType = "audio/mp4",
-            content = content
-        )
+        val burst = captureTone(context, target, durationMs)
+            ?: return err("ptt_send", "live codec did not produce a finalized note")
+        val packet = burst.note
         val encoded = packet.encode() ?: return err("ptt_send", "failed to encode finalized note")
         val transferId = sha256Hex(encoded)
         return coroutineScope {
@@ -558,28 +717,112 @@ object TestHookDriver {
             val event = withTimeoutOrNull(timeoutMs) { completion.await() }
                 ?: return@coroutineScope err("ptt_send", "timeout waiting for finalized note transfer")
             if (event.failed) return@coroutineScope err("ptt_send", "finalized note transfer failed")
-            ok("ptt_send")
-                .put("live", true)
-                .put("scope", if (recipient == null) "public" else "dm")
-                .put("duration_ms", durationMs)
-                .put("burst_id", LiveVoiceManager.burstIDFromVoiceFileName(finalFile.name))
-                .put("bytes", content.size)
-                .put("queued_pcm_frames", captureStats.queuedPcmFrames)
-                .put("encoded_frames", captureStats.encodedFrames)
-                .put("data_packets", captureStats.dataPackets)
-                .put("dropped_oversize_frames", captureStats.droppedOversizeFrames)
-                .put("outbound_packets", captureStats.outboundPackets)
-                .put("delivered_packets", captureStats.deliveredPackets)
+            burst.result(if (recipient == null) "public" else "dm", durationMs)
         }
+    }
+
+    /** A finished synthetic hold: what was streamed live, and the note that follows it. */
+    private class ToneBurst(
+        val file: File,
+        val note: BitchatFilePacket,
+        private val capture: LiveVoiceCapture
+    ) {
+        fun result(scope: String, durationMs: Long): JSONObject {
+            val stats = capture.stats()
+            return ok("ptt_send")
+                .put("live", true)
+                .put("scope", scope)
+                .put("duration_ms", durationMs)
+                .put("burst_id", LiveVoiceManager.burstIDFromVoiceFileName(file.name))
+                .put("bytes", note.content.size)
+                .put("queued_pcm_frames", stats.queuedPcmFrames)
+                .put("encoded_frames", stats.encodedFrames)
+                .put("data_packets", stats.dataPackets)
+                .put("dropped_oversize_frames", stats.droppedOversizeFrames)
+                .put("outbound_packets", stats.outboundPackets)
+                .put("delivered_packets", stats.deliveredPackets)
+        }
+    }
+
+    /** Streams a synthetic tone, never the microphone, to [target]. */
+    private suspend fun captureTone(
+        context: Context,
+        target: LiveVoiceTarget,
+        durationMs: Long
+    ): ToneBurst? {
+        val capture = LiveVoiceCapture(
+            File(context.filesDir, "voicenotes/outgoing"),
+            target,
+            syntheticPcm = true
+        )
+        val pendingFile = capture.start() ?: return null
+        delay(durationMs)
+        val file = capture.stop(canceled = false)
+        if (file != pendingFile || !file.isFile) return null
+        val content = withContext(Dispatchers.IO) { file.readBytes() }
+        val note = BitchatFilePacket(
+            fileName = file.name,
+            fileSize = content.size.toLong(),
+            mimeType = "audio/mp4",
+            content = content
+        )
+        return ToneBurst(file, note, capture)
+    }
+
+    /**
+     * Speaks live to the group members in range, then sends the note the way the app does: over
+     * the internet. `note_status` is how that went; the live part does not depend on it.
+     */
+    private suspend fun pttSendToGroup(
+        context: Context,
+        group: String,
+        durationMs: Long,
+        timeoutMs: Long
+    ): JSONObject {
+        val groups = GroupRuntime.getInstance(context)
+        val listeners = groups.liveListenerCount(group)
+        val target = groups.liveVoiceTarget(group)
+            ?: return err("ptt_send", "no group member in range")
+        val burst = captureTone(context, target, durationMs)
+            ?: return err("ptt_send", "live codec did not produce a finalized note")
+        val messageID = UUID.randomUUID().toString().uppercase()
+        val shown = AppStateStore.addPrivateMessageDurably(
+            group,
+            BitchatMessage(
+                id = messageID,
+                sender = AppStateStore.nickname.value.orEmpty(),
+                content = burst.file.absolutePath,
+                type = BitchatMessageType.Audio,
+                timestamp = Date(),
+                isPrivate = true,
+                senderPeerID = mesh(context).myPeerID,
+                deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
+                wireMessageID = messageID
+            ),
+            forceRead = true
+        )
+        if (!shown) return err("ptt_send", "the note could not be saved to the group")
+        RemoteMediaService.getInstance(context).send(group, "", messageID, burst.note)
+        val status = withTimeoutOrNull(timeoutMs) {
+            AppStateStore.privateMessages
+                .mapNotNull { chats ->
+                    chats[group].orEmpty().firstOrNull { it.id == messageID }?.deliveryStatus
+                }
+                .first { it !is DeliveryStatus.PartiallyDelivered }
+        }
+        return burst.result("group", durationMs)
+            .put("listeners", listeners)
+            .put("note_status", status?.javaClass?.simpleName)
     }
 
     private suspend fun pttRecv(context: Context, intent: Intent): JSONObject {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
         val fromPeer = intent.getStringExtra("peer")
-        val expectedScope = if (intent.getStringExtra("scope") == "public") {
-            LiveVoiceScope.PUBLIC_MESH
-        } else {
-            LiveVoiceScope.DIRECT_MESSAGE
+        val scopeName = intent.getStringExtra("scope") ?: "dm"
+        val expectedScope = when (scopeName) {
+            "public" -> LiveVoiceScope.PUBLIC_MESH
+            "group" -> LiveVoiceScope.GROUP
+            else -> LiveVoiceScope.DIRECT_MESSAGE
         }
         LiveVoicePreferences.setEnabled(context, true)
         var finished: LiveVoiceEvent.Finished? = null
@@ -599,19 +842,27 @@ object TestHookDriver {
                 }
                 matches && event is LiveVoiceEvent.Absorbed
             } as LiveVoiceEvent.Absorbed
-        } ?: return err("ptt_recv", "timeout waiting for live burst and finalized note")
+        }
+        // A group's note needs the internet, so what was heard live counts without it.
+        val heard = absorbed ?: finished?.takeIf { expectedScope == LiveVoiceScope.GROUP }
+            ?: return err("ptt_recv", "timeout waiting for live burst and finalized note")
         val analysis = liveSnapshot?.let { snapshot ->
             try {
                 withContext(Dispatchers.IO) { PttTestAudioAnalyzer.analyze(snapshot) }
             } finally {
                 snapshot.delete()
             }
-        } ?: return err("ptt_recv", "live AAC snapshot was unavailable")
+        } ?: return err(
+            "ptt_recv",
+            "live AAC snapshot was unavailable, ${finished?.missingPackets} packets missing"
+        )
         return ok("ptt_recv")
             .put("live_observed", finished != null)
-            .put("scope", if (expectedScope == LiveVoiceScope.PUBLIC_MESH) "public" else "dm")
-            .put("from", absorbed.peerID)
-            .put("burst_id", absorbed.burstID)
+            .put("scope", scopeName)
+            .put("from", heard.peerID)
+            .put("burst_id", heard.burstID)
+            .put("note_absorbed", absorbed != null)
+            .put("conversations", conversationsShowing(heard.burstID))
             .put("frames", finished?.frames ?: 0)
             .put("data_packets", finished?.dataPackets ?: 0)
             .put("bytes", finished?.bytes ?: 0)
@@ -623,6 +874,15 @@ object TestHookDriver {
             .put("longest_silent_block_run", analysis.longestSilentBlockRun)
             .put("zero_crossings_per_second", analysis.zeroCrossingsPerSecond)
     }
+
+    /** The conversations that show this burst, one entry for each row. */
+    private fun conversationsShowing(burstID: String): JSONArray = JSONArray(
+        AppStateStore.privateMessages.value.flatMap { (conversationID, messages) ->
+            messages
+                .filter { it.content.contains(burstID, ignoreCase = true) }
+                .map { conversationID }
+        }
+    )
 
     // MARK: - Raw packet injection
 

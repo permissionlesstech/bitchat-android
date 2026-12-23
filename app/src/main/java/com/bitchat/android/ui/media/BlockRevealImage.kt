@@ -24,7 +24,7 @@ fun BlockRevealImage(
     modifier: Modifier = Modifier
 ) {
     val frac = progress.coerceIn(0f, 1f)
-    Canvas(modifier = modifier.fillMaxWidth()) {
+    Canvas(modifier = modifier) {
         drawProgressive(bitmap, frac, blocksX, blocksY)
     }
 }

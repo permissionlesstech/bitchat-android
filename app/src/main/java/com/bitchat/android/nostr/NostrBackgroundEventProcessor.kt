@@ -1,13 +1,24 @@
 package com.bitchat.android.nostr
 
 import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.service.notifications.ChannelAttention
+import com.bitchat.android.service.notifications.ChannelNotificationMatcher
+import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,10 +32,14 @@ import kotlinx.coroutines.launch
  */
 internal class NostrBackgroundEventProcessor(
     application: Application,
-    parentScope: CoroutineScope
+    parentScope: CoroutineScope,
+    participantStore: GeohashParticipantStore = NostrBackgroundRuntime.participants,
+    processingDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
+    signatureVerificationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    directMessageDecryptionDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 ) {
     private val scope = CoroutineScope(
-        parentScope.coroutineContext + Dispatchers.IO.limitedParallelism(1)
+        parentScope.coroutineContext + processingDispatcher
     )
     private val state = ChatState(scope)
     private val dataManager = DataManager(application.applicationContext).apply {
@@ -33,7 +48,7 @@ internal class NostrBackgroundEventProcessor(
         loadGeohashBlockedUsers()
     }
     private val messageManager = MessageManager(state)
-    private val geohashRepository = GeohashRepository(application, state, dataManager)
+    private val geohashRepository = GeohashRepository(application, state, dataManager, scope, participantStore)
     private val privateChatManager = PrivateChatManager(
         state = state,
         messageManager = messageManager,
@@ -45,12 +60,20 @@ internal class NostrBackgroundEventProcessor(
         },
         trackUnreadMessages = false
     )
+    private val notifications by lazy {
+        NotificationManager(
+            application.applicationContext,
+            NotificationManagerCompat.from(application.applicationContext)
+        )
+    }
     private val geohashMessageHandler = GeohashMessageHandler(
         application = application,
         repo = geohashRepository,
         scope = scope,
         dataManager = dataManager,
-        addChannelMessage = AppStateStore::addChannelMessage
+        addChannelMessage = AppStateStore::addChannelMessage,
+        signatureVerificationDispatcher = signatureVerificationDispatcher,
+        onChannelMessageAccepted = ::notifyGeohashAttentionIfNeeded
     )
     private val directMessageHandler = NostrDirectMessageHandler(
         application = application,
@@ -59,10 +82,41 @@ internal class NostrBackgroundEventProcessor(
         updateDeliveryStatus = ::updateDeliveryStatus,
         scope = scope,
         repo = geohashRepository,
-        dataManager = dataManager
+        dataManager = dataManager,
+        decryptionDispatcher = directMessageDecryptionDispatcher,
+        onGroupMessage = { GroupRuntime.getInstance(application).onNostrMessage(it) },
+        onGroupState = { type, payload, senderPubkeyHex ->
+            GroupRuntime.getInstance(application).onNostrState(type, payload, senderPubkeyHex)
+        },
+        onNotifyPrivateMessage = { conversationID, senderNickname, message ->
+            notifications.syncFocusFromApp()
+            notifications.showPrivateMessageNotification(
+                senderPeerID = conversationID,
+                senderNickname = senderNickname,
+                messageContent = NotificationTextUtils.buildPrivateMessagePreview(message)
+            )
+        },
+        onNotifyFavorite = { conversationID, senderNickname, isMutual ->
+            notifications.syncFocusFromApp()
+            notifications.showFavoriteNotification(
+                conversationID = conversationID,
+                senderNickname = senderNickname,
+                isMutual = isMutual
+            )
+        }
     )
 
+    private val prefs = application.applicationContext.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)
+    @Volatile private var blockListsDirty = false
+    @Volatile private var loadedBlockListGeneration = DataManager.blockListGeneration()
+    private val prefsChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key.contains("blocked", ignoreCase = true)) {
+            blockListsDirty = true
+        }
+    }
+
     init {
+        prefs.registerOnSharedPreferenceChangeListener(prefsChangeListener)
         // Keep the headless state aligned with messages sent or received through other transports.
         // This preserves duplicate detection and focused-conversation behavior without retaining UI.
         scope.launch {
@@ -108,8 +162,44 @@ internal class NostrBackgroundEventProcessor(
         AppStateStore.updatePrivateMessageStatus(messageId, status)
     }
 
+    private fun notifyGeohashAttentionIfNeeded(
+        geohash: String,
+        message: BitchatMessage,
+        myPubkeyHex: String
+    ) {
+        if (MessageReactionCodec.isReaction(message)) return
+        // Skip historical backfill when opening/subscribing to a geohash channel.
+        val ageMs = System.currentTimeMillis() - message.timestamp.time
+        if (ageMs > GEOHASH_LIVE_NOTIFY_MAX_AGE_MS) return
+
+        val myNickname = state.getNicknameValue().ifBlank { dataManager.loadNickname() }
+        val attention = ChannelNotificationMatcher.classify(
+            content = message.content,
+            myNickname = myNickname,
+            myPubkeySuffix = myPubkeyHex.takeLast(4)
+        )
+        if (attention == ChannelAttention.NONE) return
+
+        notifications.syncFocusFromApp()
+        notifications.showGeohashNotification(
+            geohash = geohash,
+            senderNickname = message.sender,
+            messageContent = message.content,
+            isMention = attention == ChannelAttention.MENTION,
+            isReply = attention == ChannelAttention.REPLY
+        )
+    }
+
     private fun refreshBlockLists() {
+        val currentGeneration = DataManager.blockListGeneration()
+        if (!blockListsDirty && currentGeneration == loadedBlockListGeneration) return
+        blockListsDirty = false
+        loadedBlockListGeneration = currentGeneration
         dataManager.loadBlockedUsers()
         dataManager.loadGeohashBlockedUsers()
+    }
+
+    private companion object {
+        private const val GEOHASH_LIVE_NOTIFY_MAX_AGE_MS = 2 * 60 * 1000L
     }
 }

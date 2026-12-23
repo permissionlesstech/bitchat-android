@@ -1,18 +1,29 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.text.ROUNDED_HIGHLIGHT_TAG
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
-import com.bitchat.android.ui.theme.BitchatPalette
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
+import java.text.Normalizer
 import java.util.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Utility functions for ChatScreen UI components
@@ -22,8 +33,23 @@ import java.util.*
 /** Opacity applied to the `#abcd` disambiguation suffix so the readable name dominates. */
 internal const val SUFFIX_ALPHA = ChatVisualTokens.SenderSuffixAlpha
 
-/** Compact transcript timestamp; seconds add noise without helping conversation scanning. */
+/** 24-hour transcript timestamp; seconds add noise without helping conversation scanning. */
 internal const val CHAT_TIMESTAMP_PATTERN = "HH:mm"
+
+/** The transcript time pattern for [locale]: `21:05`, or `9:05 PM` where the user keeps 12 hours. */
+internal fun messageTimePattern(locale: Locale, is24Hour: Boolean): String =
+    if (is24Hour) CHAT_TIMESTAMP_PATTERN
+    else android.text.format.DateFormat.getBestDateTimePattern(locale, "hma")
+
+/** Formats message times the way the phone's clock does. */
+@Composable
+internal fun rememberMessageTimeFormatter(): SimpleDateFormat {
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+    return remember(locale, is24Hour) {
+        SimpleDateFormat(messageTimePattern(locale, is24Hour), locale)
+    }
+}
 
 /** Background opacity for a mention chip referring to somebody else. */
 internal const val MENTION_CHIP_ALPHA = ChatVisualTokens.HighlightAlpha
@@ -40,6 +66,10 @@ internal const val MENTION_CHIP_ALPHA_SELF = ChatVisualTokens.HighlightAlpha
  */
 internal val MENTION_TOKEN_REGEX = Regex("@([\\p{L}0-9_]+(?:#[a-fA-F0-9]{4})?)")
 
+private val HASHTAG_TOKEN_REGEX = Regex("#([a-zA-Z0-9_]+)")
+private const val EMAIL_LOCAL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_%+"
+private const val URL_TRAILING_PUNCTUATION = ".,;:!?'\""
+
 /**
  * Get RSSI-based color for signal strength visualization
  */
@@ -55,90 +85,6 @@ fun getRSSIColor(rssi: Int): Color {
 
 /** Thin space (U+2009) separating a display name from its `#abcd` disambiguation suffix. */
 internal const val SUFFIX_THIN_SPACE = " "
-
-/**
- * Build the sender label shown above the first message of a group.
- *
- * Renders `@name` plus a dimmed `#abcd` suffix, separated by a thin space. The name carries
- * a `nickname_click` annotation for everyone except yourself.
- */
-fun formatTextMessageSender(
-    message: BitchatMessage,
-    currentUserNickname: String,
-    myPeerID: String,
-    palette: BitchatPalette
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
-    val senderColor = if (isSelf) {
-        palette.accentOrange
-    } else {
-        colorForPeer(peerIdentityForMessage(message), palette)
-    }
-    val senderWeight = FontWeight.SemiBold
-    val (baseName, suffix) = splitSuffix(message.sender)
-
-    builder.pushStyle(
-        SpanStyle(
-            color = senderColor,
-            fontSize = ChatVisualTokens.SenderFontSize,
-            fontWeight = senderWeight
-        )
-    )
-    builder.append("@")
-    val nicknameStart = builder.length
-    builder.append(truncateNickname(baseName))
-    val nicknameEnd = builder.length
-    if (!isSelf) {
-        builder.addStringAnnotation(
-            tag = "nickname_click",
-            annotation = message.originalSender ?: message.sender,
-            start = nicknameStart,
-            end = nicknameEnd
-        )
-    }
-    builder.pop()
-
-    if (suffix.isNotEmpty()) {
-        builder.append(SUFFIX_THIN_SPACE)
-        builder.pushStyle(
-            SpanStyle(
-                color = senderColor.copy(alpha = SUFFIX_ALPHA),
-                fontSize = ChatVisualTokens.SenderFontSize,
-                fontWeight = FontWeight.Normal
-            )
-        )
-        builder.append(suffix)
-        builder.pop()
-    }
-
-    return builder.toAnnotatedString()
-}
-
-/**
- * Build the compact timestamp and optional proof-of-work label.
- *
- * Used standalone by media rows; text messages get the same span appended inline to the end of
- * their body via [appendBodyTimestamp].
- */
-fun formatTextMessageMetadata(
-    message: BitchatMessage,
-    timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault())
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    builder.pushStyle(
-        SpanStyle(
-            color = Color.Gray.copy(alpha = 0.7f),
-            fontSize = (BASE_FONT_SIZE - 4).sp
-        )
-    )
-    builder.append(timeFormatter.format(message.timestamp))
-    message.powDifficulty?.takeIf { it > 0 }?.let { bits ->
-        builder.append(" ⛨${bits}b")
-    }
-    builder.pop()
-    return builder.toAnnotatedString()
-}
 
 /**
  * Append the timestamp (and optional PoW difficulty) directly after the message body so it
@@ -162,29 +108,12 @@ private fun appendTimestampText(
 private fun appendBodyTimestamp(
     builder: AnnotatedString.Builder,
     message: BitchatMessage,
-    palette: BitchatPalette,
+    palette: PaperPalette,
     timeFormatter: SimpleDateFormat,
 ) {
     builder.pushStyle(
         SpanStyle(
-            color = palette.textTertiary,
-            fontSize = ChatVisualTokens.SystemTimeFontSize,
-            fontWeight = FontWeight.Normal,
-        )
-    )
-    appendTimestampText(builder, message, timeFormatter)
-    builder.pop()
-}
-
-private fun appendMutedTimestamp(
-    builder: AnnotatedString.Builder,
-    message: BitchatMessage,
-    contentColor: Color,
-    timeFormatter: SimpleDateFormat,
-) {
-    builder.pushStyle(
-        SpanStyle(
-            color = contentColor.copy(alpha = ChatVisualTokens.MutedTextAlpha),
+            color = palette.inkFaint,
             fontSize = ChatVisualTokens.SystemTimeFontSize,
             fontWeight = FontWeight.Normal,
         )
@@ -194,8 +123,8 @@ private fun appendMutedTimestamp(
 }
 
 /**
- * Build the message body: neutral text with mention/URL/geohash accents, followed by an inline
- * trailing timestamp.
+ * Build the message body: neutral text with mention/URL/geohash accents, followed by an optional
+ * inline trailing timestamp.
  *
  * Body text is intentionally neutral rather than peer-colored. Colour is reserved for
  * `@names`, which is what makes a busy channel scannable.
@@ -203,12 +132,17 @@ private fun appendMutedTimestamp(
 fun formatTextMessageBody(
     message: BitchatMessage,
     currentUserNickname: String,
-    palette: BitchatPalette,
+    palette: PaperPalette,
     contentColor: Color,
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()),
-    includeTimestamp: Boolean = true
+    includeTimestamp: Boolean = true,
+    /**
+     * True when the body sits on the user's own solid bubble. Peer hues have too little contrast
+     * on filled self bubbles, so mentions render in the content colour without a background chip.
+     */
+    onInk: Boolean = false,
 ): AnnotatedString {
     val builder = AnnotatedString.Builder()
 
@@ -220,108 +154,12 @@ fun formatTextMessageBody(
         contentColor = contentColor,
         linkColor = linkColor,
         mentionPeerIdentities = mentionPeerIdentities,
+        onInk = onInk,
     )
 
     if (includeTimestamp) {
         appendBodyTimestamp(builder, message, palette, timeFormatter)
     }
-    return builder.toAnnotatedString()
-}
-
-/**
- * Build a system / background-action line, e.g. `// Tor started. Routing all chats… 11:09:56`.
- *
- * The `//` prefix reads as machine narration in a monospace context and is far quieter than
- * the previous `* italic asterisk *` treatment, which competed with real messages.
- */
-fun formatSystemMessage(
-    message: BitchatMessage,
-    contentColor: Color,
-    timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault())
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    builder.pushStyle(
-        SpanStyle(
-            color = contentColor.copy(alpha = ChatVisualTokens.MutedTextAlpha),
-            fontSize = ChatVisualTokens.SystemActionFontSize,
-            fontWeight = FontWeight.Medium,
-        )
-    )
-    builder.append("// ")
-    builder.append(message.content)
-    builder.pop()
-
-    appendMutedTimestamp(builder, message, contentColor, timeFormatter)
-    return builder.toAnnotatedString()
-}
-
-/**
- * Header line for media (image / audio / file) rows.
- *
- * Matches the text-message treatment: `@name#abcd` with no angle brackets, followed by an
- * inline trailing timestamp. Media rows have no body text to trail, so the timestamp sits on
- * the same line as the name.
- */
-fun formatMessageHeaderAnnotatedString(
-    message: BitchatMessage,
-    currentUserNickname: String,
-    myPeerID: String,
-    palette: BitchatPalette,
-    contentColor: Color,
-    timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()),
-    includeSender: Boolean = true
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
-
-    if (message.sender == "system") {
-        return formatSystemMessage(message, contentColor, timeFormatter)
-    }
-
-    if (includeSender) {
-        val baseColor = if (isSelf) {
-            palette.accentOrange
-        } else {
-            colorForPeer(peerIdentityForMessage(message), palette)
-        }
-        val (baseName, suffix) = splitSuffix(message.sender)
-
-        builder.pushStyle(
-            SpanStyle(
-                color = baseColor,
-                fontSize = ChatVisualTokens.SenderFontSize,
-                fontWeight = FontWeight.SemiBold,
-            )
-        )
-        builder.append("@")
-        val nicknameStart = builder.length
-        builder.append(truncateNickname(baseName))
-        val nicknameEnd = builder.length
-        if (!isSelf) {
-            builder.addStringAnnotation(
-                tag = "nickname_click",
-                annotation = (message.originalSender ?: message.sender),
-                start = nicknameStart,
-                end = nicknameEnd
-            )
-        }
-        builder.pop()
-
-        if (suffix.isNotEmpty()) {
-            builder.append(SUFFIX_THIN_SPACE)
-            builder.pushStyle(
-                SpanStyle(
-                    color = baseColor.copy(alpha = SUFFIX_ALPHA),
-                    fontSize = ChatVisualTokens.SenderFontSize,
-                    fontWeight = FontWeight.Normal,
-                )
-            )
-            builder.append(suffix)
-            builder.pop()
-        }
-    }
-
-    appendMutedTimestamp(builder, message, contentColor, timeFormatter)
     return builder.toAnnotatedString()
 }
 
@@ -343,6 +181,97 @@ fun splitSuffix(name: String): Pair<String, String> {
 }
 
 /**
+ * Resolve a typed nickname to a mesh peer ID.
+ *
+ * An unsuffixed name is accepted only when it identifies exactly one peer.
+ * Colliding nicknames must be disambiguated with the `#xxxx` people-list suffix
+ * (first four hex characters of the peer ID), matching mention coloring.
+ */
+internal sealed class NicknameResolution {
+    data class Unique(val peerID: String) : NicknameResolution()
+    data object None : NicknameResolution()
+    data object Ambiguous : NicknameResolution()
+}
+
+private fun canonicalNickname(name: String): String = Normalizer.normalize(
+    Normalizer.normalize(name.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT),
+    Normalizer.Form.NFC
+)
+
+internal fun resolvePeerIDForNickname(
+    query: String,
+    nicknames: Map<String, String>,
+    suffixOf: (String) -> String = { "#${it.take(4)}" },
+): NicknameResolution {
+    val target = query.trim().removePrefix("@")
+    if (target.isEmpty()) return NicknameResolution.None
+
+    val (base, suffix) = splitSuffix(target)
+    val matches = linkedSetOf<String>()
+    for ((peerID, nickname) in nicknames) {
+        // A claimed suffix is display text, never proof of the peer's identity.
+        val nick = splitSuffix(nickname.trim()).first
+        if (suffix.isEmpty() && canonicalNickname(nick) == canonicalNickname(base)) {
+            matches.add(peerID)
+            continue
+        }
+        if (suffix.isNotEmpty() && canonicalNickname(nick) == canonicalNickname(base)) {
+            if (suffixOf(peerID).equals(suffix, ignoreCase = true)) {
+                matches.add(peerID)
+            }
+        }
+    }
+    return when (matches.size) {
+        0 -> NicknameResolution.None
+        1 -> NicknameResolution.Unique(matches.first())
+        else -> NicknameResolution.Ambiguous
+    }
+}
+
+internal fun uniquePeerIDForNickname(
+    query: String,
+    nicknames: Map<String, String>,
+    suffixOf: (String) -> String = { "#${it.take(4)}" },
+): String? = (resolvePeerIDForNickname(query, nicknames, suffixOf) as? NicknameResolution.Unique)?.peerID
+
+/** First four hex characters of a mesh peer ID, matching mention coloring. */
+internal fun meshPeerSuffix(peerID: String): String = "#${peerID.take(4)}"
+
+internal fun canonicalNicknameBase(name: String): String = canonicalNickname(splitSuffix(name.trim()).first)
+
+internal fun duplicateMeshBaseNames(nicknames: Map<String, String>): Set<String> =
+    nicknames.values
+        .groupingBy { canonicalNicknameBase(it) }
+        .eachCount()
+        .filterValues { it > 1 }
+        .keys
+
+/**
+ * People-list / autocomplete suffix for a mesh peer.
+ *
+ * Mesh nicknames are stored unsuffixed, unlike some geohash announcements, so a collision
+ * has to derive `#xxxx` from the peer ID, never from self-claimed nickname text.
+ */
+internal fun meshIdentitySuffix(
+    peerID: String,
+    displayName: String,
+    showHashSuffix: Boolean,
+): String {
+    if (!showHashSuffix) return ""
+    return meshPeerSuffix(peerID)
+}
+
+internal fun disambiguatedMeshDisplayName(
+    peerID: String,
+    displayName: String,
+    duplicateBaseNames: Set<String>,
+): String {
+    val baseName = splitSuffix(displayName.trim()).first
+    val showSuffix = canonicalNickname(baseName) in duplicateBaseNames
+    return baseName + meshIdentitySuffix(peerID, displayName, showSuffix)
+}
+
+/**
  * Build a case-insensitive mention-token lookup from canonical peer identities.
  *
  * Suffixed names such as `alice#04af` resolve exactly. Their unsuffixed base is only retained when
@@ -352,7 +281,14 @@ fun splitSuffix(name: String): Pair<String, String> {
 internal fun buildMentionPeerIdentityMap(
     messages: List<BitchatMessage>,
     knownPeers: List<Pair<String, PeerIdentity>> = emptyList(),
-): Map<String, PeerIdentity> {
+): Map<String, PeerIdentity> = resolveMentionCandidates(
+    buildMentionCandidates(messages, knownPeers)
+)
+
+internal fun buildMentionCandidates(
+    messages: List<BitchatMessage>,
+    knownPeers: List<Pair<String, PeerIdentity>> = emptyList(),
+): Map<String, Set<PeerIdentity>> {
     val candidates = linkedMapOf<String, MutableSet<PeerIdentity>>()
 
     fun add(displayName: String, identity: PeerIdentity) {
@@ -375,9 +311,37 @@ internal fun buildMentionPeerIdentityMap(
         .forEach { add(it.sender, peerIdentityForMessage(it)) }
     knownPeers.forEach { (displayName, identity) -> add(displayName, identity) }
 
+    return candidates
+}
+
+internal fun resolveMentionCandidates(
+    history: Map<String, Set<PeerIdentity>>,
+    participants: Map<String, Set<PeerIdentity>> = emptyMap(),
+): Map<String, PeerIdentity> {
+    val candidates = history.toMutableMap()
+    participants.forEach { (token, identities) ->
+        candidates[token] = candidates[token].orEmpty() + identities
+    }
     return candidates.mapNotNull { (token, identities) ->
         identities.singleOrNull()?.let { token to it }
     }.toMap()
+}
+
+/** History scanning never runs during composition or because presence alone changed. */
+@Composable
+internal fun rememberMentionPeerIdentities(
+    messages: List<BitchatMessage>,
+    knownPeers: List<Pair<String, PeerIdentity>> = emptyList(),
+    conversationKey: Any? = null,
+): Map<String, PeerIdentity> {
+    var history by remember(conversationKey) {
+        mutableStateOf<Map<String, Set<PeerIdentity>>>(emptyMap())
+    }
+    LaunchedEffect(conversationKey, messages) {
+        history = withContext(Dispatchers.Default) { buildMentionCandidates(messages) }
+    }
+    val participants = remember(knownPeers) { buildMentionCandidates(emptyList(), knownPeers) }
+    return remember(history, participants) { resolveMentionCandidates(history, participants) }
 }
 
 internal fun resolveMentionPeerIdentity(
@@ -399,7 +363,7 @@ internal fun resolveMentionPeerIdentity(
 internal fun colorForMention(
     mention: String,
     mentionPeerIdentities: Map<String, PeerIdentity>,
-    palette: BitchatPalette,
+    palette: PaperPalette,
 ): Color {
     val mentionWithoutAt = mention.trim().removePrefix("@")
     val identity = resolveMentionPeerIdentity(mentionWithoutAt, mentionPeerIdentities)
@@ -434,14 +398,32 @@ private fun appendIOSFormattedContent(
     builder: AnnotatedString.Builder,
     content: String,
     currentUserNickname: String,
-    palette: BitchatPalette,
+    palette: PaperPalette,
     contentColor: Color,
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity>,
+    onInk: Boolean = false,
 ) {
-    val hashtagPattern = "#([a-zA-Z0-9_]+)".toRegex()
-    
-    val hashtagMatches = hashtagPattern.findAll(content).toList()
+    // Sizes are inherited from the text style, so the same spans serve the sans Soft Paper
+    // transcript and the mono Matrix one.
+    val plainStyle = SpanStyle(
+        color = contentColor,
+        fontWeight = FontWeight.Normal
+    )
+    // Plain sentences are the common case. Compiling a hashtag pattern and
+    // running the URL detector on them dominated row formatting.
+    if (content.indexOf('@') < 0 && content.indexOf('#') < 0 &&
+        content.indexOf('.') < 0 && content.indexOf(':') < 0
+    ) {
+        if (content.isNotEmpty()) {
+            builder.pushStyle(plainStyle)
+            builder.append(content)
+            builder.pop()
+        }
+        return
+    }
+
+    val hashtagMatches = HASHTAG_TOKEN_REGEX.findAll(content).toList()
     val mentionMatches = MENTION_TOKEN_REGEX.findAll(content).toList()
     
     // Combine and sort matches, but exclude hashtags that overlap with mentions
@@ -461,9 +443,11 @@ private fun appendIOSFormattedContent(
         }
     }
     
-    // Add all mention matches
+    // Add mention matches that are not the domain half of an email address.
     for (match in mentionMatches) {
-        allMatches.add(match.range to "mention") 
+        val before = content.getOrNull(match.range.first - 1)
+        if (before != null && before in EMAIL_LOCAL_CHARS) continue
+        allMatches.add(match.range to "mention")
     }
 
     // Add standalone geohash matches (e.g., "#9q") that are not part of another word
@@ -504,15 +488,9 @@ private fun appendIOSFormattedContent(
     
     allMatches.sortBy { it.first.first }
 
-    val plainStyle = SpanStyle(
-        color = contentColor,
-        fontSize = BASE_FONT_SIZE.sp,
-        fontWeight = FontWeight.Normal
-    )
     val linkStyle = SpanStyle(
         color = linkColor,
-        fontSize = BASE_FONT_SIZE.sp,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         textDecoration = TextDecoration.Underline
     )
 
@@ -539,7 +517,9 @@ private fun appendIOSFormattedContent(
 
                 // Mentions targeting you are the one thing worth shouting about.
                 val isMentionToMe = mBase == currentUserNickname
-                val mentionColor = if (isMentionToMe) {
+                val mentionColor = if (onInk) {
+                    contentColor
+                } else if (isMentionToMe) {
                     palette.accentOrange
                 } else {
                     colorForMention(
@@ -549,48 +529,60 @@ private fun appendIOSFormattedContent(
                     )
                 }
                 val chipAlpha = if (isMentionToMe) MENTION_CHIP_ALPHA_SELF else MENTION_CHIP_ALPHA
-                val mentionWeight = if (isMentionToMe) FontWeight.Bold else FontWeight.SemiBold
+                val mentionWeight = if (isMentionToMe || onInk) FontWeight.Bold else FontWeight.SemiBold
 
-                // A single outer span carrying the background makes the chip render as one
-                // continuous rectangle. Pushing the background per-token would leave hairline
-                // seams between "@", the name and the "#abcd" suffix.
-                builder.pushStyle(SpanStyle(background = mentionColor.copy(alpha = chipAlpha)))
+                // Coloured text only, except a mention of you, which gets a soft rounded
+                // background. Not on solid ink bubbles, where it would be a grey box.
+                val displayBase = "@${truncateNickname(mBase)}"
+                val isolated = RtlBidiHelper.isolateLtr(displayBase + mSuffix)
+                val tokenStart = builder.length + 1
+                builder.append(isolated)
+                val tokenEnd = builder.length - 1
+                val baseEnd = tokenStart + displayBase.length
 
-                builder.pushStyle(SpanStyle(
-                    color = mentionColor,
-                    fontSize = BASE_FONT_SIZE.sp,
-                    fontWeight = mentionWeight
-                ))
-                builder.append("@")
-                builder.append(truncateNickname(mBase))
-                builder.pop()
+                if (isMentionToMe && !onInk) {
+                    builder.addStringAnnotation(
+                        tag = ROUNDED_HIGHLIGHT_TAG,
+                        annotation = mentionColor.copy(alpha = chipAlpha).value.toString(),
+                        start = tokenStart,
+                        end = tokenEnd
+                    )
+                }
+                builder.addStyle(
+                    SpanStyle(
+                        color = mentionColor,
+                        fontWeight = mentionWeight
+                    ),
+                    start = tokenStart,
+                    end = baseEnd
+                )
 
                 // Hashtag suffix in lighter color
                 if (mSuffix.isNotEmpty()) {
-                    builder.pushStyle(SpanStyle(
-                        color = mentionColor.copy(alpha = SUFFIX_ALPHA),
-                        fontSize = BASE_FONT_SIZE.sp,
-                        fontWeight = mentionWeight
-                    ))
-                    builder.append(mSuffix)
-                    builder.pop()
+                    builder.addStyle(
+                        SpanStyle(
+                            color = mentionColor.copy(alpha = SUFFIX_ALPHA),
+                            fontWeight = mentionWeight
+                        ),
+                        start = baseEnd,
+                        end = tokenEnd
+                    )
                 }
-
-                builder.pop() // background chip
             }
             "hashtag" -> {
                 // Render general hashtags like normal content
                 builder.pushStyle(plainStyle)
-                builder.append(matchText)
+                builder.append(RtlBidiHelper.isolateLtr(matchText))
                 builder.pop()
             }
             else -> {
                 if (type == "geohash") {
                     // Style geohash as a link and add click annotation
                     builder.pushStyle(linkStyle)
-                    val start = builder.length
-                    builder.append(matchText)
-                    val end = builder.length
+                    val isolated = RtlBidiHelper.isolateLtr(matchText)
+                    val start = builder.length + 1
+                    builder.append(isolated)
+                    val end = builder.length - 1
                     val geohash = matchText.removePrefix("#").lowercase()
                     builder.addStringAnnotation(
                         tag = "geohash_click",
@@ -600,18 +592,32 @@ private fun appendIOSFormattedContent(
                     )
                     builder.pop()
                 } else if (type == "url") {
-                    // Style URL as a link and add click annotation with the raw text
-                    builder.pushStyle(linkStyle)
-                    val start = builder.length
-                    builder.append(matchText)
-                    val end = builder.length
-                    builder.addStringAnnotation(
-                        tag = "url_click",
-                        annotation = matchText,
-                        start = start,
-                        end = end
-                    )
-                    builder.pop()
+                    // Keep wrapping punctuation outside the LTR isolate and link style,
+                    // while preserving balanced delimiters inside URLs (e.g. Wikipedia paths).
+                    val (linkText, trailing) = splitTrailingUrlPunctuation(matchText)
+                    if (linkText.isEmpty()) {
+                        builder.pushStyle(plainStyle)
+                        builder.append(matchText)
+                        builder.pop()
+                    } else {
+                        builder.pushStyle(linkStyle)
+                        val isolated = RtlBidiHelper.isolateLtr(linkText)
+                        val start = builder.length + 1
+                        builder.append(isolated)
+                        val end = builder.length - 1
+                        builder.addStringAnnotation(
+                            tag = "url_click",
+                            annotation = linkText,
+                            start = start,
+                            end = end
+                        )
+                        builder.pop()
+                        if (trailing.isNotEmpty()) {
+                            builder.pushStyle(plainStyle)
+                            builder.append(trailing)
+                            builder.pop()
+                        }
+                    }
                 } else {
                     // Fallback: treat as normal text
                     builder.pushStyle(plainStyle)
@@ -631,4 +637,29 @@ private fun appendIOSFormattedContent(
         builder.append(remainingText)
         builder.pop()
     }
+}
+
+private fun splitTrailingUrlPunctuation(url: String): Pair<String, String> {
+    var end = url.length
+    while (end > 0) {
+        val last = url[end - 1]
+        val shouldTrim = when (last) {
+            in URL_TRAILING_PUNCTUATION -> true
+            ')' -> countChar(url, ')', end) > countChar(url, '(', end)
+            ']' -> countChar(url, ']', end) > countChar(url, '[', end)
+            '}' -> countChar(url, '}', end) > countChar(url, '{', end)
+            else -> false
+        }
+        if (!shouldTrim) break
+        end--
+    }
+    return url.substring(0, end) to url.substring(end)
+}
+
+private fun countChar(text: String, target: Char, endExclusive: Int): Int {
+    var count = 0
+    for (i in 0 until endExclusive) {
+        if (text[i] == target) count++
+    }
+    return count
 }
