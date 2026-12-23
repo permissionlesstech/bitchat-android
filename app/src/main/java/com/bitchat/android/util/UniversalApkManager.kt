@@ -872,7 +872,7 @@ class UniversalApkManager(
 
         val digest = MessageDigest.getInstance("SHA-256")
         return signatures.map { sig ->
-            digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+            digest.digest(sig.toByteArray()).toHexString()
         }.toSet()
     }
 
