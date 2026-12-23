@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ordainketa</string>
     <string name="cashu_copy_token">Kopiatu tokena</string>
     <string name="cashu_redeem_wallet">Trukatu zorroan</string>
-    <string name="cashu_redeem_web">Trukatu webean</string>
+    <string name="cashu_no_wallet_title">Ez da Cashu zorrorik aurkitu</string>
+    <string name="cashu_no_wallet_message">Instalatu Cashu onartzen duen zorro-aplikazio bat, edo kopiatu tokena eta trukatu beste nonbait. Tokena duen edonork gasta dezake.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Ezizena</string>
     <string name="channel_password_hint">Pasahitza</string>

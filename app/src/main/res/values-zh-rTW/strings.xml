@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu 付款</string>
     <string name="cashu_copy_token">複製代幣</string>
     <string name="cashu_redeem_wallet">在錢包中兌換</string>
-    <string name="cashu_redeem_web">在網頁上兌換</string>
+    <string name="cashu_no_wallet_title">找不到 Cashu 錢包</string>
+    <string name="cashu_no_wallet_message">請安裝支援 Cashu 的錢包應用程式，或複製代幣到其他地方兌換。任何持有此代幣的人都可以花用它。</string>
     <string name="cashu_ticket_label">電子現金</string>
     <string name="nickname_hint">暱稱</string>
     <string name="channel_password_hint">密碼</string>

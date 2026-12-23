@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ödemesi</string>
     <string name="cashu_copy_token">Token\'ı kopyala</string>
     <string name="cashu_redeem_wallet">Cüzdanda bozdur</string>
-    <string name="cashu_redeem_web">Web\'de bozdur</string>
+    <string name="cashu_no_wallet_title">Cashu cüzdanı bulunamadı</string>
+    <string name="cashu_no_wallet_message">Cashu destekleyen bir cüzdan uygulaması yükleyin veya token\'ı kopyalayıp başka bir yerde bozdurun. Token\'a sahip olan herkes onu harcayabilir.</string>
     <string name="cashu_ticket_label">e-nakit</string>
     <string name="nickname_hint">Takma ad</string>
     <string name="channel_password_hint">Parola</string>

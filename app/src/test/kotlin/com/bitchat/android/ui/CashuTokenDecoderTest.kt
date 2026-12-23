@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import java.util.Locale
 
 class CashuTokenDecoderTest {
     @Test
@@ -17,7 +18,7 @@ class CashuTokenDecoderTest {
         val info = CashuTokenDecoder.decode(token, strict = true)
 
         assertEquals(21L, info?.amount)
-        assertEquals("21 sat", info?.displayAmount)
+        assertEquals("₿21", info?.displayAmount)
         assertEquals("mint.example.com", info?.mintHost)
         assertEquals("lunch", info?.memo)
     }
@@ -41,10 +42,36 @@ class CashuTokenDecoderTest {
     @Test
     fun `display amount keeps units outside the currency table as integers`() {
         val minorUnits = mapOf("USD" to 2, "JPY" to 0)
-        assertEquals("21 sat", CashuTokenDecoder.formatDisplayAmount(21, "sat", minorUnits))
         assertEquals("21 btc", CashuTokenDecoder.formatDisplayAmount(21, "btc", minorUnits))
         assertEquals("9.01 usd", CashuTokenDecoder.formatDisplayAmount(901, "usd", minorUnits))
         assertEquals("901 jpy", CashuTokenDecoder.formatDisplayAmount(901, "jpy", minorUnits))
+    }
+
+    @Test
+    fun `bitcoin amounts use the bip 177 notation`() {
+        assertEquals("₿21", CashuTokenDecoder.formatDisplayAmount(21, "sat"))
+        assertEquals("₿10,000", CashuTokenDecoder.formatDisplayAmount(10_000, "sat"))
+        assertEquals("₿100,000,000", CashuTokenDecoder.formatDisplayAmount(100_000_000, "SAT"))
+        assertEquals("₿1,000", CashuTokenDecoder.formatDisplayAmount(1_000, null))
+    }
+
+    @Test
+    fun `bitcoin units other than the base unit keep their name`() {
+        assertEquals("21000 msat", CashuTokenDecoder.formatDisplayAmount(21_000, "msat"))
+        assertEquals("1 btc", CashuTokenDecoder.formatDisplayAmount(1, "btc"))
+    }
+
+    @Test
+    fun `bitcoin amounts look the same in every locale`() {
+        val previous = Locale.getDefault()
+        try {
+            listOf("de", "ar-EG", "hi").forEach { tag ->
+                Locale.setDefault(Locale.forLanguageTag(tag))
+                assertEquals(tag, "₿10,000", CashuTokenDecoder.formatDisplayAmount(10_000, "sat"))
+            }
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test
@@ -82,15 +109,15 @@ class CashuTokenDecoderTest {
     }
 
     @Test
-    fun `strict v3 rejects a proof that repeats amount`() {
+    fun `v3 rejects a proof that repeats amount in both strict and display modes`() {
         val token = v3Token("""{"token":[{"proofs":[{"amount":1,"amount":4}]}]}""")
 
         assertNull(CashuTokenDecoder.decode(token, strict = true))
-        assertEquals(4L, CashuTokenDecoder.decode(token)?.amount)
+        assertNull(CashuTokenDecoder.decode(token))
     }
 
     @Test
-    fun `strict v3 rejects unicode-escaped and duplicate object keys`() {
+    fun `v3 rejects unicode-escaped and duplicate object keys in strict and display modes`() {
         val payloads = listOf(
             """{"token":[{"proofs":[{"amount":1,"\u0061mount":4}]}]}""",
             """{"token":[{"proofs":[{"amount":1}],"proofs":[{"amount":4}]}]}""",
@@ -102,6 +129,77 @@ class CashuTokenDecoderTest {
         for (payload in payloads) {
             val token = v3Token(payload)
             assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+            assertNull("Expected display mode to reject $payload", CashuTokenDecoder.decode(token))
+        }
+    }
+
+    @Test
+    fun `v3 rejects multi-mint and mixed-mint tokens in strict and display modes`() {
+        val spoofedPayloads = listOf(
+            """{"token":[{"mint":"https://trusted.example","proofs":[{"amount":1}]},{"mint":"https://attacker.example","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"https://trusted.example","proofs":[{"amount":1}]},{"proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"proofs":[{"amount":999999}]},{"mint":"https://trusted.example","proofs":[{"amount":1}]}]}""",
+            """{"token":[{"mint":"https://mint.example/trusted","proofs":[{"amount":1}]},{"mint":"https://mint.example/fake","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"https://mint.example:443","proofs":[{"amount":1}]},{"mint":"https://mint.example:3338","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"http://mint.example","proofs":[{"amount":1}]},{"mint":"https://mint.example","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"https://trusted.example@attacker.example","proofs":[{"amount":1}]}]}""",
+            """{"token":[{"mint":"javascript://trusted.example/x","proofs":[{"amount":1}]}]}"""
+        )
+
+        for (payload in spoofedPayloads) {
+            val token = v3Token(payload)
+            assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+            assertNull("Expected display mode to reject $payload", CashuTokenDecoder.decode(token))
+        }
+    }
+
+    @Test
+    fun `v3 sums multiple entries for the same canonical mint and ignores proof-less mint spoofing`() {
+        val sameMint = v3Token(
+            """{"token":[{"mint":"https://MINT.example.com/","proofs":[{"amount":1}]},{"mint":"https://mint.example.com:443","proofs":[{"amount":4}]}]}"""
+        )
+        val sameMintInfo = CashuTokenDecoder.decode(sameMint, strict = true)
+        assertEquals(5L, sameMintInfo?.amount)
+        assertEquals("mint.example.com", sameMintInfo?.mintHost)
+
+        val prooflessFirst = v3Token(
+            """{"token":[{"mint":"https://trusted.example","proofs":[]},{"mint":"https://attacker.example","proofs":[{"amount":1000}]}]}"""
+        )
+        assertNull(CashuTokenDecoder.decode(prooflessFirst, strict = true))
+        val displayInfo = CashuTokenDecoder.decode(prooflessFirst)
+        assertEquals(1000L, displayInfo?.amount)
+        assertEquals("attacker.example", displayInfo?.mintHost)
+    }
+
+    @Test
+    fun `a long mint host keeps the end that says whose it is`() {
+        val host = "mint.trusted.example." + "a".repeat(60) + ".attacker.example"
+        val token = v3Token("""{"token":[{"mint":"https://$host","proofs":[{"amount":1}]}]}""")
+
+        assertEquals(host, CashuTokenDecoder.decode(token, strict = true)?.mintHost)
+        assertEquals(host, CashuTokenDecoder.decode(token)?.mintHost)
+    }
+
+    @Test
+    fun `literal cashu mint identity contract vectors match strict and display decoding`() {
+        val stream = requireNotNull(javaClass.getResourceAsStream("/contracts/cashu-mint-identity-v1.csv"))
+        stream.bufferedReader().useLines { lines ->
+            lines.drop(1).filter { it.isNotBlank() }.forEach { line ->
+                val fields = line.split(',')
+                val caseName = fields[0]
+                val token = fields[1]
+                val expectedAmount = fields[2].ifEmpty { null }?.toLong()
+                val expectedHost = fields[3].ifEmpty { null }
+                for (strict in listOf(true, false)) {
+                    val info = CashuTokenDecoder.decode(token, strict = strict)
+                    if (expectedAmount == null) {
+                        assertNull("$caseName (strict=$strict)", info)
+                    } else {
+                        assertEquals("$caseName amount (strict=$strict)", expectedAmount, info?.amount)
+                        assertEquals("$caseName host (strict=$strict)", expectedHost, info?.mintHost)
+                    }
+                }
+            }
         }
     }
 
@@ -232,6 +330,29 @@ class CashuTokenDecoderTest {
             val token = "cashuB" + base64Url(payload)
             assertNull(CashuTokenDecoder.decode(token, strict = true))
             assertNull(CashuTokenDecoder.decode(token)?.amount)
+        }
+    }
+
+    @Test
+    fun `v4 rejects invalid or non-text mint urls in strict and display modes`() {
+        val proof = cborMap("a" to cborUnsigned(21))
+        val group = cborMap("p" to cborArray(proof))
+        val badMints = listOf(
+            cborText("https://trusted.example@attacker.example"),
+            cborText("javascript://trusted.example/x"),
+            cborText("https://mint.example.com:99999"),
+            cborUnsigned(123)
+        )
+
+        for (badMint in badMints) {
+            val token = "cashuB" + base64Url(
+                cborMap("m" to badMint, "d" to cborText("spoofed"), "t" to cborArray(group))
+            )
+            assertNull(CashuTokenDecoder.decode(token, strict = true))
+            val displayInfo = CashuTokenDecoder.decode(token)
+            assertNull(displayInfo?.amount)
+            assertNull(displayInfo?.mintHost)
+            assertNull(displayInfo?.memo)
         }
     }
 

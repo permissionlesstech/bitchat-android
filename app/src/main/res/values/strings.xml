@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu payment</string>
     <string name="cashu_copy_token">Copy token</string>
     <string name="cashu_redeem_wallet">Redeem in wallet</string>
-    <string name="cashu_redeem_web">Redeem on web</string>
+    <string name="cashu_no_wallet_title">No Cashu wallet found</string>
+    <string name="cashu_no_wallet_message">Install a wallet app that supports Cashu, or copy the token and redeem it elsewhere. Anyone who has the token can spend it.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="app_name" translatable="false">bitchat</string>
     <string name="nickname_hint">Nickname</string>

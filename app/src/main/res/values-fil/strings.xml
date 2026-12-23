@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Bayad sa Cashu</string>
     <string name="cashu_copy_token">Kopyahin ang token</string>
     <string name="cashu_redeem_wallet">I-redeem sa wallet</string>
-    <string name="cashu_redeem_web">I-redeem sa web</string>
+    <string name="cashu_no_wallet_title">Walang nakitang Cashu wallet</string>
+    <string name="cashu_no_wallet_message">Mag-install ng wallet app na sumusuporta sa Cashu, o kopyahin ang token at i-redeem ito sa iba. Magagastos ng sinumang may hawak ng token ang laman nito.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Palayaw</string>
     <string name="channel_password_hint">Password</string>

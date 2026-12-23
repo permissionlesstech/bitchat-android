@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Paiement Cashu</string>
     <string name="cashu_copy_token">Copier le jeton</string>
     <string name="cashu_redeem_wallet">Encaisser dans le portefeuille</string>
-    <string name="cashu_redeem_web">Encaisser sur le web</string>
+    <string name="cashu_no_wallet_title">Aucun portefeuille Cashu trouvé</string>
+    <string name="cashu_no_wallet_message">Installez une application de portefeuille compatible avec Cashu, ou copiez le jeton et encaissez-le ailleurs. Toute personne qui a le jeton peut le dépenser.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Pseudo</string>
     <string name="channel_password_hint">Mot de passe</string>
