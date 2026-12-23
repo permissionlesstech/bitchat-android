@@ -1,5 +1,14 @@
 package com.bitchat.android.net
 
+import com.bitchat.android.net.TorCircuitHealthPolicy.Companion.FAILURE_MAX_GAP_MS
+import com.bitchat.android.net.TorCircuitHealthPolicy.Companion.FAILURE_MIN_SPAN_MS
+import com.bitchat.android.net.TorCircuitHealthPolicy.Companion.FIRST_RESTART_AFTER_MS
+import com.bitchat.android.net.TorCircuitHealthPolicy.Companion.MAX_RESTART_INTERVAL_MS
+import com.bitchat.android.net.TorConnectOutcome.EXIT_ANSWERED
+import com.bitchat.android.net.TorConnectOutcome.INCONCLUSIVE
+import com.bitchat.android.net.TorConnectOutcome.NO_ANSWER
+import com.bitchat.android.net.TorConnectOutcome.NO_CIRCUIT
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,142 +17,152 @@ class TorCircuitHealthPolicyTest {
 
     private val policy = TorCircuitHealthPolicy()
 
-    // Verbatim from the report in issue #610, trimmed at the scrubbed detail.
-    private val obtainExitCircuit =
-        "Arti: ERROR: Failed to connect through Tor: Error { detail: ObtainExitCircuit " +
-            "{ exit_ports: [scrubbed], cause: RequestFailed(RetryError { doing: " +
-            "\"find or build a tunnel\", errors: [...] }) } }"
-
-    private val socksError =
-        "Arti: ERROR: SOCKS connection error: tor: error connecting to Tor: " +
-            "Failed to obtain exit circuit for ports [scrubbed]"
-
     @Test
-    fun `recognises the failures arti actually logs`() {
-        assertTrue(policy.isCircuitFailure(obtainExitCircuit))
-        assertTrue(policy.isCircuitFailure(socksError))
+    fun `attempts that keep ending without a circuit are an outage`() {
+        policy.onOutcome(NO_CIRCUIT, 0L)
+        policy.onOutcome(NO_CIRCUIT, 10_000L)
+        assertFalse(policy.failing)
+
+        policy.onOutcome(NO_CIRCUIT, FAILURE_MIN_SPAN_MS)
+        assertTrue(policy.failing)
     }
 
     @Test
-    fun `does not treat bootstrap progress as a failure`() {
-        assertFalse(policy.isCircuitFailure("Sufficiently bootstrapped; system SOCKS now functional"))
-        assertFalse(policy.isCircuitFailure("We have found that guard [scrubbed] is usable."))
-        assertFalse(policy.isCircuitFailure("AMEx: state changed to Running"))
+    fun `one burst of parallel failures is not an outage`() {
+        repeat(20) { policy.onOutcome(NO_CIRCUIT, 0L) }
+        policy.onOutcome(NO_CIRCUIT, 1_000L)
+        assertFalse(policy.failing)
     }
 
     @Test
-    fun `does not treat a local SOCKS protocol fault as a circuit failure`() {
-        // handle_socks_connection wraps every one of its errors in "SOCKS connection error",
-        // including these, which are raised before a circuit is ever attempted. Anything on the
-        // device that speaks SOCKS badly to the local port must not read as a dead Tor.
-        listOf(
-            "Arti: ERROR: SOCKS connection error: Invalid SOCKS handshake",
-            "Arti: ERROR: SOCKS connection error: Invalid SOCKS request",
-            "Arti: ERROR: SOCKS connection error: Unsupported SOCKS version: 4",
-            "Arti: ERROR: SOCKS connection error: Unsupported SOCKS command: 2"
-        ).forEach { line ->
-            assertFalse(line, policy.isCircuitFailure(line))
+    fun `a single destination that takes Arti a minute per attempt still reveals an outage`() {
+        repeat(3) { attempt -> policy.onOutcome(NO_CIRCUIT, attempt * 65_000L) }
+        assertTrue(policy.failing)
+    }
+
+    @Test
+    fun `an answer between failures means there is no outage`() {
+        repeat(50) { attempt ->
+            policy.onOutcome(NO_CIRCUIT, attempt * 15_000L)
+            if (attempt % 2 == 1) policy.onOutcome(EXIT_ANSWERED, attempt * 15_000L)
+            assertFalse(policy.failing)
         }
     }
 
     @Test
-    fun `a burst of simultaneous failures does not downgrade`() {
-        // The report shows three threads failing inside the same millisecond. That is an
-        // ordinary circuit loss, not a dead connection.
-        val t = 500_000L
-        repeat(20) {
-            assertFalse(
-                "a same-instant burst must not move the indicator",
-                policy.onCircuitFailure(t)
-            )
-        }
-        assertFalse(policy.onCircuitFailure(t + 1_000L))
-    }
-
-    @Test
-    fun `failures that persist past the minimum span downgrade`() {
-        val start = 500_000L
-        assertFalse(policy.onCircuitFailure(start))
-        assertFalse(policy.onCircuitFailure(start + 5_000L))
-        assertFalse(policy.onCircuitFailure(start + 10_000L))
-
-        // Fourth failure, and by now the outage has lasted past the minimum span.
-        assertTrue(
-            policy.onCircuitFailure(start + TorCircuitHealthPolicy.CIRCUIT_FAILURE_MIN_SPAN_MS)
-        )
-    }
-
-    @Test
-    fun `enough elapsed time alone is not enough`() {
-        val start = 500_000L
-        assertFalse(policy.onCircuitFailure(start))
-        // Long span, but only two failures in it.
-        assertFalse(policy.onCircuitFailure(start + TorCircuitHealthPolicy.CIRCUIT_FAILURE_WINDOW_MS))
-    }
-
-    @Test
-    fun `failures spread beyond the window start a fresh tally`() {
-        var t = 500_000L
-        repeat(10) {
-            assertFalse(
-                "occasional failures far apart are normal Tor behaviour",
-                policy.onCircuitFailure(t)
-            )
-            t += TorCircuitHealthPolicy.CIRCUIT_FAILURE_WINDOW_MS + 1_000L
+    fun `failures separated by long silence are not one outage`() {
+        repeat(10) { attempt ->
+            policy.onOutcome(NO_CIRCUIT, attempt * (FAILURE_MAX_GAP_MS + 1L))
+            assertFalse(policy.failing)
         }
     }
 
     @Test
-    fun `reset clears an in-progress tally`() {
-        val start = 500_000L
-        policy.onCircuitFailure(start)
-        policy.onCircuitFailure(start + 5_000L)
-        policy.onCircuitFailure(start + 10_000L)
+    fun `inconclusive attempts neither start nor end an outage`() {
+        repeat(100) { attempt -> policy.onOutcome(INCONCLUSIVE, attempt * 10_000L) }
+        assertFalse(policy.failing)
 
-        policy.reset()
-
-        // Without the reset this next one would have been the fourth and would downgrade.
-        assertFalse(
-            policy.onCircuitFailure(start + TorCircuitHealthPolicy.CIRCUIT_FAILURE_MIN_SPAN_MS)
-        )
+        establishOutage(startMs = 1_000_000L)
+        policy.onOutcome(INCONCLUSIVE, 1_030_000L)
+        assertTrue(policy.failing)
     }
 
     @Test
-    fun `a backwards clock jump restarts the window instead of downgrading`() {
-        val start = 500_000L
-        policy.onCircuitFailure(start)
-        policy.onCircuitFailure(start + 5_000L)
-        policy.onCircuitFailure(start + 10_000L)
-
-        assertFalse(policy.onCircuitFailure(start - 60_000L))
-    }
-
-    @Test
-    fun `a sustained outage downgrades exactly once per tally`() {
-        val start = 500_000L
-        var downgrades = 0
-        var t = start
-        repeat(4) {
-            if (policy.onCircuitFailure(t)) {
-                downgrades++
-                policy.reset()
-            }
-            t += 7_000L
+    fun `one destination that never answers is not an outage`() {
+        repeat(100) { attempt ->
+            policy.onStarted("dead.example:443")
+            policy.onOutcome(NO_ANSWER, attempt * 15_000L)
+            assertFalse(policy.failing)
         }
-        assertTrue("a real outage must downgrade", downgrades == 1)
     }
 
     @Test
-    fun `uses injected clock when timestamp is omitted`() {
-        var nowMs = 100_000L
-        val clockedPolicy = TorCircuitHealthPolicy(clock = { nowMs })
-
-        assertFalse(clockedPolicy.onCircuitFailure())
-        nowMs += 5_000L
-        assertFalse(clockedPolicy.onCircuitFailure())
-        nowMs += 5_000L
-        assertFalse(clockedPolicy.onCircuitFailure())
-        nowMs += TorCircuitHealthPolicy.CIRCUIT_FAILURE_MIN_SPAN_MS
-        assertTrue(clockedPolicy.onCircuitFailure())
+    fun `parallel attempts at one silent destination are not an outage`() {
+        repeat(20) { round ->
+            repeat(4) { policy.onStarted("dead.example:443") }
+            repeat(4) { policy.onOutcome(NO_ANSWER, round * 15_000L) }
+            assertFalse(policy.failing)
+        }
     }
+
+    @Test
+    fun `attempts already under way at the last answer cannot implicate a second destination`() {
+        repeat(3) { policy.onStarted("dead.example:443") }
+        policy.onStarted("relay.example:443")
+        policy.onOutcome(EXIT_ANSWERED, 0L)
+        policy.onStarted("dead.example:443")
+
+        repeat(4) { policy.onOutcome(NO_ANSWER, 10_000L + it * 10_000L) }
+        assertFalse(policy.failing)
+    }
+
+    @Test
+    fun `an attempt that spans a long silence still counts against its own destination`() {
+        policy.onStarted("dead.example:443")
+        policy.onOutcome(NO_ANSWER, 0L)
+        repeat(3) { attempt ->
+            policy.onStarted("dead.example:443")
+            policy.onOutcome(NO_ANSWER, FAILURE_MAX_GAP_MS + 1L + attempt * 15_000L)
+        }
+        assertFalse(policy.failing)
+    }
+
+    @Test
+    fun `silence from several destinations is an outage but no reason to restart`() {
+        val restarts = (0L until 60 * 60_000L step 15_000L).filter { nowMs ->
+            listOf("a.example:443", "b.example:443").map { destination ->
+                policy.onStarted(destination)
+                policy.onOutcome(NO_ANSWER, nowMs)
+            }.any { it }
+        }
+        assertTrue(policy.failing)
+        assertEquals(emptyList<Long>(), restarts)
+    }
+
+    @Test
+    fun `the first answer ends an outage`() {
+        establishOutage(startMs = 0L)
+        policy.onOutcome(EXIT_ANSWERED, 30_000L)
+        assertFalse(policy.failing)
+
+        policy.onOutcome(NO_CIRCUIT, 31_000L)
+        assertFalse(policy.failing)
+    }
+
+    @Test
+    fun `a short outage never asks for a restart`() {
+        val restarts = restartTimes(untilMs = FIRST_RESTART_AFTER_MS - 1L)
+        assertTrue(policy.failing)
+        assertEquals(emptyList<Long>(), restarts)
+    }
+
+    @Test
+    fun `restarts in a long outage back off to a ceiling`() {
+        val restarts = restartTimes(untilMs = 3 * 60 * 60_000L)
+
+        val intervals = (listOf(0L) + restarts).zipWithNext { a, b -> b - a }
+        assertEquals(FIRST_RESTART_AFTER_MS, intervals[0])
+        assertEquals(2 * FIRST_RESTART_AFTER_MS, intervals[1])
+        assertEquals(4 * FIRST_RESTART_AFTER_MS, intervals[2])
+        assertTrue(intervals.drop(3).all { it == MAX_RESTART_INTERVAL_MS })
+    }
+
+    @Test
+    fun `an answer starts the restart backoff over`() {
+        restartTimes(untilMs = 60 * 60_000L)
+        policy.onOutcome(EXIT_ANSWERED, 60 * 60_000L)
+
+        val start = 61 * 60_000L
+        val restarts = restartTimes(startMs = start, untilMs = start + FIRST_RESTART_AFTER_MS)
+        assertEquals(listOf(start + FIRST_RESTART_AFTER_MS), restarts)
+    }
+
+    private fun establishOutage(startMs: Long) {
+        repeat(3) { policy.onOutcome(NO_CIRCUIT, startMs + it * 10_000L) }
+        assertTrue(policy.failing)
+    }
+
+    /** Fails an attempt every ten seconds and returns the times at which a restart was due. */
+    private fun restartTimes(startMs: Long = 0L, untilMs: Long): List<Long> =
+        (startMs..untilMs step 10_000L).filter { policy.onOutcome(NO_CIRCUIT, it) }
 }

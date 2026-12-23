@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -287,6 +288,33 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
             NostrRelayManager.defaultRelays().toSet(),
             factory.openedSinceReset.map { it.url }.toSet()
         )
+    }
+
+    @Test
+    fun `relays reconnect at once when Tor recovers from an outage`() {
+        val circuitsFailing = MutableStateFlow(false)
+        NostrRelayManager(
+            webSocketFactory = { factory },
+            scope = scope,
+            monotonicClockMs = { fakeMonoMs.get() },
+            awaitTorRoute = { true },
+            torCircuitsFailing = circuitsFailing
+        ).connect()
+        dispatcher.scheduler.runCurrent()
+
+        circuitsFailing.value = true
+        val relayUrl = NostrRelayManager.defaultRelays().first()
+        val (socket, listener) = factory.openedWithListeners.last { it.first.url == relayUrl }
+        listener.onFailure(socket, IOException("scripted connect failure"), null)
+        dispatcher.scheduler.runCurrent()
+        val opened = factory.openedWithListeners.size
+
+        // No virtual time passes, so only the recovery can have triggered the new attempt.
+        circuitsFailing.value = false
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(opened + 1, factory.openedWithListeners.size)
+        assertEquals(relayUrl, factory.openedWithListeners.last().first.url)
     }
 
     @Test

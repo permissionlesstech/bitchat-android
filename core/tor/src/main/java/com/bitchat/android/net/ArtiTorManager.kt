@@ -74,8 +74,18 @@ class ArtiTorManager internal constructor(
         val running: Boolean = false,
         val bootstrapPercent: Int = 0,
         val state: TorState = TorState.OFF,
-        val socksPort: Int? = null
-    )
+        val socksPort: Int? = null,
+        /**
+         * Tor is up but nothing gets through to an exit. The SOCKS port keeps accepting
+         * connections, because Arti is still retrying and only a new attempt can show that it has
+         * recovered.
+         */
+        val circuitsFailing: Boolean = false
+    ) {
+        /** Whether Tor may be shown to the user as connected. */
+        val isConnected: Boolean
+            get() = running && bootstrapPercent >= 100 && !circuitsFailing
+    }
 
     companion object {
         private const val TAG = "ArtiTorManager"
@@ -145,6 +155,8 @@ class ArtiTorManager internal constructor(
     private var bindRetryAttempts = 0
     private var inactivityJob: Job? = null
     private var retryJob: Job? = null
+
+    /** Also the lock that keeps [circuitHealth] and [TorStatus.circuitsFailing] in step. */
     private val circuitHealth = TorCircuitHealthPolicy()
     private val dormantLock = Any()
     private var dormantJob: Job? = null
@@ -174,7 +186,7 @@ class ArtiTorManager internal constructor(
     /** Recent Arti output, shown only in the debug screen. */
     val log = TorLog()
 
-    internal var circuitFailureClock: () -> Long = { SystemClock.elapsedRealtime() }
+    internal var circuitHealthClock: () -> Long = { SystemClock.elapsedRealtime() }
 
     private val stateChangeDeferred = AtomicReference<CompletableDeferred<TorState>?>(null)
 
@@ -191,6 +203,10 @@ class ArtiTorManager internal constructor(
         }
     }
 
+    /**
+     * Whether the SOCKS port is accepting connections. Stays true while
+     * [TorStatus.circuitsFailing], so that callers keep trying and notice the recovery.
+     */
     fun isProxyEnabled(): Boolean {
         if (shuttingDown) return false
         val s = _statusFlow.value
@@ -365,6 +381,7 @@ class ArtiTorManager internal constructor(
                 ) {
                     return
                 }
+                resetCircuitHealth()
                 when (mode) {
                     TorMode.OFF -> {
                         Log.i(TAG, "applyMode: OFF -> stopping tor")
@@ -558,9 +575,9 @@ class ArtiTorManager internal constructor(
                 } catch (_: Throwable) {
                 }
             }
+            synchronized(circuitHealth) { circuitHealth.onProxyStopped() }
             stopInactivityMonitoring()
             stopRetryMonitoring()
-            circuitHealth.reset()
         } catch (e: Exception) {
             Log.w(TAG, "Error stopping Arti: ${e.message}")
         }
@@ -689,42 +706,46 @@ class ArtiTorManager internal constructor(
         }
     }
 
-    private fun noteCircuitFailure(currentLifecycle: LifecycleState) {
-        if (_statusFlow.value.state != TorState.RUNNING || currentLifecycle != LifecycleState.RUNNING) {
-            return
-        }
-        if (!circuitHealth.onCircuitFailure(circuitFailureClock())) {
-            return
-        }
-        circuitHealth.reset()
-        var downgraded = false
-        // Drop below 100% rather than to ERROR: callers fail closed instead of leaking
-        // to clearnet, the indicator stops claiming a working Tor, and the existing
-        // watchdog plus retry path get another chance to re-establish the session.
-        _statusFlow.update { current ->
-            if (current.state != TorState.RUNNING || lifecycleState != LifecycleState.RUNNING) {
-                downgraded = false
-                current
-            } else {
-                downgraded = true
-                current.copy(
-                    state = TorState.BOOTSTRAPPING,
-                    bootstrapPercent = 75
-                )
+    /**
+     * Updates the published circuit health. An established outage survives an automatic restart:
+     * Arti's startup lines only show that the SOCKS port is open, so an exit has to answer first.
+     */
+    private fun onConnectOutcome(outcome: TorConnectOutcome) {
+        if (lifecycleState != LifecycleState.RUNNING) return
+        val restartDue = synchronized(circuitHealth) {
+            val wasFailing = circuitHealth.failing
+            val due = circuitHealth.onOutcome(outcome, circuitHealthClock())
+            publishCircuitHealthLocked()
+            if (circuitHealth.failing != wasFailing) {
+                Log.i(TAG, if (wasFailing) "Tor exits answer again" else "No Tor exit answers")
             }
+            due
         }
-        if (!downgraded) {
-            return
+        if (restartDue) {
+            Log.w(TAG, "Tor circuits still failing; restarting Arti to clear its guard backoff")
+            currentApplication?.let { launchRestart(it) }
         }
-        Log.w(TAG, "Tor circuits failing after bootstrap; no longer reporting connected")
-        startInactivityMonitoring()
-        currentApplication?.let { scheduleRetry(it) }
+    }
+
+    private fun resetCircuitHealth() {
+        synchronized(circuitHealth) {
+            circuitHealth.reset()
+            publishCircuitHealthLocked()
+        }
+    }
+
+    private fun publishCircuitHealthLocked() {
+        _statusFlow.update { it.copy(circuitsFailing = circuitHealth.failing) }
     }
 
     private fun handleArtiLogLine(s: String, alreadyRunning: Boolean = false) {
         val currentLifecycle = lifecycleState
-        if (circuitHealth.isCircuitFailure(s)) {
-            noteCircuitFailure(currentLifecycle)
+        TorConnectOutcome.startedDestination(s)?.let { destination ->
+            synchronized(circuitHealth) { circuitHealth.onStarted(destination) }
+            return
+        }
+        TorConnectOutcome.fromLogLine(s)?.let { outcome ->
+            onConnectOutcome(outcome)
             return
         }
         if (alreadyRunning && currentLifecycle == LifecycleState.RUNNING) {
@@ -767,7 +788,6 @@ class ArtiTorManager internal constructor(
                 }
                 retryAttempts = 0
                 bindRetryAttempts = 0
-                circuitHealth.reset()
                 startInactivityMonitoring()
             }
 
@@ -782,7 +802,6 @@ class ArtiTorManager internal constructor(
                         running = true
                     )
                 }
-                circuitHealth.reset()
                 stopInactivityMonitoring()
                 completeWaitersIf(TorState.RUNNING)
                 syncDormantMode()

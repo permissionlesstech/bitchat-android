@@ -7,11 +7,13 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.net.ArtiTorManager
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import com.google.gson.JsonParser
 import kotlinx.coroutines.*
@@ -36,6 +38,8 @@ class NostrRelayManager internal constructor(
             true
         }
     },
+    private val torCircuitsFailing: Flow<Boolean> =
+        ArtiTorManager.getInstance().statusFlow.map { it.circuitsFailing },
     private val backgroundStateFlow: StateFlow<Boolean>? = null,
     private val closestRelaysForGeohash: (String, Int) -> List<String> = RelayDirectory::closestRelaysForGeohash,
     private val ephemeralUplinkIdleTimeoutMs: Long = EPHEMERAL_UPLINK_IDLE_RELEASE_MS
@@ -1003,6 +1007,13 @@ class NostrRelayManager internal constructor(
             scope.launch {
                 ArtiTorManager.getInstance().routeChanges.collect {
                     resetAllConnections()
+                }
+            }
+            scope.launch {
+                // One relay's retry is enough to show that Tor recovered from an outage. The
+                // others would otherwise sit out the backoff they built up during it.
+                torCircuitsFailing.distinctUntilChanged().drop(1).collect { failing ->
+                    if (!failing) reconnectDisconnectedRelays(resetBackoff = true)
                 }
             }
             if (backgroundStateFlow != null) {
