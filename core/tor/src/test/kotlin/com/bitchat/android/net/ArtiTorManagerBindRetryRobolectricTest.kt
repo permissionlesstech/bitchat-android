@@ -28,10 +28,8 @@ class ArtiTorManagerBindRetryRobolectricTest {
 
     private companion object {
         const val DEFAULT_PORT = ArtiTorManager.DEFAULT_SOCKS_PORT
-        const val MAX_BIND_RETRIES = ArtiTorManager.MAX_RETRY_ATTEMPTS
+        const val MAX_BIND_RETRIES = ArtiTorManager.MAX_BIND_ATTEMPTS
 
-        // init() applies the saved mode twice and each OFF waits out the stop timeout.
-        const val INIT_SETTLE_MS = 2 * ArtiTorManager.STOP_TIMEOUT_MS + 1
     }
 
     private val application: Application = ApplicationProvider.getApplicationContext()
@@ -90,13 +88,25 @@ class ArtiTorManagerBindRetryRobolectricTest {
         assertNotNull(manager.currentSocksAddress())
     }
 
+    @Test
+    fun `tor starts by itself once a port is free again`() = runTest {
+        occupiedPorts += DEFAULT_PORT..DEFAULT_PORT + MAX_BIND_RETRIES
+        val manager = managerWithTorOn()
+        occupiedPorts.clear()
+
+        advanceTimeBy(ArtiTorManager.FIRST_START_RETRY_MS + 1)
+        runCurrent()
+
+        assertEquals(DEFAULT_PORT, listeningPort)
+        assertEquals(DEFAULT_PORT, manager.currentSocksAddress()?.port)
+    }
+
     private suspend fun TestScope.managerWithTorOn(): ArtiTorManager {
         val manager = ArtiTorManager(
             appScope = backgroundScope,
             proxyFactory = { _, socksPort, _ -> fakeProxy(socksPort) }
         )
         manager.init(application)
-        advanceTimeBy(INIT_SETTLE_MS)
         runCurrent()
         manager.applyMode(application, TorMode.ON)
         return manager
