@@ -107,6 +107,12 @@
     <string name="crew_radar_center_local">У центрі ви · іншим не видно</string>
     <string name="crew_radar_center_member">У центрі %1$s</string>
     <string name="crew_radar_center_middle">У центрі вся група</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d людина ділиться</item>
+        <item quantity="few">%1$d людини діляться</item>
+        <item quantity="many">%1$d людей діляться</item>
+        <item quantity="other">%1$d людини діляться</item>
+    </plurals>
     <string name="crew_radar_no_pins">Поки що ніхто не ділиться геопозицією.</string>
     <string name="crew_radar_no_other_pins">Більше поки що ніхто не ділиться геопозицією.</string>
     <string name="cd_crew_radar_summary">Радар групи. %1$s</string>
@@ -207,12 +213,19 @@
     <string name="cd_messages_unread">Повідомлення, є непрочитані</string>
     <string name="profile_title">Профіль</string>
     <string name="person_mute">Без звуку</string>
+    <string name="person_muted">Без звуку</string>
+    <string name="person_message">Написати</string>
+    <string name="person_groups_in_common">Спільні групи</string>
+    <string name="shared_media_title">Фото та файли</string>
+    <string name="shared_media_all">Усі (%1$d)</string>
+    <string name="shared_media_photos">Фото</string>
+    <string name="shared_media_files">Файли</string>
     <string name="person_block">Заблокувати</string>
     <string name="person_unblock">Розблокувати</string>
     <string name="person_unblock_title">Розблокувати %1$s?</string>
     <string name="person_unblock_text">Ви знову отримуватимете повідомлення від цієї людини.</string>
     <string name="person_block_title">Заблокувати %1$s?</string>
-    <string name="person_block_text">Ви не отримуватимете повідомлень від цієї людини. Щоб розблокувати, торкніться її імені в розділі «Повідомлення».</string>
+    <string name="person_block_text">Ви не отримуватимете повідомлень від цієї людини. Розблокувати її можна в налаштуваннях.</string>
     <string name="command_clear">Очистити цей чат</string>
     <string name="command_clear_next">Надішліть, щоб очистити цей чат</string>
     <string name="command_hug">Обійняти когось</string>
@@ -386,7 +399,6 @@
     <string name="wipe_incomplete_retrying">Стираємо…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Отримано файл</string>
     <string name="file_viewer_open_save">📂 Відкрити / Зберегти</string>
     <string name="pick_image">Вибрати зображення</string>
     <string name="cd_save_current_image">Зберегти це зображення</string>

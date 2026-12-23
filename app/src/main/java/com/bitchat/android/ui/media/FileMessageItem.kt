@@ -8,7 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,9 +27,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.widthIn
-import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
-import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
-import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperProgressBar
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -45,8 +40,6 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -56,9 +49,8 @@ import java.io.File
 @Composable
 fun FileMessageItem(
     packet: BitchatFilePacket,
-    onFileClick: () -> Unit,
+    contentPath: String,
     modifier: Modifier = Modifier,
-    contentPath: String? = null,
     /** Fraction sent so far while the file is going out; null once it is delivered. */
     sendProgress: Float? = null,
     /** False when drawn inside a message card that already provides the paper. */
@@ -71,35 +63,6 @@ fun FileMessageItem(
     val fileName = packet.fileName
     val fileSize = packet.fileSize
     val mimeType = packet.mimeType
-    var dialogPacket by remember(fileName, fileSize, contentPath) { mutableStateOf<BitchatFilePacket?>(null) }
-    var loadFailed by remember(fileName, fileSize, contentPath) { mutableStateOf(false) }
-    // The display packet is rebuilt every composition with a fresh empty byte array, so keying
-    // this effect on `packet` would cancel the read on every chat update.
-    LaunchedEffect(showDialog, contentPath, fileName, fileSize, mimeType) {
-        if (!showDialog) {
-            dialogPacket = null
-            return@LaunchedEffect
-        }
-        loadFailed = false
-        val inline = packet.content
-        if (inline.isNotEmpty() || contentPath.isNullOrBlank()) {
-            dialogPacket = BitchatFilePacket(fileName, fileSize, mimeType, inline)
-            return@LaunchedEffect
-        }
-        val bytes = withContext(Dispatchers.IO) {
-            runCatching {
-                val file = File(contentPath)
-                if (!file.isFile) null else file.readBytes()
-            }.getOrNull()
-        }
-        if (bytes == null) {
-            loadFailed = true
-            dialogPacket = null
-            showDialog = false
-        } else {
-            dialogPacket = BitchatFilePacket(fileName, fileSize, mimeType, bytes)
-        }
-    }
 
     val palette = LocalPaperPalette.current
     val bubble = LocalPaperBubbleStyle.current
@@ -174,40 +137,10 @@ fun FileMessageItem(
                 modifier = Modifier.padding(start = if (framed) 12.dp else 2.dp, end = if (framed) 12.dp else 2.dp, bottom = if (framed) 12.dp else 4.dp, top = 2.dp),
             )
         }
-        if (loadFailed) {
-            Text(
-                text = stringResource(com.bitchat.android.R.string.file_unavailable),
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.accentRed,
-                modifier = Modifier.padding(horizontal = if (framed) 12.dp else 2.dp, vertical = 4.dp),
-            )
-        }
     }
 
-    val loadedPacket = dialogPacket
-    if (showDialog && loadedPacket == null && !loadFailed) {
-        PaperAlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = packet.fileName,
-            confirm = PaperDialogAction(
-                text = stringResource(android.R.string.cancel),
-                onClick = { showDialog = false },
-                style = PaperButtonStyle.Secondary,
-            ),
-        ) {
-            PaperProgressBar(fraction = null)
-        }
-    }
-    if (showDialog && loadedPacket != null) {
-        FileViewerDialog(
-            packet = loadedPacket,
-            onDismiss = { showDialog = false },
-            onSaveToDevice = { content, fileName ->
-                // In a real implementation, this would save to Downloads
-                // For now, just log that file was "saved"
-                android.util.Log.d("FileSharing", "Would save file: $fileName")
-            }
-        )
+    if (showDialog) {
+        FileViewerDialog(path = contentPath, fileSize = fileSize, onDismiss = { showDialog = false })
     }
 }
 

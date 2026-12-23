@@ -101,6 +101,9 @@
     <string name="crew_radar_center_local">自分が中心 · 共有していません</string>
     <string name="crew_radar_center_member">%1$s からの距離</string>
     <string name="crew_radar_center_middle">仲間全体が中心</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d人が共有中</item>
+    </plurals>
     <string name="crew_radar_no_pins">まだ誰も共有していません。</string>
     <string name="crew_radar_no_other_pins">まだほかに誰も共有していません。</string>
     <string name="cd_crew_radar_summary">仲間レーダー。%1$s</string>
@@ -186,12 +189,19 @@
     <string name="cd_messages_unread">メッセージ、未読あり</string>
     <string name="profile_title">プロフィール</string>
     <string name="person_mute">ミュート</string>
+    <string name="person_muted">ミュート中</string>
+    <string name="person_message">メッセージ</string>
+    <string name="person_groups_in_common">共通のグループ</string>
+    <string name="shared_media_title">共有した項目</string>
+    <string name="shared_media_all">すべて（%1$d）</string>
+    <string name="shared_media_photos">写真</string>
+    <string name="shared_media_files">ファイル</string>
     <string name="person_block">ブロック</string>
     <string name="person_unblock">ブロックを解除</string>
     <string name="person_unblock_title">%1$s のブロックを解除しますか？</string>
     <string name="person_unblock_text">この相手からのメッセージが再び届くようになります。</string>
     <string name="person_block_title">%1$s をブロックしますか？</string>
-    <string name="person_block_text">この相手からのメッセージは届かなくなります。ブロックを解除するには、「メッセージ」で相手をタップします。</string>
+    <string name="person_block_text">この相手からのメッセージは届かなくなります。ブロックは「設定」で解除できます。</string>
     <string name="command_clear">このチャットを消去</string>
     <string name="command_clear_next">送信するとこのチャットを消去します</string>
     <string name="command_hug">ハグを送る</string>
@@ -362,7 +372,6 @@
     <string name="wipe_incomplete_retrying">消去中…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ファイルを受信しました</string>
     <string name="file_viewer_open_save">📂 開く / 保存</string>
     <string name="pick_image">画像を選択</string>
     <string name="cd_save_current_image">表示中の画像を保存</string>

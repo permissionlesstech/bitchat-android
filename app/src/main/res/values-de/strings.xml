@@ -103,6 +103,10 @@
     <string name="crew_radar_center_local">Du in der Mitte · nicht geteilt</string>
     <string name="crew_radar_center_member">Entfernungen von %1$s</string>
     <string name="crew_radar_center_middle">Crew in der Mitte</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d Person teilt</item>
+        <item quantity="other">%1$d Personen teilen</item>
+    </plurals>
     <string name="crew_radar_no_pins">Noch teilt niemand den Standort.</string>
     <string name="crew_radar_no_other_pins">Noch teilt niemand sonst den Standort.</string>
     <string name="cd_crew_radar_summary">Crew-Radar. %1$s</string>
@@ -193,12 +197,19 @@
     <string name="cd_messages_unread">Nachrichten, ungelesen</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Stummschalten</string>
+    <string name="person_muted">Stumm</string>
+    <string name="person_message">Nachricht</string>
+    <string name="person_groups_in_common">Gemeinsame Gruppen</string>
+    <string name="shared_media_title">Geteilt</string>
+    <string name="shared_media_all">Alle %1$d</string>
+    <string name="shared_media_photos">Fotos</string>
+    <string name="shared_media_files">Dateien</string>
     <string name="person_block">Blockieren</string>
     <string name="person_unblock">Blockierung aufheben</string>
     <string name="person_unblock_title">Blockierung von %1$s aufheben?</string>
     <string name="person_unblock_text">Du bekommst dann wieder Nachrichten von dieser Person.</string>
     <string name="person_block_title">%1$s blockieren?</string>
-    <string name="person_block_text">Du bekommst dann keine Nachrichten mehr von dieser Person. Um die Blockierung aufzuheben, tippe sie unter „Nachrichten“ an.</string>
+    <string name="person_block_text">Du bekommst dann keine Nachrichten mehr von dieser Person. In den Einstellungen kannst du die Blockierung aufheben.</string>
     <string name="command_clear">Diesen Chat leeren</string>
     <string name="command_clear_next">Senden, um diesen Chat zu leeren</string>
     <string name="command_hug">Eine Umarmung senden</string>
@@ -370,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Wird gelöscht…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Datei empfangen</string>
     <string name="file_viewer_open_save">📂 Öffnen / Speichern</string>
     <string name="pick_image">Bild auswählen</string>
     <string name="cd_save_current_image">Aktuelles Bild speichern</string>

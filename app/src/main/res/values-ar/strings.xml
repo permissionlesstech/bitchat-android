@@ -111,6 +111,14 @@
     <string name="crew_radar_center_local">أنت في المركز · موقعك غير مُشارَك</string>
     <string name="crew_radar_center_member">المسافات من %1$s</string>
     <string name="crew_radar_center_middle">المركز وسط الرفاق</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="zero">لا أحد يشارك موقعه</item>
+        <item quantity="one">شخص واحد يشارك موقعه</item>
+        <item quantity="two">شخصان يشاركان موقعهما</item>
+        <item quantity="few">%1$d أشخاص يشاركون موقعهم</item>
+        <item quantity="many">%1$d شخصًا يشاركون موقعهم</item>
+        <item quantity="other">%1$d شخص يشاركون موقعهم</item>
+    </plurals>
     <string name="crew_radar_no_pins">لا أحد يشارك موقعه بعد.</string>
     <string name="crew_radar_no_other_pins">لا أحد غيرك يشارك موقعه بعد.</string>
     <string name="cd_crew_radar_summary">رادار الرفاق. %1$s</string>
@@ -221,12 +229,19 @@
     <string name="cd_messages_unread">الرسائل، توجد رسائل غير مقروءة</string>
     <string name="profile_title">الملف الشخصي</string>
     <string name="person_mute">كتم</string>
+    <string name="person_muted">مكتوم</string>
+    <string name="person_message">مراسلة</string>
+    <string name="person_groups_in_common">المجموعات المشتركة</string>
+    <string name="shared_media_title">الوسائط المشتركة</string>
+    <string name="shared_media_all">الكل %1$d</string>
+    <string name="shared_media_photos">الصور</string>
+    <string name="shared_media_files">الملفات</string>
     <string name="person_block">حظر</string>
     <string name="person_unblock">إلغاء الحظر</string>
     <string name="person_unblock_title">إلغاء حظر %1$s؟</string>
     <string name="person_unblock_text">ستصلك رسائل هذا الشخص من جديد.</string>
     <string name="person_block_title">حظر %1$s؟</string>
-    <string name="person_block_text">لن تصلك رسائل هذا الشخص. لإلغاء الحظر، اضغط على اسمه في «الرسائل».</string>
+    <string name="person_block_text">لن تصلك رسائل هذا الشخص. يمكنك إلغاء الحظر من الإعدادات.</string>
     <string name="command_clear">مسح هذه المحادثة</string>
     <string name="command_clear_next">أرسل الأمر لمسح هذه المحادثة</string>
     <string name="command_hug">إرسال عناق</string>
@@ -402,7 +417,6 @@
     <string name="wipe_incomplete_retrying">جارٍ المحو…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 تم استلام ملف</string>
     <string name="file_viewer_open_save">📂 فتح / حفظ</string>
     <string name="pick_image">اختيار صورة</string>
     <string name="cd_save_current_image">حفظ الصورة الحالية</string>
