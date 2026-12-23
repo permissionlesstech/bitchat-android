@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import android.app.Activity
 import android.app.Application
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Resources
@@ -23,7 +24,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import com.bitchat.android.ui.media.ImagePickerButton
-import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -36,7 +36,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** A photo belongs to the conversation it was picked in, not to the one shown when it is ready. */
+/** Photos belong to the conversation they were picked in, not to the one shown when they come back. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class ImagePickerButtonTest {
@@ -77,10 +77,9 @@ class ImagePickerButtonTest {
     }
 
     @Test
-    fun `leaving the channel while a photo is prepared does not make it public`() {
+    fun `leaving the channel while photos are picked does not make them public`() {
         var channel by mutableStateOf<String?>("#synthetic")
-        val prepared = CountDownLatch(1)
-        val sent = mutableListOf<Triple<String?, String?, String>>()
+        val picked = mutableListOf<Triple<String?, String?, List<Uri>>>()
         compose.setContent {
             CompositionLocalProvider(
                 LocalResources provides labelResources(),
@@ -90,8 +89,8 @@ class ImagePickerButtonTest {
                     peerID = null,
                     channel = channel,
                     modifier = Modifier.testTag("camera"),
-                    prepareImage = { _, _ -> prepared.await(); "photo.jpg" },
-                    onImageReady = { peerID, toChannel, path -> sent += Triple(peerID, toChannel, path) }
+                    onImagesPicked = { peerID, toChannel, uris -> picked += Triple(peerID, toChannel, uris) },
+                    onImageReady = { _, _, _ -> }
                 )
             }
         }
@@ -100,17 +99,19 @@ class ImagePickerButtonTest {
         compose.waitForIdle()
         val request = launchedRequest
         assertNotNull(request)
-        compose.runOnIdle {
-            pickers.activityResultRegistry.dispatchResult(
-                request!!, Activity.RESULT_OK, Intent().setData(Uri.parse("content://synthetic/1"))
-            )
-        }
-        // Back: the composer now belongs to the public chat.
+        // Back while the picker is open: the composer now belongs to the public chat.
         compose.runOnIdle { channel = null }
         compose.waitForIdle()
-        prepared.countDown()
-        compose.waitUntil(5_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); sent.isNotEmpty() }
+        val first = Uri.parse("content://synthetic/1")
+        val second = Uri.parse("content://synthetic/2")
+        compose.runOnIdle {
+            val photos = ClipData.newRawUri("photos", first).apply { addItem(ClipData.Item(second)) }
+            pickers.activityResultRegistry.dispatchResult(
+                request!!, Activity.RESULT_OK, Intent().apply { clipData = photos }
+            )
+        }
+        compose.waitForIdle()
 
-        assertEquals(listOf(Triple(null, "#synthetic", "photo.jpg")), sent)
+        assertEquals(listOf(Triple(null, "#synthetic", listOf(first, second))), picked)
     }
 }

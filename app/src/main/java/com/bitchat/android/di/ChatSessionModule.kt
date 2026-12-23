@@ -3,6 +3,7 @@ package com.bitchat.android.di
 import android.app.Application
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.LocationChannelManager
@@ -177,6 +178,7 @@ object ChatSessionModule {
         scope = sessionScope.scope,
         internetMedia = remoteMediaService,
         getString = application::getString,
+        prepareImage = { uri -> ImageUtils.downscaleAndSaveToAppFiles(application, uri) },
         getMeshService = { meshAccess.unified }
     )
 

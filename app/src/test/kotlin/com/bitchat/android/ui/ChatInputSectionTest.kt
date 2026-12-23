@@ -79,6 +79,7 @@ class ChatInputSectionTest {
                     onSend = {},
                     onSendVoiceNote = { _, _, _ -> },
                     onSendImageNote = { _, _, _ -> },
+                    onSendPickedImages = { _, _, _ -> },
                     onSendFileNote = { _, _, _ -> },
                     commandContext = CommandContext(isPrivate = true),
                     mentionCandidates = { listOf("alice", "bob") },

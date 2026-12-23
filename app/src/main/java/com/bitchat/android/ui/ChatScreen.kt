@@ -259,6 +259,9 @@ fun ChatScreen(
                     onSendImageNote = { peer, onionOrChannel, path ->
                         viewModel.sendImageNote(peer, onionOrChannel, path)
                     },
+                    onSendPickedImages = { peer, onionOrChannel, uris ->
+                        viewModel.sendPickedImages(peer, onionOrChannel, uris)
+                    },
                     onSendFileNote = { peer, onionOrChannel, path ->
                         viewModel.sendFileNote(peer, onionOrChannel, path)
                     },
@@ -426,6 +429,7 @@ fun ChatInputSection(
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
     onSendImageNote: (String?, String?, String) -> Unit,
+    onSendPickedImages: (String?, String?, List<android.net.Uri>) -> Unit,
     onSendFileNote: (String?, String?, String) -> Unit,
     commandContext: CommandContext,
     /** The names an `@` can complete to in this chat, best first. Asked for while one is typed. */
@@ -606,6 +610,7 @@ fun ChatInputSection(
             onSend = onSend,
             onSendVoiceNote = onSendVoiceNote,
             onSendImageNote = onSendImageNote,
+            onSendPickedImages = onSendPickedImages,
             onSendFileNote = onSendFileNote,
             selectedPrivatePeer = selectedPrivatePeer,
             currentChannel = currentChannel,

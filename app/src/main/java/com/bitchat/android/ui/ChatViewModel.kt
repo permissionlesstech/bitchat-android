@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.bridge.BridgeUiState
+import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -186,6 +187,7 @@ class ChatViewModel @Inject constructor(
                 scope = scope,
                 internetMedia = remoteMediaService,
                 getString = application::getString,
+                prepareImage = { uri -> ImageUtils.downscaleAndSaveToAppFiles(application, uri) },
                 getMeshService = { meshAccess.unified }
             )
             val meshDelegateHandler = MeshDelegateHandler(
@@ -539,6 +541,9 @@ class ChatViewModel @Inject constructor(
 
     fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
         mediaSendingManager.sendImageNote(toPeerIDOrNull, channelOrNull, filePath)
+
+    fun sendPickedImages(toPeerIDOrNull: String?, channelOrNull: String?, uris: List<android.net.Uri>) =
+        mediaSendingManager.sendPickedImages(toPeerIDOrNull, channelOrNull, uris)
 
     fun cancelMediaSend(messageId: String) = mediaSendingManager.cancelMediaSend(messageId)
     fun approveLegacyPrivateMedia(requestId: String) = mediaSendingManager.approveLegacyPrivateMedia(requestId)

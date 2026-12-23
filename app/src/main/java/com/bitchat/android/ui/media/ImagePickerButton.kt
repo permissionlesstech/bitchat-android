@@ -1,6 +1,5 @@
 package com.bitchat.android.ui.media
 
-import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -32,15 +31,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Process-scoped IO executor for image downscaling after picker/camera return. Keeping this work
- * off the button's transient composition scope ensures typing, recording, or leaving the composer
- * mid-downscale never silently drops the selected photo or leaks raw camera JPEGs.
+ * Process-scoped IO executor for image downscaling after camera return. Keeping this work off the
+ * button's transient composition scope ensures typing, recording, or leaving the composer
+ * mid-downscale never silently drops the photo or leaks raw camera JPEGs.
  */
 private val ImageProcessingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /**
- * Picks a photo with a tap, or takes one with a long press. [onImageReady] gets the conversation
- * the button was pressed in, whatever is on screen by the time the photo is ready.
+ * Picks photos with a tap, or takes one with a long press. [onImagesPicked] and [onImageReady] get
+ * the conversation the button was pressed in, whatever is on screen by the time the photos are back.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -48,9 +47,7 @@ fun ImagePickerButton(
     peerID: String?,
     channel: String?,
     modifier: Modifier = Modifier,
-    prepareImage: (Context, Uri) -> String? = { context, uri ->
-        ImageUtils.downscaleAndSaveToAppFiles(context, uri)
-    },
+    onImagesPicked: (peerID: String?, channel: String?, uris: List<Uri>) -> Unit,
     onImageReady: (peerID: String?, channel: String?, path: String) -> Unit
 ) {
     val context = LocalContext.current
@@ -63,22 +60,14 @@ fun ImagePickerButton(
         forPeerID = peerID
         forChannel = channel
     }
+    val latestOnImagesPicked by rememberUpdatedState(onImagesPicked)
     val latestOnImageReady by rememberUpdatedState(onImageReady)
 
+    // Gallery picks may hold several photos; they are downscaled and sent off the main thread.
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val callback = latestOnImageReady
-            val toPeerID = forPeerID
-            val toChannel = forChannel
-            ImageProcessingScope.launch {
-                val outPath = prepareImage(appContext, uri)
-                if (!outPath.isNullOrBlank()) {
-                    withContext(Dispatchers.Main) { callback(toPeerID, toChannel, outPath) }
-                }
-            }
-        }
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) latestOnImagesPicked(forPeerID, forChannel, uris)
     }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
