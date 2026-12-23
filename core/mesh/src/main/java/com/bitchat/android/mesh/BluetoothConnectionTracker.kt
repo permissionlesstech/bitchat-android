@@ -176,6 +176,26 @@ class BluetoothConnectionTracker(
         return displaced
     }
 
+    /**
+     * Starts a new generation of the server link at [deviceAddress], for a peer whose app started
+     * over while the radio link stayed up. Android reports nothing then, but what we knew about the
+     * peer on that link no longer holds. Returns the replaced link, to be reported as disconnected.
+     */
+    fun renewServerConnection(deviceAddress: String, subscribed: Boolean): DeviceConnection? =
+        synchronized(connectionStateLock) {
+            val links = linksByAddress[deviceAddress] ?: return@synchronized null
+            val replaced = links.server ?: return@synchronized null
+            linksByAddress[deviceAddress] = links.with(
+                DeviceConnection(
+                    device = replaced.device,
+                    rssi = replaced.rssi,
+                    role = ConnectionRole.SERVER,
+                    isSubscribed = subscribed
+                )
+            )
+            replaced
+        }
+
     fun updateDeviceConnectionIfCurrent(
         deviceAddress: String,
         linkID: String,

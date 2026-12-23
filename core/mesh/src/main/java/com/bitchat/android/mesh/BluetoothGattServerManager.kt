@@ -251,7 +251,7 @@ class BluetoothGattServerManager(
             ) {
                 if (!run.isActive) return
 
-                val linkID = connectionTracker.getServerLinkID(device.address)
+                var linkID = connectionTracker.getServerLinkID(device.address)
                 if (linkID == null) {
                     Log.d(TAG, "Server: Dropping descriptor write from stale connection ${device.address}")
                     if (responseNeeded) {
@@ -267,6 +267,13 @@ class BluetoothGattServerManager(
                 }
 
                 if (BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE.contentEquals(value)) {
+                    // Subscribing again on the same radio link is what a restarted peer looks like.
+                    if (connectionTracker.getDeviceConnection(device.address, linkID)?.isSubscribed == true) {
+                        connectionTracker.renewServerConnection(device.address, subscribed = true)?.let {
+                            delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
+                        }
+                        linkID = connectionTracker.getServerLinkID(device.address) ?: return
+                    }
                     if (connectionTracker.setServerSubscribedIfCurrent(device.address, linkID, subscribed = true)) {
                         run.launch {
                             delay(100)

@@ -595,12 +595,19 @@ class BluetoothGattClientManager(
              * mesh. Its new server has no subscription from us and may have lost its encryption
              * sessions, so what we knew and queued for the old one no longer holds: this is a new
              * link. If the peer has gone, discovery ends it.
+             *
+             * The same goes for the peer's own link to us on this radio link. Its subscription went
+             * with the old app; a peer that did not restart can still write there, and hears us
+             * through this link.
              */
             override fun onServiceChanged(gatt: BluetoothGatt) {
                 if (disconnected.get() || !run.isActive) return
                 // Nothing to replace before the first discovery, or once we are disconnecting.
                 if (!connectionTracker.isLinkCurrent(deviceAddress, linkID)) return
                 Log.i(TAG, "Services of $deviceAddress changed; discovering them again")
+                connectionTracker.renewServerConnection(deviceAddress, subscribed = false)?.let {
+                    delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
+                }
                 linkID = UUID.randomUUID().toString()
                 openLink(gatt)
                 limitSetupTime(gatt)

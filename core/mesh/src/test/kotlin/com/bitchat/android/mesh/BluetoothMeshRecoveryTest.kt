@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.os.Looper
 import com.bitchat.android.diagnostics.DebugSettingsManager
@@ -22,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
@@ -280,6 +282,47 @@ class BluetoothMeshRecoveryTest {
     }
 
     @Test
+    fun `peer that restarts is also forgotten on its own link to us`() {
+        manager.startServices()
+        settle()
+        val device = stack.device(ADDRESS_A)
+        stack.hear(device, PEER)
+        val connection = stack.connections.single()
+        connection.establish()
+        observe(ADDRESS_A, PEER)
+        connectIncoming(ADDRESS_A)
+        subscribe(ADDRESS_A)
+        val before = incoming(ADDRESS_A)
+        assertTrue(manager.observePeerIfCurrent(ADDRESS_A, before.linkID, PEER))
+
+        connection.callback.onServiceChanged(connection.gatt)
+
+        assertFalse("no link vouches for the peer", manager.hasObservedPeer(PEER))
+        assertNotEquals(before.linkID, incoming(ADDRESS_A).linkID)
+        assertFalse("nothing is sent to the old app", incoming(ADDRESS_A).isSubscribed)
+        assertEquals(listOf<String?>(PEER, PEER), dropped)
+    }
+
+    @Test
+    fun `peer that subscribes again on the same radio link counts as newly connected`() {
+        manager.startServices()
+        settle()
+        connectIncoming(ADDRESS_C, OTHER_PEER)
+        subscribe(ADDRESS_C)
+        val first = incoming(ADDRESS_C)
+        assertTrue("a first subscription changes nothing else", manager.hasObservedPeer(OTHER_PEER))
+        assertTrue(dropped.isEmpty())
+
+        subscribe(ADDRESS_C)
+
+        val second = incoming(ADDRESS_C)
+        assertNotEquals(first.linkID, second.linkID)
+        assertTrue(second.isSubscribed)
+        assertFalse(manager.hasObservedPeer(OTHER_PEER))
+        assertEquals(listOf<String?>(OTHER_PEER), dropped)
+    }
+
+    @Test
     fun `bulk traffic goes on when Android replaces a link without ending it`() {
         manager.startServices()
         settle()
@@ -322,17 +365,27 @@ class BluetoothMeshRecoveryTest {
 
     private fun links() = tracker.getAllConnections()
 
+    private fun incoming(address: String) =
+        tracker.getDeviceConnection(address, BluetoothConnectionTracker.ConnectionRole.SERVER)!!
+
+    /** The peer's client asks our server for notifications. */
     private fun subscribe(address: String) {
-        val link = links().single { it.device.address == address }
-        assertTrue(tracker.setServerSubscribedIfCurrent(address, link.linkID, subscribed = true))
+        stack.openServers.values.single().onDescriptorWriteRequest(
+            stack.device(address), 1, mock(), false, false, 0, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+        )
+        assertTrue(incoming(address).isSubscribed)
     }
 
     private fun connectIncoming(address: String, peerID: String) {
+        connectIncoming(address)
+        observe(address, peerID)
+    }
+
+    private fun connectIncoming(address: String) {
         val callback = stack.openServers.values.single()
         callback.onConnectionStateChange(
             stack.device(address), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED
         )
-        observe(address, peerID)
     }
 
     /** The peer's announcement arrives on its link. */
