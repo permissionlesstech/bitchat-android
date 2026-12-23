@@ -193,27 +193,9 @@ object VerificationService {
     }
 
     fun parseVerifyChallenge(data: ByteArray): Pair<String, ByteArray>? {
-        var idx = 0
-
-        fun take(n: Int): ByteArray? {
-            if (idx + n > data.size) return null
-            val out = data.copyOfRange(idx, idx + n)
-            idx += n
-            return out
-        }
-
-        val t1 = take(1) ?: return null
-        if (t1[0].toInt() != 0x01) return null
-        val l1 = take(1)?.get(0)?.toInt() ?: return null
-        val noiseBytes = take(l1) ?: return null
-        val noise = noiseBytes.toString(Charsets.UTF_8)
-
-        val t2 = take(1) ?: return null
-        if (t2[0].toInt() != 0x02) return null
-        val l2 = take(1)?.get(0)?.toInt() ?: return null
-        val nonce = take(l2) ?: return null
-
-        return noise to nonce
+        val (noiseBytes, afterNoise) = readTlv(data, 0, 0x01) ?: return null
+        val (nonce, _) = readTlv(data, afterNoise, 0x02) ?: return null
+        return noiseBytes.toString(Charsets.UTF_8) to nonce
     }
 
     data class VerifyResponse(val noiseKeyHex: String, val nonceA: ByteArray, val signature: ByteArray) {
@@ -239,32 +221,20 @@ object VerificationService {
     }
 
     fun parseVerifyResponse(data: ByteArray): VerifyResponse? {
-        var idx = 0
+        val (noiseBytes, afterNoise) = readTlv(data, 0, 0x01) ?: return null
+        val (nonce, afterNonce) = readTlv(data, afterNoise, 0x02) ?: return null
+        val (sig, _) = readTlv(data, afterNonce, 0x03) ?: return null
+        return VerifyResponse(noiseBytes.toString(Charsets.UTF_8), nonce, sig)
+    }
 
-        fun take(n: Int): ByteArray? {
-            if (idx + n > data.size) return null
-            val out = data.copyOfRange(idx, idx + n)
-            idx += n
-            return out
-        }
-
-        val t1 = take(1) ?: return null
-        if (t1[0].toInt() != 0x01) return null
-        val l1 = take(1)?.get(0)?.toInt() ?: return null
-        val noiseBytes = take(l1) ?: return null
-        val noise = noiseBytes.toString(Charsets.UTF_8)
-
-        val t2 = take(1) ?: return null
-        if (t2[0].toInt() != 0x02) return null
-        val l2 = take(1)?.get(0)?.toInt() ?: return null
-        val nonce = take(l2) ?: return null
-
-        val t3 = take(1) ?: return null
-        if (t3[0].toInt() != 0x03) return null
-        val l3 = take(1)?.get(0)?.toInt() ?: return null
-        val sig = take(l3) ?: return null
-
-        return VerifyResponse(noise, nonce, sig)
+    private fun readTlv(data: ByteArray, offset: Int, expectedType: Int): Pair<ByteArray, Int>? {
+        if (data.size - offset < 2) return null
+        val type = data[offset].toInt() and 0xFF
+        if (type != expectedType) return null
+        val length = data[offset + 1].toInt() and 0xFF
+        val valueStart = offset + 2
+        if (length > data.size - valueStart) return null
+        return data.copyOfRange(valueStart, valueStart + length) to (valueStart + length)
     }
 
     fun verifyResponseSignature(
