@@ -1358,9 +1358,18 @@ object AppStateStore {
             val excess =
                 messages.size - ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION
             if (excess > 0) {
-                val removable = messages
-                    .dropLast(1)
-                    .sortedWith(privateMessagePruneComparator())
+                // The same rule as in the database: unread messages first, but only while they
+                // make up more than their part of the conversation.
+                val unreadExcess = messages.count { it.id !in _readPrivateMessageIDs.value } -
+                    ConversationDatabase.maxUnreadPerConversation(
+                        ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION
+                    )
+                val byPriority = messages.dropLast(1).sortedWith(privateMessagePruneComparator())
+                val removable = byPriority
+                    .filter { it.id !in _readPrivateMessageIDs.value }
+                    .take(unreadExcess.coerceIn(0, excess))
+                    .plus(byPriority)
+                    .distinctBy { it.id }
                     .take(excess)
                     .mapTo(linkedSetOf()) { it.id }
                 removedIDs.addAll(removable)

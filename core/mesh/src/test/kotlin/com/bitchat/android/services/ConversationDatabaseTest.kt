@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -28,13 +29,16 @@ class ConversationDatabaseTest {
     private lateinit var databaseName: String
     private lateinit var database: ConversationDatabase
     private lateinit var storageCipher: InMemoryConversationStorageCipher
+    private val trust = FakeTrust()
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         databaseName = "conversation-test-${UUID.randomUUID()}.db"
         storageCipher = InMemoryConversationStorageCipher()
-        database = ConversationDatabase(context, databaseName, storageCipher = storageCipher)
+        database = ConversationDatabase(
+            context, databaseName, storageCipher = storageCipher, trust = trust
+        )
     }
 
     @After
@@ -525,6 +529,7 @@ class ConversationDatabaseTest {
             "contact_alice", setOf("contact_alice"), "alice", message("kept", "alice", 1L), true
         )
         database.writableDatabase.apply {
+            dropStrangerColumns()
             execSQL("DROP TABLE pending_media_deletions")
             version = 4
         }
@@ -534,6 +539,22 @@ class ConversationDatabaseTest {
 
         assertEquals(listOf("kept"), database.loadSnapshot().arrivalOrder)
         assertTrue(database.pendingMediaDeletions(deletionID = null).isEmpty())
+    }
+
+    @Test
+    fun `upgrading protects the conversations opened so far`() {
+        database.upsertMessage("opened", setOf("opened"), "a", message("read", "a", 1L), true)
+        database.upsertMessage("unopened", setOf("unopened"), "b", message("new", "b", 2L), false)
+        database.writableDatabase.apply {
+            dropStrangerColumns()
+            version = 5
+        }
+        database.close()
+
+        database = ConversationDatabase(context, databaseName, storageCipher = storageCipher)
+
+        assertEquals(listOf("read", "new"), database.loadSnapshot().arrivalOrder)
+        assertEquals(setOf("opened"), database.writtenTo())
     }
 
     @Test
@@ -1006,6 +1027,151 @@ class ConversationDatabaseTest {
         val afterSmallCap = database.loadSnapshot()
         assertEquals(listOf("read-1", "read-2"), afterSmallCap.chats.getValue("contact_alice").map { it.id })
         assertEquals(listOf("bob-new"), afterSmallCap.chats.getValue("contact_bob").map { it.id })
+    }
+
+    @Test
+    fun `a flood in one chat keeps what was read there`() {
+        reopen(maxPerConversation = 10, maxTotal = 1_000)
+        add("contact_alice", (0 until 8).map { "read-$it" }, isRead = true)
+        add("contact_alice", (0 until 40).map { "unread-$it" }, isRead = false)
+
+        assertEquals(
+            (3 until 8).map { "read-$it" } + (35 until 40).map { "unread-$it" },
+            database.loadSnapshot().chats.getValue("contact_alice").map { it.id }
+        )
+    }
+
+    @Test
+    fun `opened messages of strangers do not push out the people we wrote to`() {
+        reopen(maxTotal = 12)
+        add("friend", listOf("own-0") + (1 until 8).map { "friend-$it" }, isRead = true)
+        repeat(8) { add("stranger-$it", listOf("spam-$it"), isRead = true) }
+
+        database.pruneToRetentionLimits()
+
+        val chats = database.loadSnapshot().chats
+        assertEquals(8, chats.getValue("friend").size)
+        assertEquals((4 until 8).map { "stranger-$it" }.toSet(), chats.keys - "friend")
+    }
+
+    @Test
+    fun `strangers within their share lose nothing to older messages of friends`() {
+        reopen(maxTotal = 12)
+        add("friend", listOf("own-0") + (1 until 11).map { "friend-$it" }, isRead = true)
+        add("stranger", listOf("hello", "there"), isRead = true)
+
+        database.pruneToRetentionLimits()
+
+        val chats = database.loadSnapshot().chats
+        assertEquals(listOf("hello", "there"), chats.getValue("stranger").map { it.id })
+        assertEquals((1 until 11).map { "friend-$it" }, chats.getValue("friend").map { it.id })
+    }
+
+    @Test
+    fun `unread messages of a contact outlast those of strangers`() {
+        trust.contacts = setOf("contact_alice")
+        reopen(maxTotal = 8)
+        add("mesh-alias", listOf("alice-0", "alice-1"), isRead = false)
+        database.mergeAliases("contact_alice", setOf("mesh-alias"))
+        repeat(10) { add("stranger-$it", listOf("spam-$it"), isRead = false) }
+
+        database.pruneToRetentionLimits()
+
+        assertEquals(
+            listOf("alice-0", "alice-1"),
+            database.loadSnapshot().chats.getValue("contact_alice").map { it.id }
+        )
+
+        // Somebody who is no contact any more is a stranger again.
+        trust.contacts = emptySet()
+        repeat(10) { add("other-$it", listOf("more-$it"), isRead = false) }
+        database.pruneToRetentionLimits()
+        assertFalse(database.loadSnapshot().chats.containsKey("contact_alice"))
+    }
+
+    @Test
+    fun `having written to someone survives a merge, a replaced message and an undone deletion`() {
+        add("mesh-alias", listOf("own-0", "hi"), isRead = true)
+        assertEquals(setOf("mesh-alias"), database.writtenTo())
+        // The message we wrote is long gone.
+        database.deleteMessage("own-0")
+        database.mergeAliases("contact_alice", setOf("mesh-alias"))
+        assertEquals(setOf("contact_alice"), database.writtenTo())
+
+        add("bob", listOf("draft"), isRead = true)
+        database.replaceMessage(
+            "draft", "bob", setOf("bob"), "bob", message("own-1", "me", 1L), isRead = true
+        )
+        assertEquals(setOf("contact_alice", "bob"), database.writtenTo())
+
+        database.deleteConversation("bob", setOf("bob"))
+        assertEquals(setOf("contact_alice"), database.writtenTo())
+        database.restoreConversation(
+            "bob", setOf("bob"), "bob", listOf(message("own-1", "me", 1L)), setOf("own-1")
+        )
+        assertEquals(setOf("contact_alice", "bob"), database.writtenTo())
+    }
+
+    @Test
+    fun `no more is deleted than the payload limit asks for`() {
+        add("friend", listOf("own-0") + (1 until 50).map { "friend-$it" }, isRead = true)
+        val size = database.readableDatabase.rawQuery(
+            "SELECT SUM(length(payload_ciphertext)) FROM private_messages", null
+        ).use { it.moveToFirst(); it.getLong(0) }
+        database.close()
+        database = ConversationDatabase(
+            context, databaseName, maxPayloadBytes = size - 1, storageCipher = storageCipher,
+            trust = trust
+        )
+
+        database.pruneToRetentionLimits()
+
+        assertEquals(49, database.loadSnapshot().arrivalOrder.size)
+    }
+
+    /** Messages count as ours if their ID says so. */
+    private class FakeTrust : ConversationTrust {
+        var contacts = emptySet<String>()
+        override fun isOwnMessage(message: BitchatMessage) = message.id.startsWith("own-")
+        override fun contactConversationIDs() = contacts
+    }
+
+    private fun reopen(maxPerConversation: Int = 1_000, maxTotal: Int) {
+        database.close()
+        database = ConversationDatabase(
+            context = context,
+            databaseName = databaseName,
+            maxMessagesPerConversation = maxPerConversation,
+            maxMessagesTotal = maxTotal,
+            storageCipher = storageCipher,
+            trust = trust
+        )
+    }
+
+    private fun add(conversationID: String, messageIDs: List<String>, isRead: Boolean) =
+        messageIDs.forEach { id ->
+            database.upsertMessage(
+                conversationID, setOf(conversationID), conversationID,
+                message(id, conversationID, 1L), isRead
+            )
+        }
+
+    private fun ConversationDatabase.writtenTo(): Set<String> = readableDatabase.rawQuery(
+        "SELECT conversation_id FROM conversations WHERE written_to = 1", null
+    ).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
+    /** Undoes what version 6 added. */
+    private fun SQLiteDatabase.dropStrangerColumns() {
+        val columns = "conversation_id, display_name, display_name_ciphertext, created_at, updated_at"
+        execSQL("PRAGMA foreign_keys = OFF")
+        execSQL(
+            "CREATE TABLE previous (conversation_id TEXT COLLATE NOCASE PRIMARY KEY NOT NULL, " +
+                "display_name TEXT, display_name_ciphertext BLOB, " +
+                "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
+        )
+        execSQL("INSERT INTO previous SELECT $columns FROM conversations")
+        execSQL("DROP TABLE conversations")
+        execSQL("ALTER TABLE previous RENAME TO conversations")
     }
 
     private fun message(id: String, sender: String, timestamp: Long) = BitchatMessage(

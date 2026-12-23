@@ -396,6 +396,28 @@ class AppStateStoreTest {
     }
 
     @Test
+    fun `a flood in one chat keeps half of it for what was read`() {
+        val limit = ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION
+        fun receive(id: String, isRead: Boolean) = AppStateStore.addPrivateMessage(
+            "peer-a",
+            BitchatMessage(
+                id = id, sender = "alice", content = "message", timestamp = Date(1L),
+                isPrivate = true
+            ),
+            forceRead = isRead
+        )
+        repeat(limit) { receive("read-$it", isRead = true) }
+        repeat(limit + 5) { receive("unread-$it", isRead = false) }
+
+        val retained = AppStateStore.privateMessages.value.getValue("peer-a").map { it.id }
+        assertEquals(
+            (limit / 2 until limit).map { "read-$it" } +
+                (limit / 2 + 5 until limit + 5).map { "unread-$it" },
+            retained
+        )
+    }
+
+    @Test
     fun `private message admission is atomic and can durably classify known read messages`() {
         val message = BitchatMessage(
             id = "same-transport-message",

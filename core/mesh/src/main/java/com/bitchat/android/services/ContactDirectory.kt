@@ -8,7 +8,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.nostr.GeohashAliasRegistry
 
-object ContactDirectory {
+object ContactDirectory : ConversationTrust {
     data class ContactResolution(
         val conversationID: String,
         val meshPeerID: String?,
@@ -141,6 +141,31 @@ object ContactDirectory {
             ?.let { ContactIdentityResolver.nostrAliasForPubkey(it) }
             ?.let { aliases.add(it) }
         return aliases
+    }
+
+    /** Everything we send carries our own peer ID, whichever transport takes it. */
+    override fun isOwnMessage(message: BitchatMessage): Boolean {
+        val ownPeerID = meshProvider?.invoke()?.myPeerID ?: return false
+        return message.sender != "system" &&
+            message.senderPeerID.equals(ownPeerID, ignoreCase = true)
+    }
+
+    override fun contactConversationIDs(): Set<String> = buildSet {
+        val fingerprints = appContext?.let { context ->
+            runCatching { identityManagerProvider(context).getVerifiedFingerprints() }.getOrNull()
+        }.orEmpty().toMutableSet()
+        runCatching { FavoritesPersistenceService.shared.getOurFavorites() }.getOrNull()
+            ?.forEach { favorite ->
+                fingerprints += ContactIdentityResolver.fingerprintHex(favorite.peerNoisePublicKey)
+                favorite.peerNostrPublicKey
+                    ?.let(ContactIdentityResolver::nostrAliasForPubkey)
+                    ?.let(::add)
+            }
+        fingerprints.forEach { fingerprint ->
+            ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint)?.let(::add)
+            // The peer ID is the start of the fingerprint.
+            add(fingerprint.take(16).lowercase())
+        }
     }
 
     private fun noiseKeyForAlias(value: String): ByteArray? {
