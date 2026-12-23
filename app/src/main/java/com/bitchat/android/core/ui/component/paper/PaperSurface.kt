@@ -1,5 +1,13 @@
 package com.bitchat.android.core.ui.component.paper
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -287,4 +295,33 @@ fun PaperCallout(
 @Composable
 fun ProvideInk(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalContentColor provides LocalPaperPalette.current.ink, content = content)
+}
+
+/**
+ * Runs [action] when this is held, for something a tap does nothing on. A clickable would tell
+ * screen readers to double-tap it all the same.
+ *
+ * It knocks as it fires, like `combinedClickable` does for its own long click, so a caller must not
+ * add a second haptic.
+ */
+@Composable
+internal fun Modifier.onHold(action: () -> Unit): Modifier {
+    val currentAction by rememberUpdatedState(action)
+    val haptic = LocalHapticFeedback.current
+    return this
+        .pointerInput(haptic) {
+            detectTapGestures(
+                onLongPress = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    currentAction()
+                }
+            )
+        }
+        // One stop for a screen reader, with everything inside it, as with a clickable.
+        .semantics(mergeDescendants = true) {
+            onLongClick {
+                currentAction()
+                true
+            }
+        }
 }

@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">gruppens skapare är alltid administratör</string>
     <string name="group_unavailable">den här privata gruppen är inte tillgänglig</string>
     <string name="group_send_failed">meddelandet kunde inte krypteras</string>
-    <string name="group_media_voice_only">i grupper kan du skicka röstmeddelanden, men inga andra filer än</string>
     <string name="message_not_delivered_retry">Inte levererat · Tryck för att försöka igen</string>
     <string name="media_retry_file_gone">Det går inte att skicka igen: filen finns inte kvar på telefonen.</string>
     <string name="group_message_not_delivered">Inte levererat</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">Du i mitten · delas inte</string>
     <string name="crew_radar_center_member">Avstånd från %1$s</string>
     <string name="crew_radar_center_middle">Crewet i mitten</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d person delar</item>
+        <item quantity="other">%1$d personer delar</item>
+    </plurals>
     <string name="crew_radar_no_pins">Ingen delar sin plats än.</string>
     <string name="crew_radar_no_other_pins">Ingen annan delar sin plats än.</string>
     <string name="cd_crew_radar_summary">Crewradar. %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">Meddelanden, olästa</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Tysta</string>
+    <string name="person_muted">Tystad</string>
+    <string name="person_message">Meddelande</string>
+    <string name="person_groups_in_common">Gemensamma grupper</string>
+    <string name="shared_media_title">Delat</string>
+    <string name="shared_media_all">Alla %1$d</string>
+    <string name="shared_media_photos">Foton</string>
+    <string name="shared_media_files">Filer</string>
     <string name="person_block">Blockera</string>
     <string name="person_unblock">Avblockera</string>
     <string name="person_unblock_title">Avblockera %1$s?</string>
     <string name="person_unblock_text">Du får personens meddelanden igen.</string>
     <string name="person_block_title">Blockera %1$s?</string>
-    <string name="person_block_text">Du får inte personens meddelanden. Tryck på personen i Meddelanden om du vill avblockera.</string>
+    <string name="person_block_text">Du får inte personens meddelanden. Du kan avblockera personen i Inställningar.</string>
     <string name="command_clear">Rensa chatten</string>
     <string name="command_clear_next">Skicka för att rensa chatten</string>
     <string name="command_hug">Skicka en kram</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Raderar…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Fil mottagen</string>
     <string name="file_viewer_open_save">📂 Öppna / Spara</string>
     <string name="pick_image">Välj bild</string>
     <string name="cd_save_current_image">Spara den här bilden</string>
@@ -941,6 +950,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Öppna walkie-talkien</string>
     <string name="walkie_nearby_count">%1$d i närheten</string>
+    <string name="walkie_online_count">%1$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d i närheten · %2$d online</string>
     <string name="walkie_hold_to_talk">håll in för att prata</string>
     <string name="walkie_on_air">i sändning</string>
     <string name="walkie_recording">spelar in</string>
@@ -967,6 +978,8 @@
     <string name="bridge_people_section_title">På andra sidan bryggan</string>
     <string name="cd_bridge_scope_bridged">Via brygga: meddelanden når även personer på andra sidan meshbryggan</string>
     <string name="cd_bridge_scope_nearby_only">Bara i närheten: meddelanden stannar inom lokal radioräckvidd</string>
+    <string name="bridge_scope_bridged_hint">I närheten + internet</string>
+    <string name="bridge_scope_nearby_only">Bara i närheten</string>
     <string name="cd_bridged_message">Kom via en meshbrygga</string>
     <string name="cd_bridged_peers">Personer på andra sidan bryggan: %1$d</string>
 

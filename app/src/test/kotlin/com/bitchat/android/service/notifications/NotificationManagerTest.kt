@@ -5,12 +5,20 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager as AndroidNotificationManager
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.R
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.services.ContactIdentityResolver
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -19,6 +27,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -72,6 +82,8 @@ class NotificationManagerTest {
         shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         systemManager =
             application.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager
+        NotificationManager.clearAllLiveManagers(application, removeConversationShortcuts = true)
+        ContactDirectory.initialize(application) { null }
         systemManager.cancelAll()
         mutedConversations.clear()
         NotificationFocusState.currentGeohash = null
@@ -80,10 +92,19 @@ class NotificationManagerTest {
             context = application,
             notificationManager = NotificationManagerCompat.from(application),
             isConversationMuted = { it in mutedConversations },
-            resolveString = { resId, args -> resolveShippedString(resId, *args) }
+            resolveString = { resId, args -> resolveShippedString(resId, *args) },
+            resolveShortcutIcon = {
+                IconCompat.createWithBitmap(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+            }
         )
         manager.setAppBackgroundState(true)
         manager.setCurrentPrivateChatPeer(null)
+    }
+
+    @After
+    fun tearDown() {
+        NotificationManager.clearAllLiveManagers(application, removeConversationShortcuts = true)
+        ContactDirectory.initialize(application) { null }
     }
 
     @Test
@@ -599,5 +620,108 @@ class NotificationManagerTest {
                 NotificationManager.crewCheckInNotificationId(groupPeerID, isUrgent = true)
             )
         )
+    }
+
+    @Test
+    fun `private message notification with empty or whitespace nickname falls back instead of crashing shortcut publishing`() {
+        manager.showPrivateMessageNotification(dmPeerID, "", "first message")
+
+        val notification = shadowOf(systemManager).getNotification(dmPeerID.hashCode())
+        assertNotNull(notification)
+        assertEquals(dmPeerID, notification.extras.getString(Notification.EXTRA_TITLE))
+        val shortcut = ShortcutManagerCompat.getDynamicShortcuts(application)
+            .firstOrNull { it.id == notification.shortcutId }
+        assertNotNull(shortcut)
+        assertEquals(dmPeerID, shortcut?.shortLabel?.toString())
+
+        manager.clearNotificationsForSender(dmPeerID)
+        manager.showPrivateMessageNotification(dmPeerID, "   ", "second message")
+        val whitespaceNotification = shadowOf(systemManager).getNotification(dmPeerID.hashCode())
+        assertNotNull(whitespaceNotification)
+        assertEquals(dmPeerID, whitespaceNotification.extras.getString(Notification.EXTRA_TITLE))
+        val whitespaceShortcut = ShortcutManagerCompat.getDynamicShortcuts(application)
+            .firstOrNull { it.id == whitespaceNotification.shortcutId }
+        assertEquals(dmPeerID, whitespaceShortcut?.shortLabel?.toString())
+
+        manager.clearNotificationsForSender(dmPeerID)
+        manager.showPrivateMessageNotification(dmPeerID, " ".repeat(45) + "alice", "third message")
+        val paddedNotification = shadowOf(systemManager).getNotification(dmPeerID.hashCode())
+        assertNotNull(paddedNotification)
+        assertEquals("alice", paddedNotification.extras.getString(Notification.EXTRA_TITLE))
+        val paddedShortcut = ShortcutManagerCompat.getDynamicShortcuts(application)
+            .firstOrNull { it.id == paddedNotification.shortcutId }
+        assertEquals("alice", paddedShortcut?.shortLabel?.toString())
+
+        manager.clearNotificationsForSender(dmPeerID)
+        manager.showPrivateMessageNotification(dmPeerID, "a".repeat(39) + "😀", "emoji boundary")
+        val emojiNotification = shadowOf(systemManager).getNotification(dmPeerID.hashCode())
+        assertNotNull(emojiNotification)
+        val emojiShortcut = ShortcutManagerCompat.getDynamicShortcuts(application)
+            .firstOrNull { it.id == emojiNotification.shortcutId }
+        assertEquals("a".repeat(39), emojiShortcut?.shortLabel?.toString())
+    }
+
+    @Test
+    fun `private message notification avoids leaking raw contact conversation ID when blank sender canonicalizes via ContactDirectory`() {
+        val noiseKey = ByteArray(32) { 0x42 }
+        val meshPeerID = ContactIdentityResolver.peerIdForNoiseKey(noiseKey)
+        val contactConversationID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        val mesh = mock<MeshService>()
+        whenever(mesh.getPeerInfo(meshPeerID)).thenReturn(
+            PeerInfo(
+                id = meshPeerID,
+                nickname = "",
+                isConnected = true,
+                isDirectConnection = true,
+                noisePublicKey = noiseKey,
+                signingPublicKey = null,
+                isVerifiedNickname = false,
+                lastSeen = 1L
+            )
+        )
+        ContactDirectory.initialize(application) { mesh }
+        assertEquals(contactConversationID, ContactDirectory.canonicalConversationId(meshPeerID))
+
+        manager.showPrivateMessageNotification(meshPeerID, "", "headless mesh dm")
+
+        val notification = shadowOf(systemManager).getNotification(contactConversationID.hashCode())
+        assertNotNull(notification)
+        assertEquals(meshPeerID, notification.extras.getString(Notification.EXTRA_TITLE))
+        val launchIntent = shadowOf(notification.contentIntent).savedIntent
+        assertEquals(
+            meshPeerID,
+            launchIntent.getStringExtra(NotificationManager.EXTRA_SENDER_NICKNAME)
+        )
+        val shortcut = ShortcutManagerCompat.getDynamicShortcuts(application)
+            .firstOrNull { it.id == notification.shortcutId }
+        assertEquals(meshPeerID, shortcut?.shortLabel?.toString())
+
+        manager.clearNotificationsForSender(contactConversationID)
+        manager.showPrivateMessageNotification(contactConversationID, "   ", "direct contact dm")
+        val directContactNotification =
+            shadowOf(systemManager).getNotification(contactConversationID.hashCode())
+        assertNotNull(directContactNotification)
+        assertEquals(
+            meshPeerID,
+            directContactNotification.extras.getString(Notification.EXTRA_TITLE)
+        )
+    }
+
+    @Test
+    fun `private message notification still posts when conversation shortcut publishing fails`() {
+        val failingShortcutManager = NotificationManager(
+            context = application,
+            notificationManager = NotificationManagerCompat.from(application),
+            isConversationMuted = { it in mutedConversations },
+            resolveString = { resId, args -> resolveShippedString(resId, *args) },
+            resolveShortcutIcon = { error("shortcut manager unavailable") }
+        )
+        failingShortcutManager.setAppBackgroundState(true)
+
+        failingShortcutManager.showPrivateMessageNotification(dmPeerID, "alice", "still delivered")
+
+        val notification = shadowOf(systemManager).getNotification(dmPeerID.hashCode())
+        assertNotNull(notification)
+        assertEquals("alice", notification.extras.getString(Notification.EXTRA_TITLE))
     }
 }

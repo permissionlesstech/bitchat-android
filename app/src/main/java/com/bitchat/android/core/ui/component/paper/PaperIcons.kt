@@ -1,5 +1,6 @@
 /*
- * The glyph outlines in this file are from Lucide (https://lucide.dev), redrawn at a lighter stroke.
+ * The glyph outlines in this file are from Lucide (https://lucide.dev), redrawn at a lighter stroke,
+ * except where a glyph says otherwise.
  *
  * ISC License
  *
@@ -453,15 +454,16 @@ object PaperIcons {
     }
 
     // Mesh, radio and network
+    /** Ours, not Lucide's: a phone in the middle, linked to the peers around it. */
     val Mesh: ImageVector by line("Mesh") {
         listOf(
-            "m10.586 5.414-5.172 5.172",
-            "m18.586 13.414-5.172 5.172",
-            "M6 12h12",
-            "M10 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
-            "M10 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
-            "M18 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
-            "M2 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
+            "M12 11V7.15",
+            "M14.38 15.12 17.72 17.05",
+            "M9.62 15.12 6.28 17.05",
+            "M9.25 13.75a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0 -5.5 0Z",
+            "M10 5.15a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
+            "M17.45 18.05a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
+            "M2.55 18.05a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
         )
     }
     val Bluetooth: ImageVector by line("Bluetooth") {

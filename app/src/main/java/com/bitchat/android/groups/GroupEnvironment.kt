@@ -110,6 +110,30 @@ internal interface GroupEnvironment {
      * Returns false if it was not heard, so that the message still has to be appended.
      */
     fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean
+
+    /**
+     * Overload that also registers [onIncompleteRecovery], invoked if the absorbed live stream
+     * dropped packets (already finalized incomplete or later finalizing incomplete) so the
+     * complete Blossom voice clip can still be downloaded and played cleanly.
+     */
+    fun absorbLiveVoice(
+        conversationID: String,
+        message: BitchatMessage,
+        onIncompleteRecovery: ((BitchatMessage) -> Unit)?
+    ): Boolean = absorbLiveVoice(conversationID, message)
+    /**
+     * Called when a fresh, unabsorbed group walkie-talkie voice reference arrives, so the app can
+     * fetch and auto-play it if tuned to this group.
+     */
+    fun onInternetWalkieVoice(
+        conversationID: String,
+        groupName: String,
+        message: BitchatMessage,
+        walkiePtt: WalkiePttPayload?,
+        viaNostr: Boolean,
+        isUnsolicitedGroup: Boolean,
+        senderFingerprint: String? = null
+    ) = Unit
     /** The messages shown in [conversationID], oldest first. */
     fun conversation(conversationID: String): List<BitchatMessage>
     fun setDeliveryStatus(messageID: String, status: DeliveryStatus)

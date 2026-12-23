@@ -80,20 +80,6 @@ class ChatState(
     private val _passwordPromptChannel = MutableStateFlow<String?>(null)
     val passwordPromptChannel: StateFlow<String?> = _passwordPromptChannel.asStateFlow()
 
-    // Command autocomplete
-    private val _showCommandSuggestions = MutableStateFlow(false)
-    val showCommandSuggestions: StateFlow<Boolean> = _showCommandSuggestions.asStateFlow()
-    
-    private val _commandSuggestions = MutableStateFlow<List<CommandSuggestion>>(emptyList())
-    val commandSuggestions: StateFlow<List<CommandSuggestion>> = _commandSuggestions.asStateFlow()
-    
-    // Mention autocomplete
-    private val _showMentionSuggestions = MutableStateFlow(false)
-    val showMentionSuggestions: StateFlow<Boolean> = _showMentionSuggestions.asStateFlow()
-    
-    private val _mentionSuggestions = MutableStateFlow<List<String>>(emptyList())
-    val mentionSuggestions: StateFlow<List<String>> = _mentionSuggestions.asStateFlow()
-    
     // Favorites
     private val _favoritePeers = MutableStateFlow<Set<String>>(emptySet())
     val favoritePeers: StateFlow<Set<String>> = _favoritePeers.asStateFlow()
@@ -188,10 +174,6 @@ class ChatState(
     fun getPasswordProtectedChannelsValue() = _passwordProtectedChannels.value
     fun getShowPasswordPromptValue() = _showPasswordPrompt.value
     fun getPasswordPromptChannelValue() = _passwordPromptChannel.value
-    fun getShowCommandSuggestionsValue() = _showCommandSuggestions.value
-    fun getCommandSuggestionsValue() = _commandSuggestions.value
-    fun getShowMentionSuggestionsValue() = _showMentionSuggestions.value
-    fun getMentionSuggestionsValue() = _mentionSuggestions.value
     fun getFavoritePeersValue() = _favoritePeers.value
     fun getPeerSessionStatesValue() = _peerSessionStates.value
     fun getPeerFingerprintsValue() = _peerFingerprints.value
@@ -265,22 +247,6 @@ class ChatState(
     
     fun setPasswordPromptChannel(channel: String?) {
         _passwordPromptChannel.value = channel
-    }
-
-    fun setShowCommandSuggestions(show: Boolean) {
-        _showCommandSuggestions.value = show
-    }
-    
-    fun setCommandSuggestions(suggestions: List<CommandSuggestion>) {
-        _commandSuggestions.value = suggestions
-    }
-    
-    fun setShowMentionSuggestions(show: Boolean) {
-        _showMentionSuggestions.value = show
-    }
-    
-    fun setMentionSuggestions(suggestions: List<String>) {
-        _mentionSuggestions.value = suggestions
     }
 
     fun setFavoritePeers(favorites: Set<String>) {

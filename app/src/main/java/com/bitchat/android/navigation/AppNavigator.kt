@@ -32,6 +32,23 @@ class AppNavigator @Inject constructor() : Navigator {
         get() = backStack.lastOrNull()
 
     /**
+     * Whether the chat of [left] stays open now that this page is out of sight: another
+     * conversation page took its place, and some page of the chat is still on the stack to come
+     * back to. Sheets over a page do not count as pages.
+     */
+    fun staysInConversation(left: ConversationRoute): Boolean {
+        val page = backStack.lastOrNull { it !is SheetRoute }
+        return page is ConversationRoute && page != left &&
+            backStack.any { it is ConversationRoute && it.conversationID == left.conversationID }
+    }
+
+    /**
+     * Whether the chat itself is on the stack, not only a page about it. The profile of a group
+     * member, for one, can be open without the chat with them.
+     */
+    fun isChatOpen(conversationID: String): Boolean = PrivateChatRoute(conversationID) in backStack
+
+    /**
      * Ensures the stack has [initialRoot] when empty. Safe to call repeatedly across recomposition
      * or Activity recreation.
      */

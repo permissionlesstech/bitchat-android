@@ -73,10 +73,6 @@ fun ChatScreen(
     val hasUnreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
     val channelMessages by viewModel.channelMessages.collectAsStateWithLifecycle()
-    val showCommandSuggestions by viewModel.showCommandSuggestions.collectAsStateWithLifecycle()
-    val commandSuggestions by viewModel.commandSuggestions.collectAsStateWithLifecycle()
-    val showMentionSuggestions by viewModel.showMentionSuggestions.collectAsStateWithLifecycle()
-    val mentionSuggestions by viewModel.mentionSuggestions.collectAsStateWithLifecycle()
     val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
 
     var messageText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -141,6 +137,11 @@ fun ChatScreen(
 
     val composerKey = com.bitchat.android.ui.replies.timelineComposerKey(conversationKey)
     val replyTarget = replyTargets[composerKey]
+
+    fun reply(message: com.bitchat.android.model.BitchatMessage) {
+        com.bitchat.android.ui.replies.QuotedReplies.target(message, replyLabels)
+            ?.let { viewModel.startReply(composerKey, it) }
+    }
 
     // Unwind chat-local overlays (image viewer, reaction picker, reply bar, classic #channel)
     // before Navigation 3 exits the root ChatRoute.
@@ -240,8 +241,6 @@ fun ChatScreen(
                     onMessageTextChange = { newText: TextFieldValue ->
                         messageText = newText
                         viewModel.setConversationDraft(selectedPrivatePeer, newText.text)
-                        viewModel.updateCommandSuggestions(newText.text)
-                        viewModel.updateMentionSuggestions(newText.text)
                     },
                     onSend = {
                         if (messageText.text.trim().isNotEmpty()) {
@@ -249,9 +248,6 @@ fun ChatScreen(
                                 if (accepted) {
                                     messageText = TextFieldValue("")
                                     viewModel.setConversationDraft(selectedPrivatePeer, "")
-                                    // Clearing the field in code does not run onMessageTextChange,
-                                    // so the popups have to be dismissed here.
-                                    viewModel.clearSuggestions()
                                     forceScrollToBottom = !forceScrollToBottom
                                 }
                             }
@@ -270,29 +266,12 @@ fun ChatScreen(
                         viewModel.sendFileNote(peer, onionOrChannel, path)
                     },
                     recorderFactory = viewModel::createVoiceRecorder,
-                    showCommandSuggestions = showCommandSuggestions,
-                    commandSuggestions = commandSuggestions,
-                    showMentionSuggestions = showMentionSuggestions,
-                    mentionSuggestions = mentionSuggestions,
+                    commandContext = CommandContext(
+                        isChannel = currentChannel != null,
+                        isLocation = currentChannel == null && selectedLocationChannel is ChannelID.Location
+                    ),
+                    mentionCandidates = viewModel::publicMentionCandidates,
                     mentionPeerIdentities = mentionPeerIdentities,
-                    onCommandSuggestionClick = { suggestion: CommandSuggestion ->
-                        val commandText = viewModel.selectCommandSuggestion(suggestion)
-                        messageText = TextFieldValue(
-                            text = commandText,
-                            selection = TextRange(commandText.length)
-                        )
-                    },
-                    onMentionSuggestionClick = { mention: String ->
-                        // A retained callback may run before visibility has recomposed.
-                        if (viewModel.showMentionSuggestions.value &&
-                            mention in viewModel.mentionSuggestions.value) {
-                            val mentionText = viewModel.selectMentionSuggestion(mention, messageText.text)
-                            messageText = TextFieldValue(
-                                text = mentionText,
-                                selection = TextRange(mentionText.length)
-                            )
-                        }
-                    },
                     selectedPrivatePeer = null,
                     currentChannel = currentChannel,
                     nickname = nickname,
@@ -302,9 +281,7 @@ fun ChatScreen(
                         currentChannel == null &&
                         selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
                     bridgeNearbyOnly = bridgeUiState.nearbyOnly,
-                    onToggleBridgeNearbyOnly = {
-                        viewModel.setBridgeNearbyOnly(!bridgeUiState.nearbyOnly)
-                    },
+                    onBridgeNearbyOnlyChange = viewModel::setBridgeNearbyOnly,
                     // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
                     onOpenWalkieTalkie = if (
                         currentChannel == null && selectedLocationChannel is ChannelID.Mesh
@@ -348,36 +325,12 @@ fun ChatScreen(
                     forceScrollToBottom = forceScrollToBottom,
                     onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                     onNicknameClick = { fullSenderName ->
-                        // Single click - mention user in text input
-                        val currentText = messageText.text
-
-                        // Extract base nickname and hash suffix from full sender name
-                        val (baseName, hashSuffix) = splitSuffix(fullSenderName)
-
-                        // Check if we're in a geohash channel to include hash suffix
-                        val selectedLocationChannel = viewModel.selectedLocationChannel.value
-                        val mentionText = if (
-                            selectedLocationChannel is ChannelID.Location &&
-                            hashSuffix.isNotEmpty()
-                        ) {
-                            // In geohash chat - include the hash suffix from the full display name
-                            "@$baseName$hashSuffix"
-                        } else {
-                            // Regular chat - just the base nickname
-                            "@$baseName"
-                        }
-
-                        val newText = when {
-                            currentText.isEmpty() -> "$mentionText "
-                            currentText.endsWith(" ") -> "$currentText$mentionText "
-                            else -> "$currentText $mentionText "
-                        }
-
-                        messageText = TextFieldValue(
-                            text = newText,
-                            selection = TextRange(newText.length)
-                        )
+                        // The suffix tells people of the same name apart only in a location channel.
+                        val isLocation = viewModel.selectedLocationChannel.value is ChannelID.Location
+                        val (baseName, suffix) = splitSuffix(fullSenderName)
+                        messageText = appendMention(messageText, if (isLocation) baseName + suffix else baseName)
                     },
+                    onReply = ::reply,
                     reactionPicker = reactionPicker,
                     onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
                     onMessageLongPress = { message ->
@@ -452,10 +405,7 @@ fun ChatScreen(
                     message,
                     viewModel,
                     aboutAuthor = true,
-                    onReply = { replied ->
-                        com.bitchat.android.ui.replies.QuotedReplies.target(replied, replyLabels)
-                            ?.let { viewModel.startReply(composerKey, it) }
-                    }
+                    onReply = ::reply
                 )
             },
             onReact = { message, emoji -> viewModel.toggleReaction(message, emoji) }
@@ -481,23 +431,19 @@ fun ChatInputSection(
     onSendImageNote: (String?, String?, String) -> Unit,
     onSendPickedImages: (String?, String?, List<android.net.Uri>) -> Unit,
     onSendFileNote: (String?, String?, String) -> Unit,
-    showCommandSuggestions: Boolean,
-    commandSuggestions: List<CommandSuggestion>,
-    showMentionSuggestions: Boolean,
-    mentionSuggestions: List<String>,
+    commandContext: CommandContext,
+    /** The names an `@` can complete to in this chat, best first. Asked for while one is typed. */
+    mentionCandidates: () -> List<String>,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
-    onCommandSuggestionClick: (CommandSuggestion) -> Unit,
-    onMentionSuggestionClick: (String) -> Unit,
     selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
-    showImageButton: Boolean = true,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
-    onToggleBridgeNearbyOnly: () -> Unit = {},
+    onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
     onOpenWalkieTalkie: (() -> Unit)? = null,
     isPrivatePeerTalking: Boolean = false,
     /** The message being replied to, shown above the field until it is sent or cancelled. */
@@ -510,6 +456,26 @@ fun ChatInputSection(
     val activePublicTalker by remember(context) {
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activePublicTalker
     }.collectAsState()
+
+    // Suggestions belong to text typed here. Anything else that fills the field, such as a draft
+    // or clearing it after sending, shows none.
+    var typedText by remember { mutableStateOf<String?>(null) }
+    fun type(value: TextFieldValue) {
+        typedText = value.text
+        onMessageTextChange(value)
+    }
+    val isTyping = typedText == messageText.text
+    val mentionQuery = if (isTyping) mentionQueryAt(messageText) else null
+    val currentMentionCandidates by rememberUpdatedState(mentionCandidates)
+    // Rows can still be tapped while they close, so a tap goes by the text of that moment.
+    val currentText by rememberUpdatedState(messageText)
+    val mentionSuggestions = remember(mentionQuery) {
+        mentionQuery?.let { filterMentionCandidates(currentMentionCandidates(), it.text) }.orEmpty()
+    }
+    val commandSuggestions = remember(isTyping, messageText.text, commandContext) {
+        if (isTyping) suggestCommands(messageText.text, commandContext) else emptyList()
+    }
+
     Column(
         // Soft Paper: no rule. The composer floats on its own card and the transcript fades out
         // under it, so the bar never reads as a separate strip.
@@ -537,7 +503,7 @@ fun ChatInputSection(
                     retainedCommandSuggestions = commandSuggestions
                 }
             }
-            val commandPanelVisible = showCommandSuggestions && commandSuggestions.isNotEmpty()
+            val commandPanelVisible = commandSuggestions.isNotEmpty()
             AnimatedVisibility(
                 visible = commandPanelVisible,
                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
@@ -554,23 +520,25 @@ fun ChatInputSection(
                 CommandSuggestionsBox(
                     suggestions = commandSuggestions.ifEmpty { retainedCommandSuggestions },
                     onSuggestionClick = { suggestion ->
-                        if (commandPanelVisible) onCommandSuggestionClick(suggestion)
+                        if (currentText.text.startsWith("/")) {
+                            val text = "${suggestion.command} "
+                            type(TextFieldValue(text, TextRange(text.length)))
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 )
             }
-            // Retain the final populated list while the picker exits. The state layer clears
-            // suggestions together with visibility; without this snapshot the panel would empty and
-            // snap shut before its shrink/fade animation had a frame to run.
+            // Retain the final populated list while the picker exits. Without this snapshot the panel
+            // would empty and snap shut before its shrink/fade animation had a frame to run.
             var retainedMentionSuggestions by remember { mutableStateOf(emptyList<String>()) }
             LaunchedEffect(mentionSuggestions) {
                 if (mentionSuggestions.isNotEmpty()) {
                     retainedMentionSuggestions = mentionSuggestions
                 }
             }
-            val mentionPickerVisible = showMentionSuggestions && mentionSuggestions.isNotEmpty()
+            val mentionPickerVisible = mentionSuggestions.isNotEmpty()
             val displayedMentionSuggestions = mentionSuggestions.ifEmpty {
                 retainedMentionSuggestions
             }
@@ -599,7 +567,9 @@ fun ChatInputSection(
                         suggestions = displayedMentionSuggestions,
                         mentionPeerIdentities = mentionPeerIdentities,
                         onSuggestionClick = { nickname ->
-                            if (mentionPickerVisible) onMentionSuggestionClick(nickname)
+                            mentionQueryAt(currentText)?.let {
+                                type(completeMention(currentText, it, nickname))
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -635,7 +605,7 @@ fun ChatInputSection(
         }
         MessageInput(
             value = messageText,
-            onValueChange = onMessageTextChange,
+            onValueChange = ::type,
             focusRequestKey = replyTarget?.messageID,
             onSend = onSend,
             onSendVoiceNote = onSendVoiceNote,
@@ -646,13 +616,12 @@ fun ChatInputSection(
             currentChannel = currentChannel,
             nickname = nickname,
             showMediaButtons = showMediaButtons,
-            showImageButton = showImageButton,
             mentionPeerIdentities = mentionPeerIdentities,
             recorderFactory = recorderFactory,
             activePublicTalker = activePublicTalker,
             showBridgeScopeToggle = showBridgeScopeToggle,
             bridgeNearbyOnly = bridgeNearbyOnly,
-            onToggleBridgeNearbyOnly = onToggleBridgeNearbyOnly,
+            onBridgeNearbyOnlyChange = onBridgeNearbyOnlyChange,
             onOpenWalkieTalkie = onOpenWalkieTalkie,
             isPrivatePeerTalking = isPrivatePeerTalking,
             modifier = Modifier.fillMaxWidth()

@@ -78,6 +78,8 @@ class LiveVoiceCapture(
     private var streamStarted = false
     private var startedAtMs = 0L
     private var totalSamples = 0L
+    var lastDurationMs: Long = 0L
+        private set
 
     private var audioRecord: AudioRecord? = null
     private var codec: MediaCodec? = null
@@ -202,6 +204,7 @@ class LiveVoiceCapture(
 
         val file = outputFile
         outputFile = null
+        lastDurationMs = if (valid) durationMs else 0L
         if (!valid) {
             file?.delete()
             return null

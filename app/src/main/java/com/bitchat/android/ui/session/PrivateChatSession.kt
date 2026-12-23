@@ -288,25 +288,33 @@ class PrivateChatSession @Inject constructor(
     }
 
     /**
-     * Closes the active private chat. When [expectedConversationID] is non-null, does nothing if
-     * a different conversation has already taken ownership.
+     * Makes an open chat the active one again, once a page about it is back in front of another
+     * chat. Its history is then loaded by the time the user returns to the chat itself.
+     */
+    suspend fun resume(peerID: String) {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        val isActive = synchronized(ownerLock) {
+            state.getSelectedPrivateChatPeerValue()?.let { isSameConversation(it, conversationID) } == true
+        }
+        if (isActive) return
+        // Claimed first, so that the page just left cannot end this chat instead of its own.
+        state.setPrivateChatSheetPeer(conversationID)
+        start(conversationID)
+    }
+
+    /**
+     * Closes the active private chat. When [expectedConversationID] is non-null and a different
+     * conversation has already taken ownership, only lets go of the history that was loaded for it.
      */
     fun end(expectedConversationID: String? = null) {
+        if (expectedConversationID != null && isOwnedByAnother(expectedConversationID)) {
+            releaseUnlessActive(expectedConversationID)
+            return
+        }
         val conversationToRelease = synchronized(ownerLock) {
+            // Another chat may have taken over since the check above.
+            if (expectedConversationID != null && isOwnedByAnother(expectedConversationID)) return
             val current = state.getSelectedPrivateChatPeerValue() ?: activeConversationID
-            if (expectedConversationID != null &&
-                current != null &&
-                !isSameConversation(current, expectedConversationID)
-            ) {
-                return
-            }
-            val sheetPeer = state.getPrivateChatSheetPeerValue()
-            if (expectedConversationID != null &&
-                sheetPeer != null &&
-                !isSameConversation(sheetPeer, expectedConversationID)
-            ) {
-                return
-            }
             activeOwnerToken++
             activeConversationID = null
             current
@@ -329,6 +337,13 @@ class PrivateChatSession @Inject constructor(
         } else if (conversationToRelease != null) {
             onClosePrivateChat?.invoke(conversationToRelease)
         }
+    }
+
+    private fun isOwnedByAnother(conversationID: String): Boolean = synchronized(ownerLock) {
+        listOfNotNull(
+            state.getSelectedPrivateChatPeerValue() ?: activeConversationID,
+            state.getPrivateChatSheetPeerValue()
+        ).any { !isSameConversation(it, conversationID) }
     }
 
     /**
@@ -379,6 +394,8 @@ class PrivateChatSession @Inject constructor(
                 if (selected in departed || sheet in departed) {
                     end(expectedConversationID = selected ?: sheet)
                 }
+                // Also those behind the chat of a member, which ending that one leaves on the stack.
+                departed.forEach { onClosePrivateChat?.invoke(it) }
             }
         }
     }

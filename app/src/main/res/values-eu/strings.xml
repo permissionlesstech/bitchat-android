@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">taldearen sortzailea beti da administratzailea</string>
     <string name="group_unavailable">talde pribatu hau ez dago erabilgarri</string>
     <string name="group_send_failed">ezin izan da mezua zifratu</string>
-    <string name="group_media_voice_only">taldeetan ahots-oharrak bidal daitezke, baina beste fitxategirik ez oraingoz</string>
     <string name="message_not_delivered_retry">Entregatu gabe · Sakatu berriro saiatzeko</string>
     <string name="media_retry_file_gone">Ezin da berriro bidali: fitxategia jada ez dago telefono honetan.</string>
     <string name="group_message_not_delivered">Entregatu gabe</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">Zu zaude erdian · partekatu gabe</string>
     <string name="crew_radar_center_member">Distantziak %1$s erabiltzailearengandik</string>
     <string name="crew_radar_center_middle">Koadrila erdian</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d partekatzen ari da</item>
+        <item quantity="other">%1$d partekatzen ari dira</item>
+    </plurals>
     <string name="crew_radar_no_pins">Oraindik ez da inor partekatzen ari.</string>
     <string name="crew_radar_no_other_pins">Oraindik ez da beste inor partekatzen ari.</string>
     <string name="cd_crew_radar_summary">Koadrila-radarra. %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">Mezuak, irakurri gabeak</string>
     <string name="profile_title">Profila</string>
     <string name="person_mute">Isilarazi</string>
+    <string name="person_muted">Isilarazita</string>
+    <string name="person_message">Mezua</string>
+    <string name="person_groups_in_common">Talde komunak</string>
+    <string name="shared_media_title">Partekatutakoa</string>
+    <string name="shared_media_all">Guztiak (%1$d)</string>
+    <string name="shared_media_photos">Argazkiak</string>
+    <string name="shared_media_files">Fitxategiak</string>
     <string name="person_block">Blokeatu</string>
     <string name="person_unblock">Desblokeatu</string>
     <string name="person_unblock_title">%1$s desblokeatu nahi duzu?</string>
     <string name="person_unblock_text">Haren mezuak jasoko dituzu berriro.</string>
     <string name="person_block_title">%1$s blokeatu nahi duzu?</string>
-    <string name="person_block_text">Ez duzu haren mezurik jasoko. Desblokeatzeko, sakatu haren izena Mezuak atalean.</string>
+    <string name="person_block_text">Ez duzu haren mezurik jasoko. Ezarpenetan desblokea dezakezu.</string>
     <string name="command_clear">Garbitu txat hau</string>
     <string name="command_clear_next">Bidali txat hau garbitzeko</string>
     <string name="command_hug">Bidali besarkada bat</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Ezabatzen…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Fitxategia jaso da</string>
     <string name="file_viewer_open_save">📂 Ireki / Gorde</string>
     <string name="pick_image">Aukeratu irudia</string>
     <string name="cd_save_current_image">Gorde uneko irudia</string>
@@ -941,6 +950,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Ireki walkie-talkiea</string>
     <string name="walkie_nearby_count">%1$d inguruan</string>
+    <string name="walkie_online_count">%1$d konektatuta</string>
+    <string name="walkie_nearby_and_online_count">%1$d inguruan · %2$d konektatuta</string>
     <string name="walkie_hold_to_talk">eutsi hitz egiteko</string>
     <string name="walkie_on_air">airean</string>
     <string name="walkie_recording">grabatzen</string>
@@ -967,6 +978,8 @@
     <string name="bridge_people_section_title">Zubiaz bestaldean</string>
     <string name="cd_bridge_scope_bridged">Zubiarekin: mezuak mesh zubiaz bestaldeko jendearengana ere iristen dira</string>
     <string name="cd_bridge_scope_nearby_only">Inguruan soilik: mezuak ez dira tokiko irrati-irismenetik ateratzen</string>
+    <string name="bridge_scope_bridged_hint">Inguruan + internet</string>
+    <string name="bridge_scope_nearby_only">Inguruan soilik</string>
     <string name="cd_bridged_message">Mesh zubi batetik iritsi da</string>
     <string name="cd_bridged_peers">%1$d pertsona zubiaz bestaldean</string>
 

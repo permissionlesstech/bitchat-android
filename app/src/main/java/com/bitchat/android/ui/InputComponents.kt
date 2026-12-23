@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.semantics.Role
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
@@ -358,15 +361,14 @@ fun MessageInput(
     selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
-    /** Shows the microphone, and the camera beside it unless [showImageButton] is off. */
+    /** Shows the camera and the microphone. One without the other is not on offer anywhere. */
     showMediaButtons: Boolean,
-    showImageButton: Boolean = true,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
-    onToggleBridgeNearbyOnly: () -> Unit = {},
+    onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
     /** Opens the walkie-talkie when the microphone is tapped; null where there is none. */
     onOpenWalkieTalkie: (() -> Unit)? = null,
     /** The person in this private chat is talking live, which lights up the microphone. */
@@ -471,29 +473,11 @@ fun MessageInput(
                     shrinkTowards = Alignment.Start,
                 ),
             ) {
-                val bridgeCyan = palette.accentPurple
-                val scopeDescription = stringResource(
-                    if (bridgeNearbyOnly) R.string.cd_bridge_scope_nearby_only
-                    else R.string.cd_bridge_scope_bridged
+                BridgeScopeButton(
+                    nearbyOnly = bridgeNearbyOnly,
+                    onNearbyOnlyChange = onBridgeNearbyOnlyChange,
+                    modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)
                 )
-                Box(
-                    modifier = Modifier
-                        .padding(start = 6.dp, bottom = 6.dp)
-                        .clickable(onClick = onToggleBridgeNearbyOnly)
-                ) {
-                    ComposerActionSurface(
-                        isActive = !bridgeNearbyOnly,
-                        activeColor = bridgeCyan,
-                        contentDescription = scopeDescription
-                    ) { tint ->
-                        Icon(
-                            imageVector = if (bridgeNearbyOnly) PaperIcons.Radio else PaperIcons.Mesh,
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
             }
             Box(
                 modifier = Modifier
@@ -678,7 +662,7 @@ fun MessageInput(
                             // The camera steps aside while recording so the microphone is the
                             // only thing that can be released.
                             AnimatedVisibility(
-                                visible = showImageButton && !isRecording,
+                                visible = !isRecording,
                                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
                                     expandHorizontally(
                                         tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
@@ -892,6 +876,65 @@ private fun SendButton(
             contentDescription = stringResource(id = R.string.send_message),
             modifier = Modifier.size(ComposerIconSize),
             tint = tint
+        )
+    }
+}
+
+/**
+ * How far a message in `#mesh` travels while the mesh bridge is on: the bridge's glyph while it also
+ * goes over the internet, a radio tower while it stays in radio range. An icon alone cannot explain
+ * that, so a tap names both choices instead of switching at once.
+ */
+@Composable
+internal fun BridgeScopeButton(
+    nearbyOnly: Boolean,
+    onNearbyOnlyChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var isMenuOpen by remember { mutableStateOf(false) }
+    Box(modifier) {
+        ComposerActionSurface(
+            isActive = !nearbyOnly,
+            isPressed = isPressed,
+            activeColor = palette.accentPurple,
+            contentDescription = stringResource(
+                if (nearbyOnly) R.string.cd_bridge_scope_nearby_only else R.string.cd_bridge_scope_bridged
+            ),
+            modifier = Modifier.clickable(
+                interactionSource = interactionSource,
+                // The disc dips under the finger, like every other button in the composer.
+                indication = null,
+                role = Role.Button
+            ) { isMenuOpen = true }
+        ) { tint ->
+            Icon(
+                imageVector = if (nearbyOnly) PaperIcons.RadioTower else PaperIcons.Mesh,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(ComposerIconSize)
+            )
+        }
+        PaperDropdownMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = { isMenuOpen = false },
+            actions = listOf(
+                PaperMenuAction(
+                    title = stringResource(R.string.about_mesh_bridge_title),
+                    description = stringResource(R.string.bridge_scope_bridged_hint),
+                    icon = PaperIcons.Mesh,
+                    isSelected = !nearbyOnly,
+                    onClick = { onNearbyOnlyChange(false) }
+                ),
+                PaperMenuAction(
+                    title = stringResource(R.string.bridge_scope_nearby_only),
+                    icon = PaperIcons.RadioTower,
+                    isSelected = nearbyOnly,
+                    onClick = { onNearbyOnlyChange(true) }
+                )
+            )
         )
     }
 }

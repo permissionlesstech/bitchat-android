@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">குழுவை உருவாக்கியவர் எப்போதும் நிர்வாகியாக இருப்பார்</string>
     <string name="group_unavailable">இந்தத் தனிப்பட்ட குழு கிடைக்கவில்லை</string>
     <string name="group_send_failed">செய்தியை என்க்ரிப்ட் செய்ய முடியவில்லை</string>
-    <string name="group_media_voice_only">குழுக்களில் குரல் செய்திகளை அனுப்பலாம், மற்ற கோப்புகளை இன்னும் அனுப்ப முடியாது</string>
     <string name="message_not_delivered_retry">சென்றடையவில்லை · மீண்டும் முயல தட்டவும்</string>
     <string name="media_retry_file_gone">மீண்டும் அனுப்ப முடியவில்லை: கோப்பு இப்போது இந்த மொபைலில் இல்லை.</string>
     <string name="group_message_not_delivered">சென்றடையவில்லை</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">மையத்தில் நீங்கள் · பகிரப்படவில்லை</string>
     <string name="crew_radar_center_member">%1$s-இடமிருந்து தொலைவு</string>
     <string name="crew_radar_center_middle">மையத்தில் முழு அணி</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d நபர் பகிர்கிறார்</item>
+        <item quantity="other">%1$d பேர் பகிர்கிறார்கள்</item>
+    </plurals>
     <string name="crew_radar_no_pins">இன்னும் யாரும் பகிரவில்லை.</string>
     <string name="crew_radar_no_other_pins">இன்னும் வேறு யாரும் பகிரவில்லை.</string>
     <string name="cd_crew_radar_summary">அணி ரேடார். %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">செய்திகள், படிக்காதவை உள்ளன</string>
     <string name="profile_title">சுயவிவரம்</string>
     <string name="person_mute">ஒலியடக்கு</string>
+    <string name="person_muted">ஒலியடக்கப்பட்டது</string>
+    <string name="person_message">செய்தி</string>
+    <string name="person_groups_in_common">பொதுவான குழுக்கள்</string>
+    <string name="shared_media_title">பகிரப்பட்டவை</string>
+    <string name="shared_media_all">அனைத்தும் %1$d</string>
+    <string name="shared_media_photos">படங்கள்</string>
+    <string name="shared_media_files">கோப்புகள்</string>
     <string name="person_block">தடு</string>
     <string name="person_unblock">தடைநீக்கு</string>
     <string name="person_unblock_title">%1$s-ஐத் தடைநீக்கவா?</string>
     <string name="person_unblock_text">அவருடைய செய்திகள் மீண்டும் உங்களுக்கு வரும்.</string>
     <string name="person_block_title">%1$s-ஐத் தடுக்கவா?</string>
-    <string name="person_block_text">அவருடைய செய்திகள் உங்களுக்கு வராது. தடைநீக்க, செய்திகளில் அவருடைய பெயரைத் தட்டவும்.</string>
+    <string name="person_block_text">அவருடைய செய்திகள் உங்களுக்கு வராது. அமைப்புகளில் அவரைத் தடைநீக்கலாம்.</string>
     <string name="command_clear">இந்த அரட்டையை அழி</string>
     <string name="command_clear_next">இந்த அரட்டையை அழிக்க அனுப்பவும்</string>
     <string name="command_hug">ஒரு அரவணைப்பை அனுப்பு</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">அழிக்கப்படுகிறது…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 கோப்பு வந்தது</string>
     <string name="file_viewer_open_save">📂 திற / சேமி</string>
     <string name="pick_image">படத்தைத் தேர்ந்தெடு</string>
     <string name="cd_save_current_image">இந்தப் படத்தைச் சேமி</string>
@@ -941,6 +950,8 @@
     <string name="walkie_title">வாக்கி-டாக்கி</string>
     <string name="cd_open_walkie">வாக்கி-டாக்கியைத் திற</string>
     <string name="walkie_nearby_count">அருகில் %1$d பேர்</string>
+    <string name="walkie_online_count">ஆன்லைனில் %1$d பேர்</string>
+    <string name="walkie_nearby_and_online_count">அருகில் %1$d பேர் · ஆன்லைனில் %2$d பேர்</string>
     <string name="walkie_hold_to_talk">பேச அழுத்திப் பிடி</string>
     <string name="walkie_on_air">ஒலிபரப்பில்</string>
     <string name="walkie_recording">பதிவாகிறது</string>
@@ -967,6 +978,8 @@
     <string name="bridge_people_section_title">பிரிட்ஜுக்கு அப்பால்</string>
     <string name="cd_bridge_scope_bridged">பிரிட்ஜ் இயக்கத்தில்: மெஷ் பிரிட்ஜுக்கு அப்பால் உள்ளவர்களையும் செய்திகள் சென்றடையும்</string>
     <string name="cd_bridge_scope_nearby_only">அருகில் மட்டும்: செய்திகள் உள்ளூர் ரேடியோ வரம்புக்குள்ளேயே இருக்கும்</string>
+    <string name="bridge_scope_bridged_hint">அருகில் + இணையம்</string>
+    <string name="bridge_scope_nearby_only">அருகில் மட்டும்</string>
     <string name="cd_bridged_message">மெஷ் பிரிட்ஜ் வழியாக வந்தது</string>
     <string name="cd_bridged_peers">பிரிட்ஜுக்கு அப்பால் %1$d பேர்</string>
 

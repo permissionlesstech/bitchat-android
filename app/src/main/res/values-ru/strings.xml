@@ -83,7 +83,6 @@
     <string name="group_cannot_demote_creator">создатель группы всегда остаётся админом</string>
     <string name="group_unavailable">эта частная группа недоступна</string>
     <string name="group_send_failed">не удалось зашифровать сообщение</string>
-    <string name="group_media_voice_only">в группы пока можно отправлять голосовые сообщения, но не другие файлы</string>
     <string name="message_not_delivered_retry">Не доставлено · Нажмите, чтобы повторить</string>
     <string name="media_retry_file_gone">Нельзя отправить снова: файла больше нет на этом телефоне.</string>
     <string name="group_message_not_delivered">Не доставлено</string>
@@ -108,6 +107,12 @@
     <string name="crew_radar_center_local">В центре вы · другим не видно</string>
     <string name="crew_radar_center_member">В центре %1$s</string>
     <string name="crew_radar_center_middle">В центре вся группа</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d человек делится</item>
+        <item quantity="few">%1$d человека делятся</item>
+        <item quantity="many">%1$d человек делятся</item>
+        <item quantity="other">%1$d человека делятся</item>
+    </plurals>
     <string name="crew_radar_no_pins">Пока никто не делится геопозицией.</string>
     <string name="crew_radar_no_other_pins">Больше пока никто не делится геопозицией.</string>
     <string name="cd_crew_radar_summary">Радар группы. %1$s</string>
@@ -208,12 +213,19 @@
     <string name="cd_messages_unread">Сообщения, есть непрочитанные</string>
     <string name="profile_title">Профиль</string>
     <string name="person_mute">Без звука</string>
+    <string name="person_muted">Без звука</string>
+    <string name="person_message">Написать</string>
+    <string name="person_groups_in_common">Общие группы</string>
+    <string name="shared_media_title">Фото и файлы</string>
+    <string name="shared_media_all">Все (%1$d)</string>
+    <string name="shared_media_photos">Фото</string>
+    <string name="shared_media_files">Файлы</string>
     <string name="person_block">Заблокировать</string>
     <string name="person_unblock">Разблокировать</string>
     <string name="person_unblock_title">Разблокировать %1$s?</string>
     <string name="person_unblock_text">Вы снова будете получать сообщения от этого человека.</string>
     <string name="person_block_title">Заблокировать %1$s?</string>
-    <string name="person_block_text">Вы не будете получать сообщения от этого человека. Чтобы разблокировать, нажмите на его имя в разделе «Сообщения».</string>
+    <string name="person_block_text">Вы не будете получать сообщения от этого человека. Разблокировать его можно в настройках.</string>
     <string name="command_clear">Очистить этот чат</string>
     <string name="command_clear_next">Отправьте, чтобы очистить этот чат</string>
     <string name="command_hug">Обнять кого-нибудь</string>
@@ -387,7 +399,6 @@
     <string name="wipe_incomplete_retrying">Стираем…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Получен файл</string>
     <string name="file_viewer_open_save">📂 Открыть / Сохранить</string>
     <string name="pick_image">Выбрать изображение</string>
     <string name="cd_save_current_image">Сохранить это изображение</string>
@@ -961,6 +972,8 @@
     <string name="walkie_title">Рация</string>
     <string name="cd_open_walkie">Открыть рацию</string>
     <string name="walkie_nearby_count">рядом: %1$d</string>
+    <string name="walkie_online_count">онлайн: %1$d</string>
+    <string name="walkie_nearby_and_online_count">рядом: %1$d · онлайн: %2$d</string>
     <string name="walkie_hold_to_talk">зажмите и говорите</string>
     <string name="walkie_on_air">в эфире</string>
     <string name="walkie_recording">запись</string>
@@ -987,6 +1000,8 @@
     <string name="bridge_people_section_title">За мостом</string>
     <string name="cd_bridge_scope_bridged">Через мост: сообщения доходят и до людей по ту сторону моста mesh</string>
     <string name="cd_bridge_scope_nearby_only">Только рядом: сообщения не выходят за пределы радиосвязи</string>
+    <string name="bridge_scope_bridged_hint">Рядом + интернет</string>
+    <string name="bridge_scope_nearby_only">Только рядом</string>
     <string name="cd_bridged_message">Пришло через мост mesh</string>
     <string name="cd_bridged_peers">Людей за мостом: %1$d</string>
 
