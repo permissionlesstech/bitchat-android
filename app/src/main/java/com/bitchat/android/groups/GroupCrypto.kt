@@ -267,9 +267,9 @@ object GroupCrypto {
                     ),
                     signingKey
                 ) && run {
+                    // The local name, without any directories, is what names the burst from here on.
                     val contentBurstID = RemoteMediaReference.parse(content)?.let { ref ->
-                        LiveVoiceManager.burstIDFromVoiceFileName(ref.fileName)
-                            ?: LiveVoiceManager.burstIDFromVoiceFileName(ref.localFileName)
+                        LiveVoiceManager.burstIDFromVoiceFileName(ref.localFileName)
                     }
                     contentBurstID == null || contentBurstID == decoded.burstIDHex
                 }

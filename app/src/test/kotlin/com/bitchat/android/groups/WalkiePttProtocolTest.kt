@@ -317,6 +317,10 @@ class WalkiePttProtocolTest {
             assertNull(it.walkiePtt)
         }
 
+        // A directory cannot hide which burst the stored file will name.
+        val hiddenRef = audioRef("voice_${BURST_ID_HEX}/voice_${OTHER_BURST_ID_HEX}.m4a")
+        assertNull(open(seal(content = hiddenRef, walkiePtt = ptt)).walkiePtt)
+
         // Non-burst audio filename with valid signed 0x0E is allowed.
         val plainNameRef = audioRef("voice_note_manual.m4a")
         val plainName = seal(content = plainNameRef, walkiePtt = ptt)

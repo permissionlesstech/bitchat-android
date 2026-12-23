@@ -330,7 +330,8 @@ still shown.
   because a download shows the server this device's address (or Tor circuit). Being in a
   group together is not enough, which is stricter than iOS. Actively opening the
   [walkie-talkie](WALKIE_TALKIE.md) tuned to a group counts as explicit session consent to
-  auto-download and play fresh incoming walkie clips (within 45 seconds) from members of
+  auto-download and play fresh incoming walkie clips (at most 45 seconds old when announced,
+  and downloaded within 60 seconds) from members of
   that group—except in unsolicited groups (groups others added us to and we have not written
   in), where non-favorite/unverified members cannot trigger automatic downloads.
 - **Leaving.** Someone removed during a hold hears no more of it. A recording or photo for a

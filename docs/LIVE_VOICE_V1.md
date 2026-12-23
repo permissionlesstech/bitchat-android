@@ -233,7 +233,13 @@ both transports and deduplicate by `(sender, group, burstID)` with zero conflict
   assembly at once without interrupting live playback, and skips internet autoplay.
   Conversely, if a BLE burst begins after an internet download was claimed but before file
   playback starts, `playInternetGroupBurst` sees the active BLE assembly and yields so BLE
-  remains the sole playback.
+  remains the sole playback. The downloaded clip is kept until that stream ends, and plays
+  only if the stream was incomplete.
+- **One voice at a time.** An internet clip waits until the live burst before it has played
+  out its buffered audio, and until earlier internet clips have finished, so clips play in
+  the order they arrived. Up to four wait, for at most 45 seconds each. A new live burst
+  stops an internet clip that is playing. A clip also stays silent, ready to play by hand,
+  if its download takes more than 60 seconds.
 - **Incomplete-BLE recovery.** If a BLE stream finishes with missing packets, it is not
   marked as completely played. When the finalized `GROUP_MESSAGE` reference arrives,
   Android discards the damaged stream recording and turns the row into the Blossom

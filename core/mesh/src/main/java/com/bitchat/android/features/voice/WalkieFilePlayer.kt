@@ -132,18 +132,21 @@ internal class WalkieFilePlayer(
                 .setBufferSizeInBytes(bufferSize)
                 .build()
                 .also { created ->
-                    created.play()
+                    // Held before use, so a failing call still releases it.
                     track = created
                     activeTrack = created
                     trackBufferBytes = bufferSize
                     writtenFrames = 0L
+                    created.play()
                 }
         }
 
         try {
             if (stopped.get() || !file.isFile) return
 
-            extractor = MediaExtractor().apply { setDataSource(file.absolutePath) }
+            // Codec objects are held before use, so an unplayable file still releases them.
+            extractor = MediaExtractor()
+            extractor.setDataSource(file.absolutePath)
             val audioTrackIndex = (0 until extractor.trackCount).firstOrNull { index ->
                 extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: return
@@ -154,10 +157,9 @@ internal class WalkieFilePlayer(
             var sampleRate = inputFormat.integerOrDefault(MediaFormat.KEY_SAMPLE_RATE, DEFAULT_SAMPLE_RATE)
             var channelCount = inputFormat.integerOrDefault(MediaFormat.KEY_CHANNEL_COUNT, DEFAULT_CHANNEL_COUNT)
 
-            decoder = MediaCodec.createDecoderByType(mime).apply {
-                configure(inputFormat, null, null, 0)
-                start()
-            }
+            decoder = MediaCodec.createDecoderByType(mime)
+            decoder.configure(inputFormat, null, null, 0)
+            decoder.start()
 
             val info = MediaCodec.BufferInfo()
             var inputEnded = false

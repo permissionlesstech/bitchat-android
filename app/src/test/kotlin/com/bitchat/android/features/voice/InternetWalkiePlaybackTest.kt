@@ -62,6 +62,28 @@ class InternetWalkiePlaybackTest {
         }
     }
 
+    /** Holds the speaker until the test says the buffered audio has played out. */
+    private class FakeLivePlayer(
+        private val onLevel: (Float) -> Unit,
+        private val onFinished: () -> Unit
+    ) : LivePlaybackHandle {
+        var stopCalls = 0
+            private set
+
+        fun emitLevel(level: Float) = onLevel(level)
+
+        fun playOut() {
+            onLevel(0f)
+            onFinished()
+        }
+
+        override fun enqueue(accessUnits: List<ByteArray>) = Unit
+        override fun finishAfterDrain() = Unit
+        override fun stop() {
+            stopCalls++
+        }
+    }
+
     private val application: Application = RuntimeEnvironment.getApplication()
     private val liveVoice = LiveVoiceManager.getInstance(application)
     private val talker = "aabbccddeeff0011"
@@ -75,10 +97,13 @@ class InternetWalkiePlaybackTest {
     private val burstHex2 = VoiceBurstPacket.burstIDHex(burstID2)
     private val frame = ByteArray(40) { 0x42 }
     private val createdPlayers = mutableListOf<FakePlaybackHandle>()
+    private val livePlayers = mutableListOf<FakeLivePlayer>()
+    private var nowMs = 1_000_000L
 
     @Before
     fun setUp() {
         createdPlayers.clear()
+        livePlayers.clear()
         AppStateStore.clear()
         LiveVoicePreferences.setEnabled(application, true)
         liveVoice.setAppForeground(false)
@@ -88,11 +113,17 @@ class InternetWalkiePlaybackTest {
         liveVoice.filePlayerFactoryForTest = { file, onLevel, onFinished ->
             FakePlaybackHandle(file, onLevel, onFinished).also(createdPlayers::add)
         }
+        liveVoice.livePlayerFactoryForTest = { onLevel, onFinished ->
+            FakeLivePlayer(onLevel, onFinished).also(livePlayers::add)
+        }
+        liveVoice.clockForTest = { nowMs }
     }
 
     @After
     fun tearDown() {
         liveVoice.filePlayerFactoryForTest = null
+        liveVoice.livePlayerFactoryForTest = null
+        liveVoice.clockForTest = null
         liveVoice.setAppForeground(false)
         liveVoice.clearWalkieTuning()
         liveVoice.clearVisibleConversation()
@@ -301,6 +332,7 @@ class InternetWalkiePlaybackTest {
         assertTrue(liveVoice.canAutoplayInternetGroupBurst(talker, group, burstHex))
         assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
         assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, file))
+        livePlayers.single().playOut()
         assertEquals(1, createdPlayers.size)
         assertEquals(
             listOf(LiveVoiceTransport.INTERNET),
@@ -331,7 +363,7 @@ class InternetWalkiePlaybackTest {
     }
 
     @Test
-    fun secondInternetBurstStopsFirstAndIgnoresStaleLevelUpdates() {
+    fun internetClipsPlayInTheOrderTheyArrivedWithoutCuttingEachOtherOff() {
         liveVoice.setAppForeground(true)
         liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
 
@@ -343,10 +375,12 @@ class InternetWalkiePlaybackTest {
         assertEquals(0.8f, liveVoice.playbackLevel.value, 0.0001f)
 
         assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex2, file2))
+        assertEquals("the second clip waits its turn", listOf(first), createdPlayers.toList())
+        assertEquals(0, first.stopCalls)
+        first.finish(completedNormally = true, durationMs = 1_000L)
         val second = createdPlayers[1]
-        assertEquals(1, first.stopCalls)
 
-        // Late level from superseded first player must not affect meter.
+        // A late level from the finished first player must not move the meter.
         first.emitLevel(0.95f)
         assertEquals(0f, liveVoice.playbackLevel.value, 0.0001f)
         second.emitLevel(0.45f)
@@ -505,6 +539,7 @@ class InternetWalkiePlaybackTest {
         // Recovery can immediately claim and play the complete Blossom clip.
         assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
         assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, audioFile()))
+        livePlayers.single().playOut()
         assertEquals(1, createdPlayers.size)
     }
 
@@ -533,6 +568,7 @@ class InternetWalkiePlaybackTest {
         assertEquals("NOTE-1", restored.id)
         assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
         assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, audioFile()))
+        livePlayers.single().playOut()
         assertEquals(1, createdPlayers.size)
     }
 
@@ -639,8 +675,15 @@ class InternetWalkiePlaybackTest {
             liveVoice.activeTalkers.value.map { it.transport }
         )
 
-        // Once BLE finishes, the queued internet clip starts automatically.
+        // The burst is over, but its last buffered words are still being played.
         sendBle(framesPacket(2, burstID), endPacket(total = 2, id = burstID))
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertTrue(createdPlayers.isEmpty())
+        livePlayers.single().emitLevel(0.4f)
+        assertEquals(0.4f, liveVoice.playbackLevel.value, 0.0001f)
+
+        // Once the speaker is free, the queued internet clip starts automatically.
+        livePlayers.single().playOut()
         assertEquals(1, createdPlayers.size)
         assertEquals(
             listOf(LiveVoiceTransport.INTERNET),
@@ -664,8 +707,86 @@ class InternetWalkiePlaybackTest {
         // User retunes away before BLE ends -> queued clip for old group must be discarded.
         liveVoice.tuneWalkie(LiveVoiceScope.PUBLIC_MESH, null)
         sendBle(framesPacket(2, burstID), endPacket(total = 2, id = burstID))
+        livePlayers.single().playOut()
 
         assertTrue(createdPlayers.isEmpty())
+    }
+
+    @Test
+    fun newerInternetClipDoesNotOvertakeOneQueuedDuringALiveBurst() {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        val ids = listOf("a1", "a2", "a3").map { it.repeat(8) }
+        val files = ids.map { audioFile("voice_$it.m4a") }
+
+        sendBle(startPacket(), framesPacket(1))
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, ids[0], files[0]))
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, ids[1], files[1]))
+        sendBle(framesPacket(2), endPacket(total = 2))
+        livePlayers.single().playOut()
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, ids[2], files[2]))
+
+        repeat(3) { createdPlayers[it].finish(completedNormally = true, durationMs = 1_000L) }
+        assertEquals(files, createdPlayers.map { it.file })
+        assertTrue(createdPlayers.all { it.stopCalls == 0 })
+    }
+
+    @Test
+    fun unplayableInternetClipDoesNotHoldUpTheNextOne() {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        val next = audioFile("voice_$burstHex2.m4a")
+
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, audioFile()))
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex2, next))
+        createdPlayers.single().finish(completedNormally = false, durationMs = 0L)
+
+        assertEquals(next, createdPlayers.last().file)
+        assertEquals(2, createdPlayers.size)
+    }
+
+    @Test
+    fun clipDownloadedDuringALiveBurstPlaysIfThatBurstTurnsOutIncomplete() = runBlocking {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        val file = audioFile()
+
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
+        sendBle(startPacket(), framesPacket(1))
+        assertFalse(
+            liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, file, requireClaim = true)
+        )
+        // Packet 2 never arrives.
+        sendBle(framesPacket(3), endPacket(total = 3))
+        withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
+        assertTrue(createdPlayers.isEmpty())
+        livePlayers.single().playOut()
+
+        assertEquals(file, createdPlayers.single().file)
+    }
+
+    @Test
+    fun clipThatTookTooLongToDownloadDoesNotPlayAloud() {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
+        nowMs += 59_000L
+        assertTrue(
+            liveVoice.playInternetGroupBurst(
+                talker, "alice", group, burstHex, audioFile(), requireClaim = true
+            )
+        )
+        createdPlayers.single().finish(completedNormally = true, durationMs = 1_000L)
+
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex2))
+        nowMs += 61_000L
+        assertFalse(
+            liveVoice.playInternetGroupBurst(
+                talker, "alice", group, burstHex2, audioFile("voice_$burstHex2.m4a"), requireClaim = true
+            )
+        )
+        assertEquals(1, createdPlayers.size)
     }
 
     @Test

@@ -26,6 +26,17 @@ class PttAudioPlayerRoutingTest {
     }
 
     @Test
+    fun livePlayerReportsItFreedTheSpeakerWhetherItPlayedOutOrWasStopped() {
+        val playedOut = CountDownLatch(1)
+        PttAudioPlayer(onFinished = playedOut::countDown).finishAfterDrain()
+        assertTrue(playedOut.await(5, TimeUnit.SECONDS))
+
+        val stopped = CountDownLatch(1)
+        PttAudioPlayer(onFinished = stopped::countDown).stop()
+        assertTrue(stopped.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test
     fun walkieFilePlayerMissingFileStillResetsLevelAndNotifiesFinished() {
         val latch = CountDownLatch(1)
         val lastLevel = AtomicReference(-1f)
