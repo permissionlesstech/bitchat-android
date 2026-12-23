@@ -587,9 +587,11 @@ fun MessageInput(
                         // button; the waveform keeps the remaining width and its history
                         // scrolls off the left edge while live data streams in from the right.
                         val secs = (elapsedMs / 1000).toInt()
+                        val mins = secs / 60
+                        val remSecs = secs % 60
                         Text(
                             text = (if (isLiveRecording) "LIVE · " else "") +
-                                String.format("%02d:%02d", secs / 60, secs % 60),
+                                "${if (mins < 10) "0" else ""}$mins:${if (remSecs < 10) "0" else ""}$remSecs",
                             style = PaperType.monoValue,
                             color = palette.accentRed,
                         )
