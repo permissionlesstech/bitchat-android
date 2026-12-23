@@ -526,17 +526,21 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
-    fun `a group gets voice notes but no photos`() {
+    fun `a group gets photos and voice notes over the internet`() {
         whenever(internetMedia.canReach(group)).thenReturn(true)
 
         manager.sendVoiceNote(group, null, file.absolutePath)
         manager.sendImageNote(group, null, file.absolutePath)
 
-        val (note, refusal) = state.privateChats.value[group].orEmpty()
-        assertEquals(BitchatMessageType.Audio, note.type)
-        assertEquals(note.id, note.wireMessageID)
-        assertEquals("system", refusal.sender)
-        verify(internetMedia).send(eq(group), any(), eq(note.id), any())
+        val messages = state.privateChats.value[group].orEmpty()
+        assertEquals(
+            listOf(BitchatMessageType.Audio, BitchatMessageType.Image),
+            messages.map { it.type }
+        )
+        messages.forEach { message ->
+            assertEquals(message.id, message.wireMessageID)
+            verify(internetMedia).send(eq(group), any(), eq(message.id), any())
+        }
         verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
     }
 
@@ -756,6 +760,47 @@ class MediaSendingManagerMigrationTest {
 
         verify(mesh, never()).sendFileBroadcast(any())
         assertTrue(!file.exists())
+    }
+
+    @Test
+    fun `retrying a failed group walkie voice note clears autoplay flag and streamedLiveOverMesh`() {
+        val groupID = com.bitchat.android.groups.GroupIds.peerID(ByteArray(16) { (it + 1).toByte() })
+        val burstHex = "0102030405060708"
+        val voiceFile = kotlin.io.path.createTempDirectory("group-retry").toFile()
+            .resolve("voice_${burstHex}.m4a")
+            .apply { writeBytes(byteArrayOf(0x00, 0x01, 0x02, 0x03)) }
+        try {
+            val capturedOptions = mutableListOf<com.bitchat.android.features.media.remote.WalkieMediaSendOptions?>()
+            whenever(internetMedia.canReach(groupID)).thenReturn(true)
+            whenever(internetMedia.rejectionReason(any())).thenReturn(null)
+            whenever(internetMedia.send(eq(groupID), any(), any(), any(), any())).thenAnswer { invocation ->
+                capturedOptions += invocation.getArgument<com.bitchat.android.features.media.remote.WalkieMediaSendOptions?>(4)
+                Unit
+            }
+            val failed = com.bitchat.android.model.BitchatMessage(
+                id = "FAILED-GROUP-WALKIE",
+                wireMessageID = "FAILED-GROUP-WALKIE",
+                sender = "me",
+                content = voiceFile.absolutePath,
+                type = BitchatMessageType.Audio,
+                timestamp = java.util.Date(0),
+                isPrivate = true,
+                deliveryStatus = DeliveryStatus.Failed("offline")
+            )
+            AppStateStore.addPrivateMessage(groupID, failed)
+
+            manager.retryFailed(failed, groupID)
+
+            val options = capturedOptions.single()
+            assertNotNull(options)
+            assertEquals(false, options!!.streamedLiveOverMesh)
+            assertNotNull(options.walkiePtt)
+            assertEquals(burstHex, options.walkiePtt!!.burstIDHex)
+            assertEquals(false, options.walkiePtt!!.isAutoplayPtt)
+            assertEquals(true, options.walkiePtt!!.isFinal)
+        } finally {
+            voiceFile.parentFile?.deleteRecursively()
+        }
     }
 
     /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */

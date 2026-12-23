@@ -51,6 +51,14 @@ class GossipSyncManager(
     interface Delegate {
         fun sendPacket(packet: BitchatPacket)
         fun sendPacketToPeer(peerID: String, packet: BitchatPacket)
+
+        /**
+         * [sendPacketToPeer] at a pace that leaves room for more urgent traffic. A sync reply can
+         * be hundreds of packets, and one that fills the send queue delays or evicts live traffic,
+         * handshakes included.
+         */
+        suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) = sendPacketToPeer(peerID, packet)
+
         fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket
     }
 
@@ -221,7 +229,9 @@ class GossipSyncManager(
     )
 
     private val pendingSyncResponses = LinkedHashMap<Pair<String, SyncTypeFlags>, PendingSyncResponse>()
-    private var responseJob: Job? = null
+
+    /** One reply job per requesting peer, so a slow link holds up only its own replies. */
+    private val responseJobs = HashMap<String, Job>()
     private var periodicJob: Job? = null
     private var cleanupJob: Job? = null
     private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
@@ -310,8 +320,8 @@ class GossipSyncManager(
         persistNow()
         synchronized(pendingSyncResponses) {
             pendingSyncResponses.clear()
-            responseJob?.cancel()
-            responseJob = null
+            responseJobs.values.forEach { it.cancel() }
+            responseJobs.clear()
         }
         periodicJob?.cancel(); periodicJob = null
         cleanupJob?.cancel(); cleanupJob = null
@@ -321,8 +331,8 @@ class GossipSyncManager(
     fun clear(wipeArchive: Boolean = false) {
         synchronized(pendingSyncResponses) {
             pendingSyncResponses.clear()
-            responseJob?.cancel()
-            responseJob = null
+            responseJobs.values.forEach { it.cancel() }
+            responseJobs.clear()
         }
         val wipeJob = synchronized(messages) {
             messages.clear()
@@ -633,7 +643,8 @@ class GossipSyncManager(
 
         // Peers that predate typed requests only understand public messages.
         val requestedTypes = request.types ?: SyncTypeFlags.PUBLIC_MESSAGES
-        val queueKey = fromPeerID.lowercase() to requestedTypes
+        val requesterKey = fromPeerID.lowercase()
+        val queueKey = requesterKey to requestedTypes
 
         synchronized(pendingSyncResponses) {
             val alreadyQueued = queueKey in pendingSyncResponses
@@ -650,10 +661,10 @@ class GossipSyncManager(
                     break
                 }
             }
-            if (responseJob == null || responseJob?.isActive != true) {
-                responseJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    drainSyncResponses()
-                }
+            if (responseJobs[requesterKey]?.isActive != true) {
+                val job = scope.launch(start = CoroutineStart.UNDISPATCHED) { drainSyncResponses(requesterKey) }
+                // A short reply can already be finished, and has then unregistered itself.
+                if (job.isActive) responseJobs[requesterKey] = job
             }
         }
     }
@@ -742,18 +753,19 @@ class GossipSyncManager(
         return ServableCandidates(freshAnnouncements, historicalAnnouncements, nonAnnouncePackets)
     }
 
-    private suspend fun drainSyncResponses() {
+    private suspend fun drainSyncResponses(requesterKey: String) {
+        val context = currentCoroutineContext()
         while (true) {
             val next = synchronized(pendingSyncResponses) {
-                val it = pendingSyncResponses.entries.iterator()
-                if (!it.hasNext()) {
-                    responseJob = null
+                // A cancelled job must not unregister the one that replaced it.
+                context.ensureActive()
+                val queueKey = pendingSyncResponses.keys.firstOrNull { it.first == requesterKey }
+                if (queueKey == null) {
+                    responseJobs.remove(requesterKey)
                     return
                 }
-                val item = it.next().value
-                it.remove()
-                item
-            }
+                pendingSyncResponses.remove(queueKey)
+            } ?: continue
 
             // Decode GCS into sorted set for membership checks
             val sorted = GCSFilter.decodeToSortedSet(next.request.p, next.request.m, next.request.data)
@@ -766,7 +778,6 @@ class GossipSyncManager(
             val since = next.request.sinceTimestamp
             val candidates = collectServableCandidates(next.requestedTypes)
             val includeAnnounces = next.requestedTypes.contains(MessageType.ANNOUNCE)
-            val requesterKey = next.peerID.lowercase()
 
             val missingNonAnnounce = ArrayList<Pair<String, BitchatPacket>>()
             val sendersWithMissingMessages = HashSet<String>()
@@ -822,7 +833,7 @@ class GossipSyncManager(
             missing.forEachIndexed { index, (_, packet) ->
                 if (index > 0) delay(20L)
                 currentCoroutineContext().ensureActive()
-                delegate?.sendPacketToPeer(
+                delegate?.sendBulkToPeer(
                     next.peerID,
                     packet.copy(ttl = AppConstants.SYNC_TTL_HOPS)
                 )

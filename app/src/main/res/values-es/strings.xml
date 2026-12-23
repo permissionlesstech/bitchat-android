@@ -82,7 +82,6 @@
     <string name="group_cannot_demote_creator">el creador de un grupo siempre es admin</string>
     <string name="group_unavailable">este grupo privado no está disponible</string>
     <string name="group_send_failed">no se pudo cifrar el mensaje</string>
-    <string name="group_media_voice_only">los grupos admiten mensajes de voz, pero todavía no otros archivos</string>
     <string name="message_not_delivered_retry">No entregado · Toca para reintentar</string>
     <string name="media_retry_file_gone">No se puede reenviar: el archivo ya no está en este teléfono.</string>
     <string name="group_message_not_delivered">No entregado</string>
@@ -106,6 +105,11 @@
     <string name="crew_radar_center_local">Centrado en ti · sin compartir</string>
     <string name="crew_radar_center_member">Distancias desde %1$s</string>
     <string name="crew_radar_center_middle">Centrado en el grupo</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d persona comparte</item>
+        <item quantity="many">%1$d de personas comparten</item>
+        <item quantity="other">%1$d personas comparten</item>
+    </plurals>
     <string name="crew_radar_no_pins">Nadie comparte su ubicación todavía.</string>
     <string name="crew_radar_no_other_pins">Nadie más comparte su ubicación todavía.</string>
     <string name="cd_crew_radar_summary">Radar del grupo. %1$s</string>
@@ -201,12 +205,19 @@
     <string name="cd_messages_unread">Mensajes, sin leer</string>
     <string name="profile_title">Perfil</string>
     <string name="person_mute">Silenciar</string>
+    <string name="person_muted">Silenciado</string>
+    <string name="person_message">Mensaje</string>
+    <string name="person_groups_in_common">Grupos en común</string>
+    <string name="shared_media_title">Compartido</string>
+    <string name="shared_media_all">Todo (%1$d)</string>
+    <string name="shared_media_photos">Fotos</string>
+    <string name="shared_media_files">Archivos</string>
     <string name="person_block">Bloquear</string>
     <string name="person_unblock">Desbloquear</string>
     <string name="person_unblock_title">¿Desbloquear a %1$s?</string>
     <string name="person_unblock_text">Volverás a recibir sus mensajes.</string>
     <string name="person_block_title">¿Bloquear a %1$s?</string>
-    <string name="person_block_text">No recibirás sus mensajes. Para desbloquear a esta persona, toca su nombre en Mensajes.</string>
+    <string name="person_block_text">No recibirás sus mensajes. Puedes desbloquear a esta persona en Ajustes.</string>
     <string name="command_clear">Vaciar este chat</string>
     <string name="command_clear_next">Envía para vaciar este chat</string>
     <string name="command_hug">Enviar un abrazo</string>
@@ -379,7 +390,6 @@
     <string name="wipe_incomplete_retrying">Borrando…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Archivo recibido</string>
     <string name="file_viewer_open_save">📂 Abrir / Guardar</string>
     <string name="pick_image">Elegir imagen</string>
     <string name="cd_save_current_image">Guardar esta imagen</string>
@@ -951,6 +961,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Abrir walkie-talkie</string>
     <string name="walkie_nearby_count">%1$d cerca</string>
+    <string name="walkie_online_count">%1$d en línea</string>
+    <string name="walkie_nearby_and_online_count">%1$d cerca · %2$d en línea</string>
     <string name="walkie_hold_to_talk">mantén para hablar</string>
     <string name="walkie_on_air">en el aire</string>
     <string name="walkie_recording">grabando</string>
@@ -977,6 +989,8 @@
     <string name="bridge_people_section_title">Al otro lado del puente</string>
     <string name="cd_bridge_scope_bridged">Con puente: los mensajes también llegan a las personas al otro lado del puente mesh</string>
     <string name="cd_bridge_scope_nearby_only">Solo cerca: los mensajes se quedan dentro del alcance de radio local</string>
+    <string name="bridge_scope_bridged_hint">Cerca + internet</string>
+    <string name="bridge_scope_nearby_only">Solo cerca</string>
     <string name="cd_bridged_message">Llegó por un puente mesh</string>
     <string name="cd_bridged_peers">Personas al otro lado del puente: %1$d</string>
 

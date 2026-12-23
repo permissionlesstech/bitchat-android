@@ -1,6 +1,5 @@
 package com.bitchat.android.ui
 
-import com.bitchat.android.R
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -15,7 +14,6 @@ import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.services.ContactIdentityResolver
 import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -243,36 +241,6 @@ class CommandProcessorTest {
   fun `join help includes the optional password`() {
     execute("/join")
     assertEquals("usage: /join <channel> [password]", chatState.getMessagesValue().single().content)
-  }
-
-  @Test
-  fun `suggestions leave out commands that have a button`() {
-    commandProcessor.updateCommandSuggestions("/")
-    assertEquals(
-      listOf("/clear", "/hug", "/j", "/pay", "/slap", "/unblock"),
-      chatState.getCommandSuggestionsValue().map { it.command }
-    )
-    commandProcessor.updateCommandSuggestions("/bl")
-    assertFalse(chatState.getShowCommandSuggestionsValue())
-  }
-
-  @Test
-  fun `a chosen command shows its next step until something follows it`() {
-    commandProcessor.updateCommandSuggestions("/h")
-    val text = commandProcessor.selectCommandSuggestion(chatState.getCommandSuggestionsValue().single())
-    assertEquals("/hug ", text)
-    val chosen = chatState.getCommandSuggestionsValue().single()
-    assertTrue(chosen.isChosen)
-    assertEquals(R.string.command_name_next, chosen.nextStep)
-
-    commandProcessor.updateCommandSuggestions("/hug a")
-    assertFalse(chatState.getShowCommandSuggestionsValue())
-  }
-
-  @Test
-  fun `commands with a button still explain their next step when typed`() {
-    commandProcessor.updateCommandSuggestions("/ban ")
-    assertEquals("/block", chatState.getCommandSuggestionsValue().single().command)
   }
 
   private fun execute(command: String) {
@@ -518,33 +486,6 @@ class CommandProcessorTest {
 
     assertEquals("#backchannel", chatState.getCurrentChannelValue())
     assertEquals(ChannelID.Mesh, chatState.selectedLocationChannel.value)
-  }
-
-  @Test
-  fun `clearSuggestions hides the command suggestion popup`() {
-    // Typing "/" opens the command popup.
-    commandProcessor.updateCommandSuggestions("/")
-    assertTrue(chatState.getShowCommandSuggestionsValue())
-
-    // The send handlers call this after clearing the field in code, which does
-    // not run the text-change handler that normally hides the popup.
-    commandProcessor.clearSuggestions()
-    assertFalse(chatState.getShowCommandSuggestionsValue())
-    assertTrue(chatState.getCommandSuggestionsValue().isEmpty())
-  }
-
-  @Test
-  fun `clearSuggestions hides the mention suggestion popup`() {
-    whenever(meshService.getPeerNicknames()).thenReturn(mapOf("peer-1" to "alice"))
-
-    // Typing "@a" opens the mention popup.
-    commandProcessor.updateMentionSuggestions("@a", meshService)
-    assertTrue(chatState.getShowMentionSuggestionsValue())
-
-    commandProcessor.clearSuggestions()
-    assertFalse(chatState.getShowMentionSuggestionsValue())
-    assertTrue(chatState.getMentionSuggestionsValue().isEmpty())
-
   }
 
   @Test

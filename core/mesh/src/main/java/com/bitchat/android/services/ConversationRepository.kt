@@ -134,6 +134,17 @@ class ConversationRepository constructor(
         }
     }
 
+    /** The photos and files of a conversation in arrival order, without reading its other messages. */
+    suspend fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
+        withContext(dispatcher) {
+            try {
+                database.loadPhotosAndFiles(conversationID)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to load photos and files: ${error.message}")
+                emptyList()
+            }
+        }
+
     fun upsertMessage(
         conversationID: String,
         aliases: Set<String>,
@@ -767,6 +778,23 @@ internal class ConversationDatabase(
             displayNameConversationID = resolved
         )
     }
+
+    fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
+        readableDatabase.query(
+            "private_messages",
+            MESSAGE_COLUMNS,
+            "conversation_id = ? COLLATE NOCASE AND message_type IN (?, ?)",
+            arrayOf(
+                resolveStoredConversationLocked(readableDatabase, conversationID),
+                BitchatMessageType.Image.ordinal.toString(),
+                BitchatMessageType.File.ordinal.toString()
+            ),
+            null,
+            null,
+            "arrival_sequence ASC"
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.toMessage()) }
+        }
 
     private fun loadMessages(
         selection: String?,

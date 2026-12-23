@@ -6,7 +6,9 @@ import android.util.Log
 import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.InternetMediaSender
+import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
@@ -144,8 +146,13 @@ class MediaSendingManager(
         return true
     }
 
-    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath, ::voiceNoteNameAndType)
+    fun sendVoiceNote(
+        toPeerIDOrNull: String?,
+        channelOrNull: String?,
+        filePath: String,
+        walkieOptions: WalkieMediaSendOptions? = null
+    ) =
+        sendFile(toPeerIDOrNull, channelOrNull, filePath, ::voiceNoteNameAndType, walkieOptions)
 
     fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
         sendFile(toPeerIDOrNull, channelOrNull, filePath, ::imageNameAndType)
@@ -186,13 +193,31 @@ class MediaSendingManager(
                     )
                     return@launch
                 }
+                val retryWalkieOptions = if (
+                    GroupIds.isGroup(conversationPeerID) && message.type == BitchatMessageType.Audio
+                ) {
+                    val burstIDHex = LiveVoiceManager.burstIDFromVoiceFileName(java.io.File(filePath).name)
+                    WalkieMediaSendOptions(
+                        // Explicitly clear FLAG_AUTOPLAY_PTT on retry so stale retried walkie clips
+                        // never fall back to filename heuristics and autoplay hours later.
+                        walkiePtt = burstIDHex?.let {
+                            WalkiePttPayload.fromBurstIdHex(it, flags = WalkiePttPayload.FLAG_IS_FINAL)
+                        },
+                        streamedLiveOverMesh = false
+                    )
+                } else {
+                    null
+                }
                 readAndSend(
-                    conversationPeerID, null, filePath,
+                    conversationPeerID,
+                    null,
+                    filePath,
                     when (message.type) {
                         BitchatMessageType.Image -> ::imageNameAndType
                         BitchatMessageType.Audio -> ::voiceNoteNameAndType
                         else -> ::fileNameAndType
-                    }
+                    },
+                    retryWalkieOptions
                 )
             } finally {
                 val isWaiting = isWaitingToBeSent(filePath)
@@ -213,16 +238,20 @@ class MediaSendingManager(
         toPeerIDOrNull: String?,
         channelOrNull: String?,
         filePath: String,
-        nameAndMimeType: (java.io.File) -> Pair<String, String>
+        nameAndMimeType: (java.io.File) -> Pair<String, String>,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
-        scope.launch { readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType) }
+        scope.launch {
+            readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType, walkieOptions)
+        }
     }
 
     private suspend fun readAndSend(
         toPeerIDOrNull: String?,
         channelOrNull: String?,
         filePath: String,
-        nameAndMimeType: (java.io.File) -> Pair<String, String>
+        nameAndMimeType: (java.io.File) -> Pair<String, String>,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
         try {
             val filePacket = withContext(mediaWorkDispatcher) {
@@ -245,7 +274,7 @@ class MediaSendingManager(
 
             val messageType = FileUtils.messageTypeForMime(filePacket.mimeType)
             if (toPeerIDOrNull != null) {
-                sendPrivateFile(toPeerIDOrNull, filePacket, filePath, messageType)
+                sendPrivateFile(toPeerIDOrNull, filePacket, filePath, messageType, walkieOptions)
             } else {
                 sendPublicFile(channelOrNull, filePacket, filePath, messageType)
             }
@@ -264,10 +293,11 @@ class MediaSendingManager(
         toPeerID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
         if (GroupIds.isGroup(toPeerID)) {
-            sendGroupFile(toPeerID, filePacket, filePath, messageType)
+            sendGroupFile(toPeerID, filePacket, filePath, messageType, walkieOptions)
             return
         }
         val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
@@ -321,21 +351,16 @@ class MediaSendingManager(
         evaluateAutomaticPending(pending)
     }
 
-    /** Groups carry voice notes only, as on iOS. */
+    /** Media in a group always goes over the internet; the group carries a reference to it. */
     private suspend fun sendGroupFile(
         conversationID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
-        if (messageType != BitchatMessageType.Audio) {
-            addPrivateMediaSystemMessage(
-                conversationID, getString(R.string.group_media_voice_only)
-            )
-            return
-        }
-        if (!sendOverInternet(conversationID, filePacket, filePath, messageType)) {
-            // We left the group while speaking, so what was said is for nobody any more.
+        if (!sendOverInternet(conversationID, filePacket, filePath, messageType, walkieOptions)) {
+            // We left the group in the meantime, so what was recorded or picked is for nobody any more.
             withContext(mediaWorkDispatcher) { java.io.File(filePath).delete() }
         }
     }
@@ -348,7 +373,8 @@ class MediaSendingManager(
         peerID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ): Boolean {
         if (!internetMedia.canReach(peerID)) return false
         val rejectionReason = internetMedia.rejectionReason(filePacket)
@@ -368,7 +394,11 @@ class MediaSendingManager(
             id = messageID,
             wireMessageID = messageID
         ) ?: return true
-        internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket)
+        if (walkieOptions != null) {
+            internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket, walkieOptions)
+        } else {
+            internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket)
+        }
         return true
     }
 

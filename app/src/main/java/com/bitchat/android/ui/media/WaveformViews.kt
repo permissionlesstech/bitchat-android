@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +70,8 @@ fun WaveformPreview(
     sendingColor: Color = playedColor,
     bars: Int = 36,
     onLoaded: ((FloatArray) -> Unit)? = null,
-    onSeek: ((Float) -> Unit)? = null
+    onSeek: ((Float) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null
 ) {
     val cached = remember(path) { VoiceWaveformCache.get(path) }
     // Filled at once from the cache, so a note seen before never flashes empty.
@@ -102,7 +105,8 @@ fun WaveformPreview(
             else -> playedColor
         },
         bars = bars,
-        onSeek = onSeek
+        onSeek = onSeek,
+        onLongPress = onLongPress
     )
 }
 
@@ -117,16 +121,30 @@ private fun WaveformCanvas(
     fillColor: Color,
     /** Samples are folded into this many rounded bars (peak per bucket). */
     bars: Int = 36,
-    onSeek: ((Float) -> Unit)? = null
+    onSeek: ((Float) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null
 ) {
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val haptic = LocalHapticFeedback.current
     val seekModifier = if (onSeek != null) {
-        modifier.pointerInput(onSeek) {
-            detectTapGestures { offset ->
-                // Calculate the seek position as a fraction (0.0 to 1.0)
-                val position = offset.x / size.width.toFloat()
-                val clampedPosition = position.coerceIn(0f, 1f)
-                onSeek(clampedPosition)
-            }
+        modifier.pointerInput(haptic, onLongPress != null) {
+            detectTapGestures(
+                // Taking the taps takes the holds too, so the message's menu is opened from here.
+                onLongPress = if (onLongPress != null) {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnLongPress?.invoke()
+                    }
+                } else {
+                    null
+                },
+                onTap = { offset ->
+                    // Calculate the seek position as a fraction (0.0 to 1.0)
+                    val position = offset.x / size.width.toFloat()
+                    currentOnSeek?.invoke(position.coerceIn(0f, 1f))
+                }
+            )
         }
     } else {
         modifier

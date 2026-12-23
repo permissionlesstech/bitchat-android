@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">그룹을 만든 사람은 항상 관리자입니다</string>
     <string name="group_unavailable">이 비공개 그룹을 사용할 수 없습니다</string>
     <string name="group_send_failed">메시지를 암호화할 수 없습니다</string>
-    <string name="group_media_voice_only">그룹에서는 음성 메시지만 보낼 수 있으며, 다른 파일은 아직 지원되지 않습니다</string>
     <string name="message_not_delivered_retry">전송되지 않음 · 탭하여 다시 시도</string>
     <string name="media_retry_file_gone">다시 보낼 수 없음: 파일이 더 이상 이 휴대전화에 없습니다.</string>
     <string name="group_message_not_delivered">전송되지 않음</string>
@@ -102,6 +101,9 @@
     <string name="crew_radar_center_local">내 위치 중심 · 공유 안 됨</string>
     <string name="crew_radar_center_member">%1$s님 기준 거리</string>
     <string name="crew_radar_center_middle">일행의 중간 지점 기준</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d명 공유 중</item>
+    </plurals>
     <string name="crew_radar_no_pins">아직 공유 중인 사람이 없습니다.</string>
     <string name="crew_radar_no_other_pins">아직 공유 중인 다른 사람이 없습니다.</string>
     <string name="cd_crew_radar_summary">일행 레이더. %1$s</string>
@@ -187,12 +189,19 @@
     <string name="cd_messages_unread">메시지, 읽지 않음</string>
     <string name="profile_title">프로필</string>
     <string name="person_mute">알림 끄기</string>
+    <string name="person_muted">알림 꺼짐</string>
+    <string name="person_message">메시지</string>
+    <string name="person_groups_in_common">함께하는 그룹</string>
+    <string name="shared_media_title">공유한 항목</string>
+    <string name="shared_media_all">모두 %1$d</string>
+    <string name="shared_media_photos">사진</string>
+    <string name="shared_media_files">파일</string>
     <string name="person_block">차단</string>
     <string name="person_unblock">차단 해제</string>
     <string name="person_unblock_title">%1$s님을 차단 해제할까요?</string>
     <string name="person_unblock_text">이 사람의 메시지를 다시 받게 됩니다.</string>
     <string name="person_block_title">%1$s님을 차단할까요?</string>
-    <string name="person_block_text">이 사람의 메시지를 받지 않습니다. 차단을 해제하려면 메시지 목록에서 이 사람을 탭하세요.</string>
+    <string name="person_block_text">이 사람의 메시지를 받지 않습니다. 설정에서 차단을 해제할 수 있습니다.</string>
     <string name="command_clear">이 채팅 지우기</string>
     <string name="command_clear_next">보내면 이 채팅이 지워집니다</string>
     <string name="command_hug">포옹 보내기</string>
@@ -363,7 +372,6 @@
     <string name="wipe_incomplete_retrying">삭제하는 중…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 파일 받음</string>
     <string name="file_viewer_open_save">📂 열기 / 저장</string>
     <string name="pick_image">이미지 선택</string>
     <string name="cd_save_current_image">현재 이미지 저장</string>
@@ -931,6 +939,8 @@
     <string name="walkie_title">무전기</string>
     <string name="cd_open_walkie">무전기 열기</string>
     <string name="walkie_nearby_count">근처에 %1$d명</string>
+    <string name="walkie_online_count">온라인 %1$d명</string>
+    <string name="walkie_nearby_and_online_count">근처에 %1$d명 · 온라인 %2$d명</string>
     <string name="walkie_hold_to_talk">길게 눌러 말하기</string>
     <string name="walkie_on_air">송신 중</string>
     <string name="walkie_recording">녹음 중</string>
@@ -957,6 +967,8 @@
     <string name="bridge_people_section_title">브리지 너머</string>
     <string name="cd_bridge_scope_bridged">브리지 연결: 메시 브리지 너머의 사람들에게도 메시지가 전달됩니다</string>
     <string name="cd_bridge_scope_nearby_only">근처만: 메시지가 근거리 무선 범위 안에만 전달됩니다</string>
+    <string name="bridge_scope_bridged_hint">근처 + 인터넷</string>
+    <string name="bridge_scope_nearby_only">근처만</string>
     <string name="cd_bridged_message">메시 브리지를 통해 도착함</string>
     <string name="cd_bridged_peers">브리지 너머에 %1$d명</string>
 
