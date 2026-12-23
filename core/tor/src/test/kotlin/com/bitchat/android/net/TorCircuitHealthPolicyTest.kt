@@ -10,6 +10,7 @@ import com.bitchat.android.net.TorConnectOutcome.NO_ANSWER
 import com.bitchat.android.net.TorConnectOutcome.NO_CIRCUIT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,6 +106,55 @@ class TorCircuitHealthPolicyTest {
             policy.onOutcome(NO_ANSWER, FAILURE_MAX_GAP_MS + 1L + attempt * 15_000L)
         }
         assertFalse(policy.failing)
+    }
+
+    @Test
+    fun `attempts that reveal nothing do not hide an outage`() {
+        repeat(20) {
+            policy.onStarted("unsupported.example:25")
+            policy.onOutcome(INCONCLUSIVE, 0L)
+        }
+        silenceFromThreeDestinations(startMs = 60_000L)
+        assertTrue(policy.failing)
+    }
+
+    @Test
+    fun `attempts dropped by a stop do not hide an outage`() {
+        repeat(20) { policy.onStarted("dropped.example:443") }
+        policy.onProxyStopped()
+        silenceFromThreeDestinations(startMs = 60_000L)
+        assertTrue(policy.failing)
+    }
+
+    @Test
+    fun `every separate run of failures is a new doubt`() {
+        policy.onOutcome(NO_ANSWER, 0L)
+        val first = policy.circuits
+        assertEquals(TorCircuitHealth.IN_DOUBT, first.health)
+        policy.onOutcome(NO_ANSWER, 10_000L)
+        assertEquals("the same doubt", first, policy.circuits)
+
+        policy.onOutcome(NO_ANSWER, 20_000L + FAILURE_MAX_GAP_MS)
+        assertEquals(TorCircuitHealth.IN_DOUBT, policy.circuits.health)
+        assertNotEquals(first, policy.circuits)
+    }
+
+    @Test
+    fun `losing the network settles a doubt but not an outage`() {
+        policy.onOutcome(NO_CIRCUIT, 0L)
+        policy.onNetworkLost()
+        assertEquals(TorCircuitHealth.WORKING, policy.circuits.health)
+
+        establishOutage(startMs = 60_000L)
+        policy.onNetworkLost()
+        assertTrue(policy.failing)
+    }
+
+    private fun silenceFromThreeDestinations(startMs: Long) {
+        listOf("a", "b", "c").forEachIndexed { i, name ->
+            policy.onStarted("$name.example:443")
+            policy.onOutcome(NO_ANSWER, startMs + i * 10_000L)
+        }
     }
 
     @Test

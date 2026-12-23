@@ -21,6 +21,10 @@ class TorProbePolicyTest {
             TorProbePolicy.nextDelayMs(IN_DOUBT, it, it * 10_000L, inBackground = false) != null
         }.count()
         assertEquals(TorProbePolicy.MAX_PROBES_IN_DOUBT, probes)
+        assertNull(
+            "no relay to try for minutes",
+            TorProbePolicy.nextDelayMs(IN_DOUBT, 0, TorProbePolicy.MAX_DOUBT_MS, inBackground = false)
+        )
     }
 
     @Test

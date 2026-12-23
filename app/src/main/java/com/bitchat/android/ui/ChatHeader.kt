@@ -174,7 +174,8 @@ internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
     val target = when {
         torStatus.mode == TorMode.OFF -> TorConnectionVisual(normal, isProgress = false)
         torStatus.isConnected -> TorConnectionVisual(normal, isProgress = false)
-        torStatus.running -> TorConnectionVisual(mutedConnecting, isProgress = true)
+        torStatus.running && torStatus.state != ArtiTorManager.TorState.ERROR ->
+            TorConnectionVisual(mutedConnecting, isProgress = true)
         else -> TorConnectionVisual(mutedFailed, isProgress = true)
     }
 

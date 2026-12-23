@@ -3,11 +3,11 @@ package com.bitchat.android.nostr
 import com.bitchat.android.net.TorCircuitHealth
 
 /**
- * When to retry a relay for the sake of finding out how Tor is doing.
+ * When to try a relay for the sake of finding out how Tor is doing.
  *
  * [RelayReconnectPolicy] spaces out attempts because the relay is presumed broken. Once Tor itself
  * is the suspect, that spacing only delays noticing an outage or its end. These attempts come on
- * top of it, one relay at a time and only to relays that are wanted anyway.
+ * top of it, one relay at a time and only to relays that are in use anyway.
  */
 internal object TorProbePolicy {
     /**
@@ -20,13 +20,16 @@ internal object TorProbePolicy {
     const val IN_DOUBT_INTERVAL_MS: Long = 10_000L
     const val FIRST_IN_DOUBT_DELAY_MS: Long = 2_000L
 
+    /** A doubt this old that no relay could be tried for is no longer about the present. */
+    const val MAX_DOUBT_MS: Long = 5 * 60_000L
+
     /** An outage that lasts this long is unlikely to end in the next few seconds. */
     const val LONG_OUTAGE_MS: Long = 5 * 60_000L
 
     /**
      * Delay before the next probe, or null when there is nothing to find out.
      *
-     * @param probes how many probes the current [health] has already caused
+     * @param probes how many relays have been tried since [health] came about
      * @param elapsedMs how long it has lasted
      */
     fun nextDelayMs(
@@ -37,7 +40,7 @@ internal object TorProbePolicy {
     ): Long? = when (health) {
         TorCircuitHealth.WORKING -> null
         TorCircuitHealth.IN_DOUBT -> when {
-            probes >= MAX_PROBES_IN_DOUBT -> null
+            probes >= MAX_PROBES_IN_DOUBT || elapsedMs >= MAX_DOUBT_MS -> null
             probes == 0 -> FIRST_IN_DOUBT_DELAY_MS
             else -> IN_DOUBT_INTERVAL_MS
         }

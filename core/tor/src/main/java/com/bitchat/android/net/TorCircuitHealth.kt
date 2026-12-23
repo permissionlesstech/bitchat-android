@@ -14,3 +14,12 @@ enum class TorCircuitHealth {
     /** Nothing gets through to an exit. */
     FAILING
 }
+
+/**
+ * @property failureRun numbers the separate runs of failures, so that a new doubt can be told from
+ * one that was never settled
+ */
+data class TorCircuits(
+    val health: TorCircuitHealth = TorCircuitHealth.WORKING,
+    val failureRun: Int = 0
+)

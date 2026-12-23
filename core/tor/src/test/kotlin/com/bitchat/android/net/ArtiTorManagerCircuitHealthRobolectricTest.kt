@@ -31,10 +31,12 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
     private lateinit var listener: ArtiLogListener
     private var startCalls = 0
+    private var duringStart: () -> Unit = {}
 
     private val proxy: ArtiProxy = mock {
         doAnswer {
             startCalls++
+            duringStart()
             Unit
         }.on { start() }
     }
@@ -128,6 +130,50 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     }
 
     @Test
+    fun `callers wait for a restart instead of being sent to a closed port`() = withRunningTor { tor ->
+        duringStart = {
+            assertFalse(tor.isProxyEnabled())
+            assertTorIsTheOnlyRoute(tor)
+        }
+        failAttemptsFor(FIRST_RESTART_AFTER_MS + ONE_MINUTE_MS)
+        assertEquals(2, startCalls)
+    }
+
+    @Test
+    fun `progress that arti reports before its start call returns is not lost`() = withRunningTor { tor ->
+        duringStart = {
+            listener.onLogLine(ArtiLogLines.SOCKS_FUNCTIONAL)
+            listener.onLogLine(ArtiLogLines.GUARD_USABLE)
+        }
+        failAttemptsFor(FIRST_RESTART_AFTER_MS + ONE_MINUTE_MS)
+        assertEquals(2, startCalls)
+        assertTrue(tor.isProxyEnabled())
+    }
+
+    @Test
+    fun `a fatal arti error is not shown as connected`() = withRunningTor { tor ->
+        listener.onLogLine("Another process has the lock on our state files")
+        assertFalse(tor.statusFlow.value.isConnected)
+        assertFalse(tor.isProxyEnabled())
+    }
+
+    @Test
+    fun `attempts made without a network do not hide a later outage`() = withRunningTor { tor ->
+        networkAvailable.value = false
+        runCurrent()
+        repeat(20) { attempt("upload.example", ArtiLogLines.EXIT_TIMEOUT) }
+        networkAvailable.value = true
+        runCurrent()
+
+        listOf("a", "b", "c").forEach {
+            attempt("$it.example", ArtiLogLines.EXIT_TIMEOUT)
+            advance(ATTEMPT_INTERVAL_MS)
+        }
+
+        assertFalse(tor.statusFlow.value.isConnected)
+    }
+
+    @Test
     fun `no direct route appears while an outage restarts tor`() = withRunningTor { tor ->
         repeat(HOUR_OF_ATTEMPTS) {
             failAttemptsFor(ATTEMPT_INTERVAL_MS)
@@ -156,7 +202,7 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
         runCurrent()
         failAttemptsFor(FIRST_RESTART_AFTER_MS + ONE_MINUTE_MS)
 
-        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits)
+        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits.health)
         assertEquals("a restart cannot bring the network back", 1, startCalls)
     }
 
@@ -174,11 +220,11 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     @Test
     fun `one unexplained failure asks for more attempts but still reports connected`() = withRunningTor { tor ->
         attempt("relay.example", ArtiLogLines.EXIT_TIMEOUT)
-        assertEquals(TorCircuitHealth.IN_DOUBT, tor.statusFlow.value.circuits)
+        assertEquals(TorCircuitHealth.IN_DOUBT, tor.statusFlow.value.circuits.health)
         assertTrue(tor.statusFlow.value.isConnected)
 
         attempt("dead.example", ArtiLogLines.REFUSED_BY_DESTINATION)
-        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits)
+        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits.health)
     }
 
     @Test
@@ -186,7 +232,7 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
         failAttemptsFor(ONE_MINUTE_MS)
 
         tor.applyMode(application, TorMode.OFF)
-        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits)
+        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits.health)
         tor.applyMode(application, TorMode.ON)
         completeStartup()
 

@@ -44,13 +44,17 @@ internal class TorCircuitHealthPolicy {
     var failing: Boolean = false
         private set
 
-    val health: TorCircuitHealth
-        get() = when {
-            failing -> TorCircuitHealth.FAILING
-            failures > 0 -> TorCircuitHealth.IN_DOUBT
-            else -> TorCircuitHealth.WORKING
-        }
+    val circuits: TorCircuits
+        get() = TorCircuits(
+            health = when {
+                failing -> TorCircuitHealth.FAILING
+                failures > 0 -> TorCircuitHealth.IN_DOUBT
+                else -> TorCircuitHealth.WORKING
+            },
+            failureRun = failureRun
+        )
 
+    private var failureRun = 0
     private var inFlight = 0
 
     // The current run: consecutive failures with no answer in between.
@@ -93,7 +97,11 @@ internal class TorCircuitHealthPolicy {
                 restartIsDue(nowMs)
             }
 
-            TorConnectOutcome.INCONCLUSIVE -> false
+            TorConnectOutcome.INCONCLUSIVE -> {
+                // This attempt cannot become one of the failures that the next run has to explain.
+                if (failures == 0) startNewRun()
+                false
+            }
         }
     }
 
@@ -106,6 +114,12 @@ internal class TorCircuitHealthPolicy {
     /** Stopping the proxy drops unfinished attempts without an outcome. An outage continues. */
     fun onProxyStopped() {
         inFlight = 0
+        if (!failing) startNewRun()
+    }
+
+    /** Failures on a network that is gone cast no doubt on Tor. An established outage continues. */
+    fun onNetworkLost() {
+        if (!failing) startNewRun()
     }
 
     private fun endOutage() {
@@ -127,7 +141,10 @@ internal class TorCircuitHealthPolicy {
             startNewRun()
             inFlightBeforeRun++ // The attempt that just ended was started before this run.
         }
-        if (failures == 0) firstFailureAtMs = nowMs
+        if (failures == 0) {
+            firstFailureAtMs = nowMs
+            failureRun++
+        }
         lastFailureAtMs = nowMs
         failures++
         if (noCircuit) circuitFailures++
