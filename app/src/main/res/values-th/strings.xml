@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">ผู้สร้างกลุ่มเป็นผู้ดูแลเสมอ</string>
     <string name="group_unavailable">กลุ่มส่วนตัวนี้ใช้งานไม่ได้</string>
     <string name="group_send_failed">เข้ารหัสข้อความไม่ได้</string>
-    <string name="group_media_voice_only">กลุ่มส่งข้อความเสียงได้ แต่ยังส่งไฟล์อื่นไม่ได้</string>
     <string name="message_not_delivered_retry">ส่งไม่ถึง · แตะเพื่อลองอีกครั้ง</string>
     <string name="media_retry_file_gone">ส่งอีกครั้งไม่ได้: ไฟล์ไม่อยู่ในโทรศัพท์เครื่องนี้แล้ว</string>
     <string name="group_message_not_delivered">ส่งไม่ถึง</string>
@@ -102,6 +101,9 @@
     <string name="crew_radar_center_local">คุณอยู่ตรงกลาง · ไม่ได้แชร์</string>
     <string name="crew_radar_center_member">ระยะห่างจาก %1$s</string>
     <string name="crew_radar_center_middle">กลุ่มเพื่อนอยู่ตรงกลาง</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d คนกำลังแชร์</item>
+    </plurals>
     <string name="crew_radar_no_pins">ยังไม่มีใครแชร์</string>
     <string name="crew_radar_no_other_pins">ยังไม่มีคนอื่นแชร์</string>
     <string name="cd_crew_radar_summary">เรดาร์กลุ่มเพื่อน %1$s</string>
@@ -187,12 +189,19 @@
     <string name="cd_messages_unread">ข้อความ มีที่ยังไม่ได้อ่าน</string>
     <string name="profile_title">โปรไฟล์</string>
     <string name="person_mute">ปิดการแจ้งเตือน</string>
+    <string name="person_muted">ปิดแจ้งเตือนแล้ว</string>
+    <string name="person_message">ส่งข้อความ</string>
+    <string name="person_groups_in_common">กลุ่มที่อยู่ด้วยกัน</string>
+    <string name="shared_media_title">ที่แชร์</string>
+    <string name="shared_media_all">ทั้งหมด %1$d</string>
+    <string name="shared_media_photos">รูปภาพ</string>
+    <string name="shared_media_files">ไฟล์</string>
     <string name="person_block">บล็อก</string>
     <string name="person_unblock">เลิกบล็อก</string>
     <string name="person_unblock_title">เลิกบล็อก %1$s ไหม</string>
     <string name="person_unblock_text">คุณจะได้รับข้อความของเขาอีกครั้ง</string>
     <string name="person_block_title">บล็อก %1$s ไหม</string>
-    <string name="person_block_text">คุณจะไม่ได้รับข้อความของเขา หากต้องการเลิกบล็อก ให้แตะชื่อของเขาในหน้าข้อความ</string>
+    <string name="person_block_text">คุณจะไม่ได้รับข้อความของเขา คุณเลิกบล็อกได้ในการตั้งค่า</string>
     <string name="command_clear">ล้างแชทนี้</string>
     <string name="command_clear_next">กดส่งเพื่อล้างแชทนี้</string>
     <string name="command_hug">ส่งกอด</string>
@@ -363,7 +372,6 @@
     <string name="wipe_incomplete_retrying">กำลังลบ…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ได้รับไฟล์แล้ว</string>
     <string name="file_viewer_open_save">📂 เปิด / บันทึก</string>
     <string name="pick_image">เลือกรูปภาพ</string>
     <string name="cd_save_current_image">บันทึกรูปภาพปัจจุบัน</string>
@@ -957,6 +965,8 @@
     <string name="bridge_people_section_title">ผ่านบริดจ์</string>
     <string name="cd_bridge_scope_bridged">ผ่านบริดจ์: ข้อความจะไปถึงคนที่อยู่อีกฝั่งของบริดจ์เมชด้วย</string>
     <string name="cd_bridge_scope_nearby_only">ใกล้เคียงเท่านั้น: ข้อความจะอยู่ภายในระยะสัญญาณในพื้นที่</string>
+    <string name="bridge_scope_bridged_hint">ใกล้เคียง + อินเทอร์เน็ต</string>
+    <string name="bridge_scope_nearby_only">ใกล้เคียงเท่านั้น</string>
     <string name="cd_bridged_message">มาถึงผ่านบริดจ์เมช</string>
     <string name="cd_bridged_peers">%1$d คนผ่านบริดจ์</string>
 

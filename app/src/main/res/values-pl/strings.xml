@@ -83,7 +83,6 @@
     <string name="group_cannot_demote_creator">założyciel grupy zawsze jest adminem</string>
     <string name="group_unavailable">ta grupa prywatna jest niedostępna</string>
     <string name="group_send_failed">nie udało się zaszyfrować wiadomości</string>
-    <string name="group_media_voice_only">w grupach można na razie wysyłać wiadomości głosowe, ale nie inne pliki</string>
     <string name="message_not_delivered_retry">Nie dostarczono · Dotknij, aby ponowić</string>
     <string name="media_retry_file_gone">Nie można wysłać ponownie: pliku nie ma już na tym telefonie.</string>
     <string name="group_message_not_delivered">Nie dostarczono</string>
@@ -108,6 +107,12 @@
     <string name="crew_radar_center_local">Ty w środku · inni cię nie widzą</string>
     <string name="crew_radar_center_member">W środku: %1$s</string>
     <string name="crew_radar_center_middle">W środku cała ekipa</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d osoba udostępnia</item>
+        <item quantity="few">%1$d osoby udostępniają</item>
+        <item quantity="many">%1$d osób udostępnia</item>
+        <item quantity="other">%1$d osoby udostępnia</item>
+    </plurals>
     <string name="crew_radar_no_pins">Nikt jeszcze nie udostępnia lokalizacji.</string>
     <string name="crew_radar_no_other_pins">Nikt inny jeszcze nie udostępnia lokalizacji.</string>
     <string name="cd_crew_radar_summary">Radar ekipy. %1$s</string>
@@ -208,12 +213,19 @@
     <string name="cd_messages_unread">Wiadomości, są nieprzeczytane</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Wycisz</string>
+    <string name="person_muted">Wyciszono</string>
+    <string name="person_message">Wiadomość</string>
+    <string name="person_groups_in_common">Wspólne grupy</string>
+    <string name="shared_media_title">Udostępnione</string>
+    <string name="shared_media_all">Wszystkie (%1$d)</string>
+    <string name="shared_media_photos">Zdjęcia</string>
+    <string name="shared_media_files">Pliki</string>
     <string name="person_block">Zablokuj</string>
     <string name="person_unblock">Odblokuj</string>
     <string name="person_unblock_title">Odblokować %1$s?</string>
     <string name="person_unblock_text">Znowu będziesz dostawać wiadomości od tej osoby.</string>
     <string name="person_block_title">Zablokować %1$s?</string>
-    <string name="person_block_text">Nie będziesz dostawać wiadomości od tej osoby. Aby ją odblokować, dotknij jej w sekcji Wiadomości.</string>
+    <string name="person_block_text">Nie będziesz dostawać wiadomości od tej osoby. Możesz ją odblokować w Ustawieniach.</string>
     <string name="command_clear">Wyczyść ten czat</string>
     <string name="command_clear_next">Wyślij, aby wyczyścić ten czat</string>
     <string name="command_hug">Przytul kogoś</string>
@@ -387,7 +399,6 @@
     <string name="wipe_incomplete_retrying">Wymazywanie…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Otrzymano plik</string>
     <string name="file_viewer_open_save">📂 Otwórz / Zapisz</string>
     <string name="pick_image">Wybierz obraz</string>
     <string name="cd_save_current_image">Zapisz ten obraz</string>
@@ -987,6 +998,8 @@
     <string name="bridge_people_section_title">Za mostem</string>
     <string name="cd_bridge_scope_bridged">Przez most: wiadomości docierają też do osób po drugiej stronie mostu mesh</string>
     <string name="cd_bridge_scope_nearby_only">Tylko w pobliżu: wiadomości nie wychodzą poza lokalny zasięg radiowy</string>
+    <string name="bridge_scope_bridged_hint">W pobliżu + internet</string>
+    <string name="bridge_scope_nearby_only">Tylko w pobliżu</string>
     <string name="cd_bridged_message">Dotarło przez most mesh</string>
     <string name="cd_bridged_peers">Osoby za mostem: %1$d</string>
 

@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">người tạo nhóm luôn là quản trị viên</string>
     <string name="group_unavailable">nhóm riêng tư này không khả dụng</string>
     <string name="group_send_failed">không thể mã hóa tin nhắn</string>
-    <string name="group_media_voice_only">nhóm có thể nhận tin nhắn thoại, nhưng chưa hỗ trợ các tệp khác</string>
     <string name="message_not_delivered_retry">Chưa gửi được · Chạm để thử lại</string>
     <string name="media_retry_file_gone">Không thể gửi lại: tệp không còn trên điện thoại này.</string>
     <string name="group_message_not_delivered">Chưa gửi được</string>
@@ -102,6 +101,9 @@
     <string name="crew_radar_center_local">Lấy bạn làm tâm · không chia sẻ</string>
     <string name="crew_radar_center_member">Khoảng cách tính từ %1$s</string>
     <string name="crew_radar_center_middle">Lấy nhóm bạn làm tâm</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d người đang chia sẻ</item>
+    </plurals>
     <string name="crew_radar_no_pins">Chưa có ai chia sẻ.</string>
     <string name="crew_radar_no_other_pins">Chưa có ai khác chia sẻ.</string>
     <string name="cd_crew_radar_summary">Radar nhóm bạn. %1$s</string>
@@ -187,12 +189,19 @@
     <string name="cd_messages_unread">Tin nhắn, chưa đọc</string>
     <string name="profile_title">Hồ sơ</string>
     <string name="person_mute">Tắt thông báo</string>
+    <string name="person_muted">Đã tắt thông báo</string>
+    <string name="person_message">Nhắn tin</string>
+    <string name="person_groups_in_common">Nhóm chung</string>
+    <string name="shared_media_title">Đã chia sẻ</string>
+    <string name="shared_media_all">Tất cả %1$d</string>
+    <string name="shared_media_photos">Ảnh</string>
+    <string name="shared_media_files">Tệp</string>
     <string name="person_block">Chặn</string>
     <string name="person_unblock">Bỏ chặn</string>
     <string name="person_unblock_title">Bỏ chặn %1$s?</string>
     <string name="person_unblock_text">Bạn sẽ lại nhận được tin nhắn của họ.</string>
     <string name="person_block_title">Chặn %1$s?</string>
-    <string name="person_block_text">Bạn sẽ không nhận được tin nhắn của họ. Để bỏ chặn, hãy chạm vào họ trong Tin nhắn.</string>
+    <string name="person_block_text">Bạn sẽ không nhận được tin nhắn của họ. Bạn có thể bỏ chặn họ trong Cài đặt.</string>
     <string name="command_clear">Xóa cuộc trò chuyện này</string>
     <string name="command_clear_next">Gửi để xóa cuộc trò chuyện này</string>
     <string name="command_hug">Gửi một cái ôm</string>
@@ -363,7 +372,6 @@
     <string name="wipe_incomplete_retrying">Đang xóa…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Đã nhận tệp</string>
     <string name="file_viewer_open_save">📂 Mở / Lưu</string>
     <string name="pick_image">Chọn hình ảnh</string>
     <string name="cd_save_current_image">Lưu hình ảnh hiện tại</string>
@@ -957,6 +965,8 @@
     <string name="bridge_people_section_title">Qua cầu nối</string>
     <string name="cd_bridge_scope_bridged">Qua cầu nối: tin nhắn cũng đến được những người ở bên kia cầu nối mesh</string>
     <string name="cd_bridge_scope_nearby_only">Chỉ ở gần: tin nhắn chỉ nằm trong phạm vi sóng tại chỗ</string>
+    <string name="bridge_scope_bridged_hint">Ở gần + internet</string>
+    <string name="bridge_scope_nearby_only">Chỉ ở gần</string>
     <string name="cd_bridged_message">Đến qua cầu nối mesh</string>
     <string name="cd_bridged_peers">%1$d người qua cầu nối</string>
 

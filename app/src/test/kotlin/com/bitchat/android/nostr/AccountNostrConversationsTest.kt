@@ -46,6 +46,10 @@ class AccountNostrConversationsTest {
 
         store.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, pubkeyHex)
         assertTrue(AccountNostrConversations.isStandardNip17Plaintext(convKey, convKey, store))
+        assertFalse(AccountNostrConversations.usesBitchat(convKey, convKey, store))
+
+        store.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, pubkeyHex)
+        assertTrue(AccountNostrConversations.usesBitchat(convKey, convKey, store))
     }
 
     @Test

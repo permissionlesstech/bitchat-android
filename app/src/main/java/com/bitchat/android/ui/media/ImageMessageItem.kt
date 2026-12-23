@@ -22,8 +22,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.LocalPaperBubbleStyle
@@ -88,7 +86,6 @@ fun ImageMessageItem(
             }
         }
     }
-    val haptic = LocalHapticFeedback.current
 
     MediaBubbleShell(
         message = message,
@@ -112,10 +109,7 @@ fun ImageMessageItem(
             imageShape = imageShape,
             onImageClick = onImageClick,
             onCancelTransfer = onCancelTransfer,
-            onLongPress = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onMessageLongPress?.invoke(message)
-            },
+            onLongPress = { onMessageLongPress?.invoke(message) },
         )
     }
 }

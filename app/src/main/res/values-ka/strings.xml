@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">ჯგუფის შემქმნელი ყოველთვის ადმინია</string>
     <string name="group_unavailable">ეს პირადი ჯგუფი მიუწვდომელია</string>
     <string name="group_send_failed">შეტყობინების დაშიფვრა ვერ მოხერხდა</string>
-    <string name="group_media_voice_only">ჯგუფში ხმოვანი ჩანაწერების გაგზავნა შეიძლება, სხვა ფაილების — ჯერ არა</string>
     <string name="message_not_delivered_retry">არ მიეწოდა · შეეხეთ ხელახლა საცდელად</string>
     <string name="media_retry_file_gone">ხელახლა ვერ გაიგზავნება: ფაილი ამ ტელეფონზე აღარ არის.</string>
     <string name="group_message_not_delivered">არ მიეწოდა</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">ცენტრში თქვენ ხართ · არ ზიარდება</string>
     <string name="crew_radar_center_member">მანძილების ათვლის წერტილი: %1$s</string>
     <string name="crew_radar_center_middle">ცენტრში გუნდია</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d აზიარებს</item>
+        <item quantity="other">%1$d აზიარებს</item>
+    </plurals>
     <string name="crew_radar_no_pins">მდებარეობას ჯერ არავინ აზიარებს.</string>
     <string name="crew_radar_no_other_pins">მდებარეობას ჯერ სხვა არავინ აზიარებს.</string>
     <string name="cd_crew_radar_summary">გუნდის რადარი. %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">შეტყობინებები, არის წაუკითხავი</string>
     <string name="profile_title">პროფილი</string>
     <string name="person_mute">დადუმება</string>
+    <string name="person_muted">დადუმებულია</string>
+    <string name="person_message">შეტყობინება</string>
+    <string name="person_groups_in_common">საერთო ჯგუფები</string>
+    <string name="shared_media_title">გაზიარებული</string>
+    <string name="shared_media_all">ყველა %1$d</string>
+    <string name="shared_media_photos">ფოტოები</string>
+    <string name="shared_media_files">ფაილები</string>
     <string name="person_block">დაბლოკვა</string>
     <string name="person_unblock">განბლოკვა</string>
     <string name="person_unblock_title">განვბლოკოთ %1$s?</string>
     <string name="person_unblock_text">მის შეტყობინებებს კვლავ მიიღებთ.</string>
     <string name="person_block_title">დავბლოკოთ %1$s?</string>
-    <string name="person_block_text">მის შეტყობინებებს ვეღარ მიიღებთ. განსაბლოკად შეეხეთ მას შეტყობინებების სიაში.</string>
+    <string name="person_block_text">მის შეტყობინებებს ვეღარ მიიღებთ. განბლოკვა პარამეტრებში შეგიძლიათ.</string>
     <string name="command_clear">ამ ჩატის გასუფთავება</string>
     <string name="command_clear_next">გაგზავნეთ ამ ჩატის გასასუფთავებლად</string>
     <string name="command_hug">ჩახუტების გაგზავნა</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">იშლება…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ფაილი მიღებულია</string>
     <string name="file_viewer_open_save">📂 გახსნა / შენახვა</string>
     <string name="pick_image">სურათის არჩევა</string>
     <string name="cd_save_current_image">ამ სურათის შენახვა</string>
@@ -967,6 +976,8 @@
     <string name="bridge_people_section_title">ხიდის გაღმა</string>
     <string name="cd_bridge_scope_bridged">ხიდით: შეტყობინებები mesh ხიდის გაღმა მყოფებსაც მიუვათ</string>
     <string name="cd_bridge_scope_nearby_only">მხოლოდ ახლოს: შეტყობინებები რადიოს დაფარვის არეში რჩება</string>
+    <string name="bridge_scope_bridged_hint">ახლოს + ინტერნეტი</string>
+    <string name="bridge_scope_nearby_only">მხოლოდ ახლოს</string>
     <string name="cd_bridged_message">მოვიდა mesh ხიდით</string>
     <string name="cd_bridged_peers">%1$d ადამიანი ხიდის გაღმა</string>
 

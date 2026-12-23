@@ -321,21 +321,15 @@ class MediaSendingManager(
         evaluateAutomaticPending(pending)
     }
 
-    /** Groups carry voice notes only, as on iOS. */
+    /** Media in a group always goes over the internet; the group carries a reference to it. */
     private suspend fun sendGroupFile(
         conversationID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
         messageType: BitchatMessageType
     ) {
-        if (messageType != BitchatMessageType.Audio) {
-            addPrivateMediaSystemMessage(
-                conversationID, getString(R.string.group_media_voice_only)
-            )
-            return
-        }
         if (!sendOverInternet(conversationID, filePacket, filePath, messageType)) {
-            // We left the group while speaking, so what was said is for nobody any more.
+            // We left the group in the meantime, so what was recorded or picked is for nobody any more.
             withContext(mediaWorkDispatcher) { java.io.File(filePath).delete() }
         }
     }

@@ -90,7 +90,6 @@
     <string name="group_cannot_demote_creator">the creator of a group is always an admin</string>
     <string name="group_unavailable">this private group is not available</string>
     <string name="group_send_failed">the message could not be encrypted</string>
-    <string name="group_media_voice_only">groups can carry voice notes, but no other files yet</string>
     <string name="message_not_delivered_retry">Not delivered · Tap to retry</string>
     <string name="media_retry_file_gone">Can’t send again: the file is no longer on this phone.</string>
     <string name="group_message_not_delivered">Not delivered</string>
@@ -114,6 +113,10 @@
     <string name="crew_radar_center_local">Centered on you · not shared</string>
     <string name="crew_radar_center_member">Distances from %1$s</string>
     <string name="crew_radar_center_middle">Centered on the crew</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d sharing</item>
+        <item quantity="other">%1$d sharing</item>
+    </plurals>
     <string name="crew_radar_no_pins">No one is sharing yet.</string>
     <string name="crew_radar_no_other_pins">No one else is sharing yet.</string>
     <string name="cd_crew_radar_summary">Crew radar. %1$s</string>
@@ -207,12 +210,19 @@
     <string name="cd_messages_unread">Messages, unread</string>
     <string name="profile_title">Profile</string>
     <string name="person_mute">Mute</string>
+    <string name="person_muted">Muted</string>
+    <string name="person_message">Message</string>
+    <string name="person_groups_in_common">Groups in common</string>
+    <string name="shared_media_title">Shared</string>
+    <string name="shared_media_all">All %1$d</string>
+    <string name="shared_media_photos">Photos</string>
+    <string name="shared_media_files">Files</string>
     <string name="person_block">Block</string>
     <string name="person_unblock">Unblock</string>
     <string name="person_unblock_title">Unblock %1$s?</string>
     <string name="person_unblock_text">You will get their messages again.</string>
     <string name="person_block_title">Block %1$s?</string>
-    <string name="person_block_text">You won\'t get their messages. To unblock them, tap them in Messages.</string>
+    <string name="person_block_text">You won\'t get their messages. You can unblock them in Settings.</string>
     <string name="command_clear">Clear this chat</string>
     <string name="command_clear_next">Send to clear this chat</string>
     <string name="command_hug">Send a hug</string>
@@ -385,7 +395,6 @@
     <string name="wipe_incomplete_retrying">Wiping…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 File Received</string>
     <string name="file_viewer_open_save">📂 Open / Save</string>
     <string name="pick_image">Pick image</string>
     <string name="cd_save_current_image">Save current image</string>
@@ -993,6 +1002,8 @@
     <string name="bridge_people_section_title">Across the bridge</string>
     <string name="cd_bridge_scope_bridged">Bridged: messages also reach people across the mesh bridge</string>
     <string name="cd_bridge_scope_nearby_only">Nearby only: messages stay within local radio range</string>
+    <string name="bridge_scope_bridged_hint">Nearby + internet</string>
+    <string name="bridge_scope_nearby_only">Nearby only</string>
     <string name="cd_bridged_message">Arrived across a mesh bridge</string>
     <string name="cd_bridged_peers">%1$d people across the bridge</string>
 

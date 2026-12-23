@@ -80,7 +80,6 @@
     <string name="group_cannot_demote_creator">群组的创建者始终是管理员</string>
     <string name="group_unavailable">这个私密群组不可用</string>
     <string name="group_send_failed">无法加密这条消息</string>
-    <string name="group_media_voice_only">群组目前支持语音消息，但还不支持其他文件</string>
     <string name="message_not_delivered_retry">未送达 · 点按重试</string>
     <string name="media_retry_file_gone">无法重新发送：文件已不在这部手机上。</string>
     <string name="group_message_not_delivered">未送达</string>
@@ -102,6 +101,9 @@
     <string name="crew_radar_center_local">以你为中心 · 未共享</string>
     <string name="crew_radar_center_member">与 %1$s 的距离</string>
     <string name="crew_radar_center_middle">以小队为中心</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d 人正在共享</item>
+    </plurals>
     <string name="crew_radar_no_pins">还没有人共享位置。</string>
     <string name="crew_radar_no_other_pins">还没有其他人共享位置。</string>
     <string name="cd_crew_radar_summary">小队雷达。%1$s</string>
@@ -187,12 +189,19 @@
     <string name="cd_messages_unread">消息，有未读</string>
     <string name="profile_title">个人资料</string>
     <string name="person_mute">静音</string>
+    <string name="person_muted">已静音</string>
+    <string name="person_message">发消息</string>
+    <string name="person_groups_in_common">共同群组</string>
+    <string name="shared_media_title">共享内容</string>
+    <string name="shared_media_all">全部 %1$d</string>
+    <string name="shared_media_photos">照片</string>
+    <string name="shared_media_files">文件</string>
     <string name="person_block">屏蔽</string>
     <string name="person_unblock">取消屏蔽</string>
     <string name="person_unblock_title">取消屏蔽 %1$s？</string>
     <string name="person_unblock_text">你将重新收到对方的消息。</string>
     <string name="person_block_title">屏蔽 %1$s？</string>
-    <string name="person_block_text">你将不会收到对方的消息。如需取消屏蔽，请在“消息”中点按对方。</string>
+    <string name="person_block_text">你将不会收到对方的消息。可在“设置”中取消屏蔽。</string>
     <string name="command_clear">清空此聊天</string>
     <string name="command_clear_next">发送即可清空此聊天</string>
     <string name="command_hug">送上一个拥抱</string>
@@ -363,7 +372,6 @@
     <string name="wipe_incomplete_retrying">正在清除…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 已收到文件</string>
     <string name="file_viewer_open_save">📂 打开/保存</string>
     <string name="pick_image">选择图片</string>
     <string name="cd_save_current_image">保存当前图片</string>
@@ -957,6 +965,8 @@
     <string name="bridge_people_section_title">桥接的另一端</string>
     <string name="cd_bridge_scope_bridged">已桥接：消息也会送达 mesh 桥接另一端的人</string>
     <string name="cd_bridge_scope_nearby_only">仅限附近：消息只在本地无线范围内传递</string>
+    <string name="bridge_scope_bridged_hint">附近 + 互联网</string>
+    <string name="bridge_scope_nearby_only">仅限附近</string>
     <string name="cd_bridged_message">经 mesh 桥接收到</string>
     <string name="cd_bridged_peers">桥接的另一端有 %1$d 人</string>
 

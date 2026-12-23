@@ -73,6 +73,7 @@ fun AudioMessageItem(
                 path = path,
                 progressOverride = overrideProgress,
                 progressColor = overrideColor,
+                onLongPress = onMessageLongPress?.let { { it(message) } },
                 modifier = Modifier.weight(1f)
             )
             val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
