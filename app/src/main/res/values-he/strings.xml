@@ -459,7 +459,6 @@
     <string name="about_debug_settings">הגדרות ניפוי באגים</string>
     <string name="about_footer">קוד פתוח • פרטיות לפני הכול • מבוזר</string>
     <string name="close_plain">סגירה</string>
-    <string name="cancel_lower">ביטול</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">שיתוף bitchat</string>
@@ -581,8 +580,6 @@
     <string name="unknown">לא ידוע</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">בחירת פעולה להודעה או למשתמש</string>
-    <string name="choose_action_user">בחירת פעולה למשתמש</string>
     <string name="action_reply_title">תשובה</string>
     <string name="reply_banner_title">תשובה אל @%1$s</string>
     <string name="cd_cancel_reply">ביטול התשובה</string>
@@ -595,11 +592,8 @@
     <string name="reply_preview_file">קובץ</string>
     <string name="action_save_photo_title">שמירת התמונה</string>
     <string name="action_copy_message_title">העתקת ההודעה</string>
-    <string name="action_copy_message_subtitle">העתקת ההודעה הזו ללוח</string>
     <string name="action_block_title">חסימת %1$s</string>
-    <string name="action_block_subtitle">חסימת כל ההודעות מהמשתמש הזה</string>
     <string name="action_private_message_title">הודעה אל %1$s</string>
-    <string name="action_private_message_subtitle">שליחת הודעה פרטית</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">ערוצים</string>
@@ -861,7 +855,6 @@
     <string name="debug_role_client">כלקוח (אנחנו מתחברים)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">נדרשים שירותי מיקום</string>
     <string name="background_location_settings_tip">במסך הבא יש לבחור ״אישור כל הזמן״.</string>
     <string name="open_location_settings">פתיחת הגדרות המיקום</string>
     <string name="location_services_unavailable">שירותי המיקום לא זמינים</string>
@@ -1046,4 +1039,15 @@
     <string name="composer_file_too_large">הקובץ גדול מדי. המגבלה היא %1$d MB.</string>
     <string name="composer_microphone_blocked">הגישה למיקרופון כבויה.</string>
     <string name="composer_recording_failed">ההקלטה לא הצליחה. נסו שוב.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">המיקום כבוי</string>
+    <string name="location_off_text">אי אפשר למצוא אנשים חדשים בקרבת מקום.</string>
+    <string name="location_turn_on">הפעלה</string>
+    <string name="channel_leave_title">לעזוב את %1$s?</string>
+    <string name="channel_leave_text">ההודעות שלו יימחקו מהמכשיר הזה. אפשר להצטרף שוב מאוחר יותר.</string>
+    <string name="verify_remove_title">להסיר את האימות?</string>
+    <string name="verify_remove_text">%1$s לא יופיע יותר כמאומת. כדי לבטל זאת צריך לאמת מחדש.</string>
+    <string name="cd_messages_alert">הודעות, מישהו צריך עזרה</string>
+    <string name="notification_reply_not_sent_title">התשובה אל %1$s לא נשלחה</string>
 </resources>

@@ -154,6 +154,9 @@ read as a second family.
   green check on what is already granted.
 - The primary pill is always last, so it sits in the same place on every step; **Skip** is a text
   button above it. While a request is in flight the pill keeps its place and shows a spinner.
+- Bluetooth and location can both be skipped. Location that goes off later never closes the chats: a
+  banner under the header of the mesh and its channels says "Location is off. New people nearby can’t
+  be found." with "Turn on" and a ×. It returns the next time location goes off.
 - The wipe recovery screen is the same prompt with a red glyph and a destructive pill.
 
 ## Crew Radar
@@ -171,13 +174,15 @@ read as a second family.
 - Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
   them. The Compass toggle is solid `action` when on.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
-  red bar under the header names who asked and opens the radar.
+  red bar under the header names who asked and opens the radar. In Messages its group comes first, in
+  red with a siren and what was asked, and the header's Messages button carries a red `!`. All of
+  this lasts until it ends, also in a muted group. Our own call shows none of it.
 
 ## Header and profiles
 
 - The main header has three targets: your avatar (your profile), the current channel with its people
-  count (Channels) and Messages, with an orange dot while something is unread. Muted conversations
-  never raise the dot. Three taps on the avatar still ask to erase everything.
+  count (Channels) and Messages, with an orange dot while something is unread, or the red `!` of a
+  call for help. Muted conversations never raise the dot. Three taps on the avatar still ask to erase everything.
 - **Your profile** holds your nickname, your QR code, the scanner and Settings. "Erase everything" is
   the last row of Settings, in red.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
@@ -196,7 +201,9 @@ read as a second family.
   sharing, then how many others share. It never reads the location itself.
 - A chat is encrypted unless the header says otherwise: a lock appears only when the secure session
   failed, open and red. A failed session is red everywhere, even for a verified person.
-- Blocking covers every identity we know, mesh and Nostr, and closes the chat.
+- Blocking covers every identity we know, mesh and Nostr, and closes the chat. It asks first, from a
+  message as from the profile, and works on someone who has left.
+- Removing a verification asks too: it takes meeting again to undo.
   Everyone blocked is listed in Settings, with a button to unblock them. Their profile and their row
   in Messages offer it too.
 
@@ -230,6 +237,8 @@ read as a second family.
 - **Nothing fails silently.** What went wrong with a photo, file, camera or microphone shows in a card
   above the field, with "Open settings" where only the system settings help. A first private photo
   says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat.
+- **Replying from a notification** that fails turns the notification into "Reply to alice not
+  sent" with the text. It opens the chat, where the message can be sent again. The conversation stays unread.
 - **Seen.** Sending anything, not only text, brings the chat to its end.
 - **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
   message goes and opens a menu that names both choices in a few words.
@@ -281,13 +290,14 @@ read as a second family.
 - You: `selfBubble` cards (`ink` in Paper, emerald/phosphor green in Matrix) with `onSelfBubble`
   text, aligned to the end.
 - Files show a `File` outline in their type's colour beside the name and a `PDF · 180 KB` line.
-- Labels under the last card of a run: `09:16 ✓✓`. While a file is going out the label shows how
-  far along it is, `09:16 · 42% ✓✓`, and the checks stay grey. A failed send drops out of
+- Labels under the last card of a run: the time and one mark. Its shape says the state: a clock while
+  sending, one check when sent, two when delivered, two green ones when read. While a file is going
+  out the label also shows how far along it is, `09:16 · 42%`, with the clock. A failed send drops out of
   `selfBubble` onto a plain `card` with a red hairline, and its label turns red and sends it again
   on tap: `⚠ NOT DELIVERED · TAP TO RETRY`. A failed check-in opens Crew Radar instead, because it
   has to go out with its status and a fresh position.
 - System lines ("Joined the local mesh") are plain centred `inkMuted` text with no dot; a tap shows
-  their time beneath.
+  their time beneath, a long press offers Copy and nothing else.
 - Mentions are coloured text in the person's colour. Only a mention of you also gets a soft rounded
   `accentOrange` background, drawn behind the text (`ROUNDED_HIGHLIGHT_TAG`) and kept inside the
   spaces around the name.
@@ -318,7 +328,7 @@ read as a second family.
 
 ## Messages
 
-- People and groups share one card, pinned first and then newest first. Favorites we have not
+- People and groups share one card: a group with a call for help, then pinned, then newest first. Favorites we have not
   written with follow in the same card; channels, people nearby and bridged people get a card each.
 - Every row starts with a 44dp avatar slot, so names line up across the whole screen. People are
   round. Groups are a rounded square that shows their first four members, us last and in orange.
@@ -327,7 +337,8 @@ read as a second family.
   A long press offers the same actions, plus pin and mute.
 - Deleting a chat happens at once and offers "Undo" for 10 seconds, or longer if Android asks for
   it. The offer survives a rotation or theme change. The chat's photos, voice notes and files are
-  deleted when it ends. Leaving a group cannot be undone, so it asks.
+  deleted when it ends. Leaving a group cannot be undone, so it asks. Leaving a channel
+  deletes its messages, so it asks as well.
 - An unread count is orange, or grey in a muted conversation.
 - A preview names a photo or voice message in words, without an emoji, and times read as they do in
   the chat. A group goes by its plain name everywhere: `#` is for channels.

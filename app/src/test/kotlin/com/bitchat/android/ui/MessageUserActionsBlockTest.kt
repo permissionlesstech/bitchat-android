@@ -27,7 +27,7 @@ class MessageUserActionsBlockTest {
 
         val bridgedCalls = mutableListOf<Pair<String, String>>()
         val geohashCalls = mutableListOf<Pair<String, String?>>()
-        val meshCalls = mutableListOf<String>()
+        val meshCalls = mutableListOf<Pair<String, String>>()
 
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Mesh,
@@ -35,7 +35,7 @@ class MessageUserActionsBlockTest {
             message = bridged,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
 
         assertEquals(listOf("alice" to pubkey), bridgedCalls)
@@ -57,7 +57,7 @@ class MessageUserActionsBlockTest {
 
         val bridgedCalls = mutableListOf<Pair<String, String>>()
         val geohashCalls = mutableListOf<Pair<String, String?>>()
-        val meshCalls = mutableListOf<String>()
+        val meshCalls = mutableListOf<Pair<String, String>>()
 
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Mesh,
@@ -65,7 +65,7 @@ class MessageUserActionsBlockTest {
             message = bridgedWithoutKey,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
 
         assertTrue(bridgedCalls.isEmpty())
@@ -95,7 +95,7 @@ class MessageUserActionsBlockTest {
 
         val bridgedCalls = mutableListOf<Pair<String, String>>()
         val geohashCalls = mutableListOf<Pair<String, String?>>()
-        val meshCalls = mutableListOf<String>()
+        val meshCalls = mutableListOf<Pair<String, String>>()
 
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Mesh,
@@ -103,7 +103,7 @@ class MessageUserActionsBlockTest {
             message = meshMsg,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Location(
@@ -113,12 +113,12 @@ class MessageUserActionsBlockTest {
             message = geoMsg,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
 
         assertTrue(bridgedCalls.isEmpty())
         assertEquals(listOf("bob" to geoPubkey), geohashCalls)
-        assertEquals(listOf("alice"), meshCalls)
+        assertEquals(listOf("alice" to "1122334455667788"), meshCalls)
     }
 
     @Test

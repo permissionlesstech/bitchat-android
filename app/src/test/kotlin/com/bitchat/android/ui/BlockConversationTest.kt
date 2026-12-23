@@ -193,4 +193,22 @@ class BlockConversationTest {
         assertFalse(viewModel.canBlock(stranger))
         assertFalse(viewModel.blockConversation(stranger))
     }
+
+    @Test
+    fun `someone who left the mesh is still blocked from their message`() {
+        val noiseKey = ByteArray(32) { 0x47 }
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        // The mesh lists nobody (see setUp), so a nickname leads nowhere.
+        viewModel.blockMeshUser("fixture-friend", contactID)
+
+        assertTrue(viewModel.privateChatManager.isPeerBlocked(contactID))
+        assertEquals("blocked user fixture-friend", viewModel.messages.value.last().content)
+    }
+
+    @Test
+    fun `a block that finds no identity does not claim to have worked`() {
+        viewModel.blockMeshUser("fixture-stranger", "nostr_0123456789abcdef")
+
+        assertTrue(viewModel.messages.value.isEmpty())
+    }
 }

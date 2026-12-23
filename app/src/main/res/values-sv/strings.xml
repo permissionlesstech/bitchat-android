@@ -450,7 +450,6 @@
     <string name="about_debug_settings">Felsökningsinställningar</string>
     <string name="about_footer">Öppen källkod • Integritet först • Decentraliserat</string>
     <string name="close_plain">Stäng</string>
-    <string name="cancel_lower">Avbryt</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Dela bitchat</string>
@@ -572,8 +571,6 @@
     <string name="unknown">Okänd</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Välj en åtgärd för meddelandet eller personen</string>
-    <string name="choose_action_user">Välj en åtgärd för personen</string>
     <string name="action_reply_title">Svara</string>
     <string name="reply_banner_title">Svarar @%1$s</string>
     <string name="cd_cancel_reply">Avbryt svar</string>
@@ -586,11 +583,8 @@
     <string name="reply_preview_file">Fil</string>
     <string name="action_save_photo_title">Spara foto</string>
     <string name="action_copy_message_title">Kopiera meddelande</string>
-    <string name="action_copy_message_subtitle">Kopiera meddelandet till urklipp</string>
     <string name="action_block_title">Blockera %1$s</string>
-    <string name="action_block_subtitle">Blockera alla meddelanden från den här personen</string>
     <string name="action_private_message_title">Skriv till %1$s</string>
-    <string name="action_private_message_subtitle">Skicka ett privat meddelande</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanaler</string>
@@ -851,7 +845,6 @@
     <string name="debug_role_client">Som klient (vi ansluter)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Platstjänster krävs</string>
     <string name="background_location_settings_tip">Välj ”Tillåt alltid” på nästa skärm.</string>
     <string name="open_location_settings">Öppna platsinställningar</string>
     <string name="location_services_unavailable">Platstjänster är inte tillgängliga</string>
@@ -1035,4 +1028,15 @@
     <string name="composer_file_too_large">Filen är för stor. Gränsen är %1$d MB.</string>
     <string name="composer_microphone_blocked">Mikrofonåtkomst är avstängd.</string>
     <string name="composer_recording_failed">Inspelningen misslyckades. Försök igen.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">Platstjänsten är av</string>
+    <string name="location_off_text">Nya personer i närheten kan inte hittas.</string>
+    <string name="location_turn_on">Slå på</string>
+    <string name="channel_leave_title">Lämna %1$s?</string>
+    <string name="channel_leave_text">Meddelandena raderas från den här enheten. Du kan gå med igen senare.</string>
+    <string name="verify_remove_title">Ta bort verifieringen?</string>
+    <string name="verify_remove_text">%1$s visas inte längre som verifierad. För att ångra måste du verifiera på nytt.</string>
+    <string name="cd_messages_alert">Meddelanden, någon behöver hjälp</string>
+    <string name="notification_reply_not_sent_title">Svaret till %1$s skickades inte</string>
 </resources>

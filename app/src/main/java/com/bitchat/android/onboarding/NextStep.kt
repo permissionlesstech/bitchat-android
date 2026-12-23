@@ -18,7 +18,7 @@ sealed interface OnboardingStep {
  * - First-time users with missing permissions explain & request them before being asked to toggle Bluetooth,
  *   Location, or Battery Optimization. The explanation is skipped when nothing is left to request.
  * - Returning users check Bluetooth (unless BLE is disabled or skipped for this session),
- *   Location services, Battery Optimization (unless previously skipped), runtime/optional
+ *   Location services (unless skipped for this session), Battery Optimization (unless previously skipped), runtime/optional
  *   permissions, and optional background location (unless granted or previously skipped).
  */
 fun nextStep(readiness: Readiness): OnboardingStep {
@@ -33,7 +33,7 @@ fun nextStep(readiness: Readiness): OnboardingStep {
         return OnboardingStep.BluetoothCheck(readiness.bluetooth)
     }
 
-    if (readiness.location != LocationStatus.ENABLED) {
+    if (!readiness.locationSkipped && readiness.location != LocationStatus.ENABLED) {
         return OnboardingStep.LocationCheck(readiness.location)
     }
 

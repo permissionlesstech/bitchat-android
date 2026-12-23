@@ -37,7 +37,7 @@ enum class AppPhase {
 @ActivityRetainedScoped
 class AppStartupGate internal constructor(
     private val readiness: ReadinessSource,
-    private val bluetoothSkipSession: BluetoothSkipSession,
+    private val radioSkipSession: RadioSkipSession,
     private val scope: CoroutineScope,
     private val syncLocationPermissions: () -> Unit,
     private val startWifiAwareIfPossible: () -> Unit,
@@ -57,14 +57,14 @@ class AppStartupGate internal constructor(
     constructor(
         application: Application,
         readiness: ReadinessSource,
-        bluetoothSkipSession: BluetoothSkipSession,
+        radioSkipSession: RadioSkipSession,
         sessionScope: ChatSessionScope,
         meshAccess: MeshAccess,
         chatMeshDelegate: ChatMeshDelegate,
         locationChannelManager: Lazy<LocationChannelManager>
     ) : this(
         readiness = readiness,
-        bluetoothSkipSession = bluetoothSkipSession,
+        radioSkipSession = radioSkipSession,
         scope = sessionScope.scope,
         syncLocationPermissions = {
             runCatching { locationChannelManager.get().syncPermissionState() }
@@ -139,19 +139,18 @@ class AppStartupGate internal constructor(
     fun takeInitCompleted(): Boolean = initCompletedPending.getAndSet(false)
 
     /**
-     * Called on Activity `onResume`. Syncs live-location permissions and verifies radios were not
-     * disabled while the app was backgrounded.
+     * Called on Activity `onResume`. Syncs live-location permissions and verifies Bluetooth was
+     * not disabled while the app was backgrounded. Without location the chats go on, and a banner in
+     * them says what is missing.
      */
     fun onResumed() {
         isActivityResumed.set(true)
         syncLocationPermissions()
         if (_phase.value != AppPhase.READY) return
 
-        val snap = readiness.snapshot(bluetoothSkipSession.isSkipped.value)
-        if ((snap.bleRequired && !snap.bluetoothSkipped && snap.bluetooth != BluetoothStatus.ENABLED) ||
-            snap.location != LocationStatus.ENABLED
-        ) {
-            Log.w(TAG, "Required radio disabled while backgrounded; returning to onboarding")
+        val snap = readiness.snapshot(radioSkipSession.skipped)
+        if (snap.bleRequired && !snap.bluetoothSkipped && snap.bluetooth != BluetoothStatus.ENABLED) {
+            Log.w(TAG, "Bluetooth disabled while backgrounded; returning to onboarding")
             _phase.value = AppPhase.ONBOARDING
             return
         }
@@ -171,25 +170,20 @@ class AppStartupGate internal constructor(
             is SystemEvent.BluetoothChanged -> {
                 if (event.status != BluetoothStatus.ENABLED &&
                     readiness.isBleRequired() &&
-                    !bluetoothSkipSession.isSkipped.value
+                    !radioSkipSession.skipped.bluetooth
                 ) {
                     Log.w(TAG, "Bluetooth disabled while active; returning to onboarding")
                     _phase.value = AppPhase.ONBOARDING
                 }
             }
             is SystemEvent.LocationChanged -> {
-                if (event.status != LocationStatus.ENABLED) {
-                    Log.w(TAG, "Location disabled while active; returning to onboarding")
-                    _phase.value = AppPhase.ONBOARDING
-                } else {
-                    startWifiAwareIfPossible()
-                }
+                if (event.status == LocationStatus.ENABLED) startWifiAwareIfPossible()
             }
         }
     }
 
     private fun evaluateInitialStep() {
-        val step = nextStep(readiness.snapshot(bluetoothSkipSession.isSkipped.value))
+        val step = nextStep(readiness.snapshot(radioSkipSession.skipped))
         if (step == OnboardingStep.Ready) {
             startInitialization()
         } else {

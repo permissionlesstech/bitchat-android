@@ -28,6 +28,7 @@ data class Readiness(
     val bluetooth: BluetoothStatus,
     val bluetoothSkipped: Boolean,
     val location: LocationStatus,
+    val locationSkipped: Boolean,
     val batteryOptimization: BatteryOptimizationStatus,
     val batteryOptimizationSkipped: Boolean,
     val requiredPermissionsGranted: Boolean,

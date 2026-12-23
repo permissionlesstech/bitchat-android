@@ -441,7 +441,6 @@
     <string name="about_debug_settings">调试设置</string>
     <string name="about_footer">开源 • 隐私优先 • 去中心化</string>
     <string name="close_plain">关闭</string>
-    <string name="cancel_lower">取消</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">分享 bitchat</string>
@@ -563,8 +562,6 @@
     <string name="unknown">未知</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">为此消息或用户选择操作</string>
-    <string name="choose_action_user">为此用户选择操作</string>
     <string name="action_reply_title">回复</string>
     <string name="reply_banner_title">正在回复 @%1$s</string>
     <string name="cd_cancel_reply">取消回复</string>
@@ -577,11 +574,8 @@
     <string name="reply_preview_file">文件</string>
     <string name="action_save_photo_title">保存照片</string>
     <string name="action_copy_message_title">复制消息</string>
-    <string name="action_copy_message_subtitle">将此消息复制到剪贴板</string>
     <string name="action_block_title">屏蔽 %1$s</string>
-    <string name="action_block_subtitle">屏蔽此用户的所有消息</string>
     <string name="action_private_message_title">给 %1$s 发消息</string>
-    <string name="action_private_message_subtitle">发送私信</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">频道</string>
@@ -841,7 +835,6 @@
     <string name="debug_role_client">作为客户端（由我们连接）</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">需要定位服务</string>
     <string name="background_location_settings_tip">请在下一个界面选择“始终允许”。</string>
     <string name="open_location_settings">打开位置设置</string>
     <string name="location_services_unavailable">定位服务不可用</string>
@@ -1024,4 +1017,15 @@
     <string name="composer_file_too_large">文件太大。上限为 %1$d MB。</string>
     <string name="composer_microphone_blocked">麦克风权限已关闭。</string>
     <string name="composer_recording_failed">录音失败。请重试。</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">定位服务已关闭</string>
+    <string name="location_off_text">无法发现附近的新用户。</string>
+    <string name="location_turn_on">开启</string>
+    <string name="channel_leave_title">离开 %1$s？</string>
+    <string name="channel_leave_text">频道消息将从此设备删除。以后可以重新加入。</string>
+    <string name="verify_remove_title">移除验证？</string>
+    <string name="verify_remove_text">%1$s 将不再标记为已验证。要恢复，需要重新验证。</string>
+    <string name="cd_messages_alert">消息，有人需要帮助</string>
+    <string name="notification_reply_not_sent_title">未能发送给 %1$s 的回复</string>
 </resources>

@@ -486,7 +486,6 @@
     <string name="about_debug_settings">إعدادات تصحيح الأخطاء</string>
     <string name="about_footer">مفتوح المصدر • الخصوصية أولًا • لامركزي</string>
     <string name="close_plain">إغلاق</string>
-    <string name="cancel_lower">إلغاء</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">مشاركة bitchat</string>
@@ -608,8 +607,6 @@
     <string name="unknown">غير معروف</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">اختر إجراءً لهذه الرسالة أو هذا المستخدم</string>
-    <string name="choose_action_user">اختر إجراءً لهذا المستخدم</string>
     <string name="action_reply_title">رد</string>
     <string name="reply_banner_title">الرد على @%1$s</string>
     <string name="cd_cancel_reply">إلغاء الرد</string>
@@ -622,11 +619,8 @@
     <string name="reply_preview_file">ملف</string>
     <string name="action_save_photo_title">حفظ الصورة</string>
     <string name="action_copy_message_title">نسخ الرسالة</string>
-    <string name="action_copy_message_subtitle">نسخ هذه الرسالة إلى الحافظة</string>
     <string name="action_block_title">حظر %1$s</string>
-    <string name="action_block_subtitle">حظر جميع الرسائل من هذا المستخدم</string>
     <string name="action_private_message_title">مراسلة %1$s</string>
-    <string name="action_private_message_subtitle">إرسال رسالة خاصة</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">القنوات</string>
@@ -891,7 +885,6 @@
     <string name="debug_role_client">كعميل (نحن نتصل)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">خدمات الموقع مطلوبة</string>
     <string name="background_location_settings_tip">اختر «السماح طوال الوقت» في الشاشة التالية.</string>
     <string name="open_location_settings">فتح إعدادات الموقع</string>
     <string name="location_services_unavailable">خدمات الموقع غير متاحة</string>
@@ -1079,4 +1072,15 @@
     <string name="composer_file_too_large">هذا الملف كبير جدًا. الحد الأقصى %1$d ميغابايت.</string>
     <string name="composer_microphone_blocked">الوصول إلى الميكروفون متوقف.</string>
     <string name="composer_recording_failed">لم ينجح التسجيل. حاول مرة أخرى.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">الموقع متوقف</string>
+    <string name="location_off_text">لا يمكن العثور على أشخاص جدد بالقرب.</string>
+    <string name="location_turn_on">تشغيل</string>
+    <string name="channel_leave_title">مغادرة %1$s؟</string>
+    <string name="channel_leave_text">ستُحذف رسائلها من هذا الجهاز. يمكنك الانضمام مجددًا لاحقًا.</string>
+    <string name="verify_remove_title">إزالة التحقق؟</string>
+    <string name="verify_remove_text">لن يظهر %1$s كموثّق بعد الآن. للتراجع عليك التحقق من جديد.</string>
+    <string name="cd_messages_alert">الرسائل، هناك من يحتاج إلى مساعدة</string>
+    <string name="notification_reply_not_sent_title">لم يُرسل الرد إلى %1$s</string>
 </resources>

@@ -232,6 +232,13 @@ class CrewRadarStore(
         /** The pins of a group, the most recently updated first. */
         fun byRecency(group: CrewGroupPins?): List<CrewMemberPin> =
             group.orEmpty().values.sortedByDescending { it.updatedAtMs }
+
+        /** Everyone of [pins] but us who asked for help and still does, the latest first. */
+        fun urgent(pins: Collection<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
+            pins.filter {
+                !it.fingerprint.equals(myFingerprint, ignoreCase = true) &&
+                    it.checkIn?.value?.status?.isUrgent == true
+            }.sortedByDescending { it.checkIn?.sentAtMs }
     }
 }
 

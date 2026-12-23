@@ -148,6 +148,7 @@ import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewPinSharer
 import com.bitchat.android.groups.CrewRadarCenter
+import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.groups.CrewRelativeVector
 import com.bitchat.android.groups.CrewShare
 import com.bitchat.android.groups.CrewShareDuration
@@ -305,7 +306,7 @@ internal fun CrewRadarSheet(
         // The list runs on behind the navigation bar and pads itself.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        val listState = rememberAlertListState(urgentPins(pins, myFingerprint).map { it.fingerprint })
+        val listState = rememberAlertListState(CrewRadarStore.urgent(pins, myFingerprint).map { it.fingerprint })
         Column(modifier = Modifier.fillMaxSize()) {
             BitchatSheetTopBar(
                 title = { CrewSheetTitle(state.groupName, state.memberCount) },
@@ -403,7 +404,7 @@ internal fun LazyListScope.crewRadarItems(
     val rosterCenter = center.takeIf { center !is CrewRadarCenter.Member ||
         others.any { it.location != null && it.fingerprint != center.pin.fingerprint } }
 
-    urgentPins(state.pins, state.myFingerprint).forEach { pin ->
+    CrewRadarStore.urgent(state.pins, state.myFingerprint).forEach { pin ->
         item(key = "alert-${pin.fingerprint}") {
             AlertCard(pin, reference, state.nowMs, turning)
         }
@@ -456,7 +457,7 @@ internal fun LazyListScope.crewRadarItems(
 internal fun rememberCrewAlerts(group: BitchatGroup, myFingerprint: String): List<CrewMemberPin> {
     val storedPins by rememberCrew(group).pins.collectAsStateWithLifecycle()
     val pins = rememberCurrentPins(storedPins, group, rememberClock())
-    return remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+    return remember(pins, myFingerprint) { CrewRadarStore.urgent(pins, myFingerprint) }
 }
 
 @Composable
@@ -491,10 +492,10 @@ internal fun CrewRadarRow(group: BitchatGroup, myFingerprint: String, onOpen: ()
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
     val nowMs = rememberClock()
     val pins = rememberCurrentPins(storedPins, group, nowMs)
-    val alerts = remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+    val alerts = remember(pins, myFingerprint) { CrewRadarStore.urgent(pins, myFingerprint) }
     val sharing = pins.count { it.location != null && it.fingerprint != myFingerprint }
     val (status, tint) = when {
-        alerts.isNotEmpty() -> alertText(alerts) to palette.accentRed
+        alerts.isNotEmpty() -> crewAlertText(alerts) to palette.accentRed
         share != null -> {
             val (text, isProblem) = shareStatus(share, shareHealth)
             when {
@@ -520,7 +521,7 @@ internal fun CrewRadarRow(group: BitchatGroup, myFingerprint: String, onOpen: ()
 
 /** The latest of [alerts], and how many more there are. */
 @Composable
-private fun alertText(alerts: List<CrewMemberPin>): String {
+internal fun crewAlertText(alerts: List<CrewMemberPin>): String {
     val pin = alerts.first()
     return stringResource(
         if (pin.checkIn?.value?.status == CrewCheckInStatus.SOS) R.string.crew_alert_sos
@@ -534,7 +535,7 @@ private fun alertText(alerts: List<CrewMemberPin>): String {
 internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     if (alerts.isEmpty()) return
     val palette = LocalPaperPalette.current
-    val text = alertText(alerts)
+    val text = crewAlertText(alerts)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -560,11 +561,6 @@ internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modif
 }
 
 internal val CrewAlertBarHeight = 44.dp
-
-/** Everyone else who asked for help, the latest first. */
-private fun urgentPins(pins: List<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
-    pins.filter { it.fingerprint != myFingerprint && it.checkIn?.value?.status?.isUrgent == true }
-        .sortedByDescending { it.checkIn?.sentAtMs }
 
 /**
  * Keeps a list that is at its top there when an alert arrives. A lazy list otherwise holds on to

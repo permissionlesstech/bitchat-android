@@ -468,7 +468,6 @@
     <string name="about_debug_settings">Налаштування налагодження</string>
     <string name="about_footer">Відкритий код • Приватність понад усе • Без центру</string>
     <string name="close_plain">Закрити</string>
-    <string name="cancel_lower">Скасувати</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Поділитися bitchat</string>
@@ -590,8 +589,6 @@
     <string name="unknown">Невідомо</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Виберіть дію для цього повідомлення або користувача</string>
-    <string name="choose_action_user">Виберіть дію для цього користувача</string>
     <string name="action_reply_title">Відповісти</string>
     <string name="reply_banner_title">Відповідь для @%1$s</string>
     <string name="cd_cancel_reply">Скасувати відповідь</string>
@@ -604,11 +601,8 @@
     <string name="reply_preview_file">Файл</string>
     <string name="action_save_photo_title">Зберегти фото</string>
     <string name="action_copy_message_title">Скопіювати повідомлення</string>
-    <string name="action_copy_message_subtitle">Скопіювати це повідомлення в буфер обміну</string>
     <string name="action_block_title">Заблокувати %1$s</string>
-    <string name="action_block_subtitle">Заблокувати всі повідомлення від цього користувача</string>
     <string name="action_private_message_title">Написати %1$s</string>
-    <string name="action_private_message_subtitle">Надіслати приватне повідомлення</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Канали</string>
@@ -871,7 +865,6 @@
     <string name="debug_role_client">Як клієнт (підключаємося ми)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Потрібні служби геолокації</string>
     <string name="background_location_settings_tip">На наступному екрані виберіть «Дозволити завжди».</string>
     <string name="open_location_settings">Відкрити налаштування геолокації</string>
     <string name="location_services_unavailable">Служби геолокації недоступні</string>
@@ -1057,4 +1050,15 @@
     <string name="composer_file_too_large">Файл завеликий. Межа — %1$d МБ.</string>
     <string name="composer_microphone_blocked">Доступ до мікрофона вимкнено.</string>
     <string name="composer_recording_failed">Запис не вдався. Спробуйте ще раз.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">Геолокацію вимкнено</string>
+    <string name="location_off_text">Нових людей поблизу знайти не можна.</string>
+    <string name="location_turn_on">Увімкнути</string>
+    <string name="channel_leave_title">Вийти з %1$s?</string>
+    <string name="channel_leave_text">Повідомлення каналу буде видалено з цього пристрою. Пізніше можна приєднатися знову.</string>
+    <string name="verify_remove_title">Скасувати перевірку?</string>
+    <string name="verify_remove_text">%1$s більше не матиме позначки «Перевірено». Щоб повернути її, перевірку доведеться пройти знову.</string>
+    <string name="cd_messages_alert">Повідомлення, комусь потрібна допомога</string>
+    <string name="notification_reply_not_sent_title">Відповідь для %1$s не надіслано</string>
 </resources>

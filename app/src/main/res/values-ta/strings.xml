@@ -450,7 +450,6 @@
     <string name="about_debug_settings">பிழைதிருத்த அமைப்புகள்</string>
     <string name="about_footer">ஓப்பன் சோர்ஸ் • தனியுரிமையே முதன்மை • பரவலாக்கப்பட்டது</string>
     <string name="close_plain">மூடு</string>
-    <string name="cancel_lower">ரத்துசெய்</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat-ஐப் பகிர்</string>
@@ -572,8 +571,6 @@
     <string name="unknown">தெரியாதது</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">இந்தச் செய்தி அல்லது பயனருக்கான செயலைத் தேர்ந்தெடுக்கவும்</string>
-    <string name="choose_action_user">இந்தப் பயனருக்கான செயலைத் தேர்ந்தெடுக்கவும்</string>
     <string name="action_reply_title">பதிலளி</string>
     <string name="reply_banner_title">\@%1$s-க்குப் பதிலளிக்கிறீர்கள்</string>
     <string name="cd_cancel_reply">பதிலை ரத்துசெய்</string>
@@ -586,11 +583,8 @@
     <string name="reply_preview_file">கோப்பு</string>
     <string name="action_save_photo_title">புகைப்படத்தைச் சேமி</string>
     <string name="action_copy_message_title">செய்தியை நகலெடு</string>
-    <string name="action_copy_message_subtitle">இந்தச் செய்தியைக் கிளிப்போர்டுக்கு நகலெடு</string>
     <string name="action_block_title">%1$s-ஐத் தடு</string>
-    <string name="action_block_subtitle">இந்தப் பயனரின் அனைத்துச் செய்திகளையும் தடு</string>
     <string name="action_private_message_title">%1$s-க்குச் செய்தி அனுப்பு</string>
-    <string name="action_private_message_subtitle">தனிப்பட்ட செய்தியை அனுப்பு</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">சேனல்கள்</string>
@@ -851,7 +845,6 @@
     <string name="debug_role_client">கிளையன்டாக (நாம் இணைகிறோம்)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">இருப்பிடச் சேவைகள் தேவை</string>
     <string name="background_location_settings_tip">அடுத்த திரையில் “எப்போதும் அனுமதி” என்பதைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="open_location_settings">இருப்பிட அமைப்புகளைத் திற</string>
     <string name="location_services_unavailable">இருப்பிடச் சேவைகள் கிடைக்கவில்லை</string>
@@ -1035,4 +1028,15 @@
     <string name="composer_file_too_large">இந்தக் கோப்பு மிகப் பெரியது. வரம்பு %1$d MB.</string>
     <string name="composer_microphone_blocked">மைக்ரோஃபோன் அனுமதி முடக்கத்தில் உள்ளது.</string>
     <string name="composer_recording_failed">பதிவு செய்ய முடியவில்லை. மீண்டும் முயலவும்.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">இருப்பிடம் முடக்கப்பட்டுள்ளது</string>
+    <string name="location_off_text">அருகிலுள்ள புதியவர்களைக் கண்டறிய முடியாது.</string>
+    <string name="location_turn_on">இயக்கு</string>
+    <string name="channel_leave_title">%1$s-இலிருந்து வெளியேறவா?</string>
+    <string name="channel_leave_text">இதன் செய்திகள் இந்தச் சாதனத்திலிருந்து நீக்கப்படும். பிறகு மீண்டும் சேரலாம்.</string>
+    <string name="verify_remove_title">சரிபார்ப்பை அகற்றவா?</string>
+    <string name="verify_remove_text">%1$s இனி சரிபார்க்கப்பட்டவராகக் காட்டப்படமாட்டார். மீட்டெடுக்க மீண்டும் சரிபார்க்க வேண்டும்.</string>
+    <string name="cd_messages_alert">செய்திகள், ஒருவருக்கு உதவி தேவை</string>
+    <string name="notification_reply_not_sent_title">%1$s-க்கான பதில் அனுப்பப்படவில்லை</string>
 </resources>

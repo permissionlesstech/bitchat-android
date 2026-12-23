@@ -3,12 +3,15 @@ package com.bitchat.android.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.app.RemoteInput
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.CoroutineScope
@@ -26,8 +29,13 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
         val conversationID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
             ?.let(ContactDirectory::canonicalConversationId)
             ?: return
+        val panicGeneration = MeshServiceHolder.currentPanicGeneration()
+        // A wipe that ran meanwhile must not get the text of the reply back.
+        fun isWiped() = MeshServiceHolder.isPanicSuspended() ||
+            MeshServiceHolder.currentPanicGeneration() != panicGeneration
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            var unsentReply: String? = null
             try {
                 var acknowledged = false
                 when (intent.action) {
@@ -43,6 +51,8 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                             ?.trim()
                             ?.takeIf(String::isNotEmpty)
                             ?: return@launch
+                        // Until it is on its way. A reply that fails must not look sent.
+                        unsentReply = reply
                         // A notification can outlive the process/service that posted it. Promote
                         // the mesh runtime before dispatch so Android keeps the transport alive
                         // after this short-lived receiver finishes.
@@ -52,7 +62,8 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                         )
                         val message = BitchatMessage(
                             id = UUID.randomUUID().toString().uppercase(),
-                            sender = mesh.myPeerID,
+                            // Not our ID, which the chat would then take for the other side's name.
+                            sender = myNickname(context),
                             content = reply,
                             timestamp = Date(),
                             isPrivate = true,
@@ -78,6 +89,7 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                             withTimeoutOrNull(2_000L) {
                                 router.awaitPersistenceIdle()
                             }
+                            if (route != MessageRouter.RouteResult.DROPPED) unsentReply = null
                             when (route) {
                                 MessageRouter.RouteResult.NOSTR ->
                                     AppStateStore.updatePrivateMessageStatus(
@@ -91,17 +103,48 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                                     )
                                 else -> Unit
                             }
-                            acknowledged =
+                            // Stays unread after a failure, so that Messages leads to it.
+                            acknowledged = unsentReply == null &&
                                 AppStateStore.setPrivateConversationRead(conversationID, true)
+                        } else if (!isWiped()) {
+                            // Not in the chat, so it waits in the message field instead.
+                            keepAsDraft(context, conversationID, reply)
                         }
                     }
                 }
                 if (acknowledged) {
                     NotificationManager.acknowledgeConversation(context, conversationID)
                 }
+            } catch (error: Exception) {
+                Log.e(TAG, "Notification action failed", error)
             } finally {
+                unsentReply?.takeUnless { isWiped() }?.let {
+                    NotificationManager.showReplyNotSent(
+                        context,
+                        conversationID,
+                        intent.getStringExtra(NotificationManager.EXTRA_SENDER_NICKNAME),
+                        it
+                    )
+                }
                 pendingResult.finish()
             }
         }
+    }
+
+    /** The process may have been started by the reply, before anything loaded the nickname. */
+    private fun myNickname(context: Context): String {
+        if (AppStateStore.nickname.value.isBlank()) {
+            AppStateStore.setNickname(DataManager(context.applicationContext).loadNickname())
+        }
+        return AppStateStore.nickname.value
+    }
+
+    private fun keepAsDraft(context: Context, conversationID: String, reply: String) {
+        val preferences = ConversationListPreferences.getInstance(context.applicationContext)
+        if (preferences.draftFor(conversationID).isNullOrBlank()) preferences.setDraft(conversationID, reply)
+    }
+
+    private companion object {
+        const val TAG = "ConversationNotification"
     }
 }

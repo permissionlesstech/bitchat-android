@@ -450,7 +450,6 @@
     <string name="about_debug_settings">تنظیمات اشکال‌زدایی</string>
     <string name="about_footer">متن‌باز • اولویت با حریم خصوصی • غیرمتمرکز</string>
     <string name="close_plain">بستن</string>
-    <string name="cancel_lower">لغو</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">اشتراک‌گذاری bitchat</string>
@@ -572,8 +571,6 @@
     <string name="unknown">نامشخص</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">برای این پیام یا کاربر یک گزینه انتخاب کنید</string>
-    <string name="choose_action_user">برای این کاربر یک گزینه انتخاب کنید</string>
     <string name="action_reply_title">پاسخ</string>
     <string name="reply_banner_title">پاسخ به @%1$s</string>
     <string name="cd_cancel_reply">لغو پاسخ</string>
@@ -586,11 +583,8 @@
     <string name="reply_preview_file">فایل</string>
     <string name="action_save_photo_title">ذخیرهٔ عکس</string>
     <string name="action_copy_message_title">کپی پیام</string>
-    <string name="action_copy_message_subtitle">کپی این پیام در کلیپ‌بورد</string>
     <string name="action_block_title">مسدود کردن %1$s</string>
-    <string name="action_block_subtitle">مسدود کردن همهٔ پیام‌های این کاربر</string>
     <string name="action_private_message_title">پیام به %1$s</string>
-    <string name="action_private_message_subtitle">ارسال پیام خصوصی</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">کانال‌ها</string>
@@ -851,7 +845,6 @@
     <string name="debug_role_client">به‌عنوان کلاینت (ما متصل می‌شویم)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">خدمات مکان لازم است</string>
     <string name="background_location_settings_tip">در صفحهٔ بعد «همیشه مجاز باشد» را انتخاب کنید.</string>
     <string name="open_location_settings">باز کردن تنظیمات مکان</string>
     <string name="location_services_unavailable">خدمات مکان در دسترس نیست</string>
@@ -1035,4 +1028,15 @@
     <string name="composer_file_too_large">این فایل خیلی بزرگ است. حداکثر %1$d مگابایت.</string>
     <string name="composer_microphone_blocked">دسترسی به میکروفون خاموش است.</string>
     <string name="composer_recording_failed">ضبط انجام نشد. دوباره امتحان کنید.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">مکان خاموش است</string>
+    <string name="location_off_text">افراد جدید در نزدیکی پیدا نمی‌شوند.</string>
+    <string name="location_turn_on">روشن کردن</string>
+    <string name="channel_leave_title">%1$s را ترک می‌کنید؟</string>
+    <string name="channel_leave_text">پیام‌های آن از این دستگاه پاک می‌شود. بعداً می‌توانید دوباره بپیوندید.</string>
+    <string name="verify_remove_title">تأیید هویت لغو شود؟</string>
+    <string name="verify_remove_text">%1$s دیگر تأییدشده نشان داده نمی‌شود. برای بازگرداندن باید دوباره تأیید کنید.</string>
+    <string name="cd_messages_alert">پیام‌ها، کسی کمک لازم دارد</string>
+    <string name="notification_reply_not_sent_title">پاسخ به %1$s ارسال نشد</string>
 </resources>

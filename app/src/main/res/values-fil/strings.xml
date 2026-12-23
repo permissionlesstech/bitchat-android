@@ -450,7 +450,6 @@
     <string name="about_debug_settings">Mga setting ng debug</string>
     <string name="about_footer">Open source • Una ang privacy • Desentralisado</string>
     <string name="close_plain">Isara</string>
-    <string name="cancel_lower">Kanselahin</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Ibahagi ang bitchat</string>
@@ -572,8 +571,6 @@
     <string name="unknown">Hindi kilala</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Pumili ng aksyon para sa mensahe o user na ito</string>
-    <string name="choose_action_user">Pumili ng aksyon para sa user na ito</string>
     <string name="action_reply_title">Sumagot</string>
     <string name="reply_banner_title">Sumasagot kay @%1$s</string>
     <string name="cd_cancel_reply">Kanselahin ang pagsagot</string>
@@ -586,11 +583,8 @@
     <string name="reply_preview_file">File</string>
     <string name="action_save_photo_title">I-save ang larawan</string>
     <string name="action_copy_message_title">Kopyahin ang mensahe</string>
-    <string name="action_copy_message_subtitle">Kopyahin ang mensaheng ito sa clipboard</string>
     <string name="action_block_title">I-block si %1$s</string>
-    <string name="action_block_subtitle">I-block ang lahat ng mensahe mula sa user na ito</string>
     <string name="action_private_message_title">I-message si %1$s</string>
-    <string name="action_private_message_subtitle">Magpadala ng pribadong mensahe</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Mga channel</string>
@@ -851,7 +845,6 @@
     <string name="debug_role_client">Bilang client (kami ang kumokonekta)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Kailangan ang mga serbisyo ng lokasyon</string>
     <string name="background_location_settings_tip">Piliin ang “Payagan sa lahat ng oras” sa susunod na screen.</string>
     <string name="open_location_settings">Buksan ang mga setting ng lokasyon</string>
     <string name="location_services_unavailable">Hindi available ang mga serbisyo ng lokasyon</string>
@@ -1035,4 +1028,15 @@
     <string name="composer_file_too_large">Masyadong malaki ang file na ito. %1$d MB ang limitasyon.</string>
     <string name="composer_microphone_blocked">Naka-off ang access sa mikropono.</string>
     <string name="composer_recording_failed">Hindi gumana ang pag-record. Subukan muli.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">Naka-off ang lokasyon</string>
+    <string name="location_off_text">Hindi makikita ang mga bagong tao sa malapit.</string>
+    <string name="location_turn_on">I-on</string>
+    <string name="channel_leave_title">Umalis sa %1$s?</string>
+    <string name="channel_leave_text">Buburahin sa device na ito ang mga mensahe nito. Puwede kang sumali ulit mamaya.</string>
+    <string name="verify_remove_title">Alisin ang pag-verify?</string>
+    <string name="verify_remove_text">Hindi na lalabas na verified si %1$s. Para maibalik ito, kailangan mo ulit siyang i-verify.</string>
+    <string name="cd_messages_alert">Mga mensahe, may nangangailangan ng tulong</string>
+    <string name="notification_reply_not_sent_title">Hindi naipadala ang sagot kay %1$s</string>
 </resources>

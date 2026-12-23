@@ -441,7 +441,6 @@
     <string name="about_debug_settings">Pengaturan debug</string>
     <string name="about_footer">Sumber terbuka • Utamakan privasi • Terdesentralisasi</string>
     <string name="close_plain">Tutup</string>
-    <string name="cancel_lower">Batal</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Bagikan bitchat</string>
@@ -563,8 +562,6 @@
     <string name="unknown">Tidak diketahui</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Pilih tindakan untuk pesan atau pengguna ini</string>
-    <string name="choose_action_user">Pilih tindakan untuk pengguna ini</string>
     <string name="action_reply_title">Balas</string>
     <string name="reply_banner_title">Membalas @%1$s</string>
     <string name="cd_cancel_reply">Batalkan balasan</string>
@@ -577,11 +574,8 @@
     <string name="reply_preview_file">File</string>
     <string name="action_save_photo_title">Simpan foto</string>
     <string name="action_copy_message_title">Salin pesan</string>
-    <string name="action_copy_message_subtitle">Salin pesan ini ke papan klip</string>
     <string name="action_block_title">Blokir %1$s</string>
-    <string name="action_block_subtitle">Blokir semua pesan dari pengguna ini</string>
     <string name="action_private_message_title">Kirim pesan ke %1$s</string>
-    <string name="action_private_message_subtitle">Kirim pesan pribadi</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Channel</string>
@@ -841,7 +835,6 @@
     <string name="debug_role_client">Sebagai klien (kami yang terhubung)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Layanan lokasi diperlukan</string>
     <string name="background_location_settings_tip">Pilih “Izinkan sepanjang waktu” di layar berikutnya.</string>
     <string name="open_location_settings">Buka pengaturan lokasi</string>
     <string name="location_services_unavailable">Layanan lokasi tidak tersedia</string>
@@ -1024,4 +1017,15 @@
     <string name="composer_file_too_large">File ini terlalu besar. Batasnya %1$d MB.</string>
     <string name="composer_microphone_blocked">Akses mikrofon dimatikan.</string>
     <string name="composer_recording_failed">Perekaman gagal. Coba lagi.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">Lokasi nonaktif</string>
+    <string name="location_off_text">Orang baru di sekitar tidak dapat ditemukan.</string>
+    <string name="location_turn_on">Aktifkan</string>
+    <string name="channel_leave_title">Keluar dari %1$s?</string>
+    <string name="channel_leave_text">Pesannya dihapus dari perangkat ini. Kamu bisa bergabung lagi nanti.</string>
+    <string name="verify_remove_title">Hapus verifikasi?</string>
+    <string name="verify_remove_text">%1$s tidak lagi ditandai terverifikasi. Untuk membatalkannya, kamu harus memverifikasi ulang.</string>
+    <string name="cd_messages_alert">Pesan, ada yang butuh bantuan</string>
+    <string name="notification_reply_not_sent_title">Balasan ke %1$s tidak terkirim</string>
 </resources>

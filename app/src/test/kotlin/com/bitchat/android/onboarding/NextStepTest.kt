@@ -11,6 +11,7 @@ class NextStepTest {
         bluetooth = BluetoothStatus.ENABLED,
         bluetoothSkipped = false,
         location = LocationStatus.ENABLED,
+        locationSkipped = false,
         batteryOptimization = BatteryOptimizationStatus.DISABLED,
         batteryOptimizationSkipped = false,
         requiredPermissionsGranted = true,
@@ -101,5 +102,12 @@ class NextStepTest {
         assertEquals(OnboardingStep.BackgroundLocationExplanation, nextStep(needed))
         assertEquals(OnboardingStep.Ready, nextStep(needed.copy(backgroundLocationSkipped = true)))
         assertEquals(OnboardingStep.Ready, nextStep(needed.copy(needsBackgroundLocation = false)))
+    }
+
+    @Test
+    fun `location is asked for until it is skipped`() {
+        val off = readyBase().copy(location = LocationStatus.DISABLED)
+        assertEquals(OnboardingStep.LocationCheck(LocationStatus.DISABLED), nextStep(off))
+        assertEquals(OnboardingStep.Ready, nextStep(off.copy(locationSkipped = true)))
     }
 }

@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Date
 import javax.inject.Inject
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
@@ -635,18 +636,6 @@ class ChatViewModel @Inject constructor(
 
     fun endPrivateChatIfShowing(peerID: String) = privateChatSession.end(expectedConversationID = peerID)
 
-    fun findMessageById(messageID: String?): BitchatMessage? {
-        if (messageID == null) return null
-        state.messages.value.lastOrNull { it.id == messageID }?.let { return it }
-        state.channelMessages.value.values.forEach { list ->
-            list.lastOrNull { it.id == messageID }?.let { return it }
-        }
-        state.privateChats.value.values.forEach { list ->
-            list.lastOrNull { it.id == messageID }?.let { return it }
-        }
-        return null
-    }
-
     internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
         conversationDirectory.deletionNotice
 
@@ -832,6 +821,19 @@ class ChatViewModel @Inject constructor(
         if (pubkeyHex.isBlank()) return
         geohashSession.blockPubkey(pubkeyHex)
         messageManager.addSystemMessage("blocked $targetNickname")
+    }
+
+    /** Blocks whoever wrote from [peerID], also once they are gone, and says so in the chat. */
+    internal fun blockMeshUser(targetNickname: String, peerID: String) {
+        if (!blockConversation(peerID)) return
+        messageManager.addCommandReply(
+            BitchatMessage(
+                sender = "system",
+                content = "blocked user $targetNickname",
+                timestamp = Date(),
+                isRelay = false
+            )
+        )
     }
 
     /**

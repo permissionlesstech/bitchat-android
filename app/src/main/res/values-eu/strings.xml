@@ -450,7 +450,6 @@
     <string name="about_debug_settings">Arazketa-ezarpenak</string>
     <string name="about_footer">Kode irekia • Pribatutasuna lehenik • Deszentralizatua</string>
     <string name="close_plain">Itxi</string>
-    <string name="cancel_lower">Utzi</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Partekatu bitchat</string>
@@ -572,8 +571,6 @@
     <string name="unknown">Ezezaguna</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Aukeratu ekintza bat mezu edo erabiltzaile honetarako</string>
-    <string name="choose_action_user">Aukeratu ekintza bat erabiltzaile honetarako</string>
     <string name="action_reply_title">Erantzun</string>
     <string name="reply_banner_title">\@%1$s erabiltzaileari erantzuten</string>
     <string name="cd_cancel_reply">Ezeztatu erantzuna</string>
@@ -586,11 +583,8 @@
     <string name="reply_preview_file">Fitxategia</string>
     <string name="action_save_photo_title">Gorde argazkia</string>
     <string name="action_copy_message_title">Kopiatu mezua</string>
-    <string name="action_copy_message_subtitle">Kopiatu mezu hau arbelean</string>
     <string name="action_block_title">Blokeatu %1$s</string>
-    <string name="action_block_subtitle">Blokeatu erabiltzaile honen mezu guztiak</string>
     <string name="action_private_message_title">Idatzi %1$s erabiltzaileari</string>
-    <string name="action_private_message_subtitle">Bidali mezu pribatu bat</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanalak</string>
@@ -851,7 +845,6 @@
     <string name="debug_role_client">Bezero gisa (gu konektatzen gara)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Kokapen-zerbitzuak behar dira</string>
     <string name="background_location_settings_tip">Aukeratu “Baimendu beti” hurrengo pantailan.</string>
     <string name="open_location_settings">Ireki kokapen-ezarpenak</string>
     <string name="location_services_unavailable">Kokapen-zerbitzuak ez daude erabilgarri</string>
@@ -1035,4 +1028,15 @@
     <string name="composer_file_too_large">Fitxategia handiegia da. Muga %1$d MB da.</string>
     <string name="composer_microphone_blocked">Mikrofonorako sarbidea itzalita dago.</string>
     <string name="composer_recording_failed">Grabaketak ez du funtzionatu. Saiatu berriro.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">Kokapena desaktibatuta dago</string>
+    <string name="location_off_text">Ezin da inguruan jende berririk aurkitu.</string>
+    <string name="location_turn_on">Aktibatu</string>
+    <string name="channel_leave_title">%1$s kanaletik irten?</string>
+    <string name="channel_leave_text">Bere mezuak gailu honetatik ezabatuko dira. Geroago berriro sar zaitezke.</string>
+    <string name="verify_remove_title">Egiaztapena kendu?</string>
+    <string name="verify_remove_text">%1$s ez da gehiago egiaztatuta agertuko. Desegiteko, berriro egiaztatu beharko duzu.</string>
+    <string name="cd_messages_alert">Mezuak, norbaitek laguntza behar du</string>
+    <string name="notification_reply_not_sent_title">%1$s: erantzuna ez da bidali</string>
 </resources>

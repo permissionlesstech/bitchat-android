@@ -441,7 +441,6 @@
     <string name="about_debug_settings">デバッグ設定</string>
     <string name="about_footer">オープンソース • プライバシー第一 • 分散型</string>
     <string name="close_plain">閉じる</string>
-    <string name="cancel_lower">キャンセル</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat を共有</string>
@@ -563,8 +562,6 @@
     <string name="unknown">不明</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">このメッセージまたはユーザーに対する操作を選択</string>
-    <string name="choose_action_user">このユーザーに対する操作を選択</string>
     <string name="action_reply_title">返信</string>
     <string name="reply_banner_title">\@%1$s に返信中</string>
     <string name="cd_cancel_reply">返信をキャンセル</string>
@@ -577,11 +574,8 @@
     <string name="reply_preview_file">ファイル</string>
     <string name="action_save_photo_title">写真を保存</string>
     <string name="action_copy_message_title">メッセージをコピー</string>
-    <string name="action_copy_message_subtitle">このメッセージをクリップボードにコピー</string>
     <string name="action_block_title">%1$s をブロック</string>
-    <string name="action_block_subtitle">このユーザーからのメッセージをすべてブロック</string>
     <string name="action_private_message_title">%1$s にメッセージを送る</string>
-    <string name="action_private_message_subtitle">プライベートメッセージを送信</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">チャンネル</string>
@@ -841,7 +835,6 @@
     <string name="debug_role_client">クライアントとして (こちらから接続)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">位置情報サービスが必要です</string>
     <string name="background_location_settings_tip">次の画面で「常に許可」を選択してください。</string>
     <string name="open_location_settings">位置情報の設定を開く</string>
     <string name="location_services_unavailable">位置情報サービスを利用できません</string>
@@ -1024,4 +1017,15 @@
     <string name="composer_file_too_large">ファイルが大きすぎます。上限は%1$d MBです。</string>
     <string name="composer_microphone_blocked">マイクへのアクセスがオフです。</string>
     <string name="composer_recording_failed">録音できませんでした。もう一度お試しください。</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">位置情報がオフです</string>
+    <string name="location_off_text">近くの新しい人を見つけられません。</string>
+    <string name="location_turn_on">オンにする</string>
+    <string name="channel_leave_title">%1$sを退出しますか？</string>
+    <string name="channel_leave_text">メッセージはこの端末から削除されます。後でまた参加できます。</string>
+    <string name="verify_remove_title">検証を取り消しますか？</string>
+    <string name="verify_remove_text">%1$sは検証済みと表示されなくなります。元に戻すには、もう一度検証が必要です。</string>
+    <string name="cd_messages_alert">メッセージ、助けを求めている人がいます</string>
+    <string name="notification_reply_not_sent_title">%1$sへの返信は送信されませんでした</string>
 </resources>

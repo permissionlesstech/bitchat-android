@@ -21,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -55,7 +57,6 @@ fun ChatScreen(
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
-    onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
     onRequestPanicConfirmation: () -> Unit = {},
     composerResetGeneration: Int = 0
 ) {
@@ -85,6 +86,7 @@ fun ChatScreen(
     var forceScrollToBottom by remember { mutableStateOf(false) }
     var isScrolledUp by remember { mutableStateOf(false) }
     val reactionPicker = rememberReactionPickerState()
+    var blocking by remember { mutableStateOf<MessageUserActions?>(null) }
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
     val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
@@ -229,10 +231,13 @@ fun ChatScreen(
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         val headerHeight = ChatHeaderHeight
         val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
+        // Measured, since the banner comes and goes and grows with the text size.
+        val density = LocalDensity.current
+        var bannerHeight by remember { mutableStateOf(0.dp) }
 
         // Main content area that responds to keyboard/window insets
         ConversationScaffold(
-            topContentPadding = statusBarHeight + headerHeight + ConversationHeaderFadeHeight,
+            topContentPadding = statusBarHeight + headerHeight + bannerHeight + ConversationHeaderFadeHeight,
             modifier = Modifier
                 .fillMaxSize()
                 .readableContentWidth()
@@ -334,11 +339,6 @@ fun ChatScreen(
                     onReply = ::reply,
                     reactionPicker = reactionPicker,
                     onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
-                    onMessageLongPress = { message ->
-                        // Only system lines get here; people's messages open the reaction picker.
-                        val (baseName, _) = splitSuffix(message.sender)
-                        onOpenChatUser(baseName, message.id)
-                    },
                     onCancelTransfer = { msg ->
                         viewModel.cancelMediaSend(msg.id)
                     },
@@ -397,6 +397,14 @@ fun ChatScreen(
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
+            },
+            banner = {
+                Box(Modifier.onSizeChanged { bannerHeight = with(density) { it.height.toDp() } }) {
+                    // Location channels are reached over the internet, whoever is nearby.
+                    LocationOffBanner(
+                        isOnMesh = currentChannel != null || selectedLocationChannel !is ChannelID.Location
+                    )
+                }
             }
         )
 
@@ -406,11 +414,21 @@ fun ChatScreen(
                 messageMenuActions(
                     message,
                     viewModel,
-                    aboutAuthor = true,
+                    onBlock = { blocking = it },
                     onReply = ::reply
                 )
             },
             onReact = { message, emoji -> viewModel.toggleReaction(message, emoji) }
+        )
+    }
+
+    blocking?.let { author ->
+        ConfirmationDialog(
+            title = stringResource(R.string.person_block_title, author.nickname),
+            text = stringResource(R.string.person_block_text),
+            confirm = R.string.person_block,
+            onConfirm = author::block,
+            onDismiss = { blocking = null }
         )
     }
 
@@ -695,11 +713,13 @@ private fun ChatFloatingHeader(
     onMessagesClick: () -> Unit,
     onProfileClick: () -> Unit,
     onPanicClear: () -> Unit,
-    onLocationChannelsClick: () -> Unit
+    onLocationChannelsClick: () -> Unit,
+    /** What stopped working, under the header. */
+    banner: @Composable () -> Unit
 ) {
 
     Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 // Solid paper, extended under the transparent status bar so the system bar reads as
@@ -722,6 +742,7 @@ private fun ChatFloatingHeader(
                 onProfileTripleClick = onPanicClear,
                 onLocationChannelsClick = onLocationChannelsClick
             )
+            banner()
         }
         ConversationHeaderFade()
     }

@@ -43,7 +43,6 @@ import com.bitchat.android.navigation.AboutRoute
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
-import com.bitchat.android.navigation.ChatUserRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
@@ -75,7 +74,6 @@ import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.AboutSheet
 import com.bitchat.android.ui.ChatScreen
-import com.bitchat.android.ui.ChatUserSheet
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.LocationChannelsSheet
 import com.bitchat.android.ui.MeshPeerListSheet
@@ -365,9 +363,6 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
-                                onOpenChatUser = { nick, msgId ->
-                                    navigator.goTo(ChatUserRoute(nickname = nick, messageID = msgId))
-                                },
                                 onRequestPanicConfirmation = { showPanicConfirmation = true },
                                 composerResetGeneration = composerResetGeneration
                             )
@@ -489,16 +484,6 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 targetPeerID = route.peerID,
                                 startsScanning = route.scans
-                            )
-                        }
-
-                        sheetEntry<ChatUserRoute> { route ->
-                            ChatUserSheet(
-                                isPresented = true,
-                                onDismiss = { navigator.remove(route) },
-                                targetNickname = route.nickname,
-                                selectedMessage = chatViewModel.findMessageById(route.messageID),
-                                viewModel = chatViewModel
                             )
                         }
 

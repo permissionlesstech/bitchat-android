@@ -170,10 +170,18 @@ fun VerificationSheet(
             if (peerID != null) {
                 val fingerprint = viewModel.getMeshPeerFingerprint(peerID)
                 if (fingerprint != null && fingerprints.contains(fingerprint)) {
+                    var asksToRemove by remember { mutableStateOf(false) }
+                    if (asksToRemove) {
+                        RemoveVerificationDialog(
+                            name = viewModel.resolvePeerDisplayNameForFingerprint(peerID),
+                            onConfirm = { viewModel.unverifyFingerprint(peerID) },
+                            onDismiss = { asksToRemove = false }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     PaperButton(
                         text = stringResource(R.string.verify_remove),
-                        onClick = { viewModel.unverifyFingerprint(peerID) },
+                        onClick = { asksToRemove = true },
                         style = PaperButtonStyle.Destructive,
                         modifier = Modifier
                             .fillMaxWidth()

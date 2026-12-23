@@ -24,6 +24,7 @@ internal class FakeReadinessSource(
         bluetooth = BluetoothStatus.ENABLED,
         bluetoothSkipped = false,
         location = LocationStatus.ENABLED,
+        locationSkipped = false,
         batteryOptimization = BatteryOptimizationStatus.DISABLED,
         batteryOptimizationSkipped = false,
         requiredPermissionsGranted = true,
@@ -39,8 +40,8 @@ internal class FakeReadinessSource(
     var backgroundPermission: String? = null
     var optionalMarked = mutableListOf<String>()
 
-    override fun snapshot(bluetoothSkipped: Boolean): Readiness =
-        current.copy(bluetoothSkipped = bluetoothSkipped)
+    override fun snapshot(skipped: SkippedRadios): Readiness =
+        current.copy(bluetoothSkipped = skipped.bluetooth, locationSkipped = skipped.location)
 
     override fun isFirstTimeLaunch(): Boolean = current.isFirstTimeLaunch
     override fun checkBluetoothStatus(): BluetoothStatus = current.bluetooth
@@ -82,7 +83,7 @@ class AppStartupGateTest {
         var fgsCalls = 0
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = BluetoothSkipSession(),
+            radioSkipSession = RadioSkipSession(),
             scope = this,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -109,7 +110,7 @@ class AppStartupGateTest {
         readiness.current = readiness.current.copy(isFirstTimeLaunch = true)
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = BluetoothSkipSession(),
+            radioSkipSession = RadioSkipSession(),
             scope = this,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -130,7 +131,7 @@ class AppStartupGateTest {
         readiness.current = readiness.current.copy(requiredPermissionsGranted = false)
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = BluetoothSkipSession(),
+            radioSkipSession = RadioSkipSession(),
             scope = this,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -155,10 +156,10 @@ class AppStartupGateTest {
     @Test
     fun `disabling bluetooth while ready returns to onboarding unless skipped`() = runTest {
         val readiness = FakeReadinessSource()
-        val skipSession = BluetoothSkipSession()
+        val skipSession = RadioSkipSession()
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = skipSession,
+            radioSkipSession = skipSession,
             scope = this,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -173,6 +174,34 @@ class AppStartupGateTest {
         readiness.current = readiness.current.copy(bluetooth = BluetoothStatus.DISABLED)
         gate.onSystemEvent(SystemEvent.BluetoothChanged(BluetoothStatus.DISABLED))
         assertEquals(AppPhase.ONBOARDING, gate.phase.value)
+    }
+
+    @Test
+    fun `turning location off while ready keeps the chats open`() = runTest {
+        val readiness = FakeReadinessSource()
+        var wifiAwareStarts = 0
+        val gate = AppStartupGate(
+            readiness = readiness,
+            radioSkipSession = RadioSkipSession(),
+            scope = this,
+            syncLocationPermissions = {},
+            startWifiAwareIfPossible = { wifiAwareStarts++ },
+            performInit = {},
+            postInitDelayMs = 0L
+        )
+        gate.startIfNeeded()
+        runCurrent()
+
+        readiness.current = readiness.current.copy(location = LocationStatus.DISABLED)
+        gate.onSystemEvent(SystemEvent.LocationChanged(LocationStatus.DISABLED))
+        gate.onPaused()
+        gate.onResumed()
+        assertEquals(AppPhase.READY, gate.phase.value)
+
+        val before = wifiAwareStarts
+        gate.onSystemEvent(SystemEvent.LocationChanged(LocationStatus.ENABLED))
+        assertEquals(AppPhase.READY, gate.phase.value)
+        assertEquals(before + 1, wifiAwareStarts)
     }
 }
 
@@ -194,10 +223,10 @@ class OnboardingViewModelTest {
     fun `init failure while activity is stopped still transitions OnboardingViewModel to Error`() = runTest(dispatcher) {
         val readiness = FakeReadinessSource()
         readiness.current = readiness.current.copy(bluetooth = BluetoothStatus.DISABLED)
-        val skipSession = BluetoothSkipSession()
+        val skipSession = RadioSkipSession()
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = skipSession,
+            radioSkipSession = skipSession,
             scope = backgroundScope,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -231,10 +260,10 @@ class OnboardingViewModelTest {
             requiredPermissionsGranted = false
         )
         readiness.missingRequired = listOf("android.permission.BLUETOOTH_SCAN")
-        val skipSession = BluetoothSkipSession()
+        val skipSession = RadioSkipSession()
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = skipSession,
+            radioSkipSession = skipSession,
             scope = backgroundScope,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -266,10 +295,10 @@ class OnboardingViewModelTest {
             permissionCategories = listOf(missing)
         )
         readiness.missingRequired = listOf("android.permission.BLUETOOTH_SCAN")
-        val skipSession = BluetoothSkipSession()
+        val skipSession = RadioSkipSession()
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = skipSession,
+            radioSkipSession = skipSession,
             scope = backgroundScope,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -300,11 +329,11 @@ class OnboardingViewModelTest {
     @Test
     fun `AppStartupGate does not attach foreground delegate while paused during initialization`() = runTest(dispatcher) {
         val readiness = FakeReadinessSource()
-        val skipSession = BluetoothSkipSession()
+        val skipSession = RadioSkipSession()
         var attachedCount = 0
         val gate = AppStartupGate(
             readiness = readiness,
-            bluetoothSkipSession = skipSession,
+            radioSkipSession = skipSession,
             scope = backgroundScope,
             syncLocationPermissions = {},
             startWifiAwareIfPossible = {},
@@ -324,5 +353,29 @@ class OnboardingViewModelTest {
             0,
             attachedCount
         )
+    }
+
+    @Test
+    fun `starting with location off asks once and goes on after Skip`() = runTest(dispatcher) {
+        val readiness = FakeReadinessSource()
+        readiness.current = readiness.current.copy(location = LocationStatus.DISABLED)
+        val skipSession = RadioSkipSession()
+        val gate = AppStartupGate(
+            readiness = readiness,
+            radioSkipSession = skipSession,
+            scope = backgroundScope,
+            syncLocationPermissions = {},
+            startWifiAwareIfPossible = {},
+            performInit = {},
+            postInitDelayMs = 0L
+        )
+        gate.startIfNeeded()
+        val vm = OnboardingViewModel(readiness, skipSession, gate)
+        runCurrent()
+        assertEquals(OnboardingUiState.LocationCheck(LocationStatus.DISABLED), vm.uiState.value)
+
+        vm.onAction(OnboardingAction.SkipLocation)
+        runCurrent()
+        assertEquals(AppPhase.READY, gate.phase.value)
     }
 }

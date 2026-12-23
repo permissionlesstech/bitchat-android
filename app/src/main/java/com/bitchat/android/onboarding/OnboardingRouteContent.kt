@@ -167,6 +167,7 @@ fun OnboardingRouteContent(
                         modifier = contentModifier,
                         status = state.status,
                         onEnableLocation = { viewModel.onAction(OnboardingAction.EnableLocation) },
+                        onSkip = { viewModel.onAction(OnboardingAction.SkipLocation) },
                         isLoading = state.isLoading
                     )
                 }

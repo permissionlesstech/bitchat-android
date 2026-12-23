@@ -33,6 +33,7 @@ sealed interface OnboardingAction {
     data class BluetoothEnableResult(val enabled: Boolean) : OnboardingAction
 
     data object EnableLocation : OnboardingAction
+    data object SkipLocation : OnboardingAction
     data object LocationSettingsReturned : OnboardingAction
 
     data object DisableBatteryOptimization : OnboardingAction
@@ -73,7 +74,7 @@ sealed interface OnboardingEffect {
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val readiness: ReadinessSource,
-    private val bluetoothSkipSession: BluetoothSkipSession,
+    private val radioSkipSession: RadioSkipSession,
     private val startupGate: AppStartupGate
 ) : ViewModel() {
 
@@ -138,7 +139,7 @@ class OnboardingViewModel @Inject constructor(
                 }
             }
             OnboardingAction.SkipBluetooth -> {
-                bluetoothSkipSession.skip()
+                radioSkipSession.skipBluetooth()
                 evaluateReadiness()
             }
             is OnboardingAction.BluetoothEnableResult -> {
@@ -164,6 +165,10 @@ class OnboardingViewModel @Inject constructor(
                     _uiState.value = OnboardingUiState.LocationCheck(status, isLoading = true)
                     _effects.tryEmit(OnboardingEffect.OpenLocationSettings)
                 }
+            }
+            OnboardingAction.SkipLocation -> {
+                radioSkipSession.skipLocation()
+                evaluateReadiness()
             }
             OnboardingAction.LocationSettingsReturned -> evaluateReadiness()
 
@@ -282,7 +287,7 @@ class OnboardingViewModel @Inject constructor(
         readiness.markOptionalPermissionsRequested(unrequestedOptional)
         awaitingPermissionResult = true
         _uiState.value = OnboardingUiState.PermissionRequesting(
-            readiness.snapshot(bluetoothSkipSession.isSkipped.value).permissionCategories
+            readiness.snapshot(radioSkipSession.skipped).permissionCategories
         )
         _effects.tryEmit(OnboardingEffect.RequestPermissions(toRequest))
     }
@@ -300,7 +305,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private fun evaluateReadiness() {
-        val step = nextStep(readiness.snapshot(bluetoothSkipSession.isSkipped.value))
+        val step = nextStep(readiness.snapshot(radioSkipSession.skipped))
         when (step) {
             is OnboardingStep.BluetoothCheck ->
                 _uiState.value = OnboardingUiState.BluetoothCheck(step.status, isLoading = false)

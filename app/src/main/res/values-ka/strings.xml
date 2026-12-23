@@ -450,7 +450,6 @@
     <string name="about_debug_settings">გამართვის პარამეტრები</string>
     <string name="about_footer">ღია კოდი • პირველ რიგში კონფიდენციალურობა • დეცენტრალიზებული</string>
     <string name="close_plain">დახურვა</string>
-    <string name="cancel_lower">გაუქმება</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat-ის გაზიარება</string>
@@ -572,8 +571,6 @@
     <string name="unknown">უცნობი</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">აირჩიეთ მოქმედება ამ შეტყობინებისთვის ან მომხმარებლისთვის</string>
-    <string name="choose_action_user">აირჩიეთ მოქმედება ამ მომხმარებლისთვის</string>
     <string name="action_reply_title">პასუხი</string>
     <string name="reply_banner_title">პასუხობთ: @%1$s</string>
     <string name="cd_cancel_reply">პასუხის გაუქმება</string>
@@ -586,11 +583,8 @@
     <string name="reply_preview_file">ფაილი</string>
     <string name="action_save_photo_title">ფოტოს შენახვა</string>
     <string name="action_copy_message_title">შეტყობინების კოპირება</string>
-    <string name="action_copy_message_subtitle">ამ შეტყობინების კოპირება ბუფერში</string>
     <string name="action_block_title">დაბლოკვა: %1$s</string>
-    <string name="action_block_subtitle">ამ მომხმარებლის ყველა შეტყობინების დაბლოკვა</string>
     <string name="action_private_message_title">მიწერა: %1$s</string>
-    <string name="action_private_message_subtitle">პირადი შეტყობინების გაგზავნა</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">არხები</string>
@@ -851,7 +845,6 @@
     <string name="debug_role_client">კლიენტის როლში (ჩვენ ვუკავშირდებით)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">საჭიროა მდებარეობის სერვისები</string>
     <string name="background_location_settings_tip">შემდეგ ეკრანზე აირჩიეთ „ყოველთვის დაშვება“.</string>
     <string name="open_location_settings">მდებარეობის პარამეტრების გახსნა</string>
     <string name="location_services_unavailable">მდებარეობის სერვისები მიუწვდომელია</string>
@@ -1035,4 +1028,15 @@
     <string name="composer_file_too_large">ფაილი ძალიან დიდია. ლიმიტია %1$d მბ.</string>
     <string name="composer_microphone_blocked">მიკროფონზე წვდომა გამორთულია.</string>
     <string name="composer_recording_failed">ჩაწერა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">მდებარეობა გამორთულია</string>
+    <string name="location_off_text">ახლომახლო ახალი ადამიანები ვერ მოიძებნება.</string>
+    <string name="location_turn_on">ჩართვა</string>
+    <string name="channel_leave_title">გსურთ %1$s-დან გასვლა?</string>
+    <string name="channel_leave_text">მისი შეტყობინებები ამ მოწყობილობიდან წაიშლება. მოგვიანებით კვლავ შეგიძლიათ შემოერთება.</string>
+    <string name="verify_remove_title">გავაუქმოთ შემოწმება?</string>
+    <string name="verify_remove_text">%1$s აღარ გამოჩნდება შემოწმებულად. დასაბრუნებლად ხელახლა უნდა შეამოწმოთ.</string>
+    <string name="cd_messages_alert">შეტყობინებები, ვიღაცას დახმარება სჭირდება</string>
+    <string name="notification_reply_not_sent_title">%1$s: პასუხი არ გაიგზავნა</string>
 </resources>

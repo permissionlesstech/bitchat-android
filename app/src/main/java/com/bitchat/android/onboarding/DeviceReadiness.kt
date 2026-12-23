@@ -24,7 +24,7 @@ import javax.inject.Singleton
  * so readiness transitions are 100% deterministic in unit tests.
  */
 interface ReadinessSource {
-    fun snapshot(bluetoothSkipped: Boolean): Readiness
+    fun snapshot(skipped: SkippedRadios): Readiness
     fun isFirstTimeLaunch(): Boolean
     fun checkBluetoothStatus(): BluetoothStatus
     fun checkLocationStatus(): LocationStatus
@@ -56,13 +56,14 @@ class DeviceReadiness @Inject constructor(
 
     private val permissionManager by lazy { PermissionManager(context) }
 
-    override fun snapshot(bluetoothSkipped: Boolean): Readiness {
+    override fun snapshot(skipped: SkippedRadios): Readiness {
         return Readiness(
             isFirstTimeLaunch = permissionManager.isFirstTimeLaunch(),
             bleRequired = isBleRequired(),
             bluetooth = checkBluetoothStatus(),
-            bluetoothSkipped = bluetoothSkipped,
+            bluetoothSkipped = skipped.bluetooth,
             location = checkLocationStatus(),
+            locationSkipped = skipped.location,
             batteryOptimization = checkBatteryOptimizationStatus(),
             batteryOptimizationSkipped = BatteryOptimizationPreferenceManager.isSkipped(context),
             requiredPermissionsGranted = permissionManager.areRequiredPermissionsGranted(),

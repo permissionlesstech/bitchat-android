@@ -459,7 +459,6 @@
     <string name="about_debug_settings">Ajustes de depuración</string>
     <string name="about_footer">Código abierto • Privacidad ante todo • Descentralizado</string>
     <string name="close_plain">Cerrar</string>
-    <string name="cancel_lower">Cancelar</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Compartir bitchat</string>
@@ -581,8 +580,6 @@
     <string name="unknown">Desconocido</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Elige una acción para este mensaje o usuario</string>
-    <string name="choose_action_user">Elige una acción para este usuario</string>
     <string name="action_reply_title">Responder</string>
     <string name="reply_banner_title">Respondiendo a @%1$s</string>
     <string name="cd_cancel_reply">Cancelar respuesta</string>
@@ -595,11 +592,8 @@
     <string name="reply_preview_file">Archivo</string>
     <string name="action_save_photo_title">Guardar foto</string>
     <string name="action_copy_message_title">Copiar mensaje</string>
-    <string name="action_copy_message_subtitle">Copiar este mensaje al portapapeles</string>
     <string name="action_block_title">Bloquear a %1$s</string>
-    <string name="action_block_subtitle">Bloquear todos los mensajes de este usuario</string>
     <string name="action_private_message_title">Escribir a %1$s</string>
-    <string name="action_private_message_subtitle">Enviar un mensaje privado</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Canales</string>
@@ -861,7 +855,6 @@
     <string name="debug_role_client">Como cliente (nos conectamos nosotros)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Se necesitan los servicios de ubicación</string>
     <string name="background_location_settings_tip">Elige «Permitir todo el tiempo» en la siguiente pantalla.</string>
     <string name="open_location_settings">Abrir ajustes de ubicación</string>
     <string name="location_services_unavailable">Servicios de ubicación no disponibles</string>
@@ -1046,4 +1039,15 @@
     <string name="composer_file_too_large">Este archivo es demasiado grande. El límite es de %1$d MB.</string>
     <string name="composer_microphone_blocked">El acceso al micrófono está desactivado.</string>
     <string name="composer_recording_failed">La grabación no funcionó. Inténtalo de nuevo.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">La ubicación está desactivada</string>
+    <string name="location_off_text">No se pueden encontrar personas nuevas cerca.</string>
+    <string name="location_turn_on">Activar</string>
+    <string name="channel_leave_title">¿Salir de %1$s?</string>
+    <string name="channel_leave_text">Sus mensajes se borrarán de este dispositivo. Podrás volver a unirte más tarde.</string>
+    <string name="verify_remove_title">¿Quitar la verificación?</string>
+    <string name="verify_remove_text">%1$s dejará de aparecer como verificado. Para deshacerlo, tendrás que verificar de nuevo.</string>
+    <string name="cd_messages_alert">Mensajes, alguien necesita ayuda</string>
+    <string name="notification_reply_not_sent_title">No se envió la respuesta a %1$s</string>
 </resources>

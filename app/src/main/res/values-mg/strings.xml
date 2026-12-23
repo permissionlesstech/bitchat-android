@@ -450,7 +450,6 @@
     <string name="about_debug_settings">Fikirana debug</string>
     <string name="about_footer">Loharano misokatra • Fiainana manokana aloha • Tsy misy foibe</string>
     <string name="close_plain">Hanakatona</string>
-    <string name="cancel_lower">Hanafoana</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Hizara ny bitchat</string>
@@ -572,8 +571,6 @@
     <string name="unknown">Tsy fantatra</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Misafidiana hetsika ho an\'ity hafatra na mpampiasa ity</string>
-    <string name="choose_action_user">Misafidiana hetsika ho an\'ity mpampiasa ity</string>
     <string name="action_reply_title">Hamaly</string>
     <string name="reply_banner_title">Mamaly an\'i @%1$s</string>
     <string name="cd_cancel_reply">Hanafoana ny valiny</string>
@@ -586,11 +583,8 @@
     <string name="reply_preview_file">Rakitra</string>
     <string name="action_save_photo_title">Hitahiry ny sary</string>
     <string name="action_copy_message_title">Handika ny hafatra</string>
-    <string name="action_copy_message_subtitle">Handika ity hafatra ity ao amin\'ny clipboard</string>
     <string name="action_block_title">Hanakana an\'i %1$s</string>
-    <string name="action_block_subtitle">Hanakana ny hafatra rehetra avy amin\'ity mpampiasa ity</string>
     <string name="action_private_message_title">Hanoratra amin\'i %1$s</string>
-    <string name="action_private_message_subtitle">Handefa hafatra manokana</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Fantsona</string>
@@ -851,7 +845,6 @@
     <string name="debug_role_client">Mpanjifa (isika no mifandray)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Ilaina ny serivisy toerana</string>
     <string name="background_location_settings_tip">Safidio ny “Avela foana” eo amin\'ny efijery manaraka.</string>
     <string name="open_location_settings">Hanokatra ny fikirana toerana</string>
     <string name="location_services_unavailable">Tsy misy ny serivisy toerana</string>
@@ -1035,4 +1028,15 @@
     <string name="composer_file_too_large">Lehibe loatra ity rakitra ity. %1$d MB ny fetra.</string>
     <string name="composer_microphone_blocked">Tsy mandeha ny fidirana amin’ny mikrô.</string>
     <string name="composer_recording_failed">Tsy nety ny fandraisana feo. Andramo indray.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="location_off_title">Maty ny serivisy toerana</string>
+    <string name="location_off_text">Tsy hita ny olona vaovao eo akaiky.</string>
+    <string name="location_turn_on">Alefaso</string>
+    <string name="channel_leave_title">Hiala amin’ny %1$s?</string>
+    <string name="channel_leave_text">Hofafana amin’ity fitaovana ity ny hafany. Afaka miditra indray ianao any aoriana.</string>
+    <string name="verify_remove_title">Hanala ny fanamarinana?</string>
+    <string name="verify_remove_text">Tsy hiseho ho voamarina intsony i %1$s. Mila manamarina indray ianao raha te hamerina azy.</string>
+    <string name="cd_messages_alert">Hafatra, misy mila vonjy</string>
+    <string name="notification_reply_not_sent_title">Tsy lasa ny valiny ho an’i %1$s</string>
 </resources>
