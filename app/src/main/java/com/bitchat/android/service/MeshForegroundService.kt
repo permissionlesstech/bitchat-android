@@ -321,14 +321,18 @@ class MeshForegroundService : Service() {
             val count = getUnifiedActivePeerCount()
             val sharing = CrewSharingNotificationState.snapshot.value
             val notification = buildNotification(count, sharing, meshRunning = meshActive)
-            if (!startForegroundCompat(notification, sharing) && !isInForeground) {
+            val promoted = startForegroundCompat(notification, sharing)
+            if (!promoted && !isInForeground) {
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
             isInForeground = true
-            lastNotifiedPeerCount = count
-            lastNotifiedMeshRunning = meshActive
-            lastNotifiedSharing = sharing
+            // Only what was actually shown, so that the update below retries what was not.
+            if (promoted) {
+                lastNotifiedPeerCount = count
+                lastNotifiedMeshRunning = meshActive
+                lastNotifiedSharing = sharing
+            }
         }
 
         if (!isInForeground || !canRunInBackground()) {
@@ -404,11 +408,12 @@ class MeshForegroundService : Service() {
             if (sharingChanged || meshStateChanged || peerCountShouldUpdate) {
                 pendingNotificationJob?.cancel()
                 pendingNotificationJob = null
-                startForegroundCompat(buildNotification(count, sharing, meshRunning = meshActive), sharing)
-                lastNotifiedPeerCount = count
-                lastNotifiedMeshRunning = meshActive
-                lastNotifiedSharing = sharing
-                lastNotificationUpdateAtMs = nowMs
+                if (startForegroundCompat(buildNotification(count, sharing, meshRunning = meshActive), sharing)) {
+                    lastNotifiedPeerCount = count
+                    lastNotifiedMeshRunning = meshActive
+                    lastNotifiedSharing = sharing
+                    lastNotificationUpdateAtMs = nowMs
+                }
             } else if (peerCountChanged) {
                 val remainingMs = (minNotificationUpdateIntervalMs - (nowMs - lastNotificationUpdateAtMs)).coerceAtLeast(1L)
                 pendingNotificationJob?.cancel()

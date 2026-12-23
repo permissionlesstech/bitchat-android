@@ -55,8 +55,10 @@ object NearbyPermissions {
     val wifiAwareNeedsLocation: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
 
     /** What Wi-Fi Aware cannot start without. */
-    fun wifiAwareGranted(context: Context): Boolean =
-        wifiAware().all { it == Manifest.permission.ACCESS_LOCAL_NETWORK || context.isGranted(it) }
+    fun wifiAwareRequired(sdkInt: Int = Build.VERSION.SDK_INT): List<String> =
+        wifiAware(sdkInt) - Manifest.permission.ACCESS_LOCAL_NETWORK
+
+    fun wifiAwareGranted(context: Context): Boolean = wifiAwareRequired().all { context.isGranted(it) }
 
     /** What one tap on "Turn on" asks for: Bluetooth, plus Wi‑Fi Aware when that is switched on. */
     fun toRequest(context: Context): List<String> {

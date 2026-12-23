@@ -140,7 +140,10 @@ private fun WifiAwarePeer(text: String) {
 @Composable
 private fun rememberEnableWifiAware(manager: DebugSettingsManager): () -> Unit {
     val context = LocalContext.current
-    val permission = rememberPermissionRequester(remember { NearbyPermissions.wifiAware() }) {
+    val permission = rememberPermissionRequester(
+        permissions = remember { NearbyPermissions.wifiAware() },
+        required = remember { NearbyPermissions.wifiAwareRequired() }
+    ) {
         if (NearbyPermissions.wifiAwareGranted(context)) {
             manager.setWifiAwareEnabled(true)
         } else {

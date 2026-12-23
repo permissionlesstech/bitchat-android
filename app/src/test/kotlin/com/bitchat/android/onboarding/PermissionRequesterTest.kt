@@ -60,6 +60,31 @@ class PermissionRequesterTest {
     }
 
     @Test
+    fun `a refused extra permission neither blocks nor sends to settings when the required ones are granted`() {
+        val nearby = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN)
+        val requester = PermissionRequester(
+            activity, nearby, required = listOf(Manifest.permission.BLUETOOTH_SCAN)
+        ) { now }.apply { launch = { asked++ } }
+        assertTrue(requester.isGranted)
+
+        // Answered fast, as if Android had shown nothing for the extra one.
+        assertTrue(requester.requestAndHearNothing())
+        assertFalse(requester.isBlocked)
+        assertNull(openedSettings())
+    }
+
+    @Test
+    fun `requests for overlapping permissions remember their blocks apart`() {
+        val wifiAwareLike = PermissionRequester(activity, LocationPermission, anyOf = false) { now }
+            .apply { launch = { asked++ } }
+        assertFalse(wifiAwareLike.requestAndHearNothing())
+        assertTrue(wifiAwareLike.isBlocked)
+
+        assertFalse(requester().isBlocked)
+    }
+
+    @Test
     fun `a second no is final, and is remembered until the permission is granted`() {
         val requester = requester()
         assertTrue(requester.requestAndAnswer(rationaleAfter = true))

@@ -18,8 +18,11 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -95,7 +98,8 @@ internal fun rememberNearbySwitch(viewModel: AccessPromptsViewModel, status: Nea
     }
 
     val permissions = remember(context) { NearbyPermissions.toRequest(context) }
-    val requester = rememberPermissionRequester(permissions) {
+    // Wi-Fi Aware rides along when it is on, but nearby chat only needs Bluetooth.
+    val requester = rememberPermissionRequester(permissions, required = remember { NearbyPermissions.bluetooth() }) {
         val granted = NearbyPermissions.bluetoothGranted(context)
         viewModel.onAnswered(AccessPrompt.NEARBY, granted)
         // One tap turns nearby chat on, even when the radio is off as well.
@@ -428,6 +432,7 @@ internal fun MentionPrompt(
 
 private const val FOLLOWING_AFTER_MS = 60_000L
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComposerPrompt(
     visible: Boolean,
@@ -439,9 +444,10 @@ private fun ComposerPrompt(
     turnOnLabel: String = stringResource(R.string.turn_on)
 ) {
     val palette = LocalPaperPalette.current
+    // While typing, the message field needs the room, and the user is busy anyway.
+    val typing = WindowInsets.isImeVisible
     AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
+        visible = visible && !typing,
         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(
             tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
             expandFrom = Alignment.Bottom
@@ -451,8 +457,9 @@ private fun ComposerPrompt(
             shrinkTowards = Alignment.Bottom
         )
     ) {
+        // Inside the animation, so that any inset padding grows and shrinks with the card.
         PaperCard(
-            modifier = Modifier
+            modifier = modifier
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .fillMaxWidth()
         ) {

@@ -53,12 +53,18 @@ internal val PreciseLocationPermission = LocationPermission.reversed()
 internal class PermissionRequester(
     private val context: Context,
     val permissions: List<String>,
-    /** One of [permissions] is enough. */
+    /** One of [required] is enough. */
     private val anyOf: Boolean = false,
+    /**
+     * What the feature cannot do without. The rest of [permissions] is asked for along with it,
+     * but neither its grant nor its refusal decides the outcome.
+     */
+    private val required: List<String> = permissions,
     private val now: () -> Long = SystemClock::elapsedRealtime
 ) {
     private val prefs = context.getSharedPreferences("bitchat_permissions", Context.MODE_PRIVATE)
-    private val blockedKey = "blocked_${permissions.firstOrNull()}"
+    // Per request, so that two features asking for overlapping permissions keep apart.
+    private val blockedKey = "blocked_" + required.sorted().joinToString(",") + if (anyOf) "|any" else ""
 
     /** Before Android 13, notifications can only be switched off, and back on, in settings. */
     private val onlyInSettings = permissions == NotificationPermission &&
@@ -96,7 +102,7 @@ internal class PermissionRequester(
     }
 
     internal fun refresh() {
-        isGranted = if (anyOf) permissions.any(context::isGranted) else permissions.all(context::isGranted)
+        isGranted = if (anyOf) required.any(context::isGranted) else required.all(context::isGranted)
         // Once granted, or while Android would still show its dialog, an earlier block is over.
         rememberBlocked(
             !isGranted && !canExplain() && (onlyInSettings || prefs.getBoolean(blockedKey, false))
@@ -130,13 +136,13 @@ internal class PermissionRequester(
         wasDismissed = !showedNothing
         if (!showedNothing) return true
         rememberBlocked(true)
-        openPermissionSettings(context, permissions)
+        openPermissionSettings(context, required)
         return false
     }
 
     /** True after a first "no", when Android shows its dialog once more. */
     private fun canExplain(): Boolean = context.findActivity()?.let { activity ->
-        permissions.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+        required.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
     } ?: false
 
     private fun rememberBlocked(blocked: Boolean) {
@@ -159,11 +165,14 @@ internal class PermissionRequester(
 internal fun rememberPermissionRequester(
     permissions: List<String>,
     anyOf: Boolean = false,
+    required: List<String> = permissions,
     onResult: (granted: Boolean) -> Unit = {}
 ): PermissionRequester {
     val context = LocalContext.current
     val latestOnResult by rememberUpdatedState(onResult)
-    val requester = remember(context, permissions) { PermissionRequester(context, permissions, anyOf) }
+    val requester = remember(context, permissions, anyOf, required) {
+        PermissionRequester(context, permissions, anyOf, required)
+    }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { answers ->

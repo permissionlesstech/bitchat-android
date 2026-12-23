@@ -84,12 +84,14 @@ internal fun rememberPlaceFeedLocationAccess(
     }
 
     LifecycleResumeEffect(systemLocationEnabled) {
+        // Read now rather than waiting on the broadcast, which can arrive after the resume.
+        val systemEnabled = locationManager.syncSystemLocationState()
         val currentPermission = locationManager.syncPermissionState()
         if (currentPermission == LocationChannelManager.PermissionState.AUTHORIZED) {
             if (wantsLocation) {
                 // Back from app or location settings with the missing piece in place.
                 locationManager.enableLocationServices()
-                if (systemLocationEnabled) wantsLocation = false
+                if (systemEnabled) wantsLocation = false
             }
         }
         onPauseOrDispose { }

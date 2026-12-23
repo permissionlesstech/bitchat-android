@@ -288,7 +288,7 @@ internal fun AboutSheet(
                         }
 
                         item(key = "settings") {
-                            GeneralSettingsGroup()
+                            GeneralSettingsGroup(onBackgroundModeChanged = accessPrompts::refresh)
                         }
 
                         item(key = "network") {
@@ -547,7 +547,7 @@ private fun LanguagePage(onBack: () -> Unit) {
 
 /** Background mode, push-to-talk, proof of work (with its difficulty) and the spam filter. */
 @Composable
-private fun GeneralSettingsGroup() {
+private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
 
@@ -575,6 +575,8 @@ private fun GeneralSettingsGroup() {
             onCheckedChange = { enabled ->
                 backgroundEnabled = enabled
                 com.bitchat.android.service.MeshServicePreferences.setBackgroundEnabled(enabled)
+                // What is worth asking for, and what Settings lists as missing, depends on it.
+                onBackgroundModeChanged()
                 if (!enabled) {
                     com.bitchat.android.service.MeshForegroundService.stop(context)
                 } else {

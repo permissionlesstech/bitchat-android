@@ -43,7 +43,6 @@ class AppStartupGate internal constructor(
     private val startWifiAwareIfPossible: () -> Unit,
     private val performInit: suspend () -> Unit,
     private val startMesh: () -> Unit,
-    private val pauseBluetooth: () -> Unit,
     private val postInitDelayMs: Long,
     private val attachForegroundDelegate: () -> Unit = {}
 ) {
@@ -78,7 +77,6 @@ class AppStartupGate internal constructor(
             meshAccess.unified.startServices()
         },
         startMesh = { meshAccess.unified.startServices() },
-        pauseBluetooth = { meshAccess.bluetooth.setBleTransportEnabled(false) },
         postInitDelayMs = DEFAULT_POST_INIT_DELAY_MS,
         attachForegroundDelegate = {
             meshAccess.unified.delegate = chatMeshDelegate
@@ -93,6 +91,10 @@ class AppStartupGate internal constructor(
 
     private val _initError = MutableStateFlow<String?>(null)
     val initError: StateFlow<String?> = _initError.asStateFlow()
+
+    /** A retry is running; the error screen stays up until it is known to have worked. */
+    private val _retrying = MutableStateFlow(false)
+    val retrying: StateFlow<Boolean> = _retrying.asStateFlow()
 
     private val started = AtomicBoolean(false)
     private val isActivityResumed = AtomicBoolean(false)
@@ -113,7 +115,7 @@ class AppStartupGate internal constructor(
 
     /** Retries from [AppPhase.INIT_FAILED]. */
     fun retry() {
-        if (_phase.value == AppPhase.INIT_FAILED) startInitialization()
+        if (_phase.value == AppPhase.INIT_FAILED && !_retrying.value) startInitialization(retrying = true)
     }
 
     /** Called on Activity `onResume`: permissions and radios may have changed outside the app. */
@@ -140,23 +142,24 @@ class AppStartupGate internal constructor(
      */
     fun refreshNearby() {
         if (_phase.value != AppPhase.READY) return
-        val previous = _nearby.value
         val current = readiness.nearbyStatus()
-        if (current == previous) return
+        if (current == _nearby.value) return
         _nearby.value = current
+        // The Bluetooth mesh follows the radio by itself, also in the background, so nothing is
+        // stopped when it goes off.
         if (current == NearbyStatus.READY) {
             startMesh()
             requestForegroundService?.invoke()
-        } else if (current == NearbyStatus.BLUETOOTH_OFF && previous == NearbyStatus.READY) {
-            // The radio dropped every link; without this the mesh would ignore the next start.
-            pauseBluetooth()
         }
     }
 
-    private fun startInitialization() {
+    private fun startInitialization(retrying: Boolean = false) {
         initJob?.cancel()
-        _phase.value = AppPhase.STARTING
-        _initError.value = null
+        _retrying.value = retrying
+        if (!retrying) {
+            _phase.value = AppPhase.STARTING
+            _initError.value = null
+        }
         _nearby.value = readiness.nearbyStatus()
 
         initJob = scope.launch {
@@ -171,6 +174,8 @@ class AppStartupGate internal constructor(
                 }
 
                 syncLocationPermissions()
+                _initError.value = null
+                _retrying.value = false
                 _phase.value = AppPhase.READY
                 refreshNearby()
                 if (isActivityResumed.get()) {
@@ -182,6 +187,7 @@ class AppStartupGate internal constructor(
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to initialize app", e)
                 _initError.value = "Failed to initialize the app: ${e.message}"
+                _retrying.value = false
                 _phase.value = AppPhase.INIT_FAILED
             }
         }

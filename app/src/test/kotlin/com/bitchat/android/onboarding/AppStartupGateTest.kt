@@ -46,7 +46,6 @@ internal fun testGate(
     startWifiAwareIfPossible = {},
     performInit = performInit,
     startMesh = { mesh.calls += "start" },
-    pauseBluetooth = { mesh.calls += "pause" },
     postInitDelayMs = postInitDelayMs,
     attachForegroundDelegate = attachForegroundDelegate
 ).apply { setForegroundServiceRequester { mesh.calls += "service" } }
@@ -110,9 +109,12 @@ class AppStartupGateTest {
         assertEquals(AppPhase.READY, gate.phase.value)
         assertEquals(NearbyStatus.BLUETOOTH_OFF, gate.nearby.value)
 
+        // The mesh follows the radio itself, so turning it off must not stop what it was asked for.
+        assertTrue(mesh.calls.isEmpty())
+
         readiness.nearby = NearbyStatus.READY
         gate.onRadiosChanged()
-        assertEquals(listOf("pause", "start", "service"), mesh.calls)
+        assertEquals(listOf("start", "service"), mesh.calls)
     }
 
     @Test
@@ -143,9 +145,27 @@ class AppStartupGateTest {
 
         fail = false
         gate.retry()
+        // The error screen stays up while the retry runs, rather than flashing chat.
+        assertEquals(AppPhase.INIT_FAILED, gate.phase.value)
+        assertTrue(gate.retrying.value)
         runCurrent()
         assertEquals(AppPhase.READY, gate.phase.value)
         assertEquals(null, gate.initError.value)
+        assertEquals(false, gate.retrying.value)
+    }
+
+    @Test
+    fun `a failed retry stays on the error screen with the new error`() = runTest {
+        var attempt = 0
+        val gate = testGate(FakeReadinessSource(), this, performInit = { error("boom ${++attempt}") })
+        gate.startIfNeeded()
+        runCurrent()
+
+        gate.retry()
+        runCurrent()
+        assertEquals(AppPhase.INIT_FAILED, gate.phase.value)
+        assertEquals(false, gate.retrying.value)
+        assertTrue(gate.initError.value.orEmpty().contains("boom 2"))
     }
 
     @Test

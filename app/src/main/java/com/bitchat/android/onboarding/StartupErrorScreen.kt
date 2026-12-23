@@ -11,7 +11,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** Shown when the app itself failed to start. Missing permissions never lead here. */
 @Composable
-fun StartupErrorScreen(errorMessage: String, onRetry: () -> Unit) {
+fun StartupErrorScreen(errorMessage: String, retrying: Boolean, onRetry: () -> Unit) {
     BitchatScreenContainer {
         OnboardingPrompt(
             modifier = Modifier.fillMaxSize(),
@@ -19,6 +19,7 @@ fun StartupErrorScreen(errorMessage: String, onRetry: () -> Unit) {
             title = stringResource(R.string.setup_not_complete),
             body = errorMessage,
             primary = OnboardingButton(stringResource(R.string.try_again), onRetry),
+            isLoading = retrying,
             accent = LocalPaperPalette.current.accentRed
         )
     }

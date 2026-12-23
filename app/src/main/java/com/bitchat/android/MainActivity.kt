@@ -348,8 +348,10 @@ class MainActivity : OrientationAwareActivity() {
                     ) {
                         entry<StartupErrorRoute>(metadata = ScreenTransitions.rootMetadata()) {
                             val initError by startupGate.initError.collectAsState()
+                            val retrying by startupGate.retrying.collectAsState()
                             StartupErrorScreen(
                                 errorMessage = initError.orEmpty(),
+                                retrying = retrying,
                                 onRetry = startupGate::retry
                             )
                         }
