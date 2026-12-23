@@ -972,6 +972,8 @@
     <string name="walkie_title">Рація</string>
     <string name="cd_open_walkie">Відкрити рацію</string>
     <string name="walkie_nearby_count">поруч: %1$d</string>
+    <string name="walkie_online_count">онлайн: %1$d</string>
+    <string name="walkie_nearby_and_online_count">поруч: %1$d · онлайн: %2$d</string>
     <string name="walkie_hold_to_talk">утримуйте й говоріть</string>
     <string name="walkie_on_air">в ефірі</string>
     <string name="walkie_recording">запис</string>

@@ -939,6 +939,8 @@
     <string name="walkie_title">トランシーバー</string>
     <string name="cd_open_walkie">トランシーバーを開く</string>
     <string name="walkie_nearby_count">近くに %1$d 人</string>
+    <string name="walkie_online_count">オンライン %1$d 人</string>
+    <string name="walkie_nearby_and_online_count">近くに %1$d 人 · オンライン %2$d 人</string>
     <string name="walkie_hold_to_talk">長押しで話す</string>
     <string name="walkie_on_air">オンエア中</string>
     <string name="walkie_recording">録音中</string>

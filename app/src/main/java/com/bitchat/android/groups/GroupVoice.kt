@@ -36,6 +36,35 @@ internal object GroupVoice {
         .filter { it.fingerprint != ownFingerprint }
         .mapNotNull { member -> connectedPeerID(member.fingerprint)?.let { member.fingerprint to it } }
         .toMap()
+
+    /** Other members reachable over Nostr right now. */
+    fun internetListenerCount(
+        group: BitchatGroup,
+        ownFingerprint: String?,
+        isNostrConnected: Boolean,
+        nostrPubkeyHex: (GroupMember) -> String?
+    ): Int {
+        if (!isNostrConnected) return 0
+        return group.members.count { member ->
+            member.fingerprint != ownFingerprint && nostrPubkeyHex(member) != null
+        }
+    }
+
+    /** Other members reachable only over Nostr (not on the mesh) right now. */
+    fun internetOnlyListenerCount(
+        group: BitchatGroup,
+        ownFingerprint: String?,
+        isNostrConnected: Boolean,
+        nostrPubkeyHex: (GroupMember) -> String?,
+        connectedPeerID: (fingerprint: String) -> String?
+    ): Int {
+        if (!isNostrConnected) return 0
+        return group.members.count { member ->
+            member.fingerprint != ownFingerprint &&
+                nostrPubkeyHex(member) != null &&
+                connectedPeerID(member.fingerprint) == null
+        }
+    }
 }
 
 /**

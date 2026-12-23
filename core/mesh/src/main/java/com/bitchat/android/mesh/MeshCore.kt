@@ -189,6 +189,11 @@ class MeshCore(
                     TransportBridgeService.sendToPeer(transport.id, peerID, packet)
                 }
 
+                override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+                    transport.sendBulkToPeer(peerID, packet)
+                    TransportBridgeService.sendToPeer(transport.id, peerID, packet)
+                }
+
                 override fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket {
                     return signPacketBeforeBroadcast(packet)
                 }
@@ -292,6 +297,7 @@ class MeshCore(
         peerManager.delegate = object : PeerManagerDelegate {
             override fun onPeerListUpdated(peerIDs: List<String>) {
                 try { com.bitchat.android.services.AppStateStore.setTransportPeers(transport.id, peerIDs) } catch (_: Exception) { }
+                publishDirectPeers()
                 try { hooks.onPeerListUpdated?.invoke(peerIDs) } catch (_: Exception) { }
                 delegate?.didUpdatePeerList(peerIDs)
             }
@@ -1114,15 +1120,18 @@ class MeshCore(
         return tlvPayload
     }
 
+    /** Tell the app which peers have a link on this transport right now. */
+    private fun publishDirectPeers(): Set<String> {
+        val localDirect = directPeers.toSet()
+        try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, localDirect) } catch (_: Exception) { }
+        return localDirect
+    }
+
     private fun getDirectPeerIDsForGossip(): List<String> {
         return try {
-            val verifiedDirect = peerManager.getVerifiedPeers()
-                .filter { it.value.isDirectConnection }
-                .keys
-            val localDirect = (verifiedDirect + directPeers).toSet()
-            // Publish this transport's direct peers and gossip the cross-transport union so a
-            // node connected via multiple transports advertises a complete neighbor list.
-            try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, localDirect) } catch (_: Exception) { }
+            // Gossip the cross-transport union so a node connected via multiple transports
+            // advertises a complete neighbor list.
+            val localDirect = publishDirectPeers()
             val union = try {
                 com.bitchat.android.services.AppStateStore.getDirectPeers().ifEmpty { localDirect }
             } catch (_: Exception) { localDirect }
