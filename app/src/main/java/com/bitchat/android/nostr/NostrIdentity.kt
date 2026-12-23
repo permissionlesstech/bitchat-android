@@ -69,7 +69,7 @@ data class NostrIdentity(
             val digest = MessageDigest.getInstance("SHA-256")
             val seedBytes = seed.toByteArray(Charsets.UTF_8)
             val privateKeyBytes = digest.digest(seedBytes)
-            val privateKeyHex = privateKeyBytes.joinToString("") { "%02x".format(it) }
+            val privateKeyHex = privateKeyBytes.toHexString()
             
             return fromPrivateKey(privateKeyHex)
         }
