@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">मेटाइँदै छ…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 फाइल आयो</string>
     <string name="file_viewer_open_save">📂 खोल्नुहोस् / सेभ गर्नुहोस्</string>
     <string name="pick_image">तस्बिर छान्नुहोस्</string>
     <string name="cd_save_current_image">यो तस्बिर सेभ गर्नुहोस्</string>

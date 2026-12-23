@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">அழிக்கப்படுகிறது…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 கோப்பு வந்தது</string>
     <string name="file_viewer_open_save">📂 திற / சேமி</string>
     <string name="pick_image">படத்தைத் தேர்ந்தெடு</string>
     <string name="cd_save_current_image">இந்தப் படத்தைச் சேமி</string>

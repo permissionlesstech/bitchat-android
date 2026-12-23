@@ -372,7 +372,6 @@
     <string name="wipe_incomplete_retrying">Memadam…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Fail diterima</string>
     <string name="file_viewer_open_save">📂 Buka / Simpan</string>
     <string name="pick_image">Pilih imej</string>
     <string name="cd_save_current_image">Simpan imej ini</string>

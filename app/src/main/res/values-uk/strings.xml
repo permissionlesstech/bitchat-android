@@ -399,7 +399,6 @@
     <string name="wipe_incomplete_retrying">Стираємо…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Отримано файл</string>
     <string name="file_viewer_open_save">📂 Відкрити / Зберегти</string>
     <string name="pick_image">Вибрати зображення</string>
     <string name="cd_save_current_image">Зберегти це зображення</string>

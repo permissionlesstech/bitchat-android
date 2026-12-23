@@ -650,8 +650,10 @@ class MainActivity : OrientationAwareActivity() {
         super.onDestroy()
     }
 
-    /** The chat and its overview are two pages of one conversation, which ends with the last of them. */
+    /** A chat and the pages about it are one conversation, which ends with the last of them. */
     private fun endChatUnlessStillOpen(left: ConversationRoute, navigator: AppNavigator) {
+        // Turned, or in another language or text size: the same page is about to show again.
+        if (isChangingConfigurations) return
         if (!navigator.staysInConversation(left)) {
             chatViewModel.endPrivateChatIfShowing(left.conversationID)
         }

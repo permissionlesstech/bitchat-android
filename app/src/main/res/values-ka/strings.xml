@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">იშლება…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ფაილი მიღებულია</string>
     <string name="file_viewer_open_save">📂 გახსნა / შენახვა</string>
     <string name="pick_image">სურათის არჩევა</string>
     <string name="cd_save_current_image">ამ სურათის შენახვა</string>

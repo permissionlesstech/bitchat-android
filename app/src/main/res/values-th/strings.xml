@@ -372,7 +372,6 @@
     <string name="wipe_incomplete_retrying">กำลังลบ…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ได้รับไฟล์แล้ว</string>
     <string name="file_viewer_open_save">📂 เปิด / บันทึก</string>
     <string name="pick_image">เลือกรูปภาพ</string>
     <string name="cd_save_current_image">บันทึกรูปภาพปัจจุบัน</string>

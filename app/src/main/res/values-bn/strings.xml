@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">মোছা হচ্ছে…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ফাইল এসেছে</string>
     <string name="file_viewer_open_save">📂 খুলুন / সেভ করুন</string>
     <string name="pick_image">ছবি বেছে নিন</string>
     <string name="cd_save_current_image">এই ছবিটি সেভ করুন</string>

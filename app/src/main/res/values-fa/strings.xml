@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">در حال پاک‌سازی…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 فایل دریافت شد</string>
     <string name="file_viewer_open_save">📂 باز کردن / ذخیره</string>
     <string name="pick_image">انتخاب تصویر</string>
     <string name="cd_save_current_image">ذخیرهٔ تصویر فعلی</string>

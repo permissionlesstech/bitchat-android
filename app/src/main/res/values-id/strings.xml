@@ -372,7 +372,6 @@
     <string name="wipe_incomplete_retrying">Menghapus…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 File diterima</string>
     <string name="file_viewer_open_save">📂 Buka / Simpan</string>
     <string name="pick_image">Pilih gambar</string>
     <string name="cd_save_current_image">Simpan gambar ini</string>

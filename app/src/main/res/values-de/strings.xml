@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Wird gelöscht…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Datei empfangen</string>
     <string name="file_viewer_open_save">📂 Öffnen / Speichern</string>
     <string name="pick_image">Bild auswählen</string>
     <string name="cd_save_current_image">Aktuelles Bild speichern</string>

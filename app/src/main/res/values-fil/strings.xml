@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Binubura…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 May natanggap na file</string>
     <string name="file_viewer_open_save">📂 Buksan / I-save</string>
     <string name="pick_image">Pumili ng larawan</string>
     <string name="cd_save_current_image">I-save ang larawang ito</string>

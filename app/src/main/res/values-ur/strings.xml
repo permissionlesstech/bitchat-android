@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">مٹایا جا رہا ہے…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 فائل موصول ہوئی</string>
     <string name="file_viewer_open_save">📂 کھولیں / محفوظ کریں</string>
     <string name="pick_image">تصویر منتخب کریں</string>
     <string name="cd_save_current_image">موجودہ تصویر محفوظ کریں</string>

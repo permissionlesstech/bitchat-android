@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Siliniyor…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Dosya alındı</string>
     <string name="file_viewer_open_save">📂 Aç / Kaydet</string>
     <string name="pick_image">Görsel seç</string>
     <string name="cd_save_current_image">Bu görseli kaydet</string>

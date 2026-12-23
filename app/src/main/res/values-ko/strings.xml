@@ -372,7 +372,6 @@
     <string name="wipe_incomplete_retrying">삭제하는 중…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 파일 받음</string>
     <string name="file_viewer_open_save">📂 열기 / 저장</string>
     <string name="pick_image">이미지 선택</string>
     <string name="cd_save_current_image">현재 이미지 저장</string>

@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Wissen…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Bestand ontvangen</string>
     <string name="file_viewer_open_save">📂 Openen / Opslaan</string>
     <string name="pick_image">Afbeelding kiezen</string>
     <string name="cd_save_current_image">Huidige afbeelding opslaan</string>

@@ -399,7 +399,6 @@
     <string name="wipe_incomplete_retrying">Wymazywanie…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Otrzymano plik</string>
     <string name="file_viewer_open_save">📂 Otwórz / Zapisz</string>
     <string name="pick_image">Wybierz obraz</string>
     <string name="cd_save_current_image">Zapisz ten obraz</string>

@@ -53,7 +53,7 @@ fun FileViewerDialog(
 
     PaperAlertDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(R.string.file_viewer_title).withoutLeadingSymbols(),
+        title = stringResource(R.string.cd_file),
         confirm = PaperDialogAction(
             text = stringResource(R.string.file_viewer_open_save).withoutLeadingSymbols(),
             onClick = {

@@ -372,7 +372,6 @@
     <string name="wipe_incomplete_retrying">消去中…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ファイルを受信しました</string>
     <string name="file_viewer_open_save">📂 開く / 保存</string>
     <string name="pick_image">画像を選択</string>
     <string name="cd_save_current_image">表示中の画像を保存</string>

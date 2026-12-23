@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">مٹ رہیا اے…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 فائل ملی</string>
     <string name="file_viewer_open_save">📂 کھولو / سیو کرو</string>
     <string name="pick_image">تصویر چُنو</string>
     <string name="cd_save_current_image">موجودہ تصویر سیو کرو</string>

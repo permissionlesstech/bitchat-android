@@ -372,7 +372,6 @@
     <string name="wipe_incomplete_retrying">Đang xóa…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Đã nhận tệp</string>
     <string name="file_viewer_open_save">📂 Mở / Lưu</string>
     <string name="pick_image">Chọn hình ảnh</string>
     <string name="cd_save_current_image">Lưu hình ảnh hiện tại</string>

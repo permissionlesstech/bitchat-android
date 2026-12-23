@@ -417,7 +417,6 @@
     <string name="wipe_incomplete_retrying">جارٍ المحو…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 تم استلام ملف</string>
     <string name="file_viewer_open_save">📂 فتح / حفظ</string>
     <string name="pick_image">اختيار صورة</string>
     <string name="cd_save_current_image">حفظ الصورة الحالية</string>

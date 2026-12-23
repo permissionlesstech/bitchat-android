@@ -98,7 +98,7 @@ components:
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
 - Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: messages, private
-  chat, the overview of a person or group, profile, settings, channels, Place Feed, verification, debug) slide in from the side, so their header
+  chat, the overview of a person or group, what was shared in a chat, profile, settings, channels, Place Feed, verification, debug) slide in from the side, so their header
   offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, new
   group, adding members, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
   which one they are in; a sheet opened from inside a page still gets its close button.
@@ -182,12 +182,23 @@ read as a second family.
   the last row of Settings, in red.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
-  (`OverviewHero`), then Verify, Favorite, Mute and Block for a person, or the members of a group.
-  The chat stays open behind it. Actions that cannot work, such as
-  Favorite for someone known only by a Nostr key, are left out.
+  (`OverviewHero`), then round buttons for what to do now (`OverviewActions`): Message (a person
+  only), Walkie-talkie and Mute, which is filled with `action` while on. The chat stays open behind
+  it. Actions that cannot work are left out and the rest stay centred: Walkie-talkie needs someone
+  on the mesh, Favorite needs more than a Nostr key.
+- **A person** goes on with Verify and Favorite, Shared, the groups in common and Block. **A group**
+  goes on with Crew radar, Shared, its members and Leave. Members lead to their profile, whose
+  Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
+- **Shared** is one line of the latest photos and files (`SharedMediaStrip`). When there are more,
+  its label leads to all of them: photos as a grid, files as a list. Sections with nothing in them
+  are not shown.
+- The Crew radar row says the one thing that matters now: who asked for help (red), then our own
+  sharing, then how many others share. It never reads the location itself.
 - A chat is encrypted unless the header says otherwise: a lock appears only when the secure session
   failed, open and red. A failed session is red everywhere, even for a verified person.
-- Blocking covers every identity we know, mesh and Nostr, and closes the chat. Tapping a blocked person in Messages offers to unblock them.
+- Blocking covers every identity we know, mesh and Nostr, and closes the chat.
+  Everyone blocked is listed in Settings, with a button to unblock them. Their profile and their row
+  in Messages offer it too.
 
 ## Conversation
 

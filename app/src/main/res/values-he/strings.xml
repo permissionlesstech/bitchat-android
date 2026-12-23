@@ -390,7 +390,6 @@
     <string name="wipe_incomplete_retrying">מוחק…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 התקבל קובץ</string>
     <string name="file_viewer_open_save">📂 פתיחה / שמירה</string>
     <string name="pick_image">בחירת תמונה</string>
     <string name="cd_save_current_image">שמירת התמונה הנוכחית</string>

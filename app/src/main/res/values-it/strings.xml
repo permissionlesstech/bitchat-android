@@ -390,7 +390,6 @@
     <string name="wipe_incomplete_retrying">Cancellazione…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 File ricevuto</string>
     <string name="file_viewer_open_save">📂 Apri / Salva</string>
     <string name="pick_image">Scegli immagine</string>
     <string name="cd_save_current_image">Salva questa immagine</string>

@@ -381,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Mamafa…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Rakitra voaray</string>
     <string name="file_viewer_open_save">📂 Hanokatra / Hitahiry</string>
     <string name="pick_image">Hifidy sary</string>
     <string name="cd_save_current_image">Hitahiry ity sary ity</string>

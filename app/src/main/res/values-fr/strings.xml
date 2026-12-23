@@ -390,7 +390,6 @@
     <string name="wipe_incomplete_retrying">Effacement…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Fichier reçu</string>
     <string name="file_viewer_open_save">📂 Ouvrir / Enregistrer</string>
     <string name="pick_image">Choisir une image</string>
     <string name="cd_save_current_image">Enregistrer cette image</string>

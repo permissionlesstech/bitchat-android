@@ -389,7 +389,6 @@
     <string name="wipe_incomplete_retrying">Wiping…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 File Received</string>
     <string name="file_viewer_open_save">📂 Open / Save</string>
     <string name="pick_image">Pick image</string>
     <string name="cd_save_current_image">Save current image</string>
