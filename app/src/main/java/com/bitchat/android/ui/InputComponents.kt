@@ -109,9 +109,8 @@ class SlashCommandVisualTransformation(
     private val commandBackground: Color,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
-        val slashCommandRegex = Regex("(/\\w+)(?=\\s|$)")
         val builder = AnnotatedString.Builder(text)
-        slashCommandRegex.findAll(text.text).forEach { match ->
+        SLASH_COMMAND_REGEX.findAll(text.text).forEach { match ->
             builder.addStyle(
                 style = SpanStyle(
                     color = commandColor,
@@ -128,6 +127,10 @@ class SlashCommandVisualTransformation(
             text = builder.toAnnotatedString(),
             offsetMapping = OffsetMapping.Identity
         )
+    }
+
+    private companion object {
+        val SLASH_COMMAND_REGEX = Regex("(/\\w+)(?=\\s|$)")
     }
 }
 
