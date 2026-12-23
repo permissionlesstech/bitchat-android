@@ -49,6 +49,8 @@ class UniversalApkManager(
 
         // Download buffer size (128KB)
         private const val BUFFER_SIZE = 128 * 1024
+        private val SAFE_VERSION_REGEX = Regex("[^A-Za-z0-9._-]")
+        private val SHA256_HEX_REGEX = Regex("[a-f0-9]{64}")
     }
 
     private val cacheDir: File
@@ -230,7 +232,7 @@ class UniversalApkManager(
                     ensureActive()
 
                     val version = downloadedVersionName(tempFile)
-                    val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val safeVersion = version.replace(SAFE_VERSION_REGEX, "_")
                     val finalFileName = "$APK_FILE_PREFIX$safeVersion.apk"
                     val finalFile = File(cacheDir, finalFileName)
                     // Package parsing above is blocking. A cancellation arriving while it runs
@@ -750,7 +752,7 @@ class UniversalApkManager(
             }
 
             checkDiskSpace(installedApk.length())
-            val safeVersion = installedVersion.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val safeVersion = installedVersion.replace(SAFE_VERSION_REGEX, "_")
             val variantSuffix = when (installedVariant) {
                 ShareableApkVariant.UNIVERSAL -> ""
                 ShareableApkVariant.ARM64 -> "-arm64-v8a"
@@ -881,7 +883,7 @@ class UniversalApkManager(
             .replace(":", "")
             .trim()
             .lowercase()
-            .takeIf { it.matches(Regex("[a-f0-9]{64}")) }
+            .takeIf { it.matches(SHA256_HEX_REGEX) }
     }
 
     /**
