@@ -275,14 +275,23 @@ class ConversationRepository constructor(
     /**
      * Deletes a conversation that [restoreConversationAndWait] may still bring back. Its photos,
      * voice notes and files therefore stay on disk until [deletePendingMedia] is called with the
-     * same [deletionID].
+     * same [deletionID]. Returns what a restore needs besides the messages, or null if the
+     * conversation could not be deleted.
      */
     suspend fun deleteConversationKeepingMediaAndWait(
         conversationID: String,
         aliases: Set<String>,
         deletionID: String
-    ): Boolean = withContext(dispatcher) {
-        deleteConversationLocked(conversationID, aliases, pendingDeletionID = deletionID)
+    ): KeptConversationState? = withContext(dispatcher) {
+        val state = try {
+            KeptConversationState(writtenTo = database.isWrittenTo(aliases + conversationID))
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to read the conversation to delete: ${error.message}")
+            return@withContext null
+        }
+        state.takeIf {
+            deleteConversationLocked(conversationID, aliases, pendingDeletionID = deletionID)
+        }
     }
 
     /**
@@ -310,7 +319,8 @@ class ConversationRepository constructor(
         aliases: Set<String>,
         displayName: String?,
         messages: List<BitchatMessage>,
-        readMessageIDs: Set<String>
+        readMessageIDs: Set<String>,
+        writtenTo: Boolean
     ): Boolean = withContext(dispatcher) {
         try {
             deleteStoredMedia(
@@ -319,7 +329,8 @@ class ConversationRepository constructor(
                     aliases,
                     displayName,
                     messages,
-                    readMessageIDs
+                    readMessageIDs,
+                    writtenTo
                 )
             )
             _storeState.value = ConversationStoreState.Ready
@@ -450,13 +461,30 @@ data class PersistedConversationSnapshot(
     val arrivalSequenceByMessageID: Map<String, Long> = emptyMap()
 )
 
-/** Tells the people we chose to talk to from strangers, who only get part of the storage. */
+/** What a deleted conversation's messages do not tell, for a restore. */
+data class KeptConversationState(
+    /** Whether we ever wrote there, even if none of our messages are left. */
+    val writtenTo: Boolean
+)
+
+data class KnownContacts(
+    /** Every ID under which a conversation with a favorite or verified person may be stored. */
+    val conversationIDs: Set<String>,
+    /** False if some could not be looked up, so that a missing ID does not mean a stranger. */
+    val isComplete: Boolean
+)
+
+/**
+ * Tells the people we chose to talk to from strangers, who only get part of the storage.
+ *
+ * Messages are stored and deleted from the start of the process on, so the answers may only need
+ * the given context, not a running mesh or anything else that is set up later.
+ */
 internal interface ConversationTrust {
     /** Whether we wrote [message]. Must not rely on anything a sender can choose, like a name. */
-    fun isOwnMessage(message: BitchatMessage): Boolean
+    fun isOwnMessage(context: Context, message: BitchatMessage): Boolean
 
-    /** Every ID under which a conversation with a favorite or verified person may be stored. */
-    fun contactConversationIDs(): Set<String>
+    fun knownContacts(context: Context): KnownContacts
 }
 
 /**
@@ -1271,6 +1299,16 @@ internal class ConversationDatabase(
             }
         }
 
+    /** Whether we ever wrote in the conversation stored under any of [conversationIDs]. */
+    fun isWrittenTo(conversationIDs: Set<String>): Boolean = writableDatabase.inTransaction {
+        conversationIDs.filter(String::isNotBlank).any { value ->
+            rawQuery(
+                "SELECT 1 FROM conversations WHERE conversation_id = ? AND written_to = 1",
+                arrayOf(resolveStoredConversationLocked(this, value))
+            ).use { it.moveToFirst() }
+        }
+    }
+
     /**
      * The files [deleteConversation] kept for [deletionID] that nothing else uses: no message and
      * no other deletion that can still be undone. With a null [deletionID], as on start, when no
@@ -1417,7 +1455,8 @@ internal class ConversationDatabase(
         aliases: Set<String>,
         displayName: String?,
         messages: List<BitchatMessage>,
-        readMessageIDs: Set<String>
+        readMessageIDs: Set<String>,
+        writtenTo: Boolean
     ): Set<String> {
         if (messages.isEmpty()) return emptySet()
         val now = System.currentTimeMillis()
@@ -1449,6 +1488,7 @@ internal class ConversationDatabase(
                     markWrittenToLocked(this, conversationID, message)
                 }
             }
+            if (writtenTo) markWrittenToLocked(this, conversationID)
             updateConversationMetadataLocked(this, conversationID, displayName, now)
         }
         return pruneToRetentionLimits()
@@ -1601,7 +1641,12 @@ internal class ConversationDatabase(
         conversationID: String,
         message: BitchatMessage
     ) {
-        if (!trust.isOwnMessage(message)) return
+        if (trust.isOwnMessage(applicationContext, message)) {
+            markWrittenToLocked(db, conversationID)
+        }
+    }
+
+    private fun markWrittenToLocked(db: SQLiteDatabase, conversationID: String) {
         db.execSQL(
             "UPDATE conversations SET written_to = 1 WHERE conversation_id = ? AND written_to = 0",
             arrayOf(conversationID)
@@ -1610,8 +1655,11 @@ internal class ConversationDatabase(
 
     /** People become and stop being contacts elsewhere, so this is looked up when it matters. */
     private fun refreshContactsLocked(db: SQLiteDatabase) {
-        db.execSQL("UPDATE conversations SET is_contact = 0 WHERE is_contact = 1")
-        trust.contactConversationIDs().chunked(400).forEach { ids ->
+        val contacts = trust.knownContacts(applicationContext)
+        if (contacts.isComplete) {
+            db.execSQL("UPDATE conversations SET is_contact = 0 WHERE is_contact = 1")
+        }
+        contacts.conversationIDs.chunked(400).forEach { ids ->
             val placeholders = ids.joinToString(",") { "?" }
             db.execSQL(
                 """

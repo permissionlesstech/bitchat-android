@@ -874,15 +874,11 @@ object AppStateStore {
             buildDeletedConversationLocked(peerOrConversationID)
         }
         val repository = conversationRepository ?: return null
-        if (
-            !repository.deleteConversationKeepingMediaAndWait(
-                deletion.conversationID,
-                deletion.aliases,
-                deletion.deletionID
-            )
-        ) {
-            return null
-        }
+        val keptState = repository.deleteConversationKeepingMediaAndWait(
+            deletion.conversationID,
+            deletion.aliases,
+            deletion.deletionID
+        ) ?: return null
         synchronized(this) {
             val updated = _privateMessages.value.toMutableMap()
             updated.keys.toList().forEach { key ->
@@ -916,7 +912,7 @@ object AppStateStore {
                 _selectedPrivateChatPeer.value = null
             }
         }
-        return deletion
+        return deletion.copy(writtenTo = keptState.writtenTo)
     }
 
     suspend fun restoreDeletedConversation(
@@ -935,7 +931,8 @@ object AppStateStore {
                 aliases = deletion.aliases,
                 displayName = restoredDisplayName,
                 messages = deletion.messages,
-                readMessageIDs = deletion.readMessageIDs
+                readMessageIDs = deletion.readMessageIDs,
+                writtenTo = deletion.writtenTo
             )
         ) {
             return false
@@ -1481,6 +1478,8 @@ data class DeletedPrivateConversation(
     val wasPinned: Boolean = false,
     val wasMuted: Boolean = false,
     val draft: String? = null,
+    /** Whether we ever wrote there, even if none of our messages are left. */
+    val writtenTo: Boolean = false,
     /** Names the files this deletion keeps for an undo, apart from those of other deletions. */
     val deletionID: String = java.util.UUID.randomUUID().toString()
 ) {

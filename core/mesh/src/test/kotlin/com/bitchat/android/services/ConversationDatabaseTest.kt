@@ -1082,8 +1082,15 @@ class ConversationDatabaseTest {
             database.loadSnapshot().chats.getValue("contact_alice").map { it.id }
         )
 
-        // Somebody who is no contact any more is a stranger again.
+        // Contacts that cannot be looked up right now remain contacts.
         trust.contacts = emptySet()
+        trust.isComplete = false
+        repeat(10) { add("another-$it", listOf("extra-$it"), isRead = false) }
+        database.pruneToRetentionLimits()
+        assertEquals(2, database.loadSnapshot().chats.getValue("contact_alice").size)
+
+        // Somebody who is no contact any more is a stranger again.
+        trust.isComplete = true
         repeat(10) { add("other-$it", listOf("more-$it"), isRead = false) }
         database.pruneToRetentionLimits()
         assertFalse(database.loadSnapshot().chats.containsKey("contact_alice"))
@@ -1107,9 +1114,29 @@ class ConversationDatabaseTest {
         database.deleteConversation("bob", setOf("bob"))
         assertEquals(setOf("contact_alice"), database.writtenTo())
         database.restoreConversation(
-            "bob", setOf("bob"), "bob", listOf(message("own-1", "me", 1L)), setOf("own-1")
+            "bob", setOf("bob"), "bob", listOf(message("own-1", "me", 1L)), setOf("own-1"),
+            writtenTo = false
         )
         assertEquals(setOf("contact_alice", "bob"), database.writtenTo())
+    }
+
+    @Test
+    fun `an undone deletion spares someone we wrote to whose messages alone are left`() {
+        reopen(maxTotal = 8)
+        add("friend", listOf("own-0") + (0 until 4).map { "friend-$it" }, isRead = true)
+        database.deleteMessage("own-0")
+        val kept = database.loadSnapshot().chats.getValue("friend")
+        assertTrue(database.isWrittenTo(setOf("friend")))
+        database.deleteConversation("friend", setOf("friend"))
+        assertFalse(database.isWrittenTo(setOf("friend")))
+        repeat(8) { add("stranger-$it", listOf("spam-$it"), isRead = true) }
+
+        database.restoreConversation(
+            "friend", setOf("friend"), "friend", kept, kept.map { it.id }.toSet(),
+            writtenTo = true
+        )
+
+        assertEquals(kept, database.loadSnapshot().chats["friend"])
     }
 
     @Test
@@ -1132,8 +1159,10 @@ class ConversationDatabaseTest {
     /** Messages count as ours if their ID says so. */
     private class FakeTrust : ConversationTrust {
         var contacts = emptySet<String>()
-        override fun isOwnMessage(message: BitchatMessage) = message.id.startsWith("own-")
-        override fun contactConversationIDs() = contacts
+        var isComplete = true
+        override fun isOwnMessage(context: Context, message: BitchatMessage) =
+            message.id.startsWith("own-")
+        override fun knownContacts(context: Context) = KnownContacts(contacts, isComplete)
     }
 
     private fun reopen(maxPerConversation: Int = 1_000, maxTotal: Int) {

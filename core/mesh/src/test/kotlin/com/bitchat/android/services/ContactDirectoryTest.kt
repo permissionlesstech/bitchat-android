@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import android.content.Context
 import android.os.Build
+import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
@@ -76,10 +77,69 @@ class ContactDirectoryTest {
             senderPeerID = peerID
         )
 
-        assertTrue(ContactDirectory.isOwnMessage(message("me", "1111222233334444")))
-        assertFalse(ContactDirectory.isOwnMessage(message("me", "5555666677778888")))
-        assertFalse(ContactDirectory.isOwnMessage(message("me", null)))
-        assertFalse(ContactDirectory.isOwnMessage(message("system", "1111222233334444")))
+        fun isOwn(message: BitchatMessage) =
+            ContactDirectory.isOwnMessage(RuntimeEnvironment.getApplication(), message)
+
+        assertTrue(isOwn(message("me", "1111222233334444")))
+        assertFalse(isOwn(message("me", "5555666677778888")))
+        assertFalse(isOwn(message("me", null)))
+        assertFalse(isOwn(message("system", "1111222233334444")))
+    }
+
+    @Test
+    fun `our own messages are known without a running mesh`() {
+        val context = RuntimeEnvironment.getApplication()
+        val publicKey = ByteArray(32) { 7 }
+        val message = BitchatMessage(
+            sender = "me", content = "hello", timestamp = Date(1L), isPrivate = true,
+            senderPeerID = ContactIdentityResolver.fingerprintHex(publicKey).take(16)
+        )
+        assertNull(ContactDirectory.ownPeerID(context))
+        assertFalse(ContactDirectory.isOwnMessage(context, message))
+        assertFalse(ContactDirectory.isOwnMessage(context, message.copy(senderPeerID = "")))
+
+        identityManager.saveStaticKey(ByteArray(32) { 8 }, publicKey)
+
+        assertTrue(ContactDirectory.isOwnMessage(context, message))
+        assertFalse(ContactDirectory.isOwnMessage(context, message.copy(senderPeerID = "")))
+    }
+
+    @Test
+    fun `the cleanup on start spares verified people before anything else is set up`() {
+        val context = RuntimeEnvironment.getApplication()
+        // As in a new process, where neither the mesh nor the UI has started yet.
+        ContactDirectory::class.java.getDeclaredField("appContext")
+            .apply { isAccessible = true }
+            .set(null, null)
+        val fingerprint = "ab".repeat(32)
+        identityManager.setVerifiedFingerprint(fingerprint, true)
+        val databaseName = "contact-directory-test-${UUID.randomUUID()}.db"
+        val database = ConversationDatabase(
+            context, databaseName, maxMessagesTotal = 8,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        fun receive(conversationID: String, id: String) = database.upsertMessage(
+            conversationID, setOf(conversationID), null,
+            BitchatMessage(
+                id = id, sender = "someone", content = "hello", timestamp = Date(1L),
+                isPrivate = true
+            ),
+            isRead = true
+        )
+
+        try {
+            repeat(3) { receive("contact_$fingerprint", "verified-$it") }
+            repeat(10) { receive("stranger-$it", "spam-$it") }
+            database.pruneToRetentionLimits()
+
+            assertEquals(
+                listOf("verified-0", "verified-1", "verified-2"),
+                database.loadSnapshot().chats["contact_$fingerprint"]?.map { it.id }
+            )
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
+        }
     }
 
     @Test
@@ -87,10 +147,26 @@ class ContactDirectoryTest {
         val fingerprint = "ab".repeat(32)
         identityManager.setVerifiedFingerprint(fingerprint, true)
 
-        val contacts = ContactDirectory.contactConversationIDs()
+        val contacts = ContactDirectory.knownContacts(RuntimeEnvironment.getApplication())
 
-        assertTrue("contact_$fingerprint" in contacts)
-        assertTrue(fingerprint.take(16) in contacts)
+        assertTrue("contact_$fingerprint" in contacts.conversationIDs)
+        assertTrue(fingerprint.take(16) in contacts.conversationIDs)
+    }
+
+    @Test
+    fun `contacts are only complete if every source of them could be read`() {
+        val context = RuntimeEnvironment.getApplication()
+        FavoritesPersistenceService.initializeForTesting(identityManager)
+        try {
+            assertTrue(ContactDirectory.knownContacts(context).isComplete)
+
+            ContactDirectory.identityManagerProvider = { error("storage is locked") }
+            assertFalse(ContactDirectory.knownContacts(context).isComplete)
+        } finally {
+            FavoritesPersistenceService.resetForTesting()
+        }
+        ContactDirectory.identityManagerProvider = { identityManager }
+        assertFalse(ContactDirectory.knownContacts(context).isComplete)
     }
 
     @Test

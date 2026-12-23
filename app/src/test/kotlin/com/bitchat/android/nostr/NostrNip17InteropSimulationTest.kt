@@ -1,8 +1,10 @@
 package com.bitchat.android.nostr
 
+import android.content.Context
 import android.os.Build
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
@@ -13,6 +15,7 @@ import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.MessageRouter
@@ -28,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -103,6 +107,7 @@ class NostrNip17InteropSimulationTest {
         MessageRouter.disableSchedulerForTesting = false
         NostrPeerInteropStore.shared.resetForTesting()
         ContactDirectory.accountDmPubkeyProvider = { null }
+        ContactDirectory.identityManagerProvider = { SecureIdentityStateManager(it) }
         GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
         AppStateStore.clear()
@@ -581,6 +586,16 @@ class NostrNip17InteropSimulationTest {
     @Test
     fun `self-copy from another client on this account is outgoing history with its recipient`() {
         val app = RuntimeEnvironment.getApplication()
+        // Only Nostr is running, so who we are has to come from the stored identity.
+        val identity = SecureIdentityStateManager(
+            app.getSharedPreferences("identity-${UUID.randomUUID()}", Context.MODE_PRIVATE),
+            testOnly = true
+        )
+        val publicKey = ByteArray(32) { 7 }
+        identity.saveStaticKey(ByteArray(32) { 8 }, publicKey)
+        val ownPeerID = ContactIdentityResolver.fingerprintHex(publicKey).take(16)
+        ContactDirectory.identityManagerProvider = { identity }
+        ContactDirectory.initialize(app) { null }
         val androidAccount = NostrIdentity.generate()
         val externalPeer = NostrIdentity.generate()
         val accountOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
@@ -605,7 +620,7 @@ class NostrNip17InteropSimulationTest {
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate> {
-                    on { getMyPeerID() } doReturn "1122334455667788"
+                    on { getMyPeerID() } doReturn ""
                 }
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -638,8 +653,8 @@ class NostrNip17InteropSimulationTest {
         assertEquals("Sent from my other client", mirrored!!.content)
         assertEquals("AndroidUser", mirrored.sender)
         // It stays outgoing after a nickname change, like messages sent from this device.
-        assertEquals("1122334455667788", mirrored.senderPeerID)
-        assertTrue(mirrored.isFromSelf("RenamedUser", "1122334455667788"))
+        assertEquals(ownPeerID, mirrored.senderPeerID)
+        assertTrue(mirrored.isFromSelf("RenamedUser", ownPeerID))
         assertEquals(DeliveryStatus.Sent, mirrored.deliveryStatus)
         assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
         assertTrue(accountOutbound.isEmpty())
@@ -652,6 +667,9 @@ class NostrNip17InteropSimulationTest {
             NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
             NostrPeerInteropStore.shared.mode(externalPeer.publicKeyHex)
         )
+        // Having written to them keeps their chat from being cleaned up like a stranger's.
+        val deletion = runBlocking { AppStateStore.deletePrivateConversationAndWait(peerConvKey) }
+        assertTrue(deletion!!.writtenTo)
     }
 
     @Test

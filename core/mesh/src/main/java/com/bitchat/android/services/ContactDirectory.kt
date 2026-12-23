@@ -143,29 +143,44 @@ object ContactDirectory : ConversationTrust {
         return aliases
     }
 
+    /**
+     * The peer ID of this device, or null if it has no identity yet. It is the start of our
+     * fingerprint, so it is known without a mesh too, as on start or while only Nostr runs.
+     */
+    fun ownPeerID(context: Context): String? = meshProvider?.invoke()?.myPeerID
+        ?: runCatching { identityManagerProvider(context).loadStaticKey() }.getOrNull()
+            ?.let { (_, publicKey) -> ContactIdentityResolver.fingerprintHex(publicKey).take(16) }
+
     /** Everything we send carries our own peer ID, whichever transport takes it. */
-    override fun isOwnMessage(message: BitchatMessage): Boolean {
-        val ownPeerID = meshProvider?.invoke()?.myPeerID ?: return false
+    override fun isOwnMessage(context: Context, message: BitchatMessage): Boolean {
+        val senderPeerID = message.senderPeerID ?: return false
         return message.sender != "system" &&
-            message.senderPeerID.equals(ownPeerID, ignoreCase = true)
+            ContactIdentityResolver.isMeshPeerId(senderPeerID) &&
+            senderPeerID.equals(ownPeerID(context), ignoreCase = true)
     }
 
-    override fun contactConversationIDs(): Set<String> = buildSet {
-        val fingerprints = appContext?.let { context ->
-            runCatching { identityManagerProvider(context).getVerifiedFingerprints() }.getOrNull()
-        }.orEmpty().toMutableSet()
-        runCatching { FavoritesPersistenceService.shared.getOurFavorites() }.getOrNull()
-            ?.forEach { favorite ->
+    override fun knownContacts(context: Context): KnownContacts {
+        val verified = runCatching { identityManagerProvider(context).getVerifiedFingerprints() }
+        val favorites = runCatching { FavoritesPersistenceService.shared.getOurFavorites() }
+        val conversationIDs = buildSet {
+            val fingerprints = verified.getOrDefault(emptySet()).toMutableSet()
+            favorites.getOrDefault(emptyList()).forEach { favorite ->
                 fingerprints += ContactIdentityResolver.fingerprintHex(favorite.peerNoisePublicKey)
                 favorite.peerNostrPublicKey
                     ?.let(ContactIdentityResolver::nostrAliasForPubkey)
                     ?.let(::add)
             }
-        fingerprints.forEach { fingerprint ->
-            ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint)?.let(::add)
-            // The peer ID is the start of the fingerprint.
-            add(fingerprint.take(16).lowercase())
+            fingerprints.forEach { fingerprint ->
+                ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint)
+                    ?.let(::add)
+                // The peer ID is the start of the fingerprint.
+                add(fingerprint.take(16).lowercase())
+            }
         }
+        return KnownContacts(
+            conversationIDs = conversationIDs,
+            isComplete = verified.isSuccess && favorites.isSuccess
+        )
     }
 
     private fun noiseKeyForAlias(value: String): ByteArray? {
