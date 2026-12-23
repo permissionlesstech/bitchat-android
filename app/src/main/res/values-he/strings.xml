@@ -82,7 +82,6 @@
     <string name="group_cannot_demote_creator">מי שיצר את הקבוצה תמיד מנהל אותה</string>
     <string name="group_unavailable">הקבוצה הפרטית הזו לא זמינה</string>
     <string name="group_send_failed">לא ניתן להצפין את ההודעה</string>
-    <string name="group_media_voice_only">אפשר לשלוח בקבוצות הודעות קוליות, אבל עדיין לא קבצים אחרים</string>
     <string name="message_not_delivered_retry">לא נמסרה · יש להקיש כדי לנסות שוב</string>
     <string name="media_retry_file_gone">לא ניתן לשלוח שוב: הקובץ כבר לא נמצא בטלפון הזה.</string>
     <string name="group_message_not_delivered">לא נמסרה</string>
@@ -106,6 +105,11 @@
     <string name="crew_radar_center_local">המיקום שלך במרכז · לא משותף</string>
     <string name="crew_radar_center_member">מרחקים מ-%1$s</string>
     <string name="crew_radar_center_middle">החבורה במרכז</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">משתתף אחד משתף מיקום</item>
+        <item quantity="two">שני משתתפים משתפים מיקום</item>
+        <item quantity="other">%1$d משתתפים משתפים מיקום</item>
+    </plurals>
     <string name="crew_radar_no_pins">אף אחד עדיין לא משתף מיקום.</string>
     <string name="crew_radar_no_other_pins">אף אחד אחר עדיין לא משתף מיקום.</string>
     <string name="cd_crew_radar_summary">רדאר החבורה. %1$s</string>
@@ -201,12 +205,19 @@
     <string name="cd_messages_unread">הודעות, יש הודעות שלא נקראו</string>
     <string name="profile_title">פרופיל</string>
     <string name="person_mute">השתקה</string>
+    <string name="person_muted">מושתק</string>
+    <string name="person_message">הודעה</string>
+    <string name="person_groups_in_common">קבוצות משותפות</string>
+    <string name="shared_media_title">שיתופים</string>
+    <string name="shared_media_all">הכול (%1$d)</string>
+    <string name="shared_media_photos">תמונות</string>
+    <string name="shared_media_files">קבצים</string>
     <string name="person_block">חסימה</string>
     <string name="person_unblock">ביטול חסימה</string>
     <string name="person_unblock_title">לבטל את החסימה של %1$s?</string>
     <string name="person_unblock_text">הודעות מהאדם הזה יתקבלו שוב.</string>
     <string name="person_block_title">לחסום את %1$s?</string>
-    <string name="person_block_text">הודעות מהאדם הזה לא יתקבלו. כדי לבטל את החסימה, יש להקיש על השם ב״הודעות״.</string>
+    <string name="person_block_text">הודעות מהאדם הזה לא יתקבלו. אפשר לבטל את החסימה בהגדרות.</string>
     <string name="command_clear">ניקוי הצ׳אט הזה</string>
     <string name="command_clear_next">שליחה תנקה את הצ׳אט הזה</string>
     <string name="command_hug">שליחת חיבוק</string>
@@ -379,7 +390,6 @@
     <string name="wipe_incomplete_retrying">מוחק…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 התקבל קובץ</string>
     <string name="file_viewer_open_save">📂 פתיחה / שמירה</string>
     <string name="pick_image">בחירת תמונה</string>
     <string name="cd_save_current_image">שמירת התמונה הנוכחית</string>
@@ -977,6 +987,8 @@
     <string name="bridge_people_section_title">מעבר לגשר</string>
     <string name="cd_bridge_scope_bridged">דרך הגשר: ההודעות מגיעות גם לאנשים שמעבר לגשר ה-mesh</string>
     <string name="cd_bridge_scope_nearby_only">רק בסביבה: ההודעות נשארות בטווח הרדיו המקומי</string>
+    <string name="bridge_scope_bridged_hint">בסביבה + אינטרנט</string>
+    <string name="bridge_scope_nearby_only">רק בסביבה</string>
     <string name="cd_bridged_message">הגיעה דרך גשר mesh</string>
     <string name="cd_bridged_peers">אנשים מעבר לגשר: %1$d</string>
 

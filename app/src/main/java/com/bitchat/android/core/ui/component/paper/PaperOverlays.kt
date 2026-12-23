@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.paper
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -39,6 +40,8 @@ data class PaperMenuAction(
     val isDestructive: Boolean = false,
     /** For a menu that picks one of several: true for the current one, which gets a check. */
     val isSelected: Boolean? = null,
+    /** What choosing it means, in a second, quieter line. */
+    val description: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -50,7 +53,12 @@ fun PaperDropdownMenu(
     actions: List<PaperMenuAction>,
     modifier: Modifier = Modifier,
 ) {
-    PaperDropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier) {
+    PaperDropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        // Descriptions wrap instead of stretching the menu from edge to edge.
+        modifier = modifier.widthIn(max = MenuMaxWidth)
+    ) {
         PaperMenuItems(
             actions = actions.map { action ->
                 action.copy(
@@ -100,13 +108,21 @@ fun PaperMenuItems(
                 )
                 Spacer(Modifier.width(MenuIconGap))
             }
-            Text(
-                text = action.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (action.isSelected == true) FontWeight.SemiBold else null,
-                color = color,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = action.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (action.isSelected == true) FontWeight.SemiBold else null,
+                    color = color,
+                )
+                action.description?.let { description ->
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkMuted,
+                    )
+                }
+            }
             if (action.isSelected != null) {
                 Spacer(Modifier.width(MenuIconGap))
                 Box(Modifier.size(18.dp)) {
@@ -119,6 +135,7 @@ fun PaperMenuItems(
     }
 }
 
+private val MenuMaxWidth = 300.dp
 private val MenuRowPadding = 16.dp
 private val MenuIconSize = 18.dp
 private val MenuIconGap = 14.dp

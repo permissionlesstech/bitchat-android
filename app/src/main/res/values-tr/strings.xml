@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">grubun kurucusu her zaman yöneticidir</string>
     <string name="group_unavailable">bu özel grup kullanılamıyor</string>
     <string name="group_send_failed">mesaj şifrelenemedi</string>
-    <string name="group_media_voice_only">gruplarda sesli not gönderilebilir, diğer dosyalar henüz desteklenmiyor</string>
     <string name="message_not_delivered_retry">İletilmedi · Yeniden denemek için dokun</string>
     <string name="media_retry_file_gone">Yeniden gönderilemiyor: dosya artık bu telefonda değil.</string>
     <string name="group_message_not_delivered">İletilmedi</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">Merkezde sen varsın · paylaşılmıyor</string>
     <string name="crew_radar_center_member">Mesafelerin merkezi: %1$s</string>
     <string name="crew_radar_center_middle">Merkezde ekip var</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d kişi paylaşıyor</item>
+        <item quantity="other">%1$d kişi paylaşıyor</item>
+    </plurals>
     <string name="crew_radar_no_pins">Henüz kimse paylaşmıyor.</string>
     <string name="crew_radar_no_other_pins">Henüz başka kimse paylaşmıyor.</string>
     <string name="cd_crew_radar_summary">Ekip radarı. %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">Mesajlar, okunmamış</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Sessize al</string>
+    <string name="person_muted">Sessizde</string>
+    <string name="person_message">Mesaj</string>
+    <string name="person_groups_in_common">Ortak gruplar</string>
+    <string name="shared_media_title">Paylaşılanlar</string>
+    <string name="shared_media_all">Tümü (%1$d)</string>
+    <string name="shared_media_photos">Fotoğraflar</string>
+    <string name="shared_media_files">Dosyalar</string>
     <string name="person_block">Engelle</string>
     <string name="person_unblock">Engeli kaldır</string>
     <string name="person_unblock_title">%1$s için engel kaldırılsın mı?</string>
     <string name="person_unblock_text">Mesajlarını yeniden alırsın.</string>
     <string name="person_block_title">%1$s engellensin mi?</string>
-    <string name="person_block_text">Mesajlarını almazsın. Engeli kaldırmak için Mesajlar\'da kişiye dokun.</string>
+    <string name="person_block_text">Mesajlarını almazsın. Engeli Ayarlar\'dan kaldırabilirsin.</string>
     <string name="command_clear">Bu sohbeti temizle</string>
     <string name="command_clear_next">Bu sohbeti temizlemek için gönder</string>
     <string name="command_hug">Sarıl</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Siliniyor…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Dosya alındı</string>
     <string name="file_viewer_open_save">📂 Aç / Kaydet</string>
     <string name="pick_image">Görsel seç</string>
     <string name="cd_save_current_image">Bu görseli kaydet</string>
@@ -967,6 +976,8 @@
     <string name="bridge_people_section_title">Köprünün diğer ucunda</string>
     <string name="cd_bridge_scope_bridged">Köprülü: mesajlar mesh köprüsünün diğer ucundakilere de ulaşır</string>
     <string name="cd_bridge_scope_nearby_only">Yalnızca yakındakiler: mesajlar yerel menzilde kalır</string>
+    <string name="bridge_scope_bridged_hint">Yakındakiler + internet</string>
+    <string name="bridge_scope_nearby_only">Yalnızca yakındakiler</string>
     <string name="cd_bridged_message">Mesh köprüsü üzerinden geldi</string>
     <string name="cd_bridged_peers">Köprünün diğer ucunda %1$d kişi</string>
 

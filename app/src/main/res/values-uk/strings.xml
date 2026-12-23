@@ -83,7 +83,6 @@
     <string name="group_cannot_demote_creator">засновник групи завжди залишається адміном</string>
     <string name="group_unavailable">ця приватна група недоступна</string>
     <string name="group_send_failed">не вдалося зашифрувати повідомлення</string>
-    <string name="group_media_voice_only">у групи поки що можна надсилати голосові повідомлення, але не інші файли</string>
     <string name="message_not_delivered_retry">Не доставлено · Торкніться, щоб повторити</string>
     <string name="media_retry_file_gone">Не можна надіслати знову: файлу більше немає на цьому телефоні.</string>
     <string name="group_message_not_delivered">Не доставлено</string>
@@ -108,6 +107,12 @@
     <string name="crew_radar_center_local">У центрі ви · іншим не видно</string>
     <string name="crew_radar_center_member">У центрі %1$s</string>
     <string name="crew_radar_center_middle">У центрі вся група</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d людина ділиться</item>
+        <item quantity="few">%1$d людини діляться</item>
+        <item quantity="many">%1$d людей діляться</item>
+        <item quantity="other">%1$d людини діляться</item>
+    </plurals>
     <string name="crew_radar_no_pins">Поки що ніхто не ділиться геопозицією.</string>
     <string name="crew_radar_no_other_pins">Більше поки що ніхто не ділиться геопозицією.</string>
     <string name="cd_crew_radar_summary">Радар групи. %1$s</string>
@@ -208,12 +213,19 @@
     <string name="cd_messages_unread">Повідомлення, є непрочитані</string>
     <string name="profile_title">Профіль</string>
     <string name="person_mute">Без звуку</string>
+    <string name="person_muted">Без звуку</string>
+    <string name="person_message">Написати</string>
+    <string name="person_groups_in_common">Спільні групи</string>
+    <string name="shared_media_title">Фото та файли</string>
+    <string name="shared_media_all">Усі (%1$d)</string>
+    <string name="shared_media_photos">Фото</string>
+    <string name="shared_media_files">Файли</string>
     <string name="person_block">Заблокувати</string>
     <string name="person_unblock">Розблокувати</string>
     <string name="person_unblock_title">Розблокувати %1$s?</string>
     <string name="person_unblock_text">Ви знову отримуватимете повідомлення від цієї людини.</string>
     <string name="person_block_title">Заблокувати %1$s?</string>
-    <string name="person_block_text">Ви не отримуватимете повідомлень від цієї людини. Щоб розблокувати, торкніться її імені в розділі «Повідомлення».</string>
+    <string name="person_block_text">Ви не отримуватимете повідомлень від цієї людини. Розблокувати її можна в налаштуваннях.</string>
     <string name="command_clear">Очистити цей чат</string>
     <string name="command_clear_next">Надішліть, щоб очистити цей чат</string>
     <string name="command_hug">Обійняти когось</string>
@@ -387,7 +399,6 @@
     <string name="wipe_incomplete_retrying">Стираємо…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Отримано файл</string>
     <string name="file_viewer_open_save">📂 Відкрити / Зберегти</string>
     <string name="pick_image">Вибрати зображення</string>
     <string name="cd_save_current_image">Зберегти це зображення</string>
@@ -987,6 +998,8 @@
     <string name="bridge_people_section_title">За мостом</string>
     <string name="cd_bridge_scope_bridged">Через міст: повідомлення доходять і до людей по той бік моста mesh</string>
     <string name="cd_bridge_scope_nearby_only">Лише поруч: повідомлення не виходять за межі радіозв’язку</string>
+    <string name="bridge_scope_bridged_hint">Поруч + інтернет</string>
+    <string name="bridge_scope_nearby_only">Лише поруч</string>
     <string name="cd_bridged_message">Надійшло через міст mesh</string>
     <string name="cd_bridged_peers">Людей за мостом: %1$d</string>
 

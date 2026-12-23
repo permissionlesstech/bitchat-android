@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -60,19 +62,22 @@ private val PeerAvatarStarSize = 17.dp
 private val PeerAvatarVerifiedSize = 17.dp
 private val GroupAvatarShape = RoundedCornerShape(percent = 30)
 private const val MOSAIC_MEMBERS = 4
+private const val MAX_MARK_SCALE = 1.5f
 
 /**
  * A peer's avatar: a soft paper disc washed in the peer's identity hue with their initial set in
  * that hue. Offline peers drop to a plain sunken disc so they read as inactive at a glance.
  *
  * Status marks sit on small card-coloured buttons around the disc: the transport [badge] at the
- * bottom end, a favourite star at the top end and the verified seal at the top start.
+ * bottom end, a favourite star at the top end and the verified seal at the top start. They grow with
+ * the avatar up to [MAX_MARK_SCALE].
  */
 @Composable
 internal fun PeerAvatar(
     name: String,
     color: Color,
     modifier: Modifier = Modifier,
+    size: Dp = PeerAvatarSize,
     isFavorite: Boolean = false,
     theyFavoritedUs: Boolean = false,
     isVerified: Boolean = false,
@@ -91,47 +96,54 @@ internal fun PeerAvatar(
     val initialColor = if (isOffline) palette.inkFaint else color
 
     Box(
-        modifier = modifier.size(PeerAvatarSize),
+        modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
+        val discSize = size - (PeerAvatarSize - PeerAvatarDiscSize)
         Box(
             modifier = Modifier
-                .size(PeerAvatarDiscSize)
+                .size(discSize)
                 .background(discColor, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            AvatarInitial(name = name, color = initialColor, size = PeerAvatarDiscSize)
+            AvatarInitial(name = name, color = initialColor, size = discSize)
         }
 
-        if (badge != null) {
-            AvatarMark(size = PeerAvatarBadgeSize, modifier = Modifier.align(Alignment.BottomEnd)) {
-                badge()
+        val density = LocalDensity.current
+        val markScale = (size / PeerAvatarSize).coerceAtMost(MAX_MARK_SCALE)
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density * markScale, density.fontScale)
+        ) {
+            if (badge != null) {
+                AvatarMark(size = PeerAvatarBadgeSize, modifier = Modifier.align(Alignment.BottomEnd)) {
+                    badge()
+                }
             }
-        }
 
-        if (isFavorite || theyFavoritedUs) {
-            AvatarMark(size = PeerAvatarStarSize, modifier = Modifier.align(Alignment.TopEnd)) {
-                Icon(
-                    painter = painterResource(
-                        if (isFavorite) R.drawable.ic_spec_star_filled else R.drawable.ic_spec_star
-                    ),
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.cd_favorite else R.string.cd_favorited_you
-                    ),
-                    modifier = Modifier.size(11.dp),
-                    tint = starTint
-                )
+            if (isFavorite || theyFavoritedUs) {
+                AvatarMark(size = PeerAvatarStarSize, modifier = Modifier.align(Alignment.TopEnd)) {
+                    Icon(
+                        painter = painterResource(
+                            if (isFavorite) R.drawable.ic_spec_star_filled else R.drawable.ic_spec_star
+                        ),
+                        contentDescription = stringResource(
+                            if (isFavorite) R.string.cd_favorite else R.string.cd_favorited_you
+                        ),
+                        modifier = Modifier.size(11.dp),
+                        tint = starTint
+                    )
+                }
             }
-        }
 
-        if (isVerified) {
-            AvatarMark(size = PeerAvatarVerifiedSize, modifier = Modifier.align(Alignment.TopStart)) {
-                Icon(
-                    imageVector = Icons.Filled.Verified,
-                    contentDescription = stringResource(R.string.fingerprint_verified_label),
-                    modifier = Modifier.size(13.dp),
-                    tint = verifiedTint
-                )
+            if (isVerified) {
+                AvatarMark(size = PeerAvatarVerifiedSize, modifier = Modifier.align(Alignment.TopStart)) {
+                    Icon(
+                        imageVector = Icons.Filled.Verified,
+                        contentDescription = stringResource(R.string.fingerprint_verified_label),
+                        modifier = Modifier.size(13.dp),
+                        tint = verifiedTint
+                    )
+                }
             }
         }
     }

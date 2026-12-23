@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">ग्रुप बनाने वाला हमेशा एडमिन रहता है</string>
     <string name="group_unavailable">यह निजी ग्रुप उपलब्ध नहीं है</string>
     <string name="group_send_failed">संदेश एन्क्रिप्ट नहीं हो सका</string>
-    <string name="group_media_voice_only">ग्रुप में वॉइस नोट भेजे जा सकते हैं, दूसरी फ़ाइलें अभी नहीं</string>
     <string name="message_not_delivered_retry">नहीं पहुँचा · फिर कोशिश के लिए टैप करें</string>
     <string name="media_retry_file_gone">दोबारा नहीं भेज सकते: फ़ाइल अब इस फ़ोन पर नहीं है।</string>
     <string name="group_message_not_delivered">नहीं पहुँचा</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">केंद्र में आप · शेयर नहीं हो रही</string>
     <string name="crew_radar_center_member">%1$s से दूरी</string>
     <string name="crew_radar_center_middle">केंद्र में पूरी टोली</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d व्यक्ति शेयर कर रहा है</item>
+        <item quantity="other">%1$d लोग शेयर कर रहे हैं</item>
+    </plurals>
     <string name="crew_radar_no_pins">अभी कोई शेयर नहीं कर रहा।</string>
     <string name="crew_radar_no_other_pins">अभी कोई और शेयर नहीं कर रहा।</string>
     <string name="cd_crew_radar_summary">टोली रडार। %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">संदेश, कुछ बिना पढ़े</string>
     <string name="profile_title">प्रोफ़ाइल</string>
     <string name="person_mute">म्यूट करें</string>
+    <string name="person_muted">म्यूट है</string>
+    <string name="person_message">संदेश</string>
+    <string name="person_groups_in_common">साझा ग्रुप</string>
+    <string name="shared_media_title">शेयर किया गया</string>
+    <string name="shared_media_all">सभी %1$d</string>
+    <string name="shared_media_photos">फ़ोटो</string>
+    <string name="shared_media_files">फ़ाइलें</string>
     <string name="person_block">ब्लॉक करें</string>
     <string name="person_unblock">अनब्लॉक करें</string>
     <string name="person_unblock_title">%1$s को अनब्लॉक करें?</string>
     <string name="person_unblock_text">आपको उनके संदेश फिर से मिलेंगे।</string>
     <string name="person_block_title">%1$s को ब्लॉक करें?</string>
-    <string name="person_block_text">आपको उनके संदेश नहीं मिलेंगे। अनब्लॉक करने के लिए संदेश में उन पर टैप करें।</string>
+    <string name="person_block_text">आपको उनके संदेश नहीं मिलेंगे। आप उन्हें सेटिंग में अनब्लॉक कर सकते हैं।</string>
     <string name="command_clear">यह चैट साफ़ करें</string>
     <string name="command_clear_next">यह चैट साफ़ करने के लिए भेजें</string>
     <string name="command_hug">किसी को गले लगाएँ</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">मिटाया जा रहा है…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 फ़ाइल मिली</string>
     <string name="file_viewer_open_save">📂 खोलें / सेव करें</string>
     <string name="pick_image">फ़ोटो चुनें</string>
     <string name="cd_save_current_image">यह फ़ोटो सेव करें</string>
@@ -967,6 +976,8 @@
     <string name="bridge_people_section_title">ब्रिज के पार</string>
     <string name="cd_bridge_scope_bridged">ब्रिज के साथ: संदेश मेश ब्रिज के पार के लोगों तक भी पहुँचते हैं</string>
     <string name="cd_bridge_scope_nearby_only">केवल आस-पास: संदेश स्थानीय रेडियो रेंज में ही रहते हैं</string>
+    <string name="bridge_scope_bridged_hint">आस-पास + इंटरनेट</string>
+    <string name="bridge_scope_nearby_only">केवल आस-पास</string>
     <string name="cd_bridged_message">मेश ब्रिज के पार से आया</string>
     <string name="cd_bridged_peers">ब्रिज के पार लोग: %1$d</string>
 
