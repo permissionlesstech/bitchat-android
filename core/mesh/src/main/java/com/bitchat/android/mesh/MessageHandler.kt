@@ -5,6 +5,7 @@ import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.AuthenticatedPeerState
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -446,7 +447,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         }
         
         // Extract nickname and public keys from TLV data
-        val nickname = announcement.nickname
+        val nickname = PeerNickname.orAnonymous(announcement.nickname, peerID)
         val noisePublicKey = announcement.noisePublicKey
         val signingPublicKey = announcement.signingPublicKey
 
@@ -489,7 +490,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 .updateFromAnnouncement(peerID, nickname, neighborsOrNull, packet.timestamp)
         } catch (_: Exception) { }
 
-        Log.d(TAG, "Verified announce from $peerID (${announcement.nickname})")
+        Log.d(TAG, "Verified announce from $peerID ($nickname)")
         return AnnounceHandlingResult.Accepted(isFirstAnnounce)
     }
     

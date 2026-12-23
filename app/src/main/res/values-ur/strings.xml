@@ -103,6 +103,10 @@
     <string name="crew_radar_center_local">مرکز آپ ہیں · شیئر نہیں ہو رہا</string>
     <string name="crew_radar_center_member">%1$s سے فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ساتھیوں کے درمیان</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d شخص شیئر کر رہا ہے</item>
+        <item quantity="other">%1$d لوگ شیئر کر رہے ہیں</item>
+    </plurals>
     <string name="crew_radar_no_pins">ابھی کوئی مقام شیئر نہیں کر رہا۔</string>
     <string name="crew_radar_no_other_pins">ابھی کوئی اور مقام شیئر نہیں کر رہا۔</string>
     <string name="cd_crew_radar_summary">ساتھی ریڈار۔ %1$s</string>
@@ -193,12 +197,19 @@
     <string name="cd_messages_unread">پیغامات، کچھ نہیں پڑھے گئے</string>
     <string name="profile_title">پروفائل</string>
     <string name="person_mute">خاموش کریں</string>
+    <string name="person_muted">خاموش ہے</string>
+    <string name="person_message">پیغام</string>
+    <string name="person_groups_in_common">مشترکہ گروپس</string>
+    <string name="shared_media_title">شیئر کردہ</string>
+    <string name="shared_media_all">تمام %1$d</string>
+    <string name="shared_media_photos">تصاویر</string>
+    <string name="shared_media_files">فائلیں</string>
     <string name="person_block">بلاک کریں</string>
     <string name="person_unblock">ان بلاک کریں</string>
     <string name="person_unblock_title">%1$s کو ان بلاک کریں؟</string>
     <string name="person_unblock_text">آپ کو ان کے پیغامات دوبارہ ملنے لگیں گے۔</string>
     <string name="person_block_title">%1$s کو بلاک کریں؟</string>
-    <string name="person_block_text">آپ کو ان کے پیغامات نہیں ملیں گے۔ ان بلاک کرنے کے لیے پیغامات میں ان پر ٹیپ کریں۔</string>
+    <string name="person_block_text">آپ کو ان کے پیغامات نہیں ملیں گے۔ آپ سیٹنگز میں انہیں ان بلاک کر سکتے ہیں۔</string>
     <string name="command_clear">یہ چیٹ صاف کریں</string>
     <string name="command_clear_next">یہ چیٹ صاف کرنے کے لیے بھیجیں</string>
     <string name="command_hug">کسی کو گلے لگائیں</string>
@@ -370,7 +381,6 @@
     <string name="wipe_incomplete_retrying">مٹایا جا رہا ہے…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 فائل موصول ہوئی</string>
     <string name="file_viewer_open_save">📂 کھولیں / محفوظ کریں</string>
     <string name="pick_image">تصویر منتخب کریں</string>
     <string name="cd_save_current_image">موجودہ تصویر محفوظ کریں</string>

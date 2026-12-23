@@ -105,6 +105,11 @@
     <string name="crew_radar_center_local">Centrado em si · não partilhado</string>
     <string name="crew_radar_center_member">Distâncias a partir de %1$s</string>
     <string name="crew_radar_center_middle">Centrado no grupo</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d pessoa a partilhar</item>
+        <item quantity="many">%1$d de pessoas a partilhar</item>
+        <item quantity="other">%1$d pessoas a partilhar</item>
+    </plurals>
     <string name="crew_radar_no_pins">Ainda ninguém está a partilhar.</string>
     <string name="crew_radar_no_other_pins">Ainda mais ninguém está a partilhar.</string>
     <string name="cd_crew_radar_summary">Radar do grupo. %1$s</string>
@@ -200,12 +205,19 @@
     <string name="cd_messages_unread">Mensagens, não lidas</string>
     <string name="profile_title">Perfil</string>
     <string name="person_mute">Silenciar</string>
+    <string name="person_muted">Silenciado</string>
+    <string name="person_message">Mensagem</string>
+    <string name="person_groups_in_common">Grupos em comum</string>
+    <string name="shared_media_title">Partilhado</string>
+    <string name="shared_media_all">Tudo (%1$d)</string>
+    <string name="shared_media_photos">Fotos</string>
+    <string name="shared_media_files">Ficheiros</string>
     <string name="person_block">Bloquear</string>
     <string name="person_unblock">Desbloquear</string>
     <string name="person_unblock_title">Desbloquear %1$s?</string>
     <string name="person_unblock_text">Voltará a receber as mensagens desta pessoa.</string>
     <string name="person_block_title">Bloquear %1$s?</string>
-    <string name="person_block_text">Não receberá as mensagens desta pessoa. Para a desbloquear, toque nela em Mensagens.</string>
+    <string name="person_block_text">Não receberá as mensagens desta pessoa. Pode desbloqueá-la nas Definições.</string>
     <string name="command_clear">Limpar esta conversa</string>
     <string name="command_clear_next">Envie para limpar esta conversa</string>
     <string name="command_hug">Enviar um abraço</string>
@@ -378,7 +390,6 @@
     <string name="wipe_incomplete_retrying">A apagar…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Ficheiro recebido</string>
     <string name="file_viewer_open_save">📂 Abrir / Guardar</string>
     <string name="pick_image">Escolher imagem</string>
     <string name="cd_save_current_image">Guardar imagem atual</string>

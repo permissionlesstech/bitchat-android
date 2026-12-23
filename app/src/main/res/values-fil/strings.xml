@@ -103,6 +103,10 @@
     <string name="crew_radar_center_local">Nakasentro sa iyo · hindi ibinabahagi</string>
     <string name="crew_radar_center_member">Mga distansya mula kay %1$s</string>
     <string name="crew_radar_center_middle">Nakasentro sa barkada</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d nagbabahagi</item>
+        <item quantity="other">%1$d nagbabahagi</item>
+    </plurals>
     <string name="crew_radar_no_pins">Wala pang nagbabahagi.</string>
     <string name="crew_radar_no_other_pins">Wala pang ibang nagbabahagi.</string>
     <string name="cd_crew_radar_summary">Radar ng barkada. %1$s</string>
@@ -193,12 +197,19 @@
     <string name="cd_messages_unread">Mga mensahe, may hindi pa nababasa</string>
     <string name="profile_title">Profile</string>
     <string name="person_mute">I-mute</string>
+    <string name="person_muted">Naka-mute</string>
+    <string name="person_message">Mensahe</string>
+    <string name="person_groups_in_common">Mga grupong magkasama kayo</string>
+    <string name="shared_media_title">Ibinahagi</string>
+    <string name="shared_media_all">Lahat ng %1$d</string>
+    <string name="shared_media_photos">Mga larawan</string>
+    <string name="shared_media_files">Mga file</string>
     <string name="person_block">I-block</string>
     <string name="person_unblock">I-unblock</string>
     <string name="person_unblock_title">I-unblock si %1$s?</string>
     <string name="person_unblock_text">Matatanggap mo ulit ang mga mensahe niya.</string>
     <string name="person_block_title">I-block si %1$s?</string>
-    <string name="person_block_text">Hindi mo matatanggap ang mga mensahe niya. Para i-unblock siya, i-tap siya sa Mga mensahe.</string>
+    <string name="person_block_text">Hindi mo matatanggap ang mga mensahe niya. Maa-unblock mo siya sa Mga setting.</string>
     <string name="command_clear">I-clear ang chat na ito</string>
     <string name="command_clear_next">Ipadala para i-clear ang chat na ito</string>
     <string name="command_hug">Magpadala ng yakap</string>
@@ -370,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Binubura…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 May natanggap na file</string>
     <string name="file_viewer_open_save">📂 Buksan / I-save</string>
     <string name="pick_image">Pumili ng larawan</string>
     <string name="cd_save_current_image">I-save ang larawang ito</string>

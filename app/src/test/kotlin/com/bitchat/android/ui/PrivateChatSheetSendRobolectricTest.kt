@@ -11,6 +11,8 @@ import org.junit.Assert.assertTrue
 import java.util.Date
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
@@ -360,6 +362,80 @@ class PrivateChatSheetSendRobolectricTest {
         assertNull(viewModel.loadedConversationID.value)
         assertEquals("only the latest stays in memory", 1, viewModel.privateChats.value[otherPeerID]?.size)
     }
+
+    @Test
+    fun `a covered chat becomes active again, and the one above lets go of its history`() =
+        runTest(dispatcher) {
+            listOf(previousPeerID, otherPeerID).forEach { peerID ->
+                repeat(3) { index ->
+                    conversationRepository.upsertMessage(
+                        conversationID = peerID,
+                        aliases = setOf(peerID),
+                        displayName = "alice",
+                        message = BitchatMessage(
+                            id = "$peerID-$index",
+                            sender = "alice",
+                            content = "message $index",
+                            timestamp = Date(1_000L * index),
+                            isPrivate = true,
+                            senderPeerID = peerID
+                        ),
+                        isRead = true
+                    )
+                }
+            }
+            viewModel.startPrivateChat(previousPeerID)
+            awaitRealIo { viewModel.loadedConversationID.value == previousPeerID }
+            viewModel.startPrivateChat(otherPeerID)
+            awaitRealIo { viewModel.loadedConversationID.value == otherPeerID }
+
+            // Back to a page of the first chat. The chat above it goes once it has slid out.
+            launch { viewModel.resumePrivateChat(previousPeerID) }
+            awaitRealIo { viewModel.selectedPrivateChatPeer.value == previousPeerID }
+            viewModel.endPrivateChatIfShowing(otherPeerID)
+            runCurrent()
+
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+            assertEquals(previousPeerID, viewModel.privateChatSheetPeer.value)
+            assertEquals(previousPeerID, viewModel.loadedConversationID.value)
+            assertEquals(3, viewModel.privateChats.value[previousPeerID]?.size)
+            assertEquals(1, AppStateStore.privateMessages.value[otherPeerID]?.size)
+        }
+
+    @Test
+    fun `shared media holds what is on this phone, stored or only in memory, the latest first`() =
+        runTest(dispatcher) {
+            val stored = File(application.cacheDir, "stored.jpg").apply { writeBytes(ByteArray(3)) }
+            val live = File(application.cacheDir, "live.pdf").apply { writeBytes(ByteArray(5)) }
+            fun media(id: String, path: String, type: BitchatMessageType) = BitchatMessage(
+                id = id,
+                sender = "alice",
+                content = path,
+                type = type,
+                timestamp = Date(1_000L),
+                isPrivate = true,
+                senderPeerID = otherPeerID
+            )
+            listOf(
+                media("stored", stored.path, BitchatMessageType.Image),
+                media("deleted", File(application.cacheDir, "deleted.jpg").path, BitchatMessageType.Image)
+            ).forEach {
+                conversationRepository.upsertMessage(
+                    conversationID = otherPeerID,
+                    aliases = setOf(otherPeerID),
+                    displayName = "alice",
+                    message = it,
+                    isRead = true
+                )
+            }
+            AppStateStore.addPrivateMessage(otherPeerID, media("live", live.path, BitchatMessageType.File))
+
+            val shared = viewModel.sharedMedia(otherPeerID)
+
+            assertEquals(listOf("live", "stored"), shared.map { it.messageID })
+            assertEquals(listOf<Long?>(5, 3), shared.map { it.size })
+            assertEquals(listOf(false, true), shared.map { it.isPhoto })
+        }
 
     @Test
     fun `tapping a chat twice while it loads opens it once with its whole history`() =

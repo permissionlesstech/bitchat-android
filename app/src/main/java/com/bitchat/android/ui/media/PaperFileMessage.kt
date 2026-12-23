@@ -107,7 +107,6 @@ fun PaperFileMessage(
             FileMessageItem(
                 packet = packet,
                 contentPath = path,
-                onFileClick = {},
                 sendProgress = sendProgress,
                 framed = false,
                 onLongClick = onMessageLongPress?.let { { it(message) } },

@@ -276,10 +276,21 @@ class VerificationHandler(
         knownPeerName(peerID) ?: unknownPersonLabel(context)
 
     /**
+     * Keeps the [nickname] a group knows its member by, so that they have a name in a chat of their
+     * own too. Any name we already have for them wins.
+     */
+    fun rememberNameOf(fingerprint: String, nickname: String) {
+        val conversationID = ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint) ?: return
+        if (nickname.isNotBlank() && knownPeerName(conversationID) == null) {
+            identityManager.cacheFingerprintNickname(fingerprint, nickname)
+        }
+    }
+
+    /**
      * Every source of a person's name in one order: what they announce now, what we saved about
      * them, and last the name on the messages they sent. Null when nobody told us one.
      */
-    private fun knownPeerName(peerID: String): String? {
+    internal fun knownPeerName(peerID: String): String? {
         fun String?.usable(): String? =
             this?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
 

@@ -101,6 +101,9 @@
     <string name="crew_radar_center_local">내 위치 중심 · 공유 안 됨</string>
     <string name="crew_radar_center_member">%1$s님 기준 거리</string>
     <string name="crew_radar_center_middle">일행의 중간 지점 기준</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d명 공유 중</item>
+    </plurals>
     <string name="crew_radar_no_pins">아직 공유 중인 사람이 없습니다.</string>
     <string name="crew_radar_no_other_pins">아직 공유 중인 다른 사람이 없습니다.</string>
     <string name="cd_crew_radar_summary">일행 레이더. %1$s</string>
@@ -186,12 +189,19 @@
     <string name="cd_messages_unread">메시지, 읽지 않음</string>
     <string name="profile_title">프로필</string>
     <string name="person_mute">알림 끄기</string>
+    <string name="person_muted">알림 꺼짐</string>
+    <string name="person_message">메시지</string>
+    <string name="person_groups_in_common">함께하는 그룹</string>
+    <string name="shared_media_title">공유한 항목</string>
+    <string name="shared_media_all">모두 %1$d</string>
+    <string name="shared_media_photos">사진</string>
+    <string name="shared_media_files">파일</string>
     <string name="person_block">차단</string>
     <string name="person_unblock">차단 해제</string>
     <string name="person_unblock_title">%1$s님을 차단 해제할까요?</string>
     <string name="person_unblock_text">이 사람의 메시지를 다시 받게 됩니다.</string>
     <string name="person_block_title">%1$s님을 차단할까요?</string>
-    <string name="person_block_text">이 사람의 메시지를 받지 않습니다. 차단을 해제하려면 메시지 목록에서 이 사람을 탭하세요.</string>
+    <string name="person_block_text">이 사람의 메시지를 받지 않습니다. 설정에서 차단을 해제할 수 있습니다.</string>
     <string name="command_clear">이 채팅 지우기</string>
     <string name="command_clear_next">보내면 이 채팅이 지워집니다</string>
     <string name="command_hug">포옹 보내기</string>
@@ -362,7 +372,6 @@
     <string name="wipe_incomplete_retrying">삭제하는 중…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 파일 받음</string>
     <string name="file_viewer_open_save">📂 열기 / 저장</string>
     <string name="pick_image">이미지 선택</string>
     <string name="cd_save_current_image">현재 이미지 저장</string>

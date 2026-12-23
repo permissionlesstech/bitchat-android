@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.services.ContactIdentityResolver
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.app.Application
 import androidx.core.app.NotificationManagerCompat
@@ -758,6 +761,21 @@ class ChatViewModel @Inject constructor(
         openCrewRadar: Boolean = false,
         onOpening: () -> Unit = {}
     ) = privateChatSession.showSheet(peerID, openCrewRadar, onOpening)
+    /** Makes a chat behind one of its pages the active one again; see [PrivateChatSession.resume]. */
+    suspend fun resumePrivateChat(peerID: String) = privateChatSession.resume(peerID)
+
+    /** See [VerificationHandler.rememberNameOf]. */
+    fun rememberNameOf(fingerprint: String, nickname: String) =
+        verificationHandler.rememberNameOf(fingerprint, nickname)
+
+    /** The photos and files of a private chat that are on this phone, the latest first. */
+    internal suspend fun sharedMedia(conversationID: String): List<SharedMediaItem> =
+        withContext(Dispatchers.IO) {
+            sharedMediaIn(AppStateStore.privatePhotosAndFiles(conversationID)).mapNotNull { item ->
+                val file = File(item.path)
+                if (file.isFile) item.copy(size = file.length()) else null
+            }
+        }
     fun cancelPendingChatOpen() = privateChatSession.cancelPendingOpen()
     fun consumePendingCrewRadar(peerID: String): Boolean =
         privateChatSession.consumePendingCrewRadar(peerID)
@@ -802,6 +820,36 @@ class ChatViewModel @Inject constructor(
     /** Lifts every block that [PrivateChatManager.isPeerBlocked] finds. */
     internal fun unblockConversation(peerID: String) {
         privateChatSession.unblockPerson(peerID)
+    }
+
+    internal fun isConversationBlocked(peerID: String): Boolean = privateChatManager.isPeerBlocked(peerID)
+
+    /** Everyone behind the block lists, whichever identity they were blocked by. */
+    internal suspend fun blockedPeople(): List<BlockedPerson> = withContext(Dispatchers.Default) {
+        fun nameOf(conversationID: String?) = conversationID?.let(verificationHandler::knownPeerName)
+        blockedPeopleFrom(
+            fingerprints = dataManager.blockedUsers,
+            pubkeys = dataManager.geohashBlockedUsers,
+            pubkeysOf = { fingerprint ->
+                ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint)
+                    ?.let(privateChatManager::nostrPubkeysOf)
+                    .orEmpty()
+            },
+            nameOfFingerprint = {
+                nameOf(ContactIdentityResolver.contactConversationIdForFingerprint(it))
+            },
+            nameOfPubkey = { pubkey ->
+                nameOf("nostr_${pubkey.take(16)}")
+                    ?: geohashSession.displayNameForNostrPubkeyUI(pubkey).takeUnless { it == "anon" }
+            }
+        )
+    }
+
+    internal fun unblock(person: BlockedPerson) {
+        person.fingerprint
+            ?.let(ContactIdentityResolver::contactConversationIdForFingerprint)
+            ?.let(::unblockConversation)
+        person.pubkey?.let(geohashSession::unblockPubkey)
     }
 
     fun getBlockedNostrPubkeys(): Set<String> =

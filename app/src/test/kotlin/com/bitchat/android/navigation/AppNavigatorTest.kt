@@ -159,6 +159,7 @@ class AppNavigatorTest {
             MeshPeerListRoute,
             PrivateChatRoute("conv-1"),
             ConversationInfoRoute("conv-1"),
+            SharedMediaRoute("conv-1"),
             AboutRoute,
             DebugSettingsRoute,
             LocationChannelsRoute,
@@ -210,7 +211,7 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `a chat does not stay open behind another one or when the activity goes`() {
+    fun `a chat stays open under another one until it leaves the stack`() {
         val chat = PrivateChatRoute("peer-a")
         val nav = AppNavigator()
         nav.initializeIfEmpty(ChatRoute)
@@ -218,8 +219,31 @@ class AppNavigatorTest {
         // The activity is destroyed with the page still on the stack.
         assertFalse(nav.staysInConversation(left = chat))
 
-        nav.goTo(ConversationInfoRoute("peer-b"))
+        // A group, one of its members, and the chat with them.
+        val member = ConversationInfoRoute("peer-b")
+        nav.goTo(member)
+        assertTrue(nav.staysInConversation(left = chat))
+        nav.goTo(PrivateChatRoute("peer-b"))
+        assertTrue(nav.staysInConversation(left = member))
+
+        nav.popTo(chat)
+        assertFalse(nav.staysInConversation(left = PrivateChatRoute("peer-b")))
+        nav.popTo(ChatRoute)
+        nav.goTo(member)
         assertFalse(nav.staysInConversation(left = chat))
+    }
+
+    @Test
+    fun `a profile alone does not count as an open chat`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(ConversationInfoRoute("peer-a"))
+        assertFalse(nav.isChatOpen("peer-a"))
+
+        nav.goTo(PrivateChatRoute("peer-a"))
+        assertTrue(nav.isChatOpen("peer-a"))
+        nav.goTo(SharedMediaRoute("peer-a"))
+        assertTrue(nav.isChatOpen("peer-a"))
     }
 
     @Test
