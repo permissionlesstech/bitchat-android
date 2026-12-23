@@ -94,11 +94,11 @@ internal enum class FirstHopStep { SEND, DELIVERED, NAME, LIVE }
 /**
  * The welcome on a fresh install. One scene runs through it: a held "hi" hops from phone to phone
  * and gets an answer without a signal, then our own dot takes the name we choose and becomes the
- * middle of the radar. [onFinish] gets the name, or null when it was skipped.
+ * middle of the radar. [onFinish] gets the name typed so far, also when skipping; blank if there is none.
  */
 @Composable
 internal fun FirstHopScreen(
-    onFinish: (nickname: String?) -> Unit,
+    onFinish: (nickname: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var step by rememberSaveable { mutableStateOf(FirstHopStep.SEND) }
@@ -173,7 +173,7 @@ internal fun FirstHopScreen(
                 if (step != FirstHopStep.LIVE) {
                     PaperButton(
                         text = stringResource(R.string.skip),
-                        onClick = { onFinish(null) },
+                        onClick = { onFinish(name) },
                         style = PaperButtonStyle.Text,
                         modifier = Modifier.fillMaxWidth(),
                     )

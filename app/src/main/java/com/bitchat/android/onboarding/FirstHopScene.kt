@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -201,13 +202,15 @@ internal fun FirstHopScene(state: FirstHopSceneState, name: String, modifier: Mo
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "hi",
     )
+    val answered by remember(state) { derivedStateOf { state.reply.value == 1f && !state.replying } }
     val answerOpen by animateFloatAsState(
-        targetValue = if (state.reply.value == 1f && !state.replying) 1f else 0f,
+        targetValue = if (answered) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "answer",
     )
+    val arrived by remember(state) { derivedStateOf { state.hops.value == LastHop.toFloat() && !state.flying } }
     val delivered by animateFloatAsState(
-        targetValue = if (state.hops.value == LastHop.toFloat() && !state.flying) 1f else 0f,
+        targetValue = if (arrived) 1f else 0f,
         animationSpec = tween(300),
         label = "delivered",
     )
