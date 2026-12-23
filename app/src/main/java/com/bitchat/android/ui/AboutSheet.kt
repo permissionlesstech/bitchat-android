@@ -177,12 +177,14 @@ private fun <T> AppearanceChoiceRow(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutSheet(
+internal fun AboutSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     onShowDebug: (() -> Unit)? = null,
     onEraseEverything: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    blockedPeople: List<BlockedPerson> = emptyList(),
+    onUnblock: (BlockedPerson) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -289,6 +291,8 @@ fun AboutSheet(
                         item(key = "share") {
                             ShareAppGroup()
                         }
+
+                        blockedPeopleItems(blockedPeople, onUnblock)
 
                         item(key = "erase") {
                             PaperGroup(

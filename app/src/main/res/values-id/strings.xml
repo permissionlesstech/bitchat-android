@@ -101,6 +101,9 @@
     <string name="crew_radar_center_local">Berpusat pada Anda · tidak dibagikan</string>
     <string name="crew_radar_center_member">Jarak dari %1$s</string>
     <string name="crew_radar_center_middle">Berpusat pada kru</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d orang berbagi</item>
+    </plurals>
     <string name="crew_radar_no_pins">Belum ada yang berbagi lokasi.</string>
     <string name="crew_radar_no_other_pins">Belum ada orang lain yang berbagi lokasi.</string>
     <string name="cd_crew_radar_summary">Radar kru. %1$s</string>
@@ -186,12 +189,19 @@
     <string name="cd_messages_unread">Pesan, ada yang belum dibaca</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Bisukan</string>
+    <string name="person_muted">Dibisukan</string>
+    <string name="person_message">Pesan</string>
+    <string name="person_groups_in_common">Grup yang sama</string>
+    <string name="shared_media_title">Dibagikan</string>
+    <string name="shared_media_all">Semua %1$d</string>
+    <string name="shared_media_photos">Foto</string>
+    <string name="shared_media_files">File</string>
     <string name="person_block">Blokir</string>
     <string name="person_unblock">Buka blokir</string>
     <string name="person_unblock_title">Buka blokir %1$s?</string>
     <string name="person_unblock_text">Anda akan menerima pesannya lagi.</string>
     <string name="person_block_title">Blokir %1$s?</string>
-    <string name="person_block_text">Anda tidak akan menerima pesannya. Untuk membuka blokir, ketuk orang ini di Pesan.</string>
+    <string name="person_block_text">Anda tidak akan menerima pesannya. Anda dapat membuka blokir di Pengaturan.</string>
     <string name="command_clear">Bersihkan obrolan ini</string>
     <string name="command_clear_next">Kirim untuk membersihkan obrolan ini</string>
     <string name="command_hug">Kirim pelukan</string>
@@ -362,7 +372,6 @@
     <string name="wipe_incomplete_retrying">Menghapus…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 File diterima</string>
     <string name="file_viewer_open_save">📂 Buka / Simpan</string>
     <string name="cd_save_current_image">Simpan gambar ini</string>
     <string name="cd_close">Tutup</string>

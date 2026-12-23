@@ -128,6 +128,9 @@ fun PaperRow(
     trailing: (@Composable () -> Unit)? = null,
     titleColor: Color = LocalPaperPalette.current.ink,
     subtitleMaxLines: Int = 2,
+    subtitleColor: Color = LocalPaperPalette.current.inkMuted,
+    /** Of a dot in front of the subtitle, for a state it tells. */
+    subtitleDot: Color? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
@@ -155,13 +158,19 @@ fun PaperRow(
                 color = if (enabled) titleColor else palette.inkFaint,
             )
             if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                    maxLines = subtitleMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (subtitleDot != null) PaperDot(color = subtitleDot, size = 6.dp)
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = subtitleColor,
+                        maxLines = subtitleMaxLines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         trailing?.invoke()

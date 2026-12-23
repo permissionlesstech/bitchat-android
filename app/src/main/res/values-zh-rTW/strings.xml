@@ -101,6 +101,9 @@
     <string name="crew_radar_center_local">以你為中心 · 未分享</string>
     <string name="crew_radar_center_member">與 %1$s 的距離</string>
     <string name="crew_radar_center_middle">以夥伴們為中心</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d 人正在分享</item>
+    </plurals>
     <string name="crew_radar_no_pins">還沒有人分享位置。</string>
     <string name="crew_radar_no_other_pins">還沒有其他人分享位置。</string>
     <string name="cd_crew_radar_summary">夥伴雷達。%1$s</string>
@@ -186,12 +189,19 @@
     <string name="cd_messages_unread">訊息，有未讀</string>
     <string name="profile_title">個人檔案</string>
     <string name="person_mute">靜音</string>
+    <string name="person_muted">已靜音</string>
+    <string name="person_message">傳訊息</string>
+    <string name="person_groups_in_common">共同群組</string>
+    <string name="shared_media_title">分享內容</string>
+    <string name="shared_media_all">全部 %1$d</string>
+    <string name="shared_media_photos">照片</string>
+    <string name="shared_media_files">檔案</string>
     <string name="person_block">封鎖</string>
     <string name="person_unblock">解除封鎖</string>
     <string name="person_unblock_title">要解除封鎖 %1$s 嗎？</string>
     <string name="person_unblock_text">你會重新收到對方的訊息。</string>
     <string name="person_block_title">要封鎖 %1$s 嗎？</string>
-    <string name="person_block_text">你將不會收到對方的訊息。如要解除封鎖，請在「訊息」中輕觸對方。</string>
+    <string name="person_block_text">你將不會收到對方的訊息。可在「設定」中解除封鎖。</string>
     <string name="command_clear">清除這個聊天的內容</string>
     <string name="command_clear_next">送出即可清除這個聊天的內容</string>
     <string name="command_hug">送上一個擁抱</string>
@@ -362,7 +372,6 @@
     <string name="wipe_incomplete_retrying">正在清除…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 收到檔案</string>
     <string name="file_viewer_open_save">📂 開啟／儲存</string>
     <string name="cd_save_current_image">儲存目前的圖片</string>
     <string name="cd_close">關閉</string>

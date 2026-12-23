@@ -103,6 +103,10 @@
     <string name="crew_radar_center_local">কেন্দ্রে আপনি · শেয়ার করা হচ্ছে না</string>
     <string name="crew_radar_center_member">%1$s থেকে দূরত্ব</string>
     <string name="crew_radar_center_middle">কেন্দ্রে পুরো দল</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d জন শেয়ার করছেন</item>
+        <item quantity="other">%1$d জন শেয়ার করছেন</item>
+    </plurals>
     <string name="crew_radar_no_pins">এখনও কেউ শেয়ার করছেন না।</string>
     <string name="crew_radar_no_other_pins">এখনও আর কেউ শেয়ার করছেন না।</string>
     <string name="cd_crew_radar_summary">দলের রাডার। %1$s</string>
@@ -193,12 +197,19 @@
     <string name="cd_messages_unread">বার্তা, অপঠিত আছে</string>
     <string name="profile_title">প্রোফাইল</string>
     <string name="person_mute">মিউট করুন</string>
+    <string name="person_muted">মিউট করা</string>
+    <string name="person_message">বার্তা</string>
+    <string name="person_groups_in_common">একই গ্রুপ</string>
+    <string name="shared_media_title">শেয়ার করা</string>
+    <string name="shared_media_all">সব %1$d</string>
+    <string name="shared_media_photos">ছবি</string>
+    <string name="shared_media_files">ফাইল</string>
     <string name="person_block">ব্লক করুন</string>
     <string name="person_unblock">আনব্লক করুন</string>
     <string name="person_unblock_title">%1$s-কে আনব্লক করবেন?</string>
     <string name="person_unblock_text">আপনি আবার তাঁর বার্তা পাবেন।</string>
     <string name="person_block_title">%1$s-কে ব্লক করবেন?</string>
-    <string name="person_block_text">আপনি তাঁর বার্তা পাবেন না। আনব্লক করতে বার্তার তালিকায় তাঁর নামে ট্যাপ করুন।</string>
+    <string name="person_block_text">আপনি তাঁর বার্তা পাবেন না। সেটিংস থেকে তাঁকে আনব্লক করতে পারবেন।</string>
     <string name="command_clear">এই চ্যাট সাফ করুন</string>
     <string name="command_clear_next">চ্যাটটি সাফ করতে পাঠান</string>
     <string name="command_hug">একটা আলিঙ্গন পাঠান</string>
@@ -370,7 +381,6 @@
     <string name="wipe_incomplete_retrying">মোছা হচ্ছে…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ফাইল এসেছে</string>
     <string name="file_viewer_open_save">📂 খুলুন / সেভ করুন</string>
     <string name="cd_save_current_image">এই ছবিটি সেভ করুন</string>
     <string name="cd_close">বন্ধ করুন</string>

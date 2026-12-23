@@ -101,6 +101,9 @@
     <string name="crew_radar_center_local">Berpusat pada anda · tidak dikongsi</string>
     <string name="crew_radar_center_member">Jarak dari %1$s</string>
     <string name="crew_radar_center_middle">Berpusat pada krew</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d orang berkongsi</item>
+    </plurals>
     <string name="crew_radar_no_pins">Belum ada sesiapa berkongsi lokasi.</string>
     <string name="crew_radar_no_other_pins">Belum ada orang lain berkongsi lokasi.</string>
     <string name="cd_crew_radar_summary">Radar krew. %1$s</string>
@@ -186,12 +189,19 @@
     <string name="cd_messages_unread">Mesej, ada yang belum dibaca</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Senyapkan</string>
+    <string name="person_muted">Disenyapkan</string>
+    <string name="person_message">Mesej</string>
+    <string name="person_groups_in_common">Kumpulan yang sama</string>
+    <string name="shared_media_title">Dikongsi</string>
+    <string name="shared_media_all">Semua %1$d</string>
+    <string name="shared_media_photos">Foto</string>
+    <string name="shared_media_files">Fail</string>
     <string name="person_block">Sekat</string>
     <string name="person_unblock">Nyahsekat</string>
     <string name="person_unblock_title">Nyahsekat %1$s?</string>
     <string name="person_unblock_text">Anda akan menerima mesej mereka semula.</string>
     <string name="person_block_title">Sekat %1$s?</string>
-    <string name="person_block_text">Anda tidak akan menerima mesej mereka. Untuk menyahsekat, ketik orang ini dalam Mesej.</string>
+    <string name="person_block_text">Anda tidak akan menerima mesej mereka. Anda boleh menyahsekat orang ini dalam Tetapan.</string>
     <string name="command_clear">Kosongkan sembang ini</string>
     <string name="command_clear_next">Hantar untuk mengosongkan sembang ini</string>
     <string name="command_hug">Hantar pelukan</string>
@@ -362,7 +372,6 @@
     <string name="wipe_incomplete_retrying">Memadam…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Fail diterima</string>
     <string name="file_viewer_open_save">📂 Buka / Simpan</string>
     <string name="cd_save_current_image">Simpan imej ini</string>
     <string name="cd_close">Tutup</string>

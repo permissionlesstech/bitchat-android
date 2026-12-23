@@ -51,6 +51,10 @@ import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.OnboardingRoute
 import com.bitchat.android.navigation.PlaceFeedRoute
 import com.bitchat.android.navigation.PrivateChatRoute
+import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.ui.rememberBlockedPeople
+import com.bitchat.android.ui.SharedMediaScreen
+import com.bitchat.android.navigation.SharedMediaRoute
 import com.bitchat.android.navigation.ScreenTransitions
 import com.bitchat.android.navigation.SecurityVerificationRoute
 import com.bitchat.android.navigation.SessionDialogs
@@ -312,6 +316,9 @@ class MainActivity : OrientationAwareActivity() {
                 }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
+                        // The profile of someone whose chat is not open.
+                        topRoute is ConversationRoute && !navigator.isChatOpen(topRoute.conversationID) ->
+                            liveVoiceManager.clearVisibleConversation()
                         topRoute is ConversationRoute &&
                             GroupIds.isGroup(topRoute.conversationID) ->
                             liveVoiceManager.showGroup(topRoute.conversationID)
@@ -413,8 +420,32 @@ class MainActivity : OrientationAwareActivity() {
                                 onLeft = { endChatUnlessStillOpen(route, navigator) },
                                 onVerify = {
                                     navigator.goTo(SecurityVerificationRoute(route.conversationID))
+                                },
+                                onOpenChat = { openChatFromPage(it, navigator) },
+                                onOpenMember = { member ->
+                                    ContactIdentityResolver
+                                        .contactConversationIdForFingerprint(member.fingerprint)
+                                        ?.let { conversationID ->
+                                            chatViewModel.rememberNameOf(member.fingerprint, member.nickname)
+                                            navigator.goTo(ConversationInfoRoute(conversationID))
+                                        }
+                                },
+                                onOpenWalkieTalkie = { target -> navigator.goTo(target.toRoute()) },
+                                onShowSharedMedia = {
+                                    navigator.goTo(SharedMediaRoute(route.conversationID))
                                 }
                             )
+                            ResumeChatEffect(route, navigator)
+                        }
+
+                        entry<SharedMediaRoute> { route ->
+                            SharedMediaScreen(
+                                conversationID = route.conversationID,
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(route) },
+                                onLeft = { endChatUnlessStillOpen(route, navigator) }
+                            )
+                            ResumeChatEffect(route, navigator)
                         }
 
                         entry<ProfileRoute> {
@@ -431,7 +462,9 @@ class MainActivity : OrientationAwareActivity() {
                                 isPresented = true,
                                 onDismiss = { navigator.remove(AboutRoute) },
                                 onShowDebug = { navigator.goTo(DebugSettingsRoute) },
-                                onEraseEverything = { showPanicConfirmation = true }
+                                onEraseEverything = { showPanicConfirmation = true },
+                                blockedPeople = rememberBlockedPeople(chatViewModel),
+                                onUnblock = chatViewModel::unblock
                             )
                         }
 
@@ -627,11 +660,35 @@ class MainActivity : OrientationAwareActivity() {
         super.onDestroy()
     }
 
-    /** The chat and its overview are two pages of one conversation, which ends with the last of them. */
+    /** A chat and the pages about it are one conversation, which ends with the last of them. */
     private fun endChatUnlessStillOpen(left: ConversationRoute, navigator: AppNavigator) {
+        // Turned, or in another language or text size: the same page is about to show again.
+        if (isChangingConfigurations) return
         if (!navigator.staysInConversation(left)) {
             chatViewModel.endPrivateChatIfShowing(left.conversationID)
         }
+    }
+
+    /**
+     * A page about a chat that is back in front makes that chat the active one again, which another
+     * chat above it may have been. The chat itself does so when it shows.
+     */
+    @Composable
+    private fun ResumeChatEffect(route: ConversationRoute, navigator: AppNavigator) {
+        LaunchedEffect(route) {
+            if (navigator.isChatOpen(route.conversationID)) {
+                chatViewModel.resumePrivateChat(route.conversationID)
+            }
+        }
+    }
+
+    /** Goes back to a chat that is still open below, and opens it on top otherwise. */
+    private fun openChatFromPage(conversationID: String, navigator: AppNavigator) {
+        val chat = PrivateChatRoute(conversationID)
+        val isLoaded = chatViewModel.loadedConversationID.value
+            ?.let { chatViewModel.isSameConversation(it, conversationID) } == true
+        if (isLoaded && navigator.popTo(chat)) return
+        chatViewModel.showPrivateChatSheet(conversationID, onOpening = { navigator.popTo(chat) })
     }
 
     private fun handleNotificationIntent(intent: Intent, navigator: AppNavigator) {

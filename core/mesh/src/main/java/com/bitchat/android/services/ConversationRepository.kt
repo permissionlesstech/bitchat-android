@@ -28,6 +28,10 @@ import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** What the overview of a chat lists as shared. Voice notes are speech, not something to look up. */
+internal val SHARED_MEDIA_TYPES =
+    setOf(BitchatMessageType.Image, BitchatMessageType.Video, BitchatMessageType.File)
+
 /**
  * Process-wide, serialized persistence for private conversations.
  *
@@ -133,6 +137,17 @@ class ConversationRepository constructor(
             null
         }
     }
+
+    /** The photos, videos and files of a conversation in arrival order, without reading its other messages. */
+    suspend fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
+        withContext(dispatcher) {
+            try {
+                database.loadPhotosAndFiles(conversationID)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to load photos and files: ${error.message}")
+                emptyList()
+            }
+        }
 
     fun upsertMessage(
         conversationID: String,
@@ -761,6 +776,22 @@ internal class ConversationDatabase(
             displayNameConversationID = resolved
         )
     }
+
+    fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
+        readableDatabase.query(
+            "private_messages",
+            MESSAGE_COLUMNS,
+            "conversation_id = ? COLLATE NOCASE AND message_type IN (${SHARED_MEDIA_TYPES.joinToString { "?" }})",
+            arrayOf(
+                resolveStoredConversationLocked(readableDatabase, conversationID),
+                *SHARED_MEDIA_TYPES.map { it.ordinal.toString() }.toTypedArray()
+            ),
+            null,
+            null,
+            "arrival_sequence ASC"
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.toMessage()) }
+        }
 
     private fun loadMessages(
         selection: String?,

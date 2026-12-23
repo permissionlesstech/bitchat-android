@@ -105,6 +105,11 @@
     <string name="crew_radar_center_local">Centrato su di te · non condiviso</string>
     <string name="crew_radar_center_member">Distanze da %1$s</string>
     <string name="crew_radar_center_middle">Centrato sul gruppo</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d persona condivide</item>
+        <item quantity="many">%1$d di persone condividono</item>
+        <item quantity="other">%1$d persone condividono</item>
+    </plurals>
     <string name="crew_radar_no_pins">Nessuno condivide ancora la posizione.</string>
     <string name="crew_radar_no_other_pins">Nessun altro condivide ancora la posizione.</string>
     <string name="cd_crew_radar_summary">Radar del gruppo. %1$s</string>
@@ -200,12 +205,19 @@
     <string name="cd_messages_unread">Messaggi, non letti</string>
     <string name="profile_title">Profilo</string>
     <string name="person_mute">Silenzia</string>
+    <string name="person_muted">Silenziato</string>
+    <string name="person_message">Messaggio</string>
+    <string name="person_groups_in_common">Gruppi in comune</string>
+    <string name="shared_media_title">Condivisi</string>
+    <string name="shared_media_all">Tutti (%1$d)</string>
+    <string name="shared_media_photos">Foto</string>
+    <string name="shared_media_files">File</string>
     <string name="person_block">Blocca</string>
     <string name="person_unblock">Sblocca</string>
     <string name="person_unblock_title">Sbloccare %1$s?</string>
     <string name="person_unblock_text">Riceverai di nuovo i suoi messaggi.</string>
     <string name="person_block_title">Bloccare %1$s?</string>
-    <string name="person_block_text">Non riceverai i suoi messaggi. Per sbloccare questa persona, tocca il suo nome in Messaggi.</string>
+    <string name="person_block_text">Non riceverai i suoi messaggi. Puoi sbloccare questa persona nelle Impostazioni.</string>
     <string name="command_clear">Svuota questa chat</string>
     <string name="command_clear_next">Invia per svuotare questa chat</string>
     <string name="command_hug">Manda un abbraccio</string>
@@ -378,7 +390,6 @@
     <string name="wipe_incomplete_retrying">Cancellazione…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 File ricevuto</string>
     <string name="file_viewer_open_save">📂 Apri / Salva</string>
     <string name="cd_save_current_image">Salva questa immagine</string>
     <string name="cd_close">Chiudi</string>

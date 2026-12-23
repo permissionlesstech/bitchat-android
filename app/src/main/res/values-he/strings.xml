@@ -105,6 +105,11 @@
     <string name="crew_radar_center_local">המיקום שלך במרכז · לא משותף</string>
     <string name="crew_radar_center_member">מרחקים מ-%1$s</string>
     <string name="crew_radar_center_middle">החבורה במרכז</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">משתתף אחד משתף מיקום</item>
+        <item quantity="two">שני משתתפים משתפים מיקום</item>
+        <item quantity="other">%1$d משתתפים משתפים מיקום</item>
+    </plurals>
     <string name="crew_radar_no_pins">אף אחד עדיין לא משתף מיקום.</string>
     <string name="crew_radar_no_other_pins">אף אחד אחר עדיין לא משתף מיקום.</string>
     <string name="cd_crew_radar_summary">רדאר החבורה. %1$s</string>
@@ -200,12 +205,19 @@
     <string name="cd_messages_unread">הודעות, יש הודעות שלא נקראו</string>
     <string name="profile_title">פרופיל</string>
     <string name="person_mute">השתקה</string>
+    <string name="person_muted">מושתק</string>
+    <string name="person_message">הודעה</string>
+    <string name="person_groups_in_common">קבוצות משותפות</string>
+    <string name="shared_media_title">שיתופים</string>
+    <string name="shared_media_all">הכול (%1$d)</string>
+    <string name="shared_media_photos">תמונות</string>
+    <string name="shared_media_files">קבצים</string>
     <string name="person_block">חסימה</string>
     <string name="person_unblock">ביטול חסימה</string>
     <string name="person_unblock_title">לבטל את החסימה של %1$s?</string>
     <string name="person_unblock_text">הודעות מהאדם הזה יתקבלו שוב.</string>
     <string name="person_block_title">לחסום את %1$s?</string>
-    <string name="person_block_text">הודעות מהאדם הזה לא יתקבלו. כדי לבטל את החסימה, יש להקיש על השם ב״הודעות״.</string>
+    <string name="person_block_text">הודעות מהאדם הזה לא יתקבלו. אפשר לבטל את החסימה בהגדרות.</string>
     <string name="command_clear">ניקוי הצ׳אט הזה</string>
     <string name="command_clear_next">שליחה תנקה את הצ׳אט הזה</string>
     <string name="command_hug">שליחת חיבוק</string>
@@ -378,7 +390,6 @@
     <string name="wipe_incomplete_retrying">מוחק…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 התקבל קובץ</string>
     <string name="file_viewer_open_save">📂 פתיחה / שמירה</string>
     <string name="cd_save_current_image">שמירת התמונה הנוכחית</string>
     <string name="cd_close">סגירה</string>

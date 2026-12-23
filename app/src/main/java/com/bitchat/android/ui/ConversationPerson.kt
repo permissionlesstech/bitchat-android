@@ -29,6 +29,8 @@ internal data class ConversationPerson(
     val conversationID: String,
     /** Their id on the mesh right now, or null while they are not on it. */
     val meshPeerID: String?,
+    /** Of their mesh identity, or null while we do not know it. */
+    val fingerprint: String?,
     val name: String,
     /** [name], with the location channel in front for someone met in one. */
     val title: String,
@@ -136,6 +138,7 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
     return ConversationPerson(
         conversationID = if (isGroup) peerID else contact.conversationID,
         meshPeerID = meshPeerID,
+        fingerprint = fingerprint,
         name = name,
         title = if (geohash != null) RtlBidiHelper.isolateLtr("#$geohash/@$name") else name,
         identity = (accountNostrPubkey ?: GeohashAliasRegistry.get(peerID)?.takeIf { isNostrPeer })

@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import android.content.Context
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
@@ -111,6 +112,21 @@ object AppStateStore {
         ) ?: return false
         restorePrivateConversations(snapshot)
         return true
+    }
+
+    /**
+     * Every photo, video and file of a private conversation in arrival order, whether or not its history
+     * is loaded. What is in memory wins over what is stored, which may lag behind it.
+     */
+    suspend fun privatePhotosAndFiles(conversationID: String): List<BitchatMessage> {
+        val stored = conversationRepository
+            ?.loadPhotosAndFiles(ContactDirectory.canonicalConversationId(conversationID))
+            .orEmpty()
+        val live = privateThread(conversationID)
+            .filter { it.type in SHARED_MEDIA_TYPES }
+            .associateBy { it.id }
+        val storedIDs = stored.mapTo(HashSet()) { it.id }
+        return stored.map { live[it.id] ?: it } + live.values.filter { it.id !in storedIDs }
     }
 
     /**

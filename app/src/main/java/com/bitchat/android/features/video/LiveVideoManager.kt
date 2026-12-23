@@ -127,6 +127,11 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             return if (source.renameTo(target)) target else source
         }
 
+        private const val PARTIAL_PREFIX = "video_live_"
+
+        /** Whether [fileName] is a recording that is still being written while its stream runs. */
+        fun isPartialRecording(fileName: String): Boolean = fileName.startsWith(PARTIAL_PREFIX)
+
         fun streamIDFromVideoFileName(fileName: String): String? {
             if (!fileName.startsWith("video_")) return null
             val id = fileName.removePrefix("video_").take(16)
@@ -262,7 +267,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
 
     init {
         liveDirectory().listFiles()
-            ?.filter { it.name.startsWith("video_live_") }
+            ?.filter { isPartialRecording(it.name) }
             ?.forEach { it.delete() }
     }
 
@@ -414,7 +419,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     }
 
     private fun createStream(key: StreamKey, nickname: String, timestampMs: Long): Stream? {
-        val file = File(liveDirectory(), "video_live_${key.streamID}_${key.peerID}_${if (key.isPrivate) "dm" else "mesh"}.mp4")
+        val file = File(liveDirectory(), "$PARTIAL_PREFIX${key.streamID}_${key.peerID}_${if (key.isPrivate) "dm" else "mesh"}.mp4")
         file.delete()
         val message = BitchatMessage(
             id = UUID.randomUUID().toString().uppercase(),
@@ -447,7 +452,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         val key = closed.key
         val file = File(
             liveDirectory(),
-            "video_live_${key.streamID}_${key.peerID}_${if (key.isPrivate) "dm" else "mesh"}_${closed.segments.size + 1}.mp4"
+            "$PARTIAL_PREFIX${key.streamID}_${key.peerID}_${if (key.isPrivate) "dm" else "mesh"}_${closed.segments.size + 1}.mp4"
         )
         file.delete()
         val message = BitchatMessage(
