@@ -25,7 +25,7 @@ internal fun torStatusDisplay(status: TorStatus): TorStatusDisplay {
             TorStatusDisplay(stringResource(R.string.tor_status_failed), palette.accentRed)
         status.isConnected ->
             TorStatusDisplay(stringResource(R.string.place_feed_tor_connected), palette.accentGreen)
-        status.running && status.circuitsFailing ->
+        status.running && status.bootstrapPercent >= 100 ->
             TorStatusDisplay(stringResource(R.string.globe_connecting), palette.inkMuted)
         status.running ->
             TorStatusDisplay(

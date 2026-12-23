@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
+import com.bitchat.android.net.TorCircuitHealth
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -292,17 +293,17 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
 
     @Test
     fun `relays reconnect at once when Tor recovers from an outage`() {
-        val circuitsFailing = MutableStateFlow(false)
+        val circuits = MutableStateFlow(TorCircuitHealth.WORKING)
         NostrRelayManager(
             webSocketFactory = { factory },
             scope = scope,
             monotonicClockMs = { fakeMonoMs.get() },
             awaitTorRoute = { true },
-            torCircuitsFailing = circuitsFailing
+            torCircuits = circuits
         ).connect()
         dispatcher.scheduler.runCurrent()
 
-        circuitsFailing.value = true
+        circuits.value = TorCircuitHealth.FAILING
         val relayUrl = NostrRelayManager.defaultRelays().first()
         val (socket, listener) = factory.openedWithListeners.last { it.first.url == relayUrl }
         listener.onFailure(socket, IOException("scripted connect failure"), null)
@@ -310,11 +311,78 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
         val opened = factory.openedWithListeners.size
 
         // No virtual time passes, so only the recovery can have triggered the new attempt.
-        circuitsFailing.value = false
+        circuits.value = TorCircuitHealth.WORKING
         dispatcher.scheduler.runCurrent()
 
         assertEquals(opened + 1, factory.openedWithListeners.size)
         assertEquals(relayUrl, factory.openedWithListeners.last().first.url)
+    }
+
+    @Test
+    fun `a doubt about Tor is put to different relays without waiting for their backoff`() {
+        val circuits = connectWithLongBackoffs()
+
+        circuits.value = TorCircuitHealth.IN_DOUBT
+        val opened = failEveryAttemptFor(ONE_MINUTE_MS)
+
+        assertEquals(TorProbePolicy.MAX_PROBES_IN_DOUBT, opened.size)
+        assertEquals("each relay is asked once first", opened.size, opened.toSet().size)
+    }
+
+    @Test
+    fun `an outage of Tor is probed until it ends`() {
+        val circuits = connectWithLongBackoffs()
+
+        circuits.value = TorCircuitHealth.FAILING
+        assertEquals(4, failEveryAttemptFor(ONE_MINUTE_MS).size)
+
+        circuits.value = TorCircuitHealth.WORKING
+        dispatcher.scheduler.runCurrent()
+        factory.reset()
+        dispatcher.scheduler.advanceTimeBy(ONE_MINUTE_MS)
+        assertTrue("open sockets need no probes", factory.openedSinceReset.isEmpty())
+    }
+
+    /** Connects and fails every relay until its next regular attempt is minutes away. */
+    private fun connectWithLongBackoffs(): MutableStateFlow<TorCircuitHealth> {
+        val circuits = MutableStateFlow(TorCircuitHealth.WORKING)
+        val probing = NostrRelayManager(
+            webSocketFactory = { factory },
+            scope = scope,
+            monotonicClockMs = { fakeMonoMs.get() },
+            awaitTorRoute = { true },
+            torCircuits = circuits
+        )
+        probing.connect()
+        dispatcher.scheduler.runCurrent()
+        for (attempt in 1..RelayReconnectPolicy.SATURATION_ATTEMPTS) {
+            failOpenSockets()
+            if (attempt == RelayReconnectPolicy.SATURATION_ATTEMPTS) break
+            dispatcher.scheduler.advanceTimeBy(RelayReconnectPolicy.backoffMs(attempt) + 1)
+            dispatcher.scheduler.runCurrent()
+        }
+        return circuits
+    }
+
+    private fun failOpenSockets() {
+        val open = factory.openedWithListeners.toList()
+        factory.openedWithListeners.clear()
+        open.forEach { (socket, listener) ->
+            listener.onFailure(socket, IOException("scripted connect failure"), null)
+        }
+        dispatcher.scheduler.runCurrent()
+    }
+
+    /** Returns the relays that were tried, in order. */
+    private fun failEveryAttemptFor(durationMs: Long): List<String> {
+        val tried = mutableListOf<String>()
+        repeat((durationMs / 1_000L).toInt()) {
+            dispatcher.scheduler.advanceTimeBy(1_000L)
+            dispatcher.scheduler.runCurrent()
+            tried += factory.openedWithListeners.map { it.first.url }
+            failOpenSockets()
+        }
+        return tried
     }
 
     @Test
@@ -591,6 +659,7 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
 
     private companion object {
         const val SESSION_RELAY = "wss://session-relay.example"
+        const val ONE_MINUTE_MS = 60_000L
 
         // OkHttp canonicalizes ws/wss request URLs to http/https.
         val RELAY_URL_PATTERN = Regex("^https://")

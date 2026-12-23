@@ -58,7 +58,8 @@ class ArtiTorManager internal constructor(
     private val backgroundStateProvider: (Application) -> Flow<Boolean> = { application ->
         defaultBackgroundProvider.isBackground(application)
     },
-    private val backgroundDormantDelayMs: Long = BACKGROUND_DORMANT_DELAY_MS
+    private val backgroundDormantDelayMs: Long = BACKGROUND_DORMANT_DELAY_MS,
+    private val networkAvailabilityProvider: (Application) -> Flow<Boolean> = ::networkAvailability
 ) {
     enum class TorState {
         OFF,
@@ -76,15 +77,16 @@ class ArtiTorManager internal constructor(
         val state: TorState = TorState.OFF,
         val socksPort: Int? = null,
         /**
-         * Tor is up but nothing gets through to an exit. The SOCKS port keeps accepting
-         * connections, because Arti is still retrying and only a new attempt can show that it has
-         * recovered.
+         * While this is [TorCircuitHealth.FAILING] the SOCKS port keeps accepting connections,
+         * because Arti is still retrying and only a new attempt can show that it has recovered.
          */
-        val circuitsFailing: Boolean = false
+        val circuits: TorCircuitHealth = TorCircuitHealth.WORKING,
+        val networkAvailable: Boolean = true
     ) {
         /** Whether Tor may be shown to the user as connected. */
         val isConnected: Boolean
-            get() = running && bootstrapPercent >= 100 && !circuitsFailing
+            get() = running && bootstrapPercent >= 100 && networkAvailable &&
+                circuits != TorCircuitHealth.FAILING
     }
 
     companion object {
@@ -156,7 +158,7 @@ class ArtiTorManager internal constructor(
     private var inactivityJob: Job? = null
     private var retryJob: Job? = null
 
-    /** Also the lock that keeps [circuitHealth] and [TorStatus.circuitsFailing] in step. */
+    /** Also the lock that keeps [circuitHealth] and [TorStatus.circuits] in step. */
     private val circuitHealth = TorCircuitHealthPolicy()
     private val dormantLock = Any()
     private var dormantJob: Job? = null
@@ -205,7 +207,7 @@ class ArtiTorManager internal constructor(
 
     /**
      * Whether the SOCKS port is accepting connections. Stays true while
-     * [TorStatus.circuitsFailing], so that callers keep trying and notice the recovery.
+     * the circuits are failing, so that callers keep trying and notice the recovery.
      */
     fun isProxyEnabled(): Boolean {
         if (shuttingDown) return false
@@ -248,6 +250,12 @@ class ArtiTorManager internal constructor(
             appScope.launch {
                 backgroundStateProvider(application).collect { inBackground ->
                     onAppBackgroundStateChanged(inBackground)
+                }
+            }
+
+            appScope.launch {
+                networkAvailabilityProvider(application).collect { available ->
+                    _statusFlow.update { it.copy(networkAvailable = available) }
                 }
             }
         }
@@ -386,24 +394,28 @@ class ArtiTorManager internal constructor(
                     TorMode.OFF -> {
                         Log.i(TAG, "applyMode: OFF -> stopping tor")
                         lifecycleState = LifecycleState.STOPPING
-                        _statusFlow.value = _statusFlow.value.copy(
-                            mode = TorMode.OFF,
-                            running = false,
-                            bootstrapPercent = 0,
-                            state = TorState.STOPPING,
-                            socksPort = null
-                        )
+                        _statusFlow.update {
+                            it.copy(
+                                mode = TorMode.OFF,
+                                running = false,
+                                bootstrapPercent = 0,
+                                state = TorState.STOPPING,
+                                socksPort = null
+                            )
+                        }
                         stopArti()
                         waitForStateTransition(target = TorState.OFF, timeoutMs = STOP_TIMEOUT_MS)
                         if (shuttingDown) return
                         socksAddr = null
-                        _statusFlow.value = _statusFlow.value.copy(
-                            mode = TorMode.OFF,
-                            running = false,
-                            bootstrapPercent = 0,
-                            state = TorState.OFF,
-                            socksPort = null
-                        )
+                        _statusFlow.update {
+                            it.copy(
+                                mode = TorMode.OFF,
+                                running = false,
+                                bootstrapPercent = 0,
+                                state = TorState.OFF,
+                                socksPort = null
+                            )
+                        }
                         currentSocksPort = DEFAULT_SOCKS_PORT
                         bindRetryAttempts = 0
                         lifecycleState = LifecycleState.STOPPED
@@ -418,13 +430,15 @@ class ArtiTorManager internal constructor(
                         bindRetryAttempts = 0
                         lifecycleState = LifecycleState.STARTING
                         socksAddr = InetSocketAddress("127.0.0.1", currentSocksPort)
-                        _statusFlow.value = _statusFlow.value.copy(
-                            mode = TorMode.ON,
-                            running = false,
-                            bootstrapPercent = 0,
-                            state = TorState.STARTING,
-                            socksPort = currentSocksPort
-                        )
+                        _statusFlow.update {
+                            it.copy(
+                                mode = TorMode.ON,
+                                running = false,
+                                bootstrapPercent = 0,
+                                state = TorState.STARTING,
+                                socksPort = currentSocksPort
+                            )
+                        }
                         resetNetworkConnections()
                         startArti(application, useDelay = false)
                         launchPostBootstrapNetworkReset("Tor ON")
@@ -586,12 +600,14 @@ class ArtiTorManager internal constructor(
     private fun stopArti() {
         stopArtiInternal()
         socksAddr = null
-        _statusFlow.value = _statusFlow.value.copy(
-            running = false,
-            bootstrapPercent = 0,
-            state = TorState.STOPPING,
-            socksPort = null
-        )
+        _statusFlow.update {
+            it.copy(
+                running = false,
+                bootstrapPercent = 0,
+                state = TorState.STOPPING,
+                socksPort = null
+            )
+        }
     }
 
     private suspend fun stopArtiAndWait(timeoutMs: Long = STOP_TIMEOUT_MS) {
@@ -710,8 +726,12 @@ class ArtiTorManager internal constructor(
      * Updates the published circuit health. An established outage survives an automatic restart:
      * Arti's startup lines only show that the SOCKS port is open, so an exit has to answer first.
      */
-    private fun onConnectOutcome(outcome: TorConnectOutcome) {
+    private fun onConnectOutcome(reported: TorConnectOutcome) {
         if (lifecycleState != LifecycleState.RUNNING) return
+        // Without a network every attempt fails, whatever state Tor is in.
+        val outcome = if (
+            reported == TorConnectOutcome.EXIT_ANSWERED || _statusFlow.value.networkAvailable
+        ) reported else TorConnectOutcome.INCONCLUSIVE
         val restartDue = synchronized(circuitHealth) {
             val wasFailing = circuitHealth.failing
             val due = circuitHealth.onOutcome(outcome, circuitHealthClock())
@@ -735,7 +755,7 @@ class ArtiTorManager internal constructor(
     }
 
     private fun publishCircuitHealthLocked() {
-        _statusFlow.update { it.copy(circuitsFailing = circuitHealth.failing) }
+        _statusFlow.update { it.copy(circuits = circuitHealth.health) }
     }
 
     private fun handleArtiLogLine(s: String, alreadyRunning: Boolean = false) {

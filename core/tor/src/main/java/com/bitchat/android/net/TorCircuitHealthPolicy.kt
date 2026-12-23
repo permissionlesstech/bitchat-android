@@ -12,7 +12,8 @@ package com.bitchat.android.net
  * - [TorConnectOutcome.NO_ANSWER] counts once at least two destinations have failed. This is all
  *   that a dead network shows at first, because Arti reuses open circuits for about ten minutes.
  *
- * Any answer from an exit ends the outage at once.
+ * Any answer from an exit ends the outage at once. The first failure already puts Tor
+ * [in doubt][TorCircuitHealth.IN_DOUBT], which asks callers for the attempts that settle the matter.
  *
  * Failing is a report, not a reason to restart. Arti keeps retrying guards and circuits on its own,
  * and a restart drops every open stream. What a restart does add is a clean slate for Arti's guard
@@ -42,6 +43,13 @@ internal class TorCircuitHealthPolicy {
     /** True from the moment an outage is established until an exit answers. */
     var failing: Boolean = false
         private set
+
+    val health: TorCircuitHealth
+        get() = when {
+            failing -> TorCircuitHealth.FAILING
+            failures > 0 -> TorCircuitHealth.IN_DOUBT
+            else -> TorCircuitHealth.WORKING
+        }
 
     private var inFlight = 0
 

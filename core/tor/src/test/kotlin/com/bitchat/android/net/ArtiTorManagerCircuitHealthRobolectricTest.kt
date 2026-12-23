@@ -7,6 +7,7 @@ import info.guardianproject.arti.ArtiLogListener
 import info.guardianproject.arti.ArtiProxy
 import java.net.InetSocketAddress
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -138,11 +139,54 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     }
 
     @Test
+    fun `losing the network stops reporting connected without any attempt`() = withRunningTor { tor ->
+        networkAvailable.value = false
+        runCurrent()
+        assertFalse(tor.statusFlow.value.isConnected)
+        assertTorIsTheOnlyRoute(tor)
+
+        networkAvailable.value = true
+        runCurrent()
+        assertTrue(tor.statusFlow.value.isConnected)
+    }
+
+    @Test
+    fun `failures without a network are not blamed on tor`() = withRunningTor { tor ->
+        networkAvailable.value = false
+        runCurrent()
+        failAttemptsFor(FIRST_RESTART_AFTER_MS + ONE_MINUTE_MS)
+
+        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits)
+        assertEquals("a restart cannot bring the network back", 1, startCalls)
+    }
+
+    @Test
+    fun `an outage that was there before the network went is not forgotten`() = withRunningTor { tor ->
+        failAttemptsFor(ONE_MINUTE_MS)
+        networkAvailable.value = false
+        runCurrent()
+        networkAvailable.value = true
+        runCurrent()
+
+        assertFalse(tor.statusFlow.value.isConnected)
+    }
+
+    @Test
+    fun `one unexplained failure asks for more attempts but still reports connected`() = withRunningTor { tor ->
+        attempt("relay.example", ArtiLogLines.EXIT_TIMEOUT)
+        assertEquals(TorCircuitHealth.IN_DOUBT, tor.statusFlow.value.circuits)
+        assertTrue(tor.statusFlow.value.isConnected)
+
+        attempt("dead.example", ArtiLogLines.REFUSED_BY_DESTINATION)
+        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits)
+    }
+
+    @Test
     fun `turning tor off and on forgets an earlier outage`() = withRunningTor { tor ->
         failAttemptsFor(ONE_MINUTE_MS)
 
         tor.applyMode(application, TorMode.OFF)
-        assertFalse(tor.statusFlow.value.circuitsFailing)
+        assertEquals(TorCircuitHealth.WORKING, tor.statusFlow.value.circuits)
         tor.applyMode(application, TorMode.ON)
         completeStartup()
 
@@ -150,6 +194,7 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
     }
 
     private var nowMs = 1_000L
+    private val networkAvailable = MutableStateFlow(true)
 
     private fun withRunningTor(body: suspend TestScope.(ArtiTorManager) -> Unit) = runTest {
         val manager = ArtiTorManager(
@@ -157,7 +202,8 @@ class ArtiTorManagerCircuitHealthRobolectricTest {
             proxyFactory = { _, _, logListener ->
                 listener = logListener
                 proxy
-            }
+            },
+            networkAvailabilityProvider = { networkAvailable }
         )
         manager.circuitHealthClock = { nowMs }
         manager.init(application)
