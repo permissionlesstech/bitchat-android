@@ -3,38 +3,68 @@ package com.bitchat.android.mesh
 import android.bluetooth.*
 import android.content.Context
 import android.util.Log
+import java.util.concurrent.atomic.AtomicLong
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Power-optimized Bluetooth connection manager with comprehensive memory management
  * Integrates with PowerManager for adaptive power consumption
  * Coordinates smaller, focused components for better maintainability
+ *
+ * [startServices] and [disableTransport] only say whether Bluetooth mesh is wanted. One coroutine
+ * compares that, the phone's Bluetooth and the settings with what is running, and is the only
+ * place where server and client start and stop. So a change can neither be missed nor overtake
+ * another, whatever caused it and however quickly the next one follows.
  */
-class BluetoothConnectionManager(
+class BluetoothConnectionManager internal constructor(
     private val context: Context, 
     private val myPeerID: String,
-    private val fragmentManager: FragmentManager? = null,
-    requireLocationPermission: Boolean = true,
+    private val fragmentManager: FragmentManager?,
+    requireLocationPermission: Boolean,
+    private val powerManager: PowerManager,
+    dispatcher: CoroutineDispatcher,
 ) {
-    
+    constructor(
+        context: Context,
+        myPeerID: String,
+        fragmentManager: FragmentManager? = null,
+        requireLocationPermission: Boolean = true,
+    ) : this(
+        context,
+        myPeerID,
+        fragmentManager,
+        requireLocationPermission,
+        PowerManager.getInstance(context.applicationContext),
+        Dispatchers.IO
+    )
+
     companion object {
         private const val TAG = "BluetoothConnectionManager"
     }
+
+    /** One time that Bluetooth mesh was asked for, on one time that the phone's Bluetooth was on. */
+    private data class Run(val request: Long, val adapterSession: Long)
+
+    /** What should be running. No [run] means nothing. */
+    private data class Target(val run: Run?, val server: Boolean, val client: Boolean)
     
     // Core Bluetooth components
     private val bluetoothManager: BluetoothManager = 
         context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
     
-    // Power management
-    private val powerManager = PowerManager.getInstance(context.applicationContext)
-    
     // Coroutines
-    private val connectionScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val connectionScope = CoroutineScope(dispatcher + SupervisorJob())
     
     // Component managers
     private val permissionManager = BluetoothPermissionManager(context, requireLocation = requireLocationPermission)
@@ -111,8 +141,17 @@ class BluetoothConnectionManager(
         context, connectionScope, connectionTracker, permissionManager, powerManager, componentDelegate
     )
     
-    // Service state
-    private var isActive = false
+    private val settings = DebugSettingsManager.getInstance()
+
+    // The latest request to run, or null while the mesh is not wanted.
+    private val request = MutableStateFlow<Long?>(null)
+    private val requestCount = AtomicLong()
+
+    // What is running, written only by the reconciler.
+    @Volatile private var activeRun: Run? = null
+
+    private val isActive: Boolean
+        get() = activeRun.let { it != null && it.request == request.value } && settings.bleEnabled.value
     
     // Delegate for callbacks
     var delegate: BluetoothConnectionManagerDelegate? = null
@@ -142,88 +181,77 @@ class BluetoothConnectionManager(
     fun getAddressPeerSnapshot(): Map<String, String> =
         connectionTracker.getAddressPeerSnapshot()
 
-    private fun isBleTransportEnabled(): Boolean {
-        return try {
-            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
-        } catch (_: Exception) {
-            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
+    private val reconciler: Job = connectionScope.launch {
+        targets().distinctUntilChanged().conflate().collect { target ->
+            try {
+                reconcile(target)
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not apply Bluetooth state: ${e.message}", e)
+            }
         }
-    }
-
-    private fun isGattServerEnabled(): Boolean {
-        return isBleTransportEnabled() &&
-            (try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().gattServerEnabled.value } catch (_: Exception) { true })
-    }
-
-    private fun isGattClientEnabled(): Boolean {
-        return isBleTransportEnabled() &&
-            (try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().gattClientEnabled.value } catch (_: Exception) { true })
     }
 
     init {
         connectionScope.launch {
-            var previousMode: PowerManager.PowerMode? = null
-            var previousBleKey: Pair<PowerManager.PowerMode, PowerManager.BleSchedule>? = null
-            powerManager.profile.collect { profile ->
-                val modeChanged = previousMode != null && previousMode != profile.mode
-                previousMode = profile.mode
-                val bleKey = profile.mode to profile.ble
-                val bleChanged = previousBleKey == null || previousBleKey != bleKey
-                previousBleKey = bleKey
-                if (!isActive || !isBleTransportEnabled()) return@collect
-
-                if (modeChanged && isGattServerEnabled()) {
-                    serverManager.restartAdvertising()
-                }
-                if (bleChanged) {
-                    clientManager.applyPowerProfile(profile)
-                }
-            }
+            combine(
+                settings.maxConnectionsOverall,
+                settings.maxServerConnections,
+                settings.maxClientConnections
+            ) { _, _, _ -> }.collect { enforceStrictLimits() }
         }
-        // Observe debug settings to enforce role state while active
-        try {
-            val dbg = com.bitchat.android.diagnostics.DebugSettingsManager.getInstance()
-            // Master transport enable/disable
-            connectionScope.launch {
-                dbg.bleEnabled.collect { enabled ->
-                    if (enabled) return@collect
-                    if (isActive) {
-                        disableTransport()
-                    }
-                }
-            }
-            // Role enable/disable
-            connectionScope.launch {
-                dbg.gattServerEnabled.collect { enabled ->
-                    if (!isActive) return@collect
-                    if (enabled && isBleTransportEnabled()) startServer() else stopServer()
-                }
-            }
-            connectionScope.launch {
-                dbg.gattClientEnabled.collect { enabled ->
-                    if (!isActive) return@collect
-                    if (enabled && isBleTransportEnabled()) startClient() else stopClient()
-                }
-            }
-            
-            // Centralized limit enforcement on any setting change
-            connectionScope.launch {
-                combine(
-                    dbg.maxConnectionsOverall,
-                    dbg.maxServerConnections,
-                    dbg.maxClientConnections
-                ) { _, _, _ -> 
-                    // We don't need the values here, we just need to trigger enforcement
-                    Unit 
-                }.collect {
-                    if (isActive) {
-                        enforceStrictLimits()
-                    }
-                }
-            }
-        } catch (_: Exception) { }
     }
-    
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun targets(): Flow<Target> = request.flatMapLatest { request ->
+        val stopped = Target(run = null, server = false, client = false)
+        if (request == null || bluetoothAdapter == null) return@flatMapLatest flowOf(stopped)
+        combine(
+            bluetoothAdapter.states(context),
+            settings.bleEnabled,
+            settings.gattServerEnabled,
+            settings.gattClientEnabled
+        ) { adapter, bleEnabled, server, client ->
+            if (adapter.isOn && bleEnabled) Target(Run(request, adapter.session), server, client) else stopped
+        }
+    }
+
+    private fun reconcile(target: Target) {
+        if (activeRun != target.run) {
+            stopEverything()
+            if (target.run != null) {
+                connectionTracker.start()
+                activeRun = target.run
+            }
+            Log.i(TAG, if (target.run != null) "Bluetooth mesh started" else "Bluetooth mesh stopped")
+        }
+        if (target.server) serverManager.start() else stopServer()
+        if (target.client) clientManager.start() else stopClient()
+    }
+
+    private fun stopEverything() {
+        activeRun = null
+        stopClient()
+        stopServer()
+        connectionTracker.stop()
+    }
+
+    private fun stopServer() {
+        serverManager.stop()
+        dropLinks(BluetoothConnectionTracker.ConnectionRole.SERVER)
+    }
+
+    private fun stopClient() {
+        clientManager.stop()
+        dropLinks(BluetoothConnectionTracker.ConnectionRole.CLIENT)
+    }
+
+    /** Close our links in [role] and report each one, as Android no longer will. */
+    private fun dropLinks(role: BluetoothConnectionTracker.ConnectionRole) {
+        val dropped = connectionTracker.removeConnections(role)
+        connectionTracker.closeClientConnections(dropped)
+        dropped.forEach { componentDelegate.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID) }
+    }
+
     /**
      * Centralized connection limit enforcement
      */
@@ -231,10 +259,9 @@ class BluetoothConnectionManager(
         if (!isActive) return
         
         try {
-            val dbg = com.bitchat.android.diagnostics.DebugSettingsManager.getInstance()
-            val maxOverall = dbg.maxConnectionsOverall.value
-            val maxServer = dbg.maxServerConnections.value
-            val maxClient = dbg.maxClientConnections.value
+            val maxOverall = settings.maxConnectionsOverall.value
+            val maxServer = settings.maxServerConnections.value
+            val maxClient = settings.maxClientConnections.value
             
             // Get list of connections to evict to satisfy all constraints
             val toEvict = connectionTracker.getConnectionsToEvict(maxOverall, maxServer, maxClient)
@@ -256,113 +283,45 @@ class BluetoothConnectionManager(
     }
     
     /**
-     * Start all Bluetooth services with power optimization
+     * Ask for the Bluetooth mesh. It then runs whenever the phone's Bluetooth is on, until
+     * [disableTransport] or [stopServices]. Returns false when it cannot run at all.
      */
     fun startServices(): Boolean {
-        if (!isBleTransportEnabled()) {
+        if (!settings.bleEnabled.value) {
             Log.i(TAG, "BLE transport disabled by debug settings; not starting Bluetooth services")
             disableTransport()
             return false
         }
-        
         if (!permissionManager.hasBluetoothPermissions()) {
             Log.e(TAG, "Missing Bluetooth permissions")
             return false
         }
-        
-        if (bluetoothAdapter?.isEnabled != true) {
-            Log.e(TAG, "Bluetooth is not enabled")
+        if (bluetoothAdapter == null || !connectionScope.isActive) {
+            Log.e(TAG, "Bluetooth is not available")
             return false
         }
-        
-        try {
-            isActive = true
-
-        // set the adapter's name to our 8-character peerID for iOS privacy, TODO: Make this configurable
-        // try {
-        //     if (bluetoothAdapter?.name != myPeerID) {
-        //         bluetoothAdapter?.name = myPeerID
-        //         Log.d(TAG, "Set Bluetooth adapter name to peerID: $myPeerID for iOS compatibility.")
-        //     }
-        // } catch (se: SecurityException) {
-        //     Log.e(TAG, "Missing BLUETOOTH_CONNECT permission to set adapter name.", se)
-        // }
-
-            // Start all component managers
-            connectionScope.launch {
-                // Start connection tracker first
-                connectionTracker.start()
-                
-                // Start power manager
-                powerManager.start()
-                
-                // Start server/client based on debug settings
-                val startServer = isGattServerEnabled()
-                val startClient = isGattClientEnabled()
-
-                if (startServer) {
-                    if (!serverManager.start()) {
-                        Log.e(TAG, "Failed to start server manager")
-                        this@BluetoothConnectionManager.isActive = false
-                        return@launch
-                    }
-                } else {
-                    Log.i(TAG, "GATT Server disabled by debug settings; not starting")
-                }
-
-                if (startClient) {
-                    if (!clientManager.start()) {
-                        Log.e(TAG, "Failed to start client manager")
-                        this@BluetoothConnectionManager.isActive = false
-                        return@launch
-                    }
-                } else {
-                    Log.i(TAG, "GATT Client disabled by debug settings; not starting")
-                }
-                
-                Log.i(TAG, "Bluetooth services started successfully")
-            }
-            
-            return true
-            
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start Bluetooth services: ${e.message}")
-            isActive = false
-            return false
-        }
+        // Asking again for what already runs changes nothing.
+        request.compareAndSet(null, requestCount.incrementAndGet())
+        return true
     }
 
     /**
      * Disable BLE without cancelling this manager's coroutine scope, so it can be re-enabled.
      */
     fun disableTransport() {
-        Log.i(TAG, "Disabling BLE transport")
-        isActive = false
-        connectionScope.launch {
-            clientManager.stop()
-            serverManager.stop()
-            connectionTracker.stop()
-        }
+        request.value = null
     }
     
     /**
      * Stop all Bluetooth services with proper cleanup
      */
     fun stopServices() {
-        isActive = false
-
+        request.value = null
         connectionScope.launch {
-            // Stop component managers
-            clientManager.stop()
-            serverManager.stop()
+            reconciler.cancelAndJoin()
+            stopEverything()
             try { packetBroadcaster.shutdown() } catch (_: Exception) { }
-
-            // Stop connection tracker
-            connectionTracker.stop()
-
-            // Cancel the coroutine scope
             connectionScope.cancel()
-
             Log.i(TAG, "All Bluetooth services stopped")
         }
     }
@@ -380,7 +339,7 @@ class BluetoothConnectionManager(
      * Automatically fragments large packets to fit within BLE MTU limits
      */
     fun broadcastPacket(routed: RoutedPacket): Boolean {
-        if (!isActive || !isBleTransportEnabled()) return false
+        if (!isActive) return false
 
         return packetBroadcaster.broadcastPacket(
             routed,
@@ -390,7 +349,7 @@ class BluetoothConnectionManager(
     }
 
     suspend fun broadcastControlPacketAndAwaitAcceptance(routed: RoutedPacket): Boolean {
-        if (!isActive || !isBleTransportEnabled()) return false
+        if (!isActive) return false
 
         return packetBroadcaster.broadcastControlPacketAndAwaitAcceptance(
             routed,
@@ -400,7 +359,7 @@ class BluetoothConnectionManager(
     }
 
     fun sendToPeer(peerID: String, routed: RoutedPacket): Boolean {
-        if (!isActive || !isBleTransportEnabled()) return false
+        if (!isActive) return false
         return packetBroadcaster.sendToPeer(
             peerID,
             routed,
@@ -417,7 +376,7 @@ class BluetoothConnectionManager(
      * Send a packet directly to a specific peer, without broadcasting to others.
      */
     fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean {
-        if (!isActive || !isBleTransportEnabled()) return false
+        if (!isActive) return false
         return packetBroadcaster.sendPacketToPeer(
             RoutedPacket(packet),
             peerID,
@@ -426,8 +385,19 @@ class BluetoothConnectionManager(
         )
     }
 
+    /** [sendPacketToPeer] at a pace that leaves room for urgent traffic; returns once all is queued. */
+    suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket): Boolean {
+        if (!isActive) return false
+        return packetBroadcaster.sendBulkToPeer(
+            RoutedPacket(packet),
+            peerID,
+            serverManager.getGattServer(),
+            serverManager.getCharacteristic()
+        )
+    }
+
     fun sendPacketToLink(deviceAddress: String, linkID: String, packet: BitchatPacket): Boolean {
-        if (!isActive || !isBleTransportEnabled()) return false
+        if (!isActive) return false
         return packetBroadcaster.sendPacketToLink(
             RoutedPacket(packet),
             deviceAddress,
@@ -437,18 +407,6 @@ class BluetoothConnectionManager(
         )
     }
     
-
-    // Expose role controls for debug UI
-    fun startServer() {
-        if (!isActive || !isBleTransportEnabled()) return
-        connectionScope.launch { if (isGattServerEnabled()) serverManager.start() }
-    }
-    fun stopServer() { connectionScope.launch { serverManager.stop() } }
-    fun startClient() {
-        if (!isActive || !isBleTransportEnabled()) return
-        connectionScope.launch { if (isGattClientEnabled()) clientManager.start() }
-    }
-    fun stopClient() { connectionScope.launch { clientManager.stop() } }
 
     // Inject nickname resolver for broadcaster logs
     fun setNicknameResolver(resolver: (String) -> String?) { packetBroadcaster.setNicknameResolver(resolver) }
@@ -472,7 +430,7 @@ class BluetoothConnectionManager(
      * Public: connect/disconnect helpers for debug UI
      */
     fun connectToAddress(address: String): Boolean {
-        if (!isActive || !isBleTransportEnabled()) return false
+        if (!isActive) return false
         return clientManager.connectToAddress(address)
     }
 
@@ -486,22 +444,6 @@ class BluetoothConnectionManager(
         connectionTracker.closeClientConnections(removed)
         removed.forEach { conn ->
             componentDelegate.onDeviceDisconnected(conn.device, conn.linkID, conn.observedPeerID)
-        }
-    }
-
-
-    // Optionally disconnect all connections (server and client)
-    fun disconnectAll() {
-        connectionScope.launch {
-            // Stop and restart to force disconnects
-            clientManager.stop()
-            serverManager.stop()
-            delay(200)
-            if (isActive && isBleTransportEnabled()) {
-                // Restart managers if service is active
-                if (isGattServerEnabled()) serverManager.start()
-                if (isGattClientEnabled()) clientManager.start()
-            }
         }
     }
 

@@ -158,8 +158,11 @@ class BluetoothConnectionTracker(
      * Adding one role preserves any live sibling link in the opposite role at the same address.
      * Replacing an existing same-role client link disconnects and schedules close on the displaced
      * [BluetoothGatt] handle so it cannot leak a native `client_if` slot.
+     *
+     * Returns the replaced link, which the caller must report as disconnected: Android will not,
+     * and whatever is queued or remembered for it would otherwise stay forever.
      */
-    fun addDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection) {
+    fun addDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection): DeviceConnection? {
         Log.d(TAG, "Tracker: Adding ${deviceConn.role} connection for $deviceAddress")
         val displaced = synchronized(connectionStateLock) {
             val existing = linksByAddress[deviceAddress] ?: AddressLinks()
@@ -170,7 +173,28 @@ class BluetoothConnectionTracker(
         if (displaced != null && displaced.isClient && displaced.gatt != null && displaced.gatt !== deviceConn.gatt) {
             closeClientConnections(listOf(displaced))
         }
+        return displaced
     }
+
+    /**
+     * Starts a new generation of the server link at [deviceAddress], for a peer whose app started
+     * over while the radio link stayed up. Android reports nothing then, but what we knew about the
+     * peer on that link no longer holds. Returns the replaced link, to be reported as disconnected.
+     */
+    fun renewServerConnection(deviceAddress: String, subscribed: Boolean): DeviceConnection? =
+        synchronized(connectionStateLock) {
+            val links = linksByAddress[deviceAddress] ?: return@synchronized null
+            val replaced = links.server ?: return@synchronized null
+            linksByAddress[deviceAddress] = links.with(
+                DeviceConnection(
+                    device = replaced.device,
+                    rssi = replaced.rssi,
+                    role = ConnectionRole.SERVER,
+                    isSubscribed = subscribed
+                )
+            )
+            replaced
+        }
 
     fun updateDeviceConnectionIfCurrent(
         deviceAddress: String,
@@ -414,6 +438,15 @@ class BluetoothConnectionTracker(
     fun removeAllConnectionsForAddress(deviceAddress: String): List<DeviceConnection> =
         synchronized(connectionStateLock) {
             linksByAddress.remove(deviceAddress)?.all().orEmpty()
+        }
+
+    /** Atomically remove every link we hold in [role] and return them. */
+    fun removeConnections(role: ConnectionRole): List<DeviceConnection> =
+        synchronized(connectionStateLock) {
+            val removed = linksByAddress.values.mapNotNull { it.get(role) }
+            linksByAddress.replaceAll { _, links -> links.without(role) }
+            linksByAddress.values.removeAll { it.isEmpty }
+            removed
         }
 
     /**
