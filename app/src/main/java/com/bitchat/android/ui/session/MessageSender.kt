@@ -35,6 +35,9 @@ import kotlinx.coroutines.launch
 import java.util.Date
 import javax.inject.Inject
 
+/** The public conversation a message is meant for: a [channel], a place, or everyone nearby. */
+data class PublicTimeline(val channel: String?, val location: ChannelID?)
+
 /**
  * Coordinates sending public, channel, geohash, private, and group messages, IRC commands,
  * quoted replies, and paced emoji reactions.
@@ -169,11 +172,18 @@ class MessageSender @Inject constructor(
         }
     }
 
-    /** Sends [content] to the public timeline on screen; returns false when it was refused. */
-    fun sendPublicTimelineMessage(content: String): Boolean {
+    /** The public timeline on screen, also while a private chat covers it. */
+    fun currentPublicTimeline(): PublicTimeline =
+        PublicTimeline(state.getCurrentChannelValue(), state.selectedLocationChannel.value)
+
+    /** Sends [content] to [timeline]; returns false when it was refused. */
+    fun sendPublicTimelineMessage(
+        content: String,
+        timeline: PublicTimeline = currentPublicTimeline()
+    ): Boolean {
         val mesh = meshAccess.unified
-        val currentChannelValue = state.getCurrentChannelValue()
-        val selectedLocationChannel = state.selectedLocationChannel.value
+        val currentChannelValue = timeline.channel
+        val selectedLocationChannel = timeline.location
         if (currentChannelValue == null && selectedLocationChannel is ChannelID.Location) {
             geohashSession.sendGeohashMessage(
                 content,
@@ -218,10 +228,14 @@ class MessageSender @Inject constructor(
      * Sends [text] typed into the timeline [composer], quoting the message it replies to.
      * The reply ends once the message is accepted. It always goes to the public timeline, also
      * while a private chat that was just left is still selected.
+     *
+     * [timeline] is where the text belongs. Pass the one that was on screen when Send was pressed
+     * if the message has to wait for something, such as its photo.
      */
     fun sendComposerMessage(
         composer: String,
         text: String,
+        timeline: PublicTimeline = currentPublicTimeline(),
         onAccepted: (Boolean) -> Unit = {}
     ) {
         val target = replyTargets.value[composer]
@@ -232,8 +246,11 @@ class MessageSender @Inject constructor(
         }
         when {
             payload.isEmpty() -> onResult(false)
-            payload.startsWith("/") -> sendMessage(payload, onResult)
-            else -> onResult(sendPublicTimelineMessage(payload))
+            // A command acts on the conversation on screen, so it does not follow one that was left.
+            payload.startsWith("/") ->
+                if (timeline == currentPublicTimeline()) sendMessage(payload, onResult)
+                else onResult(false)
+            else -> onResult(sendPublicTimelineMessage(payload, timeline))
         }
     }
 

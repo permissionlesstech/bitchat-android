@@ -193,17 +193,31 @@ fun ChatScreen(
     // One chosen for the mesh waits there while a location channel, which takes none, is open.
     val attachment = attachments[attachmentChat(null, currentChannel)].takeIf { showMediaButtons }
 
-    /** Sends what is typed by now. False if that is nothing. */
-    fun sendText(): Boolean {
-        val text = drafts[composerKey].text.trim()
-        if (text.isEmpty()) return false
-        viewModel.sendComposerMessage(composerKey, text) { accepted ->
+    fun sendText() {
+        viewModel.sendComposerMessage(composerKey, drafts[composerKey].text.trim()) { accepted ->
             if (accepted) {
                 drafts[composerKey] = TextFieldValue("")
                 forceScrollToBottom = !forceScrollToBottom
             }
         }
-        return true
+    }
+
+    /**
+     * Sends the attachment and then what is typed by now. Both belong to this conversation, also
+     * if another one is open by the time the text can follow.
+     */
+    fun sendAttachmentAndText() {
+        val draft = drafts[composerKey]
+        val timeline = viewModel.currentPublicTimeline()
+        drafts[composerKey] = TextFieldValue("")
+        viewModel.sendAttachment(null, currentChannel) {
+            forceScrollToBottom = !forceScrollToBottom
+            val text = draft.text.trim()
+            if (text.isEmpty()) return@sendAttachment
+            viewModel.sendComposerMessage(composerKey, text, timeline) { accepted ->
+                if (!accepted && drafts[composerKey].text.isEmpty()) drafts[composerKey] = draft
+            }
+        }
     }
 
     // Use WindowInsets to handle keyboard properly
@@ -239,10 +253,7 @@ fun ChatScreen(
                     messageText = messageText,
                     onMessageTextChange = { newText: TextFieldValue -> drafts[composerKey] = newText },
                     onSend = {
-                        if (attachment == null) sendText()
-                        else viewModel.sendAttachment(null, currentChannel) {
-                            if (!sendText()) forceScrollToBottom = !forceScrollToBottom
-                        }
+                        if (attachment == null) sendText() else sendAttachmentAndText()
                     },
                     onSendVoiceNote = { peer, channel, path ->
                         viewModel.sendVoiceNote(peer, channel, path) {

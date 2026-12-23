@@ -51,6 +51,7 @@ import com.bitchat.android.ui.session.GeohashSession
 import com.bitchat.android.ui.session.GroupChatSession
 import com.bitchat.android.ui.session.MeshAccess
 import com.bitchat.android.ui.session.MessageSender
+import com.bitchat.android.ui.session.PublicTimeline
 import com.bitchat.android.ui.session.PrivateChatSession
 import com.bitchat.android.ui.walkie.WalkieRecordedClip
 import dagger.Lazy
@@ -689,8 +690,14 @@ class ChatViewModel @Inject constructor(
     fun startReply(composer: String, target: ReplyTarget) = messageSender.startReply(composer, target)
     fun cancelReply(composer: String) = messageSender.cancelReply(composer)
 
-    fun sendComposerMessage(composer: String, text: String, onAccepted: (Boolean) -> Unit = {}) =
-        messageSender.sendComposerMessage(composer, text, onAccepted)
+    fun currentPublicTimeline(): PublicTimeline = messageSender.currentPublicTimeline()
+
+    fun sendComposerMessage(
+        composer: String,
+        text: String,
+        timeline: PublicTimeline = currentPublicTimeline(),
+        onAccepted: (Boolean) -> Unit = {}
+    ) = messageSender.sendComposerMessage(composer, text, timeline, onAccepted)
 
     fun sendPrivateChatSheetComposerMessage(
         sheetPeerID: String,

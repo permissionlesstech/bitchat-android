@@ -709,18 +709,36 @@ fun PrivateChatSheet(
                     .takeIf { acceptsMedia }
                 val waitingMediaID by viewModel.waitingMediaConversationID.collectAsStateWithLifecycle()
 
-                /** Sends what is typed by now. False if that is nothing. */
-                fun sendText(): Boolean {
-                    val text = messageText.text.trim()
-                    if (text.isEmpty()) return false
-                    viewModel.sendPrivateChatSheetComposerMessage(peerID, text) { accepted ->
+                fun setDraft(draft: androidx.compose.ui.text.input.TextFieldValue) {
+                    messageText = draft
+                    viewModel.setConversationDraft(peerID, draft.text)
+                }
+
+                fun sendText() {
+                    viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
                         if (accepted) {
-                            messageText = androidx.compose.ui.text.input.TextFieldValue("")
-                            viewModel.setConversationDraft(peerID, "")
+                            setDraft(androidx.compose.ui.text.input.TextFieldValue(""))
                             forceScrollToBottom = !forceScrollToBottom
                         }
                     }
-                    return true
+                }
+
+                /** Sends the attachment and then what is typed by now, whoever is on screen then. */
+                fun sendAttachmentAndText() {
+                    val text = messageText.text.trim()
+                    setDraft(androidx.compose.ui.text.input.TextFieldValue(""))
+                    viewModel.sendAttachment(peerID, null) {
+                        forceScrollToBottom = !forceScrollToBottom
+                        if (text.isEmpty()) return@sendAttachment
+                        viewModel.sendPrivateChatSheetComposerMessage(peerID, text) { accepted ->
+                            if (!accepted && viewModel.conversationDraft(peerID).isEmpty()) {
+                                viewModel.setConversationDraft(peerID, text)
+                                if (trackedDraftPeerID == peerID) {
+                                    messageText = androidx.compose.ui.text.input.TextFieldValue(text)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // Measured, since the header and the alert bar grow with the text size.
@@ -734,15 +752,9 @@ fun PrivateChatSheet(
                     composer = {
                         ChatInputSection(
                             messageText = messageText,
-                            onMessageTextChange = { newText ->
-                                messageText = newText
-                                viewModel.setConversationDraft(peerID, newText.text)
-                            },
+                            onMessageTextChange = ::setDraft,
                             onSend = {
-                                if (attachment == null) sendText()
-                                else viewModel.sendAttachment(peerID, null) {
-                                    if (!sendText()) forceScrollToBottom = !forceScrollToBottom
-                                }
+                                if (attachment == null) sendText() else sendAttachmentAndText()
                             },
                             onSendVoiceNote = { peer, channel, path ->
                                 viewModel.sendVoiceNote(peer, channel, path) {
