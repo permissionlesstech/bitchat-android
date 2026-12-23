@@ -23,6 +23,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -306,11 +307,14 @@ private fun PhotoTile(photo: SharedMediaItem, onClick: () -> Unit, modifier: Mod
         val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
         val cached = remember(photo.path, widthPx) { ImageUtils.getCachedChatThumbnail(photo.path, widthPx) }
         // Null while decoding, false once that has failed.
-        val picture by produceState<Any?>(cached, photo.path, widthPx) {
-            if (value == null) {
-                value = withContext(Dispatchers.IO) {
-                    ImageUtils.decodeChatThumbnail(photo.path, widthPx)
-                } ?: false
+        // Keyed as a whole: new keys alone would restart the load but keep the last photo's value.
+        val picture by key(photo.path, widthPx) {
+            produceState<Any?>(cached) {
+                if (value == null) {
+                    value = withContext(Dispatchers.IO) {
+                        ImageUtils.decodeChatThumbnail(photo.path, widthPx)
+                    } ?: false
+                }
             }
         }
         when (val current = picture) {
