@@ -950,6 +950,8 @@
     <string name="walkie_title">Telsiz</string>
     <string name="cd_open_walkie">Telsizi aç</string>
     <string name="walkie_nearby_count">yakınında %1$d kişi</string>
+    <string name="walkie_online_count">çevrimiçi %1$d kişi</string>
+    <string name="walkie_nearby_and_online_count">yakınında %1$d kişi · çevrimiçi %2$d kişi</string>
     <string name="walkie_hold_to_talk">konuşmak için basılı tut</string>
     <string name="walkie_on_air">yayında</string>
     <string name="walkie_recording">kaydediliyor</string>

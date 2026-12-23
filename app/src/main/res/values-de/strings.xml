@@ -950,6 +950,8 @@
     <string name="walkie_title">Walkie-Talkie</string>
     <string name="cd_open_walkie">Walkie-Talkie öffnen</string>
     <string name="walkie_nearby_count">%1$d in der Nähe</string>
+    <string name="walkie_online_count">%1$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d in der Nähe · %2$d online</string>
     <string name="walkie_hold_to_talk">zum Sprechen halten</string>
     <string name="walkie_on_air">auf Sendung</string>
     <string name="walkie_recording">Aufnahme läuft</string>

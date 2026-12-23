@@ -994,6 +994,8 @@
     <string name="walkie_title">اللاسلكي</string>
     <string name="cd_open_walkie">فتح اللاسلكي</string>
     <string name="walkie_nearby_count">بالقرب منك: %1$d</string>
+    <string name="walkie_online_count">متصل الآن: %1$d</string>
+    <string name="walkie_nearby_and_online_count">بالقرب منك: %1$d · متصل الآن: %2$d</string>
     <string name="walkie_hold_to_talk">اضغط مطوّلًا للتحدث</string>
     <string name="walkie_on_air">على الهواء</string>
     <string name="walkie_recording">جارٍ التسجيل</string>
