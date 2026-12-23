@@ -24,6 +24,14 @@ class NavigationPolicyTest {
     }
 
     @Test
+    fun `intents wait for startup and for the welcome`() {
+        assertTrue(LaunchIntentPolicy.canDeliver(AppPhase.READY, welcomeDue = false))
+        assertFalse(LaunchIntentPolicy.canDeliver(AppPhase.READY, welcomeDue = true))
+        assertFalse(LaunchIntentPolicy.canDeliver(AppPhase.STARTING, welcomeDue = false))
+        assertFalse(LaunchIntentPolicy.canDeliver(AppPhase.INIT_FAILED, welcomeDue = false))
+    }
+
+    @Test
     fun `launchIntentAlreadyHandled blocks replay after rotation, prior handling, or Recents relaunch`() {
         assertFalse(LaunchIntentPolicy.launchIntentAlreadyHandled(false, false))
         assertTrue(LaunchIntentPolicy.launchIntentAlreadyHandled(true, false))

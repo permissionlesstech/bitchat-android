@@ -50,6 +50,7 @@ import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.StartupErrorRoute
 import com.bitchat.android.navigation.WelcomeRoute
+import com.bitchat.android.navigation.LaunchIntentPolicy
 import com.bitchat.android.navigation.PlaceFeedRoute
 import com.bitchat.android.navigation.PrivateChatRoute
 import com.bitchat.android.services.ContactIdentityResolver
@@ -284,7 +285,7 @@ class MainActivity : OrientationAwareActivity() {
                     if (navigator.root != desiredRoot) {
                         navigator.switchRoot(desiredRoot)
                     }
-                    if (phase == AppPhase.READY && !welcomeDue) {
+                    if (LaunchIntentPolicy.canDeliver(phase, welcomeDue)) {
                         val pending = launchIntentState.consumePendingIntent()
                         if (pending != null) {
                             handleNotificationIntent(pending, navigator)
@@ -622,13 +623,16 @@ class MainActivity : OrientationAwareActivity() {
         val activeSession = session ?: return
         val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (launchedFromHistory) return
-        if (activeSession.startupGate.phase.value == AppPhase.READY) {
-            activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
+        activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
+        // Otherwise it stays pending until the root effect can deliver it.
+        val canDeliver = LaunchIntentPolicy.canDeliver(
+            activeSession.startupGate.phase.value,
+            activeSession.welcomeHistory.isDue.value
+        )
+        if (canDeliver) {
             val pending = activeSession.launchIntentState.consumePendingIntent() ?: return
             handleNotificationIntent(pending, activeSession.navigator)
             handleVerificationIntent(pending, activeSession.navigator)
-        } else {
-            activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
         }
     }
 
