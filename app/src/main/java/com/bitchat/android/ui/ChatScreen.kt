@@ -333,23 +333,6 @@ fun ChatScreen(
                             }
             },
             messages = { listPadding ->
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(listPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = showNearbyCard,
-                        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
-                        exit = fadeOut(tween(BitchatMotion.QUICK_MS))
-                    ) {
-                        NearbyCard(
-                            status = shownNearbyStatus,
-                            nearbySwitch = nearbySwitch,
-                            onNotNow = { accessPrompts.onDeclined(AccessPrompt.NEARBY) },
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                    }
-                }
                 if (!showNearbyCard && !displayMessages.hasVisibleMessages()) {
                     val isMesh = currentChannel == null && selectedLocationChannel !is ChannelID.Location
                     val isAlone = isMesh && connectedPeers.none { it != viewModel.myPeerID }
@@ -400,6 +383,24 @@ fun ChatScreen(
                         showFullScreenImageViewer = true
                     }
                 )
+                // Above the list, which would otherwise take its touches and hide it from TalkBack.
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(listPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showNearbyCard,
+                        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+                        exit = fadeOut(tween(BitchatMotion.QUICK_MS))
+                    ) {
+                        NearbyCard(
+                            status = shownNearbyStatus,
+                            nearbySwitch = nearbySwitch,
+                            onNotNow = { accessPrompts.onDeclined(AccessPrompt.NEARBY) },
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                    }
+                }
             },
             scrollToBottom = {
                 AnimatedVisibility(

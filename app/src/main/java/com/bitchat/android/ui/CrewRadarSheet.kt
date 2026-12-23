@@ -9,6 +9,7 @@ import androidx.compose.ui.zIndex
 import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import com.bitchat.android.ui.theme.sosHoldFill
@@ -318,7 +319,10 @@ internal fun CrewRadarSheet(
             access.request()
         },
         onCheckIn = { status -> if (status.isUrgent) confirming = status else crew.checkIn(status) },
-        onSosHeld = { crew.checkIn(CrewCheckInStatus.SOS) },
+        onSosHeld = {
+            crew.checkIn(CrewCheckInStatus.SOS)
+            offersSharing = share == null
+        },
         onFollowsPhoneChange = { followsPhone = it }
     )
     val heading = rememberDeviceHeading(
@@ -359,7 +363,9 @@ internal fun CrewRadarSheet(
                 text = stringResource(R.string.prompt_notifications_crew, group.name),
                 relevant = true,
                 // Someone asking for help, us included, comes first.
-                busy = confirming != null || offersSharing || pins.any { it.checkIn?.value?.status?.isUrgent == true }
+                busy = confirming != null || offersSharing || pins.any { it.checkIn?.value?.status?.isUrgent == true },
+                // The sheet runs behind the navigation bar, so the prompt keeps clear of it.
+                modifier = Modifier.navigationBarsPadding()
             )
         }
     }

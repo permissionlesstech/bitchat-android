@@ -268,7 +268,7 @@ internal fun NearbyOffCard(viewModel: AccessPromptsViewModel, modifier: Modifier
     val nearbySwitch = rememberNearbySwitch(viewModel, state.nearby)
     RefreshOnResume(viewModel)
     if (state.nearby == NearbyStatus.READY) return
-    PaperCard(modifier.padding(horizontal = PaperSpacing.Screen).fillMaxWidth()) {
+    PaperCard(modifier.fillMaxWidth()) {
         NearbyRow(state.nearby, nearbySwitch)
     }
 }

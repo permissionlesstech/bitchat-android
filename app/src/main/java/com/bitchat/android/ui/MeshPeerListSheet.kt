@@ -193,7 +193,10 @@ fun MeshPeerListSheet(
 
             if (!isLocationChannel && !isSearching) {
                 item(key = "nearby_off") {
-                    NearbyOffCard(accessPrompts, Modifier.padding(bottom = 12.dp))
+                    NearbyOffCard(
+                        accessPrompts,
+                        Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 12.dp)
+                    )
                 }
             }
 

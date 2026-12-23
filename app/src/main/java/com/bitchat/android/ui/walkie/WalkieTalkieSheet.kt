@@ -568,7 +568,7 @@ fun WalkieTalkieContent(
                 }
             }
         )
-        NearbyOffCard(accessPrompts, Modifier.padding(vertical = 8.dp))
+        NearbyOffCard(accessPrompts, Modifier.padding(horizontal = PaperSpacing.Screen, vertical = 8.dp))
         WalkieTuner(
             stations = stations,
             selectedIndex = selectedIndex,
