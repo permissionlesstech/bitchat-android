@@ -1039,4 +1039,19 @@
     <string name="verify_remove_text">%1$s ہن تصدیق شدہ نہیں دسے گا۔ واپس کرن لئی فیر تصدیق کرنی پوے گی۔</string>
     <string name="cd_messages_alert">سنیہے، کسے نوں مدد چاہیدی اے</string>
     <string name="notification_reply_not_sent_title">%1$s نوں جواب نہیں گھلیا گیا</string>
+    <string name="place_feed_photo_open">تصویر کھولو</string>
+    <string name="place_feed_copy_text">لکھت کاپی کرو</string>
+    <string name="place_feed_error_not_posted">ایہہ پوسٹ نہیں ہویا۔ تہاڈی لکھت ایتھے ای اے۔</string>
+    <string name="place_feed_error_pow">پروف آف ورک وچ بہت ویلا لگ گیا۔ گھٹ اوکھا درجہ چنو۔</string>
+    <string name="place_feed_error_reaction">تہاڈا ردعمل نہیں گھلیا گیا۔</string>
+    <string name="place_feed_error_not_deleted">ایہہ نہیں مٹیا۔</string>
+    <string name="place_feed_offline_title">تسیں آف لائن او</string>
+    <string name="place_feed_offline_body">انٹرنیٹ نال جڑن تے پوسٹاں لوڈ ہون گیاں۔</string>
+    <string name="location_not_found_yet">تہاڈی تھاں حالے نہیں لبھی۔</string>
+    <string name="verify_scan_not_a_code">ایہہ ٹھیک bitchat کوڈ نہیں۔</string>
+    <string name="verify_scan_expired">ایس کوڈ دی میعاد مک گئی اے۔ نواں کوڈ وی نہ چلے تے دوواں فوناں دا ویلا ویکھو۔</string>
+    <string name="verify_scan_own_code">ایہہ تہاڈا اپنا کوڈ اے۔</string>
+    <string name="verify_scan_not_connected">%1$s تہاڈے نال جڑیا نہیں۔ نیڑے جا کے فیر سکین کرو۔</string>
+    <string name="verify_scan_checking">%1$s دا کوڈ ویکھیا جا رہیا اے…</string>
+    <string name="verify_scan_no_answer">%1$s ولوں جواب نہیں آیا۔ کوڈ فیر سکین کرو۔</string>
 </resources>

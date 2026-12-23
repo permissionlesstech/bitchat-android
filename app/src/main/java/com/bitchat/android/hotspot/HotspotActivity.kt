@@ -1,5 +1,12 @@
 package com.bitchat.android.hotspot
 
+import androidx.compose.animation.ExperimentalAnimationApi
+import com.bitchat.android.ui.placefeed.openAppDetailsSettings
+import com.bitchat.android.ui.media.isPermissionBlocked
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.core.updateTransition
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.Presentation
@@ -140,6 +147,7 @@ class HotspotActivity : ComponentActivity() {
 /** Side QR size, shared by both QR codes so they render at the same scale. */
 private val QrSize = 260.dp
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun HotspotScreen(
     viewModel: HotspotViewModel,
@@ -154,9 +162,10 @@ fun HotspotScreen(
         contentColor = palette.ink,
         topBar = { HotspotTopBar(onClose = onClose) }
     ) { padding ->
-        Crossfade(
-            targetState = state,
-            label = "HotspotStateCrossfade",
+        // Only another screen fades in. A changed detail, such as one more friend connected, stays
+        // on the screen it is on, with its tab and scroll position.
+        updateTransition(state, label = "HotspotState").Crossfade(
+            contentKey = { it::class },
             modifier = Modifier.padding(padding)
         ) { currentState ->
             when (currentState) {
@@ -264,11 +273,15 @@ private fun StepsGroup(title: String, steps: List<String>) {
 fun IntroScreen(onStartHotspot: () -> Unit) {
     val palette = LocalPaperPalette.current
     val requiredPermissions = remember { HotspotPermissions.requiredForSdk() }
+    val context = LocalContext.current
+    // Android no longer asks: only its settings can turn the permission on.
+    var isBlocked by rememberSaveable { mutableStateOf(false) }
     val permissionState = rememberMultiplePermissionsState(requiredPermissions) { results ->
-        if (requiredPermissions.all { results[it] == true }) {
-            onStartHotspot()
-        }
+        val refused = requiredPermissions.filterNot { results[it] == true }
+        if (refused.isEmpty()) onStartHotspot()
+        isBlocked = refused.any(context::isPermissionBlocked)
     }
+    val needsSettings = isBlocked && !permissionState.allPermissionsGranted
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -301,20 +314,8 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             )
 
             // Permission rationale (if needed)
-            if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale) {
-                PaperCallout(
-                    icon = PaperIcons.Info,
-                    title = stringResource(R.string.hotspot_permission_title),
-                    iconTint = palette.ink,
-                    body = when {
-                        Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
-                            stringResource(R.string.hotspot_permission_nearby_and_network)
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                            stringResource(R.string.hotspot_permission_nearby)
-                        else ->
-                            stringResource(R.string.hotspot_permission_location)
-                    }
-                )
+            if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale && !needsSettings) {
+                HotspotPermissionCallout()
             }
 
             PaperCallout(
@@ -325,14 +326,25 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             )
         }
 
+        // Right above the button: it is the answer to the tap on it.
+        if (needsSettings) {
+            HotspotPermissionCallout(
+                Modifier
+                    .padding(horizontal = PaperSpacing.Screen)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+
         // The one action, pinned below the scrolling content.
         PaperButton(
             // Starting the hotspot is the user's action. Android will ask for the required
             // permission only when it has not already been granted.
-            text = stringResource(R.string.hotspot_start),
+            text = stringResource(if (needsSettings) R.string.open_settings else R.string.hotspot_start),
             onClick = {
                 // Check permission before starting hotspot
-                if (permissionState.allPermissionsGranted) {
+                if (needsSettings) {
+                    openAppDetailsSettings(context)
+                } else if (permissionState.allPermissionsGranted) {
                     // No permission needed or already granted
                     onStartHotspot()
                 } else {
@@ -340,13 +352,32 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                     permissionState.launchMultiplePermissionRequest()
                 }
             },
-            leadingIcon = PaperIcons.Wifi,
+            leadingIcon = if (needsSettings) null else PaperIcons.Wifi,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PaperSpacing.Screen, vertical = PaperSpacing.Screen)
                 .heightIn(min = 52.dp)
         )
     }
+}
+
+/** Why the hotspot needs the permission that is missing. */
+@Composable
+private fun HotspotPermissionCallout(modifier: Modifier = Modifier) {
+    PaperCallout(
+        icon = PaperIcons.Info,
+        title = stringResource(R.string.hotspot_permission_title),
+        iconTint = LocalPaperPalette.current.ink,
+        body = stringResource(
+            when {
+                Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
+                    R.string.hotspot_permission_nearby_and_network
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> R.string.hotspot_permission_nearby
+                else -> R.string.hotspot_permission_location
+            }
+        ),
+        modifier = modifier
+    )
 }
 
 @Composable

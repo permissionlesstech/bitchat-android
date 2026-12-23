@@ -24,6 +24,7 @@ import com.bitchat.android.nostr.NostrSubscriptionManager
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
+import com.bitchat.android.ui.placefeed.PlaceFeedDraftStore
 import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.services.DataManager
@@ -167,6 +168,7 @@ class GeohashSession @Inject constructor(
         runCatching { nostrRelayManager.clearAllOnPanic(reconnect = false) }
         runCatching { placeFeedManager.resetForPanic() }
         runCatching { PlaceFeedPreferences.clearAll() }
+        PlaceFeedDraftStore.clear()
     }
 
     fun sendGeohashMessage(

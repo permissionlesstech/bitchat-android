@@ -1039,4 +1039,19 @@
     <string name="verify_remove_text">%1$s अब सत्यापित नहीं दिखेगा। वापस लाने के लिए फिर से सत्यापित करना होगा।</string>
     <string name="cd_messages_alert">संदेश, किसी को मदद चाहिए</string>
     <string name="notification_reply_not_sent_title">%1$s को जवाब नहीं भेजा गया</string>
+    <string name="place_feed_photo_open">फ़ोटो खोलें</string>
+    <string name="place_feed_copy_text">टेक्स्ट कॉपी करें</string>
+    <string name="place_feed_error_not_posted">यह पोस्ट नहीं हुआ। आपका टेक्स्ट यहीं है।</string>
+    <string name="place_feed_error_pow">प्रूफ़ ऑफ़ वर्क में बहुत समय लगा। कम कठिनाई चुनकर देखें।</string>
+    <string name="place_feed_error_reaction">आपकी प्रतिक्रिया नहीं भेजी गई।</string>
+    <string name="place_feed_error_not_deleted">यह नहीं मिटाया गया।</string>
+    <string name="place_feed_offline_title">आप ऑफ़लाइन हैं</string>
+    <string name="place_feed_offline_body">इंटरनेट से जुड़ते ही पोस्ट लोड होंगी।</string>
+    <string name="location_not_found_yet">आपकी लोकेशन अभी तक नहीं मिली।</string>
+    <string name="verify_scan_not_a_code">यह मान्य bitchat कोड नहीं है।</string>
+    <string name="verify_scan_expired">यह कोड पुराना हो चुका है। नया कोड भी काम न करे, तो दोनों फ़ोन का समय जाँचें।</string>
+    <string name="verify_scan_own_code">यह आपका अपना कोड है।</string>
+    <string name="verify_scan_not_connected">%1$s आपसे जुड़े नहीं हैं। पास जाकर फिर से स्कैन करें।</string>
+    <string name="verify_scan_checking">%1$s का कोड जाँचा जा रहा है…</string>
+    <string name="verify_scan_no_answer">%1$s से जवाब नहीं मिला। कोड फिर से स्कैन करें।</string>
 </resources>

@@ -71,7 +71,6 @@ import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.AboutSheet
 import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
@@ -732,10 +731,7 @@ class MainActivity : OrientationAwareActivity() {
         // cannot bleed into an external verification deep link.
         if (!navigator.popTo(ChatRoute)) return
         navigator.goTo(VerificationRoute(peerID = null))
-        val qr = VerificationService.verifyScannedQR(uri.toString())
-        if (qr != null) {
-            chatViewModel.beginQRVerification(qr)
-        }
+        chatViewModel.scanQR(uri.toString())
     }
 
     companion object {

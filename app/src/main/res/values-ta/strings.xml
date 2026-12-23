@@ -1039,4 +1039,19 @@
     <string name="verify_remove_text">%1$s இனி சரிபார்க்கப்பட்டவராகக் காட்டப்படமாட்டார். மீட்டெடுக்க மீண்டும் சரிபார்க்க வேண்டும்.</string>
     <string name="cd_messages_alert">செய்திகள், ஒருவருக்கு உதவி தேவை</string>
     <string name="notification_reply_not_sent_title">%1$s-க்கான பதில் அனுப்பப்படவில்லை</string>
+    <string name="place_feed_photo_open">புகைப்படத்தைத் திற</string>
+    <string name="place_feed_copy_text">உரையை நகலெடு</string>
+    <string name="place_feed_error_not_posted">இது பதிவிடப்படவில்லை. உங்கள் உரை இங்கேயே உள்ளது.</string>
+    <string name="place_feed_error_pow">ப்ரூஃப் ஆஃப் வொர்க் அதிக நேரம் எடுத்தது. குறைந்த கடினத்தை முயலவும்.</string>
+    <string name="place_feed_error_reaction">உங்கள் எதிர்வினை அனுப்பப்படவில்லை.</string>
+    <string name="place_feed_error_not_deleted">இது நீக்கப்படவில்லை.</string>
+    <string name="place_feed_offline_title">நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்</string>
+    <string name="place_feed_offline_body">இணையத்துடன் இணைந்ததும் பதிவுகள் ஏற்றப்படும்.</string>
+    <string name="location_not_found_yet">உங்கள் இருப்பிடம் இன்னும் கண்டறியப்படவில்லை.</string>
+    <string name="verify_scan_not_a_code">இது சரியான bitchat குறியீடு அல்ல.</string>
+    <string name="verify_scan_expired">இந்தக் குறியீடு காலாவதியானது. புதியதும் வேலை செய்யவில்லை என்றால், இரு ஃபோன்களின் நேரத்தையும் சரிபார்க்கவும்.</string>
+    <string name="verify_scan_own_code">இது உங்கள் சொந்தக் குறியீடு.</string>
+    <string name="verify_scan_not_connected">%1$s உங்களுடன் இணைக்கப்படவில்லை. அருகில் சென்று மீண்டும் ஸ்கேன் செய்யவும்.</string>
+    <string name="verify_scan_checking">%1$s-இன் குறியீடு சரிபார்க்கப்படுகிறது…</string>
+    <string name="verify_scan_no_answer">%1$s பதிலளிக்கவில்லை. குறியீட்டை மீண்டும் ஸ்கேன் செய்யவும்.</string>
 </resources>

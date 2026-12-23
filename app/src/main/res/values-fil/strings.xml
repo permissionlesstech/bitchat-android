@@ -1039,4 +1039,19 @@
     <string name="verify_remove_text">Hindi na lalabas na verified si %1$s. Para maibalik ito, kailangan mo ulit siyang i-verify.</string>
     <string name="cd_messages_alert">Mga mensahe, may nangangailangan ng tulong</string>
     <string name="notification_reply_not_sent_title">Hindi naipadala ang sagot kay %1$s</string>
+    <string name="place_feed_photo_open">Buksan ang larawan</string>
+    <string name="place_feed_copy_text">Kopyahin ang text</string>
+    <string name="place_feed_error_not_posted">Hindi ito nai-post. Narito pa rin ang isinulat mo.</string>
+    <string name="place_feed_error_pow">Masyadong matagal ang proof of work. Subukan ang mas mababang difficulty.</string>
+    <string name="place_feed_error_reaction">Hindi naipadala ang reaksyon mo.</string>
+    <string name="place_feed_error_not_deleted">Hindi ito nabura.</string>
+    <string name="place_feed_offline_title">Offline ka</string>
+    <string name="place_feed_offline_body">Maglo-load ang mga post kapag nakakonekta ka na sa internet.</string>
+    <string name="location_not_found_yet">Hindi pa nahahanap ang lokasyon mo.</string>
+    <string name="verify_scan_not_a_code">Hindi ito valid na bitchat code.</string>
+    <string name="verify_scan_expired">Expired na ang code na ito. Kung hindi rin gumana ang bago, tingnan ang oras sa dalawang telepono.</string>
+    <string name="verify_scan_own_code">Sarili mong code ito.</string>
+    <string name="verify_scan_not_connected">Hindi nakakonekta sa iyo si %1$s. Lumapit at mag-scan ulit.</string>
+    <string name="verify_scan_checking">Sinusuri ang code ni %1$s…</string>
+    <string name="verify_scan_no_answer">Hindi sumagot si %1$s. I-scan ulit ang code.</string>
 </resources>

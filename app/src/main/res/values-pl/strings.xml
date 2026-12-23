@@ -1061,4 +1061,19 @@
     <string name="verify_remove_text">%1$s nie będzie już oznaczać osoby zweryfikowanej. Aby to cofnąć, trzeba ponowić weryfikację.</string>
     <string name="cd_messages_alert">Wiadomości, ktoś potrzebuje pomocy</string>
     <string name="notification_reply_not_sent_title">Nie wysłano odpowiedzi do %1$s</string>
+    <string name="place_feed_photo_open">Otwórz zdjęcie</string>
+    <string name="place_feed_copy_text">Kopiuj tekst</string>
+    <string name="place_feed_error_not_posted">Nie opublikowano. Twój tekst nadal tu jest.</string>
+    <string name="place_feed_error_pow">Dowód pracy trwał zbyt długo. Spróbuj niższej trudności.</string>
+    <string name="place_feed_error_reaction">Nie wysłano reakcji.</string>
+    <string name="place_feed_error_not_deleted">Nie usunięto.</string>
+    <string name="place_feed_offline_title">Jesteś offline</string>
+    <string name="place_feed_offline_body">Posty wczytają się po połączeniu z internetem.</string>
+    <string name="location_not_found_yet">Nie znaleziono jeszcze Twojej lokalizacji.</string>
+    <string name="verify_scan_not_a_code">To nie jest prawidłowy kod bitchat.</string>
+    <string name="verify_scan_expired">Ten kod wygasł. Jeśli nowy też nie zadziała, sprawdź godzinę na obu telefonach.</string>
+    <string name="verify_scan_own_code">To Twój własny kod.</string>
+    <string name="verify_scan_not_connected">Brak połączenia z %1$s. Podejdź bliżej i zeskanuj ponownie.</string>
+    <string name="verify_scan_checking">Sprawdzanie kodu: %1$s…</string>
+    <string name="verify_scan_no_answer">Brak odpowiedzi od %1$s. Zeskanuj kod ponownie.</string>
 </resources>

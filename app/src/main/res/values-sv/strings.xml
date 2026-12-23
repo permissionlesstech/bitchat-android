@@ -1039,4 +1039,19 @@
     <string name="verify_remove_text">%1$s visas inte längre som verifierad. För att ångra måste du verifiera på nytt.</string>
     <string name="cd_messages_alert">Meddelanden, någon behöver hjälp</string>
     <string name="notification_reply_not_sent_title">Svaret till %1$s skickades inte</string>
+    <string name="place_feed_photo_open">Öppna foto</string>
+    <string name="place_feed_copy_text">Kopiera text</string>
+    <string name="place_feed_error_not_posted">Det här publicerades inte. Din text finns kvar.</string>
+    <string name="place_feed_error_pow">Proof of work tog för lång tid. Prova en lägre svårighetsgrad.</string>
+    <string name="place_feed_error_reaction">Din reaktion skickades inte.</string>
+    <string name="place_feed_error_not_deleted">Det här raderades inte.</string>
+    <string name="place_feed_offline_title">Du är offline</string>
+    <string name="place_feed_offline_body">Inläggen läses in när du är ansluten till internet.</string>
+    <string name="location_not_found_yet">Din plats har inte hittats än.</string>
+    <string name="verify_scan_not_a_code">Det här är ingen giltig bitchat-kod.</string>
+    <string name="verify_scan_expired">Koden har gått ut. Om en ny inte heller fungerar, kontrollera klockan på båda telefonerna.</string>
+    <string name="verify_scan_own_code">Det här är din egen kod.</string>
+    <string name="verify_scan_not_connected">%1$s är inte ansluten till dig. Gå närmare och skanna igen.</string>
+    <string name="verify_scan_checking">Kontrollerar koden från %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s svarade inte. Skanna koden igen.</string>
 </resources>

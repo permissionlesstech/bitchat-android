@@ -61,6 +61,7 @@ class PlaceFeedManagerTest {
         /** When set, identity lookups block on it (on [ioOverride]) to hold a publish mid-flight. */
         var identityGate: java.util.concurrent.CountDownLatch? = null
         var ioOverride: CoroutineDispatcher? = null
+        var onSend: (() -> Unit)? = null
         /** When true, each cell gets its own synthetic persona instead of one shared key. */
         var perCellPersonas: Boolean = false
         private val eoseHandlers = mutableListOf<() -> Unit>()
@@ -89,7 +90,10 @@ class PlaceFeedManagerTest {
                     id
                 },
                 unsubscribe = { id -> unsubscribedIds.add(id) },
-                sendEvent = { event, urls, _ -> sentEvents.add(event to urls) },
+                sendEvent = { event, urls, _ ->
+                    sentEvents.add(event to urls)
+                    onSend?.invoke()
+                },
                 connectRelaysForCell = { cell, token -> connectedCells.add(cell to token) },
                 sendToDefaultRelays = { event, _ -> defaultRelayEvents.add(event) },
                 deriveIdentity = { cell ->
@@ -795,6 +799,30 @@ class PlaceFeedManagerTest {
     }
 
     @Test
+    fun openingAnotherPlaceDuringTheSendStillReportsThePostAsSent() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        // The user moves on just as the event leaves.
+        harness.onSend = { manager.openPlace("s0", isLiveDerived = false) }
+        val done = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Synthetic parting post",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { done.complete(it) }
+        )
+
+        assertTrue(awaitReal(done))
+        assertEquals("s0", manager.target.value?.geohash)
+        assertTrue(manager.posts.value.isEmpty())
+        assertNull(manager.error.value)
+    }
+
+    @Test
     fun deletingOneOfTwoReactionEventsKeepsTheReactionShown() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
@@ -1225,7 +1253,7 @@ class PlaceFeedManagerTest {
         )
         assertFalse(awaitReal(failedPostDone))
         assertTrue(manager.posts.value.isEmpty())
-        assertEquals("Failed to send post", manager.errorMessage.value)
+        assertEquals(PlaceFeedError.NOT_POSTED, manager.error.value)
 
         // 2. Seed a post via successful mesh handoff, then fail reaction add/retract and post delete.
         harness.meshUplinkSucceeds = true
@@ -1248,7 +1276,7 @@ class PlaceFeedManagerTest {
         // Failed reaction add does not apply locally.
         harness.meshUplinkSucceeds = false
         manager.toggleReaction("🔥", seededPost)
-        awaitCondition { manager.errorMessage.value == "Failed to update reaction" }
+        awaitCondition { manager.error.value == PlaceFeedError.REACTION_FAILED }
         assertTrue(manager.reactionsForPost(seededPost.id).isEmpty())
 
         // Succeed adding reaction, then fail retracting it -> reaction remains shown.
@@ -1262,7 +1290,7 @@ class PlaceFeedManagerTest {
 
         // Failed post deletion keeps the post locally.
         manager.deletePost(seededPost)
-        awaitCondition { manager.errorMessage.value == "Failed to delete post" }
+        awaitCondition { manager.error.value == PlaceFeedError.NOT_DELETED }
         assertEquals(1, manager.posts.value.size)
     }
 

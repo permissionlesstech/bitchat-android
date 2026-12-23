@@ -1050,4 +1050,19 @@
     <string name="verify_remove_text">%1$s n’apparaîtra plus comme vérifié. Pour revenir en arrière, il faudra refaire la vérification.</string>
     <string name="cd_messages_alert">Messages, quelqu’un a besoin d’aide</string>
     <string name="notification_reply_not_sent_title">Réponse à %1$s non envoyée</string>
+    <string name="place_feed_photo_open">Ouvrir la photo</string>
+    <string name="place_feed_copy_text">Copier le texte</string>
+    <string name="place_feed_error_not_posted">Rien n’a été publié. Ton texte est toujours là.</string>
+    <string name="place_feed_error_pow">La preuve de travail a pris trop de temps. Essaie une difficulté plus basse.</string>
+    <string name="place_feed_error_reaction">Ta réaction n’a pas été envoyée.</string>
+    <string name="place_feed_error_not_deleted">La suppression a échoué.</string>
+    <string name="place_feed_offline_title">Tu es hors ligne</string>
+    <string name="place_feed_offline_body">Les publications se chargeront dès que tu seras connecté à Internet.</string>
+    <string name="location_not_found_yet">Ta position n’a pas encore été trouvée.</string>
+    <string name="verify_scan_not_a_code">Ce n’est pas un code bitchat valide.</string>
+    <string name="verify_scan_expired">Ce code a expiré. Si un nouveau ne marche pas non plus, vérifie l’heure sur les deux téléphones.</string>
+    <string name="verify_scan_own_code">C’est ton propre code.</string>
+    <string name="verify_scan_not_connected">%1$s n’est pas connecté à toi. Rapproche-toi et scanne à nouveau.</string>
+    <string name="verify_scan_checking">Vérification du code de %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s n’a pas répondu. Scanne le code à nouveau.</string>
 </resources>

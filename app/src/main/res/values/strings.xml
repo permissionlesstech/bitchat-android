@@ -1058,4 +1058,19 @@
     <string name="verify_remove_text">%1$s will no longer be marked as verified. To undo this, you have to verify them again.</string>
     <string name="cd_messages_alert">Messages, someone needs help</string>
     <string name="notification_reply_not_sent_title">Reply to %1$s not sent</string>
+    <string name="place_feed_photo_open">Open photo</string>
+    <string name="place_feed_copy_text">Copy text</string>
+    <string name="place_feed_error_not_posted">This wasn’t posted. Your text is still here.</string>
+    <string name="place_feed_error_pow">Proof of work took too long. Try a lower difficulty.</string>
+    <string name="place_feed_error_reaction">Your reaction wasn’t sent.</string>
+    <string name="place_feed_error_not_deleted">This wasn’t deleted.</string>
+    <string name="place_feed_offline_title">You’re offline</string>
+    <string name="place_feed_offline_body">Posts load once you’re connected to the internet.</string>
+    <string name="location_not_found_yet">Your location hasn’t been found yet.</string>
+    <string name="verify_scan_not_a_code">This isn’t a valid bitchat code.</string>
+    <string name="verify_scan_expired">This code has expired. If a new one doesn’t work either, check the time on both phones.</string>
+    <string name="verify_scan_own_code">This is your own code.</string>
+    <string name="verify_scan_not_connected">%1$s isn’t connected to you. Move closer and scan again.</string>
+    <string name="verify_scan_checking">Checking %1$s’s code…</string>
+    <string name="verify_scan_no_answer">%1$s didn’t answer. Scan the code again.</string>
 </resources>

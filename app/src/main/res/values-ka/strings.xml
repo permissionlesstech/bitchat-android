@@ -1039,4 +1039,19 @@
     <string name="verify_remove_text">%1$s აღარ გამოჩნდება შემოწმებულად. დასაბრუნებლად ხელახლა უნდა შეამოწმოთ.</string>
     <string name="cd_messages_alert">შეტყობინებები, ვიღაცას დახმარება სჭირდება</string>
     <string name="notification_reply_not_sent_title">%1$s: პასუხი არ გაიგზავნა</string>
+    <string name="place_feed_photo_open">ფოტოს გახსნა</string>
+    <string name="place_feed_copy_text">ტექსტის კოპირება</string>
+    <string name="place_feed_error_not_posted">ეს არ გამოქვეყნდა. თქვენი ტექსტი ისევ აქ არის.</string>
+    <string name="place_feed_error_pow">სამუშაოს დადასტურებას ძალიან დიდი დრო დასჭირდა. სცადეთ უფრო დაბალი სირთულე.</string>
+    <string name="place_feed_error_reaction">თქვენი რეაქცია არ გაიგზავნა.</string>
+    <string name="place_feed_error_not_deleted">ეს არ წაიშალა.</string>
+    <string name="place_feed_offline_title">ხაზგარეშე ხართ</string>
+    <string name="place_feed_offline_body">პოსტები ჩაიტვირთება, როცა ინტერნეტს დაუკავშირდებით.</string>
+    <string name="location_not_found_yet">თქვენი მდებარეობა ჯერ ვერ მოიძებნა.</string>
+    <string name="verify_scan_not_a_code">ეს არ არის მოქმედი bitchat კოდი.</string>
+    <string name="verify_scan_expired">ამ კოდს ვადა გაუვიდა. თუ არც ახალი იმუშავებს, შეამოწმეთ დრო ორივე ტელეფონზე.</string>
+    <string name="verify_scan_own_code">ეს თქვენი საკუთარი კოდია.</string>
+    <string name="verify_scan_not_connected">%1$s თქვენთან დაკავშირებული არ არის. მიუახლოვდით და ხელახლა დაასკანერეთ.</string>
+    <string name="verify_scan_checking">მოწმდება კოდი: %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s: პასუხი არ არის. ხელახლა დაასკანერეთ კოდი.</string>
 </resources>

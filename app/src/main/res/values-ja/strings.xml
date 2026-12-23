@@ -1028,4 +1028,19 @@
     <string name="verify_remove_text">%1$sは検証済みと表示されなくなります。元に戻すには、もう一度検証が必要です。</string>
     <string name="cd_messages_alert">メッセージ、助けを求めている人がいます</string>
     <string name="notification_reply_not_sent_title">%1$sへの返信は送信されませんでした</string>
+    <string name="place_feed_photo_open">写真を開く</string>
+    <string name="place_feed_copy_text">テキストをコピー</string>
+    <string name="place_feed_error_not_posted">投稿されませんでした。テキストは残っています。</string>
+    <string name="place_feed_error_pow">プルーフ・オブ・ワークに時間がかかりすぎました。難易度を下げてください。</string>
+    <string name="place_feed_error_reaction">リアクションは送信されませんでした。</string>
+    <string name="place_feed_error_not_deleted">削除されませんでした。</string>
+    <string name="place_feed_offline_title">オフラインです</string>
+    <string name="place_feed_offline_body">インターネットに接続すると投稿が読み込まれます。</string>
+    <string name="location_not_found_yet">位置情報がまだ見つかりません。</string>
+    <string name="verify_scan_not_a_code">有効な bitchat コードではありません。</string>
+    <string name="verify_scan_expired">このコードは期限切れです。新しいコードでもうまくいかない場合は、両方の端末の時刻を確認してください。</string>
+    <string name="verify_scan_own_code">これは自分のコードです。</string>
+    <string name="verify_scan_not_connected">%1$sとつながっていません。近づいてもう一度スキャンしてください。</string>
+    <string name="verify_scan_checking">%1$sのコードを確認中…</string>
+    <string name="verify_scan_no_answer">%1$sから応答がありません。もう一度コードをスキャンしてください。</string>
 </resources>

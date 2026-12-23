@@ -23,6 +23,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import android.view.WindowManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.InputStream
 import android.content.ContentValues
 import android.os.Build
 import android.provider.MediaStore
@@ -58,34 +61,40 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.PaperType
 import java.io.File
 
-/**
- * Fullscreen image viewer with swipe navigation between multiple images
- * @param imagePaths List of all image file paths in the current chat
- * @param initialIndex Starting index of the current image in the list
- * @param onClose Callback when the viewer should be dismissed
- */
-// Backward compatibility for single image (can be removed after updating all callers)
-@Composable
-fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
-    FullScreenImageViewer(listOf(path), 0, onClose)
+/** A photo for the [FullScreenImageViewer], from wherever it is kept. */
+internal class ViewerPhoto(
+    /** What it is called once saved. */
+    val name: String,
+    val decode: () -> Bitmap?,
+    val open: () -> InputStream
+) {
+    constructor(path: String) : this(
+        name = File(path).name,
+        decode = { BitmapFactory.decodeFile(path) },
+        open = { File(path).inputStream() }
+    )
 }
 
 /**
- * Fullscreen image viewer with swipe navigation between multiple images
- * @param imagePaths List of all image file paths in the current chat
- * @param initialIndex Starting index of the current image in the list
- * @param onClose Callback when the viewer should be dismissed
+ * Full-screen photos, swiped sideways from one to the next and pulled up or down to close.
+ *
+ * @param imagePaths the files of all photos of the chat
  */
 @Composable
 fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClose: () -> Unit) {
+    FullScreenPhotoViewer(remember(imagePaths) { imagePaths.map(::ViewerPhoto) }, initialIndex, onClose)
+}
+
+@Composable
+internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int = 0, onClose: () -> Unit) {
     val context = LocalContext.current
-    if (imagePaths.isEmpty()) {
+    if (photos.isEmpty()) {
         LaunchedEffect(Unit) { onClose() }
         return
     }
     val pagerState = rememberPagerState(
-        initialPage = initialIndex.coerceIn(0, imagePaths.lastIndex),
-        pageCount = imagePaths::size
+        initialPage = initialIndex.coerceIn(0, photos.lastIndex),
+        pageCount = photos::size
     )
 
     Dialog(
@@ -127,13 +136,13 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                             scaleY = scaleX
                         }
                 ) { page ->
-                    val currentPath = imagePaths[page]
-                    val bmp = remember(currentPath) { try { android.graphics.BitmapFactory.decodeFile(currentPath) } catch (_: Exception) { null } }
+                    val photo = photos[page]
+                    val bmp = remember(photo) { runCatching(photo.decode).getOrNull() }
 
                     bmp?.let {
                         Image(
                             bitmap = it.asImageBitmap(),
-                            contentDescription = stringResource(R.string.cd_image_index_of, page + 1, imagePaths.size),
+                            contentDescription = stringResource(R.string.cd_image_index_of, page + 1, photos.size),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit
                         )
@@ -151,14 +160,14 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Image counter: a mono label in a translucent pill.
-                    if (imagePaths.size > 1) {
+                    if (photos.size > 1) {
                         Box(
                             modifier = Modifier
                                 .background(ViewerControl, PaperShapes.Pill)
                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                         ) {
                             MonoLabel(
-                                text = stringResource(R.string.image_counter, pagerState.currentPage + 1, imagePaths.size),
+                                text = stringResource(R.string.image_counter, pagerState.currentPage + 1, photos.size),
                                 color = ViewerContent,
                                 style = PaperType.monoSection
                             )
@@ -170,8 +179,8 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                             icon = PaperIcons.Download,
                             contentDescription = stringResource(R.string.cd_save_current_image),
                             onClick = {
-                                imagePaths.getOrNull(pagerState.currentPage)
-                                    ?.let { saveImageToDownloads(context, it) }
+                                photos.getOrNull(pagerState.currentPage)
+                                    ?.let { savePhotoToDownloads(context, it) }
                             },
                             size = ViewerButtonSize,
                             iconSize = 21.dp,
@@ -257,12 +266,15 @@ internal val canSaveImageToDownloads: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
 /** Copies the photo at [path] into the phone's Downloads and says how it went. */
-internal fun saveImageToDownloads(context: Context, path: String) {
+internal fun saveImageToDownloads(context: Context, path: String) =
+    savePhotoToDownloads(context, ViewerPhoto(path))
+
+private fun savePhotoToDownloads(context: Context, photo: ViewerPhoto) {
     val app = context.applicationContext
     // Outlives the screen it was started from: leaving the viewer must not cut the copy short.
     CoroutineScope(Dispatchers.IO).launch {
         val saved = canSaveImageToDownloads &&
-            runCatching { copyToDownloads(app, path) }.getOrDefault(false)
+            runCatching { copyToDownloads(app, photo) }.getOrDefault(false)
         withContext(Dispatchers.Main) {
             Toast.makeText(
                 app,
@@ -274,8 +286,8 @@ internal fun saveImageToDownloads(context: Context, path: String) {
 }
 
 @RequiresApi(Build.VERSION_CODES.Q)
-private fun copyToDownloads(context: Context, path: String): Boolean {
-    val name = File(path).name
+private fun copyToDownloads(context: Context, photo: ViewerPhoto): Boolean {
+    val name = photo.name
     val mime = when {
         name.endsWith(".png", true) -> "image/png"
         name.endsWith(".webp", true) -> "image/webp"
@@ -290,7 +302,7 @@ private fun copyToDownloads(context: Context, path: String): Boolean {
     val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
     try {
         resolver.openOutputStream(uri).use { out ->
-            File(path).inputStream().use { it.copyTo(checkNotNull(out)) }
+            photo.open().use { it.copyTo(checkNotNull(out)) }
         }
         val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
         resolver.update(uri, done, null, null)

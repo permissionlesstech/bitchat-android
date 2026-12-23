@@ -1050,4 +1050,19 @@
     <string name="verify_remove_text">%1$s לא יופיע יותר כמאומת. כדי לבטל זאת צריך לאמת מחדש.</string>
     <string name="cd_messages_alert">הודעות, מישהו צריך עזרה</string>
     <string name="notification_reply_not_sent_title">התשובה אל %1$s לא נשלחה</string>
+    <string name="place_feed_photo_open">פתיחת התמונה</string>
+    <string name="place_feed_copy_text">העתקת הטקסט</string>
+    <string name="place_feed_error_not_posted">זה לא פורסם. הטקסט שלך עדיין כאן.</string>
+    <string name="place_feed_error_pow">הוכחת העבודה ארכה יותר מדי זמן. כדאי לנסות רמת קושי נמוכה יותר.</string>
+    <string name="place_feed_error_reaction">התגובה שלך לא נשלחה.</string>
+    <string name="place_feed_error_not_deleted">זה לא נמחק.</string>
+    <string name="place_feed_offline_title">אין חיבור לאינטרנט</string>
+    <string name="place_feed_offline_body">הפוסטים ייטענו כשיהיה חיבור לאינטרנט.</string>
+    <string name="location_not_found_yet">המיקום שלך עדיין לא נמצא.</string>
+    <string name="verify_scan_not_a_code">זה לא קוד bitchat תקין.</string>
+    <string name="verify_scan_expired">תוקף הקוד פג. אם גם קוד חדש לא עובד, כדאי לבדוק את השעה בשני הטלפונים.</string>
+    <string name="verify_scan_own_code">זה הקוד שלך.</string>
+    <string name="verify_scan_not_connected">אין חיבור אל %1$s. צריך להתקרב ולסרוק שוב.</string>
+    <string name="verify_scan_checking">הקוד של %1$s בבדיקה…</string>
+    <string name="verify_scan_no_answer">לא התקבלה תשובה מ-%1$s. צריך לסרוק את הקוד שוב.</string>
 </resources>

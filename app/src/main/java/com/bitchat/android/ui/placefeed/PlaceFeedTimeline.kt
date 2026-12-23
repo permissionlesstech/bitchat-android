@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.ui.rememberIsTakingTooLong
+import com.bitchat.android.nostr.placefeed.PlaceFeedError
 import com.bitchat.android.ui.composerOutline
 import com.bitchat.android.ui.ComposerTextStyle
 import androidx.compose.ui.unit.LayoutDirection
@@ -117,7 +119,7 @@ internal class PlaceFeedQuery(
 )
 
 /** What the area between the rail and the composer is showing. One at a time, cross-faded. */
-private enum class FeedBody { LOADING, CONNECTING, NO_RELAYS, EMPTY, FILTERED_EMPTY, POSTS }
+private enum class FeedBody { LOADING, CONNECTING, OFFLINE, NO_RELAYS, EMPTY, FILTERED_EMPTY, POSTS }
 
 /**
  * How long to hold the loading state once the first posts arrive before end-of-stored-events.
@@ -125,6 +127,9 @@ private enum class FeedBody { LOADING, CONNECTING, NO_RELAYS, EMPTY, FILTERED_EM
  * one motion instead of growing it a card at a time.
  */
 private const val BACKLOG_SETTLE_MS = 350L
+
+/** How long "Connecting…" may last before the feed says that it isn't working. It keeps trying. */
+private const val CONNECTING_PATIENCE_MS = 15_000L
 
 /**
  * The feed timeline: place title (tap to switch place), filter rail, posts, and the docked
@@ -141,7 +146,8 @@ internal fun PlaceFeedTimeline(
     opening: Boolean,
     state: PlaceFeedState,
     initialLoadComplete: Boolean,
-    errorMessage: String?,
+    error: PlaceFeedError?,
+    isOnline: Boolean,
     visiblePosts: List<PlaceFeedPost>,
     totalPosts: Int,
     query: PlaceFeedQuery,
@@ -235,12 +241,15 @@ internal fun PlaceFeedTimeline(
             }
         }
 
+        val isConnecting = state == PlaceFeedState.CONNECTING
+        val isTakingTooLong = rememberIsTakingTooLong(isConnecting, CONNECTING_PATIENCE_MS)
         val computedBody = when {
             opening -> FeedBody.LOADING
             visiblePosts.isNotEmpty() -> if (revealPosts) FeedBody.POSTS else FeedBody.LOADING
+            !isOnline && !hasAnyPosts -> FeedBody.OFFLINE
             state == PlaceFeedState.NO_RELAYS -> FeedBody.NO_RELAYS
             !initialLoadComplete || (hasAnyPosts && !revealPosts) -> FeedBody.LOADING
-            state == PlaceFeedState.CONNECTING -> FeedBody.CONNECTING
+            isConnecting -> if (isTakingTooLong) FeedBody.NO_RELAYS else FeedBody.CONNECTING
             hasAnyPosts -> FeedBody.FILTERED_EMPTY
             else -> FeedBody.EMPTY
         }
@@ -269,17 +278,6 @@ internal fun PlaceFeedTimeline(
                     trackColor = Color.Transparent
                 )
             }
-        }
-
-        // Only over a list: the empty and error bodies already say what went wrong.
-        AnimatedVisibility(
-            visible = errorMessage != null && body == FeedBody.POSTS,
-            enter = expandVertically(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) +
-                fadeIn(tween(BitchatMotion.STANDARD_MS)),
-            exit = shrinkVertically(tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)) +
-                fadeOut(tween(BitchatMotion.QUICK_MS))
-        ) {
-            ErrorBanner(message = errorMessage.orEmpty(), onDismiss = onDismissError)
         }
 
         val pullState = rememberPullToRefreshState()
@@ -314,6 +312,12 @@ internal fun PlaceFeedTimeline(
                             title = stringResource(R.string.place_feed_connecting_title),
                             loading = true,
                             action = { TextAction(stringResource(R.string.place_feed_retry), onRetry) }
+                        )
+                        // Nothing to retry: the posts load by themselves once there is a network.
+                        FeedBody.OFFLINE -> PaperEmptyState(
+                            iconRes = R.drawable.ic_spec_wifi_off,
+                            title = stringResource(R.string.place_feed_offline_title),
+                            body = stringResource(R.string.place_feed_offline_body)
                         )
                         FeedBody.NO_RELAYS -> PaperEmptyState(
                             iconRes = R.drawable.ic_spec_wifi_off,
@@ -377,7 +381,10 @@ internal fun PlaceFeedTimeline(
             placeholder = stringResource(R.string.place_feed_composer_placeholder),
             isSending = ui.isSending,
             isMining = ui.isMining,
-            onSend = onSend
+            onSend = onSend,
+            // The body already says it when no relay can be reached.
+            error = error.takeUnless { it == PlaceFeedError.NO_RELAYS && body != FeedBody.POSTS },
+            onDismissError = onDismissError
         )
     }
 }
@@ -656,44 +663,6 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
             }
         }
     )
-}
-
-/** A failure over a visible list: a small white card with a red dot, never a red slab. */
-@Composable
-private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = PlaceFeedHorizontalPadding, vertical = 6.dp)
-            .paperCard(shape = PaperShapes.CardSmall)
-            .padding(start = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PaperDot(color = palette.accentRed)
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.ink,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
-        )
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .pressScaleClickable(onClick = onDismiss, onClickLabel = stringResource(R.string.dismiss)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = PaperIcons.Close,
-                contentDescription = stringResource(R.string.dismiss),
-                tint = palette.inkMuted,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-    }
 }
 
 /** Compact low-emphasis action for notices and rows: a Soft Paper tonal pill. */

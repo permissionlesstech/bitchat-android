@@ -333,7 +333,10 @@ fun LocationChannelsSheet(
                                         ChannelDivider()
                                     }
                                     if (showNearbyLoading) {
-                                        ChannelLoadingRow()
+                                        LocationSearchRow(
+                                            text = stringResource(R.string.finding_nearby_channels),
+                                            onRetry = locationManager::refreshChannels
+                                        )
                                         ChannelDivider()
                                     }
                                 }
@@ -650,36 +653,6 @@ private fun ChannelBookmarkButton(
             ),
             tint = if (bookmarked) palette.ink else palette.inkFaint,
             modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun ChannelLoadingRow() {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(ChannelLeadingSize),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = palette.inkMuted,
-                trackColor = Color.Transparent
-            )
-        }
-        Text(
-            text = stringResource(R.string.finding_nearby_channels),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.inkMuted
         )
     }
 }

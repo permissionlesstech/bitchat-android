@@ -1039,4 +1039,19 @@
     <string name="verify_remove_text">Tsy hiseho ho voamarina intsony i %1$s. Mila manamarina indray ianao raha te hamerina azy.</string>
     <string name="cd_messages_alert">Hafatra, misy mila vonjy</string>
     <string name="notification_reply_not_sent_title">Tsy lasa ny valiny ho an’i %1$s</string>
+    <string name="place_feed_photo_open">Sokafy ny sary</string>
+    <string name="place_feed_copy_text">Handika ny soratra</string>
+    <string name="place_feed_error_not_posted">Tsy navoaka ity. Mbola eto ny soratrao.</string>
+    <string name="place_feed_error_pow">Naharitra loatra ny porofon’asa. Andramo ny fahasarotana ambany kokoa.</string>
+    <string name="place_feed_error_reaction">Tsy lasa ny fihetsikao.</string>
+    <string name="place_feed_error_not_deleted">Tsy voafafa ity.</string>
+    <string name="place_feed_offline_title">Tsy tafiditra amin’ny aterineto ianao</string>
+    <string name="place_feed_offline_body">Ho hita ny lahatsoratra rehefa mifandray amin’ny aterineto ianao.</string>
+    <string name="location_not_found_yet">Mbola tsy hita ny toerana misy anao.</string>
+    <string name="verify_scan_not_a_code">Tsy kaody bitchat manan-kery ity.</string>
+    <string name="verify_scan_expired">Lany daty ity kaody ity. Raha tsy mandeha koa ny vaovao, jereo ny ora amin’ny finday roa.</string>
+    <string name="verify_scan_own_code">Kaodinao manokana ity.</string>
+    <string name="verify_scan_not_connected">Tsy mifandray aminao i %1$s. Manatòna dia avereno ny scan.</string>
+    <string name="verify_scan_checking">Manamarina ny kaodin’i %1$s…</string>
+    <string name="verify_scan_no_answer">Tsy namaly i %1$s. Avereno ny scan ny kaody.</string>
 </resources>

@@ -1,5 +1,14 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.placefeed.openAppDetailsSettings
+import com.bitchat.android.ui.media.isPermissionBlocked
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Row
+import android.os.SystemClock
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.withContext
@@ -80,7 +89,6 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
-import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
@@ -114,6 +122,11 @@ fun VerificationSheet(
     var selectedTab by rememberSaveable { mutableStateOf(if (startsScanning) 1 else 0) } // 0 = My Code, 1 = Scan
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val qrString = rememberMyQrString(viewModel, nickname)
+    val scan by viewModel.qrScan.collectAsStateWithLifecycle()
+    // Their code is read: now they need ours, and this page says how the check goes.
+    val isCodeRead = scan is QrScan.Checking
+    LaunchedEffect(isCodeRead) { if (isCodeRead) selectedTab = 0 }
+    DisposableEffect(viewModel) { onDispose(viewModel::clearQrScan) }
 
     BitchatScreenContainer(
         modifier = modifier
@@ -150,16 +163,10 @@ fun VerificationSheet(
                 when (tab) {
                     0 -> MyQrTabContent(
                         qrString = qrString,
-                        nickname = nickname
+                        nickname = nickname,
+                        scan = scan
                     )
-                    1 -> ScanTabContent(
-                        onScan = { code ->
-                            val qr = VerificationService.verifyScannedQR(code)
-                            if (qr != null && viewModel.beginQRVerification(qr)) {
-                                selectedTab = 0
-                            }
-                        }
-                    )
+                    1 -> ScanTabContent(scan = scan, onScan = viewModel::scanQR)
                 }
             }
 
@@ -196,7 +203,8 @@ fun VerificationSheet(
 @Composable
 private fun MyQrTabContent(
     qrString: String,
-    nickname: String
+    nickname: String,
+    scan: QrScan?
 ) {
     val palette = LocalPaperPalette.current
     Column(
@@ -207,7 +215,12 @@ private fun MyQrTabContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
-        Spacer(modifier = Modifier.height(8.dp))
+        if (scan != null) {
+            QrScanCard(scan)
+            Spacer(modifier = Modifier.height(PaperSpacing.Group))
+        } else {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
 
         if (qrString.isNotBlank()) {
             QrCard(data = qrString, size = 240.dp)
@@ -260,13 +273,63 @@ private fun MyQrTabContent(
     }
 }
 
+/** Says how the last scan went, so that a camera pointed at a code is never met with silence. */
+@Composable
+private fun QrScanCard(scan: QrScan, modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .paperSurface(palette, PaperShapes.CardSmall, palette.card, PaperElevation.Floating)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        when (scan) {
+            is QrScan.Checking -> CircularProgressIndicator(
+                modifier = Modifier.size(20.dp).padding(1.dp),
+                strokeWidth = 2.dp,
+                color = palette.inkMuted,
+                trackColor = Color.Transparent
+            )
+            is QrScan.Verified -> Icon(
+                PaperIcons.CircleCheck, contentDescription = null, tint = palette.accentGreen, modifier = Modifier.size(20.dp)
+            )
+            else -> Icon(
+                PaperIcons.CircleAlert, contentDescription = null, tint = palette.accentOrange, modifier = Modifier.size(20.dp)
+            )
+        }
+        Text(
+            text = when (scan) {
+                QrScan.NotACode -> stringResource(R.string.verify_scan_not_a_code)
+                QrScan.Expired -> stringResource(R.string.verify_scan_expired)
+                QrScan.OwnCode -> stringResource(R.string.verify_scan_own_code)
+                is QrScan.NotConnected -> stringResource(R.string.verify_scan_not_connected, scan.name)
+                is QrScan.Checking -> stringResource(R.string.verify_scan_checking, scan.name)
+                is QrScan.NoAnswer -> stringResource(R.string.verify_scan_no_answer, scan.name)
+                is QrScan.Verified -> stringResource(R.string.verify_success_body, scan.name)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.ink,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun ScanTabContent(
+    scan: QrScan?,
     onScan: (String) -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    val permissionState = rememberPermissionState(android.Manifest.permission.CAMERA)
+    val context = LocalContext.current
+    var isBlocked by rememberSaveable { mutableStateOf(false) }
+    var isCameraBroken by remember { mutableStateOf(false) }
+    val permissionState = rememberPermissionState(android.Manifest.permission.CAMERA) { isGranted ->
+        isBlocked = !isGranted && context.isPermissionBlocked(android.Manifest.permission.CAMERA)
+    }
 
     Column(
         modifier = Modifier
@@ -275,7 +338,7 @@ private fun ScanTabContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (permissionState.status.isGranted) {
+        if (permissionState.status.isGranted && !isCameraBroken) {
             // Camera feed: a dark window cut into the paper.
             Box(
                 modifier = Modifier
@@ -285,7 +348,7 @@ private fun ScanTabContent(
                     .background(Color.Black),
                 contentAlignment = Alignment.Center
             ) {
-                ScannerView(onScan = onScan)
+                ScannerView(onScan = onScan, onUnavailable = { isCameraBroken = true })
 
                 // Viewfinder frame, drawn over the camera image.
                 Box(
@@ -294,16 +357,26 @@ private fun ScanTabContent(
                         .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(22.dp))
                 )
 
-                Text(
-                    text = stringResource(R.string.verify_scan_prompt_friend),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.ink,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp)
-                        .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Floating)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                )
+                // What went wrong takes the place of the prompt.
+                if (scan != null) {
+                    QrScanCard(
+                        scan = scan,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(16.dp)
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.verify_scan_prompt_friend),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.ink,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 24.dp)
+                            .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Floating)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
             }
         } else {
             PaperCard(
@@ -323,15 +396,34 @@ private fun ScanTabContent(
                         PaperHeroIcon(icon = PaperIcons.ScanQrCode)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.verify_camera_permission),
+                            text = stringResource(
+                                when {
+                                    isCameraBroken -> R.string.composer_camera_unavailable
+                                    isBlocked -> R.string.composer_camera_blocked
+                                    else -> R.string.verify_camera_permission
+                                }
+                            ),
                             style = MaterialTheme.typography.bodyLarge,
                             color = palette.inkMuted,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         PaperButton(
-                            text = stringResource(R.string.verify_request_camera),
-                            onClick = { permissionState.launchPermissionRequest() },
+                            text = stringResource(
+                                when {
+                                    isCameraBroken -> R.string.try_again
+                                    isBlocked -> R.string.open_settings
+                                    else -> R.string.verify_request_camera
+                                }
+                            ),
+                            onClick = {
+                                when {
+                                    isCameraBroken -> isCameraBroken = false
+                                    // Android no longer asks: only its settings can turn it on.
+                                    isBlocked -> openAppDetailsSettings(context)
+                                    else -> permissionState.launchPermissionRequest()
+                                }
+                            },
                             style = PaperButtonStyle.Primary
                         )
                     }
@@ -343,11 +435,12 @@ private fun ScanTabContent(
 
 @Composable
 private fun ScannerView(
-    onScan: (String) -> Unit
+    onScan: (String) -> Unit,
+    onUnavailable: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var lastValid by remember { mutableStateOf<String?>(null) }
+    val repeats = remember { ScanRepeats() }
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
     val cameraExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
     val surfaceRequests = remember { MutableStateFlow<SurfaceRequest?>(null) }
@@ -355,12 +448,11 @@ private fun ScannerView(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     val onCodeState = rememberUpdatedState(onScan)
+    val onUnavailableState = rememberUpdatedState(onUnavailable)
     val analyzer = remember {
         QRCodeAnalyzer { text ->
             mainHandler.post {
-                if (text == lastValid) return@post
-                lastValid = text
-                onCodeState.value(text)
+                if (repeats.isNews(text, SystemClock.elapsedRealtime())) onCodeState.value(text)
             }
         }
     }
@@ -371,8 +463,6 @@ private fun ScannerView(
 
         cameraProviderFuture.addListener(
             {
-                val provider = cameraProviderFuture.get()
-                cameraProvider = provider
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider { request -> surfaceRequests.value = request }
                 }
@@ -382,6 +472,8 @@ private fun ScannerView(
                     .also { it.setAnalyzer(cameraExecutor, analyzer) }
 
                 runCatching {
+                    val provider = cameraProviderFuture.get()
+                    cameraProvider = provider
                     provider.unbindAll()
                     provider.bindToLifecycle(
                         lifecycleOwner,
@@ -391,6 +483,7 @@ private fun ScannerView(
                     )
                 }.onFailure {
                     Log.w("VerificationSheet", "Failed to bind camera: ${it.message}")
+                    onUnavailableState.value()
                 }
             },
             executor
@@ -487,6 +580,26 @@ private fun bitmapFromMatrix(matrix: BitMatrix): Bitmap {
         }
     }
     return bitmap
+}
+
+/**
+ * The camera reads the code it is held at many times a second. The same one counts again only
+ * after a while: the person may have come closer, or the first try may have failed.
+ */
+internal class ScanRepeats {
+    private var lastCode: String? = null
+    private var lastAtMs = 0L
+
+    fun isNews(code: String, nowMs: Long): Boolean {
+        if (code == lastCode && nowMs - lastAtMs < REPEAT_MS) return false
+        lastCode = code
+        lastAtMs = nowMs
+        return true
+    }
+
+    companion object {
+        const val REPEAT_MS = 3_000L
+    }
 }
 
 internal class QRCodeAnalyzer(
