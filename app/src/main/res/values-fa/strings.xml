@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">پرداخت Cashu</string>
     <string name="cashu_copy_token">کپی توکن</string>
     <string name="cashu_redeem_wallet">دریافت در کیف پول</string>
-    <string name="cashu_redeem_web">دریافت در وب</string>
+    <string name="cashu_no_wallet_title">کیف پول Cashu پیدا نشد</string>
+    <string name="cashu_no_wallet_message">یک برنامهٔ کیف پول با پشتیبانی از Cashu نصب کنید، یا توکن را کپی و در جای دیگری دریافت کنید. هر کسی که توکن را داشته باشد می‌تواند آن را خرج کند.</string>
     <string name="cashu_ticket_label">پول الکترونیکی</string>
     <string name="nickname_hint">نام مستعار</string>
     <string name="channel_password_hint">گذرواژه</string>

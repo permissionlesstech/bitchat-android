@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Pago con Cashu</string>
     <string name="cashu_copy_token">Copiar token</string>
     <string name="cashu_redeem_wallet">Canjear en el monedero</string>
-    <string name="cashu_redeem_web">Canjear en la web</string>
+    <string name="cashu_no_wallet_title">No se encontró ningún monedero Cashu</string>
+    <string name="cashu_no_wallet_message">Instala una app de monedero compatible con Cashu, o copia el token y canjéalo en otro lugar. Cualquiera que tenga el token puede gastarlo.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Apodo</string>
     <string name="channel_password_hint">Contraseña</string>

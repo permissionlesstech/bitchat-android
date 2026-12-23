@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu での支払い</string>
     <string name="cashu_copy_token">トークンをコピー</string>
     <string name="cashu_redeem_wallet">ウォレットで受け取る</string>
-    <string name="cashu_redeem_web">ウェブで受け取る</string>
+    <string name="cashu_no_wallet_title">Cashuウォレットが見つかりません</string>
+    <string name="cashu_no_wallet_message">Cashu対応のウォレットアプリをインストールするか、トークンをコピーしてほかの場所で受け取ってください。トークンを持っている人は誰でも使えます。</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">ニックネーム</string>
     <string name="channel_password_hint">パスワード</string>

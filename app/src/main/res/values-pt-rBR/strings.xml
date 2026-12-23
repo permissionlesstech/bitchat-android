@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Pagamento Cashu</string>
     <string name="cashu_copy_token">Copiar token</string>
     <string name="cashu_redeem_wallet">Resgatar na carteira</string>
-    <string name="cashu_redeem_web">Resgatar na web</string>
+    <string name="cashu_no_wallet_title">Nenhuma carteira Cashu encontrada</string>
+    <string name="cashu_no_wallet_message">Instale um app de carteira compatível com Cashu ou copie o token e resgate em outro lugar. Qualquer pessoa que tenha o token pode gastá-lo.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Apelido</string>
     <string name="channel_password_hint">Senha</string>

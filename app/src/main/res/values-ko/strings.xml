@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu 결제</string>
     <string name="cashu_copy_token">토큰 복사</string>
     <string name="cashu_redeem_wallet">지갑에서 받기</string>
-    <string name="cashu_redeem_web">웹에서 받기</string>
+    <string name="cashu_no_wallet_title">Cashu 지갑을 찾을 수 없음</string>
+    <string name="cashu_no_wallet_message">Cashu를 지원하는 지갑 앱을 설치하거나, 토큰을 복사해 다른 곳에서 받으세요. 토큰을 가진 사람은 누구나 사용할 수 있습니다.</string>
     <string name="cashu_ticket_label">전자 현금</string>
     <string name="nickname_hint">닉네임</string>
     <string name="channel_password_hint">비밀번호</string>

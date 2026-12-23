@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">תשלום Cashu</string>
     <string name="cashu_copy_token">העתקת הטוקן</string>
     <string name="cashu_redeem_wallet">מימוש בארנק</string>
-    <string name="cashu_redeem_web">מימוש באתר</string>
+    <string name="cashu_no_wallet_title">לא נמצא ארנק Cashu</string>
+    <string name="cashu_no_wallet_message">התקינו אפליקציית ארנק שתומכת ב-Cashu, או העתיקו את הטוקן וממשו אותו במקום אחר. כל מי שיש לו את הטוקן יכול להוציא אותו.</string>
     <string name="cashu_ticket_label">מזומן דיגיטלי</string>
     <string name="nickname_hint">כינוי</string>
     <string name="channel_password_hint">סיסמה</string>

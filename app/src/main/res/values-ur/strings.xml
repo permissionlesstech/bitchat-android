@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ادائیگی</string>
     <string name="cashu_copy_token">ٹوکن کاپی کریں</string>
     <string name="cashu_redeem_wallet">والٹ میں وصول کریں</string>
-    <string name="cashu_redeem_web">ویب پر وصول کریں</string>
+    <string name="cashu_no_wallet_title">کوئی Cashu والٹ نہیں ملا</string>
+    <string name="cashu_no_wallet_message">Cashu کو سپورٹ کرنے والی والٹ ایپ انسٹال کریں، یا ٹوکن کاپی کر کے کہیں اور وصول کریں۔ جس کے پاس ٹوکن ہو وہ اسے خرچ کر سکتا ہے۔</string>
     <string name="cashu_ticket_label">ای کیش</string>
     <string name="nickname_hint">عرفی نام</string>
     <string name="channel_password_hint">پاس ورڈ</string>

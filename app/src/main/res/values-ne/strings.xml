@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu भुक्तानी</string>
     <string name="cashu_copy_token">टोकन कपी गर्नुहोस्</string>
     <string name="cashu_redeem_wallet">वालेटमा साट्नुहोस्</string>
-    <string name="cashu_redeem_web">वेबमा साट्नुहोस्</string>
+    <string name="cashu_no_wallet_title">कुनै Cashu वालेट भेटिएन</string>
+    <string name="cashu_no_wallet_message">Cashu समर्थन गर्ने वालेट एप इन्स्टल गर्नुहोस्, वा टोकन कपी गरेर अन्यत्र साट्नुहोस्। टोकन जोसँग छ, उसले खर्च गर्न सक्छ।</string>
     <string name="cashu_ticket_label">ई-क्यास</string>
     <string name="nickname_hint">उपनाम</string>
     <string name="channel_password_hint">पासवर्ड</string>

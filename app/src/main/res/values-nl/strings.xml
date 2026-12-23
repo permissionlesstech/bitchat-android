@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu-betaling</string>
     <string name="cashu_copy_token">Token kopiëren</string>
     <string name="cashu_redeem_wallet">Inwisselen in wallet</string>
-    <string name="cashu_redeem_web">Inwisselen op het web</string>
+    <string name="cashu_no_wallet_title">Geen Cashu-wallet gevonden</string>
+    <string name="cashu_no_wallet_message">Installeer een wallet-app die Cashu ondersteunt, of kopieer het token en wissel het ergens anders in. Iedereen die het token heeft, kan het uitgeven.</string>
     <string name="cashu_ticket_label">Ecash</string>
     <string name="nickname_hint">Bijnaam</string>
     <string name="channel_password_hint">Wachtwoord</string>

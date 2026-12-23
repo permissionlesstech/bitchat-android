@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu გადახდა</string>
     <string name="cashu_copy_token">ტოკენის კოპირება</string>
     <string name="cashu_redeem_wallet">საფულეში განაღდება</string>
-    <string name="cashu_redeem_web">ვებში განაღდება</string>
+    <string name="cashu_no_wallet_title">Cashu საფულე ვერ მოიძებნა</string>
+    <string name="cashu_no_wallet_message">დააინსტალირეთ საფულის აპი, რომელსაც აქვს Cashu-ს მხარდაჭერა, ან დააკოპირეთ ტოკენი და გაანაღდეთ სხვაგან. ტოკენის დახარჯვა შეუძლია ყველას, ვისაც ის აქვს.</string>
     <string name="cashu_ticket_label">ელ. ფული</string>
     <string name="nickname_hint">მეტსახელი</string>
     <string name="channel_password_hint">პაროლი</string>

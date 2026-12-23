@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">การชำระเงินด้วย Cashu</string>
     <string name="cashu_copy_token">คัดลอกโทเค็น</string>
     <string name="cashu_redeem_wallet">รับเข้ากระเป๋าเงิน</string>
-    <string name="cashu_redeem_web">รับบนเว็บ</string>
+    <string name="cashu_no_wallet_title">ไม่พบกระเป๋าเงิน Cashu</string>
+    <string name="cashu_no_wallet_message">ติดตั้งแอปกระเป๋าเงินที่รองรับ Cashu หรือคัดลอกโทเค็นแล้วนำไปรับที่อื่น ใครก็ตามที่มีโทเค็นนี้สามารถใช้จ่ายได้</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">ชื่อเล่น</string>
     <string name="channel_password_hint">รหัสผ่าน</string>

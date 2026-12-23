@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Thanh toán Cashu</string>
     <string name="cashu_copy_token">Sao chép token</string>
     <string name="cashu_redeem_wallet">Đổi vào ví</string>
-    <string name="cashu_redeem_web">Đổi trên web</string>
+    <string name="cashu_no_wallet_title">Không tìm thấy ví Cashu</string>
+    <string name="cashu_no_wallet_message">Cài đặt ứng dụng ví hỗ trợ Cashu, hoặc sao chép token và đổi ở nơi khác. Bất kỳ ai có token đều có thể tiêu nó.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Biệt danh</string>
     <string name="channel_password_hint">Mật khẩu</string>

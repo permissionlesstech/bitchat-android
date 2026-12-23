@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu পেমেন্ট</string>
     <string name="cashu_copy_token">টোকেন কপি করুন</string>
     <string name="cashu_redeem_wallet">ওয়ালেটে ভাঙান</string>
-    <string name="cashu_redeem_web">ওয়েবে ভাঙান</string>
+    <string name="cashu_no_wallet_title">কোনো Cashu ওয়ালেট পাওয়া যায়নি</string>
+    <string name="cashu_no_wallet_message">Cashu সমর্থন করে এমন একটি ওয়ালেট অ্যাপ ইনস্টল করুন, অথবা টোকেনটি কপি করে অন্য কোথাও ভাঙান। যার কাছে টোকেনটি আছে সে-ই এটি খরচ করতে পারে।</string>
     <string name="cashu_ticket_label">ই-ক্যাশ</string>
     <string name="nickname_hint">ডাকনাম</string>
     <string name="channel_password_hint">পাসওয়ার্ড</string>

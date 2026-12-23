@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu भुगतान</string>
     <string name="cashu_copy_token">टोकन कॉपी करें</string>
     <string name="cashu_redeem_wallet">वॉलेट में भुनाएँ</string>
-    <string name="cashu_redeem_web">वेब पर भुनाएँ</string>
+    <string name="cashu_no_wallet_title">कोई Cashu वॉलेट नहीं मिला</string>
+    <string name="cashu_no_wallet_message">Cashu का समर्थन करने वाला वॉलेट ऐप इंस्टॉल करें, या टोकन कॉपी करके कहीं और भुनाएँ। जिसके पास टोकन है, वह इसे खर्च कर सकता है।</string>
     <string name="cashu_ticket_label">ई-कैश</string>
     <string name="nickname_hint">उपनाम</string>
     <string name="channel_password_hint">पासवर्ड</string>
