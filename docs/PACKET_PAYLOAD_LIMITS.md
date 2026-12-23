@@ -47,17 +47,25 @@ produces for the type. Only media-carrying types keep the framed-file ceiling.
 | `NOSTR_CARRIER`, courier envelope | `0x28`, `0x04` | 64 KiB |
 | `REQUEST_SYNC` | `0x21` | 8 KiB |
 | `FRAGMENT` | `0x20` | 1,280 B |
-| `ANNOUNCE`, `LEAVE`, `NOISE_HANDSHAKE`, `VOICE_FRAME`, board post, prekey bundle, ping, pong | `0x01`, `0x03`, `0x10`, `0x29`, `0x23`, `0x24`, `0x26`, `0x27` | 4 KiB |
-| Any other value | | 128 KiB (a v1 frame stays relayable) |
+| `ANNOUNCE`, `LEAVE`, `NOISE_HANDSHAKE`, `VOICE_FRAME`, board post, prekey bundle, ping, pong, announce v2 | `0x01`, `0x03`, `0x10`, `0x29`, `0x23`, `0x24`, `0x26`, `0x27`, `0x2C` | 4 KiB |
+| Any other value | | 128 KiB decode bound; dropped, never relayed |
 
-Types marked by name only (courier envelope, board post, prekey bundle, ping, pong)
-are iOS-only today; Android caps them so it can still relay them safely. Group
-messages are described in `PRIVATE_GROUPS.md`, and `NOSTR_CARRIER` is described in
-`MESH_BRIDGE_AND_GATEWAY.md`.
+Types marked by name only (courier envelope, board post, prekey bundle, ping, pong,
+announce v2) are iOS-only today. Android does not decode them; it lists them in
+`RelayOnlyMessageTypes` and relays them under these caps, so iOS features keep
+crossing Android hops.
 
-A new type that needs more than a v1 frame (65,535 bytes) must be added to this
-table, on both platforms, before it ships, or current receivers drop it at
-decode.
+Any other type is dropped on receipt and never relayed, on both platforms. An
+unrecognized type is unauthenticated and opaque, so relaying it would let any peer
+spend the mesh's airtime. A new type must therefore ship in every client's type
+table (Android `MessageType` or `RelayOnlyMessageTypes`) before it can cross the
+mesh.
+
+Group messages are described in `PRIVATE_GROUPS.md`, and `NOSTR_CARRIER` is described
+in `MESH_BRIDGE_AND_GATEWAY.md`.
+
+A new type must be added to this table, on both platforms, before it ships, or
+current receivers drop it.
 
 ## Fragment reassembly limits
 
@@ -75,7 +83,7 @@ Fragment reassembly (`FragmentManager`) and non-prepared outbound planning
   frame ceiling (comfortably fitting a 1 MiB file plus metadata and framing). Non-media
   types use their `cap(T)` from the table above (`6,492` B for control packets,
   `10,588` B for `REQUEST_SYNC`, `67,932` B for envelopes, `133,468` B for messages
-  and unknown types).
+  and the decode bound on unknown types).
 - **Global buffer & map overhead:** at most **64** active sets and **4 MiB** total
   buffered bytes across all streams. Each distinct retained fragment index charges
   **64 bytes** of map overhead in addition to its data bytes so tiny-fragment floods

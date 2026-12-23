@@ -25,11 +25,11 @@ package com.bitchat.android.protocol
  * | courier envelope, Nostr carrier| 16 KiB ciphertext/event + TLVs (iOS only)            | 64 KiB             |
  * | REQUEST_SYNC                   | ~2.1 KB: 1,024 B GCS filter + fragment-ID filter     | 8 KiB              |
  * | FRAGMENT                       | <= 513 B: 13 B header + chunk                        | 1,280 B            |
- * | ANNOUNCE, LEAVE, NOISE_HANDSHAKE, VOICE_FRAME, board post, prekey bundle, ping, pong | <= ~750 B | 4 KiB |
- * | unknown / future types         | a v1 frame (65,535 B) stays relayable                | 128 KiB            |
+ * | ANNOUNCE, LEAVE, NOISE_HANDSHAKE, VOICE_FRAME, board post, prekey bundle, ping, pong, announce v2 | <= ~750 B | 4 KiB |
+ * | unknown types                  | decoded within a v1 frame, then dropped unrelayed    | 128 KiB            |
  *
- * A future type that needs more than a v1 frame must be added here before it
- * ships, or current receivers will drop it at decode.
+ * A new type must be added to [MessageType] or [RelayOnlyMessageTypes] before it
+ * ships, or current receivers drop it instead of relaying it.
  */
 object PacketPayloadLimits {
     /**
@@ -74,14 +74,6 @@ object PacketPayloadLimits {
      */
     const val MAX_FRAME_OVERHEAD_BYTES = 16 + 8 + 8 + (1 + 255 * 8) + 4 + 64 + 255
 
-    // iOS-only types this client does not decode yet; capped the same way iOS caps them
-    // so they stay relayable without becoming a memory amplifier.
-    private const val COURIER_ENVELOPE: UByte = 0x04u
-    private const val BOARD_POST: UByte = 0x23u
-    private const val PREKEY_BUNDLE: UByte = 0x24u
-    private const val PING: UByte = 0x26u
-    private const val PONG: UByte = 0x27u
-
     /** Largest decoded payload accepted for a packet of [type], whether it arrived compressed or not. */
     fun maxPayloadBytes(type: UByte): Int {
         when (MessageType.fromValue(type)) {
@@ -95,9 +87,13 @@ object PacketPayloadLimits {
             MessageType.VOICE_FRAME -> return CONTROL_BYTES
             null -> Unit
         }
+        // iOS-only types are capped the same way iOS caps them, so relaying them is
+        // not a memory amplifier.
         return when (type) {
-            COURIER_ENVELOPE -> ENVELOPE_BYTES
-            BOARD_POST, PREKEY_BUNDLE, PING, PONG -> CONTROL_BYTES
+            RelayOnlyMessageTypes.COURIER_ENVELOPE -> ENVELOPE_BYTES
+            RelayOnlyMessageTypes.BOARD_POST, RelayOnlyMessageTypes.PREKEY_BUNDLE,
+            RelayOnlyMessageTypes.PING, RelayOnlyMessageTypes.PONG,
+            RelayOnlyMessageTypes.ANNOUNCE_V2 -> CONTROL_BYTES
             else -> TWICE_V1_FRAME_BYTES
         }
     }

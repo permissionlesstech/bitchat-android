@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import android.util.Log
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.RelayOnlyMessageTypes
 import com.bitchat.android.model.RoutedPacket
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -176,7 +177,13 @@ class PacketProcessor(
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
             MessageType.FRAGMENT -> {
-                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                // Byte 12 of a fragment header is the original type. Checking it here keeps
+                // an unknown frame from crossing the mesh by being split into fragments.
+                val originalType = packet.payload.getOrNull(12)?.toUByte()
+                if (originalType != null && !RelayOnlyMessageTypes.isRecognized(originalType)) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping FRAGMENT of unknown original type: $originalType")
+                } else if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
                     validPacket = false
                     Log.w(TAG, "Dropping stale or future-dated broadcast FRAGMENT from ${peerID.take(8)}")
                 } else {
@@ -185,8 +192,13 @@ class PacketProcessor(
             }
             MessageType.REQUEST_SYNC -> handleRequestSync(routed)
             else -> {
-                // Handle private packet types (address check required)
-                if (packetRelayManager.isPacketAddressedToMe(packet)) {
+                if (!RelayOnlyMessageTypes.isRecognized(packet.type)) {
+                    // Matches iOS: an unrecognized type is unauthenticated and opaque, so
+                    // relaying it would let any peer spend the whole mesh's airtime.
+                    validPacket = false
+                    Log.w(TAG, "Dropping unknown message type: ${packet.type}")
+                } else if (packetRelayManager.isPacketAddressedToMe(packet)) {
+                    // Handle private packet types (address check required)
                     when (messageType) {
                         MessageType.NOISE_HANDSHAKE -> validPacket = handleNoiseHandshake(routed)
                         MessageType.NOISE_ENCRYPTED -> validPacket = handleNoiseEncrypted(routed)

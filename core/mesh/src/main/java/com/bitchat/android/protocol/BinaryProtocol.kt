@@ -42,6 +42,28 @@ enum class MessageType(val value: UByte) {
 }
 
 /**
+ * Wire types iOS defines that this client does not decode. They are relayed
+ * opaquely, under the caps in [PacketPayloadLimits], so iOS features keep crossing
+ * Android hops. Any type that is neither a [MessageType] nor listed here is dropped
+ * on receipt and never relayed, matching iOS.
+ */
+object RelayOnlyMessageTypes {
+    const val COURIER_ENVELOPE: UByte = 0x04u
+    const val BOARD_POST: UByte = 0x23u
+    const val PREKEY_BUNDLE: UByte = 0x24u
+    const val PING: UByte = 0x26u
+    const val PONG: UByte = 0x27u
+    const val ANNOUNCE_V2: UByte = 0x2Cu
+
+    private val ALL = setOf(COURIER_ENVELOPE, BOARD_POST, PREKEY_BUNDLE, PING, PONG, ANNOUNCE_V2)
+
+    fun contains(type: UByte): Boolean = type in ALL
+
+    /** True when a packet of [type] may be processed or relayed by this client. */
+    fun isRecognized(type: UByte): Boolean = MessageType.fromValue(type) != null || type in ALL
+}
+
+/**
  * Special recipient IDs - exact same as iOS version
  */
 object SpecialRecipients {
