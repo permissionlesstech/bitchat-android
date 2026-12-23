@@ -416,6 +416,15 @@ class BluetoothConnectionTracker(
             linksByAddress.remove(deviceAddress)?.all().orEmpty()
         }
 
+    /** Atomically remove every link we hold in [role] and return them. */
+    fun removeConnections(role: ConnectionRole): List<DeviceConnection> =
+        synchronized(connectionStateLock) {
+            val removed = linksByAddress.values.mapNotNull { it.get(role) }
+            linksByAddress.replaceAll { _, links -> links.without(role) }
+            linksByAddress.values.removeAll { it.isEmpty }
+            removed
+        }
+
     /**
      * Disconnect and close client [BluetoothGatt] handles for [connections].
      *
