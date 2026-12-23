@@ -24,6 +24,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Looper
 import android.os.ParcelUuid
+import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,8 @@ internal class FakeBluetoothStack(var isOn: Boolean = true) {
     val advertisements = mutableListOf<AdvertiseCallback>()
     val scans = mutableListOf<ScanCallback>()
     val connections = mutableListOf<Connection>()
+    /** Whether scanner and advertiser are there, which may lag behind [isOn]. */
+    var isLeReady = true
     var serversOpened = 0
         private set
 
@@ -55,6 +58,7 @@ internal class FakeBluetoothStack(var isOn: Boolean = true) {
         var disconnectRequested = false
         var subscriptions = 0
         var hasMeshService = true
+        var subscribeError: RuntimeException? = null
         private val descriptor = mock<BluetoothGattDescriptor>()
         private val characteristic = mock<BluetoothGattCharacteristic> {
             on { getDescriptor(AppConstants.Mesh.Gatt.DESCRIPTOR_UUID) } doReturn descriptor
@@ -65,9 +69,14 @@ internal class FakeBluetoothStack(var isOn: Boolean = true) {
         val gatt: BluetoothGatt = mock {
             on { this.device } doReturn this@Connection.device
             on { getService(AppConstants.Mesh.Gatt.SERVICE_UUID) } doAnswer { service.takeIf { hasMeshService } }
-            on { writeDescriptor(any()) } doAnswer { subscriptions++; true }
+            on { writeDescriptor(any()) } doAnswer { subscribeError?.let { throw it }; subscriptions++; true }
             on { disconnect() } doAnswer { disconnectRequested = true }
             on { close() } doAnswer { closed = true }
+        }
+
+        fun receive(packet: BitchatPacket) {
+            val notified = mock<BluetoothGattCharacteristic> { on { value } doReturn packet.toBinaryData()!! }
+            callback.onCharacteristicChanged(gatt, notified)
         }
 
         /** The peer answers, up to a link that is ready for use. */
@@ -100,8 +109,8 @@ internal class FakeBluetoothStack(var isOn: Boolean = true) {
     val adapter: BluetoothAdapter = mock {
         on { isEnabled } doAnswer { isOn }
         on { isMultipleAdvertisementSupported } doReturn true
-        on { bluetoothLeAdvertiser } doAnswer { advertiser.takeIf { isOn } }
-        on { bluetoothLeScanner } doAnswer { scanner.takeIf { isOn } }
+        on { bluetoothLeAdvertiser } doAnswer { advertiser.takeIf { isOn && isLeReady } }
+        on { bluetoothLeScanner } doAnswer { scanner.takeIf { isOn && isLeReady } }
     }
     private val manager = mock<BluetoothManager> {
         on { this.adapter } doReturn this@FakeBluetoothStack.adapter

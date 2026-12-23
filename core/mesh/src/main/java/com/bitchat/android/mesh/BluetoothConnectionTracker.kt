@@ -158,8 +158,11 @@ class BluetoothConnectionTracker(
      * Adding one role preserves any live sibling link in the opposite role at the same address.
      * Replacing an existing same-role client link disconnects and schedules close on the displaced
      * [BluetoothGatt] handle so it cannot leak a native `client_if` slot.
+     *
+     * Returns the replaced link, which the caller must report as disconnected: Android will not,
+     * and whatever is queued or remembered for it would otherwise stay forever.
      */
-    fun addDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection) {
+    fun addDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection): DeviceConnection? {
         Log.d(TAG, "Tracker: Adding ${deviceConn.role} connection for $deviceAddress")
         val displaced = synchronized(connectionStateLock) {
             val existing = linksByAddress[deviceAddress] ?: AddressLinks()
@@ -170,6 +173,7 @@ class BluetoothConnectionTracker(
         if (displaced != null && displaced.isClient && displaced.gatt != null && displaced.gatt !== deviceConn.gatt) {
             closeClientConnections(listOf(displaced))
         }
+        return displaced
     }
 
     fun updateDeviceConnectionIfCurrent(

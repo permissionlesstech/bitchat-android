@@ -155,6 +155,62 @@ class BluetoothGattPeerReturnTest {
         assertEquals(1, stack.advertisements.size)
     }
 
+    @Test
+    fun `scanner and advertiser that are not there yet are used once they are`() {
+        profile.value = powerProfile(isBackground = false)
+        stack.isLeReady = false
+        server.start()
+        startClient()
+        scheduler.advanceTimeBy(1_000)
+        assertTrue(stack.scans.isEmpty())
+        assertTrue(stack.advertisements.isEmpty())
+
+        stack.isLeReady = true
+        scheduler.advanceTimeBy(4_000)
+        assertEquals(1, stack.scans.size)
+        assertEquals(1, stack.advertisements.size)
+    }
+
+    @Test
+    fun `peer that connects but never answers is given up and tried again`() {
+        profile.value = powerProfile(isBackground = false)
+        startClient()
+        stack.hear(stack.device(ADDRESS_A), PEER)
+        val silent = stack.connections.single()
+        silent.callback.onConnectionStateChange(
+            silent.gatt, BluetoothGatt.GATT_SUCCESS, BluetoothGatt.STATE_CONNECTED
+        )
+
+        scheduler.advanceTimeBy(19_000)
+        assertFalse(silent.disconnectRequested)
+        scheduler.advanceTimeBy(2_000)
+        assertTrue(silent.disconnectRequested)
+
+        silent.reportDisconnected()
+        stack.hear(stack.device(ADDRESS_B), PEER)
+        assertEquals(2, stack.connections.size)
+    }
+
+    @Test
+    fun `link in use outlives the time limit for setting it up`() {
+        val connection = connect()
+        scheduler.advanceTimeBy(60_000)
+        assertFalse(connection.disconnectRequested)
+    }
+
+    @Test
+    fun `Bluetooth service that dies while subscribing costs only the link`() {
+        startClient()
+        stack.hear(stack.device(ADDRESS_A), PEER)
+        val connection = stack.connections.single()
+        connection.subscribeError = RuntimeException("service died")
+
+        connection.establish()
+        scheduler.advanceTimeBy(500)
+
+        assertTrue(connection.disconnectRequested)
+    }
+
     private fun startClient() {
         client.start()
         scheduler.runCurrent()

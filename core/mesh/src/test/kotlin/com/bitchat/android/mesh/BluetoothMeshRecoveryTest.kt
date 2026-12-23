@@ -7,13 +7,17 @@ import android.bluetooth.BluetoothProfile
 import android.os.Looper
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -31,6 +35,7 @@ class BluetoothMeshRecoveryTest {
     private val scheduler = TestCoroutineScheduler()
     private val stack = FakeBluetoothStack()
     private val dropped = mutableListOf<String?>()
+    private val received = mutableListOf<BitchatPacket>()
     private lateinit var manager: BluetoothConnectionManager
 
     @Before
@@ -58,7 +63,9 @@ class BluetoothMeshRecoveryTest {
                 peerID: String,
                 device: BluetoothDevice?,
                 ingressLinkID: String
-            ) = Unit
+            ) {
+                received += packet
+            }
 
             override fun onDeviceConnected(device: BluetoothDevice, linkID: String?, isClient: Boolean) = Unit
 
@@ -250,6 +257,76 @@ class BluetoothMeshRecoveryTest {
         assertEquals(listOf<String?>(OTHER_PEER), dropped)
     }
 
+    @Test
+    fun `peer that restarts its mesh on the same radio link counts as newly connected`() {
+        manager.startServices()
+        settle()
+        stack.hear(stack.device(ADDRESS_A), PEER)
+        val connection = stack.connections.single()
+        connection.establish()
+        observe(ADDRESS_A, PEER)
+        val before = links().single()
+
+        connection.callback.onServiceChanged(connection.gatt)
+        assertEquals(listOf<String?>(PEER), dropped)
+        assertFalse("nothing is known about the new link", manager.hasObservedPeer(PEER))
+        assertFalse(links().single().isReady)
+
+        connection.callback.onServicesDiscovered(connection.gatt, BluetoothGatt.GATT_SUCCESS)
+        val after = links().single()
+        assertTrue(after.isReady)
+        assertNotEquals(before.linkID, after.linkID)
+        assertFalse(connection.disconnectRequested)
+    }
+
+    @Test
+    fun `bulk traffic goes on when Android replaces a link without ending it`() {
+        manager.startServices()
+        settle()
+        connectIncoming(ADDRESS_C, OTHER_PEER)
+        subscribe(ADDRESS_C)
+        repeat(40) { assertTrue(manager.sendPacketToPeer(OTHER_PEER, packet(it))) }
+        val bulk = CoroutineScope(StandardTestDispatcher(scheduler)).launch {
+            manager.sendBulkToPeer(OTHER_PEER, packet(99))
+        }
+        settle()
+        assertFalse("waits for the 40 before it", bulk.isCompleted)
+
+        connectIncoming(ADDRESS_C, OTHER_PEER)
+        settle()
+
+        assertTrue(bulk.isCompleted)
+        assertEquals(listOf<String?>(OTHER_PEER), dropped)
+    }
+
+    @Test
+    fun `packets that arrive after the mesh stopped are ignored`() {
+        manager.startServices()
+        settle()
+        stack.hear(stack.device(ADDRESS_A), PEER)
+        val connection = stack.connections.single()
+        connection.establish()
+        connection.receive(packet(1))
+        assertEquals(1, received.size)
+
+        manager.disableTransport()
+        settle()
+        connection.receive(packet(2))
+        assertEquals(1, received.size)
+    }
+
+    private fun packet(id: Int) =
+        BitchatPacket(MessageType.MESSAGE.value, 1u, PEER, byteArrayOf(id.toByte()))
+
+    private val tracker get() = manager.part("connectionTracker") as BluetoothConnectionTracker
+
+    private fun links() = tracker.getAllConnections()
+
+    private fun subscribe(address: String) {
+        val link = links().single { it.device.address == address }
+        assertTrue(tracker.setServerSubscribedIfCurrent(address, link.linkID, subscribed = true))
+    }
+
     private fun connectIncoming(address: String, peerID: String) {
         val callback = stack.openServers.values.single()
         callback.onConnectionStateChange(
@@ -260,8 +337,7 @@ class BluetoothMeshRecoveryTest {
 
     /** The peer's announcement arrives on its link. */
     private fun observe(address: String, peerID: String) {
-        val tracker = manager.part("connectionTracker") as BluetoothConnectionTracker
-        val link = tracker.getAllConnections().single { it.device.address == address }
+        val link = links().single { it.device.address == address }
         assertTrue(manager.observePeerIfCurrent(address, link.linkID, peerID))
     }
 

@@ -167,7 +167,9 @@ class BluetoothGattServerManager(
                             role = BluetoothConnectionTracker.ConnectionRole.SERVER,
                             linkID = linkID
                         )
-                        connectionTracker.addDeviceConnection(device.address, deviceConn)
+                        connectionTracker.addDeviceConnection(device.address, deviceConn)?.let {
+                            delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
+                        }
                         if (!run.isActive) {
                             // Stopped meanwhile: the cleanup may already have passed this link by.
                             connectionTracker.removeDeviceConnectionIfCurrent(device.address, linkID)
@@ -359,11 +361,12 @@ class BluetoothGattServerManager(
      * Advertise until the stack refuses or the caller is cancelled. Returns whether to try again.
      */
     private suspend fun advertiseUntilFailure(mode: PowerManager.PowerMode): Boolean {
-        val advertiser = bluetoothAdapter?.bluetoothLeAdvertiser
-        if (advertiser == null || !bluetoothAdapter.isMultipleAdvertisementSupported) {
+        // While Bluetooth is not ready, Android also says that advertising is not supported.
+        if (bluetoothAdapter == null || (bluetoothAdapter.isEnabled && !bluetoothAdapter.isMultipleAdvertisementSupported)) {
             Log.w(TAG, "Not advertising: not available on this device")
             return false
         }
+        val advertiser = bluetoothAdapter.bluetoothLeAdvertiser ?: return true
 
         val data = AdvertiseData.Builder()
             .addServiceUuid(ParcelUuid(AppConstants.Mesh.Gatt.SERVICE_UUID))
