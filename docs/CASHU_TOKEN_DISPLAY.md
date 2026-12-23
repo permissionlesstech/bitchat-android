@@ -49,15 +49,13 @@ present and omitted `mint` fields, or supplying an invalid non-null `mint` fails
 closed (`null` in strict and display decoding), so the payment chip falls back
 to its generic label instead of attributing proofs from one mint to another.
 
-## External web redemption
+## Redemption
 
-Tapping a payment chip or choosing wallet redemption opens `cashu:<token>`. If
-no native `cashu:` wallet handles the intent, the client does not silently open
-`redeem.cashu.me`; it prompts for explicit confirmation before launching an
-external browser. Choosing web redemption directly also requires explicit
-confirmation before launching an external browser, whether Tor routing is
-enabled (`TorMode.ON`) or disabled (`TorMode.OFF`), so the bearer token never
-leaves the app unconfirmed.
+Tapping a payment chip or choosing wallet redemption opens `cashu:<token>` in a
+wallet app. If none is installed that handles it, the client says so and offers to
+copy the token. There is no web redemption: a token in a web address is spendable
+by the site and by anyone who sees the address, and a browser does not use the
+client's Tor connection.
 
 ## Contract vectors
 

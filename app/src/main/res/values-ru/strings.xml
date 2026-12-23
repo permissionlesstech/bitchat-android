@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Платёж Cashu</string>
     <string name="cashu_copy_token">Скопировать токен</string>
     <string name="cashu_redeem_wallet">Получить в кошельке</string>
-    <string name="cashu_redeem_web">Получить на сайте</string>
+    <string name="cashu_no_wallet_title">Кошелёк Cashu не найден</string>
+    <string name="cashu_no_wallet_message">Установите приложение-кошелёк с поддержкой Cashu или скопируйте токен и получите средства в другом месте. Потратить токен может любой, у кого он есть.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Ник</string>
     <string name="channel_password_hint">Пароль</string>

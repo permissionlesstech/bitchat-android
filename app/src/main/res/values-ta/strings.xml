@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu கட்டணம்</string>
     <string name="cashu_copy_token">டோக்கனை நகலெடு</string>
     <string name="cashu_redeem_wallet">வாலட்டில் பணமாக்கு</string>
-    <string name="cashu_redeem_web">இணையத்தில் பணமாக்கு</string>
+    <string name="cashu_no_wallet_title">Cashu வாலட் எதுவும் இல்லை</string>
+    <string name="cashu_no_wallet_message">Cashu-ஐ ஆதரிக்கும் வாலட் செயலியை நிறுவுங்கள், அல்லது டோக்கனை நகலெடுத்து வேறு இடத்தில் பணமாக்குங்கள். டோக்கன் வைத்திருக்கும் எவரும் அதைச் செலவிடலாம்.</string>
     <string name="cashu_ticket_label">இ-கேஷ்</string>
     <string name="nickname_hint">புனைப்பெயர்</string>
     <string name="channel_password_hint">கடவுச்சொல்</string>

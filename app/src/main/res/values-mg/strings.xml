@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Fandoavana Cashu</string>
     <string name="cashu_copy_token">Handika ny token</string>
     <string name="cashu_redeem_wallet">Handray ao amin\'ny poketra</string>
-    <string name="cashu_redeem_web">Handray amin\'ny tranonkala</string>
+    <string name="cashu_no_wallet_title">Tsy nahitana poketra Cashu</string>
+    <string name="cashu_no_wallet_message">Mametraha app poketra mifanaraka amin\'ny Cashu, na adikao ny token ary raiso any an-kafa. Izay manana ny token dia afaka mandany azy.</string>
     <string name="cashu_ticket_label">vola elektronika</string>
     <string name="nickname_hint">Anaram-bositra</string>
     <string name="channel_password_hint">Teny miafina</string>

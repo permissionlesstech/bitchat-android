@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Bayaran Cashu</string>
     <string name="cashu_copy_token">Salin token</string>
     <string name="cashu_redeem_wallet">Tebus dalam dompet</string>
-    <string name="cashu_redeem_web">Tebus di web</string>
+    <string name="cashu_no_wallet_title">Tiada dompet Cashu ditemui</string>
+    <string name="cashu_no_wallet_message">Pasang aplikasi dompet yang menyokong Cashu, atau salin token dan tebus di tempat lain. Sesiapa yang memiliki token boleh membelanjakannya.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Nama samaran</string>
     <string name="channel_password_hint">Kata laluan</string>

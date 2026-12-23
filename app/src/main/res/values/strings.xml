@@ -4,14 +4,9 @@
     <string name="cashu_payment_description">Cashu payment</string>
     <string name="cashu_copy_token">Copy token</string>
     <string name="cashu_redeem_wallet">Redeem in wallet</string>
-    <string name="cashu_redeem_web">Redeem on web</string>
+    <string name="cashu_no_wallet_title">No Cashu wallet found</string>
+    <string name="cashu_no_wallet_message">Install a wallet app that supports Cashu, or copy the token and redeem it elsewhere. Anyone who has the token can spend it.</string>
     <string name="cashu_ticket_label">ecash</string>
-    <string name="cashu_web_confirm_title" tools:ignore="MissingTranslation">Open in external browser?</string>
-    <string name="cashu_web_confirm_tor_message" tools:ignore="MissingTranslation">Opening redeem.cashu.me leaves BitChat\u2019s Tor connection and exposes your IP address and bearer token to the external browser and website.</string>
-    <string name="cashu_web_confirm_message" tools:ignore="MissingTranslation">Opening redeem.cashu.me sends this bearer token to an external browser.</string>
-    <string name="cashu_web_confirm_no_wallet_tor_message" tools:ignore="MissingTranslation">No Cashu wallet app is installed. Opening redeem.cashu.me leaves BitChat\u2019s Tor connection and exposes your IP address and bearer token to the external browser and website.</string>
-    <string name="cashu_web_confirm_no_wallet_message" tools:ignore="MissingTranslation">No Cashu wallet app is installed. Opening redeem.cashu.me sends this bearer token to an external browser.</string>
-    <string name="cashu_web_confirm_action" tools:ignore="MissingTranslation">Open in browser</string>
     <string name="app_name" translatable="false">bitchat</string>
     <string name="nickname_hint">Nickname</string>
     <string name="channel_password_hint">Password</string>

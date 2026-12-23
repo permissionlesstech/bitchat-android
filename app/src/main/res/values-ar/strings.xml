@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">دفعة Cashu</string>
     <string name="cashu_copy_token">نسخ الرمز</string>
     <string name="cashu_redeem_wallet">استرداد في المحفظة</string>
-    <string name="cashu_redeem_web">استرداد على الويب</string>
+    <string name="cashu_no_wallet_title">لم يتم العثور على محفظة Cashu</string>
+    <string name="cashu_no_wallet_message">ثبّت تطبيق محفظة يدعم Cashu، أو انسخ الرمز واسترده في مكان آخر. يمكن لأي شخص لديه الرمز أن ينفقه.</string>
     <string name="cashu_ticket_label">نقد إلكتروني</string>
     <string name="nickname_hint">الاسم المستعار</string>
     <string name="channel_password_hint">كلمة المرور</string>

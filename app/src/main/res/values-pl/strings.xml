@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Płatność Cashu</string>
     <string name="cashu_copy_token">Kopiuj token</string>
     <string name="cashu_redeem_wallet">Odbierz w portfelu</string>
-    <string name="cashu_redeem_web">Odbierz w przeglądarce</string>
+    <string name="cashu_no_wallet_title">Nie znaleziono portfela Cashu</string>
+    <string name="cashu_no_wallet_message">Zainstaluj aplikację portfela obsługującą Cashu albo skopiuj token i odbierz go gdzie indziej. Każdy, kto ma token, może go wydać.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Pseudonim</string>
     <string name="channel_password_hint">Hasło</string>

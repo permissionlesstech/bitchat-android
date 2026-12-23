@@ -104,9 +104,6 @@ object CashuTokenDecoder {
 
     fun walletUri(token: String): String? = bareToken(token)?.let { "cashu:${encodeUriComponent(it)}" }
 
-    fun webRedeemUri(token: String): String? =
-        bareToken(token)?.let { "https://redeem.cashu.me/?token=${encodeUriComponent(it)}" }
-
     private fun encodeUriComponent(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("+", "%20")
 

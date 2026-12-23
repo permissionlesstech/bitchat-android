@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu-betalning</string>
     <string name="cashu_copy_token">Kopiera token</string>
     <string name="cashu_redeem_wallet">Lös in i plånbok</string>
-    <string name="cashu_redeem_web">Lös in på webben</string>
+    <string name="cashu_no_wallet_title">Ingen Cashu-plånbok hittades</string>
+    <string name="cashu_no_wallet_message">Installera en plånboksapp som stöder Cashu, eller kopiera token och lös in den någon annanstans. Alla som har token kan använda den.</string>
     <string name="cashu_ticket_label">Ecash</string>
     <string name="nickname_hint">Smeknamn</string>
     <string name="channel_password_hint">Lösenord</string>
