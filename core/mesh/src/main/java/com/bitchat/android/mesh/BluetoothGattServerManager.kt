@@ -4,20 +4,31 @@ import android.bluetooth.*
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
-import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
 import android.os.ParcelUuid
 import android.util.Log
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.util.toHexString
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.*
 
 /**
- * Manages GATT server operations, advertising, and server-side connections
+ * Manages GATT server operations, advertising, and server-side connections.
+ *
+ * Everything between [start] and [stop] belongs to one run. Work and callbacks of an ended run do
+ * nothing, so nothing left over from it can touch the next one.
  */
 class BluetoothGattServerManager(
     private val context: Context,
@@ -31,40 +42,22 @@ class BluetoothGattServerManager(
     
     companion object {
         private const val TAG = "BluetoothGattServerManager"
-        // Self-healing advertising recovery tuning
-        private const val ADVERTISE_RETRY_BASE_MS = 3_000L      // base backoff for transient advertise failures
-        private const val ADVERTISE_MAX_RETRY_DELAY_MS = 30_000L // cap on backoff delay
+        private const val SERVER_SETTLE_MS = 100L     // lets the stack release a previous server
+        private const val ADVERTISE_SETTLE_MS = 300L  // lets the server, or a mode change, settle
+        private const val RETRY_BASE_MS = 3_000L      // backoff step for transient failures
+        private const val MAX_RETRY_DELAY_MS = 30_000L
     }
     
     // Core Bluetooth components
     private val bluetoothManager: BluetoothManager = 
         context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
-    // Null while Bluetooth is off, so it is looked up on use rather than captured at construction.
-    private val bleAdvertiser: BluetoothLeAdvertiser?
-        get() = bluetoothAdapter?.bluetoothLeAdvertiser
-    
+
     // GATT server for peripheral mode (link generations live in connectionTracker)
-    private var gattServer: BluetoothGattServer? = null
-    private var characteristic: BluetoothGattCharacteristic? = null
-    private var advertiseCallback: AdvertiseCallback? = null
-    private var advertiseRetryCount = 0
-    
-    // State management
-    private var isActive = false
-
-    private fun isBleTransportEnabled(): Boolean {
-        return try {
-            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
-        } catch (_: Exception) {
-            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
-        }
-    }
-
-    private fun isServerRoleEnabled(): Boolean {
-        return isBleTransportEnabled() &&
-            (try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().gattServerEnabled.value } catch (_: Exception) { true })
-    }
+    private val lock = Any()
+    private var run: CoroutineScope? = null // guarded by lock
+    @Volatile private var gattServer: BluetoothGattServer? = null
+    @Volatile private var characteristic: BluetoothGattCharacteristic? = null
 
     /**
      * Disconnect a specific device (used by ConnectionManager to enforce overall limits)
@@ -78,75 +71,59 @@ class BluetoothGattServerManager(
     }
     
     /**
-     * Start GATT server
+     * Start the GATT server and advertise it until [stop]. Does nothing when already running.
      */
     fun start(): Boolean {
-        // Respect debug setting
-        if (!isServerRoleEnabled()) {
-            Log.i(TAG, "Server start skipped: BLE/GATT Server disabled in debug settings")
-            return false
-        }
-
-        if (isActive) {
-            return true
-        }
         if (!permissionManager.hasBluetoothPermissions()) {
             Log.e(TAG, "Missing Bluetooth permissions")
             return false
         }
-        
         if (bluetoothAdapter?.isEnabled != true) {
             Log.e(TAG, "Bluetooth is not enabled")
             return false
         }
-        
-        if (bleAdvertiser == null) {
-            Log.e(TAG, "BLE advertiser not available")
-            return false
+        val newRun = synchronized(lock) {
+            if (run != null) return true
+            CoroutineScope(
+                connectionScope.coroutineContext + SupervisorJob(connectionScope.coroutineContext[Job])
+            ).also { run = it }
         }
-        
-        isActive = true
-        
-        connectionScope.launch {
-            setupGattServer()
-            delay(300) // Brief delay to ensure GATT server is ready
-            startAdvertising()
+        newRun.launch {
+            openServer(newRun)
+            advertise()
         }
-        
         return true
     }
-    
+
     /**
-     * Stop GATT server
+     * Stop advertising and close the GATT server, disconnecting everyone on it.
      */
     fun stop() {
-        if (!isActive) {
-            // Idempotent stop
-            stopAdvertising()
-            // Ensure server is closed if present
-            gattServer?.close()
-            gattServer = null
-            return
+        val server = synchronized(lock) {
+            run?.cancel() // also stops advertising
+            run = null
+            gattServer.also { gattServer = null }
+        } ?: return
+
+        // Cancel active server connections synchronously so callers can safely clear tracker
+        // state immediately after stop() returns.
+        connectionTracker.getServerConnections().forEach { connection ->
+            try { server.cancelConnection(connection.device) } catch (_: Exception) { }
         }
-
-        isActive = false
-        stopAdvertising()
-
-        // Cancel active server connections synchronously so callers (e.g. stopServices) can
-        // safely clear tracker state immediately after stop() returns.
-        try {
-            connectionTracker.getServerConnections().forEach { d ->
-                try { gattServer?.cancelConnection(d.device) } catch (_: Exception) { }
-            }
-        } catch (_: Exception) { }
-
-        // Close GATT server
-        gattServer?.close()
-        gattServer = null
-
+        closeServer(server)
         Log.i(TAG, "GATT server stopped")
     }
-    
+
+    private fun closeServer(server: BluetoothGattServer) {
+        try {
+            server.close()
+        } catch (e: Exception) {
+            Log.w(TAG, "Error closing GATT server: ${e.message}")
+        }
+    }
+
+    private fun retryDelay(attempt: Int): Long = (RETRY_BASE_MS * attempt).coerceAtMost(MAX_RETRY_DELAY_MS)
+
     /**
      * Get GATT server instance
      */
@@ -158,18 +135,23 @@ class BluetoothGattServerManager(
     fun getCharacteristic(): BluetoothGattCharacteristic? = characteristic
     
     /**
-     * Setup GATT server with proper sequencing
+     * Open the GATT server of [run], retrying while the stack is not ready to give one.
      */
+    private suspend fun openServer(run: CoroutineScope) {
+        delay(SERVER_SETTLE_MS)
+        var attempt = 0
+        while (!tryOpenServer(run)) {
+            val delayMs = retryDelay(++attempt)
+            Log.w(TAG, "GATT server not available; retrying in ${delayMs}ms")
+            delay(delayMs)
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private suspend fun setupGattServer() {
-        if (!permissionManager.hasBluetoothPermissions()) return
-        
+    private fun tryOpenServer(run: CoroutineScope): Boolean {
         val serverCallback = object : BluetoothGattServerCallback() {
             override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-                // Guard against callbacks after service shutdown
-                if (!isActive) {
-                    return
-                }
+                if (!run.isActive) return
 
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> {
@@ -185,11 +167,18 @@ class BluetoothGattServerManager(
                             role = BluetoothConnectionTracker.ConnectionRole.SERVER,
                             linkID = linkID
                         )
-                        connectionTracker.addDeviceConnection(device.address, deviceConn)
+                        connectionTracker.addDeviceConnection(device.address, deviceConn)?.let {
+                            delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
+                        }
+                        if (!run.isActive) {
+                            // Stopped meanwhile: the cleanup may already have passed this link by.
+                            connectionTracker.removeDeviceConnectionIfCurrent(device.address, linkID)
+                            return
+                        }
 
-                        connectionScope.launch {
+                        run.launch {
                             delay(1000)
-                            if (isActive && connectionTracker.isLinkCurrent(device.address, linkID)) {
+                            if (connectionTracker.isLinkCurrent(device.address, linkID)) {
                                 delegate?.onDeviceConnected(device, linkID, isClient = false)
                             }
                         }
@@ -204,10 +193,7 @@ class BluetoothGattServerManager(
             }
             
             override fun onServiceAdded(status: Int, service: BluetoothGattService) {
-                // Guard against callbacks after service shutdown
-                if (!isActive) {
-                    return
-                }
+                if (!run.isActive) return
 
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     Log.e(TAG, "Server: Failed to add service: ${service.uuid}, status: $status")
@@ -223,10 +209,7 @@ class BluetoothGattServerManager(
                 offset: Int,
                 value: ByteArray
             ) {
-                // Guard against callbacks after service shutdown
-                if (!isActive) {
-                    return
-                }
+                if (!run.isActive) return
 
                 if (characteristic.uuid == AppConstants.Mesh.Gatt.CHARACTERISTIC_UUID) {
                     val linkID = connectionTracker.getServerLinkID(device.address)
@@ -266,12 +249,9 @@ class BluetoothGattServerManager(
                 offset: Int,
                 value: ByteArray
             ) {
-                // Guard against callbacks after service shutdown
-                if (!isActive) {
-                    return
-                }
+                if (!run.isActive) return
 
-                val linkID = connectionTracker.getServerLinkID(device.address)
+                var linkID = connectionTracker.getServerLinkID(device.address)
                 if (linkID == null) {
                     Log.d(TAG, "Server: Dropping descriptor write from stale connection ${device.address}")
                     if (responseNeeded) {
@@ -287,10 +267,17 @@ class BluetoothGattServerManager(
                 }
 
                 if (BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE.contentEquals(value)) {
+                    // Subscribing again on the same radio link is what a restarted peer looks like.
+                    if (connectionTracker.getDeviceConnection(device.address, linkID)?.isSubscribed == true) {
+                        connectionTracker.renewServerConnection(device.address, subscribed = true)?.let {
+                            delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
+                        }
+                        linkID = connectionTracker.getServerLinkID(device.address) ?: return
+                    }
                     if (connectionTracker.setServerSubscribedIfCurrent(device.address, linkID, subscribed = true)) {
-                        connectionScope.launch {
+                        run.launch {
                             delay(100)
-                            if (isActive && connectionTracker.isLinkCurrent(device.address, linkID)) {
+                            if (connectionTracker.isLinkCurrent(device.address, linkID)) {
                                 delegate?.onDeviceConnected(device, linkID, isClient = false)
                             }
                         }
@@ -307,6 +294,7 @@ class BluetoothGattServerManager(
             }
 
             override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+                if (!run.isActive) return
                 delegate?.onGattServerNotificationComplete(
                     device.address,
                     connectionTracker.getServerLinkID(device.address),
@@ -315,27 +303,14 @@ class BluetoothGattServerManager(
             }
         }
         
-        // Proper cleanup sequencing to prevent race conditions
-        gattServer?.let { server ->
-            try {
-                server.close()
-            } catch (e: Exception) {
-                Log.w(TAG, "Error closing existing GATT server: ${e.message}")
-            }
-        }
+        val server = try {
+            bluetoothManager.openGattServer(context, serverCallback)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not open GATT server: ${e.message}")
+            null
+        } ?: return false
 
-        // Small delay to ensure cleanup is complete (non-blocking inside coroutine)
-        delay(100)
-
-        if (!isActive) {
-            return
-        }
-        
-        // Create new server
-        gattServer = bluetoothManager.openGattServer(context, serverCallback)
-        
-        // Create characteristic with notification support
-        characteristic = BluetoothGattCharacteristic(
+        val meshCharacteristic = BluetoothGattCharacteristic(
             AppConstants.Mesh.Gatt.CHARACTERISTIC_UUID,
             BluetoothGattCharacteristic.PROPERTY_READ or 
             BluetoothGattCharacteristic.PROPERTY_WRITE or 
@@ -344,57 +319,62 @@ class BluetoothGattServerManager(
             BluetoothGattCharacteristic.PERMISSION_READ or 
             BluetoothGattCharacteristic.PERMISSION_WRITE
         )
-        
-        val descriptor = BluetoothGattDescriptor(
-            AppConstants.Mesh.Gatt.DESCRIPTOR_UUID,
-            BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE
+        meshCharacteristic.addDescriptor(
+            BluetoothGattDescriptor(
+                AppConstants.Mesh.Gatt.DESCRIPTOR_UUID,
+                BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE
+            )
         )
-        characteristic?.addDescriptor(descriptor)
-        
         val service = BluetoothGattService(AppConstants.Mesh.Gatt.SERVICE_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY)
-        service.addCharacteristic(characteristic)
-        
-        gattServer?.addService(service)
-        
+        service.addCharacteristic(meshCharacteristic)
+
+        val opened = synchronized(lock) {
+            if (run.isActive) {
+                characteristic = meshCharacteristic
+                gattServer = server
+            }
+            run.isActive
+        }
+        if (!opened) {
+            // Stopped while the stack was opening it, so stop() could not see it.
+            closeServer(server)
+            return true
+        }
+        server.addService(service)
         Log.i(TAG, "GATT server setup complete")
+        return true
     }
-    
+
     /**
-     * Start advertising
+     * Advertise until cancelled, starting over whenever the power mode asks for other settings.
+     *
+     * Android keeps one advertisement per callback, and only that callback can stop it. A single
+     * coroutine therefore owns the current one and always stops it before the next can start:
+     * a forgotten advertisement would lead peers to us at a second address, even with the mesh off.
      */
-    @Suppress("DEPRECATION")
-    private fun startAdvertising() {
-        // Respect debug setting
-        val enabled = isServerRoleEnabled()
+    private suspend fun advertise() {
+        powerManager.profile.map { it.mode }.distinctUntilChanged().collectLatest { mode ->
+            delay(ADVERTISE_SETTLE_MS)
+            var attempt = 0
+            while (advertiseUntilFailure(mode)) {
+                val delayMs = retryDelay(++attempt)
+                Log.w(TAG, "Retrying advertising in ${delayMs}ms (attempt $attempt)")
+                delay(delayMs)
+            }
+        }
+    }
 
-        // Guard conditions – never throw here to avoid crashing the app from a background coroutine
-        if (!permissionManager.hasBluetoothPermissions()) {
-            Log.w(TAG, "Not starting advertising: missing Bluetooth permissions")
-            return
+    /**
+     * Advertise until the stack refuses or the caller is cancelled. Returns whether to try again.
+     */
+    private suspend fun advertiseUntilFailure(mode: PowerManager.PowerMode): Boolean {
+        // While Bluetooth is not ready, Android also says that advertising is not supported.
+        if (bluetoothAdapter == null || (bluetoothAdapter.isEnabled && !bluetoothAdapter.isMultipleAdvertisementSupported)) {
+            Log.w(TAG, "Not advertising: not available on this device")
+            return false
         }
-        if (bluetoothAdapter == null) {
-            Log.w(TAG, "Not starting advertising: bluetoothAdapter is null")
-            return
-        }
-        if (!isActive) {
-            return
-        }
-        if (!enabled) {
-            Log.d(TAG, "Not starting advertising: GATT Server disabled via debug settings")
-            return
-        }
-        val advertiser = bleAdvertiser
-        if (advertiser == null) {
-            Log.w(TAG, "Not starting advertising: BLE advertiser not available on this device")
-            return
-        }
-        if (!bluetoothAdapter.isMultipleAdvertisementSupported) {
-            Log.w(TAG, "Not starting advertising: multiple advertisement not supported on this device")
-            return
-        }
+        val advertiser = bluetoothAdapter.bluetoothLeAdvertiser ?: return true
 
-        val settings = powerManager.getAdvertiseSettings()
-        
         val data = AdvertiseData.Builder()
             .addServiceUuid(ParcelUuid(AppConstants.Mesh.Gatt.SERVICE_UUID))
             .setIncludeTxPowerLevel(false)
@@ -414,92 +394,40 @@ class BluetoothGattServerManager(
             .setIncludeTxPowerLevel(false)
             .setIncludeDeviceName(false)
             .build()
-        
-        advertiseCallback = object : AdvertiseCallback() {
+
+        val failure = CompletableDeferred<Int>()
+        val callback = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
-                advertiseRetryCount = 0
-                val mode = try {
-                    powerManager.getPowerInfo().split("Current Mode: ")[1].split("\n")[0]
-                } catch (_: Exception) { "unknown" }
                 Log.i(TAG, "Advertising started (power mode: $mode)")
             }
 
             override fun onStartFailure(errorCode: Int) {
                 Log.e(TAG, "Advertising failed: $errorCode")
-                // Previously this only logged, so if advertising failed this device became
-                // undiscoverable until a manual BLE toggle. Retry transient failures with backoff.
-                when (errorCode) {
-                    ADVERTISE_FAILED_ALREADY_STARTED -> Unit // already advertising, no retry
-                    ADVERTISE_FAILED_DATA_TOO_LARGE -> Unit // config issue, not retrying
-                    ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> Unit // unsupported, not retrying
-                    ADVERTISE_FAILED_TOO_MANY_ADVERTISERS -> {
-                        scheduleAdvertiseRestart("too-many-advertisers")
-                    }
-                    ADVERTISE_FAILED_INTERNAL_ERROR -> {
-                        scheduleAdvertiseRestart("internal-error")
-                    }
-                    else -> {
-                        scheduleAdvertiseRestart("unknown-$errorCode")
-                    }
-                }
+                failure.complete(errorCode)
             }
         }
-        
-        try {
-            advertiser.startAdvertising(settings, data, scanResponse, advertiseCallback)
-        } catch (se: SecurityException) {
-            Log.e(TAG, "SecurityException starting advertising (missing permission?): ${se.message}")
-        } catch (e: Exception) {
-            Log.e(TAG, "Exception starting advertising: ${e.message}")
-        }
-    }
-    
-    /**
-     * Stop advertising
-     */
-    @Suppress("DEPRECATION")
-    private fun stopAdvertising() {
-        if (!permissionManager.hasBluetoothPermissions()) return
-        val advertiser = bleAdvertiser ?: return
-        try {
-            advertiseCallback?.let { cb -> advertiser.stopAdvertising(cb) }
-        } catch (e: Exception) {
-            Log.w(TAG, "Error stopping advertising: ${e.message}")
-        }
-    }
-    
-    /**
-     * Schedule an advertising restart with incremental backoff after a transient failure.
-     */
-    private fun scheduleAdvertiseRestart(reason: String) {
-        advertiseRetryCount++
-        val delayMs = (ADVERTISE_RETRY_BASE_MS * advertiseRetryCount).coerceAtMost(ADVERTISE_MAX_RETRY_DELAY_MS)
-        Log.w(TAG, "Scheduling advertising restart in ${delayMs}ms (attempt $advertiseRetryCount, reason=$reason)")
-        connectionScope.launch {
-            delay(delayMs)
-            if (isActive && isServerRoleEnabled()) {
-                stopAdvertising()
-                delay(100)
-                startAdvertising()
+
+        return try {
+            advertiser.startAdvertising(powerManager.getAdvertiseSettings(), data, scanResponse, callback)
+            when (failure.await()) {
+                AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE,
+                AdvertiseCallback.ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> false
+                else -> true
             }
-        }
-    }
-
-    /**
-     * Restart advertising (for power mode changes)
-     */
-    fun restartAdvertising() {
-        // Respect debug setting
-        val enabled = isServerRoleEnabled()
-        if (!isActive || !enabled) {
-            stopAdvertising()
-            return
-        }
-
-        connectionScope.launch {
-            stopAdvertising()
-            delay(100)
-            startAdvertising()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Not allowed to advertise: ${e.message}")
+            false
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not start advertising: ${e.message}")
+            true
+        } finally {
+            try {
+                advertiser.stopAdvertising(callback)
+            } catch (e: Exception) {
+                Log.w(TAG, "Error stopping advertising: ${e.message}")
+            }
         }
     }
 }

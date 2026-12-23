@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -23,18 +22,15 @@ import com.bitchat.android.diagnostics.ConnectedDevice
 import com.bitchat.android.diagnostics.ConnectionType
 import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.DebugSettingsManager
-import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.sync.GCSFilter
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /** How this device talks: transports, Bluetooth roles and limits, and packet sync. */
 internal fun LazyListScope.debugRadioTab(
     manager: DebugSettingsManager,
-    meshService: BluetoothMeshService,
     connectedDevices: List<ConnectedDevice>
 ) {
     item(key = "transports") {
@@ -44,7 +40,7 @@ internal fun LazyListScope.debugRadioTab(
     item(key = "wifi_aware") { WifiAwareSection(manager) }
     item(key = "bluetooth") {
         DebugSectionHeader(stringResource(R.string.debug_bluetooth_roles))
-        BluetoothCard(manager, meshService, connectedDevices)
+        BluetoothCard(manager, connectedDevices)
         DebugFootnote(stringResource(R.string.debug_roles_hint))
     }
     item(key = "sync") {
@@ -171,7 +167,6 @@ private fun rememberEnableWifiAware(manager: DebugSettingsManager): () -> Unit {
 @Composable
 private fun BluetoothCard(
     manager: DebugSettingsManager,
-    meshService: BluetoothMeshService,
     connectedDevices: List<ConnectedDevice>
 ) {
     val serverEnabled by manager.gattServerEnabled.collectAsStateWithLifecycle()
@@ -180,8 +175,6 @@ private fun BluetoothCard(
     val maxServer by manager.maxServerConnections.collectAsStateWithLifecycle()
     val maxClient by manager.maxClientConnections.collectAsStateWithLifecycle()
     val serverCount = connectedDevices.count { it.connectionType == ConnectionType.GATT_SERVER }
-    val scope = rememberCoroutineScope()
-    val connections = meshService.connectionManager
 
     DebugCard {
         PaperToggleRow(
@@ -189,10 +182,7 @@ private fun BluetoothCard(
             title = stringResource(R.string.debug_gatt_server),
             subtitle = stringResource(R.string.debug_connections_fmt, serverCount, maxServer),
             checked = serverEnabled,
-            onCheckedChange = { on ->
-                manager.setGattServerEnabled(on)
-                scope.launch { if (on) connections.startServer() else connections.stopServer() }
-            }
+            onCheckedChange = manager::setGattServerEnabled
         )
         PaperDivider(startInset = PaperRowIconInset)
         PaperToggleRow(
@@ -202,10 +192,7 @@ private fun BluetoothCard(
                 R.string.debug_connections_fmt, connectedDevices.size - serverCount, maxClient
             ),
             checked = clientEnabled,
-            onCheckedChange = { on ->
-                manager.setGattClientEnabled(on)
-                scope.launch { if (on) connections.startClient() else connections.stopClient() }
-            }
+            onCheckedChange = manager::setGattClientEnabled
         )
         PaperDivider(startInset = PaperRowIconInset)
         ConnectionLimit(R.string.debug_max_server, maxServer, manager::setMaxServerConnections)
