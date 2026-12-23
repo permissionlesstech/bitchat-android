@@ -6,6 +6,7 @@ import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.IdentityAnnouncement
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.services.AppStateStore
@@ -144,7 +145,7 @@ class GossipArchiveRestoreCoordinator(
                     persistedSigningKey.contentEquals(announcement.signingPublicKey)
                 peerManager.recordHistoricalPeerFromVerifiedAnnouncement(
                     peerID = sender,
-                    nickname = announcement.nickname,
+                    nickname = PeerNickname.orAnonymous(announcement.nickname, sender),
                     noisePublicKey = announcement.noisePublicKey,
                     signingPublicKey = announcement.signingPublicKey,
                     announcedAtMs = packet.timestamp.toLong(),
@@ -177,10 +178,10 @@ class GossipArchiveRestoreCoordinator(
             val senderName = if (sender == myPeerKey) {
                 ownNickname
             } else {
-                decodedAnnounces[sender]?.nickname?.takeIf { it.isNotBlank() }
+                PeerNickname.clean(decodedAnnounces[sender]?.nickname)
                     ?: peerManager.getPeerNickname(sender)?.takeIf { it.isNotBlank() }
                     ?: peerManager.getHistoricalPeerInfo(sender)?.nickname?.takeIf { it.isNotBlank() }
-                    ?: sender
+                    ?: PeerNickname.orAnonymous(null, sender)
             }
             val message = BitchatMessage(
                 id = PacketIdUtil.computeIdHex(packet).uppercase(),

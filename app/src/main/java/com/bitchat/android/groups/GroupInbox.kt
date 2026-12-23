@@ -4,6 +4,7 @@ import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.OwnMessages
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.model.ReactionHistory
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.service.notifications.NotificationTextUtils
@@ -131,7 +132,8 @@ internal class GroupInbox(
         if (plaintext.timestampMs !in 0..nowMs + MAX_CLOCK_SKEW_MS) return
 
         val timestampMs = minOf(plaintext.timestampMs, nowMs)
-        val sender = member.nickname.ifBlank { plaintext.senderNickname }
+        val sender = PeerNickname.clean(member.nickname)
+            ?: PeerNickname.orAnonymous(plaintext.senderNickname, member.fingerprint)
         val crew = plaintext.crew
         crew?.let {
             crewRadar.record(group.peerID, member.fingerprint, sender, it, timestampMs)
