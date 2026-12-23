@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">سازندهٔ گروه همیشه مدیر است</string>
     <string name="group_unavailable">این گروه خصوصی در دسترس نیست</string>
     <string name="group_send_failed">پیام رمزگذاری نشد</string>
-    <string name="group_media_voice_only">در گروه‌ها می‌توان پیام صوتی فرستاد، اما فایل‌های دیگر هنوز نه</string>
     <string name="message_not_delivered_retry">تحویل نشد · برای تلاش دوباره ضربه بزنید</string>
     <string name="media_retry_file_gone">ارسال دوباره ممکن نیست: فایل دیگر در این گوشی نیست.</string>
     <string name="group_message_not_delivered">تحویل نشد</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">شما در مرکز هستید · اشتراک‌گذاری نشده</string>
     <string name="crew_radar_center_member">فاصله‌ها از %1$s</string>
     <string name="crew_radar_center_middle">مرکز، میان همراهان</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d نفر موقعیتش را به اشتراک گذاشته است</item>
+        <item quantity="other">%1$d نفر موقعیتشان را به اشتراک گذاشته‌اند</item>
+    </plurals>
     <string name="crew_radar_no_pins">هنوز کسی موقعیتش را به اشتراک نگذاشته است.</string>
     <string name="crew_radar_no_other_pins">هنوز کس دیگری موقعیتش را به اشتراک نگذاشته است.</string>
     <string name="cd_crew_radar_summary">رادار همراهان. %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">پیام‌ها، خوانده‌نشده دارید</string>
     <string name="profile_title">نمایه</string>
     <string name="person_mute">بی‌صدا کردن</string>
+    <string name="person_muted">بی‌صدا</string>
+    <string name="person_message">پیام</string>
+    <string name="person_groups_in_common">گروه‌های مشترک</string>
+    <string name="shared_media_title">هم‌رسانی‌شده</string>
+    <string name="shared_media_all">همه %1$d</string>
+    <string name="shared_media_photos">عکس‌ها</string>
+    <string name="shared_media_files">فایل‌ها</string>
     <string name="person_block">مسدود کردن</string>
     <string name="person_unblock">رفع مسدودیت</string>
     <string name="person_unblock_title">%1$s از مسدودیت خارج شود؟</string>
     <string name="person_unblock_text">دوباره پیام‌های این شخص را دریافت خواهید کرد.</string>
     <string name="person_block_title">%1$s مسدود شود؟</string>
-    <string name="person_block_text">پیام‌های این شخص را دریافت نخواهید کرد. برای رفع مسدودیت، در «پیام‌ها» روی نامش بزنید.</string>
+    <string name="person_block_text">پیام‌های این شخص را دریافت نخواهید کرد. می‌توانید در تنظیمات رفع مسدودیت کنید.</string>
     <string name="command_clear">پاک کردن این گفتگو</string>
     <string name="command_clear_next">برای پاک کردن این گفتگو ارسال کنید</string>
     <string name="command_hug">فرستادن یک بغل</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">در حال پاک‌سازی…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 فایل دریافت شد</string>
     <string name="file_viewer_open_save">📂 باز کردن / ذخیره</string>
     <string name="pick_image">انتخاب تصویر</string>
     <string name="cd_save_current_image">ذخیرهٔ تصویر فعلی</string>
@@ -967,6 +976,8 @@
     <string name="bridge_people_section_title">آن سوی پل</string>
     <string name="cd_bridge_scope_bridged">با پل: پیام‌ها به افراد آن سوی پل مِش هم می‌رسد</string>
     <string name="cd_bridge_scope_nearby_only">فقط نزدیک: پیام‌ها در بُرد رادیویی محلی می‌مانند</string>
+    <string name="bridge_scope_bridged_hint">نزدیک + اینترنت</string>
+    <string name="bridge_scope_nearby_only">فقط نزدیک</string>
     <string name="cd_bridged_message">از پل مِش رسیده است</string>
     <string name="cd_bridged_peers">%1$d نفر آن سوی پل</string>
 

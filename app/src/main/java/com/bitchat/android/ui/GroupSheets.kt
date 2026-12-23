@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
@@ -87,14 +88,13 @@ import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.walkie.WalkieTarget
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.delay
 
 /** Divider inset for rows led by a [PeerAvatar]. */
 private val GroupPersonDividerInset = PaperSpacing.Card + PeerAvatarSize + 12.dp
-
-private val GroupHeroAvatarSize = 88.dp
 
 private val StringSetSaver = listSaver<Set<String>, String>(
     save = { it.toList() },
@@ -146,7 +146,7 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
                             AvatarMember(it.nickname, groupMemberColor(fingerprint, palette))
                         }
                     } + AvatarMember(nickname, palette.accentOrange),
-                    size = GroupHeroAvatarSize,
+                    size = OverviewAvatarSize,
                     modifier = Modifier.clearAndSetSemantics { }
                 )
                 val nameLabel = stringResource(R.string.group_name_hint)
@@ -221,14 +221,21 @@ private fun GroupHeading(@StringRes title: Int, count: Int) {
     )
 }
 
-/** Members of a group, and for admins the ways to change who they are. */
+/** A group: what can be done with it, what was shared in it, and its members, whom admins manage. */
 @Composable
-internal fun GroupInfoSheet(
+internal fun GroupInfoPage(
     group: BitchatGroup,
     viewModel: ChatViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenWalkieTalkie: (WalkieTarget) -> Unit,
+    onOpenMember: (GroupMember) -> Unit,
+    onShowSharedMedia: () -> Unit
 ) {
     val palette = LocalPaperPalette.current
+    val isMuted = rememberIsMuted(group.peerID, viewModel)
+    val isLiveVoiceEnabled = rememberIsLiveVoiceEnabled()
+    val media = rememberSharedMedia(group.peerID, viewModel).orEmpty()
+    var showsRadar by rememberSaveable { mutableStateOf(false) }
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val canManage = group.isAdmin(myFingerprint)
     val routes = memberRoutes(group, viewModel)
@@ -250,13 +257,15 @@ internal fun GroupInfoSheet(
         }
     }
 
-    GroupSheet(title = R.string.group_info, onDismiss = onDismiss) {
-        // Identity of the group: its avatar, its name, and a whispered member count.
+    OverviewPage(title = R.string.group_info, onDismiss = onDismiss) {
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            OverviewHero(
+                name = group.name,
+                caption = stringResource(
+                    R.string.group_members_summary,
+                    group.members.size,
+                    BitchatGroup.MAX_MEMBERS
+                )
             ) {
                 GroupAvatar(
                     name = group.name,
@@ -264,35 +273,45 @@ internal fun GroupInfoSheet(
                     members = remember(group.members, myFingerprint, palette) {
                         groupAvatarMembers(group.members, myFingerprint, palette)
                     },
-                    size = GroupHeroAvatarSize,
-                    modifier = Modifier
-                        .padding(bottom = 4.dp)
-                        .clearAndSetSemantics { }
+                    size = OverviewAvatarSize,
+                    modifier = Modifier.clearAndSetSemantics { }
                 )
+            }
+            problem?.let {
                 Text(
-                    text = group.name,
-                    style = PaperType.title,
-                    color = palette.ink,
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.accentRed,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
                 )
-                MonoLabel(
-                    text = stringResource(
-                        R.string.group_members_summary,
-                        group.members.size,
-                        BitchatGroup.MAX_MEMBERS
-                    )
-                )
-                problem?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.accentRed,
-                        textAlign = TextAlign.Center
+            }
+        }
+        item {
+            OverviewActions {
+                // Live voice reaches only members with a session on the mesh.
+                if (isLiveVoiceEnabled && routes.any { (member, route) ->
+                        route == MemberRoute.MESH && member != myFingerprint
+                    }
+                ) {
+                    OverviewAction(
+                        label = stringResource(R.string.walkie_title),
+                        icon = PaperIcons.Radio,
+                        onClick = { onOpenWalkieTalkie(WalkieTarget.Group(group.peerID, group.name)) }
                     )
                 }
+                MuteAction(isMuted, onToggle = { viewModel.toggleConversationMuted(group.peerID) })
             }
+        }
+        item {
+            PaperCard(modifier = Modifier.fillMaxWidth()) {
+                CrewRadarRow(group, myFingerprint, onOpen = { showsRadar = true })
+            }
+        }
+        if (media.isNotEmpty()) {
+            item { SharedMediaStrip(media, onShowAll = onShowSharedMedia) }
         }
         item {
             PaperSectionHeader(stringResource(R.string.group_members))
@@ -315,7 +334,8 @@ internal fun GroupInfoSheet(
                         onSetAdmin = { isAdmin ->
                             change { setAdmin(group.peerID, member.fingerprint, isAdmin) }
                         },
-                        onRemove = { removing = member }
+                        onRemove = { removing = member },
+                        onOpen = { onOpenMember(member) }
                     )
                 }
                 if (canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
@@ -348,6 +368,13 @@ internal fun GroupInfoSheet(
         }
     }
 
+    if (showsRadar) {
+        CrewRadarSheet(
+            group = group,
+            myFingerprint = myFingerprint,
+            onDismiss = { showsRadar = false }
+        )
+    }
     if (isAdding) {
         AddMembersSheet(
             group = group,
@@ -419,7 +446,9 @@ private fun MemberRow(
     canManage: Boolean,
     isAdmin: Boolean,
     onSetAdmin: (Boolean) -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    /** Opens their profile. There is none of ourselves here. */
+    onOpen: () -> Unit
 ) {
     val palette = LocalPaperPalette.current
     var isMenuOpen by remember { mutableStateOf(false) }
@@ -440,9 +469,14 @@ private fun MemberRow(
         avatarName = member.nickname,
         details = details.joinToString(" · "),
         detailDot = routeColor,
-        isSelf = isSelf
+        isSelf = isSelf,
+        modifier = if (isSelf) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpen)
     ) {
-        if (!canManage) return@PersonRow
+        if (!canManage) {
+            // As far from the edge as in the rows of the other cards.
+            if (!isSelf) Box(Modifier.padding(end = 8.dp)) { RowChevron() }
+            return@PersonRow
+        }
         Box {
             PaperIconButton(
                 icon = PaperIcons.EllipsisVertical,
@@ -681,37 +715,53 @@ internal fun GroupSheet(
     bottomBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
-    val listState = rememberLazyListState()
-    // The list runs on behind the navigation bar, unless a button stays below it.
     BitchatBottomSheet(
         onDismissRequest = onDismiss,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        Column(modifier = Modifier.fillMaxSize().imePadding()) {
-            BitchatSheetTopBar(
-                title = { BitchatSheetTitle(text = stringResource(title)) },
-                onClose = onDismiss,
-                backgroundAlpha = rememberTopBarAlpha(listState),
-                modifier = Modifier.zIndex(1f)
-            )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(
-                    start = PaperSpacing.Screen,
-                    end = PaperSpacing.Screen,
-                    top = 8.dp,
-                    bottom = 32.dp + if (bottomBar == null) navigationBar else 0.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group),
-                content = content
-            )
-            if (bottomBar != null) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { bottomBar() }
-            }
+        TitledList(title, onDismiss, bottomBar, content = content)
+    }
+}
+
+/**
+ * The bar and the list of a page or sheet about one thing. The list runs on behind the navigation
+ * bar, unless [bottomBar] stays below it.
+ */
+@Composable
+internal fun TitledList(
+    @StringRes title: Int,
+    onDismiss: () -> Unit,
+    bottomBar: (@Composable () -> Unit)? = null,
+    /** Zero for items that bring their own margin. */
+    horizontalPadding: Dp = PaperSpacing.Screen,
+    itemSpacing: Dp = PaperSpacing.Group,
+    content: LazyListScope.() -> Unit
+) {
+    val listState = rememberLazyListState()
+    val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        BitchatSheetTopBar(
+            title = { BitchatSheetTitle(text = stringResource(title)) },
+            onClose = onDismiss,
+            backgroundAlpha = rememberTopBarAlpha(listState),
+            modifier = Modifier.zIndex(1f)
+        )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = 8.dp,
+                bottom = 32.dp + if (bottomBar == null) navigationBar else 0.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(itemSpacing),
+            content = content
+        )
+        if (bottomBar != null) {
+            Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { bottomBar() }
         }
     }
 }

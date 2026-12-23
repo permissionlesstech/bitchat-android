@@ -1,5 +1,7 @@
 package com.bitchat.android.core.ui.component.text
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
@@ -98,6 +100,7 @@ fun AnnotatedClickableText(
     annotationTags: List<String>,
     onAnnotationClick: (tag: String, item: String) -> Boolean,
     modifier: Modifier = Modifier,
+    /** Knocks as it fires, so a caller must not add a second haptic. */
     onLongPress: (() -> Unit)? = null,
     color: Color = Color.Unspecified,
     fontFamily: FontFamily? = null,
@@ -109,6 +112,7 @@ fun AnnotatedClickableText(
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val currentOnAnnotationClick by rememberUpdatedState(onAnnotationClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val haptic = LocalHapticFeedback.current
 
     val highlightPadding = with(LocalDensity.current) { 1.dp.toPx() }
     val highlightRadius = with(LocalDensity.current) { 5.dp.toPx() }
@@ -141,7 +145,10 @@ fun AnnotatedClickableText(
                 },
                 // Looked up when it fires: this block outlives many recompositions.
                 onLongPress = if (onLongPress != null) {
-                    { currentOnLongPress?.invoke() }
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnLongPress?.invoke()
+                    }
                 } else {
                     null
                 },

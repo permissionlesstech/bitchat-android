@@ -25,9 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -57,7 +55,6 @@ internal fun RemoteMediaMessageItem(
     showSender: Boolean = true,
 ) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     val service = RemoteMediaService.getInstance(context)
     val loads by service.loads.collectAsState()
     val load = loads[message.id]
@@ -106,10 +103,7 @@ internal fun RemoteMediaMessageItem(
                     role = Role.Button,
                     enabled = load != RemoteMediaLoad.Loading,
                     onClick = { service.load(message) },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onMessageLongPress?.invoke(message)
-                    },
+                    onLongClick = { onMessageLongPress?.invoke(message) },
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {

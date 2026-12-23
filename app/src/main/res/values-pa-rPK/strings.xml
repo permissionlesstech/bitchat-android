@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">گروپ بناؤن والا ہمیشہ ایڈمن رہندا اے</string>
     <string name="group_unavailable">ایہہ نجی گروپ دستیاب نئیں</string>
     <string name="group_send_failed">سنیہا انکرپٹ نئیں ہو سکیا</string>
-    <string name="group_media_voice_only">گروپاں وچ وائس نوٹ بھیجے جا سکدے نیں، دوجیاں فائلاں حالے نئیں</string>
     <string name="message_not_delivered_retry">نئیں پہنچیا · دوبارہ کوشش لئی ٹیپ کرو</string>
     <string name="media_retry_file_gone">دوبارہ نئیں بھیجیا جا سکدا: فائل ہُن ایس فون تے نئیں اے۔</string>
     <string name="group_message_not_delivered">نئیں پہنچیا</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">مرکز تُسی او · شیئر نئیں ہو رہی</string>
     <string name="crew_radar_center_member">%1$s توں فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ٹولی دے وچکار</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d بندہ شیئر کر رہیا اے</item>
+        <item quantity="other">%1$d بندے شیئر کر رہے نیں</item>
+    </plurals>
     <string name="crew_radar_no_pins">حالے کوئی وی شیئر نئیں کر رہیا۔</string>
     <string name="crew_radar_no_other_pins">حالے کوئی ہور شیئر نئیں کر رہیا۔</string>
     <string name="cd_crew_radar_summary">ٹولی ریڈار۔ %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">سنیہے، کجھ نئیں پڑھے گئے</string>
     <string name="profile_title">پروفائل</string>
     <string name="person_mute">خاموش کرو</string>
+    <string name="person_muted">خاموش اے</string>
+    <string name="person_message">سنیہا</string>
+    <string name="person_groups_in_common">سانجھے گروپ</string>
+    <string name="shared_media_title">سانجھا کیتا</string>
+    <string name="shared_media_all">سارے %1$d</string>
+    <string name="shared_media_photos">فوٹواں</string>
+    <string name="shared_media_files">فائلاں</string>
     <string name="person_block">بلاک کرو</string>
     <string name="person_unblock">بلاک ہٹاؤ</string>
     <string name="person_unblock_title">%1$s دا بلاک ہٹاؤنا اے؟</string>
     <string name="person_unblock_text">تہانوں اوہناں دے سنیہے دوبارہ ملن لگ پین گے۔</string>
     <string name="person_block_title">%1$s نوں بلاک کرنا اے؟</string>
-    <string name="person_block_text">تہانوں اوہناں دے سنیہے نئیں ملن گے۔ بلاک ہٹاؤن لئی سنیہیاں وچ اوہناں تے ٹیپ کرو۔</string>
+    <string name="person_block_text">تہانوں اوہناں دے سنیہے نئیں ملن گے۔ تسیں سیٹنگاں وچ بلاک ہٹا سکدے او۔</string>
     <string name="command_clear">ایہہ چیٹ صاف کرو</string>
     <string name="command_clear_next">ایہہ چیٹ صاف کرن لئی بھیجو</string>
     <string name="command_hug">کسے نوں جپھی پاؤ</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">مٹ رہیا اے…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 فائل ملی</string>
     <string name="file_viewer_open_save">📂 کھولو / سیو کرو</string>
     <string name="pick_image">تصویر چُنو</string>
     <string name="cd_save_current_image">موجودہ تصویر سیو کرو</string>
@@ -967,6 +976,8 @@
     <string name="bridge_people_section_title">پُل دے پار</string>
     <string name="cd_bridge_scope_bridged">پُل دے نال: سنیہے میش پُل دے پار لوکاں تک وی پہنچدے نیں</string>
     <string name="cd_bridge_scope_nearby_only">صرف نیڑے: سنیہے مقامی ریڈیو رینج دے اندر رہندے نیں</string>
+    <string name="bridge_scope_bridged_hint">نیڑے + انٹرنیٹ</string>
+    <string name="bridge_scope_nearby_only">صرف نیڑے</string>
     <string name="cd_bridged_message">میش پُل دے پار توں آیا</string>
     <string name="cd_bridged_peers">پُل دے پار لوک: %1$d</string>
 

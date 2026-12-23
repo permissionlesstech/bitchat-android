@@ -526,17 +526,21 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
-    fun `a group gets voice notes but no photos`() {
+    fun `a group gets photos and voice notes over the internet`() {
         whenever(internetMedia.canReach(group)).thenReturn(true)
 
         manager.sendVoiceNote(group, null, file.absolutePath)
         manager.sendImageNote(group, null, file.absolutePath)
 
-        val (note, refusal) = state.privateChats.value[group].orEmpty()
-        assertEquals(BitchatMessageType.Audio, note.type)
-        assertEquals(note.id, note.wireMessageID)
-        assertEquals("system", refusal.sender)
-        verify(internetMedia).send(eq(group), any(), eq(note.id), any())
+        val messages = state.privateChats.value[group].orEmpty()
+        assertEquals(
+            listOf(BitchatMessageType.Audio, BitchatMessageType.Image),
+            messages.map { it.type }
+        )
+        messages.forEach { message ->
+            assertEquals(message.id, message.wireMessageID)
+            verify(internetMedia).send(eq(group), any(), eq(message.id), any())
+        }
         verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
     }
 

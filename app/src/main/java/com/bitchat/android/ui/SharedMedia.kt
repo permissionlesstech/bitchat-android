@@ -1,0 +1,367 @@
+package com.bitchat.android.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperCardSlice
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.paperCard
+import com.bitchat.android.features.file.FileUtils
+import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.remoteMedia
+import com.bitchat.android.ui.media.FileViewerDialog
+import com.bitchat.android.ui.media.FullScreenImageViewer
+import com.bitchat.android.ui.media.fileTypeLabel
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** A photo or file of a private chat that is on this phone. */
+@Immutable
+internal data class SharedMediaItem(
+    val messageID: String,
+    val path: String,
+    val isPhoto: Boolean,
+    val sentAt: Long,
+    /** Null until read from the disk. */
+    val size: Long? = null
+) {
+    val name: String get() = File(path).name
+}
+
+/**
+ * The photos and files among [messages], the latest first. Leaves out those that were not
+ * downloaded yet, whose message holds only a reference.
+ */
+internal fun sharedMediaIn(messages: List<BitchatMessage>): List<SharedMediaItem> =
+    messages.asReversed().mapNotNull { message ->
+        val isPhoto = message.type == BitchatMessageType.Image
+        val path = message.content.trim()
+        if ((!isPhoto && message.type != BitchatMessageType.File) ||
+            message.remoteMedia != null || path.isEmpty()
+        ) {
+            return@mapNotNull null
+        }
+        SharedMediaItem(message.id, path, isPhoto, sentAt = message.timestamp.time)
+    }
+
+/**
+ * The photos and files of a private chat, the latest first, or null until they are read. Those of
+ * an open chat are there from the first frame, so that the page does not move while it slides in.
+ */
+@Composable
+internal fun rememberSharedMedia(conversationID: String, viewModel: ChatViewModel): List<SharedMediaItem>? {
+    val chats by viewModel.privateChats.collectAsStateWithLifecycle()
+    val inMemory = remember(chats, conversationID) { sharedMediaIn(chats[conversationID].orEmpty()) }
+    var media by remember(conversationID) {
+        val isLoaded = viewModel.loadedConversationID.value
+            ?.let { viewModel.isSameConversation(it, conversationID) } == true
+        mutableStateOf(inMemory.takeIf { isLoaded })
+    }
+    LaunchedEffect(conversationID, inMemory) { media = viewModel.sharedMedia(conversationID) }
+    return media
+}
+
+/** Opens a photo in the viewer and offers to open a file. */
+@Stable
+internal class SharedMediaOpener {
+    var opened by mutableStateOf<SharedMediaItem?>(null)
+}
+
+/** Place once beside what opens [media]; the photos can be swiped through in its order. */
+@Composable
+internal fun rememberSharedMediaOpener(media: List<SharedMediaItem>): SharedMediaOpener {
+    val opener = remember { SharedMediaOpener() }
+    val item = opener.opened ?: return opener
+    if (item.isPhoto) {
+        val photos = media.filter { it.isPhoto }
+        FullScreenImageViewer(
+            imagePaths = photos.map { it.path },
+            initialIndex = photos.indexOfFirst { it.messageID == item.messageID },
+            onClose = { opener.opened = null }
+        )
+    } else {
+        FileViewerDialog(
+            path = item.path,
+            fileSize = item.size ?: 0L,
+            onDismiss = { opener.opened = null }
+        )
+    }
+    return opener
+}
+
+/** One line of the latest photos and files under its label, which leads to the rest if there is more. */
+@Composable
+internal fun SharedMediaStrip(
+    media: List<SharedMediaItem>,
+    onShowAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val opener = rememberSharedMediaOpener(media)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val columns = mediaColumns(maxWidth, minimum = 4)
+        Column {
+            PaperSectionHeader(
+                text = stringResource(R.string.shared_media_title),
+                modifier = if (media.size > columns) {
+                    Modifier.clickable(role = Role.Button, onClick = onShowAll)
+                } else {
+                    Modifier
+                },
+                trailing = if (media.size <= columns) null else {
+                    {
+                        MonoLabel(
+                            text = stringResource(R.string.shared_media_all, media.size),
+                            style = PaperType.monoSection
+                        )
+                    }
+                }
+            )
+            MediaTiles(media.take(columns), columns, spacing = 8.dp, onOpen = { opener.opened = it })
+        }
+    }
+}
+
+/** Every photo and file of a private chat: the photos as a grid, the files as a list. */
+@Composable
+internal fun SharedMediaScreen(
+    conversationID: String,
+    viewModel: ChatViewModel,
+    onDismiss: () -> Unit,
+    /** Called once this page has gone, whichever way. */
+    onLeft: () -> Unit
+) {
+    val currentOnLeft by rememberUpdatedState(onLeft)
+    DisposableEffect(conversationID) { onDispose { currentOnLeft() } }
+
+    val media = rememberSharedMedia(conversationID, viewModel).orEmpty()
+    val opener = rememberSharedMediaOpener(media)
+    val photos = remember(media) { media.filter { it.isPhoto } }
+    val files = remember(media) { media.filterNot { it.isPhoto } }
+
+    BitchatScreenContainer(extendsBehindNavigationBar = true) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val columns = mediaColumns(maxWidth - PaperSpacing.Screen * 2, minimum = 3)
+            val rows = remember(photos, columns) { photos.chunked(columns) }
+            TitledList(
+                title = R.string.shared_media_title,
+                onDismiss = onDismiss,
+                // The card slices of the files bring their own margin, and join up.
+                horizontalPadding = 0.dp,
+                itemSpacing = 0.dp
+            ) {
+                if (photos.isNotEmpty()) {
+                    item(key = "photos") { MediaSectionHeader(R.string.shared_media_photos, photos.size) }
+                }
+                itemsIndexed(rows, key = { _, row -> row.first().messageID }) { _, row ->
+                    MediaTiles(
+                        row,
+                        columns,
+                        spacing = 6.dp,
+                        onOpen = { opener.opened = it },
+                        modifier = Modifier.padding(
+                            start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 6.dp
+                        )
+                    )
+                }
+                if (files.isNotEmpty()) {
+                    item(key = "files") {
+                        MediaSectionHeader(
+                            R.string.shared_media_files,
+                            files.size,
+                            topPadding = if (photos.isEmpty()) 0.dp else 14.dp
+                        )
+                    }
+                }
+                itemsIndexed(files, key = { _, file -> file.messageID }) { index, file ->
+                    PaperCardSlice(isFirst = index == 0, isLast = index == files.lastIndex) {
+                        Column {
+                            if (index > 0) PaperDivider(startInset = PaperRowIconInset)
+                            FileRow(file, onClick = { opener.opened = file })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaSectionHeader(title: Int, count: Int, topPadding: Dp = 0.dp) {
+    PaperSectionHeader(
+        text = stringResource(title),
+        modifier = Modifier.padding(
+            start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = topPadding
+        ),
+        trailing = { MonoLabel(text = count.toString(), style = PaperType.monoSection) }
+    )
+}
+
+@Composable
+private fun FileRow(file: SharedMediaItem, onClick: () -> Unit) {
+    val name = file.name
+    PaperRow(
+        title = name,
+        subtitle = listOfNotNull(
+            fileTypeLabel(name, FileUtils.getMimeTypeFromExtension(name)),
+            file.size?.let(FileUtils::formatFileSize),
+            conversationTimeLabel(file.sentAt)
+        ).joinToString(" · "),
+        leading = { PaperRowIcon(icon = PaperIcons.File) },
+        onClick = onClick
+    )
+}
+
+/** As many tiles as fit at a comfortable size, but never fewer than [minimum]. */
+private fun mediaColumns(width: Dp, minimum: Int): Int = (width / MaxTileSize).toInt().coerceAtLeast(minimum)
+
+private val MaxTileSize = 128.dp
+
+/** One row of square tiles. A short row keeps the width of a full one. */
+@Composable
+private fun MediaTiles(
+    items: List<SharedMediaItem>,
+    columns: Int,
+    spacing: Dp,
+    onOpen: (SharedMediaItem) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+        items.forEach { item ->
+            val tile = Modifier.weight(1f).aspectRatio(1f)
+            if (item.isPhoto) {
+                PhotoTile(item, onClick = { onOpen(item) }, modifier = tile)
+            } else {
+                FileTile(item, onClick = { onOpen(item) }, modifier = tile)
+            }
+        }
+        repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun PhotoTile(photo: SharedMediaItem, onClick: () -> Unit, modifier: Modifier) {
+    val palette = LocalPaperPalette.current
+    val description = stringResource(R.string.cd_image)
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(PaperShapes.CardSmall)
+            .background(palette.sunken)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
+        val cached = remember(photo.path, widthPx) { ImageUtils.getCachedChatThumbnail(photo.path, widthPx) }
+        // Null while decoding, false once that has failed.
+        // Keyed as a whole: new keys alone would restart the load but keep the last photo's value.
+        val picture by key(photo.path, widthPx) {
+            produceState<Any?>(cached) {
+                if (value == null) {
+                    value = withContext(Dispatchers.IO) {
+                        ImageUtils.decodeChatThumbnail(photo.path, widthPx)
+                    } ?: false
+                }
+            }
+        }
+        when (val current = picture) {
+            is android.graphics.Bitmap -> Image(
+                bitmap = remember(current) { current.asImageBitmap() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            false -> Icon(
+                imageVector = PaperIcons.ImageOff,
+                contentDescription = null,
+                tint = palette.inkMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FileTile(file: SharedMediaItem, onClick: () -> Unit, modifier: Modifier) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = modifier
+            .paperCard(PaperShapes.CardSmall)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = PaperIcons.File,
+                contentDescription = stringResource(R.string.cd_file),
+                tint = palette.ink,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = file.name,
+                style = PaperType.monoValue.copy(fontSize = PaperType.monoLabel.fontSize),
+                color = palette.inkFaint,
+                maxLines = 1,
+                // The end tells what kind of file it is.
+                overflow = TextOverflow.MiddleEllipsis
+            )
+        }
+    }
+}

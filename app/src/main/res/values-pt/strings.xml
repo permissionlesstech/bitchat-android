@@ -82,7 +82,6 @@
     <string name="group_cannot_demote_creator">o criador de um grupo é sempre admin</string>
     <string name="group_unavailable">este grupo privado não está disponível</string>
     <string name="group_send_failed">não foi possível encriptar a mensagem</string>
-    <string name="group_media_voice_only">os grupos aceitam notas de voz, mas ainda não outros ficheiros</string>
     <string name="message_not_delivered_retry">Não entregue · Toque para tentar novamente</string>
     <string name="media_retry_file_gone">Não é possível reenviar: o ficheiro já não está neste telemóvel.</string>
     <string name="group_message_not_delivered">Não entregue</string>
@@ -106,6 +105,11 @@
     <string name="crew_radar_center_local">Centrado em si · não partilhado</string>
     <string name="crew_radar_center_member">Distâncias a partir de %1$s</string>
     <string name="crew_radar_center_middle">Centrado no grupo</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d pessoa a partilhar</item>
+        <item quantity="many">%1$d de pessoas a partilhar</item>
+        <item quantity="other">%1$d pessoas a partilhar</item>
+    </plurals>
     <string name="crew_radar_no_pins">Ainda ninguém está a partilhar.</string>
     <string name="crew_radar_no_other_pins">Ainda mais ninguém está a partilhar.</string>
     <string name="cd_crew_radar_summary">Radar do grupo. %1$s</string>
@@ -201,12 +205,19 @@
     <string name="cd_messages_unread">Mensagens, não lidas</string>
     <string name="profile_title">Perfil</string>
     <string name="person_mute">Silenciar</string>
+    <string name="person_muted">Silenciado</string>
+    <string name="person_message">Mensagem</string>
+    <string name="person_groups_in_common">Grupos em comum</string>
+    <string name="shared_media_title">Partilhado</string>
+    <string name="shared_media_all">Tudo (%1$d)</string>
+    <string name="shared_media_photos">Fotos</string>
+    <string name="shared_media_files">Ficheiros</string>
     <string name="person_block">Bloquear</string>
     <string name="person_unblock">Desbloquear</string>
     <string name="person_unblock_title">Desbloquear %1$s?</string>
     <string name="person_unblock_text">Voltará a receber as mensagens desta pessoa.</string>
     <string name="person_block_title">Bloquear %1$s?</string>
-    <string name="person_block_text">Não receberá as mensagens desta pessoa. Para a desbloquear, toque nela em Mensagens.</string>
+    <string name="person_block_text">Não receberá as mensagens desta pessoa. Pode desbloqueá-la nas Definições.</string>
     <string name="command_clear">Limpar esta conversa</string>
     <string name="command_clear_next">Envie para limpar esta conversa</string>
     <string name="command_hug">Enviar um abraço</string>
@@ -379,7 +390,6 @@
     <string name="wipe_incomplete_retrying">A apagar…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Ficheiro recebido</string>
     <string name="file_viewer_open_save">📂 Abrir / Guardar</string>
     <string name="pick_image">Escolher imagem</string>
     <string name="cd_save_current_image">Guardar imagem atual</string>
@@ -977,6 +987,8 @@
     <string name="bridge_people_section_title">Do outro lado da ponte</string>
     <string name="cd_bridge_scope_bridged">Com ponte: as mensagens também chegam a pessoas do outro lado da ponte mesh</string>
     <string name="cd_bridge_scope_nearby_only">Só por perto: as mensagens ficam dentro do alcance de rádio local</string>
+    <string name="bridge_scope_bridged_hint">Por perto + internet</string>
+    <string name="bridge_scope_nearby_only">Só por perto</string>
     <string name="cd_bridged_message">Chegou por uma ponte mesh</string>
     <string name="cd_bridged_peers">Pessoas do outro lado da ponte: %1$d</string>
 

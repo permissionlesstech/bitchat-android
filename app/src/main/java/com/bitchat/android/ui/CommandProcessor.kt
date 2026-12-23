@@ -1,12 +1,10 @@
 package com.bitchat.android.ui
 
-import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -36,44 +34,6 @@ class CommandProcessor(
     private val privateChatManager: PrivateChatManager,
     private val coroutineScope: CoroutineScope? = null
 ) {
-    
-    private val commands = listOf(
-        CommandSuggestion("/clear", description = R.string.command_clear, nextStep = R.string.command_clear_next),
-        CommandSuggestion("/hug", description = R.string.command_hug, nextStep = R.string.command_name_next),
-        CommandSuggestion(
-            "/j", listOf("/join"),
-            description = R.string.command_join, nextStep = R.string.command_join_next
-        ),
-        CommandSuggestion("/pay", description = R.string.command_pay, nextStep = R.string.command_pay_next),
-        CommandSuggestion("/slap", description = R.string.command_slap, nextStep = R.string.command_name_next),
-        CommandSuggestion("/unblock", description = R.string.command_unblock, nextStep = R.string.command_name_next),
-        CommandSuggestion(
-            "/block", listOf("/ban"),
-            description = R.string.command_block, nextStep = R.string.command_name_next, isListed = false
-        ),
-        CommandSuggestion(
-            "/channels",
-            description = R.string.command_channels, nextStep = R.string.command_channels_next, isListed = false
-        ),
-        CommandSuggestion(
-            "/group",
-            description = R.string.command_group, nextStep = R.string.command_group_next, isListed = false
-        ),
-        CommandSuggestion(
-            "/m", listOf("/msg"),
-            description = R.string.command_message, nextStep = R.string.command_message_next, isListed = false
-        ),
-        CommandSuggestion(
-            "/w",
-            description = R.string.command_who, nextStep = R.string.command_who_next, isListed = false
-        )
-    )
-
-    /** Only inside a channel. */
-    private val passwordCommand = CommandSuggestion(
-        "/pass", description = R.string.command_pass, nextStep = R.string.command_pass_next
-    )
-
     // MARK: - Command Processing
     
     fun processCommand(
@@ -570,154 +530,6 @@ class CommandProcessor(
         messageManager.addCommandReply(systemMessage)
     }
     
-    /**
-     * Dismiss the command and mention popups. The composer clears its field in code
-     * after a send, which does not run onValueChange, so the popups need an explicit
-     * clear.
-     */
-    fun clearSuggestions() {
-        state.setShowCommandSuggestions(false)
-        state.setCommandSuggestions(emptyList())
-        state.setShowMentionSuggestions(false)
-        state.setMentionSuggestions(emptyList())
-    }
-
-    // MARK: - Command Autocomplete
-
-    fun updateCommandSuggestions(input: String) {
-        if (!input.startsWith("/")) {
-            state.setShowCommandSuggestions(false)
-            state.setCommandSuggestions(emptyList())
-            return
-        }
-        
-        val typed = input.lowercase()
-        val word = typed.trimEnd()
-        val suggestions = when {
-            // The command is there and nothing follows it yet: say what comes next.
-            typed != word && !word.contains(' ') ->
-                availableCommands().filter { it.answersTo(word) }.map { it.copy(isChosen = true) }
-            else ->
-                availableCommands().filter { it.isListed && it.startsWith(typed) }
-                    .sortedBy { it.command }
-        }
-        state.setCommandSuggestions(suggestions)
-        state.setShowCommandSuggestions(suggestions.isNotEmpty())
-    }
-
-    private fun CommandSuggestion.answersTo(name: String) = command == name || name in aliases
-
-    private fun CommandSuggestion.startsWith(input: String) =
-        command.startsWith(input) || aliases.any { it.startsWith(input) }
-
-    private fun availableCommands(): List<CommandSuggestion> {
-        val selectedPeer = state.getSelectedPrivateChatPeerValue()
-        val isLocationChannel = state.selectedLocationChannel.value is ChannelID.Location
-        val isGeohashContext = isLocationChannel ||
-            selectedPeer?.startsWith("nostr_") == true ||
-            selectedPeer?.startsWith("nostr:") == true
-        val all = if (state.getCurrentChannelValue() != null) commands + passwordCommand else commands
-        return all.filterNot {
-            (it.command == "/pay" && selectedPeer == null && isLocationChannel) ||
-                (it.command == "/group" && isGeohashContext)
-        }
-    }
-
-    /** Returns the text for the composer and moves on to the next step of the command. */
-    fun selectCommandSuggestion(suggestion: CommandSuggestion): String {
-        val text = "${suggestion.command} "
-        updateCommandSuggestions(text)
-        return text
-    }
-
-    // MARK: - Mention Autocomplete
-    
-    fun updateMentionSuggestions(
-        input: String,
-        meshService: MeshService,
-        isGeohashPubkeyBlocked: (String) -> Boolean = { false }
-    ) {
-        // Check if input contains @ and we're at the end of a word or at the end of input
-        val atIndex = input.lastIndexOf('@')
-        if (atIndex == -1) {
-            state.setShowMentionSuggestions(false)
-            state.setMentionSuggestions(emptyList())
-            return
-        }
-
-        // Get the text after the @ symbol
-        val textAfterAt = input.substring(atIndex + 1)
-
-        // If there's a space after @, don't show suggestions
-        if (textAfterAt.contains(' ')) {
-            state.setShowMentionSuggestions(false)
-            state.setMentionSuggestions(emptyList())
-            return
-        }
-
-        // Get peer candidates based on active channel (matches iOS logic exactly)
-        val peerCandidates: List<String> = when (state.selectedLocationChannel.value) {
-            is com.bitchat.android.geohash.ChannelID.Mesh,
-            null -> {
-                meshMentionCandidates(
-                    peerNicknames = meshService.getPeerNicknames(),
-                    myPeerID = meshService.myPeerID.orEmpty(),
-                    isPeerBlocked = privateChatManager::isPeerBlocked
-                )
-            }
-
-            is com.bitchat.android.geohash.ChannelID.Location -> {
-                val geohashPeople = excludeBlockedGeohashPeople(
-                    people = state.geohashPeople.value,
-                    pubkeyOf = { it.id },
-                    isBlocked = isGeohashPubkeyBlocked
-                )
-                val currentNickname = state.getNicknameValue()
-                val duplicateNames = duplicateGeohashBaseNames(geohashPeople)
-
-                geohashPeople.mapNotNull { person ->
-                    val baseName = splitSuffix(person.displayName).first
-                    val hasNicknameCollision =
-                        canonicalNicknameBase(baseName) in duplicateNames
-                    val displayName = disambiguatedGeohashDisplayName(person, duplicateNames)
-                    if (
-                        !hasNicknameCollision &&
-                        baseName.equals(currentNickname, ignoreCase = true)
-                    ) {
-                        null
-                    } else {
-                        displayName
-                    }
-                }
-            }
-        }
-        
-        val filteredNicknames = filterMentionCandidates(peerCandidates, textAfterAt)
-        
-        if (filteredNicknames.isNotEmpty()) {
-            state.setMentionSuggestions(filteredNicknames)
-            state.setShowMentionSuggestions(true)
-        } else {
-            state.setShowMentionSuggestions(false)
-            state.setMentionSuggestions(emptyList())
-        }
-    }
-    
-    fun selectMentionSuggestion(nickname: String, currentText: String): String {
-        state.setShowMentionSuggestions(false)
-        state.setMentionSuggestions(emptyList())
-        
-        // Find the last @ symbol position
-        val atIndex = currentText.lastIndexOf('@')
-        if (atIndex == -1) {
-            return "$currentText@$nickname "
-        }
-        
-        // Replace the text from the @ symbol to the end with the mention
-        val textBeforeAt = currentText.substring(0, atIndex)
-        return "$textBeforeAt@$nickname "
-    }
-    
     // MARK: - Utility Functions
     
     private fun getPeerIDForNickname(nickname: String, meshService: MeshService): String? {
@@ -796,47 +608,3 @@ class CommandProcessor(
         }
     }
 }
-
-/**
- * Keep mention autocomplete useful in crowded channels: a bare `anon` identity has not announced
- * a username and is not actionable. Names such as `anon1234` are announced usernames and remain
- * valid mention targets.
- */
-internal fun filterMentionCandidates(
-    candidates: List<String>,
-    query: String
-): List<String> {
-    return candidates.asSequence()
-        .map(String::trim)
-        .filter(String::isNotEmpty)
-        .filterNot(::isUnannouncedNickname)
-        .filter { nickname -> nickname.startsWith(query, ignoreCase = true) }
-        .distinctBy { nickname -> nickname.lowercase(Locale.ROOT) }
-        .sortedWith(String.CASE_INSENSITIVE_ORDER)
-        .toList()
-}
-
-/**
- * Mesh @-mention candidates excluding self and blocked peers, adding the same
- * `#xxxx` suffix the people list shows when two peers share a name.
- */
-internal fun meshMentionCandidates(
-    peerNicknames: Map<String, String>,
-    myPeerID: String,
-    isPeerBlocked: (String) -> Boolean
-): List<String> {
-    val duplicateNames = duplicateMeshBaseNames(peerNicknames)
-    return peerNicknames.mapNotNull { (peerID, name) ->
-        if (peerID == myPeerID || isPeerBlocked(peerID)) null
-        else disambiguatedMeshDisplayName(peerID, name, duplicateNames)
-    }
-}
-
-/**
- * Drop geohash people whose Nostr pubkey is blocked before building mention tokens.
- */
-internal fun <T> excludeBlockedGeohashPeople(
-    people: List<T>,
-    pubkeyOf: (T) -> String,
-    isBlocked: (String) -> Boolean
-): List<T> = people.filterNot { isBlocked(pubkeyOf(it)) }

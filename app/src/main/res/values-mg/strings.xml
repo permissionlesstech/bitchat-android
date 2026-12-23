@@ -81,7 +81,6 @@
     <string name="group_cannot_demote_creator">mpitantana foana ny mpamorona ny vondrona</string>
     <string name="group_unavailable">tsy misy io vondrona manokana io</string>
     <string name="group_send_failed">tsy voakaody ny hafatra</string>
-    <string name="group_media_voice_only">afaka mandefa hafatra feo ny vondrona, fa mbola tsy afaka mandefa rakitra hafa</string>
     <string name="message_not_delivered_retry">Tsy tonga · Tsindrio raha hanandrana indray</string>
     <string name="media_retry_file_gone">Tsy azo alefa indray: tsy ao amin\'ity finday ity intsony ny rakitra.</string>
     <string name="group_message_not_delivered">Tsy tonga</string>
@@ -104,6 +103,10 @@
     <string name="crew_radar_center_local">Ianao no afovoany · tsy zaraina</string>
     <string name="crew_radar_center_member">Elanelana avy amin\'i %1$s</string>
     <string name="crew_radar_center_middle">Ny ekipa no afovoany</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d mizara</item>
+        <item quantity="other">%1$d mizara</item>
+    </plurals>
     <string name="crew_radar_no_pins">Mbola tsy misy mizara.</string>
     <string name="crew_radar_no_other_pins">Mbola tsy misy olon-kafa mizara.</string>
     <string name="cd_crew_radar_summary">Radaran\'ny ekipa. %1$s</string>
@@ -194,12 +197,19 @@
     <string name="cd_messages_unread">Hafatra, misy tsy voavaky</string>
     <string name="profile_title">Mombamomba</string>
     <string name="person_mute">Hampangina</string>
+    <string name="person_muted">Nampanginina</string>
+    <string name="person_message">Hafatra</string>
+    <string name="person_groups_in_common">Vondrona iombonana</string>
+    <string name="shared_media_title">Nozaraina</string>
+    <string name="shared_media_all">Rehetra %1$d</string>
+    <string name="shared_media_photos">Sary</string>
+    <string name="shared_media_files">Rakitra</string>
     <string name="person_block">Hanakana</string>
     <string name="person_unblock">Hanala sakana</string>
     <string name="person_unblock_title">Hanala ny sakana amin\'i %1$s?</string>
     <string name="person_unblock_text">Hahazo ny hafany indray ianao.</string>
     <string name="person_block_title">Hanakana an\'i %1$s?</string>
-    <string name="person_block_text">Tsy hahazo ny hafany ianao. Raha hanala ny sakana, tsindrio izy ao amin\'ny Hafatra.</string>
+    <string name="person_block_text">Tsy hahazo ny hafany ianao. Azonao esorina ao amin\'ny Fikirana ny sakana.</string>
     <string name="command_clear">Hamafa ity resaka ity</string>
     <string name="command_clear_next">Alefaso raha hamafa ity resaka ity</string>
     <string name="command_hug">Handefa famihinana</string>
@@ -371,7 +381,6 @@
     <string name="wipe_incomplete_retrying">Mamafa…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Rakitra voaray</string>
     <string name="file_viewer_open_save">📂 Hanokatra / Hitahiry</string>
     <string name="pick_image">Hifidy sary</string>
     <string name="cd_save_current_image">Hitahiry ity sary ity</string>
@@ -967,6 +976,8 @@
     <string name="bridge_people_section_title">Any ampitan\'ny tetezana</string>
     <string name="cd_bridge_scope_bridged">Misy tetezana: tonga any amin\'ny olona ampitan\'ny tetezana mesh koa ny hafatra</string>
     <string name="cd_bridge_scope_nearby_only">Eo akaiky ihany: mijanona ao anatin\'ny elanelana tratran\'ny radio ny hafatra</string>
+    <string name="bridge_scope_bridged_hint">Eo akaiky + internet</string>
+    <string name="bridge_scope_nearby_only">Eo akaiky ihany</string>
     <string name="cd_bridged_message">Tonga namakivaky tetezana mesh</string>
     <string name="cd_bridged_peers">Olona %1$d any ampitan\'ny tetezana</string>
 

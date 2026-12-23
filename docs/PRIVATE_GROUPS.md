@@ -269,7 +269,7 @@ still shown.
   message only if it is a broadcast, dated at most 2 minutes ahead and 6 hours back, and
   carries a well-formed envelope with more than 16 bytes of ciphertext.
 
-## Voice
+## Voice and photos
 
 - **Live.** A hold on the composer's microphone or in the
   [walkie-talkie](WALKIE_TALKIE.md) streams to each member in range over their own Noise
@@ -280,11 +280,13 @@ still shown.
   announced to the group in an ordinary group message that holds the key
   ([Remote media v1](REMOTE_MEDIA_V1.md)). It therefore needs internet, also when members
   are nearby. Without it, a note that was streamed live counts as sent and any other fails.
-- **Receiving.** A member who heard the note live sees one message, not two. Otherwise it
+- **Photo.** Sent the same way as a voice note, and always needs internet. iOS shows photos it
+  receives in a group, but does not offer to send them there.
+- **Receiving.** A member who heard the note live sees one message, not two. Any other file
   loads without a tap only from members who are favorites or verified, because a download
   shows the server this device's address. Being in a group together is not enough, which is
   stricter than iOS.
-- **Leaving.** Someone removed during a hold hears no more of it. Audio recorded for a
+- **Leaving.** Someone removed during a hold hears no more of it. A recording or photo for a
   group we have left meanwhile is deleted and sent to nobody.
 
 ## Limits
@@ -314,7 +316,7 @@ opened, and discards all queued work. Android has no Stealth mode yet.
 
 - Crew invite links (`bitchat://crew`), Crew Mode on Wear OS, ultra-wideband ranging,
   and Stealth mode, which on iOS turns Crew Mode pins off.
-- Photos and files in groups.
+- Files other than photos and voice notes in groups.
 - Wear OS does not take part in groups and does not advertise them. Watches still
   relay group messages.
 
