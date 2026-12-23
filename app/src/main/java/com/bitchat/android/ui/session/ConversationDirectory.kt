@@ -528,11 +528,14 @@ class ConversationDirectory @Inject constructor(
         conversationListPreferences.toggleMuted(conversationID)
     }
 
+    val conversationDrafts: StateFlow<Map<String, String>> = conversationListPreferences.drafts
+
     fun conversationDraft(conversationID: String?): String =
         conversationID
+            ?.takeIf { conversationDrafts.value.isNotEmpty() }
             ?.let(ContactDirectory::canonicalConversationId)
             ?.lowercase()
-            ?.let(conversationListPreferences.drafts.value::get)
+            ?.let(conversationDrafts.value::get)
             .orEmpty()
 
     fun setConversationDraft(conversationID: String?, text: String) {

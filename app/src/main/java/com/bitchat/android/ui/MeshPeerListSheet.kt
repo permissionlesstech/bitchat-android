@@ -253,7 +253,11 @@ fun MeshPeerListSheet(
                     isLast = row == firstCardRows - 1,
                     modifier = Modifier.animateItem()
                 ) {
-                    NetworkPersonRow(person = person, onClick = { openConversation(person.peerID, person.displayName) })
+                    NetworkPersonRow(
+                        person = person,
+                        draft = rememberConversationDraft(viewModel, person.peerID),
+                        onClick = { openConversation(person.peerID, person.displayName) }
+                    )
                 }
             }
 
@@ -317,7 +321,11 @@ fun MeshPeerListSheet(
                         isLast = index == shownOthers.lastIndex,
                         modifier = Modifier.animateItem()
                     ) {
-                        NetworkPersonRow(person = person, onClick = { openConversation(person.peerID, person.displayName) })
+                        NetworkPersonRow(
+                            person = person,
+                            draft = rememberConversationDraft(viewModel, person.peerID),
+                            onClick = { openConversation(person.peerID, person.displayName) }
+                        )
                     }
                 }
             }

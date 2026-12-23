@@ -558,6 +558,9 @@ class ChatViewModel @Inject constructor(
     internal fun toggleConversationMuted(conversationID: String) =
         conversationDirectory.toggleConversationMuted(conversationID)
 
+    internal val conversationDrafts: StateFlow<Map<String, String>> =
+        conversationDirectory.conversationDrafts
+
     internal fun conversationDraft(conversationID: String?): String =
         conversationDirectory.conversationDraft(conversationID)
 

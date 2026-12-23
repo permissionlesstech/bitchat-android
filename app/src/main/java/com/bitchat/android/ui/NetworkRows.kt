@@ -30,6 +30,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
@@ -217,10 +220,31 @@ internal fun reachabilityDescription(
     }
 )
 
-/** Someone we have not written with yet. */
+/** What is typed but not sent to [conversationID]. Empty when nothing is. */
+@Composable
+internal fun rememberConversationDraft(viewModel: ChatViewModel, conversationID: String): String {
+    val drafts by viewModel.conversationDrafts.collectAsStateWithLifecycle()
+    return remember(drafts, conversationID) { viewModel.conversationDraft(conversationID).trim() }
+}
+
+/** Says that a [draft] waits in this person's chat. */
+@Composable
+internal fun RowScope.DraftPreview(draft: String) {
+    Text(
+        text = stringResource(R.string.conversation_draft_preview, draft),
+        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        color = LocalPaperPalette.current.accentOrange,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f)
+    )
+}
+
+/** Someone we have not written with yet, perhaps with a [draft] waiting. */
 @Composable
 internal fun NetworkPersonRow(
     person: NetworkPerson,
+    draft: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -249,9 +273,9 @@ internal fun NetworkPersonRow(
         modifier = modifier,
         onClick = onClick,
         // The badge says how someone in range is connected. Words are for those who are not.
-        details = if (person.isConnected) null else {
+        details = if (person.isConnected && draft.isEmpty()) null else {
             {
-                PeerPresenceLabel(
+                if (draft.isNotEmpty()) DraftPreview(draft) else PeerPresenceLabel(
                     text = reachabilityDescription(
                         isConnected = false,
                         isReachableOverNostr = person.isReachableOverNostr,

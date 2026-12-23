@@ -191,6 +191,22 @@ class PrivateChatSheetSendRobolectricTest {
     }
 
     @Test
+    fun `text from the public chat stays public while the private chat just left is still selected`() =
+        runTest(dispatcher) {
+            viewModel.startPrivateChat(previousPeerID)
+            runCurrent()
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+            var accepted: Boolean? = null
+
+            viewModel.sendComposerMessage("timeline:mesh", "hello everyone") { accepted = it }
+            runCurrent()
+
+            verify(mesh).sendMessage(eq("hello everyone"), any(), anyOrNull(), any())
+            assertEquals(true, accepted)
+            assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
+        }
+
+    @Test
     fun `refused send closes a sheet whose peer was blocked after it opened`() = runTest(dispatcher) {
         viewModel.showPrivateChatSheet(blockedPeerID)
 

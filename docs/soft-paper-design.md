@@ -216,6 +216,8 @@ read as a second family.
   and `/` the commands that work there (`ComposerSuggestions.kt`). A chat passes who can be
   mentioned; it keeps no suggestions of its own. Camera and microphone are missing only where no
   media can be sent: location channels, people met in one, and contacts on plain Nostr clients.
+  Every chat, public or private, keeps its own unsent text. It never shows in another chat.
+  Messages shows "Draft: …" in orange on everyone whose chat has some.
 - **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
   message goes and opens a menu that names both choices in a few words.
 - **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
