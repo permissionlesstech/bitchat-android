@@ -1,135 +1,539 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bitchat</string>
-
-    <!-- Toestemmingsredenen -->
-    <string name="permission_bluetooth_rationale">Bluetooth-toestemming is vereist voor peer-to-peer berichten zonder internet.</string>
-    <string name="permission_location_rationale">Locatietoestemming is vereist om apparaten in de buurt via Bluetooth te ontdekken.</string>
-    <string name="permission_notification_rationale">Meldingstoestemming is vereist om u te waarschuwen voor nieuwe berichten.</string>
-
-    <!-- Tijdelijke aanduidingen / basis UI -->
-    <string name="nickname_hint">bijnaam</string>
-    <string name="message_hint">typ een bericht…</string>
+    <string name="cashu_pay_via">Betalen via Cashu</string>
+    <string name="cashu_payment_description">Cashu-betaling</string>
+    <string name="cashu_copy_token">Token kopiëren</string>
+    <string name="cashu_redeem_wallet">Inwisselen in wallet</string>
+    <string name="cashu_redeem_web">Inwisselen op het web</string>
+    <string name="cashu_ticket_label">Ecash</string>
+    <string name="nickname_hint">Bijnaam</string>
     <string name="channel_password_hint">Wachtwoord</string>
-    <string name="join_channel">Kanaal deelnemen</string>
-    <string name="leave_channel">Verlaten</string>
     <string name="send_message">Verzenden</string>
-    <string name="show_commands">Commando\'s weergeven</string>
     <string name="back">Terug</string>
-    <string name="people">Personen</string>
     <string name="channels">Kanalen</string>
-    <string name="online_users">Online gebruikers</string>
+    <string name="private_group">Privégroep</string>
+    <plurals name="group_member_count">
+        <item quantity="one">%1$d lid</item>
+        <item quantity="other">%1$d leden</item>
+    </plurals>
+    <string name="cd_group_member_actions">Acties voor %1$s</string>
+    <string name="group_new">Nieuwe groep</string>
+    <string name="group_create_action">Groep maken</string>
+    <string name="group_name_hint">Groepsnaam (bijv. Weekendje weg)</string>
+    <string name="group_create_explanation">Berichten zijn end-to-end versleuteld. Ze gaan in de buurt via het Bluetooth-mesh en via Nostr als leden online zijn.</string>
+    <string name="group_add_members_optional">Leden toevoegen (optioneel)</string>
+    <string name="group_add_members">Leden toevoegen</string>
+    <string name="group_add_selected">Toevoegen</string>
+    <string name="group_no_candidates_create">Er zijn nog geen mensen in de buurt of favorieten die je kunt toevoegen. Je kunt de groep nu maken en later mensen toevoegen.</string>
+    <string name="group_no_candidates">Er zijn nu geen andere mensen in de buurt of favorieten die je kunt toevoegen.</string>
+    <string name="group_info">Groepsinfo</string>
+    <string name="group_members">Leden</string>
+    <string name="group_members_summary">%1$d van %2$d leden · Versleuteld</string>
+    <string name="group_creator">Maker</string>
+    <string name="group_co_admin">Medebeheerder</string>
+    <string name="group_you">%1$s (jij)</string>
+    <string name="group_route_mesh">Bluetooth</string>
+    <string name="group_make_admin">Beheerder maken</string>
+    <string name="group_demote">Beheerrechten intrekken</string>
+    <string name="group_remove">Verwijderen</string>
+    <string name="group_remove_title">%1$s verwijderen?</string>
+    <string name="group_remove_explanation">Deze persoon kan nieuwe berichten dan niet meer lezen. Al ontvangen berichten blijven op het andere apparaat staan.</string>
+    <string name="group_leave">Groep verlaten</string>
+    <string name="group_leave_title">Deze groep verlaten?</string>
+    <string name="group_leave_explanation">Hiermee verwijder je de groep en de berichten van dit apparaat. Als je terug wilt, moet een beheerder je opnieuw toevoegen.</string>
+    <string name="group_usage">gebruik: /group create &lt;naam&gt; · invite @name · remove @name · leave · list</string>
+    <string name="group_usage_create">gebruik: /group create &lt;naam&gt;</string>
+    <string name="group_usage_invite">gebruik: /group invite @name</string>
+    <string name="group_usage_remove">gebruik: /group remove @name</string>
+    <string name="group_commands_mesh_only">groepsopdrachten werken alleen in de meshchat en in privégroepen</string>
+    <string name="group_created">privégroep %1$s gemaakt</string>
+    <string name="group_invited">%1$s uitgenodigd voor %2$s</string>
+    <string name="group_removed_member">%1$s verwijderd en de groepssleutel gewijzigd</string>
+    <string name="group_promoted">%1$s is nu beheerder</string>
+    <string name="group_demoted">%1$s is geen beheerder meer</string>
+    <string name="group_self_promoted">je bent nu beheerder</string>
+    <string name="group_self_demoted">je bent geen beheerder meer</string>
+    <string name="group_left">%1$s verlaten</string>
+    <string name="group_joined">je zit nu in %1$s, uitgenodigd door %2$s</string>
+    <string name="group_removed_from">je bent verwijderd uit %1$s</string>
+    <string name="group_none">je zit niet in een privégroep</string>
+    <string name="group_list_header">privégroepen:</string>
+    <string name="group_list_line">%1$s – %2$d/%3$d</string>
+    <string name="group_list_own_line">%1$s (maker) – %2$d/%3$d</string>
+    <string name="group_still_loading">privégroepen worden nog geladen, probeer het zo opnieuw</string>
+    <string name="group_identity_not_ready">je cryptografische identiteit is nog niet klaar</string>
+    <string name="group_name_too_long">een groepsnaam mag maximaal 40 tekens lang zijn</string>
+    <string name="group_create_failed">kan de groep niet maken</string>
+    <string name="group_rotate_failed">kan de groepssleutel niet wijzigen</string>
+    <string name="group_leave_failed">kan de groep niet verlaten</string>
+    <string name="group_open_first">open eerst een privégroep</string>
+    <string name="group_admins_only">alleen groepsbeheerders kunnen dat doen</string>
+    <string name="group_full">een groep kan maximaal %1$d leden hebben</string>
+    <string name="group_contact_unavailable">die persoon is niet meer bereikbaar</string>
+    <string name="group_user_not_found">‘%1$s’ is niet gevonden</string>
+    <string name="group_not_a_member">%1$s zit niet in deze groep</string>
+    <string name="group_name_ambiguous">meerdere mensen heten ‘%1$s’; gebruik een van deze namen: %2$s</string>
+    <string name="group_already_member">%1$s is al lid</string>
+    <string name="group_not_supported">%1$s gebruikt een appversie zonder privégroepen</string>
+    <string name="group_support_unknown">%1$s heeft nog niet bevestigd dat privégroepen werken, probeer het zo opnieuw</string>
+    <string name="group_not_reachable">%1$s is niet in de buurt en ook niet bereikbaar via Nostr</string>
+    <string name="group_cannot_remove_creator">de maker van een groep kan niet worden verwijderd</string>
+    <string name="group_cannot_demote_creator">de maker van een groep is altijd beheerder</string>
+    <string name="group_unavailable">deze privégroep is niet beschikbaar</string>
+    <string name="group_send_failed">het bericht kon niet worden versleuteld</string>
+    <string name="message_not_delivered_retry">Niet bezorgd · Tik om opnieuw te proberen</string>
+    <string name="media_retry_file_gone">Opnieuw verzenden lukt niet: het bestand staat niet meer op deze telefoon.</string>
+    <string name="group_message_not_delivered">Niet bezorgd</string>
+    <string name="network_search">Chats en mensen zoeken</string>
+    <string name="network_no_results">Geen resultaten</string>
+    <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
+    <string name="crew_radar_title">Crewradar</string>
+    <string name="cd_crew_radar">Crewradar openen</string>
+    <plurals name="crew_member_count">
+        <item quantity="one">%d lid</item>
+        <item quantity="other">%d leden</item>
+    </plurals>
+    <string name="crew_alert_sos">%1$s heeft een SOS gestuurd</string>
+    <string name="crew_alert_need_help">%1$s heeft hulp nodig</string>
+    <string name="crew_alert_share_to_see">Deel je locatie om de weg te zien.</string>
+    <string name="crew_alert_battery">batterij %1$d%%</string>
+    <string name="crew_compass">Kompas</string>
+    <string name="cd_crew_compass">Kompas, draait de radar mee met je telefoon</string>
+    <string name="crew_radar_one_pin">Alleen %1$s deelt een locatie. Deel de jouwe om afstanden te zien.</string>
+    <string name="crew_radar_center_local">Jij in het midden · niet gedeeld</string>
+    <string name="crew_radar_center_member">Afstanden vanaf %1$s</string>
+    <string name="crew_radar_center_middle">Crew in het midden</string>
+    <string name="crew_radar_no_pins">Nog niemand deelt een locatie.</string>
+    <string name="crew_radar_no_other_pins">Nog niemand anders deelt een locatie.</string>
+    <string name="cd_crew_radar_summary">Crewradar. %1$s</string>
+    <string name="cd_crew_radar_member">%1$s, %2$s naar het %3$s</string>
+    <string name="crew_share_title">Live locatie delen</string>
+    <string name="crew_share_off_hint">Elke %1$s bijgewerkt</string>
+    <string name="crew_share_live">Wordt live gedeeld</string>
+    <string name="cd_crew_share_duration">%1$s. Wijzig hoelang je deelt</string>
+    <string name="crew_share_locating">Je locatie wordt gezocht…</string>
+    <string name="crew_share_no_fix">Geen GPS-signaal. Probeer het buiten.</string>
+    <string name="crew_share_unavailable">Locatie niet beschikbaar</string>
+    <string name="crew_share_not_sent">Locatie niet verzonden</string>
+    <string name="crew_share_duration_1_h">1 u</string>
+    <string name="crew_share_duration_3_h">3 u</string>
+    <string name="crew_share_duration_8_h">8 u</string>
+    <string name="crew_share_duration_until_stopped">Tot ik stop</string>
+    <plurals name="cd_crew_share_duration_hours">
+        <item quantity="one">%d uur</item>
+        <item quantity="other">%d uur</item>
+    </plurals>
+    <string name="crew_share_note">Alleen voor de groep. Verdwijnt %1$s nadat je stopt.</string>
+    <string name="crew_just_now">zojuist</string>
+    <plurals name="crew_minutes_left">
+        <item quantity="one">nog %d min</item>
+        <item quantity="other">nog %d min</item>
+    </plurals>
+    <plurals name="crew_hours_left">
+        <item quantity="one">nog %d u</item>
+        <item quantity="other">nog %d u</item>
+    </plurals>
+    <plurals name="crew_duration_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="crew_duration_seconds">
+        <item quantity="one">%d seconde</item>
+        <item quantity="other">%d seconden</item>
+    </plurals>
+    <string name="crew_location_needed">Locatietoestemming nodig.</string>
+    <string name="crew_location_permission_blocked">Locatie geweigerd.</string>
+    <string name="crew_location_system_off">Locatie staat uit.</string>
+    <string name="crew_allow">Toestaan</string>
+    <string name="crew_open_settings">Instellingen openen</string>
+    <string name="crew_check_in_hint">Check-ins worden als bericht verzonden.</string>
+    <string name="crew_check_in_hint_with_pin">Check-ins worden met je locatie verzonden.</string>
+    <string name="crew_status_safe">Veilig</string>
+    <string name="crew_status_moving">Onderweg</string>
+    <string name="crew_status_at_meetup">Op het trefpunt</string>
+    <string name="crew_status_meetup_short">Trefpunt</string>
+    <string name="crew_status_need_help">Hulp nodig</string>
+    <string name="crew_sos_hold">Houd vast voor SOS</string>
+    <string name="crew_check_in_failed">Check-in niet verzonden.</string>
+    <string name="crew_confirm_sos_title">SOS sturen?</string>
+    <string name="crew_confirm_need_help_title">Om hulp vragen?</string>
+    <string name="crew_confirm_urgent_text">Waarschuwt nu iedereen in %1$s.</string>
+    <string name="crew_confirm_urgent_text_with_pin">Waarschuwt nu iedereen in %1$s, met je locatie.</string>
+    <string name="crew_confirm_send_sos">SOS sturen</string>
+    <string name="crew_confirm_send_need_help">Om hulp vragen</string>
+    <string name="crew_members">Crew</string>
+    <string name="crew_you">Jij</string>
+    <string name="crew_not_checked_in">Nog niet ingecheckt</string>
+    <string name="crew_member_is_center">midden</string>
+    <string name="cd_crew_member_from">%1$s, %2$s van %3$s</string>
+    <string name="crew_member_no_reference">deelt</string>
+    <string name="crew_member_no_pin">geen locatie</string>
+    <string name="crew_distance_meters">%1$d m</string>
+    <string name="crew_distance_kilometers">%1$s km</string>
+    <string name="cd_crew_battery">Batterij %1$d procent</string>
+    <string name="crew_privacy_footer">Versleuteld · alleen in het geheugen</string>
+    <string name="crew_direction_n">N</string>
+    <string name="crew_direction_ne">NO</string>
+    <string name="crew_direction_e">O</string>
+    <string name="crew_direction_se">ZO</string>
+    <string name="crew_direction_s">Z</string>
+    <string name="crew_direction_sw">ZW</string>
+    <string name="crew_direction_w">W</string>
+    <string name="crew_direction_nw">NW</string>
+    <string name="cd_crew_direction_n">noorden</string>
+    <string name="cd_crew_direction_ne">noordoosten</string>
+    <string name="cd_crew_direction_e">oosten</string>
+    <string name="cd_crew_direction_se">zuidoosten</string>
+    <string name="cd_crew_direction_s">zuiden</string>
+    <string name="cd_crew_direction_sw">zuidwesten</string>
+    <string name="cd_crew_direction_w">westen</string>
+    <string name="cd_crew_direction_nw">noordwesten</string>
     <string name="no_one_connected">Niemand verbonden</string>
-    <string name="emergency_clear_hint">Tik drie keer om alle gegevens te wissen</string>
-    <string name="your_network">Netwerk</string>
+    <string name="messages_title">Berichten</string>
+    <string name="cd_messages_unread">Berichten, ongelezen</string>
+    <string name="profile_title">Profiel</string>
+    <string name="person_mute">Dempen</string>
+    <string name="person_block">Blokkeren</string>
+    <string name="person_unblock">Deblokkeren</string>
+    <string name="person_unblock_title">%1$s deblokkeren?</string>
+    <string name="person_unblock_text">Je krijgt dan weer berichten van deze persoon.</string>
+    <string name="person_block_title">%1$s blokkeren?</string>
+    <string name="person_block_text">Je krijgt dan geen berichten meer van deze persoon. Tik op de naam in Berichten om te deblokkeren.</string>
+    <string name="command_clear">Deze chat leegmaken</string>
+    <string name="command_clear_next">Verzend om deze chat leeg te maken</string>
+    <string name="command_hug">Een knuffel sturen</string>
+    <string name="command_name_next">Typ een naam en verzend</string>
+    <string name="command_join">Deelnemen aan een kanaal of er een maken</string>
+    <string name="command_join_next">Typ een kanaalnaam en verzend</string>
+    <string name="command_pay">Cashu-ecash sturen</string>
+    <string name="command_pay_next">Plak een Cashu-token en verzend</string>
+    <string name="command_slap">Iemand een mep geven met een forel</string>
+    <string name="command_unblock">Iemand deblokkeren</string>
+    <string name="command_block">Iemand blokkeren</string>
+    <string name="command_channels">Je kanalen tonen</string>
+    <string name="command_channels_next">Verzend om je kanalen te tonen</string>
+    <string name="command_group">Privégroep beheren</string>
+    <string name="command_group_next">Typ create, invite, remove, leave of list</string>
+    <string name="command_message">Iemand een privébericht sturen</string>
+    <string name="command_message_next">Typ een naam en een bericht en verzend</string>
+    <string name="command_who">Zien wie er is</string>
+    <string name="command_who_next">Verzend om te zien wie er is</string>
+    <string name="command_pass">Kanaalwachtwoord instellen</string>
+    <string name="command_pass_next">Typ een nieuw wachtwoord en verzend</string>
+    <string name="erase_everything">Alles wissen</string>
+    <string name="chat_empty_mesh">Nog niemand in de buurt</string>
+    <string name="chat_empty">Nog geen berichten</string>
+    <string name="chat_empty_private">Zeg hoi</string>
+    <string name="channels_nearby">Bluetooth</string>
+    <string name="channels_nearby_wifi">Bluetooth en Wi-Fi</string>
+    <string name="channels_teleport_subtitle">Kies een plek op de kaart of typ een geohash</string>
 
-    <!-- Batterijoptimalisatie -->
-    <string name="battery_optimization_detected">Batterijoptimalisatie gedetecteerd</string>
-    <string name="battery_optimization_disabled">Batterijoptimalisatie uitgeschakeld</string>
-    <string name="battery_optimization_checking">Batterijoptimalisatie controleren</string>
-    <string name="battery_optimization_why_disable">Waarom batterijoptimalisatie uitschakelen?</string>
-    <string name="battery_optimization_explanation">bitchat draait op de achtergrond om meshnetwerkverbindingen met apparaten in de buurt te onderhouden. Batterijoptimalisatie kan deze verbindingen onderbreken, waardoor berichten vertraagd of gemist worden.\n\nHet uitschakelen van batterijoptimalisatie zorgt voor betrouwbare peer-to-peer communicatie.</string>
-    <string name="battery_optimization_disable_button">Batterijoptimalisatie uitschakelen</string>
-    <string name="battery_optimization_note">Opmerking: U kunt deze instelling later wijzigen in Android-instellingen &gt; Apps &gt; bitchat &gt; Batterij</string>
-    <string name="battery_optimization_not_supported_explanation">Uw apparaat vereist geen batterijoptimalisatie-instellingen. bitchat zal normaal draaien.</string>
-    <string name="retry">Opnieuw proberen</string>
     <string name="skip">Overslaan</string>
 
-    <!-- Meldingen -->
-    <string name="notification_summary_more">en %1$d meer</string>
-    <string name="notification_messages_from_people">%1$d berichten van %2$d personen</string>
-    <string name="notification_more_conversations">en %1$d meer conversaties</string>
+    <!-- Notifications -->
+    <string name="notification_messages_from_people">%1$d berichten van %2$d mensen</string>
+    <string name="notification_more_conversations">Meer gesprekken: %1$d</string>
     <string name="notification_active_peers_title">bitchatters in de buurt!</string>
     <plurals name="notification_active_peers_body">
         <item quantity="one">%1$d persoon in de buurt</item>
-        <item quantity="other">%1$d personen in de buurt</item>
+        <item quantity="other">%1$d mensen in de buurt</item>
     </plurals>
     <string name="notification_new_messages">Nieuwe berichten</string>
     <string name="notification_new_location_messages">Nieuwe locatieberichten</string>
     <string name="notification_mentions_in">Vermeld in %1$s</string>
-    <string name="notification_mentions_in_more">Vermeld in %1$s (+%2$d meer)</string>
+    <string name="notification_mentions_in_more">Vermeld in %1$s (en nog %2$d)</string>
     <string name="notification_mentions_in_plural">%1$d vermeldingen in %2$s</string>
     <string name="notification_new_activity_in">Nieuwe activiteit in %1$s</string>
     <string name="notification_messages_in">Berichten in %1$s</string>
-    <string name="notification_joined_conversation">%1$s is toegetreden tot het gesprek</string>
-    <string name="notification_geohash_summary_title_mentions">bitchat - %1$d vermeldingen</string>
-    <string name="notification_geohash_summary_title">bitchat - locatiechats</string>
+    <string name="notification_joined_conversation">%1$s neemt nu deel aan het gesprek</string>
+    <string name="notification_geohash_summary_title_mentions">bitchat – Vermeldingen: %1$d</string>
+    <string name="notification_geohash_summary_title_replies">bitchat – Antwoorden: %1$d</string>
+    <string name="notification_geohash_summary_title_attention">bitchat – %1$d antwoorden en vermeldingen</string>
+    <string name="notification_geohash_summary_title">bitchat – Locatiechats</string>
     <string name="notification_geohash_summary_text">%1$d berichten van %2$d locaties</string>
     <string name="notification_mesh_mention_title_singular">Vermeld in meshchat</string>
     <string name="notification_mesh_mention_title_plural">%1$d vermeldingen in meshchat</string>
-    <string name="notification_more_locations">en %1$d meer locaties</string>
-    <string name="notification_and_more">en %1$d meer</string>
+    <string name="notification_mesh_reply_title_singular">Antwoord in meshchat</string>
+    <string name="notification_mesh_reply_title_plural">%1$d antwoorden en vermeldingen in meshchat</string>
+    <string name="notification_mesh_mention_redacted_title">Activiteit in meshchat</string>
+    <string name="notification_geohash_reply_in">Antwoord in %1$s</string>
+    <string name="notification_geohash_replies_in_plural">%1$d antwoorden in %2$s</string>
+    <string name="notification_geohash_attention_in_plural">%1$d antwoorden en vermeldingen in %2$s</string>
+    <string name="notification_more_locations">Meer locaties: %1$d</string>
+    <string name="notification_and_more">en nog %1$d</string>
 
-    <!-- Favorieten toegankelijkheid -->
-    <string name="cd_add_favorite">Toevoegen aan favorieten</string>
-    <string name="cd_remove_favorite">Verwijderen uit favorieten</string>
+    <!-- Mesh Service Foreground Notification -->
+    <string name="mesh_service_channel_name">Mesh-achtergronddienst</string>
+    <string name="mesh_service_channel_desc">Houdt het Bluetooth-mesh op de achtergrond actief</string>
+    <string name="mesh_service_notification_content">Mesh actief – %1$d in de buurt</string>
+    <string name="mesh_service_notification_sharing_one">Mesh actief – %1$d in de buurt · Live locatie wordt gedeeld met %2$s</string>
+    <string name="mesh_service_notification_sharing_many">Mesh actief – %1$d in de buurt · Live locatie wordt gedeeld met %2$d groepen</string>
+    <string name="mesh_service_notification_sharing_generic">Mesh actief – %1$d in de buurt · Live locatie wordt gedeeld</string>
+    <string name="crew_service_notification_sharing_one">Live locatie wordt gedeeld met %1$s</string>
+    <string name="crew_service_notification_sharing_many">Live locatie wordt gedeeld met %1$d groepen</string>
+    <string name="crew_service_notification_sharing_generic">Live locatie wordt gedeeld</string>
+    <string name="crew_service_notification_redacted">Live locatie actief</string>
+    <string name="notification_action_stop_sharing">Stoppen met delen</string>
+
+    <!-- Favorites accessibility -->
+    <string name="cd_favorite">Favoriet</string>
+    <string name="cd_favorited_you">Heeft jou als favoriet</string>
     <string name="cd_add_bookmark">Bladwijzer toevoegen</string>
 
-    <!-- Chatkop &amp; toegankelijkheid -->
-    <string name="cd_nostr_reachable">Bereikbaar via Nostr</string>
-    <string name="cd_unread_private_messages">Ongelezen privéberichten</string>
+    <!-- Chat header &amp; accessibility -->
+    <string name="cd_delivery_sending">Bericht wordt verzonden</string>
+    <string name="cd_delivery_sent">Bericht verzonden</string>
+    <string name="cd_delivery_delivered">Bericht bezorgd</string>
+    <string name="cd_delivery_read">Bericht gelezen</string>
+    <string name="cd_delivery_failed">Bericht verzenden mislukt</string>
+    <string name="cd_delivery_partial">Bericht wordt verzonden, %1$d van %2$d delen bezorgd</string>
+    <string name="a11y_incoming_message">Nieuw bericht van %1$s: %2$s</string>
+    <string name="a11y_incoming_voice_message">Spraakbericht</string>
+    <string name="offline_not_in_mesh">Offline · niet in mesh</string>
+    <string name="offline_reachable_via_nostr">Niet in mesh · bereikbaar via Nostr</string>
+    <string name="delete">Verwijderen</string>
+    <string name="clear">Leegmaken</string>
+    <string name="loading_conversations">Privégesprekken laden…</string>
+    <string name="conversation_storage_error">Privégesprekken konden niet worden geladen</string>
+    <string name="no_conversations_yet">Je privégesprekken verschijnen hier</string>
+    <string name="mark_read">Markeren als gelezen</string>
+    <string name="mark_unread">Markeren als ongelezen</string>
+    <string name="pin_conversation">Gesprek vastzetten</string>
+    <string name="unpin_conversation">Gesprek losmaken</string>
+    <string name="mute_conversation">Gesprek dempen</string>
+    <string name="unmute_conversation">Gesprek niet meer dempen</string>
+    <string name="conversation_actions">Acties voor gesprek</string>
+    <string name="conversation_unread_count">Ongelezen berichten: %1$d</string>
+    <string name="conversation_read">Gelezen</string>
+    <string name="conversation_draft_preview">Concept: %1$s</string>
+    <string name="conversation_you_preview">Jij: %1$s</string>
+    <string name="conversation_you_reacted">Je reageerde met %1$s</string>
+    <string name="conversation_delete_failed">Gesprek kon niet worden verwijderd</string>
+    <string name="conversation_deleted">Gesprek met %1$s verwijderd</string>
+    <string name="undo">Ongedaan maken</string>
+    <string name="conversation_restore_failed">Gesprek kon niet worden hersteld</string>
+    <string name="notification_reply">Antwoorden</string>
+    <string name="notification_mark_read">Markeren als gelezen</string>
+    <string name="notification_private_message">Nieuw privébericht</string>
+    <string name="notification_content_hidden">Open bitchat om het te bekijken</string>
+    <string name="notification_group_invite_title">Toegevoegd aan %1$s</string>
+    <string name="notification_group_invite_redacted_title">Nieuwe groepsuitnodiging</string>
+    <string name="notification_group_removed_title">Verwijderd uit %1$s</string>
+    <string name="notification_group_removed_body">Je bent verwijderd uit %1$s</string>
+    <string name="notification_group_admin_promoted_title">Beheerder in %1$s</string>
+    <string name="notification_group_admin_promoted_body">Je bent nu groepsbeheerder</string>
+    <string name="notification_group_admin_demoted_title">Beheer gewijzigd in %1$s</string>
+    <string name="notification_group_admin_demoted_body">Je bent geen groepsbeheerder meer</string>
+    <string name="notification_group_update_redacted_title">Groepsupdate</string>
+    <string name="notification_channel_direct_messages">Privéberichten</string>
+    <string name="notification_channel_direct_messages_description">Meldingen voor privéberichten van anderen</string>
+    <string name="notification_channel_geohash">Geohashchats</string>
+    <string name="notification_channel_geohash_description">Meldingen voor vermeldingen en berichten in geohashkanalen</string>
+    <string name="notification_channel_crew_check_ins">Check-ins van je crew</string>
+    <string name="notification_channel_crew_check_ins_description">Meldingen voor check-ins en SOS-alarmen in de crewradar</string>
+    <string name="notification_crew_checkin_title_sos">%1$s heeft een SOS gestuurd · %2$s</string>
+    <string name="notification_crew_checkin_title_need_help">%1$s heeft hulp nodig · %2$s</string>
+    <string name="notification_crew_checkin_location_shared">Locatie gedeeld</string>
+    <string name="notification_crew_checkin_redacted_title">Check-in van je crew</string>
+    <string name="notification_crew_checkin_urgent_redacted_title">Dringende check-in van je crew</string>
+    <string name="notification_favorite_title">%1$s heeft jou als favoriet</string>
+    <string name="notification_favorite_body_mutual">Jullie zijn elkaars favoriet en kunnen berichten sturen via Nostr</string>
+    <string name="notification_favorite_body_one_way">Maak deze persoon ook favoriet om berichten te blijven sturen via Nostr</string>
+    <string name="notification_favorite_redacted_title">Nieuwe favoriet</string>
+    <string name="notification_channel_place_feed">Locatiefeed</string>
+    <string name="notification_channel_place_feed_description">Meldingen voor antwoorden en reacties op je posts in de locatiefeed</string>
+    <string name="notification_place_feed_reply_title">Antwoord in %1$s</string>
+    <string name="notification_place_feed_reaction_title">Reactie in %1$s</string>
+    <string name="notification_place_feed_reaction_body">%1$s reageerde met %2$s op je post</string>
+    <string name="notification_place_feed_redacted_title">Activiteit in de locatiefeed</string>
+    <string name="you">Jij</string>
     <string name="cd_teleported">Geteleporteerd</string>
     <string name="cd_open_location_channels">Locatie- en kanaalinstellingen openen</string>
-    <string name="cd_connected_peers">Verbonden peers</string>
-    <string name="cd_geohash_participants">Geohash-deelnemers</string>
-    <string name="cd_ready_for_handshake">Klaar voor handshake</string>
-    <string name="cd_handshake_in_progress">Handshake bezig</string>
-    <string name="cd_encrypted">End-to-end versleuteld</string>
+    <string name="cd_connected_peers">Verbonden mensen</string>
+    <string name="cd_geohash_participants">Geohashdeelnemers</string>
     <string name="cd_handshake_failed">Handshake mislukt</string>
 
-    <!-- Bestandsweergave dialoog -->
-    <string name="file_viewer_title">📎 Bestand ontvangen</string>
-    <string name="file_viewer_name">📄 %1$s</string>
-    <string name="file_viewer_size">📏 Grootte: %1$s</string>
-    <string name="file_viewer_type">🏷️ Type: %1$s</string>
-    <string name="file_viewer_open_save">📂 Openen / Opslaan</string>
-    <string name="close_with_emoji">❌ Sluiten</string>
-    <string name="pick_image">Afbeelding kiezen</string>
+    <!-- One-shot private-media downgrade consent -->
+    <string name="private_media_legacy_title">Verzenden zonder end-to-end-versleuteling?</string>
+    <string name="private_media_legacy_body">%1$s kan niet versleuteld naar %2$s worden verzonden, omdat daar een oudere appversie draait. %3$s</string>
+    <string name="private_media_legacy_send_once">Dit bestand één keer verzenden</string>
 
-    <!-- Info-sheet -->
-    <string name="about_offline_mesh_title">Offline meshchat</string>
-    <string name="about_offline_mesh_desc">Communiceer rechtstreeks via Bluetooth LE zonder internet of servers. Berichten worden doorgestuurd via apparaten in de buurt om het bereik te vergroten.</string>
-    <string name="about_online_geohash_title">Online geohash-kanalen</string>
-    <string name="about_online_geohash_desc">Maak contact met mensen in uw omgeving met geohash-gebaseerde kanalen. Breid het mesh uit met openbare internetrelays.</string>
+    <!-- Panic wipe confirmation and outcome -->
+    <string name="panic_confirm_title">Alles wissen?</string>
+    <string name="panic_confirm_body">Hiermee worden je identiteit, sleutels, berichten en media definitief van dit apparaat gewist en wordt een nieuwe identiteit gemaakt. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="panic_confirm_action">Wissen</string>
+    <string name="system_panic_completed">alle gegevens gewist – nieuwe identiteit gemaakt</string>
+    <string name="system_panic_incomplete">wissen niet voltooid – er kunnen nog gegevens zijn. tik drie keer op je foto om het opnieuw te proberen.</string>
+    <string name="wipe_incomplete_title">Wissen niet voltooid</string>
+    <string name="wipe_incomplete_body">Er kunnen nog gegevens op dit apparaat staan. bitchat start pas als alles is gewist.</string>
+    <string name="wipe_incomplete_retry">Wissen voltooien</string>
+    <string name="wipe_incomplete_retrying">Wissen…</string>
+
+    <!-- File viewer dialog -->
+    <string name="file_viewer_title">📎 Bestand ontvangen</string>
+    <string name="file_viewer_open_save">📂 Openen / Opslaan</string>
+    <string name="pick_image">Afbeelding kiezen</string>
+    <string name="cd_save_current_image">Huidige afbeelding opslaan</string>
+    <string name="cd_close">Sluiten</string>
+    <string name="toast_image_saved">Afbeelding opgeslagen in Downloads</string>
+    <string name="toast_failed_to_save_image">Afbeelding opslaan mislukt</string>
+    <string name="cd_image_index_of">Afbeelding %1$d van %2$d</string>
+    <string name="cd_pick_file">Bestand kiezen</string>
+
+    <!-- About sheet -->
+    <string name="about_tagline">De chat voor kleine clubjes</string>
+
+    <!-- About sheet: tabs -->
+    <string name="about_tab_info">Info</string>
+    <string name="about_tab_settings">Instellingen</string>
+
+    <!-- About sheet: how-to-use instructions -->
+    <string name="about_how_to_use_heading">Zo gebruik je het</string>
+    <string name="about_howto_nickname">Tik op je foto om je bijnaam te wijzigen</string>
+    <string name="about_howto_channels">Tik op de kanaalnaam om van kanaal te wisselen</string>
+    <string name="about_howto_people">Tik op het berichtenpictogram om je chats te zien en wie er is</string>
+    <string name="about_howto_bookmark">Geef een kanaal een bladwijzer om het in je lijst te houden</string>
+    <string name="about_howto_mention">Typ @ om iemand te vermelden</string>
+    <string name="about_howto_commands">Typ / om de beschikbare opdrachten te zien</string>
+    <string name="about_howto_panic">Tik drie keer op je foto om alles te wissen</string>
+
+    <!-- About sheet: section labels -->
+    <string name="about_section_about">Over</string>
+    <string name="about_section_theme">Thema</string>
+    <string name="about_section_settings">Instellingen</string>
+
+    <!-- About sheet: feature list -->
+    <string name="about_no_tracking_title">Geen tracking</string>
+    <string name="about_no_tracking_desc">Geen servers, accounts of gegevensverzameling.</string>
+
+    <!-- About sheet: settings labels -->
+    <string name="about_tor_title">Tor-netwerk</string>
+    <string name="about_difficulty">Moeilijkheid</string>
+    <string name="pow_under_a_second">minder dan 1 seconde</string>
+    <string name="place_feed_settings_pow_under_a_second">Minder dan 1 seconde per post</string>
+    <string name="about_live_voice_title">Live push-to-talk</string>
+    <string name="about_live_voice_desc">Speel spraak live af op het mesh; bij loslaten wordt altijd een spraakbericht verzonden</string>
+    <string name="about_difficulty_value">%1$d bits • %2$s</string>
+
+    <string name="about_offline_mesh_title">Offline communicatie</string>
+    <string name="about_offline_mesh_desc">Chat via een Bluetooth-mesh, zonder internet en zonder servers. Apparaten in de buurt geven berichten door en vergroten zo het bereik.</string>
+    <string name="about_online_geohash_title">Lokale kanalen</string>
+    <string name="about_online_geohash_desc">Geohashkanalen verbinden je met mensen in de buurt en breiden het mesh uit via openbare relays.</string>
     <string name="about_e2e_title">End-to-end-versleuteling</string>
     <string name="about_e2e_desc">Privéberichten zijn versleuteld. Kanaalberichten zijn openbaar.</string>
-    <string name="about_system">systeem</string>
-    <string name="about_light">licht</string>
-    <string name="about_dark">donker</string>
-    <string name="about_pow">proof of work</string>
-    <string name="about_pow_off">PoW uit</string>
-    <string name="about_pow_on">PoW aan</string>
-    <string name="about_pow_tip">voeg proof of work toe aan geohash-berichten voor spamafschrikking.</string>
-    <string name="about_pow_difficulty">moeilijkheidsgraad: %1$d bits (~%2$s)</string>
-    <string name="about_pow_difficulty_attempts">moeilijkheidsgraad %1$d vereist ~%2$s hash-pogingen</string>
-    <string name="about_pow_desc_none">geen proof of work vereist</string>
-    <string name="about_pow_desc_very_low">zeer laag - minimale spambescherming</string>
-    <string name="about_pow_desc_low">laag - basis spambescherming</string>
-    <string name="about_pow_desc_medium">gemiddeld - goede spambescherming</string>
-    <string name="about_pow_desc_high">hoog - sterke spambescherming</string>
-    <string name="about_pow_desc_very_high">zeer hoog - kan vertragingen veroorzaken</string>
-    <string name="about_pow_desc_extreme">extreem - aanzienlijke berekening vereist</string>
-    <string name="about_network">netwerk</string>
-    <string name="about_tor_off">Tor uit</string>
-    <string name="about_tor_on">Tor aan</string>
-    <string name="about_tor_route">route internet via Tor voor verbeterde privacy.</string>
-    <string name="about_tor_status">Tor-status: %1$s, bootstrap %2$d%%</string>
-    <string name="about_last">Laatste: %1$s</string>
-    <string name="about_emergency_title">Noodgegevensverwijdering</string>
-    <string name="about_debug_settings">Debug-instellingen</string>
-    <string name="about_footer">Open Source • Privacy First • Gedecentraliseerd</string>
+    <string name="about_system">Systeem</string>
+    <string name="about_light">Licht</string>
+    <string name="about_dark">Donker</string>
+    <string name="chat_ui_matrix">Matrix</string>
+    <string name="chat_ui_paper">Papier</string>
+    <string name="about_pow">Proof of work</string>
+    <string name="about_pow_tip">Voeg proof of work toe aan geohashberichten om spam tegen te gaan.</string>
+    <string name="about_spam_filter_title">Spamfilter</string>
+    <string name="about_spam_filter_desc">Verberg openbare berichten van mensen die te snel posten, zichzelf herhalen of heel veel links sturen.</string>
+    <string name="about_pow_desc_none">Geen proof of work vereist</string>
+    <string name="about_pow_desc_very_low">Zeer laag – minimale spambescherming</string>
+    <string name="about_pow_desc_low">Laag – eenvoudige spambescherming</string>
+    <string name="about_pow_desc_medium">Gemiddeld – goede spambescherming</string>
+    <string name="about_pow_desc_high">Hoog – sterke spambescherming</string>
+    <string name="about_pow_desc_very_high">Zeer hoog – kan vertraging geven</string>
+    <string name="about_pow_desc_extreme">Extreem – vergt veel rekenkracht</string>
+    <string name="about_network">Netwerk</string>
+    <string name="about_tor_route">Leid internetverkeer via Tor voor meer privacy.</string>
+    <string name="about_debug_settings">Debuginstellingen</string>
+    <string name="about_footer">Open source • Privacy voorop • Gedecentraliseerd</string>
     <string name="close_plain">Sluiten</string>
-    <string name="cancel_lower">annuleren</string>
+    <string name="cancel_lower">Annuleren</string>
 
-    <!-- Algemene content-beschrijvingen -->
-    <string name="cd_warning">Waarschuwing</string>
-    <string name="cd_unread_message">Ongelezen bericht</string>
+    <!-- APK Sharing -->
+    <string name="share_bitchat_title">bitchat delen</string>
+    <string name="share_apk_title">bitchat-app delen</string>
+    <string name="share_apk_explanation">Hiermee deel je de installatiebestanden van bitchat, zodat anderen de app zonder internet kunnen installeren. Perfect om het mesh uit te breiden!</string>
+    <string name="share_apk_receiver_instructions">De ontvanger moet:\n• ‘Installeren uit onbekende bronnen’ inschakelen in de Android-instellingen\n• bitchat eerst verwijderen als het al geïnstalleerd is (de handtekeningen verschillen)</string>
+    <string name="share_apk_confirm">App delen</string>
+    <string name="share_apk_chooser_title">bitchat delen via…</string>
+    <string name="share_apk_error">De app kon niet worden klaargemaakt om te delen. Probeer het opnieuw.</string>
+
+    <!-- Universal APK Preparation -->
+    <string name="prepare_apk_title">App klaarmaken om te delen</string>
+    <string name="prepare_apk_ready_title">App klaar om offline te delen</string>
+    <string name="prepare_apk_status_not_downloaded">Niet klaar • Tik om te downloaden</string>
+    <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
+    <string name="prepare_apk_ready_detail">Klaar om te delen • %1$s • %2$d MB\n%3$s</string>
+    <string name="prepare_apk_status_resumable">%1$s • %2$d%% gedownload</string>
+    <string name="prepare_apk_source_installed">Bron: deze geïnstalleerde APK</string>
+    <string name="prepare_apk_source_installed_arm64">Bron: deze geïnstalleerde APK • alleen voor ARM64-apparaten</string>
+    <string name="prepare_apk_source_downloaded">Bron: gecontroleerde, gedownloade universele APK</string>
+    <string name="prepare_apk_update_available">Versie %1$s is beschikbaar. Je kunt deze APK blijven delen of de update downloaden.</string>
+    <string name="prepare_apk_update_warning">Nieuwe versie beschikbaar</string>
+    <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
+    <string name="prepare_apk_get_universal">Universele APK downloaden</string>
+    <string name="prepare_apk_retry">Download opnieuw proberen</string>
+    <string name="prepare_apk_status_downloading">Downloaden… %1$d%%</string>
+    <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
+    <string name="prepare_apk_phase_awaiting_connectivity">Wachten op netwerk…</string>
+    <string name="prepare_apk_phase_retrying">Opnieuw proberen…</string>
+    <string name="prepare_apk_phase_selecting_source">Downloadbron kiezen…</string>
+    <string name="prepare_apk_phase_awaiting_route">Wachten op Tor…</string>
+    <string name="prepare_apk_phase_transferring">Downloaden…</string>
+    <string name="prepare_apk_phase_verifying_signature">Handtekening controleren…</string>
+    <string name="prepare_apk_stop">Download stoppen</string>
+    <string name="prepare_apk_button_delete">Verwijderen</string>
+    <string name="prepare_apk_dialog_title">Universele APK downloaden?</string>
+    <string name="prepare_apk_update_dialog_title">Nieuwere universele APK downloaden?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Hiermee download je een gecontroleerde universele APK van een ingestelde bron. Dit hoef je maar één keer te doen.</string>
+    <string name="prepare_apk_update_dialog_message">Versie %1$s is beschikbaar op GitHub (%2$d MB). Je kunt je huidige APK tijdens het downloaden blijven delen.</string>
+    <string name="prepare_apk_dialog_confirm">Downloaden</string>
+    <!--
+    Download failures. These are named in the util layer, which has no Context, and resolved at
+    the presentation boundary: the row resolves its own status text, the ViewModel resolves the
+    toast shown when an APK is still shareable.
+  -->
+    <string name="prepare_apk_error_rate_limited">%1$s beperkt tijdelijk het aantal verzoeken. Probeer het later opnieuw.</string>
+    <string name="prepare_apk_error_no_universal">%1$s heeft nu geen universele APK.</string>
+    <string name="prepare_apk_error_http">Download van %1$s mislukt: HTTP %2$s %3$s</string>
+    <string name="prepare_apk_error_generic">Download mislukt. Probeer het opnieuw.</string>
+    <string name="prepare_apk_error_storage_needed">Te weinig opslagruimte: %1$s MB nodig, %2$s MB vrij.</string>
+    <string name="prepare_apk_error_no_sources">Er zijn geen downloadbronnen voor de APK ingesteld.</string>
+    <string name="prepare_apk_error_tor_connecting">Tor maakt nog verbinding. Probeer het opnieuw als Tor klaar is.</string>
+    <string name="prepare_apk_error_no_url">%1$s heeft geen bruikbare APK-URL.</string>
+    <string name="prepare_apk_error_unreachable">%1$s is niet bereikbaar.</string>
+    <string name="prepare_apk_error_insecure_redirect">%1$s verwees door naar een onveilige URL.</string>
+    <string name="prepare_apk_error_resume_rejected">%1$s weigerde de opgeslagen downloadpositie. Bij de volgende poging begint de download opnieuw.</string>
+    <string name="prepare_apk_error_incomplete">De download van %1$s stopte voordat alles binnen was. Je kunt de download hervatten.</string>
+    <string name="prepare_apk_error_invalid_resume">%1$s gaf een ongeldig antwoord bij het hervatten. Bij de volgende poging begint de download opnieuw.</string>
+    <string name="prepare_apk_error_untrusted_key">De APK van %1$s is niet ondertekend met een vertrouwde sleutel van bitchat.</string>
+    <string name="prepare_apk_error_not_universal">%1$s gaf een APK voor één architectuur, niet de vereiste universele APK.</string>
+    <string name="prepare_apk_error_apk_unreadable">De gedownloade APK kon niet worden gelezen.</string>
+    <string name="prepare_apk_error_not_bitchat">Het gedownloade bestand is geen APK van bitchat.</string>
+    <string name="prepare_apk_error_no_version">De gedownloade APK bevat geen versie-informatie.</string>
+    <string name="prepare_apk_error_source_failed">Download van %1$s mislukt.</string>
+    <string name="prepare_apk_error_all_sources">Alle ingestelde APK-bronnen zijn mislukt.</string>
+    <string name="prepare_apk_delete_confirm">Opgeslagen APK verwijderen?</string>
+    <string name="prepare_apk_delete_message">Hiermee maak je ongeveer %1$d MB opslagruimte vrij.</string>
+    <string name="prepare_apk_download_interrupted">Download onderbroken</string>
+    <string name="prepare_apk_download_cancelled">Download geannuleerd</string>
+    <string name="apk_download_notification_title">Universele APK wordt gedownload</string>
+    <string name="apk_download_channel_name">APK-downloads</string>
+
+    <!-- Hotspot Sharing -->
+    <string name="hotspot_share_via">Delen via hotspot</string>
+    <string name="hotspot_share_via_subtitle">Maak een Wi-Fi-hotspot om offline te delen</string>
+    <string name="hotspot_share_other">Delen via Quick Share</string>
+    <string name="hotspot_share_other_subtitle">De gewone deelfunctie van Android gebruiken</string>
+    <string name="hotspot_disconnect_title">Huidige Wi-Fi Direct-verbinding verbreken?</string>
+    <string name="hotspot_disconnect_message">Als je de hotspot start, wordt de huidige Wi-Fi Direct-verbinding verbroken. Dit kan Cast, Android Auto, Quick Share of een andere verbinding in de buurt onderbreken.</string>
+    <string name="hotspot_disconnect_confirm">Verbreken en starten</string>
+
+    <!-- Generic content descriptions -->
+    <string name="cd_direct_wifi_aware">Rechtstreeks via Wi-Fi Aware</string>
+    <string name="cd_direct_bluetooth">Rechtstreeks via Bluetooth</string>
+    <string name="cd_routed_mesh">Doorgestuurd via mesh</string>
     <string name="cd_open_map">Kaart openen</string>
     <string name="cd_remove_bookmark">Bladwijzer verwijderen</string>
-    <string name="cd_teleport">Teleporteren</string>
+    <string name="notification_action_quit_bitchat">bitchat afsluiten</string>
+    <string name="about_background_title">Op de achtergrond uitvoeren</string>
+    <string name="about_background_desc">Houd het mesh actief als de app gesloten is (voorgronddienst)</string>
     <string name="cd_leave_channel">Kanaal verlaten</string>
-    <string name="cd_reachable_via_nostr">Bereikbaar via Nostr</string>
-    <string name="cd_offline_favorite">Offline favoriet</string>
     <string name="cd_decrease_precision">Precisie verlagen</string>
     <string name="cd_increase_precision">Precisie verhogen</string>
     <string name="cd_scroll_to_bottom">Naar beneden scrollen</string>
@@ -137,123 +541,328 @@
     <string name="cd_image">Afbeelding</string>
     <string name="cd_cancel">Annuleren</string>
     <string name="cd_link">Link</string>
+    <string name="cd_record_voice">Spraakbericht opnemen</string>
     <string name="cd_pick_media">Media kiezen</string>
-    <string name="cd_pick_file">Bestand kiezen</string>
-    <string name="cd_save_current_image">Huidige afbeelding opslaan</string>
-    <string name="cd_close">Sluiten</string>
-    <string name="cd_image_index_of">Afbeelding %1$d van %2$d</string>
-    <string name="cd_record_voice">Spraaknotitie opnemen</string>
-    <string name="cd_offline_mesh_chat">Offline meshchat</string>
-    <string name="cd_online_geohash_channels">Online geohash-kanalen</string>
-    <string name="cd_end_to_end_encryption">End-to-end-versleuteling</string>
 
-    <!-- Afbeeldingen &amp; bestanden -->
-    <string name="image_page_of">Afbeelding %1$d van %2$d</string>
     <string name="image_unavailable">Afbeelding niet beschikbaar</string>
-    <string name="image_saved_to_downloads">Afbeelding opgeslagen in Downloads</string>
-    <string name="image_save_failed">Opslaan afbeelding mislukt</string>
-    <string name="toast_image_saved">Afbeelding opgeslagen in Downloads</string>
-    <string name="toast_failed_to_save_image">Opslaan afbeelding mislukt</string>
-    <string name="pick_file">Bestand kiezen</string>
+    <string name="remote_media_photo">Foto</string>
+    <string name="remote_media_voice_note">Spraakbericht</string>
+    <string name="remote_media_file">Bestand</string>
+    <string name="remote_media_tap_to_load">Tik om van internet te laden</string>
+    <string name="remote_media_loading">Laden…</string>
+    <string name="remote_media_tap_to_retry">%1$s Tik om opnieuw te proberen.</string>
+    <string name="remote_media_not_sent">Privémedia niet verzonden: %1$s</string>
+    <string name="private_media_unsupported_standard_nostr">Je kunt geen privémedia naar dit Nostr-contact sturen. De app van dit contact ontvangt alleen tekst.</string>
+    <string name="remote_media_error_tor">Tor is nog niet verbonden.</string>
+    <string name="remote_media_error_server">De mediaserver is niet bereikbaar.</string>
+    <string name="remote_media_error_gone">Het bestand is niet meer beschikbaar.</string>
+    <string name="remote_media_error_unsafe">Het bestand is niet door een veiligheidscontrole gekomen.</string>
+    <string name="remote_media_error_too_large">Het bestand is groter dan 2 MB.</string>
+    <string name="remote_media_error_type">Via internet kun je alleen foto\'s en spraakberichten sturen.</string>
+    <string name="remote_media_error_recipient">Dit contact is niet meer bereikbaar via internet.</string>
+    <string name="remote_media_error_storage">Het bestand kon niet worden gelezen of opgeslagen.</string>
     <string name="file_unavailable">[bestand niet beschikbaar]</string>
-    <string name="unknown">onbekend</string>
+    <string name="unknown">Onbekend</string>
 
-    <!-- Gebruikersactie-sheet -->
-    <string name="choose_action_message_or_user">kies een actie voor dit bericht of deze gebruiker</string>
-    <string name="choose_action_user">kies een actie voor deze gebruiker</string>
-    <string name="action_reply_title">Antwoord</string>
-    <string name="reply_banner_title">Antwoorden op @%1$s</string>
+    <!-- Chat user sheet actions -->
+    <string name="choose_action_message_or_user">Kies een actie voor dit bericht of deze persoon</string>
+    <string name="choose_action_user">Kies een actie voor deze persoon</string>
+    <string name="action_reply_title">Antwoorden</string>
+    <string name="reply_banner_title">Antwoord op @%1$s</string>
     <string name="cd_cancel_reply">Antwoord annuleren</string>
-    <string name="cd_quoted_message">Antwoord aan %1$s: %2$s</string>
+    <string name="cd_quoted_message">Antwoord op %1$s: %2$s</string>
     <string name="reply_show_original">Origineel bericht tonen</string>
     <string name="reply_original_not_loaded">Het originele bericht staat niet in deze chat</string>
+    <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
     <string name="reply_preview_photo">Foto</string>
     <string name="reply_preview_voice">Spraakbericht</string>
     <string name="reply_preview_file">Bestand</string>
-    <string name="action_copy_message_title">bericht kopiëren</string>
-    <string name="action_copy_message_subtitle">kopieer dit bericht naar klembord</string>
+    <string name="action_save_photo_title">Foto opslaan</string>
+    <string name="action_copy_message_title">Bericht kopiëren</string>
+    <string name="action_copy_message_subtitle">Kopieer dit bericht naar het klembord</string>
     <string name="action_block_title">%1$s blokkeren</string>
-    <string name="action_block_subtitle">blokkeer alle berichten van deze gebruiker</string>
+    <string name="action_block_subtitle">Blokkeer alle berichten van deze persoon</string>
+    <string name="action_private_message_title">Bericht sturen naar %1$s</string>
+    <string name="action_private_message_subtitle">Stuur een privébericht</string>
 
-    <!-- Locatiekanalen sheet -->
-    <string name="location_channels_title">#locatiekanalen</string>
-    <string name="location_channels_desc">chat met mensen in uw buurt via geohash-kanalen. alleen een grove geohash wordt gedeeld, nooit exacte GPS. maak geen screenshot of deel dit scherm niet om uw privacy te beschermen.</string>
-    <string name="grant_location_permission">locatietoestemming verlenen</string>
-    <string name="location_permission_denied">locatietoestemming geweigerd. schakel in instellingen in om locatiekanalen te gebruiken.</string>
-    <string name="open_settings">Instellingen openen</string>
-    <string name="location_permission_granted">\u2713 locatietoestemming verleend</string>
-    <string name="checking_permissions">toestemmingen controleren…</string>
-    <string name="finding_nearby_channels">nabije kanalen zoeken…</string>
-    <string name="bookmarked">bladwijzer toegevoegd</string>
+    <!-- Location channels sheet -->
+    <string name="location_channels_title">Kanalen</string>
+    <string name="location_channels_heading">Locatiekanalen</string>
+    <string name="location_channels_desc">Chat op basis van je globale locatie. Je exacte GPS-locatie wordt nooit gedeeld.</string>
+
+    <!-- Location channels sheet: sections and Tor routing -->
+    <string name="section_nearby">In de buurt</string>
+
+    <!-- People sheet -->
+    <string name="people_count_title">Mensen (%1$d)</string>
+    <string name="section_on_location">Ter plaatse</string>
+    <string name="section_teleported_in">Hierheen geteleporteerd</string>
+
+    <string name="location_permission_denied">Locatietoestemming geweigerd. Schakel deze in bij de instellingen om locatiekanalen te gebruiken.</string>
+
+    <string name="finding_nearby_channels">Kanalen in de buurt zoeken…</string>
+    <string name="bookmarked">Met bladwijzer</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">ongeldige geohash</string>
-    <string name="teleport">teleporteren</string>
-    <string name="disable_location_services">locatiediensten uitschakelen</string>
-    <string name="enable_location_services">locatiediensten inschakelen</string>
-    <string name="mesh_label">mesh</string>
-    <string name="location_level_block">blok</string>
-    <string name="location_level_neighborhood">buurt</string>
-    <string name="location_level_city">stad</string>
-    <string name="location_level_province">provincie</string>
-    <string name="location_level_region">regio</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
+    <string name="teleport">Teleporteren</string>
+    <string name="disable_location_services">Locatietoegang intrekken</string>
+    <string name="enable_location_services">Locatieservices inschakelen</string>
+    <string name="location_level_block">Huizenblok</string>
+    <string name="location_level_neighborhood">Buurt</string>
+    <string name="location_level_city">Stad</string>
+    <string name="location_level_province">Provincie</string>
+    <string name="location_level_region">Regio</string>
 
-    <!-- Debug / Diagnostiek -->
-    <string name="debug_tools">debug-tools</string>
-    <string name="debug_tools_desc">ontwikkelaarsgereedschap voor diagnostiek en controle</string>
-    <string name="debug_verbose_logging">uitgebreide logging</string>
-    <string name="debug_verbose_hint">logt peer deelnames/vertrek, verbindingsrichting, pakketrouting en relays</string>
+    <string name="dismiss">Sluiten</string>
+    <string name="location_level_building">Gebouw</string>
+
+    <!-- Place Feed (all of it lives in the sheet opened from the top-bar Place Feed button) -->
+    <string name="place_feed_title">Locatiefeed</string>
+    <string name="place_feed_channels_subtitle">Posts van mensen rond een plek</string>
+    <string name="place_feed_switch_place">Andere plek kiezen</string>
+    <string name="place_feed_choose_place">Kies een plek</string>
+    <string name="place_feed_search">Posts zoeken</string>
+    <string name="place_feed_search_placeholder">Zoek posts of @namen</string>
+    <string name="place_feed_scope_live">in de buurt</string>
+    <string name="place_feed_scope_remote">geteleporteerd</string>
+    <string name="place_feed_sort_latest">Nieuwste</string>
+    <string name="place_feed_sort_top">Populair</string>
+    <string name="place_feed_filter_all">Alles</string>
+    <string name="place_feed_filter_on_site">Ter plaatse</string>
+    <string name="place_feed_filter_pow">PoW</string>
+    <string name="place_feed_filter_verified">Bevestigd</string>
+    <string name="place_feed_loading">Posts laden…</string>
+    <string name="place_feed_empty_title">Nog geen posts</string>
+    <string name="place_feed_empty_body">Plaats hier de eerste post.</string>
+    <string name="place_feed_filtered_empty_title">Geen passende posts</string>
+    <string name="place_feed_clear_filters">Filters wissen</string>
+    <string name="place_feed_no_relays_title">Relays niet bereikbaar</string>
+    <string name="place_feed_no_relays_body">Controleer je verbinding en probeer het opnieuw.</string>
+    <string name="place_feed_connecting_title">Verbinding maken…</string>
+    <string name="place_feed_sort_toggle">Sorteren: %s</string>
+    <string name="place_feed_retry">Opnieuw proberen</string>
+    <string name="place_feed_time_now">nu</string>
+    <string name="place_feed_time_minutes">%d min</string>
+    <string name="place_feed_time_hours">%d u</string>
+    <string name="place_feed_time_days">%d d</string>
+    <string name="place_feed_tag_you">Jij</string>
+    <string name="place_feed_tag_urgent">Dringend</string>
+    <string name="place_feed_tag_teleported">Geteleporteerd</string>
+    <string name="place_feed_tag_fades">Verdwijnt over %s</string>
+    <string name="place_feed_trust_verified">Persoonlijk geverifieerd</string>
+    <string name="place_feed_trust_favorite">Favoriet</string>
+    <string name="place_feed_open_thread">Draadje openen</string>
+    <string name="place_feed_view_author">Profiel bekijken</string>
+    <string name="place_feed_more_actions">Meer acties</string>
+    <string name="place_feed_copy_npub">npub kopiëren</string>
+    <string name="place_feed_action_reply">Antwoorden</string>
+    <string name="place_feed_action_react">Reageren met emoji</string>
+    <string name="place_feed_action_delete">Verwijderen</string>
+    <string name="place_feed_action_block">Blokkeren</string>
+    <string name="place_feed_photo">Foto</string>
+    <string name="place_feed_photo_n">Foto %d</string>
+    <string name="place_feed_photo_load">Foto laden</string>
+    <string name="place_feed_photo_tap_to_load">Tik om te laden</string>
+    <string name="place_feed_photo_size_kb">%d KB</string>
+    <string name="place_feed_photo_failed">Foto laden mislukt</string>
+    <string name="place_feed_photo_retry">Tik om opnieuw te proberen</string>
+    <string name="place_feed_photo_remove">Foto verwijderen</string>
+    <string name="place_feed_photo_uploading">Uploaden…</string>
+    <string name="place_feed_photo_upload_failed">Foto uploaden mislukt</string>
+    <string name="place_feed_composer_placeholder">Post iets op deze plek</string>
+    <string name="place_feed_reply_placeholder">Schrijf een antwoord</string>
+    <string name="place_feed_replying_to">Antwoord op %s</string>
+    <string name="place_feed_cancel_reply">Antwoord annuleren</string>
+    <string name="place_feed_identity_persona_short">Anoniem</string>
+    <string name="place_feed_identity_public_short">Openbaar</string>
+    <string name="place_feed_expiry_title">Levensduur van posts</string>
+    <string name="place_feed_expiry_permanent_long">Verdwijnt nooit</string>
+    <string name="place_feed_expiry_fades_after">Verdwijnt na %s</string>
+    <string name="place_feed_send">Posten</string>
+    <string name="place_feed_sending">Wordt gepost</string>
+    <string name="place_feed_mining">Proof of work berekenen</string>
+    <string name="place_feed_back_to_feed">Terug naar feed</string>
+    <string name="place_feed_thread_title">Draadje</string>
+    <string name="place_feed_thread_no_replies">Nog geen antwoorden</string>
+    <string name="place_feed_thread_gone_title">Post niet beschikbaar</string>
+    <string name="place_feed_thread_gone_body">De post is verwijderd, verlopen of geblokkeerd.</string>
+    <plurals name="place_feed_reply_count">
+        <item quantity="one">%d antwoord</item>
+        <item quantity="other">%d antwoorden</item>
+    </plurals>
+    <string name="place_feed_author_title">Profiel</string>
+    <string name="place_feed_author_you">Dit ben jij</string>
+    <string name="place_feed_author_verified">Persoonlijk geverifieerd</string>
+    <string name="place_feed_author_favorite">Bij je favorieten</string>
+    <string name="place_feed_author_unknown">Niet in je contacten</string>
+    <string name="place_feed_author_posts_here">Posts op deze plek</string>
+    <string name="place_feed_copy">Kopiëren</string>
+    <string name="place_feed_copied">Gekopieerd</string>
+    <string name="place_feed_block_author">Persoon blokkeren</string>
+    <string name="place_feed_unblock_author">Persoon deblokkeren</string>
+    <string name="place_feed_unblock">Deblokkeren</string>
+    <string name="place_feed_block_confirm_title">%s blokkeren?</string>
+    <string name="place_feed_block_confirm_body">Je ziet dan geen posts van deze persoon meer, hier en in locatiekanalen. Je kunt dit altijd ongedaan maken in de instellingen.</string>
+    <string name="place_feed_delete_post_title">Post verwijderen?</string>
+    <string name="place_feed_delete_reply_title">Antwoord verwijderen?</string>
+    <string name="place_feed_delete_body">We vragen de relays om dit te verwijderen. Er kunnen kopieën achterblijven.</string>
+    <string name="place_feed_picker_title">Plek kiezen</string>
+    <string name="place_feed_picker_active">Huidig kanaal</string>
+    <string name="place_feed_picker_active_channel">Huidig locatiekanaal</string>
+    <string name="place_feed_picker_nearby">In de buurt</string>
+    <string name="place_feed_picker_locating">Cellen in de buurt zoeken…</string>
+    <string name="place_feed_picker_bookmarks">Met bladwijzer</string>
+    <string name="place_feed_picker_custom">Een andere geohash</string>
+    <string name="place_feed_picker_invalid">Geen geldige geohash</string>
+    <string name="place_feed_picker_open">Openen</string>
+    <string name="place_feed_enable_location">Mijn locatie gebruiken</string>
+    <string name="place_feed_enable_location_desc">Blijft op dit apparaat</string>
+    <string name="place_feed_settings_title">Instellingen</string>
+    <string name="place_feed_settings_identity">Posten als</string>
+    <string name="place_feed_identity_persona">Hier anoniem</string>
+    <string name="place_feed_identity_persona_desc">Een andere sleutel voor elke plek</string>
+    <string name="place_feed_identity_public">Mijn openbare profiel</string>
+    <string name="place_feed_identity_public_desc">Overal dezelfde sleutel</string>
+    <string name="place_feed_settings_posting">Posten</string>
+    <string name="place_feed_settings_expiry">Levensduur van posts</string>
+    <string name="place_feed_settings_pow_toggle">Proof of work</string>
+    <string name="place_feed_settings_pow_desc">Remt spam af bij het posten</string>
+    <string name="place_feed_settings_pow_estimate">~%s per post</string>
+    <string name="place_feed_settings_scope">Feed</string>
+    <string name="place_feed_settings_neighbors">Cellen in de buurt</string>
+    <string name="place_feed_settings_neighbors_desc">Ook omliggende gebieden tonen</string>
+    <string name="place_feed_settings_default_sort">Standaardsortering</string>
+    <string name="place_feed_settings_default_filter">Standaardfilter</string>
+    <string name="place_feed_settings_media">Privacy</string>
+    <string name="place_feed_settings_autoload">Foto\'s automatisch laden</string>
+    <string name="place_feed_settings_autoload_desc">Anders tik je om te laden</string>
+    <string name="place_feed_settings_tor_desc">Leidt relays en foto\'s via Tor</string>
+    <string name="place_feed_tor_connected">verbonden</string>
+    <string name="place_feed_tor_connecting">verbinden %d%%</string>
+    <string name="place_feed_tor_starting">starten</string>
+    <string name="place_feed_tor_off">uit</string>
+    <string name="tor_status_failed">mislukt</string>
+    <string name="place_feed_settings_blocked">Geblokkeerd</string>
+    <string name="place_feed_settings_blocked_empty">Niemand geblokkeerd</string>
+
+    <!-- Debug / Diagnostics -->
+    <string name="debug_tools">Debugtools</string>
+    <string name="debug_tab_mesh">Mesh</string>
+    <string name="debug_tab_radio">Radio</string>
+    <string name="debug_tab_logs">Logs</string>
+    <string name="debug_tab_app">App</string>
+    <string name="debug_topology">Topologie</string>
+    <string name="debug_topology_empty">Nog geen peers hebben zich aangekondigd</string>
+    <string name="debug_topology_summary">Peers: %1$d • Verbindingen: %2$d</string>
+    <string name="debug_packet_relay_hint">Stuur pakketten door tussen peers die elkaar niet kunnen bereiken</string>
+    <string name="debug_traffic">Verkeer</string>
+    <string name="debug_traffic_overall">Totaal</string>
+    <string name="debug_traffic_by_device">Per apparaat</string>
+    <string name="debug_traffic_by_peer">Per peer</string>
+    <string name="debug_traffic_incoming">Inkomend</string>
+    <string name="debug_traffic_outgoing">Uitgaand</string>
+    <string name="debug_traffic_rate_fmt">%1$d/s</string>
+    <string name="debug_traffic_peak_fmt">Piek %1$d/s</string>
+    <string name="debug_traffic_counts_fmt">%1$d in 1 min • %2$d totaal</string>
+    <string name="debug_traffic_counts_long_fmt">%1$d in 1 min • %2$d in 15 min • %3$d totaal</string>
+    <string name="debug_no_connected_devices">Geen apparaten verbonden</string>
+    <string name="debug_no_scan_results">Nog niets gevonden in de buurt</string>
+    <string name="debug_transports">Transporten</string>
+    <string name="debug_transport_ble_desc">Bluetooth LE-mesh</string>
+    <string name="debug_wifi_aware_unsupported">Niet ondersteund op dit apparaat</string>
+    <string name="debug_wifi_aware_unavailable">Nu niet beschikbaar</string>
+    <string name="debug_wifi_aware_running">Actief</string>
+    <string name="debug_wifi_aware_stopped">Gestopt</string>
+    <string name="debug_wifi_aware_verbose">Uitgebreide logging voor Wi-Fi Aware</string>
+    <string name="debug_wifi_aware_announce">Aankondigen</string>
+    <string name="debug_wifi_aware_discovered">Ontdekt</string>
+    <string name="debug_wifi_aware_connected">Verbonden</string>
+    <string name="debug_log_mesh">Mesh</string>
+    <string name="debug_log_empty">Nog geen logberichten</string>
+    <string name="debug_tor_off_hint">Tor staat uit. Zet het aan in Instellingen.</string>
+    <string name="debug_tor_socks_fmt">SOCKS-proxy op poort %1$d</string>
+    <string name="debug_install_info">Installatie-info</string>
+    <string name="debug_verbose_logging">Uitgebreide logging</string>
+    <string name="debug_verbose_hint">Logt wanneer peers komen en gaan, verbindingsrichting, pakketroutering en relays</string>
     <string name="debug_bluetooth_roles">Bluetooth-rollen</string>
     <string name="debug_gatt_server">GATT-server</string>
-    <string name="debug_connections_fmt">verbindingen: %1$d / %2$d</string>
-    <string name="debug_max_server">max server</string>
+    <string name="debug_connections_fmt">Verbindingen: %1$d / %2$d</string>
+    <string name="debug_max_server">Max. server</string>
     <string name="debug_gatt_client">GATT-client</string>
-    <string name="debug_max_client">max client</string>
-    <string name="debug_overall_connections_fmt">verbindingen: %1$d / %2$d</string>
-    <string name="debug_max_overall">max totaal</string>
-    <string name="debug_packet_relay">pakketrelay</string>
-    <string name="debug_since_start_fmt">sinds start: %1$d</string>
-    <string name="debug_roles_hint">schakel rollen in/uit en sluit alle verbindingen bij uitschakelen</string>
-    <string name="debug_sync_settings">sync-instellingen</string>
-    <string name="debug_max_packets_per_sync_fmt">max pakketten per sync: %1$d</string>
-    <string name="debug_max_gcs_filter_size_fmt">max GCS-filtergrootte: %1$d bytes (128–1024)</string>
-    <string name="debug_target_fpr_fmt">doel-FPR: %1$.2f%%</string>
-    <string name="debug_connected_devices">verbonden apparaten</string>
-    <string name="debug_our_device_id_fmt">ons apparaat-ID: %1$s</string>
-    <string name="debug_none">geen</string>
-    <string name="debug_disconnect">verbreken</string>
-    <string name="debug_recent_scan_results">recente scanresultaten</string>
-    <string name="debug_connect">verbinden</string>
-    <string name="debug_debug_console">debug-console</string>
-    <string name="debug_clear">wissen</string>
-    <string name="debug_relays_window_fmt">laatste 10s: %1$d • 1m: %2$d • 15m: %3$d</string>
-    <string name="debug_derived_p_fmt">afgeleide P: %1$s • gesch. max elementen: %2$s</string>
-    <string name="debug_direct_suffix"> • direct</string>
-    <string name="debug_role_server">als server (wij hosten)</string>
-    <string name="debug_role_client">als client (wij verbinden)</string>
+    <string name="debug_max_client">Max. client</string>
+    <string name="debug_max_overall">Max. totaal</string>
+    <string name="debug_packet_relay">Pakketten doorsturen</string>
+    <string name="debug_roles_hint">Zet rollen aan of uit; bij uitzetten worden alle verbindingen verbroken</string>
+    <string name="debug_sync_settings">Sync-instellingen</string>
+    <string name="debug_max_packets_per_sync_fmt">Max. pakketten per sync: %1$d</string>
+    <string name="debug_max_gcs_filter_size_fmt">Max. GCS-filtergrootte: %1$d bytes (128–1024)</string>
+    <string name="debug_target_fpr_fmt">Doel-FPR: %1$.2f%%</string>
+    <string name="debug_connected_devices">Verbonden apparaten</string>
+    <string name="debug_disconnect">Verbinding verbreken</string>
+    <string name="debug_recent_scan_results">Recente scanresultaten</string>
 
-    <!-- Onboarding-schermen -->
-    <string name="location_services_required">Locatiediensten vereist</string>
+    <string name="verify_title">Verifiëren</string>
+    <string name="verify_tab_my_qr">Mijn QR-code</string>
+    <string name="verify_tab_scan">Scannen</string>
+    <string name="verify_my_qr_title">Scan om mij te verifiëren</string>
+    <string name="verify_scan_prompt_friend">Scan de QR-code van iemand anders</string>
+    <string name="verify_scan_someone">Scan de QR-code van iemand anders</string>
+    <string name="verify_remove">Verificatie verwijderen</string>
+    <string name="verify_qr_unavailable">QR-code niet beschikbaar</string>
+    <string name="verify_camera_permission">Cameratoestemming is nodig om QR-codes te scannen</string>
+    <string name="verify_request_camera">Camera inschakelen</string>
+    <string name="security_verification_title">Veiligheidscontrole</string>
+    <string name="fingerprint_their">Vingerafdruk van de ander</string>
+    <string name="fingerprint_yours">Jouw vingerafdruk</string>
+    <string name="fingerprint_pending">Wachten op handshake</string>
+    <string name="fingerprint_no_peer">Open een privéchat om vingerafdrukken te bekijken</string>
+    <string name="fingerprint_status_verified">Versleuteld en geverifieerd</string>
+    <string name="fingerprint_status_encrypted">Versleuteld</string>
+    <string name="fingerprint_status_handshaking">Handshake bezig</string>
+    <string name="fingerprint_status_failed">Handshake mislukt</string>
+    <string name="fingerprint_status_uninitialized">Niet versleuteld</string>
+    <string name="fingerprint_verified_label">Geverifieerd</string>
+    <string name="fingerprint_verified_message">Je hebt de identiteit van deze persoon geverifieerd.</string>
+    <string name="fingerprint_not_verified_label">Niet geverifieerd</string>
+    <string name="fingerprint_not_verified_message_fmt">Vergelijk deze vingerafdrukken met %1$s via een veilig kanaal.</string>
+    <string name="fingerprint_mark_verified">Markeren als geverifieerd</string>
+    <string name="fingerprint_start_handshake">Handshake starten</string>
+    <string name="fingerprint_copy">Kopiëren</string>
+
+    <string name="verify_mutual_match_title">Wederzijdse verificatie</string>
+    <string name="verify_mutual_match_body">Jij en %1$s hebben elkaar geverifieerd</string>
+    <string name="verify_mutual_system_message">wederzijdse verificatie met %1$s</string>
+    <string name="verify_success_title">Geverifieerd</string>
+    <string name="verify_success_body">Je hebt %1$s geverifieerd</string>
+    <string name="verify_success_system_message">%1$s geverifieerd</string>
+
+    <string name="debug_connect">Verbinden</string>
+    <string name="debug_debug_console">Debugconsole</string>
+    <string name="debug_clear">Leegmaken</string>
+    <string name="debug_derived_p_fmt">Afgeleide P: %1$s • geschat max. aantal elementen: %2$s</string>
+    <string name="debug_direct_suffix">" • direct"</string>
+    <string name="debug_role_server">Als server (wij hosten)</string>
+    <string name="debug_role_client">Als client (wij verbinden)</string>
+
+    <!-- Onboarding screens -->
+    <string name="location_services_required">Locatieservices vereist</string>
+    <string name="background_location_settings_tip">Kies ‘Altijd toestaan’ op het volgende scherm.</string>
     <string name="open_location_settings">Locatie-instellingen openen</string>
-    <string name="location_services_unavailable">Locatiediensten niet beschikbaar</string>
+    <string name="location_services_unavailable">Locatieservices niet beschikbaar</string>
     <string name="enable_bluetooth">Bluetooth inschakelen</string>
     <string name="bluetooth_not_supported">Bluetooth niet ondersteund</string>
     <string name="continue_btn">Doorgaan</string>
-    <string name="initializing_mesh_network">Meshnetwerk initialiseren</string>
-    <string name="setup_not_complete">Installatie niet voltooid</string>
+    <string name="initializing_mesh_network">Meshnetwerk starten</string>
+    <string name="setup_not_complete">Instellen niet voltooid</string>
     <string name="try_again">Opnieuw proberen</string>
-    <string name="grant_permissions">Toestemmingen verlenen</string>
-    <string name="location_tracking_warning">bitchat volgt NIET uw locatie</string>
-    <string name="nobody_around">niemand in de buurt…</string>
-    <string name="you_suffix"> (jij)</string>
-    <string name="type_a_message_placeholder">typ een bericht…</string>
-    <string name="mention">vermelden</string>
-    <string name="version_prefix">v%1$s</string>
-    <string name="image_star">image/*</string>
+    <string name="open_settings">Instellingen openen</string>
+    <string name="grant_permissions">Toestemming geven</string>
+    <string name="you_suffix">" (jij)"</string>
+    <string name="type_a_message_placeholder">Typ een bericht…</string>
+    <string name="mention">Vermelden</string>
     <string name="media_type_image">Afbeelding</string>
     <string name="media_type_file">Bestand</string>
 
-    <!-- Berichtstatus-tekst helpers -->
+    <!-- Notification text helpers -->
     <string name="reaction_preview">Reactie: %1$s</string>
     <string name="cd_react_with">Reageren met %1$s</string>
     <string name="cd_more_emoji">Meer emoji\'s</string>
@@ -272,142 +881,74 @@
     <string name="emoji_category_objects">Voorwerpen</string>
     <string name="emoji_category_symbols">Symbolen</string>
     <string name="emoji_category_flags">Vlaggen</string>
-    <string name="notification_sent_image">📷 heeft een afbeelding verstuurd</string>
-    <string name="notification_sent_voice">🎤 heeft een spraakbericht verstuurd</string>
-    <string name="notification_sent_file">📎 heeft een bestand verstuurd</string>
 
-    <!-- Spraakspeler toegankelijkheid -->
+    <!-- Voice player accessibility -->
     <string name="cd_play_voice">Afspelen</string>
     <string name="cd_pause_voice">Pauzeren</string>
 
-    <!-- Toestemmingsbeschrijvingen -->
-    <string name="onboarding_privacy">Geen tracking. Bluetooth-chats blijven offline; geohash-chats gebruiken internet.</string>
+    <!-- Permission descriptions -->
+    <string name="onboarding_privacy">Geen tracking. Bluetooth-chats blijven offline; geohashchats gebruiken internet.</string>
     <string name="location_privacy_note">bitchat volgt je locatie nooit.</string>
-    <string name="perm_granted">Verleend</string>
+    <string name="perm_granted">Toegestaan</string>
     <string name="perm_nearby_devices_desc">Chat met mensen in de buurt via Bluetooth.</string>
     <string name="perm_location_desc">Android vereist dit om naar Bluetooth-apparaten te zoeken.</string>
-    <string name="perm_wifi_aware_desc">Chat met mensen in de buurt via wifi.</string>
+    <string name="perm_wifi_aware_desc">Chat met mensen in de buurt via Wi-Fi.</string>
     <string name="perm_background_location_desc">Vind mensen terwijl de app gesloten is.</string>
     <string name="perm_notifications_desc">Weet wanneer je een privébericht krijgt.</string>
-    <string name="perm_background_activity_desc">Houd mesh-verbindingen actief terwijl de app gesloten is.</string>
+    <string name="perm_background_activity_desc">Houd meshverbindingen actief terwijl de app gesloten is.</string>
     <string name="perm_type_nearby_devices">Apparaten in de buurt</string>
     <string name="perm_type_precise_location">Precieze locatie</string>
     <string name="perm_type_background_location">Locatie op de achtergrond</string>
     <string name="perm_type_notifications">Meldingen</string>
     <string name="perm_type_background_activity">Achtergrondactiviteit</string>
-    <string name="background_location_settings_tip">Kies ‘Altijd toestaan’ op het volgende scherm.</string>
 
-    <!-- Wachtwoord-dialoog -->
+    <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Kanaalwachtwoord invoeren</string>
-    <string name="pwd_prompt_message">Kanaal %1$s is met een wachtwoord beveiligd. Voer het wachtwoord in om deel te nemen.</string>
+    <string name="pwd_prompt_message">Kanaal %1$s is beveiligd met een wachtwoord. Voer het wachtwoord in om deel te nemen.</string>
     <string name="pwd_label">Wachtwoord</string>
     <string name="join">Deelnemen</string>
     <string name="cancel">Annuleren</string>
+    <string name="tor_not_available_in_this_build">Tor is niet beschikbaar in deze versie</string>
+    <string name="checking">Controleren…</string>
+    <string name="apk_not_ready_please_prepare_it_first">De APK is niet klaar. Maak deze eerst klaar.</string>
 
-    <!-- Symbolen &amp; speciale strings -->
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
-    <string name="mention_suggestion_at">@%1$s</string>
-    <string name="image_counter">%1$d / %2$d</string>
-    <string name="at_nickname">@%1$s</string>
-    <string name="hash_symbol">#</string>
-    <string name="underscore">_</string>
-    <string name="progress_bar_brackets">[%1$s] %2$d%%</string>
-    <string name="progress_filled">█</string>
-    <string name="progress_empty">░</string>
-    <string name="dot">.</string>
-    <string name="debug_question_mark">?</string>
-
-    <!-- Berichtstatus-pictogrammen -->
-
-    <!-- Meldingsbestand-emojis -->
-    <string name="notification_file_pdf">📄</string>
-    <string name="notification_file_zip">🗜️</string>
-    <string name="notification_file_doc">📄</string>
-    <string name="notification_file_xls">📊</string>
-    <string name="notification_file_ppt">📈</string>
-    <string name="notification_file_generic">📎</string>
-
-    <!-- Meervouden -->
-    <plurals name="notification_and_more">
-        <item quantity="one">en %d meer</item>
-        <item quantity="other">en %d meer</item>
-    </plurals>
+    <!-- Plurals -->
 
     <plurals name="people_count">
-        <item quantity="one">1 persoon</item>
-        <item quantity="other">%d personen</item>
+        <item quantity="one">%d persoon</item>
+        <item quantity="other">%d mensen</item>
     </plurals>
 
-  <string name="dismiss">sluiten</string>
     <string name="bluetooth_recommended">Bluetooth aanbevolen</string>
-    <string name="mesh_service_notification_content">Mesh actief — %1$d peers</string>
-
-  <string name="verify_title">verify</string>
-  <string name="verify_my_qr_title">scan to verify me</string>
-  <string name="verify_scan_prompt_friend">scan someone elses qr</string>
-  <string name="verify_scan_someone">scan someone elses qr</string>
-  <string name="verify_show_my_qr">show my qr</string>
-  <string name="verify_remove">remove verification</string>
-  <string name="verify_qr_unavailable">qr unavailable</string>
-  <string name="verify_camera_permission">camera permission is needed to scan qr codes</string>
-  <string name="verify_request_camera">enable camera</string>
-  <string name="verify_paste_label">paste verification url</string>
-  <string name="verify_validate">validate</string>
-  <string name="verify_scanned">verification requested</string>
-  <string name="security_verification_title">security verification</string>
-  <string name="fingerprint_their">their fingerprint</string>
-  <string name="fingerprint_yours">your fingerprint</string>
-  <string name="fingerprint_pending">handshake pending</string>
-  <string name="fingerprint_no_peer">open a private chat to view fingerprints</string>
-  <string name="fingerprint_status_verified">encrypted &amp; verified</string>
-  <string name="fingerprint_status_encrypted">encrypted</string>
-  <string name="fingerprint_status_handshaking">handshaking</string>
-  <string name="fingerprint_status_failed">handshake failed</string>
-  <string name="fingerprint_status_uninitialized">not encrypted</string>
-  <string name="fingerprint_verified_label">verified</string>
-  <string name="fingerprint_verified_message">you have verified this persons identity.</string>
-  <string name="fingerprint_not_verified_label">not verified</string>
-  <string name="fingerprint_not_verified_message_fmt">compare these fingerprints with %1$s using a secure channel.</string>
-  <string name="fingerprint_mark_verified">mark as verified</string>
-  <string name="fingerprint_start_handshake">start handshake</string>
-  <string name="fingerprint_copy">copy</string>
-  <string name="verify_mutual_match_title">Mutual verification</string>
-  <string name="verify_mutual_match_body">You and %1$s verified each other</string>
-  <string name="verify_mutual_system_message">mutual verification with %1$s</string>
-  <string name="verify_success_title">Verified</string>
-  <string name="verify_success_body">You verified %1$s</string>
-  <string name="verify_success_system_message">verified %1$s</string>
-    <string name="cd_open_about">Info openen</string>
     <string name="about_language">Taal</string>
     <string name="about_app_language">App-taal</string>
     <string name="about_system_default">Systeemstandaard</string>
-    <string name="about_select_language">Taal selecteren</string>
-    <string name="about_spam_filter_title">Spamfilter</string>
-    <string name="about_spam_filter_desc">Verberg openbare berichten van mensen die te snel posten, zichzelf herhalen of te veel links sturen.</string>
     <string name="globe_live">live</string>
     <string name="globe_connecting">verbinden</string>
     <string name="globe_offline">offline</string>
     <string name="globe_hint_drag">draaien</string>
     <string name="globe_hint_pinch">zoomen</string>
     <string name="globe_hint_tap">tik op een stip</string>
+    <!-- Messages in an hour, such as 41/h. -->
+    <string name="globe_messages_per_hour">%1$s/u</string>
     <string name="globe_no_activity">geen recente activiteit</string>
     <string name="cd_show_whole_globe">Hele wereldbol tonen</string>
-    <string name="cd_globe_activity">%1$d actieve chats, %2$d mensen online</string>
-    <string name="cd_channel_activity">%1$d mensen, %2$d berichten in het afgelopen uur</string>
+    <string name="cd_globe_activity">Actieve chats: %1$d, mensen online: %2$d</string>
+    <string name="cd_channel_activity">Mensen: %1$d, berichten in het afgelopen uur: %2$d</string>
+
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkietalkie</string>
     <string name="cd_open_walkie">Walkietalkie openen</string>
     <string name="walkie_nearby_count">%1$d in de buurt</string>
-    <string name="walkie_hold_to_talk">ingedrukt houden om te praten</string>
+    <string name="walkie_hold_to_talk">houd vast om te praten</string>
     <string name="walkie_on_air">in de lucht</string>
-    <string name="walkie_recording">opname</string>
-    <string name="walkie_release_to_cancel">loslaten om te annuleren</string>
+    <string name="walkie_recording">opname loopt</string>
+    <string name="walkie_release_to_cancel">laat los om te annuleren</string>
     <string name="walkie_sent">verzonden</string>
     <string name="walkie_sent_at_limit">verzonden · limiet van 1 minuut</string>
     <string name="walkie_failed">microfoon niet beschikbaar</string>
     <string name="walkie_talking">%1$s praat</string>
-    <string name="walkie_ready_voice_note">alleen spraaknotitie</string>
+    <string name="walkie_ready_voice_note">alleen spraakbericht</string>
     <string name="walkie_ready_live_off">live spraak staat uit</string>
     <string name="walkie_hint_slide_cancel">schuif omhoog om te annuleren</string>
     <string name="walkie_a11y_talk">beginnen met praten</string>
@@ -417,4 +958,57 @@
     <string name="walkie_a11y_next_channel">Volgend kanaal</string>
     <string name="walkie_a11y_previous_channel">Vorig kanaal</string>
     <string name="walkie_alone_title">Nog niemand binnen bereik</string>
+    <!-- Mesh bridge & internet gateway -->
+    <string name="about_mesh_bridge_title">Meshbrug</string>
+    <string name="about_mesh_bridge_desc">Verbindt mesheilanden in de buurt via internet en geeft mensen die offline zijn internet voor locatiekanalen</string>
+    <string name="about_mesh_bridge_cell">Rendez-vouscel: %1$s</string>
+    <string name="about_mesh_bridge_no_cell">Nog geen rendez-vouscel – locatietoegang of een brug in de buurt nodig</string>
+    <string name="bridge_people_section_title">Aan de andere kant van de brug</string>
+    <string name="cd_bridge_scope_bridged">Met brug: berichten bereiken ook mensen aan de andere kant van de meshbrug</string>
+    <string name="cd_bridge_scope_nearby_only">Alleen in de buurt: berichten blijven binnen lokaal radiobereik</string>
+    <string name="bridge_scope_bridged_hint">In de buurt + internet</string>
+    <string name="bridge_scope_nearby_only">Alleen in de buurt</string>
+    <string name="cd_bridged_message">Binnengekomen via een meshbrug</string>
+    <string name="cd_bridged_peers">Mensen aan de andere kant van de brug: %1$d</string>
+
+    <!-- Offline app sharing over a hotspot -->
+    <string name="hotspot_title">bitchat delen</string>
+    <string name="hotspot_intro_title">App offline delen</string>
+    <string name="hotspot_how_title">Zo werkt het</string>
+    <string name="hotspot_how_1">Je apparaat maakt een Wi-Fi-hotspot</string>
+    <string name="hotspot_how_2">Anderen verbinden met je hotspot</string>
+    <string name="hotspot_how_3">Ze scannen een QR-code of voeren een URL in</string>
+    <string name="hotspot_how_4">bitchat wordt rechtstreeks op hun apparaat gedownload</string>
+    <string name="hotspot_permission_title">Toestemming vereist</string>
+    <string name="hotspot_permission_nearby_and_network">bitchat heeft toegang tot apparaten in de buurt en het lokale netwerk nodig om een Wi-Fi-hotspot te maken en de app aan verbonden apparaten aan te bieden.</string>
+    <string name="hotspot_permission_nearby">bitchat heeft toestemming voor apparaten in de buurt nodig om een Wi-Fi-hotspot te maken en de app offline te delen.</string>
+    <string name="hotspot_permission_location">bitchat heeft locatietoestemming nodig om een Wi-Fi-hotspot te maken. Android vereist dit om naar Wi-Fi te zoeken, maar er worden geen locatiegegevens verzameld.</string>
+    <string name="hotspot_note_title">Let op</string>
+    <string name="hotspot_note_body">Hiermee maak je een Wi-Fi-hotspot op je apparaat. Je huidige Wi-Fi-verbinding kan worden onderbroken.</string>
+    <string name="hotspot_start">Hotspot starten</string>
+    <string name="hotspot_starting">Hotspot starten…</string>
+    <string name="hotspot_tab_wifi">Wi-Fi</string>
+    <string name="hotspot_tab_website">Website</string>
+    <string name="hotspot_active">Hotspot actief</string>
+    <string name="hotspot_step_1_title">Stap 1: Maak verbinding met de Wi-Fi</string>
+    <string name="hotspot_step_1_body">Laat anderen deze QR-code scannen om verbinding te maken:</string>
+    <string name="cd_hotspot_wifi_qr">QR-code voor Wi-Fi</string>
+    <string name="hotspot_enter_manually">Of voer handmatig in</string>
+    <string name="hotspot_ssid">Netwerknaam (SSID)</string>
+    <string name="hotspot_step_2_title">Stap 2: Download bitchat</string>
+    <string name="hotspot_step_2_body">Scan na het verbinden met de Wi-Fi deze QR-code:</string>
+    <string name="cd_hotspot_url_qr">QR-code voor de website</string>
+    <string name="hotspot_open_in_browser">Of open in de browser</string>
+    <string name="hotspot_url">Website-URL</string>
+    <string name="hotspot_instructions_title">Instructies</string>
+    <string name="hotspot_instructions_1">Zorg dat je verbonden bent met het Wi-Fi-netwerk hierboven</string>
+    <string name="hotspot_instructions_2">Open een webbrowser op je apparaat</string>
+    <string name="hotspot_instructions_3">Ga naar de URL hierboven of scan de QR-code</string>
+    <string name="hotspot_instructions_4">Tik op ‘Download bitchat’</string>
+    <string name="hotspot_instructions_5">Installeer de gedownloade APK</string>
+    <string name="hotspot_error_title">Fout</string>
+    <string name="cd_cancel_recording">Opname annuleren</string>
+    <string name="voice_slide_to_cancel">schuif om te annuleren</string>
+    <string name="voice_live_label">live</string>
+    <string name="file_too_large_to_send">kan %1$s niet verzenden: bestand is te groot (%2$d MB, max. %3$d MB)</string>
 </resources>

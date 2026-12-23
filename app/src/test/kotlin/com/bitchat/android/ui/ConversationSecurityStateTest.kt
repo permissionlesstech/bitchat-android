@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -38,5 +39,21 @@ class ConversationSecurityStateTest {
         )
 
         assertEquals("established", result)
+    }
+
+    @Test
+    fun `security label reports the session until the person is verified`() {
+        assertEquals(R.string.fingerprint_status_encrypted, conversationSecurityLabel(false, "established"))
+        assertEquals(R.string.fingerprint_status_handshaking, conversationSecurityLabel(false, "handshaking"))
+        assertEquals(R.string.fingerprint_status_failed, conversationSecurityLabel(false, "failed: timeout"))
+        assertEquals(R.string.fingerprint_status_uninitialized, conversationSecurityLabel(false, null))
+        assertEquals(R.string.fingerprint_status_verified, conversationSecurityLabel(true, "established"))
+    }
+
+    @Test
+    fun `a failed session is reported even for a verified person`() {
+        assertEquals(R.string.fingerprint_status_failed, conversationSecurityLabel(true, "failed"))
+        assertEquals(R.string.fingerprint_status_failed, conversationSecurityLabel(true, "failed: timeout"))
+        assertEquals(R.string.fingerprint_status_verified, conversationSecurityLabel(true, null))
     }
 }

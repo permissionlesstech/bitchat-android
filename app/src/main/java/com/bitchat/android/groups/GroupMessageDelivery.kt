@@ -6,6 +6,17 @@ import com.bitchat.android.model.DeliveryStatus
 import java.util.Date
 import java.util.UUID
 
+/** Outcome of a single live Crew Mode pin dispatch. */
+internal data class CrewPinDispatch(
+    val accepted: Boolean,
+    /** Whether at least one connected Nostr relay recipient was offered the pin. */
+    val sentOverRelays: Boolean
+) {
+    companion object {
+        val NOT_SENT = CrewPinDispatch(accepted = false, sentOverRelays = false)
+    }
+}
+
 /**
  * Seals outgoing messages and keeps offering them until every member could have them.
  *
@@ -87,7 +98,13 @@ internal class GroupMessageDelivery(
         conversationID: String,
         location: CrewLocationBeacon,
         viaRelays: Boolean = true
-    ): Boolean {
+    ): Boolean = sendCrewLocationDetailed(conversationID, location, viaRelays).accepted
+
+    fun sendCrewLocationDetailed(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean = true
+    ): CrewPinDispatch {
         val crew = CrewTelemetry(location, checkIn = null)
         // Omit the 169-byte Nostr binding on frequent live pins so the packet stays under the
         // 512-byte BLE MTU and never fragments into cached gossip fragments.
@@ -97,11 +114,14 @@ internal class GroupMessageDelivery(
             crew,
             reportsFailure = false,
             includeNostrBinding = false
-        ) ?: return false
+        ) ?: return CrewPinDispatch.NOT_SENT
         recordOwn(sealed, crew)
         environment.broadcastMessage(sealed.payload, recordForGossip = false)
-        if (viaRelays) sendOnceOverNostr(sealed, relayRecipients(sealed), messageHasText = false)
-        return true
+        val recipients = if (viaRelays) relayRecipients(sealed) else emptyList()
+        if (recipients.isNotEmpty()) {
+            sendOnceOverNostr(sealed, recipients, messageHasText = false)
+        }
+        return CrewPinDispatch(accepted = true, sentOverRelays = recipients.isNotEmpty())
     }
 
     /**
@@ -118,19 +138,32 @@ internal class GroupMessageDelivery(
         val checkIn = CrewCheckInPayload(status, location?.batteryPercent)
         val text = status.fallbackText(checkIn.batteryPercent)
         val crew = CrewTelemetry(location, checkIn)
-        val sealed = seal(conversationID, text, crew) ?: return false
-        recordOwn(sealed, crew)
+        // Omit the 169-byte Nostr binding on located check-ins as well so urgent SOS check-ins
+        // with a pin stay under the 512-byte BLE MTU and do not fragment into peer gossip caches.
+        val sealed = seal(
+            conversationID,
+            text,
+            crew,
+            includeNostrBinding = location == null
+        ) ?: return false
         if (location == null) {
+            recordOwn(sealed, crew)
             appendOwn(sealed, text, initialStatus(sealed))
             environment.broadcastMessage(sealed.payload)
             enqueue(sealed)
             return true
         }
         val relayRecipients = if (viaRelays) relayRecipients(sealed) else emptyList()
+        val hasRoute = sealed.isOnMesh || relayRecipients.isNotEmpty() || sealed.others.isEmpty()
+        if (hasRoute) {
+            recordOwn(sealed, crew)
+        }
         appendOwn(sealed, text, initialStatus(sealed, canUseRelays = relayRecipients.isNotEmpty()))
         environment.broadcastMessage(sealed.payload, recordForGossip = false)
-        if (viaRelays) sendOnceOverNostr(sealed, relayRecipients, messageHasText = true)
-        return true
+        if (viaRelays && relayRecipients.isNotEmpty()) {
+            sendOnceOverNostr(sealed, relayRecipients, messageHasText = true)
+        }
+        return hasRoute
     }
 
     fun flush() {
@@ -223,7 +256,11 @@ internal class GroupMessageDelivery(
 
     private fun publish(message: OutboxMessage, pubkeyHex: String, delivery: Delivery) {
         val sentOn = connection
-        environment.sendMessageViaNostr(message.payload.bytes, pubkeyHex) { accepted ->
+        environment.sendMessageViaNostr(
+            payload = message.payload.bytes,
+            pubkeyHex = pubkeyHex,
+            conversationID = message.conversationID
+        ) { accepted ->
             if (sentOn != connection) return@sendMessageViaNostr
             inFlight.remove(delivery)
             // Going offline must not use up attempts. The next connection flushes again.
@@ -384,12 +421,13 @@ internal class GroupMessageDelivery(
         val reportsStatus = messageHasText && !sealed.isOnMesh
         if (reportsStatus) awaitingRelays += sealed.messageID
         var remaining = pubkeys.size
+        val conversationID = sealed.record.group.peerID
         pubkeys.forEach { pubkeyHex ->
-            environment.sendMessageViaNostr(sealed.payload, pubkeyHex) { isAccepted ->
-                if (sentOn != connection) return@sendMessageViaNostr
+            environment.sendEphemeralMessageViaNostr(conversationID, sealed.payload, pubkeyHex) { isAccepted ->
+                if (sentOn != connection) return@sendEphemeralMessageViaNostr
                 remaining -= 1
                 if (!reportsStatus || sealed.messageID !in awaitingRelays) {
-                    return@sendMessageViaNostr
+                    return@sendEphemeralMessageViaNostr
                 }
                 if (isAccepted) {
                     awaitingRelays -= sealed.messageID

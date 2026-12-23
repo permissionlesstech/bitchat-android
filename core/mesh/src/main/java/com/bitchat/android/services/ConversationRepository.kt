@@ -97,6 +97,8 @@ class ConversationRepository constructor(
             try {
                 if (pruneFirst) {
                     deleteStoredMedia(database.pruneToRetentionLimits())
+                    // An earlier process may have ended while a deletion could still be undone.
+                    deletePendingMediaLocked(deletionID = null)
                     // Transfers live in memory, so none started by an earlier process is running.
                     database.failInterruptedTransfers()
                 }
@@ -259,11 +261,37 @@ class ConversationRepository constructor(
         }
     }
 
-    suspend fun deleteConversationAndWait(
+    /**
+     * Deletes a conversation that [restoreConversationAndWait] may still bring back. Its photos,
+     * voice notes and files therefore stay on disk until [deletePendingMedia] is called with the
+     * same [deletionID].
+     */
+    suspend fun deleteConversationKeepingMediaAndWait(
         conversationID: String,
-        aliases: Set<String>
+        aliases: Set<String>,
+        deletionID: String
     ): Boolean = withContext(dispatcher) {
-        deleteConversationLocked(conversationID, aliases)
+        deleteConversationLocked(conversationID, aliases, pendingDeletionID = deletionID)
+    }
+
+    /**
+     * Deletes the files kept by [deleteConversationKeepingMediaAndWait] for [deletionID], except
+     * any that a message, or another deletion that can still be undone, uses.
+     */
+    fun deletePendingMedia(deletionID: String) {
+        scope.launch {
+            try {
+                deletePendingMediaLocked(deletionID)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to delete media of a deleted conversation: ${error.message}")
+            }
+        }
+    }
+
+    /** The files go before the record of them, so a crash in between leaves them to the next start. */
+    private fun deletePendingMediaLocked(deletionID: String?) {
+        deleteStoredMedia(database.pendingMediaDeletions(deletionID))
+        database.forgetPendingMediaDeletions(deletionID)
     }
 
     suspend fun restoreConversationAndWait(
@@ -296,9 +324,10 @@ class ConversationRepository constructor(
 
     private fun deleteConversationLocked(
         conversationID: String,
-        aliases: Set<String>
+        aliases: Set<String>,
+        pendingDeletionID: String? = null
     ): Boolean = try {
-        deleteStoredMedia(database.deleteConversation(conversationID, aliases))
+        deleteStoredMedia(database.deleteConversation(conversationID, aliases, pendingDeletionID))
         _storeState.value = ConversationStoreState.Ready
         true
     } catch (error: Exception) {
@@ -436,7 +465,7 @@ internal class ConversationDatabase(
         const val MAX_MEDIA_BYTES = 256L * 1024L * 1024L
 
         internal const val DEFAULT_DATABASE_NAME = "private_conversations.db"
-        internal const val DATABASE_VERSION = 4
+        internal const val DATABASE_VERSION = 5
         private const val PRUNE_INTERVAL = 64
         private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
@@ -553,6 +582,7 @@ internal class ConversationDatabase(
             "CREATE INDEX idx_deleted_private_messages_time " +
                 "ON deleted_private_messages(deleted_at)"
         )
+        createPendingMediaDeletionsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -587,6 +617,10 @@ internal class ConversationDatabase(
                 }
             }
             version = 4
+        }
+        if (version == 4) {
+            createPendingMediaDeletionsTable(db)
+            version = 5
         }
         check(version == newVersion) {
             "Missing conversation database migration from $version to $newVersion"
@@ -649,6 +683,20 @@ internal class ConversationDatabase(
                 )
             }
         }
+    }
+
+    /** Files of conversations whose deletion can still be undone. */
+    private fun createPendingMediaDeletionsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS pending_media_deletions (
+                deletion_id TEXT NOT NULL,
+                path_hash BLOB NOT NULL,
+                path_ciphertext BLOB NOT NULL,
+                PRIMARY KEY (deletion_id, path_hash)
+            )
+            """.trimIndent()
+        )
     }
 
     private fun createAttachmentsTable(db: SQLiteDatabase) {
@@ -1083,7 +1131,15 @@ internal class ConversationDatabase(
         }
     }
 
-    fun deleteConversation(conversationID: String, aliases: Set<String>): Set<String> =
+    /**
+     * Returns the files nothing refers to any more. With [pendingDeletionID] they are remembered
+     * under it for [pendingMediaDeletions] instead, and none are returned.
+     */
+    fun deleteConversation(
+        conversationID: String,
+        aliases: Set<String>,
+        pendingDeletionID: String? = null
+    ): Set<String> =
         writableDatabase.inTransaction {
             val ids = linkedSetOf<String>()
             (aliases + conversationID).forEach { value ->
@@ -1114,8 +1170,81 @@ internal class ConversationDatabase(
                 )
             }
             pruneDeletedMessageIDsLocked(this)
-            unreferencedAttachmentPathsLocked(this, attachmentCandidates)
+            val orphanedPaths = unreferencedAttachmentPathsLocked(this, attachmentCandidates)
+            if (pendingDeletionID != null) {
+                orphanedPaths.forEach { path ->
+                    rememberPendingMediaDeletionLocked(this, pendingDeletionID, path)
+                }
+                emptySet()
+            } else {
+                orphanedPaths
+            }
         }
+
+    /**
+     * The files [deleteConversation] kept for [deletionID] that nothing else uses: no message and
+     * no other deletion that can still be undone. With a null [deletionID], as on start, when no
+     * deletion can be undone any more, the files of every deletion that no message uses.
+     */
+    fun pendingMediaDeletions(deletionID: String?): Set<String> = writableDatabase.inTransaction {
+        val candidates = query(
+            "pending_media_deletions",
+            arrayOf("path_hash", "path_ciphertext"),
+            deletionID?.let { "deletion_id = ?" },
+            deletionID?.let { arrayOf(it) },
+            null, null, null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val pathHash = cursor.getBlob(0)
+                    val path = runCatching {
+                        storageCipher
+                            .decrypt(cursor.getBlob(1), pendingMediaPathAad(pathHash))
+                            .toString(Charsets.UTF_8)
+                    }.getOrNull() ?: continue
+                    add(AttachmentCandidate(pathHash = pathHash, canonicalPath = path))
+                }
+            }
+        }
+        if (deletionID != null) {
+            unreferencedAttachmentPathsLocked(this, candidates, ignoredDeletionID = deletionID)
+        } else {
+            candidates
+                .filterNot { attachmentInUseLocked(this, it.pathHash, countPending = false) }
+                .mapTo(linkedSetOf(), AttachmentCandidate::canonicalPath)
+        }
+    }
+
+    /** Forgets what [deleteConversation] kept for [deletionID], or for every deletion. */
+    fun forgetPendingMediaDeletions(deletionID: String?) {
+        writableDatabase.delete(
+            "pending_media_deletions",
+            deletionID?.let { "deletion_id = ?" },
+            deletionID?.let { arrayOf(it) }
+        )
+    }
+
+    private fun rememberPendingMediaDeletionLocked(
+        db: SQLiteDatabase,
+        deletionID: String,
+        path: String
+    ) {
+        val pathBytes = path.toByteArray(Charsets.UTF_8)
+        val pathHash = MessageDigest.getInstance("SHA-256").digest(pathBytes)
+        db.insertWithOnConflict(
+            "pending_media_deletions",
+            null,
+            ContentValues().apply {
+                put("deletion_id", deletionID)
+                put("path_hash", pathHash)
+                put(
+                    "path_ciphertext",
+                    storageCipher.encrypt(pathBytes, pendingMediaPathAad(pathHash))
+                )
+            },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
 
     /**
      * Stores [message] in the place of [oldMessageID], keeping its arrival position, so a message
@@ -1237,6 +1366,7 @@ internal class ConversationDatabase(
         writableDatabase.inTransaction {
             delete("conversation_aliases", null, null)
             delete("message_attachments", null, null)
+            delete("pending_media_deletions", null, null)
             delete("private_messages", null, null)
             delete("conversations", null, null)
             delete("deleted_private_messages", null, null)
@@ -1646,20 +1776,45 @@ internal class ConversationDatabase(
         }
     }
 
+    /**
+     * The candidates no message uses. A file an undo may still need is left out as well:
+     * [pendingMediaDeletions] returns it later. What [ignoredDeletionID] kept does not count.
+     */
     private fun unreferencedAttachmentPathsLocked(
         db: SQLiteDatabase,
-        candidates: Collection<AttachmentCandidate>
+        candidates: Collection<AttachmentCandidate>,
+        ignoredDeletionID: String? = null
     ): Set<String> = candidates
-        .filter { candidate ->
-            db.rawQuery(
-                "SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?",
-                arrayOf(candidate.pathHash.toHex().uppercase())
-            ).use { cursor ->
-                cursor.moveToFirst()
-                cursor.getLong(0) == 0L
-            }
+        .filterNot { candidate ->
+            attachmentInUseLocked(db, candidate.pathHash, countPending = true, ignoredDeletionID)
         }
         .mapTo(linkedSetOf(), AttachmentCandidate::canonicalPath)
+
+    private fun attachmentInUseLocked(
+        db: SQLiteDatabase,
+        pathHash: ByteArray,
+        countPending: Boolean,
+        ignoredDeletionID: String? = null
+    ): Boolean {
+        val hash = pathHash.toHex().uppercase()
+        val args = mutableListOf(hash)
+        val sql = StringBuilder(
+            "SELECT (SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?)"
+        )
+        if (countPending) {
+            sql.append(" + (SELECT COUNT(*) FROM pending_media_deletions WHERE hex(path_hash) = ?")
+            args += hash
+            if (ignoredDeletionID != null) {
+                sql.append(" AND deletion_id <> ?")
+                args += ignoredDeletionID
+            }
+            sql.append(")")
+        }
+        return db.rawQuery(sql.toString(), args.toTypedArray()).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0) != 0L
+        }
+    }
 
     private fun appOwnedCanonicalPath(value: String): String? {
         val file = runCatching { File(value.trim()).canonicalFile }.getOrNull() ?: return null
@@ -1674,6 +1829,9 @@ internal class ConversationDatabase(
 
     private fun attachmentPathAad(messageID: String): ByteArray =
         "attachment:$messageID:path".toByteArray(Charsets.UTF_8)
+
+    private fun pendingMediaPathAad(pathHash: ByteArray): ByteArray =
+        "pending-media:${pathHash.toHex()}:path".toByteArray(Charsets.UTF_8)
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 

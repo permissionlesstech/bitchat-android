@@ -1,12 +1,10 @@
 package com.bitchat.android.onboarding
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LocationOff
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 
 /**
  * Asks the user to turn location services on, or explains that the device has none.
@@ -21,7 +19,7 @@ fun LocationCheckScreen(
     when (status) {
         LocationStatus.DISABLED -> OnboardingPrompt(
             modifier = modifier,
-            icon = Icons.Outlined.LocationOn,
+            icon = PaperIcons.MapPin,
             title = stringResource(R.string.location_services_required),
             body = stringResource(R.string.perm_location_desc) + " " +
                 stringResource(R.string.location_privacy_note),
@@ -30,7 +28,7 @@ fun LocationCheckScreen(
         )
         LocationStatus.NOT_AVAILABLE -> OnboardingPrompt(
             modifier = modifier,
-            icon = Icons.Outlined.LocationOff,
+            icon = PaperIcons.MapPinOff,
             title = stringResource(R.string.location_services_unavailable),
             body = stringResource(R.string.perm_location_desc)
         )

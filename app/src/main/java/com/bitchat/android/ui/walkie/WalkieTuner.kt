@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -149,13 +148,18 @@ internal fun WalkieTuner(
 ) {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = remember {
-        TextStyle(fontFamily = BitchatFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+    val labelStyle = remember(colors.nameFont) {
+        // The sans sets narrower than the mono, so it can stand a size larger.
+        TextStyle(
+            fontFamily = colors.nameFont,
+            fontWeight = if (colors.isFlat) FontWeight.Medium else FontWeight.SemiBold,
+            fontSize = if (colors.isFlat) 13.sp else 12.sp
+        )
     }
 
     // Chips are as wide as their names, so the rail is laid out before it is drawn.
     val labels = stations.map { it.label }
-    val layouts: List<TextLayoutResult> = remember(labels, density) {
+    val layouts: List<TextLayoutResult> = remember(labels, labelStyle, density) {
         val maxWidth = with(density) { LabelMaxWidth.roundToPx() }
         labels.map { label ->
             textMeasurer.measure(
@@ -393,11 +397,16 @@ private fun DrawScope.drawChip(
     val height = ChipHeight.toPx()
     val top = centerY - height / 2f
     val radius = CornerRadius(height / 2f)
-    val tint = station.color
+    // On the solid chip the dot is mixed toward the label, so any station's colour shows up.
+    val tint = if (colors.chipTuned != null) {
+        lerp(station.color, lerp(station.color, colors.chipTextTuned, 0.45f), tuned)
+    } else {
+        station.color
+    }
     val dark = colors.isDark
 
     // Light spilling out of the tuned chip.
-    if (tuned > 0.01f) {
+    if (tuned > 0.01f && !colors.isFlat) {
         for (ring in 1..3) {
             val spread = ring * 3.dp.toPx()
             drawRoundRect(
@@ -409,9 +418,9 @@ private fun DrawScope.drawChip(
         }
     }
 
-    // Glass: a faint capsule at rest, filled with the station's colour when tuned.
-    val fillTop = lerp(colors.chipFill, tint.copy(alpha = if (dark) 0.36f else 0.24f), tuned)
-    val fillBottom = lerp(colors.chipFill, tint.copy(alpha = if (dark) 0.14f else 0.10f), tuned)
+    // A capsule at rest; when tuned it is solid, or glass filled with the station's colour.
+    val fillTop = lerp(colors.chipFill, colors.chipTuned ?: tint.copy(alpha = if (dark) 0.36f else 0.24f), tuned)
+    val fillBottom = lerp(colors.chipFill, colors.chipTuned ?: tint.copy(alpha = if (dark) 0.14f else 0.10f), tuned)
     drawRoundRect(
         brush = Brush.verticalGradient(
             listOf(fillTop.multiplyAlpha(alpha), fillBottom.multiplyAlpha(alpha)),
@@ -423,13 +432,13 @@ private fun DrawScope.drawChip(
         cornerRadius = radius
     )
     drawRoundRect(
-        color = lerp(colors.chipBorder, tint.copy(alpha = 0.72f), tuned).multiplyAlpha(alpha),
+        color = lerp(colors.chipBorder, colors.chipTuned ?: tint.copy(alpha = 0.72f), tuned).multiplyAlpha(alpha),
         topLeft = Offset(left, top),
         size = Size(width, height),
         cornerRadius = radius,
         style = Stroke(width = 1.dp.toPx())
     )
-    if (tuned > 0.01f) {
+    if (tuned > 0.01f && !colors.isFlat) {
         // A glint along the top edge, as on curved glass.
         drawRoundRect(
             brush = Brush.verticalGradient(
@@ -462,7 +471,7 @@ private fun DrawScope.drawChip(
             )
         }
     } else {
-        drawCircle(tint.copy(alpha = 0.3f * alpha), radius = 5.dp.toPx(), center = slotCenter)
+        if (!colors.isFlat) drawCircle(tint.copy(alpha = 0.3f * alpha), radius = 5.dp.toPx(), center = slotCenter)
         drawCircle(tint.copy(alpha = alpha), radius = 3.dp.toPx(), center = slotCenter)
     }
 

@@ -1,507 +1,469 @@
 package com.bitchat.android.ui.debug
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bitchat.android.services.meshgraph.MeshGraphService
-import kotlin.math.*
-import kotlin.random.Random
-import androidx.compose.material3.MaterialTheme
-import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
+import com.bitchat.android.services.meshgraph.MeshGraphService.GraphEdge
+import com.bitchat.android.services.meshgraph.MeshGraphService.GraphNode
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.colorForPeer
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlinx.coroutines.channels.Channel
 
-// Physics constants
-private const val REPULSION_FORCE = 100000f
-private const val SPRING_LENGTH = 150f
+// Physics constants, in dp and frames so the layout looks the same on every screen density.
+private const val REPULSION_FORCE = 9_000f
+private const val SPRING_LENGTH = 72f
 private const val SPRING_STRENGTH = 0.02f
 private const val CENTER_GRAVITY = 0.02f
 private const val DAMPING = 0.85f
-private const val MAX_VELOCITY = 30f
+private const val MAX_VELOCITY = 12f
 private const val PULSE_DECAY = 0.05f
 private const val ROUTE_DECAY = 0.02f
-private val EDGE_ICON_OFFSET = 14.dp
 
-private enum class EdgeTransport { WIFI, BLE }
+/** Below this speed a node looks still, so the simulation can sleep. */
+private const val REST_VELOCITY = 0.02f
 
-private data class EdgeMarker(val x: Float, val y: Float, val transport: EdgeTransport)
+/** Steps run before the first frame, so the graph appears laid out instead of exploding. */
+private const val SETTLE_STEPS = 400
 
-private fun shouldMarkDirectEdge(
-    edge: MeshGraphService.GraphEdge,
-    transportPeerIDs: Set<String>,
-    localID: String?
-): Boolean {
-    if (transportPeerIDs.isEmpty()) return false
-    return if (localID != null) {
-        (edge.a == localID && edge.b in transportPeerIDs) ||
-            (edge.b == localID && edge.a in transportPeerIDs)
-    } else {
-        edge.a in transportPeerIDs || edge.b in transportPeerIDs
+/** Room for a node and the label under it. */
+private const val EDGE_PADDING = 28f
+private const val TOUCH_RADIUS = 32f
+private const val MAX_ACTIVE_ROUTES = 32
+
+private class Node(val id: String, var label: String, var x: Float, var y: Float) {
+    var vx = 0f
+    var vy = 0f
+    var isDragged = false
+    /** 1 when a packet just arrived, fading to 0. */
+    var pulse = 0f
+}
+
+/**
+ * Force-directed layout of the mesh. Positions are in dp.
+ *
+ * Main thread only. Hoisted by the debug screen so the layout survives switching tabs.
+ */
+@Stable
+internal class MeshGraphState {
+    private val nodes = LinkedHashMap<String, Node>()
+    private var edges: List<GraphEdge> = emptyList()
+    private val routes = mutableListOf<Pair<List<String>, Float>>()
+    private var width = 0f
+    private var height = 0f
+
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    /** Changes on every simulated frame. Read it while drawing, never while composing. */
+    private var frame by mutableLongStateOf(0L)
+
+    fun setTopology(newNodes: List<GraphNode>, newEdges: List<GraphEdge>) {
+        val wasEmpty = nodes.isEmpty()
+        nodes.keys.retainAll(newNodes.mapTo(HashSet()) { it.peerID })
+        newNodes.forEachIndexed { index, node ->
+            val label = node.nickname?.takeIf { it.isNotBlank() } ?: node.peerID.take(8)
+            val existing = nodes[node.peerID]
+            if (existing != null) {
+                existing.label = label
+            } else {
+                // A golden-angle spiral: no two nodes start on the same spot, and the same mesh
+                // always settles into the same picture.
+                val angle = index * 2.4f
+                val radius = 12f + 6f * index
+                nodes[node.peerID] = Node(
+                    id = node.peerID,
+                    label = label,
+                    x = width / 2f + cos(angle) * radius,
+                    y = height / 2f + sin(angle) * radius
+                )
+            }
+        }
+        edges = newEdges
+        if (wasEmpty) settle()
+        wakeUp()
     }
-}
 
-private fun edgeMarkerPosition(
-    x1: Float,
-    y1: Float,
-    x2: Float,
-    y2: Float,
-    offsetPx: Float,
-    sideSign: Float
-): Pair<Float, Float> {
-    val midX = (x1 + x2) / 2f
-    val midY = (y1 + y2) / 2f
-    val dx = x2 - x1
-    val dy = y2 - y1
-    val len = sqrt(dx * dx + dy * dy)
-    if (len < 0.1f) return midX to midY
-    val px = -dy / len * offsetPx * sideSign
-    val py = dx / len * offsetPx * sideSign
-    return (midX + px) to (midY + py)
-}
+    fun setSize(newWidth: Float, newHeight: Float) {
+        if (newWidth == width && newHeight == height) return
+        val isFirstLayout = width == 0f
+        val dx = (newWidth - width) / 2f
+        val dy = (newHeight - height) / 2f
+        nodes.values.forEach { it.x += dx; it.y += dy }
+        width = newWidth
+        height = newHeight
+        if (isFirstLayout) settle()
+        wakeUp()
+    }
 
-private class GraphNodeState(
-    val id: String,
-    var label: String,
-    var x: Float,
-    var y: Float
-) {
-    var vx: Float = 0f
-    var vy: Float = 0f
-    var isDragged: Boolean = false
-    var pulseLevel: Float = 0f // 0f to 1f, used for size/glow animation
-}
+    fun onEvent(event: MeshVisualEvent) {
+        when (event) {
+            is MeshVisualEvent.PacketActivity -> nodes[event.peerID]?.pulse = 1f
+            is MeshVisualEvent.RouteActivity -> if (event.route.size > 1) {
+                if (routes.size >= MAX_ACTIVE_ROUTES) routes.removeAt(0)
+                routes += event.route to 1f
+            }
+        }
+        wakeUp()
+    }
 
-private class Simulation {
-    val nodes = mutableMapOf<String, GraphNodeState>()
-    // Storing edges as pairs of IDs
-    val edges = mutableListOf<MeshGraphService.GraphEdge>()
-    // Active routes being animated: List of peerIDs in order -> intensity (1.0..0.0)
-    val activeRoutes = mutableListOf<Pair<List<String>, Float>>()
-    
-    // Bounds for initial placement and centering
-    var width: Float = 1000f
-    var height: Float = 1000f
+    /** Steps once per frame while anything moves and sleeps the rest of the time. */
+    suspend fun animate() {
+        while (true) {
+            val isMoving = withFrameNanos { step().also { frame++ } }
+            if (!isMoving) wake.receive()
+        }
+    }
 
-    fun updateTopology(
-        newNodes: List<MeshGraphService.GraphNode>,
-        newEdges: List<MeshGraphService.GraphEdge>
-    ) {
-        // Remove stale nodes
-        val newIds = newNodes.map { it.peerID }.toSet()
-        nodes.keys.toList().forEach { id ->
-            if (id !in newIds) nodes.remove(id)
+    fun nodeAt(x: Float, y: Float): String? = nodes.values
+        .minByOrNull { distance(it, x, y) }
+        ?.takeIf { distance(it, x, y) <= TOUCH_RADIUS }
+        ?.id
+
+    fun drag(id: String, dx: Float, dy: Float) {
+        val node = nodes[id] ?: return
+        node.isDragged = true
+        node.x += dx
+        node.y += dy
+        keepInBounds(node)
+        wakeUp()
+    }
+
+    fun release(id: String) {
+        nodes[id]?.isDragged = false
+        wakeUp()
+    }
+
+    /** Position in dp, for tests. */
+    internal fun positionOf(id: String): Offset? = nodes[id]?.let { Offset(it.x, it.y) }
+
+    private fun distance(node: Node, x: Float, y: Float): Float {
+        val dx = node.x - x
+        val dy = node.y - y
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    private fun wakeUp() {
+        wake.trySend(Unit)
+    }
+
+    private fun settle() {
+        if (width == 0f) return
+        repeat(SETTLE_STEPS) { if (!step()) return }
+    }
+
+    /** Advances one frame. Returns false once nothing is moving or fading. */
+    internal fun step(): Boolean {
+        if (width == 0f) return false
+        val list = nodes.values.toList()
+
+        // Every pair of nodes repels.
+        for (i in list.indices) {
+            val a = list[i]
+            for (j in i + 1 until list.size) {
+                val b = list[j]
+                val dx = a.x - b.x
+                val dy = a.y - b.y
+                val distSq = (dx * dx + dy * dy).coerceAtLeast(1f)
+                val dist = sqrt(distSq)
+                val force = REPULSION_FORCE / distSq
+                a.push(dx / dist * force, dy / dist * force)
+                b.push(-dx / dist * force, -dy / dist * force)
+            }
         }
 
-        // Add/Update nodes
-        newNodes.forEach { n ->
-            val existing = nodes[n.peerID]
-            val displayLabel = n.nickname ?: n.peerID.take(8)
-            if (existing != null) {
-                existing.label = displayLabel
+        // Links act as springs.
+        edges.forEach { edge ->
+            val a = nodes[edge.a] ?: return@forEach
+            val b = nodes[edge.b] ?: return@forEach
+            val dx = a.x - b.x
+            val dy = a.y - b.y
+            val dist = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            val force = (dist - SPRING_LENGTH) * SPRING_STRENGTH
+            a.push(-dx / dist * force, -dy / dist * force)
+            b.push(dx / dist * force, dy / dist * force)
+        }
+
+        var isMoving = false
+        list.forEach { node ->
+            if (node.isDragged) {
+                node.vx = 0f
+                node.vy = 0f
+                isMoving = true
             } else {
-                // Spawn near center with random jitter
-                val angle = Random.nextFloat() * 2 * PI
-                val radius = 50f + Random.nextFloat() * 50f
-                nodes[n.peerID] = GraphNodeState(
-                    id = n.peerID,
-                    label = displayLabel,
-                    x = (width / 2f) + (cos(angle) * radius).toFloat(),
-                    y = (height / 2f) + (sin(angle) * radius).toFloat()
+                node.push(
+                    (width / 2f - node.x) * CENTER_GRAVITY,
+                    (height / 2f - node.y) * CENTER_GRAVITY
+                )
+                val speed = sqrt(node.vx * node.vx + node.vy * node.vy)
+                if (speed > MAX_VELOCITY) {
+                    node.vx *= MAX_VELOCITY / speed
+                    node.vy *= MAX_VELOCITY / speed
+                }
+                val oldX = node.x
+                val oldY = node.y
+                node.x += node.vx
+                node.y += node.vy
+                keepInBounds(node)
+                // Measured after clamping: a node pressed against the edge is at rest.
+                if (distance(node, oldX, oldY) > REST_VELOCITY) isMoving = true
+                node.vx *= DAMPING
+                node.vy *= DAMPING
+            }
+            if (node.pulse > 0f) {
+                node.pulse = (node.pulse - PULSE_DECAY).coerceAtLeast(0f)
+                isMoving = true
+            }
+        }
+
+        if (routes.isNotEmpty()) {
+            val faded = routes.mapNotNull { (route, intensity) ->
+                (intensity - ROUTE_DECAY).takeIf { it > 0f }?.let { route to it }
+            }
+            routes.clear()
+            routes += faded
+            isMoving = true
+        }
+        return isMoving
+    }
+
+    private fun Node.push(fx: Float, fy: Float) {
+        vx += fx
+        vy += fy
+    }
+
+    private fun keepInBounds(node: Node) {
+        node.x = node.x.coerceIn(EDGE_PADDING, (width - EDGE_PADDING).coerceAtLeast(EDGE_PADDING))
+        node.y = node.y.coerceIn(EDGE_PADDING, (height - EDGE_PADDING).coerceAtLeast(EDGE_PADDING))
+    }
+
+    /** Draws the current frame; the only place that observes [frame]. */
+    fun draw(scope: DrawScope, style: MeshGraphStyle) = with(scope) {
+        frame
+
+        fun point(id: String): Offset? = nodes[id]?.let { Offset(it.x.dp.toPx(), it.y.dp.toPx()) }
+
+        edges.forEach { edge ->
+            val a = point(edge.a) ?: return@forEach
+            val b = point(edge.b) ?: return@forEach
+            if (edge.isConfirmed) {
+                drawLine(style.edgeColor, a, b, strokeWidth = 1.5.dp.toPx())
+            } else {
+                // Solid from the peer that announced the link, dashed from the one that did not.
+                val (from, to) = if (edge.confirmedBy == edge.a) a to b else b to a
+                val middle = (from + to) / 2f
+                drawLine(style.edgeColor, from, middle, strokeWidth = 1.5.dp.toPx())
+                drawLine(
+                    color = style.edgeColor,
+                    start = middle,
+                    end = to,
+                    strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
                 )
             }
         }
 
-        // Update edges
-        edges.clear()
-        edges.addAll(newEdges)
-    }
-
-    fun triggerNodePulse(peerID: String) {
-        nodes[peerID]?.pulseLevel = 1f
-    }
-
-    fun triggerRouteAnimation(route: List<String>) {
-        if (route.size > 1) {
-            activeRoutes.add(route to 1f)
-        }
-    }
-
-    fun step() {
-        val nodeList = nodes.values.toList()
-        val cx = width / 2f
-        val cy = height / 2f
-
-        // 1. Repulsion (Node-Node)
-        for (i in nodeList.indices) {
-            val n1 = nodeList[i]
-            for (j in i + 1 until nodeList.size) {
-                val n2 = nodeList[j]
-                val dx = n1.x - n2.x
-                val dy = n1.y - n2.y
-                val distSq = dx * dx + dy * dy
-                if (distSq > 0.1f) {
-                    val dist = sqrt(distSq)
-                    val force = REPULSION_FORCE / distSq
-                    val fx = (dx / dist) * force
-                    val fy = (dy / dist) * force
-                    
-                    if (!n1.isDragged) {
-                        n1.vx += fx
-                        n1.vy += fy
-                    }
-                    if (!n2.isDragged) {
-                        n2.vx -= fx
-                        n2.vy -= fy
-                    }
-                }
+        routes.forEach { (route, intensity) ->
+            route.zipWithNext { from, to ->
+                val a = point(from) ?: return@zipWithNext
+                val b = point(to) ?: return@zipWithNext
+                drawLine(
+                    color = style.routeColor.copy(alpha = intensity),
+                    start = a,
+                    end = b,
+                    strokeWidth = (1.5f + 2f * intensity).dp.toPx(),
+                    cap = StrokeCap.Round
+                )
             }
         }
 
-        // 2. Attraction (Edges)
         edges.forEach { edge ->
-            val n1 = nodes[edge.a]
-            val n2 = nodes[edge.b]
-            if (n1 != null && n2 != null) {
-                val dx = n1.x - n2.x
-                val dy = n1.y - n2.y
-                val dist = sqrt(dx * dx + dy * dy)
-                if (dist > 0.1f) {
-                    val force = (dist - SPRING_LENGTH) * SPRING_STRENGTH
-                    val fx = (dx / dist) * force
-                    val fy = (dy / dist) * force
-
-                    if (!n1.isDragged) {
-                        n1.vx -= fx
-                        n1.vy -= fy
-                    }
-                    if (!n2.isDragged) {
-                        n2.vx += fx
-                        n2.vy += fy
-                    }
+            val painters = style.transportsOf(edge)
+            if (painters.isEmpty()) return@forEach
+            val a = point(edge.a) ?: return@forEach
+            val b = point(edge.b) ?: return@forEach
+            val middle = (a + b) / 2f
+            val spacing = 20.dp.toPx()
+            painters.forEachIndexed { index, painter ->
+                val center = middle + Offset((index - (painters.size - 1) / 2f) * spacing, 0f)
+                val iconSize = 12.dp.toPx()
+                drawCircle(style.surfaceColor, radius = 9.dp.toPx(), center = center)
+                translate(center.x - iconSize / 2f, center.y - iconSize / 2f) {
+                    with(painter) { draw(Size(iconSize, iconSize), colorFilter = style.iconFilter) }
                 }
             }
         }
 
-        // 3. Center Gravity & Integration & Animation Decay
-        nodeList.forEach { n ->
-            if (!n.isDragged) {
-                // Pull to center
-                val dx = n.x - cx
-                val dy = n.y - cy
-                n.vx -= dx * CENTER_GRAVITY
-                n.vy -= dy * CENTER_GRAVITY
-
-                // Apply velocity
-                val vMag = sqrt(n.vx * n.vx + n.vy * n.vy)
-                if (vMag > MAX_VELOCITY) {
-                    n.vx = (n.vx / vMag) * MAX_VELOCITY
-                    n.vy = (n.vy / vMag) * MAX_VELOCITY
-                }
-
-                n.x += n.vx
-                n.y += n.vy
-
-                // Damping
-                n.vx *= DAMPING
-                n.vy *= DAMPING
-            } else {
-                n.vx = 0f
-                n.vy = 0f
+        nodes.values.forEach { node ->
+            val center = Offset(node.x.dp.toPx(), node.y.dp.toPx())
+            val color = style.colorOf(node.id)
+            val label = style.measureLabel(node.label)
+            val labelMargin = 4.dp.toPx()
+            val labelOrigin = Offset(
+                x = (center.x - label.size.width / 2f)
+                    .coerceIn(labelMargin, (size.width - label.size.width - labelMargin).coerceAtLeast(labelMargin)),
+                y = (center.y + 10.dp.toPx())
+                    .coerceAtMost((size.height - label.size.height - 2.dp.toPx()).coerceAtLeast(0f))
+            )
+            // Backed by the card color, so links passing behind do not strike the name through.
+            drawRoundRect(
+                color = style.surfaceColor.copy(alpha = 0.85f),
+                topLeft = labelOrigin - Offset(3.dp.toPx(), 0f),
+                size = Size(label.size.width + 6.dp.toPx(), label.size.height.toFloat()),
+                cornerRadius = CornerRadius(3.dp.toPx())
+            )
+            if (node.pulse > 0f) {
+                drawCircle(color.copy(alpha = node.pulse * 0.35f), (8f + node.pulse * 10f).dp.toPx(), center)
             }
-
-            // Decay pulse
-            if (n.pulseLevel > 0f) {
-                n.pulseLevel = (n.pulseLevel - PULSE_DECAY).coerceAtLeast(0f)
-            }
-        }
-
-        // Decay active routes
-        val iter = activeRoutes.iterator()
-        while (iter.hasNext()) {
-            val (route, intensity) = iter.next()
-            val newIntensity = intensity - ROUTE_DECAY
-            if (newIntensity <= 0f) {
-                iter.remove()
-            } else {
-                // Ugly mutation but efficient for simulation loop
-                // We need to replace the pair since pairs are immutable
-                // Finding index is O(N) but N is small
-                val idx = activeRoutes.indexOfFirst { it.first === route && it.second == intensity }
-                if (idx >= 0) {
-                     activeRoutes[idx] = route to newIntensity
-                }
-            }
+            // The ring in the card color lifts the node off the lines running into it.
+            drawCircle(style.surfaceColor, 9.dp.toPx(), center)
+            drawCircle(color, 7.dp.toPx(), center)
+            drawText(label, color = color, topLeft = labelOrigin)
         }
     }
 }
 
+/** Everything [MeshGraphState.draw] needs from the theme. */
+internal class MeshGraphStyle(
+    val edgeColor: Color,
+    val routeColor: Color,
+    val surfaceColor: Color,
+    val iconFilter: ColorFilter,
+    val colorOf: (peerID: String) -> Color,
+    val transportsOf: (GraphEdge) -> List<Painter>,
+    val measureLabel: (String) -> TextLayoutResult
+)
+
+/** This device is always orange; everyone else keeps the color they have in chat. */
 @Composable
-fun ForceDirectedMeshGraph(
-    nodes: List<MeshGraphService.GraphNode>,
-    edges: List<MeshGraphService.GraphEdge>,
-    wifiAwarePeerIDs: Set<String> = emptySet(),
-    blePeerIDs: Set<String> = emptySet(),
-    localPeerID: String? = null,
+internal fun meshNodeColor(localPeerID: String?): (String) -> Color {
+    val palette = LocalPaperPalette.current
+    return remember(palette, localPeerID) {
+        { id -> if (id == localPeerID) palette.accentOrange else colorForPeer(PeerIdentity.mesh(id), palette) }
+    }
+}
+
+/** True for a link between this device and a peer reached directly over a given transport. */
+internal fun isDirectLink(edge: GraphEdge, transportPeerIDs: Set<String>, localPeerID: String): Boolean =
+    (edge.a == localPeerID && edge.b in transportPeerIDs) ||
+        (edge.b == localPeerID && edge.a in transportPeerIDs)
+
+@Composable
+internal fun MeshGraph(
+    state: MeshGraphState,
+    nodes: List<GraphNode>,
+    edges: List<GraphEdge>,
+    wifiAwarePeerIDs: Set<String>,
+    blePeerIDs: Set<String>,
+    localPeerID: String,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val simulation = remember { Simulation() }
-    val colorScheme = MaterialTheme.colorScheme
-    
-    // Listen for visual events
-    val debugManager = remember { DebugSettingsManager.getInstance() }
-    LaunchedEffect(Unit) {
-        debugManager.meshVisualEvents.collect { event ->
-            when (event) {
-                is MeshVisualEvent.PacketActivity -> simulation.triggerNodePulse(event.peerID)
-                is MeshVisualEvent.RouteActivity -> simulation.triggerRouteAnimation(event.route)
+    val palette = LocalPaperPalette.current
+    val labelFont = MaterialTheme.typography.labelMedium
+    val colorOf = meshNodeColor(localPeerID)
+    val textMeasurer = rememberTextMeasurer(cacheSize = 64)
+    val bluetooth = rememberVectorPainter(PaperIcons.Bluetooth)
+    val wifi = rememberVectorPainter(PaperIcons.Wifi)
+
+    val style = remember(
+        palette, labelFont, colorOf, textMeasurer, bluetooth, wifi, wifiAwarePeerIDs, blePeerIDs, localPeerID, density
+    ) {
+        val labelStyle = labelFont.copy(fontSize = 11.sp)
+        val labelConstraints = Constraints(maxWidth = with(density) { 88.dp.roundToPx() })
+        MeshGraphStyle(
+            edgeColor = palette.ink.copy(alpha = 0.38f),
+            routeColor = palette.accentGreen,
+            surfaceColor = palette.card,
+            iconFilter = ColorFilter.tint(palette.inkMuted),
+            colorOf = colorOf,
+            transportsOf = { edge ->
+                buildList {
+                    if (isDirectLink(edge, blePeerIDs, localPeerID)) add(bluetooth)
+                    if (isDirectLink(edge, wifiAwarePeerIDs, localPeerID)) add(wifi)
+                }
+            },
+            measureLabel = { text ->
+                textMeasurer.measure(
+                    text = text,
+                    style = labelStyle,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    constraints = labelConstraints
+                )
             }
-        }
+        )
     }
 
-    // We need a state that changes on every tick to trigger redraw
-    var tick by remember { mutableLongStateOf(0L) }
-
-    // Update topology when input data changes
-    LaunchedEffect(nodes, edges) {
-        simulation.updateTopology(nodes, edges)
+    LaunchedEffect(state) {
+        DebugSettingsManager.getInstance().meshVisualEvents.collect(state::onEvent)
     }
+    LaunchedEffect(state, nodes, edges) { state.setTopology(nodes, edges) }
+    LaunchedEffect(state) { state.animate() }
 
-    // Animation Loop
-    LaunchedEffect(Unit) {
-        while (true) {
-            withFrameNanos { 
-                simulation.step()
-                tick++ 
+    Canvas(
+        modifier = modifier
+            .onSizeChanged { size ->
+                with(density) { state.setSize(size.width.toDp().value, size.height.toDp().value) }
             }
-        }
-    }
-
-    BoxWithConstraints(modifier = modifier) {
-        val w = maxWidth.value * density.density
-        val h = maxHeight.value * density.density
-        
-        // Update simulation bounds if size changes
-        SideEffect {
-            simulation.width = w
-            simulation.height = h
-        }
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            // Find closest node
-                            val closest = simulation.nodes.values.minByOrNull { 
-                                val dx = it.x - offset.x
-                                val dy = it.y - offset.y
-                                dx*dx + dy*dy
-                            }
-                            if (closest != null) {
-                                val dist = sqrt((closest.x - offset.x).pow(2) + (closest.y - offset.y).pow(2))
-                                if (dist < 80f) { // Touch radius
-                                    closest.isDragged = true
-                                }
-                            }
-                        },
-                        onDragEnd = {
-                             simulation.nodes.values.forEach { it.isDragged = false }
-                        },
-                        onDragCancel = {
-                             simulation.nodes.values.forEach { it.isDragged = false }
-                        },
-                        onDrag = { change, dragAmount ->
+            .pointerInput(state) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    // Only a touch on a node is ours. Anything else must reach the page, or
+                    // the graph becomes a spot where scrolling does not work.
+                    val id = state.nodeAt(down.position.x.toDp().value, down.position.y.toDp().value)
+                        ?: return@awaitEachGesture
+                    down.consume()
+                    try {
+                        drag(down.id) { change ->
+                            val delta = change.positionChange()
                             change.consume()
-                            val dragged = simulation.nodes.values.find { it.isDragged }
-                            if (dragged != null) {
-                                dragged.x += dragAmount.x
-                                dragged.y += dragAmount.y
-                            }
+                            state.drag(id, delta.x.toDp().value, delta.y.toDp().value)
                         }
-                    )
-                }
-        ) {
-            // Read tick to ensure recomposition
-            val t = tick 
-            
-            val nodeMap = simulation.nodes
-            
-            // Draw Edges
-            simulation.edges.forEach { edge ->
-                val n1 = nodeMap[edge.a]
-                val n2 = nodeMap[edge.b]
-                
-                if (n1 != null && n2 != null) {
-                    val start = Offset(n1.x, n1.y)
-                    val end = Offset(n2.x, n2.y)
-                    val baseColor = Color(0xFF4A90E2)
-                    
-                    if (edge.isConfirmed) {
-                        drawLine(
-                            color = baseColor,
-                            start = start,
-                            end = end,
-                            strokeWidth = 5f
-                        )
-                    } else {
-                        // Unconfirmed: draw "solid" from declarer, "dashed" from other
-                        val isA = (edge.confirmedBy == edge.a)
-                        val solidStart = if (isA) start else end
-                        val solidEnd = if (isA) end else start
-
-                        val midX = (start.x + end.x) / 2
-                        val midY = (start.y + end.y) / 2
-                        val mid = Offset(midX, midY)
-
-                        drawLine(
-                            color = baseColor,
-                            start = solidStart,
-                            end = mid,
-                            strokeWidth = 4f
-                        )
-
-                        drawLine(
-                            color = baseColor.copy(alpha = 0.6f),
-                            start = mid,
-                            end = solidEnd,
-                            strokeWidth = 4f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                        )
+                    } finally {
+                        state.release(id)
                     }
                 }
             }
-            
-            // Draw Active Routes (overlay)
-            simulation.activeRoutes.forEach { (route, intensity) ->
-                val routeColor = Color(0xFFFFD700).copy(alpha = intensity) // Gold
-                val strokeW = 4f * intensity + 2f
-                
-                for (i in 0 until route.size - 1) {
-                    val p1 = nodeMap[route[i]]
-                    val p2 = nodeMap[route[i+1]]
-                    if (p1 != null && p2 != null) {
-                        drawLine(
-                            color = routeColor,
-                            start = Offset(p1.x, p1.y),
-                            end = Offset(p2.x, p2.y),
-                            strokeWidth = strokeW,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round
-                        )
-                    }
-                }
-            }
-
-            // Draw Nodes
-            val labelColor = colorScheme.onSurface.toArgb()
-            val textPaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textSize = 12.sp.toPx()
-                this.color = labelColor
-            }
-            
-            nodeMap.values.forEach { node ->
-                val center = Offset(node.x, node.y)
-                val pulse = node.pulseLevel
-                
-                // Pulse glow
-                if (pulse > 0.05f) {
-                     drawCircle(
-                        color = Color(0xFF00FF00).copy(alpha = pulse * 0.6f),
-                        radius = 16f + (pulse * 20f),
-                        center = center
-                    )
-                }
-
-                drawCircle(
-                    color = Color(0xFF00C851),
-                    radius = 16f + (pulse * 4f), // Slight scale up
-                    center = center
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = 12f + (pulse * 3f),
-                    center = center,
-                    style = Stroke(width = 2f)
-                )
-                
-                // Label
-                drawContext.canvas.nativeCanvas.drawText(
-                    node.label,
-                    node.x + 22f + (pulse * 5f), 
-                    node.y + 4f,
-                    textPaint
-                )
-            }
-        }
-
-        val iconSize = 16.dp
-        val iconSizePx = with(density) { iconSize.toPx() }
-        val halfIconSizePx = iconSizePx / 2f
-        val iconOffsetPx = with(density) { EDGE_ICON_OFFSET.toPx() }
-        val localID = localPeerID
-
-        val edgeMarkers = tick.let {
-            simulation.edges.flatMap { edge ->
-                val n1 = simulation.nodes[edge.a]
-                val n2 = simulation.nodes[edge.b]
-                if (n1 == null || n2 == null) return@flatMap emptyList()
-
-                val isWifi = shouldMarkDirectEdge(edge, wifiAwarePeerIDs, localID)
-                val isBle = shouldMarkDirectEdge(edge, blePeerIDs, localID)
-                if (!isWifi && !isBle) return@flatMap emptyList()
-
-                val markers = mutableListOf<EdgeMarker>()
-                if (isWifi) {
-                    val (x, y) = edgeMarkerPosition(n1.x, n1.y, n2.x, n2.y, iconOffsetPx, sideSign = 1f)
-                    markers.add(EdgeMarker(x, y, EdgeTransport.WIFI))
-                }
-                if (isBle) {
-                    val side = if (isWifi) -1f else 1f
-                    val (x, y) = edgeMarkerPosition(n1.x, n1.y, n2.x, n2.y, iconOffsetPx, sideSign = side)
-                    markers.add(EdgeMarker(x, y, EdgeTransport.BLE))
-                }
-                markers
-            }
-        }
-
-        edgeMarkers.forEach { marker ->
-            Icon(
-                imageVector = when (marker.transport) {
-                    EdgeTransport.WIFI -> Icons.Filled.Wifi
-                    EdgeTransport.BLE -> Icons.Outlined.Bluetooth
-                },
-                contentDescription = null,
-                tint = colorScheme.onSurface.copy(alpha = 0.82f),
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            x = (marker.x - halfIconSizePx).roundToInt(),
-                            y = (marker.y - halfIconSizePx).roundToInt()
-                        )
-                    }
-                    .size(iconSize)
-            )
-        }
+    ) {
+        state.draw(this, style)
     }
 }

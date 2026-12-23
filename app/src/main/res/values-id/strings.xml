@@ -1,259 +1,860 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bitchat</string>
-
-    <!-- Alasan izin -->
-    <string name="permission_bluetooth_rationale">Izin Bluetooth diperlukan untuk chatting langsung dengan orang lain tanpa Internet.</string>
-    <string name="permission_location_rationale">Izin lokasi diperlukan untuk menemukan perangkat terdekat melalui Bluetooth.</string>
-    <string name="permission_notification_rationale">Izin notifikasi diperlukan untuk memberitahu Anda tentang pesan baru.</string>
-
-    <!-- Placeholder / UI dasar -->
+    <string name="cashu_pay_via">bayar lewat Cashu</string>
+    <string name="cashu_payment_description">Pembayaran Cashu</string>
+    <string name="cashu_copy_token">Salin token</string>
+    <string name="cashu_redeem_wallet">Tukarkan di dompet</string>
+    <string name="cashu_redeem_web">Tukarkan di web</string>
+    <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Nama panggilan</string>
-    <string name="message_hint">Ketik pesan…</string>
     <string name="channel_password_hint">Kata sandi</string>
-    <string name="join_channel">Bergabung ke channel</string>
-    <string name="leave_channel">Keluar</string>
     <string name="send_message">Kirim</string>
-    <string name="show_commands">Tampilkan perintah</string>
     <string name="back">Kembali</string>
-    <string name="people">Orang</string>
     <string name="channels">Channel</string>
-    <string name="online_users">Pengguna online</string>
+    <string name="private_group">Grup pribadi</string>
+    <plurals name="group_member_count">
+        <item quantity="other">%1$d anggota</item>
+    </plurals>
+    <string name="cd_group_member_actions">Tindakan untuk %1$s</string>
+    <string name="group_new">Grup baru</string>
+    <string name="group_create_action">Buat grup</string>
+    <string name="group_name_hint">Nama grup (mis. Liburan Akhir Pekan)</string>
+    <string name="group_create_explanation">Pesan dienkripsi end-to-end. Pesan dikirim lewat mesh Bluetooth di sekitar dan lewat Nostr saat anggota sedang online.</string>
+    <string name="group_add_members_optional">Tambah anggota (opsional)</string>
+    <string name="group_add_members">Tambah anggota</string>
+    <string name="group_add_selected">Tambahkan</string>
+    <string name="group_no_candidates_create">Belum ada peer terdekat atau favorit yang bisa ditambahkan. Anda bisa membuat grup sekarang dan menambahkan orang nanti.</string>
+    <string name="group_no_candidates">Belum ada peer terdekat atau favorit lain yang bisa ditambahkan.</string>
+    <string name="group_info">Info grup</string>
+    <string name="group_members">Anggota</string>
+    <string name="group_members_summary">%1$d dari %2$d anggota · Terenkripsi</string>
+    <string name="group_creator">Pembuat</string>
+    <string name="group_co_admin">Admin pendamping</string>
+    <string name="group_you">%1$s (Anda)</string>
+    <string name="group_route_mesh">Bluetooth</string>
+    <string name="group_make_admin">Jadikan admin</string>
+    <string name="group_demote">Cabut hak admin</string>
+    <string name="group_remove">Keluarkan</string>
+    <string name="group_remove_title">Keluarkan %1$s?</string>
+    <string name="group_remove_explanation">Orang ini tidak bisa lagi membaca pesan baru. Pesan yang sudah diterima tetap ada di perangkatnya.</string>
+    <string name="group_leave">Keluar dari grup</string>
+    <string name="group_leave_title">Keluar dari grup ini?</string>
+    <string name="group_leave_explanation">Grup dan pesannya akan dihapus dari perangkat ini. Jika ingin kembali, admin harus menambahkan Anda lagi.</string>
+    <string name="group_usage">cara pakai: /group create &lt;nama&gt; · invite @name · remove @name · leave · list</string>
+    <string name="group_usage_create">cara pakai: /group create &lt;nama&gt;</string>
+    <string name="group_usage_invite">cara pakai: /group invite @name</string>
+    <string name="group_usage_remove">cara pakai: /group remove @name</string>
+    <string name="group_commands_mesh_only">perintah grup hanya berfungsi di obrolan mesh dan obrolan grup pribadi</string>
+    <string name="group_created">grup pribadi %1$s dibuat</string>
+    <string name="group_invited">%1$s diundang ke %2$s</string>
+    <string name="group_removed_member">%1$s dikeluarkan dan kunci grup diganti</string>
+    <string name="group_promoted">%1$s sekarang menjadi admin</string>
+    <string name="group_demoted">%1$s bukan lagi admin</string>
+    <string name="group_self_promoted">Anda sekarang menjadi admin</string>
+    <string name="group_self_demoted">Anda bukan lagi admin</string>
+    <string name="group_left">Anda keluar dari %1$s</string>
+    <string name="group_joined">Anda bergabung ke %1$s, diundang oleh %2$s</string>
+    <string name="group_removed_from">Anda dikeluarkan dari %1$s</string>
+    <string name="group_none">Anda tidak berada di grup pribadi mana pun</string>
+    <string name="group_list_header">grup pribadi:</string>
+    <string name="group_list_line">%1$s — %2$d/%3$d</string>
+    <string name="group_list_own_line">%1$s (pembuat) — %2$d/%3$d</string>
+    <string name="group_still_loading">grup pribadi masih dimuat, coba lagi sebentar lagi</string>
+    <string name="group_identity_not_ready">identitas kriptografis Anda belum siap</string>
+    <string name="group_name_too_long">nama grup maksimal 40 karakter</string>
+    <string name="group_create_failed">grup tidak bisa dibuat</string>
+    <string name="group_rotate_failed">kunci grup tidak bisa diganti</string>
+    <string name="group_leave_failed">tidak bisa keluar dari grup</string>
+    <string name="group_open_first">buka grup pribadi terlebih dahulu</string>
+    <string name="group_admins_only">hanya admin grup yang bisa melakukannya</string>
+    <string name="group_full">anggota grup maksimal %1$d orang</string>
+    <string name="group_contact_unavailable">orang itu tidak bisa dijangkau lagi</string>
+    <string name="group_user_not_found">pengguna “%1$s” tidak ditemukan</string>
+    <string name="group_not_a_member">%1$s tidak ada di grup ini</string>
+    <string name="group_name_ambiguous">ada lebih dari satu orang bernama “%1$s”; gunakan salah satu: %2$s</string>
+    <string name="group_already_member">%1$s sudah menjadi anggota</string>
+    <string name="group_not_supported">versi aplikasi %1$s belum memiliki grup pribadi</string>
+    <string name="group_support_unknown">belum ada konfirmasi bahwa %1$s mendukung grup pribadi, coba lagi sebentar lagi</string>
+    <string name="group_not_reachable">%1$s tidak ada di sekitar dan tidak bisa dijangkau lewat Nostr</string>
+    <string name="group_cannot_remove_creator">pembuat grup tidak bisa dikeluarkan</string>
+    <string name="group_cannot_demote_creator">pembuat grup selalu menjadi admin</string>
+    <string name="group_unavailable">grup pribadi ini tidak tersedia</string>
+    <string name="group_send_failed">pesan tidak bisa dienkripsi</string>
+    <string name="message_not_delivered_retry">Tidak terkirim · Ketuk untuk mencoba lagi</string>
+    <string name="media_retry_file_gone">Tidak bisa dikirim ulang: file sudah tidak ada di ponsel ini.</string>
+    <string name="group_message_not_delivered">Tidak terkirim</string>
+    <string name="network_search">Cari obrolan dan orang</string>
+    <string name="network_no_results">Tidak ada hasil</string>
+    <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
+    <string name="crew_radar_title">Radar kru</string>
+    <string name="cd_crew_radar">Buka radar kru</string>
+    <plurals name="crew_member_count">
+        <item quantity="other">%d anggota</item>
+    </plurals>
+    <string name="crew_alert_sos">%1$s mengirim SOS</string>
+    <string name="crew_alert_need_help">%1$s butuh bantuan</string>
+    <string name="crew_alert_share_to_see">Bagikan lokasi Anda untuk melihat arahnya.</string>
+    <string name="crew_alert_battery">baterai %1$d%%</string>
+    <string name="crew_compass">Kompas</string>
+    <string name="cd_crew_compass">Kompas, radar berputar mengikuti ponsel</string>
+    <string name="crew_radar_one_pin">Hanya %1$s yang berbagi lokasi. Bagikan lokasi Anda untuk melihat jarak.</string>
+    <string name="crew_radar_center_local">Berpusat pada Anda · tidak dibagikan</string>
+    <string name="crew_radar_center_member">Jarak dari %1$s</string>
+    <string name="crew_radar_center_middle">Berpusat pada kru</string>
+    <string name="crew_radar_no_pins">Belum ada yang berbagi lokasi.</string>
+    <string name="crew_radar_no_other_pins">Belum ada orang lain yang berbagi lokasi.</string>
+    <string name="cd_crew_radar_summary">Radar kru. %1$s</string>
+    <string name="cd_crew_radar_member">%1$s, %2$s ke arah %3$s</string>
+    <string name="crew_share_title">Bagikan lokasi terkini</string>
+    <string name="crew_share_off_hint">Diperbarui setiap %1$s</string>
+    <string name="crew_share_live">Sedang dibagikan</string>
+    <string name="cd_crew_share_duration">%1$s. Ubah durasi berbagi</string>
+    <string name="crew_share_locating">Mencari lokasi Anda…</string>
+    <string name="crew_share_no_fix">Tidak ada sinyal GPS. Coba di luar ruangan.</string>
+    <string name="crew_share_unavailable">Lokasi tidak tersedia</string>
+    <string name="crew_share_not_sent">Lokasi tidak terkirim</string>
+    <string name="crew_share_duration_1_h">1 jam</string>
+    <string name="crew_share_duration_3_h">3 jam</string>
+    <string name="crew_share_duration_8_h">8 jam</string>
+    <string name="crew_share_duration_until_stopped">Sampai disetop</string>
+    <plurals name="cd_crew_share_duration_hours">
+        <item quantity="other">%d jam</item>
+    </plurals>
+    <string name="crew_share_note">Khusus grup. Hilang %1$s setelah Anda berhenti.</string>
+    <string name="crew_just_now">baru saja</string>
+    <plurals name="crew_minutes_left">
+        <item quantity="other">sisa %d mnt</item>
+    </plurals>
+    <plurals name="crew_hours_left">
+        <item quantity="other">sisa %d jam</item>
+    </plurals>
+    <plurals name="crew_duration_minutes">
+        <item quantity="other">%d mnt</item>
+    </plurals>
+    <plurals name="crew_duration_seconds">
+        <item quantity="other">%d detik</item>
+    </plurals>
+    <string name="crew_location_needed">Perlu izin lokasi.</string>
+    <string name="crew_location_permission_blocked">Izin lokasi ditolak.</string>
+    <string name="crew_location_system_off">Lokasi nonaktif.</string>
+    <string name="crew_allow">Izinkan</string>
+    <string name="crew_open_settings">Buka pengaturan</string>
+    <string name="crew_check_in_hint">Kabar dikirim sebagai pesan.</string>
+    <string name="crew_check_in_hint_with_pin">Kabar dikirim bersama lokasi Anda.</string>
+    <string name="crew_status_safe">Aman</string>
+    <string name="crew_status_moving">Di jalan</string>
+    <string name="crew_status_at_meetup">Di titik kumpul</string>
+    <string name="crew_status_meetup_short">Kumpul</string>
+    <string name="crew_status_need_help">Tolong</string>
+    <string name="crew_sos_hold">Tahan untuk SOS</string>
+    <string name="crew_check_in_failed">Kabar tidak terkirim.</string>
+    <string name="crew_confirm_sos_title">Kirim SOS?</string>
+    <string name="crew_confirm_need_help_title">Minta bantuan?</string>
+    <string name="crew_confirm_urgent_text">Semua orang di %1$s langsung diberi tahu.</string>
+    <string name="crew_confirm_urgent_text_with_pin">Semua orang di %1$s langsung diberi tahu, beserta lokasi Anda.</string>
+    <string name="crew_confirm_send_sos">Kirim SOS</string>
+    <string name="crew_confirm_send_need_help">Minta bantuan</string>
+    <string name="crew_members">Kru</string>
+    <string name="crew_you">Anda</string>
+    <string name="crew_not_checked_in">Belum memberi kabar</string>
+    <string name="crew_member_is_center">pusat</string>
+    <string name="cd_crew_member_from">%1$s, %2$s dari %3$s</string>
+    <string name="crew_member_no_reference">berbagi lokasi</string>
+    <string name="crew_member_no_pin">tanpa lokasi</string>
+    <string name="crew_distance_meters">%1$d m</string>
+    <string name="crew_distance_kilometers">%1$s km</string>
+    <string name="cd_crew_battery">Baterai %1$d persen</string>
+    <string name="crew_privacy_footer">Terenkripsi · hanya di memori</string>
+    <string name="crew_direction_n">U</string>
+    <string name="crew_direction_ne">TL</string>
+    <string name="crew_direction_e">T</string>
+    <string name="crew_direction_se">TG</string>
+    <string name="crew_direction_s">S</string>
+    <string name="crew_direction_sw">BD</string>
+    <string name="crew_direction_w">B</string>
+    <string name="crew_direction_nw">BL</string>
+    <string name="cd_crew_direction_n">utara</string>
+    <string name="cd_crew_direction_ne">timur laut</string>
+    <string name="cd_crew_direction_e">timur</string>
+    <string name="cd_crew_direction_se">tenggara</string>
+    <string name="cd_crew_direction_s">selatan</string>
+    <string name="cd_crew_direction_sw">barat daya</string>
+    <string name="cd_crew_direction_w">barat</string>
+    <string name="cd_crew_direction_nw">barat laut</string>
     <string name="no_one_connected">Tidak ada yang terhubung</string>
-    <string name="emergency_clear_hint">Ketuk tiga kali untuk menghapus semua data</string>
-    <string name="your_network">Jaringan</string>
+    <string name="messages_title">Pesan</string>
+    <string name="cd_messages_unread">Pesan, ada yang belum dibaca</string>
+    <string name="profile_title">Profil</string>
+    <string name="person_mute">Bisukan</string>
+    <string name="person_block">Blokir</string>
+    <string name="person_unblock">Buka blokir</string>
+    <string name="person_unblock_title">Buka blokir %1$s?</string>
+    <string name="person_unblock_text">Anda akan menerima pesannya lagi.</string>
+    <string name="person_block_title">Blokir %1$s?</string>
+    <string name="person_block_text">Anda tidak akan menerima pesannya. Untuk membuka blokir, ketuk orang ini di Pesan.</string>
+    <string name="command_clear">Bersihkan obrolan ini</string>
+    <string name="command_clear_next">Kirim untuk membersihkan obrolan ini</string>
+    <string name="command_hug">Kirim pelukan</string>
+    <string name="command_name_next">Ketik nama, lalu kirim</string>
+    <string name="command_join">Gabung atau buat channel</string>
+    <string name="command_join_next">Ketik nama channel, lalu kirim</string>
+    <string name="command_pay">Kirim ecash Cashu</string>
+    <string name="command_pay_next">Tempel token Cashu, lalu kirim</string>
+    <string name="command_slap">Tampar seseorang dengan ikan</string>
+    <string name="command_unblock">Buka blokir seseorang</string>
+    <string name="command_block">Blokir seseorang</string>
+    <string name="command_channels">Lihat daftar channel Anda</string>
+    <string name="command_channels_next">Kirim untuk melihat daftar channel Anda</string>
+    <string name="command_group">Kelola grup pribadi</string>
+    <string name="command_group_next">Ketik create, invite, remove, leave, atau list</string>
+    <string name="command_message">Kirim pesan pribadi ke seseorang</string>
+    <string name="command_message_next">Ketik nama dan pesan, lalu kirim</string>
+    <string name="command_who">Lihat siapa saja di sekitar</string>
+    <string name="command_who_next">Kirim untuk melihat siapa saja di sekitar</string>
+    <string name="command_pass">Atur kata sandi channel</string>
+    <string name="command_pass_next">Ketik kata sandi baru, lalu kirim</string>
+    <string name="erase_everything">Hapus semuanya</string>
+    <string name="chat_empty_mesh">Belum ada orang di sekitar</string>
+    <string name="chat_empty">Belum ada pesan</string>
+    <string name="chat_empty_private">Sapa dulu, yuk</string>
+    <string name="channels_nearby">Bluetooth</string>
+    <string name="channels_nearby_wifi">Bluetooth dan Wi-Fi</string>
+    <string name="channels_teleport_subtitle">Pilih tempat di peta atau ketik geohash</string>
 
-    <!-- Optimalisasi baterai -->
-    <string name="battery_optimization_detected">Optimalisasi baterai terdeteksi</string>
-    <string name="battery_optimization_disabled">Optimalisasi baterai dinonaktifkan</string>
-    <string name="battery_optimization_checking">Memeriksa optimalisasi baterai</string>
-    <string name="battery_optimization_why_disable">Mengapa menonaktifkan optimalisasi baterai?</string>
-    <string name="battery_optimization_explanation">bitchat berjalan di latar belakang untuk mempertahankan koneksi mesh dengan perangkat terdekat. Optimalisasi baterai dapat mengganggu koneksi ini, menyebabkan pesan tertunda atau hilang.\n\nMenonaktifkan optimalisasi baterai memastikan komunikasi peer-to-peer yang andal.</string>
-    <string name="battery_optimization_disable_button">Nonaktifkan optimalisasi baterai</string>
-    <string name="battery_optimization_note">Catatan: Anda dapat mengubahnya nanti di Pengaturan Android &gt; Aplikasi &gt; bitchat &gt; Baterai.</string>
-    <string name="battery_optimization_not_supported_explanation">Perangkat Anda tidak memerlukan pengaturan optimalisasi baterai. bitchat akan berjalan normal.</string>
-    <string name="retry">Coba lagi</string>
     <string name="skip">Lewati</string>
 
-    <!-- Notifikasi -->
-    <string name="notification_summary_more">dan %1$d lagi</string>
+    <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d pesan dari %2$d orang</string>
     <string name="notification_more_conversations">dan %1$d percakapan lagi</string>
-    <string name="notification_active_peers_title">bitchatter terdekat!</string>
+    <string name="notification_active_peers_title">ada bitchatter di sekitar!</string>
     <plurals name="notification_active_peers_body">
-        <item quantity="other">%1$d orang terdekat</item>
+        <item quantity="other">%1$d orang di sekitar</item>
     </plurals>
     <string name="notification_new_messages">Pesan baru</string>
     <string name="notification_new_location_messages">Pesan lokasi baru</string>
     <string name="notification_mentions_in">Disebut di %1$s</string>
     <string name="notification_mentions_in_more">Disebut di %1$s (+%2$d lagi)</string>
-    <string name="notification_mentions_in_plural">%1$d penyebutan di %2$s</string>
+    <string name="notification_mentions_in_plural">%1$d sebutan di %2$s</string>
     <string name="notification_new_activity_in">Aktivitas baru di %1$s</string>
     <string name="notification_messages_in">Pesan di %1$s</string>
-    <string name="notification_joined_conversation">%1$s bergabung dengan percakapan</string>
-    <string name="notification_geohash_summary_title_mentions">bitchat – %1$d penyebutan</string>
-    <string name="notification_geohash_summary_title">bitchat – Chat lokasi</string>
+    <string name="notification_joined_conversation">%1$s bergabung dalam percakapan</string>
+    <string name="notification_geohash_summary_title_mentions">bitchat - %1$d sebutan</string>
+    <string name="notification_geohash_summary_title_replies">bitchat - %1$d balasan</string>
+    <string name="notification_geohash_summary_title_attention">bitchat - %1$d balasan dan sebutan</string>
+    <string name="notification_geohash_summary_title">bitchat - Obrolan lokasi</string>
     <string name="notification_geohash_summary_text">%1$d pesan dari %2$d lokasi</string>
-    <string name="notification_mesh_mention_title_singular">Disebut di Mesh Chat</string>
-    <string name="notification_mesh_mention_title_plural">%1$d penyebutan di Mesh Chat</string>
+    <string name="notification_mesh_mention_title_singular">Disebut di Obrolan Mesh</string>
+    <string name="notification_mesh_mention_title_plural">%1$d sebutan di Obrolan Mesh</string>
+    <string name="notification_mesh_reply_title_singular">Balasan di Obrolan Mesh</string>
+    <string name="notification_mesh_reply_title_plural">%1$d balasan dan sebutan di Obrolan Mesh</string>
+    <string name="notification_mesh_mention_redacted_title">Aktivitas obrolan mesh</string>
+    <string name="notification_geohash_reply_in">Balasan di %1$s</string>
+    <string name="notification_geohash_replies_in_plural">%1$d balasan di %2$s</string>
+    <string name="notification_geohash_attention_in_plural">%1$d balasan dan sebutan di %2$s</string>
     <string name="notification_more_locations">dan %1$d lokasi lagi</string>
     <string name="notification_and_more">dan %1$d lagi</string>
 
-    <!-- Aksesibilitas favorit -->
-    <string name="cd_add_favorite">Tambah ke favorit</string>
-    <string name="cd_remove_favorite">Hapus dari favorit</string>
-    <string name="cd_add_bookmark">Tambah bookmark</string>
+    <!-- Mesh Service Foreground Notification -->
+    <string name="mesh_service_channel_name">Layanan latar belakang mesh</string>
+    <string name="mesh_service_channel_desc">Menjaga mesh Bluetooth tetap berjalan di latar belakang</string>
+    <string name="mesh_service_notification_content">Mesh berjalan — %1$d peer</string>
+    <string name="mesh_service_notification_sharing_one">Mesh berjalan — %1$d peer · Berbagi lokasi terkini dengan %2$s</string>
+    <string name="mesh_service_notification_sharing_many">Mesh berjalan — %1$d peer · Berbagi lokasi terkini dengan %2$d grup</string>
+    <string name="mesh_service_notification_sharing_generic">Mesh berjalan — %1$d peer · Berbagi lokasi terkini</string>
+    <string name="crew_service_notification_sharing_one">Berbagi lokasi terkini dengan %1$s</string>
+    <string name="crew_service_notification_sharing_many">Berbagi lokasi terkini dengan %1$d grup</string>
+    <string name="crew_service_notification_sharing_generic">Berbagi lokasi terkini</string>
+    <string name="crew_service_notification_redacted">Lokasi terkini aktif</string>
+    <string name="notification_action_stop_sharing">Berhenti berbagi</string>
 
-    <!-- Header chat &amp; aksesibilitas -->
-    <string name="cd_nostr_reachable">Dapat dijangkau melalui Nostr</string>
-    <string name="cd_unread_private_messages">Pesan pribadi yang belum dibaca</string>
-    <string name="cd_teleported">Diteleportasi</string>
+    <!-- Favorites accessibility -->
+    <string name="cd_favorite">Favorit</string>
+    <string name="cd_favorited_you">Menjadikan Anda favorit</string>
+    <string name="cd_add_bookmark">Tambahkan bookmark</string>
+
+    <!-- Chat header &amp; accessibility -->
+    <string name="cd_delivery_sending">Pesan sedang dikirim</string>
+    <string name="cd_delivery_sent">Pesan terkirim</string>
+    <string name="cd_delivery_delivered">Pesan sampai</string>
+    <string name="cd_delivery_read">Pesan dibaca</string>
+    <string name="cd_delivery_failed">Pesan gagal dikirim</string>
+    <string name="cd_delivery_partial">Pesan sedang dikirim, %1$d dari %2$d bagian sampai</string>
+    <string name="a11y_incoming_message">Pesan baru dari %1$s: %2$s</string>
+    <string name="a11y_incoming_voice_message">Pesan suara</string>
+    <string name="offline_not_in_mesh">Offline · tidak di mesh</string>
+    <string name="offline_reachable_via_nostr">Tidak di mesh · Nostr tersedia</string>
+    <string name="delete">Hapus</string>
+    <string name="clear">Bersihkan</string>
+    <string name="loading_conversations">Memuat percakapan pribadi…</string>
+    <string name="conversation_storage_error">Percakapan pribadi tidak bisa dimuat</string>
+    <string name="no_conversations_yet">Percakapan pribadi akan muncul di sini</string>
+    <string name="mark_read">Tandai sudah dibaca</string>
+    <string name="mark_unread">Tandai belum dibaca</string>
+    <string name="pin_conversation">Sematkan percakapan</string>
+    <string name="unpin_conversation">Lepas sematan percakapan</string>
+    <string name="mute_conversation">Bisukan percakapan</string>
+    <string name="unmute_conversation">Bunyikan percakapan</string>
+    <string name="conversation_actions">Tindakan percakapan</string>
+    <string name="conversation_unread_count">%1$d pesan belum dibaca</string>
+    <string name="conversation_read">Dibaca</string>
+    <string name="conversation_draft_preview">Draf: %1$s</string>
+    <string name="conversation_you_preview">Anda: %1$s</string>
+    <string name="conversation_you_reacted">Anda bereaksi %1$s</string>
+    <string name="conversation_delete_failed">Percakapan tidak bisa dihapus</string>
+    <string name="conversation_deleted">Percakapan dengan %1$s dihapus</string>
+    <string name="undo">Urungkan</string>
+    <string name="conversation_restore_failed">Percakapan tidak bisa dipulihkan</string>
+    <string name="notification_reply">Balas</string>
+    <string name="notification_mark_read">Tandai dibaca</string>
+    <string name="notification_private_message">Pesan pribadi baru</string>
+    <string name="notification_content_hidden">Buka bitchat untuk melihatnya</string>
+    <string name="notification_group_invite_title">Ditambahkan ke %1$s</string>
+    <string name="notification_group_invite_redacted_title">Undangan grup baru</string>
+    <string name="notification_group_removed_title">Dikeluarkan dari %1$s</string>
+    <string name="notification_group_removed_body">Anda dikeluarkan dari %1$s</string>
+    <string name="notification_group_admin_promoted_title">Admin di %1$s</string>
+    <string name="notification_group_admin_promoted_body">Anda sekarang menjadi admin grup</string>
+    <string name="notification_group_admin_demoted_title">Perubahan admin di %1$s</string>
+    <string name="notification_group_admin_demoted_body">Anda bukan lagi admin grup</string>
+    <string name="notification_group_update_redacted_title">Pembaruan grup</string>
+    <string name="notification_channel_direct_messages">Pesan pribadi</string>
+    <string name="notification_channel_direct_messages_description">Notifikasi untuk pesan pribadi dari pengguna lain</string>
+    <string name="notification_channel_geohash">Obrolan geohash</string>
+    <string name="notification_channel_geohash_description">Notifikasi untuk sebutan dan pesan di channel lokasi geohash</string>
+    <string name="notification_channel_crew_check_ins">Kabar kru</string>
+    <string name="notification_channel_crew_check_ins_description">Notifikasi untuk kabar di radar kru dan peringatan SOS</string>
+    <string name="notification_crew_checkin_title_sos">%1$s mengirim SOS · %2$s</string>
+    <string name="notification_crew_checkin_title_need_help">%1$s butuh bantuan · %2$s</string>
+    <string name="notification_crew_checkin_location_shared">Lokasi dibagikan</string>
+    <string name="notification_crew_checkin_redacted_title">Kabar dari kru</string>
+    <string name="notification_crew_checkin_urgent_redacted_title">Kabar mendesak dari kru</string>
+    <string name="notification_favorite_title">%1$s menjadikan Anda favorit</string>
+    <string name="notification_favorite_body_mutual">Saling favorit — Anda bisa berkirim pesan lewat Nostr</string>
+    <string name="notification_favorite_body_one_way">Jadikan favorit juga agar tetap bisa berkirim pesan lewat Nostr</string>
+    <string name="notification_favorite_redacted_title">Favorit baru</string>
+    <string name="notification_channel_place_feed">Feed tempat</string>
+    <string name="notification_channel_place_feed_description">Notifikasi untuk balasan dan reaksi pada postingan Anda di Feed tempat</string>
+    <string name="notification_place_feed_reply_title">Balasan di %1$s</string>
+    <string name="notification_place_feed_reaction_title">Reaksi di %1$s</string>
+    <string name="notification_place_feed_reaction_body">%1$s memberi reaksi %2$s pada postingan Anda</string>
+    <string name="notification_place_feed_redacted_title">Aktivitas Feed tempat</string>
+    <string name="you">Anda</string>
+    <string name="cd_teleported">Teleportasi</string>
     <string name="cd_open_location_channels">Buka pengaturan lokasi dan channel</string>
     <string name="cd_connected_peers">Peer yang terhubung</string>
     <string name="cd_geohash_participants">Peserta geohash</string>
-    <string name="cd_ready_for_handshake">Siap untuk handshake</string>
-    <string name="cd_handshake_in_progress">Handshake sedang berlangsung</string>
-    <string name="cd_encrypted">Terenkripsi end-to-end</string>
     <string name="cd_handshake_failed">Handshake gagal</string>
 
-    <!-- Dialog penampil file -->
-    <string name="file_viewer_title">📎 File diterima</string>
-    <string name="file_viewer_name">📄 %1$s</string>
-    <string name="file_viewer_size">📏 Ukuran: %1$s</string>
-    <string name="file_viewer_type">🏷️ Jenis: %1$s</string>
-    <string name="file_viewer_open_save">📂 Buka / Simpan</string>
-    <string name="close_with_emoji">❌ Tutup</string>
-    <string name="pick_image">Pilih gambar</string>
+    <!-- One-shot private-media downgrade consent -->
+    <string name="private_media_legacy_title">Kirim tanpa enkripsi end-to-end?</string>
+    <string name="private_media_legacy_body">%1$s tidak bisa dikirim dengan enkripsi ke %2$s karena versi aplikasinya lebih lama. %3$s</string>
+    <string name="private_media_legacy_send_once">Kirim file ini sekali saja</string>
 
-    <!-- Sheet tentang -->
-    <string name="about_offline_mesh_title">Chat Mesh Offline</string>
-    <string name="about_offline_mesh_desc">Berkomunikasi langsung melalui Bluetooth LE tanpa Internet atau server. Pesan diteruskan melalui perangkat terdekat untuk memperluas jangkauan.</string>
-    <string name="about_online_geohash_title">Channel Geohash Online</string>
-    <string name="about_online_geohash_desc">Terhubung dengan orang-orang di area Anda melalui channel berbasis geohash. Perluas mesh melalui relay Internet publik.</string>
+    <!-- Panic wipe confirmation and outcome -->
+    <string name="panic_confirm_title">Hapus semuanya?</string>
+    <string name="panic_confirm_body">Identitas, kunci, pesan, dan media Anda di perangkat ini akan dihapus permanen dan identitas baru akan dibuat. Tindakan ini tidak bisa diurungkan.</string>
+    <string name="panic_confirm_action">Hapus</string>
+    <string name="system_panic_completed">semua data dihapus — identitas baru dibuat</string>
+    <string name="system_panic_incomplete">penghapusan belum tuntas — sebagian data mungkin masih tersisa. ketuk foto Anda tiga kali untuk mencoba lagi.</string>
+    <string name="wipe_incomplete_title">Penghapusan belum selesai</string>
+    <string name="wipe_incomplete_body">Sebagian data mungkin masih ada di perangkat ini. bitchat tidak akan dibuka sampai penghapusan selesai.</string>
+    <string name="wipe_incomplete_retry">Selesaikan penghapusan</string>
+    <string name="wipe_incomplete_retrying">Menghapus…</string>
+
+    <!-- File viewer dialog -->
+    <string name="file_viewer_title">📎 File diterima</string>
+    <string name="file_viewer_open_save">📂 Buka / Simpan</string>
+    <string name="pick_image">Pilih gambar</string>
+    <string name="cd_save_current_image">Simpan gambar ini</string>
+    <string name="cd_close">Tutup</string>
+    <string name="toast_image_saved">Gambar disimpan ke Download</string>
+    <string name="toast_failed_to_save_image">Gagal menyimpan gambar</string>
+    <string name="cd_image_index_of">Gambar %1$d dari %2$d</string>
+    <string name="cd_pick_file">Pilih file</string>
+
+    <!-- About sheet -->
+    <string name="about_tagline">Obrolan untuk grup kecil</string>
+
+    <!-- About sheet: tabs -->
+    <string name="about_tab_info">Info</string>
+    <string name="about_tab_settings">Pengaturan</string>
+
+    <!-- About sheet: how-to-use instructions -->
+    <string name="about_how_to_use_heading">Cara menggunakan</string>
+    <string name="about_howto_nickname">Ketuk foto Anda untuk mengubah nama panggilan</string>
+    <string name="about_howto_channels">Ketuk nama channel untuk berganti channel</string>
+    <string name="about_howto_people">Ketuk ikon pesan untuk melihat obrolan Anda dan siapa saja yang ada di sini</string>
+    <string name="about_howto_bookmark">Tandai channel dengan bookmark agar tetap ada di daftar Anda</string>
+    <string name="about_howto_mention">Ketik @ untuk menyebut seseorang</string>
+    <string name="about_howto_commands">Ketik / untuk melihat perintah yang tersedia</string>
+    <string name="about_howto_panic">Ketuk foto Anda tiga kali untuk menghapus semuanya</string>
+
+    <!-- About sheet: section labels -->
+    <string name="about_section_about">Tentang</string>
+    <string name="about_section_theme">Tema</string>
+    <string name="about_section_settings">Pengaturan</string>
+
+    <!-- About sheet: feature list -->
+    <string name="about_no_tracking_title">Tanpa pelacakan</string>
+    <string name="about_no_tracking_desc">Tanpa server, akun, atau pengumpulan data.</string>
+
+    <!-- About sheet: settings labels -->
+    <string name="about_tor_title">Jaringan Tor</string>
+    <string name="about_difficulty">Tingkat kesulitan</string>
+    <string name="pow_under_a_second">kurang dari 1 detik</string>
+    <string name="place_feed_settings_pow_under_a_second">Kurang dari 1 detik per postingan</string>
+    <string name="about_live_voice_title">Bicara langsung</string>
+    <string name="about_live_voice_desc">Putar suara secara langsung di mesh; pesan suara selalu dikirim saat tombol dilepas</string>
+    <string name="about_difficulty_value">%1$d bit • %2$s</string>
+
+    <string name="about_offline_mesh_title">Komunikasi offline</string>
+    <string name="about_offline_mesh_desc">Mengobrol lewat mesh Bluetooth tanpa internet dan tanpa server. Pesan diteruskan oleh perangkat di sekitar untuk memperluas jangkauan.</string>
+    <string name="about_online_geohash_title">Channel lokal</string>
+    <string name="about_online_geohash_desc">Channel geohash menghubungkan Anda dengan orang di sekitar dan memperluas mesh lewat relay publik.</string>
     <string name="about_e2e_title">Enkripsi end-to-end</string>
     <string name="about_e2e_desc">Pesan pribadi dienkripsi. Pesan channel bersifat publik.</string>
     <string name="about_system">Sistem</string>
     <string name="about_light">Terang</string>
     <string name="about_dark">Gelap</string>
-    <string name="about_pow">Proof of Work</string>
-    <string name="about_pow_off">PoW mati</string>
-    <string name="about_pow_on">PoW hidup</string>
-    <string name="about_pow_tip">Tambahkan proof of work ke pesan geohash untuk mempersulit spam.</string>
-    <string name="about_pow_difficulty">Kesulitan: %1$d bit (~%2$s)</string>
-    <string name="about_pow_difficulty_attempts">Kesulitan %1$d memerlukan ~%2$s percobaan hash</string>
-    <string name="about_pow_desc_none">tidak ada proof of work yang diperlukan</string>
-    <string name="about_pow_desc_very_low">sangat rendah – perlindungan spam minimal</string>
-    <string name="about_pow_desc_low">rendah – perlindungan spam dasar</string>
-    <string name="about_pow_desc_medium">sedang – perlindungan spam yang baik</string>
-    <string name="about_pow_desc_high">tinggi – perlindungan spam yang kuat</string>
-    <string name="about_pow_desc_very_high">sangat tinggi – dapat menyebabkan keterlambatan</string>
-    <string name="about_pow_desc_extreme">ekstrem – memerlukan daya komputasi yang signifikan</string>
+    <string name="chat_ui_matrix">Matrix</string>
+    <string name="chat_ui_paper">Kertas</string>
+    <string name="about_pow">Proof of work</string>
+    <string name="about_pow_tip">Tambahkan proof of work ke pesan geohash untuk mencegah spam.</string>
+    <string name="about_spam_filter_title">Filter spam</string>
+    <string name="about_spam_filter_desc">Sembunyikan pesan publik dari orang yang mengirim terlalu cepat, mengulang pesan, atau membanjiri obrolan dengan tautan.</string>
+    <string name="about_pow_desc_none">Tidak perlu proof of work</string>
+    <string name="about_pow_desc_very_low">Sangat rendah – perlindungan spam minimal</string>
+    <string name="about_pow_desc_low">Rendah – perlindungan spam dasar</string>
+    <string name="about_pow_desc_medium">Sedang – perlindungan spam yang baik</string>
+    <string name="about_pow_desc_high">Tinggi – perlindungan spam yang kuat</string>
+    <string name="about_pow_desc_very_high">Sangat tinggi – bisa menyebabkan jeda</string>
+    <string name="about_pow_desc_extreme">Ekstrem – butuh daya komputasi besar</string>
     <string name="about_network">Jaringan</string>
-    <string name="about_tor_off">Tor mati</string>
-    <string name="about_tor_on">Tor hidup</string>
-    <string name="about_tor_route">Rutekan lalu lintas Internet melalui Tor untuk privasi ekstra.</string>
-    <string name="about_tor_status">Status Tor: %1$s, Bootstrap %2$d%%</string>
-    <string name="about_last">Terakhir: %1$s</string>
-    <string name="about_emergency_title">Hapus data darurat</string>
+    <string name="about_tor_route">Arahkan internet lewat Tor untuk privasi ekstra.</string>
     <string name="about_debug_settings">Pengaturan debug</string>
-    <string name="about_footer">Sumber Terbuka • Privasi Pertama • Terdesentralisasi</string>
+    <string name="about_footer">Sumber terbuka • Utamakan privasi • Terdesentralisasi</string>
     <string name="close_plain">Tutup</string>
-    <string name="cancel_lower">batal</string>
+    <string name="cancel_lower">Batal</string>
 
-    <!-- Deskripsi konten umum -->
-    <string name="cd_warning">Peringatan</string>
-    <string name="cd_unread_message">Pesan yang belum dibaca</string>
+    <!-- APK Sharing -->
+    <string name="share_bitchat_title">Bagikan bitchat</string>
+    <string name="share_apk_title">Bagikan aplikasi bitchat</string>
+    <string name="share_apk_explanation">File instalasi bitchat akan dibagikan agar orang lain bisa memasang aplikasi tanpa akses internet. Cocok untuk memperluas jaringan mesh!</string>
+    <string name="share_apk_receiver_instructions">Penerima perlu:\n• Mengaktifkan “Instal dari sumber tidak dikenal” di pengaturan Android\n• Mencopot bitchat yang sudah terpasang terlebih dahulu (tanda tangannya berbeda)</string>
+    <string name="share_apk_confirm">Bagikan aplikasi</string>
+    <string name="share_apk_chooser_title">Bagikan bitchat lewat…</string>
+    <string name="share_apk_error">Aplikasi gagal disiapkan untuk dibagikan. Coba lagi.</string>
+
+    <!-- Universal APK Preparation -->
+    <string name="prepare_apk_title">Siapkan aplikasi untuk dibagikan</string>
+    <string name="prepare_apk_ready_title">Aplikasi siap dibagikan secara offline</string>
+    <string name="prepare_apk_status_not_downloaded">Belum siap • Ketuk untuk mengunduh</string>
+    <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
+    <string name="prepare_apk_ready_detail">Siap dibagikan • %1$s • %2$d MB\n%3$s</string>
+    <string name="prepare_apk_status_resumable">%1$s • %2$d%% diunduh</string>
+    <string name="prepare_apk_source_installed">Yang dibagikan: APK yang terpasang ini</string>
+    <string name="prepare_apk_source_installed_arm64">Yang dibagikan: APK yang terpasang ini • khusus perangkat ARM64</string>
+    <string name="prepare_apk_source_downloaded">Yang dibagikan: APK universal terunduh yang sudah diverifikasi</string>
+    <string name="prepare_apk_update_available">Versi %1$s tersedia. Anda bisa tetap membagikan APK ini atau mengunduh pembaruannya.</string>
+    <string name="prepare_apk_update_warning">Versi baru tersedia</string>
+    <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
+    <string name="prepare_apk_get_universal">Unduh APK universal</string>
+    <string name="prepare_apk_retry">Coba unduh lagi</string>
+    <string name="prepare_apk_status_downloading">Mengunduh… %1$d%%</string>
+    <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
+    <string name="prepare_apk_phase_awaiting_connectivity">Menunggu jaringan…</string>
+    <string name="prepare_apk_phase_retrying">Mencoba lagi…</string>
+    <string name="prepare_apk_phase_selecting_source">Memilih sumber unduhan…</string>
+    <string name="prepare_apk_phase_awaiting_route">Menunggu Tor…</string>
+    <string name="prepare_apk_phase_transferring">Mengunduh…</string>
+    <string name="prepare_apk_phase_verifying_signature">Memverifikasi tanda tangan…</string>
+    <string name="prepare_apk_stop">Hentikan unduhan</string>
+    <string name="prepare_apk_button_delete">Hapus</string>
+    <string name="prepare_apk_dialog_title">Unduh APK universal?</string>
+    <string name="prepare_apk_update_dialog_title">Unduh APK universal yang lebih baru?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">APK universal terverifikasi akan diunduh dari sumber yang dikonfigurasi. Anda hanya perlu melakukannya sekali.</string>
+    <string name="prepare_apk_update_dialog_message">Versi %1$s tersedia di GitHub (%2$d MB). APK Anda saat ini tetap bisa dibagikan selama pengunduhan.</string>
+    <string name="prepare_apk_dialog_confirm">Unduh</string>
+    <!--
+    Download failures. These are named in the util layer, which has no Context, and resolved at
+    the presentation boundary: the row resolves its own status text, the ViewModel resolves the
+    toast shown when an APK is still shareable.
+  -->
+    <string name="prepare_apk_error_rate_limited">%1$s sedang membatasi jumlah permintaan. Coba lagi nanti.</string>
+    <string name="prepare_apk_error_no_universal">%1$s saat ini tidak memiliki APK universal.</string>
+    <string name="prepare_apk_error_http">Unduhan dari %1$s gagal: HTTP %2$s %3$s</string>
+    <string name="prepare_apk_error_generic">Unduhan gagal. Coba lagi.</string>
+    <string name="prepare_apk_error_storage_needed">Penyimpanan tidak cukup: perlu %1$s MB, tersedia %2$s MB.</string>
+    <string name="prepare_apk_error_no_sources">Belum ada sumber unduhan APK yang dikonfigurasi.</string>
+    <string name="prepare_apk_error_tor_connecting">Tor masih menghubungkan. Coba lagi saat Tor sudah siap.</string>
+    <string name="prepare_apk_error_no_url">%1$s tidak memiliki URL APK yang bisa digunakan.</string>
+    <string name="prepare_apk_error_unreachable">%1$s tidak bisa dijangkau.</string>
+    <string name="prepare_apk_error_insecure_redirect">%1$s mengalihkan ke URL yang tidak aman.</string>
+    <string name="prepare_apk_error_resume_rejected">%1$s menolak posisi unduhan yang tersimpan. Percobaan berikutnya akan mengulang unduhan dari awal.</string>
+    <string name="prepare_apk_error_incomplete">Unduhan dari %1$s berakhir sebelum semua data diterima. Unduhan bisa dilanjutkan.</string>
+    <string name="prepare_apk_error_invalid_resume">%1$s memberikan respons lanjutan yang tidak valid. Percobaan berikutnya akan mengulang unduhan dari awal.</string>
+    <string name="prepare_apk_error_untrusted_key">APK dari %1$s tidak ditandatangani dengan kunci rilis bitchat yang tepercaya.</string>
+    <string name="prepare_apk_error_not_universal">%1$s memberikan APK untuk arsitektur tertentu, bukan APK universal yang diperlukan.</string>
+    <string name="prepare_apk_error_apk_unreadable">APK yang diunduh tidak bisa dibaca.</string>
+    <string name="prepare_apk_error_not_bitchat">File yang diunduh bukan APK bitchat.</string>
+    <string name="prepare_apk_error_no_version">APK yang diunduh tidak memiliki informasi versi.</string>
+    <string name="prepare_apk_error_source_failed">Unduhan dari %1$s gagal.</string>
+    <string name="prepare_apk_error_all_sources">Semua sumber APK yang dikonfigurasi gagal.</string>
+    <string name="prepare_apk_delete_confirm">Hapus APK yang tersimpan?</string>
+    <string name="prepare_apk_delete_message">Ini akan mengosongkan penyimpanan sekitar %1$d MB.</string>
+    <string name="prepare_apk_download_interrupted">Unduhan terputus</string>
+    <string name="prepare_apk_download_cancelled">Unduhan dibatalkan</string>
+    <string name="apk_download_notification_title">Mengunduh APK universal</string>
+    <string name="apk_download_channel_name">Unduhan APK</string>
+
+    <!-- Hotspot Sharing -->
+    <string name="hotspot_share_via">Bagikan lewat hotspot</string>
+    <string name="hotspot_share_via_subtitle">Buat hotspot Wi-Fi untuk berbagi secara offline</string>
+    <string name="hotspot_share_other">Bagikan lewat Quick Share</string>
+    <string name="hotspot_share_other_subtitle">Gunakan fitur berbagi standar Android</string>
+    <string name="hotspot_disconnect_title">Putuskan koneksi Wi-Fi Direct saat ini?</string>
+    <string name="hotspot_disconnect_message">Memulai hotspot akan memutus koneksi Wi-Fi Direct saat ini. Cast, Android Auto, Quick Share, atau koneksi terdekat lainnya mungkin terganggu.</string>
+    <string name="hotspot_disconnect_confirm">Putuskan dan mulai</string>
+
+    <!-- Generic content descriptions -->
+    <string name="cd_direct_wifi_aware">Wi-Fi Aware langsung</string>
+    <string name="cd_direct_bluetooth">Bluetooth langsung</string>
+    <string name="cd_routed_mesh">Lewat mesh</string>
     <string name="cd_open_map">Buka peta</string>
     <string name="cd_remove_bookmark">Hapus bookmark</string>
-    <string name="cd_teleport">Teleportasi</string>
+    <string name="notification_action_quit_bitchat">Keluar dari bitchat</string>
+    <string name="about_background_title">Jalankan di latar belakang</string>
+    <string name="about_background_desc">Jaga mesh tetap aktif saat aplikasi ditutup (layanan latar depan)</string>
     <string name="cd_leave_channel">Keluar dari channel</string>
-    <string name="cd_reachable_via_nostr">Dapat dijangkau melalui Nostr</string>
-    <string name="cd_offline_favorite">Favorit (offline)</string>
     <string name="cd_decrease_precision">Kurangi presisi</string>
     <string name="cd_increase_precision">Tingkatkan presisi</string>
-    <string name="cd_scroll_to_bottom">Gulir ke bawah</string>
+    <string name="cd_scroll_to_bottom">Gulir ke paling bawah</string>
     <string name="cd_file">File</string>
     <string name="cd_image">Gambar</string>
     <string name="cd_cancel">Batal</string>
     <string name="cd_link">Tautan</string>
-    <string name="cd_pick_media">Pilih media</string>
-    <string name="cd_pick_file">Pilih file</string>
-    <string name="cd_save_current_image">Simpan gambar saat ini</string>
-    <string name="cd_close">Tutup</string>
-    <string name="cd_image_index_of">Gambar %1$d dari %2$d</string>
     <string name="cd_record_voice">Rekam pesan suara</string>
-    <string name="cd_offline_mesh_chat">Chat Mesh Offline</string>
-    <string name="cd_online_geohash_channels">Channel Geohash Online</string>
-    <string name="cd_end_to_end_encryption">Enkripsi end-to-end</string>
+    <string name="cd_pick_media">Pilih media</string>
 
-    <!-- Gambar &amp; file -->
-    <string name="image_page_of">Gambar %1$d dari %2$d</string>
     <string name="image_unavailable">Gambar tidak tersedia</string>
-    <string name="image_saved_to_downloads">Gambar disimpan ke \"Downloads\"</string>
-    <string name="image_save_failed">Gagal menyimpan gambar</string>
-    <string name="toast_image_saved">Gambar disimpan ke \"Downloads\"</string>
-    <string name="toast_failed_to_save_image">Gagal menyimpan gambar</string>
-    <string name="pick_file">Pilih file</string>
-    <string name="file_unavailable">[File tidak tersedia]</string>
-    <string name="unknown">tidak diketahui</string>
+    <string name="remote_media_photo">Foto</string>
+    <string name="remote_media_voice_note">Pesan suara</string>
+    <string name="remote_media_file">File</string>
+    <string name="remote_media_tap_to_load">Ketuk untuk memuat dari internet</string>
+    <string name="remote_media_loading">Memuat…</string>
+    <string name="remote_media_tap_to_retry">%1$s Ketuk untuk mencoba lagi.</string>
+    <string name="remote_media_not_sent">Media pribadi tidak terkirim: %1$s</string>
+    <string name="private_media_unsupported_standard_nostr">Media pribadi tidak bisa dikirim ke kontak Nostr ini. Aplikasinya hanya menerima teks.</string>
+    <string name="remote_media_error_tor">Tor belum terhubung.</string>
+    <string name="remote_media_error_server">Server media tidak bisa dijangkau.</string>
+    <string name="remote_media_error_gone">File sudah tidak tersedia.</string>
+    <string name="remote_media_error_unsafe">File tidak lolos pemeriksaan keamanan.</string>
+    <string name="remote_media_error_too_large">Ukuran file lebih dari 2 MB.</string>
+    <string name="remote_media_error_type">Hanya foto dan pesan suara yang bisa dikirim lewat internet.</string>
+    <string name="remote_media_error_recipient">Kontak ini tidak bisa lagi dijangkau lewat internet.</string>
+    <string name="remote_media_error_storage">File tidak bisa dibaca atau disimpan.</string>
+    <string name="file_unavailable">[file tidak tersedia]</string>
+    <string name="unknown">Tidak diketahui</string>
 
-    <!-- Sheet aksi pengguna -->
-    <string name="choose_action_message_or_user">Pilih aksi untuk pesan atau pengguna ini</string>
-    <string name="choose_action_user">Pilih aksi untuk pengguna ini</string>
+    <!-- Chat user sheet actions -->
+    <string name="choose_action_message_or_user">Pilih tindakan untuk pesan atau pengguna ini</string>
+    <string name="choose_action_user">Pilih tindakan untuk pengguna ini</string>
     <string name="action_reply_title">Balas</string>
     <string name="reply_banner_title">Membalas @%1$s</string>
     <string name="cd_cancel_reply">Batalkan balasan</string>
     <string name="cd_quoted_message">Balasan untuk %1$s: %2$s</string>
     <string name="reply_show_original">Tampilkan pesan asli</string>
     <string name="reply_original_not_loaded">Pesan asli tidak ada di obrolan ini</string>
+    <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
     <string name="reply_preview_photo">Foto</string>
     <string name="reply_preview_voice">Pesan suara</string>
-    <string name="reply_preview_file">Berkas</string>
+    <string name="reply_preview_file">File</string>
+    <string name="action_save_photo_title">Simpan foto</string>
     <string name="action_copy_message_title">Salin pesan</string>
-    <string name="action_copy_message_subtitle">Salin pesan ini ke clipboard</string>
+    <string name="action_copy_message_subtitle">Salin pesan ini ke papan klip</string>
     <string name="action_block_title">Blokir %1$s</string>
     <string name="action_block_subtitle">Blokir semua pesan dari pengguna ini</string>
+    <string name="action_private_message_title">Kirim pesan ke %1$s</string>
+    <string name="action_private_message_subtitle">Kirim pesan pribadi</string>
 
-    <!-- Sheet channel geohash -->
-    <string name="location_channels_title">#Channel lokasi</string>
-    <string name="location_channels_desc">Chat dengan orang-orang di dekat Anda melalui channel geohash. Hanya geohash kasar yang dibagikan, bukan data GPS yang tepat. Harap jangan tangkap layar atau bagikan tampilan ini untuk privasi.</string>
-    <string name="grant_location_permission">Berikan izin lokasi</string>
-    <string name="location_permission_denied">Izin lokasi ditolak. Aktifkan di Pengaturan untuk menggunakan channel lokasi.</string>
-    <string name="open_settings">Buka Pengaturan</string>
-    <string name="location_permission_granted">\u2713 Izin lokasi diberikan</string>
-    <string name="checking_permissions">Memeriksa izin …</string>
-    <string name="finding_nearby_channels">Mencari channel terdekat …</string>
-    <string name="bookmarked">Dibookmark</string>
-    <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">Geohash tidak valid</string>
-    <string name="teleport">teleportasi</string>
-    <string name="disable_location_services">Nonaktifkan layanan lokasi</string>
+    <!-- Location channels sheet -->
+    <string name="location_channels_title">Channel</string>
+    <string name="location_channels_heading">Channel lokasi</string>
+    <string name="location_channels_desc">Mengobrol berdasarkan perkiraan lokasi. Lokasi GPS yang tepat tidak pernah dibagikan.</string>
+
+    <!-- Location channels sheet: sections and Tor routing -->
+    <string name="section_nearby">Di sekitar</string>
+
+    <!-- People sheet -->
+    <string name="people_count_title">Orang (%1$d)</string>
+    <string name="section_on_location">Di lokasi</string>
+    <string name="section_teleported_in">Datang lewat teleportasi</string>
+
+    <string name="location_permission_denied">Izin lokasi ditolak. Aktifkan di pengaturan untuk menggunakan channel lokasi.</string>
+
+    <string name="finding_nearby_channels">Mencari channel di sekitar…</string>
+    <string name="bookmarked">Di-bookmark</string>
+    <string name="geohash_placeholder">geohash</string>
+    <string name="teleport">Teleportasi</string>
+    <string name="disable_location_services">Cabut akses lokasi</string>
     <string name="enable_location_services">Aktifkan layanan lokasi</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">Blok</string>
     <string name="location_level_neighborhood">Lingkungan</string>
     <string name="location_level_city">Kota</string>
     <string name="location_level_province">Provinsi</string>
     <string name="location_level_region">Wilayah</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
-    <!-- Debug / Diagnostik -->
+    <string name="dismiss">Tutup</string>
+    <string name="location_level_building">Gedung</string>
+
+    <!-- Place Feed (all of it lives in the sheet opened from the top-bar Place Feed button) -->
+    <string name="place_feed_title">Feed tempat</string>
+    <string name="place_feed_channels_subtitle">Postingan dari orang di sekitar suatu tempat</string>
+    <string name="place_feed_switch_place">Ganti tempat</string>
+    <string name="place_feed_choose_place">Pilih tempat</string>
+    <string name="place_feed_search">Cari postingan</string>
+    <string name="place_feed_search_placeholder">Cari postingan atau @nama</string>
+    <string name="place_feed_scope_live">di sekitar</string>
+    <string name="place_feed_scope_remote">teleportasi</string>
+    <string name="place_feed_sort_latest">Terbaru</string>
+    <string name="place_feed_sort_top">Teratas</string>
+    <string name="place_feed_filter_all">Semua</string>
+    <string name="place_feed_filter_on_site">Di lokasi</string>
+    <string name="place_feed_filter_pow">PoW</string>
+    <string name="place_feed_filter_verified">Verifikasi</string>
+    <string name="place_feed_loading">Memuat postingan…</string>
+    <string name="place_feed_empty_title">Belum ada postingan</string>
+    <string name="place_feed_empty_body">Jadilah yang pertama memposting di sini.</string>
+    <string name="place_feed_filtered_empty_title">Tidak ada postingan yang cocok</string>
+    <string name="place_feed_clear_filters">Hapus filter</string>
+    <string name="place_feed_no_relays_title">Relay tidak bisa dijangkau</string>
+    <string name="place_feed_no_relays_body">Periksa koneksi Anda dan coba lagi.</string>
+    <string name="place_feed_connecting_title">Menghubungkan…</string>
+    <string name="place_feed_sort_toggle">Urutan: %s</string>
+    <string name="place_feed_retry">Coba lagi</string>
+    <string name="place_feed_time_now">baru saja</string>
+    <string name="place_feed_time_minutes">%d mnt</string>
+    <string name="place_feed_time_hours">%d jam</string>
+    <string name="place_feed_time_days">%d hr</string>
+    <string name="place_feed_tag_you">Anda</string>
+    <string name="place_feed_tag_urgent">Mendesak</string>
+    <string name="place_feed_tag_teleported">Teleportasi</string>
+    <string name="place_feed_tag_fades">Hilang dalam %s</string>
+    <string name="place_feed_trust_verified">Diverifikasi langsung</string>
+    <string name="place_feed_trust_favorite">Favorit</string>
+    <string name="place_feed_open_thread">Buka utas</string>
+    <string name="place_feed_view_author">Lihat penulis</string>
+    <string name="place_feed_more_actions">Tindakan lainnya</string>
+    <string name="place_feed_copy_npub">Salin npub</string>
+    <string name="place_feed_action_reply">Balas</string>
+    <string name="place_feed_action_react">Tambah reaksi</string>
+    <string name="place_feed_action_delete">Hapus</string>
+    <string name="place_feed_action_block">Blokir</string>
+    <string name="place_feed_photo">Foto</string>
+    <string name="place_feed_photo_n">Foto %d</string>
+    <string name="place_feed_photo_load">Muat foto</string>
+    <string name="place_feed_photo_tap_to_load">Ketuk untuk memuat</string>
+    <string name="place_feed_photo_size_kb">%d KB</string>
+    <string name="place_feed_photo_failed">Foto tidak bisa dimuat</string>
+    <string name="place_feed_photo_retry">Ketuk untuk mencoba lagi</string>
+    <string name="place_feed_photo_remove">Hapus foto</string>
+    <string name="place_feed_photo_uploading">Mengunggah…</string>
+    <string name="place_feed_photo_upload_failed">Foto gagal diunggah</string>
+    <string name="place_feed_composer_placeholder">Posting ke tempat ini</string>
+    <string name="place_feed_reply_placeholder">Tulis balasan</string>
+    <string name="place_feed_replying_to">Membalas %s</string>
+    <string name="place_feed_cancel_reply">Batalkan balasan</string>
+    <string name="place_feed_identity_persona_short">Anonim</string>
+    <string name="place_feed_identity_public_short">Publik</string>
+    <string name="place_feed_expiry_title">Masa tayang postingan</string>
+    <string name="place_feed_expiry_permanent_long">Tidak pernah hilang</string>
+    <string name="place_feed_expiry_fades_after">Hilang setelah %s</string>
+    <string name="place_feed_send">Posting</string>
+    <string name="place_feed_sending">Memposting</string>
+    <string name="place_feed_mining">Menghitung proof of work</string>
+    <string name="place_feed_back_to_feed">Kembali ke feed</string>
+    <string name="place_feed_thread_title">Utas</string>
+    <string name="place_feed_thread_no_replies">Belum ada balasan</string>
+    <string name="place_feed_thread_gone_title">Postingan tidak tersedia</string>
+    <string name="place_feed_thread_gone_body">Postingan ini telah dihapus, kedaluwarsa, atau diblokir.</string>
+    <plurals name="place_feed_reply_count">
+        <item quantity="other">%d balasan</item>
+    </plurals>
+    <string name="place_feed_author_title">Penulis</string>
+    <string name="place_feed_author_you">Ini Anda</string>
+    <string name="place_feed_author_verified">Diverifikasi langsung</string>
+    <string name="place_feed_author_favorite">Ada di favorit Anda</string>
+    <string name="place_feed_author_unknown">Tidak ada di kontak Anda</string>
+    <string name="place_feed_author_posts_here">Postingan di tempat ini</string>
+    <string name="place_feed_copy">Salin</string>
+    <string name="place_feed_copied">Disalin</string>
+    <string name="place_feed_block_author">Blokir penulis</string>
+    <string name="place_feed_unblock_author">Buka blokir penulis</string>
+    <string name="place_feed_unblock">Buka blokir</string>
+    <string name="place_feed_block_confirm_title">Blokir %s?</string>
+    <string name="place_feed_block_confirm_body">Anda tidak akan melihat postingannya di sini atau di channel lokasi. Blokir bisa dibuka kapan saja di pengaturan.</string>
+    <string name="place_feed_delete_post_title">Hapus postingan?</string>
+    <string name="place_feed_delete_reply_title">Hapus balasan?</string>
+    <string name="place_feed_delete_body">Relay akan diminta menghapusnya. Salinannya mungkin masih ada.</string>
+    <string name="place_feed_picker_title">Pilih tempat</string>
+    <string name="place_feed_picker_active">Channel saat ini</string>
+    <string name="place_feed_picker_active_channel">Channel lokasi saat ini</string>
+    <string name="place_feed_picker_nearby">Di sekitar</string>
+    <string name="place_feed_picker_locating">Mencari sel di sekitar…</string>
+    <string name="place_feed_picker_bookmarks">Di-bookmark</string>
+    <string name="place_feed_picker_custom">Geohash apa saja</string>
+    <string name="place_feed_picker_invalid">Geohash tidak valid</string>
+    <string name="place_feed_picker_open">Buka</string>
+    <string name="place_feed_enable_location">Gunakan lokasi saya</string>
+    <string name="place_feed_enable_location_desc">Tetap di perangkat ini</string>
+    <string name="place_feed_settings_title">Pengaturan</string>
+    <string name="place_feed_settings_identity">Posting sebagai</string>
+    <string name="place_feed_identity_persona">Anonim di sini</string>
+    <string name="place_feed_identity_persona_desc">Kunci berbeda untuk setiap tempat</string>
+    <string name="place_feed_identity_public">Profil publik saya</string>
+    <string name="place_feed_identity_public_desc">Kunci yang sama di mana saja</string>
+    <string name="place_feed_settings_posting">Posting</string>
+    <string name="place_feed_settings_expiry">Masa tayang postingan</string>
+    <string name="place_feed_settings_pow_toggle">Proof of work</string>
+    <string name="place_feed_settings_pow_desc">Menghambat spam saat memposting</string>
+    <string name="place_feed_settings_pow_estimate">~%s per postingan</string>
+    <string name="place_feed_settings_scope">Feed</string>
+    <string name="place_feed_settings_neighbors">Sel di sekitar</string>
+    <string name="place_feed_settings_neighbors_desc">Sertakan area sekelilingnya</string>
+    <string name="place_feed_settings_default_sort">Urutan default</string>
+    <string name="place_feed_settings_default_filter">Filter default</string>
+    <string name="place_feed_settings_media">Privasi</string>
+    <string name="place_feed_settings_autoload">Muat foto otomatis</string>
+    <string name="place_feed_settings_autoload_desc">Jika tidak, ketuk untuk memuat</string>
+    <string name="place_feed_settings_tor_desc">Mengarahkan relay dan foto</string>
+    <string name="place_feed_tor_connected">terhubung</string>
+    <string name="place_feed_tor_connecting">menghubungkan %d%%</string>
+    <string name="place_feed_tor_starting">memulai</string>
+    <string name="place_feed_tor_off">nonaktif</string>
+    <string name="tor_status_failed">gagal</string>
+    <string name="place_feed_settings_blocked">Diblokir</string>
+    <string name="place_feed_settings_blocked_empty">Tidak ada yang diblokir</string>
+
+    <!-- Debug / Diagnostics -->
     <string name="debug_tools">Alat debug</string>
-    <string name="debug_tools_desc">Alat pengembang untuk diagnostik dan kontrol</string>
-    <string name="debug_verbose_logging">logging verbose</string>
-    <string name="debug_verbose_hint">Log bergabung/keluar peer, arah koneksi, penerusan paket dan relay</string>
+    <string name="debug_tab_mesh">Mesh</string>
+    <string name="debug_tab_radio">Radio</string>
+    <string name="debug_tab_logs">Log</string>
+    <string name="debug_tab_app">Aplikasi</string>
+    <string name="debug_topology">Topologi</string>
+    <string name="debug_topology_empty">Belum ada peer yang mengumumkan diri</string>
+    <string name="debug_topology_summary">Peer: %1$d • Tautan: %2$d</string>
+    <string name="debug_packet_relay_hint">Teruskan paket antar-peer yang tidak bisa saling menjangkau</string>
+    <string name="debug_traffic">Lalu lintas</string>
+    <string name="debug_traffic_overall">Total</string>
+    <string name="debug_traffic_by_device">Per perangkat</string>
+    <string name="debug_traffic_by_peer">Per peer</string>
+    <string name="debug_traffic_incoming">Masuk</string>
+    <string name="debug_traffic_outgoing">Keluar</string>
+    <string name="debug_traffic_rate_fmt">%1$d/dtk</string>
+    <string name="debug_traffic_peak_fmt">Puncak %1$d/dtk</string>
+    <string name="debug_traffic_counts_fmt">%1$d dalam 1 mnt • total %2$d</string>
+    <string name="debug_traffic_counts_long_fmt">%1$d dalam 1 mnt • %2$d dalam 15 mnt • total %3$d</string>
+    <string name="debug_no_connected_devices">Tidak ada perangkat yang terhubung</string>
+    <string name="debug_no_scan_results">Belum ada yang ditemukan di sekitar</string>
+    <string name="debug_transports">Transportasi</string>
+    <string name="debug_transport_ble_desc">Mesh Bluetooth LE</string>
+    <string name="debug_wifi_aware_unsupported">Tidak didukung di perangkat ini</string>
+    <string name="debug_wifi_aware_unavailable">Tidak tersedia saat ini</string>
+    <string name="debug_wifi_aware_running">Berjalan</string>
+    <string name="debug_wifi_aware_stopped">Berhenti</string>
+    <string name="debug_wifi_aware_verbose">Log Wi‑Fi Aware terperinci</string>
+    <string name="debug_wifi_aware_announce">Umumkan</string>
+    <string name="debug_wifi_aware_discovered">Ditemukan</string>
+    <string name="debug_wifi_aware_connected">Terhubung</string>
+    <string name="debug_log_mesh">Mesh</string>
+    <string name="debug_log_empty">Belum ada pesan log</string>
+    <string name="debug_tor_off_hint">Tor nonaktif. Aktifkan di Pengaturan.</string>
+    <string name="debug_tor_socks_fmt">Proxy SOCKS di port %1$d</string>
+    <string name="debug_install_info">Info instalasi</string>
+    <string name="debug_verbose_logging">Log terperinci</string>
+    <string name="debug_verbose_hint">Mencatat peer yang bergabung/keluar, arah koneksi, perutean paket, dan relay</string>
     <string name="debug_bluetooth_roles">Peran Bluetooth</string>
-    <string name="debug_gatt_server">GATT Server</string>
+    <string name="debug_gatt_server">Server GATT</string>
     <string name="debug_connections_fmt">Koneksi: %1$d / %2$d</string>
-    <string name="debug_max_server">server maks</string>
-    <string name="debug_gatt_client">GATT Client</string>
-    <string name="debug_max_client">client maks</string>
-    <string name="debug_overall_connections_fmt">Koneksi: %1$d / %2$d</string>
-    <string name="debug_max_overall">maks keseluruhan</string>
-    <string name="debug_packet_relay">Packet Relay</string>
-    <string name="debug_since_start_fmt">sejak mulai: %1$d</string>
-    <string name="debug_roles_hint">Aktifkan/nonaktifkan peran dan tutup semua koneksi saat menonaktifkan</string>
+    <string name="debug_max_server">Maks. server</string>
+    <string name="debug_gatt_client">Klien GATT</string>
+    <string name="debug_max_client">Maks. klien</string>
+    <string name="debug_max_overall">Maks. keseluruhan</string>
+    <string name="debug_packet_relay">Penerusan paket</string>
+    <string name="debug_roles_hint">Aktifkan/nonaktifkan peran dan tutup semua koneksi saat dinonaktifkan</string>
     <string name="debug_sync_settings">Pengaturan sinkronisasi</string>
-    <string name="debug_max_packets_per_sync_fmt">paket maks per sinkronisasi: %1$d</string>
-    <string name="debug_max_gcs_filter_size_fmt">ukuran filter GCS maks: %1$d Byte (128–1024)</string>
-    <string name="debug_target_fpr_fmt">FPR target: %1$.2f%%</string>
-    <string name="debug_connected_devices">perangkat terhubung</string>
-    <string name="debug_our_device_id_fmt">ID perangkat kami: %1$s</string>
-    <string name="debug_none">tidak ada</string>
-    <string name="debug_disconnect">putuskan koneksi</string>
-    <string name="debug_recent_scan_results">perangkat yang baru dipindai</string>
-    <string name="debug_connect">hubungkan</string>
-    <string name="debug_debug_console">Konsol debug</string>
-    <string name="debug_clear">hapus</string>
-    <string name="debug_relays_window_fmt">10 detik terakhir: %1$d • 1m: %2$d • 15m: %3$d</string>
-    <string name="debug_derived_p_fmt">P turunan: %1$s • elemen maks perkiraan: %2$s</string>
-    <string name="debug_direct_suffix"> • langsung</string>
-    <string name="debug_role_server">sebagai server (kami host)</string>
-    <string name="debug_role_client">sebagai client (kami hubungkan)</string>
+    <string name="debug_max_packets_per_sync_fmt">Maks. paket per sinkronisasi: %1$d</string>
+    <string name="debug_max_gcs_filter_size_fmt">Ukuran maks. filter GCS: %1$d byte (128–1024)</string>
+    <string name="debug_target_fpr_fmt">Target FPR: %1$.2f%%</string>
+    <string name="debug_connected_devices">Perangkat yang terhubung</string>
+    <string name="debug_disconnect">Putuskan</string>
+    <string name="debug_recent_scan_results">Hasil pemindaian terbaru</string>
 
-    <!-- Layar onboarding -->
+    <string name="verify_title">Verifikasi</string>
+    <string name="verify_tab_my_qr">QR saya</string>
+    <string name="verify_tab_scan">Pindai</string>
+    <string name="verify_my_qr_title">Pindai untuk memverifikasi saya</string>
+    <string name="verify_scan_prompt_friend">Pindai QR orang lain</string>
+    <string name="verify_scan_someone">Pindai QR orang lain</string>
+    <string name="verify_remove">Hapus verifikasi</string>
+    <string name="verify_qr_unavailable">QR tidak tersedia</string>
+    <string name="verify_camera_permission">Izin kamera diperlukan untuk memindai kode QR</string>
+    <string name="verify_request_camera">Aktifkan kamera</string>
+    <string name="security_verification_title">Verifikasi keamanan</string>
+    <string name="fingerprint_their">Sidik jari orang ini</string>
+    <string name="fingerprint_yours">Sidik jari Anda</string>
+    <string name="fingerprint_pending">Menunggu handshake</string>
+    <string name="fingerprint_no_peer">Buka obrolan pribadi untuk melihat sidik jari</string>
+    <string name="fingerprint_status_verified">Terenkripsi &amp; terverifikasi</string>
+    <string name="fingerprint_status_encrypted">Terenkripsi</string>
+    <string name="fingerprint_status_handshaking">Melakukan handshake</string>
+    <string name="fingerprint_status_failed">Handshake gagal</string>
+    <string name="fingerprint_status_uninitialized">Tidak terenkripsi</string>
+    <string name="fingerprint_verified_label">Terverifikasi</string>
+    <string name="fingerprint_verified_message">Anda telah memverifikasi identitas orang ini.</string>
+    <string name="fingerprint_not_verified_label">Belum diverifikasi</string>
+    <string name="fingerprint_not_verified_message_fmt">Bandingkan sidik jari ini dengan %1$s lewat saluran yang aman.</string>
+    <string name="fingerprint_mark_verified">Tandai terverifikasi</string>
+    <string name="fingerprint_start_handshake">Mulai handshake</string>
+    <string name="fingerprint_copy">Salin</string>
+
+    <string name="verify_mutual_match_title">Saling terverifikasi</string>
+    <string name="verify_mutual_match_body">Anda dan %1$s telah saling memverifikasi</string>
+    <string name="verify_mutual_system_message">Saling terverifikasi dengan %1$s</string>
+    <string name="verify_success_title">Terverifikasi</string>
+    <string name="verify_success_body">Anda memverifikasi %1$s</string>
+    <string name="verify_success_system_message">%1$s terverifikasi</string>
+
+    <string name="debug_connect">Hubungkan</string>
+    <string name="debug_debug_console">Konsol debug</string>
+    <string name="debug_clear">Bersihkan</string>
+    <string name="debug_derived_p_fmt">P turunan: %1$s • perkiraan maks. elemen: %2$s</string>
+    <string name="debug_direct_suffix">" • langsung"</string>
+    <string name="debug_role_server">Sebagai server (kami menjadi host)</string>
+    <string name="debug_role_client">Sebagai klien (kami yang terhubung)</string>
+
+    <!-- Onboarding screens -->
     <string name="location_services_required">Layanan lokasi diperlukan</string>
+    <string name="background_location_settings_tip">Pilih “Izinkan sepanjang waktu” di layar berikutnya.</string>
     <string name="open_location_settings">Buka pengaturan lokasi</string>
     <string name="location_services_unavailable">Layanan lokasi tidak tersedia</string>
     <string name="enable_bluetooth">Aktifkan Bluetooth</string>
     <string name="bluetooth_not_supported">Bluetooth tidak didukung</string>
-    <string name="continue_btn">Lanjut</string>
-    <string name="initializing_mesh_network">Menginisialisasi jaringan mesh</string>
-    <string name="setup_not_complete">Penyiapan tidak lengkap</string>
+    <string name="continue_btn">Lanjutkan</string>
+    <string name="initializing_mesh_network">Menyiapkan jaringan mesh</string>
+    <string name="setup_not_complete">Penyiapan belum selesai</string>
     <string name="try_again">Coba lagi</string>
+    <string name="open_settings">Buka pengaturan</string>
     <string name="grant_permissions">Berikan izin</string>
-    <string name="location_tracking_warning">bitchat TIDAK melacak lokasi Anda</string>
-    <string name="nobody_around">tidak ada orang di sekitar …</string>
-    <string name="you_suffix"> (Anda)</string>
-    <string name="type_a_message_placeholder">Ketik pesan …</string>
-    <string name="mention">sebut</string>
-    <string name="version_prefix">v%1$s</string>
-    <string name="image_star">image/*</string>
+    <string name="you_suffix">" (Anda)"</string>
+    <string name="type_a_message_placeholder">Ketik pesan…</string>
+    <string name="mention">Sebut</string>
     <string name="media_type_image">Gambar</string>
     <string name="media_type_file">File</string>
 
-    <!-- Pembantu teks notifikasi -->
-    <string name="reaction_preview">Reaksi: %1$s</string>
+    <!-- Notification text helpers -->
+    <string name="reaction_preview">Bereaksi %1$s</string>
     <string name="cd_react_with">Beri reaksi %1$s</string>
     <string name="cd_more_emoji">Emoji lainnya</string>
     <string name="emoji_search_hint">Cari emoji</string>
@@ -262,24 +863,21 @@
     <string name="cd_clear_search">Hapus pencarian</string>
     <string name="cd_emoji_variants">Warna kulit</string>
     <string name="emoji_category_recent">Baru saja digunakan</string>
-    <string name="emoji_category_smileys">Smiley dan emosi</string>
+    <string name="emoji_category_smileys">Smiley &amp; emosi</string>
     <string name="emoji_category_people">Orang</string>
-    <string name="emoji_category_animals">Hewan dan alam</string>
-    <string name="emoji_category_food">Makanan dan minuman</string>
-    <string name="emoji_category_travel">Perjalanan dan tempat</string>
+    <string name="emoji_category_animals">Hewan &amp; alam</string>
+    <string name="emoji_category_food">Makanan &amp; minuman</string>
+    <string name="emoji_category_travel">Perjalanan &amp; tempat</string>
     <string name="emoji_category_activity">Aktivitas</string>
     <string name="emoji_category_objects">Objek</string>
     <string name="emoji_category_symbols">Simbol</string>
     <string name="emoji_category_flags">Bendera</string>
-    <string name="notification_sent_image">📷 mengirim gambar</string>
-    <string name="notification_sent_voice">🎤 mengirim pesan suara</string>
-    <string name="notification_sent_file">📎 mengirim file</string>
 
-    <!-- Aksesibilitas pemutar suara -->
+    <!-- Voice player accessibility -->
     <string name="cd_play_voice">Putar</string>
     <string name="cd_pause_voice">Jeda</string>
 
-    <!-- Deskripsi izin -->
+    <!-- Permission descriptions -->
     <string name="onboarding_privacy">Tanpa pelacakan. Obrolan Bluetooth tetap offline; obrolan geohash memakai internet.</string>
     <string name="location_privacy_note">bitchat tidak pernah melacak lokasi Anda.</string>
     <string name="perm_granted">Diizinkan</string>
@@ -290,86 +888,44 @@
     <string name="perm_notifications_desc">Ketahui saat ada pesan pribadi masuk.</string>
     <string name="perm_background_activity_desc">Jaga koneksi mesh tetap aktif saat aplikasi ditutup.</string>
     <string name="perm_type_nearby_devices">Perangkat terdekat</string>
-    <string name="perm_type_precise_location">Lokasi yang tepat</string>
-    <string name="perm_type_background_location">Lokasi Latar Belakang</string>
+    <string name="perm_type_precise_location">Lokasi akurat</string>
+    <string name="perm_type_background_location">Lokasi latar belakang</string>
     <string name="perm_type_notifications">Notifikasi</string>
-    <string name="perm_type_background_activity">Aktivitas Latar Belakang</string>
-    <string name="background_location_settings_tip">Pilih “Izinkan sepanjang waktu” di layar berikutnya.</string>
+    <string name="perm_type_background_activity">Aktivitas latar belakang</string>
 
-    <!-- Dialog kata sandi -->
+    <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Masukkan kata sandi channel</string>
     <string name="pwd_prompt_message">Channel %1$s dilindungi kata sandi. Masukkan kata sandi untuk bergabung.</string>
     <string name="pwd_label">Kata sandi</string>
-    <string name="join">Bergabung</string>
+    <string name="join">Gabung</string>
     <string name="cancel">Batal</string>
+    <string name="tor_not_available_in_this_build">Tor tidak tersedia di build ini</string>
+    <string name="checking">Memeriksa…</string>
+    <string name="apk_not_ready_please_prepare_it_first">APK belum siap. Siapkan terlebih dahulu.</string>
 
-    <!-- Jamak -->
-    <plurals name="notification_and_more">
-        <item quantity="one">dan %d lagi</item>
-        <item quantity="other">dan %d lagi</item>
-    </plurals>
+    <!-- Plurals -->
 
     <plurals name="people_count">
-        <item quantity="one">1 orang</item>
         <item quantity="other">%d orang</item>
     </plurals>
 
-  <string name="dismiss">tutup</string>
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
-    <string name="mesh_service_notification_content">Mesh berjalan — %1$d peer</string>
-
-  <string name="verify_title">verify</string>
-  <string name="verify_my_qr_title">scan to verify me</string>
-  <string name="verify_scan_prompt_friend">scan someone elses qr</string>
-  <string name="verify_scan_someone">scan someone elses qr</string>
-  <string name="verify_show_my_qr">show my qr</string>
-  <string name="verify_remove">remove verification</string>
-  <string name="verify_qr_unavailable">qr unavailable</string>
-  <string name="verify_camera_permission">camera permission is needed to scan qr codes</string>
-  <string name="verify_request_camera">enable camera</string>
-  <string name="verify_paste_label">paste verification url</string>
-  <string name="verify_validate">validate</string>
-  <string name="verify_scanned">verification requested</string>
-  <string name="security_verification_title">security verification</string>
-  <string name="fingerprint_their">their fingerprint</string>
-  <string name="fingerprint_yours">your fingerprint</string>
-  <string name="fingerprint_pending">handshake pending</string>
-  <string name="fingerprint_no_peer">open a private chat to view fingerprints</string>
-  <string name="fingerprint_status_verified">encrypted &amp; verified</string>
-  <string name="fingerprint_status_encrypted">encrypted</string>
-  <string name="fingerprint_status_handshaking">handshaking</string>
-  <string name="fingerprint_status_failed">handshake failed</string>
-  <string name="fingerprint_status_uninitialized">not encrypted</string>
-  <string name="fingerprint_verified_label">verified</string>
-  <string name="fingerprint_verified_message">you have verified this persons identity.</string>
-  <string name="fingerprint_not_verified_label">not verified</string>
-  <string name="fingerprint_not_verified_message_fmt">compare these fingerprints with %1$s using a secure channel.</string>
-  <string name="fingerprint_mark_verified">mark as verified</string>
-  <string name="fingerprint_start_handshake">start handshake</string>
-  <string name="fingerprint_copy">copy</string>
-  <string name="verify_mutual_match_title">Mutual verification</string>
-  <string name="verify_mutual_match_body">You and %1$s verified each other</string>
-  <string name="verify_mutual_system_message">mutual verification with %1$s</string>
-  <string name="verify_success_title">Verified</string>
-  <string name="verify_success_body">You verified %1$s</string>
-  <string name="verify_success_system_message">verified %1$s</string>
-    <string name="cd_open_about">Buka Tentang</string>
+    <string name="bluetooth_recommended">Bluetooth disarankan</string>
     <string name="about_language">Bahasa</string>
     <string name="about_app_language">Bahasa aplikasi</string>
     <string name="about_system_default">Default sistem</string>
-    <string name="about_select_language">Pilih bahasa</string>
-    <string name="about_spam_filter_title">Filter spam</string>
-    <string name="about_spam_filter_desc">Sembunyikan pesan publik dari orang yang mengirim terlalu cepat, mengulang pesan, atau membanjiri obrolan dengan tautan.</string>
     <string name="globe_live">langsung</string>
     <string name="globe_connecting">menghubungkan</string>
     <string name="globe_offline">offline</string>
     <string name="globe_hint_drag">putar</string>
     <string name="globe_hint_pinch">zoom</string>
     <string name="globe_hint_tap">ketuk titik</string>
+    <!-- Messages in an hour, such as 41/h. -->
+    <string name="globe_messages_per_hour">%1$s/jam</string>
     <string name="globe_no_activity">tidak ada aktivitas terbaru</string>
     <string name="cd_show_whole_globe">Tampilkan seluruh globe</string>
     <string name="cd_globe_activity">%1$d obrolan aktif, %2$d orang online</string>
     <string name="cd_channel_activity">%1$d orang, %2$d pesan dalam satu jam terakhir</string>
+
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Buka walkie-talkie</string>
@@ -387,9 +943,62 @@
     <string name="walkie_hint_slide_cancel">geser ke atas untuk batal</string>
     <string name="walkie_a11y_talk">mulai bicara</string>
     <string name="walkie_a11y_send">kirim</string>
-    <string name="walkie_you">kamu</string>
-    <string name="walkie_a11y_channel">Kanal %1$s, %2$d dari %3$d</string>
-    <string name="walkie_a11y_next_channel">Kanal berikutnya</string>
-    <string name="walkie_a11y_previous_channel">Kanal sebelumnya</string>
+    <string name="walkie_you">Anda</string>
+    <string name="walkie_a11y_channel">Channel %1$s, %2$d dari %3$d</string>
+    <string name="walkie_a11y_next_channel">Channel berikutnya</string>
+    <string name="walkie_a11y_previous_channel">Channel sebelumnya</string>
     <string name="walkie_alone_title">Belum ada yang dalam jangkauan</string>
+    <!-- Mesh bridge & internet gateway -->
+    <string name="about_mesh_bridge_title">Jembatan mesh</string>
+    <string name="about_mesh_bridge_desc">Menghubungkan mesh terpisah di sekitar lewat internet dan berbagi internet dengan peer offline untuk channel lokasi</string>
+    <string name="about_mesh_bridge_cell">Sel pertemuan: %1$s</string>
+    <string name="about_mesh_bridge_no_cell">Belum ada sel pertemuan — perlu akses lokasi atau peer jembatan di sekitar</string>
+    <string name="bridge_people_section_title">Di seberang jembatan</string>
+    <string name="cd_bridge_scope_bridged">Lewat jembatan: pesan juga menjangkau orang di seberang jembatan mesh</string>
+    <string name="cd_bridge_scope_nearby_only">Hanya di sekitar: pesan tetap dalam jangkauan radio lokal</string>
+    <string name="bridge_scope_bridged_hint">Di sekitar + internet</string>
+    <string name="bridge_scope_nearby_only">Hanya di sekitar</string>
+    <string name="cd_bridged_message">Diterima lewat jembatan mesh</string>
+    <string name="cd_bridged_peers">%1$d orang di seberang jembatan</string>
+
+    <!-- Offline app sharing over a hotspot -->
+    <string name="hotspot_title">Bagikan bitchat</string>
+    <string name="hotspot_intro_title">Berbagi aplikasi secara offline</string>
+    <string name="hotspot_how_title">Cara kerjanya</string>
+    <string name="hotspot_how_1">Perangkat Anda membuat hotspot Wi-Fi</string>
+    <string name="hotspot_how_2">Orang lain terhubung ke hotspot Anda</string>
+    <string name="hotspot_how_3">Mereka memindai kode QR atau memasukkan URL</string>
+    <string name="hotspot_how_4">bitchat langsung diunduh ke perangkat mereka</string>
+    <string name="hotspot_permission_title">Izin diperlukan</string>
+    <string name="hotspot_permission_nearby_and_network">bitchat memerlukan akses ke perangkat terdekat dan jaringan lokal untuk membuat hotspot Wi-Fi dan mengirimkan aplikasi ke perangkat yang terhubung.</string>
+    <string name="hotspot_permission_nearby">bitchat memerlukan izin perangkat terdekat untuk membuat hotspot Wi-Fi agar aplikasi bisa dibagikan secara offline.</string>
+    <string name="hotspot_permission_location">bitchat memerlukan izin lokasi untuk membuat hotspot Wi-Fi. Android mewajibkannya untuk pemindaian Wi-Fi, tetapi tidak ada data lokasi yang dikumpulkan.</string>
+    <string name="hotspot_note_title">Catatan</string>
+    <string name="hotspot_note_body">Hotspot Wi-Fi akan dibuat di perangkat Anda. Koneksi Wi-Fi Anda saat ini mungkin terputus.</string>
+    <string name="hotspot_start">Mulai hotspot</string>
+    <string name="hotspot_starting">Memulai hotspot…</string>
+    <string name="hotspot_tab_wifi">Wi-Fi</string>
+    <string name="hotspot_tab_website">Situs web</string>
+    <string name="hotspot_active">Hotspot aktif</string>
+    <string name="hotspot_step_1_title">Langkah 1: Hubungkan ke Wi-Fi</string>
+    <string name="hotspot_step_1_body">Minta orang lain memindai kode QR ini untuk terhubung:</string>
+    <string name="cd_hotspot_wifi_qr">Kode QR Wi-Fi</string>
+    <string name="hotspot_enter_manually">Atau masukkan secara manual</string>
+    <string name="hotspot_ssid">Nama jaringan (SSID)</string>
+    <string name="hotspot_step_2_title">Langkah 2: Unduh bitchat</string>
+    <string name="hotspot_step_2_body">Setelah terhubung ke Wi-Fi, pindai kode QR ini:</string>
+    <string name="cd_hotspot_url_qr">Kode QR URL situs web</string>
+    <string name="hotspot_open_in_browser">Atau buka di browser</string>
+    <string name="hotspot_url">URL situs web</string>
+    <string name="hotspot_instructions_title">Petunjuk</string>
+    <string name="hotspot_instructions_1">Pastikan Anda terhubung ke jaringan Wi-Fi di atas</string>
+    <string name="hotspot_instructions_2">Buka browser web di perangkat Anda</string>
+    <string name="hotspot_instructions_3">Buka URL di atas atau pindai kode QR</string>
+    <string name="hotspot_instructions_4">Ketuk “Download bitchat”</string>
+    <string name="hotspot_instructions_5">Instal APK yang sudah diunduh</string>
+    <string name="hotspot_error_title">Terjadi kesalahan</string>
+    <string name="cd_cancel_recording">Batalkan rekaman</string>
+    <string name="voice_slide_to_cancel">geser untuk batal</string>
+    <string name="voice_live_label">langsung</string>
+    <string name="file_too_large_to_send">tidak bisa mengirim %1$s: file terlalu besar (%2$d MB, maks. %3$d MB)</string>
 </resources>

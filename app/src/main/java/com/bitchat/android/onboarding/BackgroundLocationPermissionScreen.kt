@@ -1,11 +1,10 @@
 package com.bitchat.android.onboarding
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 
 /**
  * Explains background location before Android sends the user to its settings page.
@@ -18,7 +17,7 @@ fun BackgroundLocationPermissionScreen(
 ) {
     OnboardingPrompt(
         modifier = modifier,
-        icon = Icons.Outlined.LocationOn,
+        icon = PaperIcons.MapPin,
         title = stringResource(R.string.perm_type_background_location),
         body = stringResource(R.string.perm_background_location_desc) + " " +
             stringResource(R.string.location_privacy_note) + "\n\n" +

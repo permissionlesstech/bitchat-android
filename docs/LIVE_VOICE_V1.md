@@ -211,7 +211,7 @@ wire fields.
 A group's voice note travels as an encrypted file on a Blossom server
 ([Remote media v1](REMOTE_MEDIA_V1.md)), and its reference is an ordinary
 `GROUP_MESSAGE` that may also carry signed Walkie PTT v1 metadata in encrypted fields
-`0x0E`/`0x0F` ([Private groups](PRIVATE_GROUPS.md#voice)). Both the BLE
+`0x0E`/`0x0F` ([Private groups](PRIVATE_GROUPS.md#voice-and-photos)). Both the BLE
 `VoiceBurstPacket` stream and the internet `GROUP_MESSAGE` + Blossom file
 (`voice_<burstID>.m4a`) carry the same 8-byte `burstID`, so receivers replicate across
 both transports and deduplicate by `(sender, group, burstID)` with zero conflict:

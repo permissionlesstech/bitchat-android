@@ -84,6 +84,7 @@ internal object GroupTestHook {
         val ok = groups.withCoordinator { sendCrewCheckIn(group, status, pin, viaRelays) }
         return JSONObject()
             .put("status", if (ok) "ok" else "error")
+            .put("sent", ok)
             .put("checkin_status", status.name)
             .put("has_pin", pin != null)
     }

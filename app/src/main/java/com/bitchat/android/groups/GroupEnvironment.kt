@@ -79,9 +79,29 @@ internal interface GroupEnvironment {
         payload: ByteArray,
         kind: PendingState,
         pubkeyHex: String,
+        conversationID: String? = null,
         onResult: (Boolean) -> Unit
     )
-    fun sendMessageViaNostr(payload: ByteArray, pubkeyHex: String, onResult: (Boolean) -> Unit)
+    fun sendMessageViaNostr(
+        payload: ByteArray,
+        pubkeyHex: String,
+        conversationID: String? = null,
+        onResult: (Boolean) -> Unit
+    )
+
+    /**
+     * Publishes an ephemeral payload (such as a Crew Mode pin or located check-in) to currently
+     * connected relays only, without queuing for offline/connecting inbox relays.
+     */
+    fun sendEphemeralMessageViaNostr(
+        conversationID: String,
+        payload: ByteArray,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    ) = sendMessageViaNostr(payload, pubkeyHex, conversationID, onResult)
+
+    /** Cancels any queued Nostr publications belonging to [conversationID]. */
+    fun cancelPendingNostr(conversationID: String) = Unit
 
     /** Returns false if the message is already known. */
     fun appendMessage(conversationID: String, message: BitchatMessage): Boolean

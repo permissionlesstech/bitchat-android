@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.session
 
+import com.bitchat.android.model.BitchatMessage
 import android.app.Application
 import com.bitchat.android.R
 import com.bitchat.android.groups.BitchatGroup
@@ -23,7 +24,6 @@ class GroupChatSession @Inject constructor(
     private val sessionScope: ChatSessionScope
 ) {
     val groups: StateFlow<List<BitchatGroup>> = groupRuntime.groups
-    val unseenGroupIDs: StateFlow<Set<String>> = groupRuntime.unseenGroupIDs
 
     /** [onAccepted] gets false when the message was refused, so that its draft can be kept. */
     fun sendGroupMessage(
@@ -33,6 +33,10 @@ class GroupChatSession @Inject constructor(
     ) {
         sessionScope.scope.launch { onAccepted(groupRuntime.send(content, groupPeerID)) }
     }
+
+    /** Sends [message], which the group's conversation already shows as failed, once more. */
+    suspend fun resend(message: BitchatMessage, groupPeerID: String): Boolean =
+        groupRuntime.sendPrepared(message.id, message.content, groupPeerID)
 
     /** Runs `/group ...` and reports its outcome to [onResult]. */
     fun handleGroupCommand(

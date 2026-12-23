@@ -6,8 +6,6 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
@@ -25,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
@@ -156,7 +155,9 @@ fun VoiceRecordButton(
         isActive = isRecording || isCapturing || courtesyActive,
         isPressed = isPressed || isCapturing,
         activeColor = if (courtesyActive && !isRecording && !isCapturing) {
-            androidx.compose.ui.graphics.Color(0xFFFFB300)
+            com.bitchat.android.ui.theme.LocalPaperPalette.current.accentOrange
+        } else if (isRecording || isCapturing) {
+            com.bitchat.android.ui.theme.LocalPaperPalette.current.accentRed
         } else androidx.compose.ui.graphics.Color.Unspecified,
         modifier = modifier
             .onGloballyPositioned { buttonCoords = it }
@@ -261,7 +262,7 @@ fun VoiceRecordButton(
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                        finalPos = buttonCoords?.localToRoot(change.position)
+                        finalPos = buttonCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
                         finalPos?.let { latestOnTrackFinger.value(it) }
                         if (!change.pressed) break
                     }
@@ -303,7 +304,7 @@ fun VoiceRecordButton(
             }
     ) { tint ->
         Icon(
-            imageVector = Icons.Filled.Mic,
+            imageVector = PaperIcons.Mic,
             contentDescription = stringResource(com.bitchat.android.R.string.cd_record_voice),
             tint = tint,
             modifier = Modifier.size(ComposerIconSize)

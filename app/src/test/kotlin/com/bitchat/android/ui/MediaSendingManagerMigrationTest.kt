@@ -78,7 +78,9 @@ class MediaSendingManagerMigrationTest {
             internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
             // Unit tests run without the app's resources.
-            getString = { "text $it" },
+            getString = { id ->
+                if (id == com.bitchat.android.R.string.file_too_large_to_send) "%s is too large: %s of %s" else "text $id"
+            },
             getMeshService = { mesh }
         )
         file = kotlin.io.path.createTempFile("private-media", ".jpg").toFile().apply {
@@ -524,17 +526,21 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
-    fun `a group gets voice notes but no photos`() {
+    fun `a group gets photos and voice notes over the internet`() {
         whenever(internetMedia.canReach(group)).thenReturn(true)
 
         manager.sendVoiceNote(group, null, file.absolutePath)
         manager.sendImageNote(group, null, file.absolutePath)
 
-        val (note, refusal) = state.privateChats.value[group].orEmpty()
-        assertEquals(BitchatMessageType.Audio, note.type)
-        assertEquals(note.id, note.wireMessageID)
-        assertEquals("system", refusal.sender)
-        verify(internetMedia).send(eq(group), any(), eq(note.id), any())
+        val messages = state.privateChats.value[group].orEmpty()
+        assertEquals(
+            listOf(BitchatMessageType.Audio, BitchatMessageType.Image),
+            messages.map { it.type }
+        )
+        messages.forEach { message ->
+            assertEquals(message.id, message.wireMessageID)
+            verify(internetMedia).send(eq(group), any(), eq(message.id), any())
+        }
         verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
     }
 
@@ -640,6 +646,120 @@ class MediaSendingManagerMigrationTest {
         whenever(internetMedia.cancel(messageID)).thenReturn(true)
         manager.cancelMediaSend(messageID)
         assertTrue(state.privateChats.value[peerID].isNullOrEmpty())
+    }
+
+    @Test
+    fun `retrying over the internet sends the same message once more, however often it is tapped`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        val id = state.privateChats.value[peerID].orEmpty().single().id
+        AppStateStore.updatePrivateMessageStatus(id, DeliveryStatus.Failed("offline"))
+        val failed = AppStateStore.privateThread(peerID).single()
+
+        manager.retryFailed(failed, peerID)
+        manager.retryFailed(failed, peerID)
+
+        assertEquals(listOf(id), AppStateStore.privateThread(peerID).map { it.id })
+        assertEquals(
+            DeliveryStatus.PartiallyDelivered(0, 100),
+            AppStateStore.privateThread(peerID).single().deliveryStatus
+        )
+        // The first send and one retry.
+        verify(internetMedia, times(2)).send(eq(peerID), any(), eq(id), any())
+    }
+
+    @Test
+    fun `a retry that waits for the contact can be tapped again after it timed out`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+        val failed = com.bitchat.android.model.BitchatMessage(
+            id = "failed-photo", sender = "me", content = file.absolutePath,
+            type = BitchatMessageType.Image, timestamp = java.util.Date(0), isPrivate = true,
+            deliveryStatus = DeliveryStatus.Failed("offline")
+        )
+        AppStateStore.addPrivateMessage(peerID, failed)
+
+        manager.retryFailed(failed, peerID)
+        manager.retryFailed(failed, peerID)
+        verify(mesh, times(1)).initiateNoiseHandshake(peerID)
+
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+        manager.retryFailed(failed, peerID)
+        verify(mesh, times(2)).initiateNoiseHandshake(peerID)
+    }
+
+    @Test
+    fun `a retry that waited for the contact is dropped if the message arrived meanwhile`() {
+        peerIsConnected(true)
+        val commits = AtomicInteger(0)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+            .thenAnswer { invocation ->
+                PrivateMediaPreparation.Ready(
+                    PreparedPrivateMediaTransfer(
+                        transferId = invocation.getArgument(2),
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
+                    ) { commits.incrementAndGet(); true }
+                )
+            }
+        val failed = failedMessage("failed-photo", BitchatMessageType.Image)
+        AppStateStore.addPrivateMessage(peerID, failed)
+
+        manager.retryFailed(failed, peerID)
+        val delivered = DeliveryStatus.Delivered("old peer", java.util.Date(1))
+        AppStateStore.updatePrivateMessageStatus(failed.id, delivered)
+        manager.retryPendingPrivateMedia(peerID)
+
+        assertEquals(0, commits.get())
+        assertEquals(listOf(failed.id), AppStateStore.privateThread(peerID).map { it.id })
+        assertEquals(delivered, AppStateStore.privateThread(peerID).single().deliveryStatus)
+    }
+
+    @Test
+    fun `a voice note sent again over the mesh under its own ID keeps its place`() {
+        peerIsConnected(true)
+        val commits = AtomicInteger(0)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenAnswer { invocation ->
+                PrivateMediaPreparation.Ready(
+                    PreparedPrivateMediaTransfer(
+                        transferId = invocation.getArgument(2),
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        // Taken from the recording's name, so the same as the first time.
+                        messageID = "failed-voice"
+                    ) { commits.incrementAndGet(); true }
+                )
+            }
+        val failed = failedMessage("failed-voice", BitchatMessageType.Audio)
+        AppStateStore.addPrivateMessage(peerID, failed)
+
+        manager.retryFailed(failed, peerID)
+
+        assertEquals(1, commits.get())
+        assertEquals(listOf(failed.id), AppStateStore.privateThread(peerID).map { it.id })
+        assertEquals(
+            DeliveryStatus.PartiallyDelivered(0, 100),
+            AppStateStore.privateThread(peerID).single().deliveryStatus
+        )
+    }
+
+    private fun failedMessage(id: String, type: BitchatMessageType) =
+        com.bitchat.android.model.BitchatMessage(
+            id = id, sender = "me", content = file.absolutePath, type = type,
+            timestamp = java.util.Date(0), isPrivate = true,
+            deliveryStatus = DeliveryStatus.Failed("offline")
+        )
+
+    @Test
+    fun `a photo for a channel that was left meanwhile goes nowhere`() {
+        manager.sendImageNote(null, "#left", file.absolutePath)
+
+        verify(mesh, never()).sendFileBroadcast(any())
+        assertTrue(!file.exists())
     }
 
     /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */

@@ -99,7 +99,7 @@ additional data.
 | `0x0D` | Signature v2 |
 | `0x07`–`0x09` | Optional proof of the author's Nostr key |
 | `0x0A`–`0x0C` | Optional Crew Mode pin, check-in and their signature, see below |
-| `0x0E` | Optional Walkie PTT v1 header, 16 bytes: `version(u8=1) ‖ flags(u8) ‖ burstID(8) ‖ sequence(u16 BE) ‖ durationMs(u32 BE)` (see [Voice](#voice)) |
+| `0x0E` | Optional Walkie PTT v1 header, 16 bytes: `version(u8=1) ‖ flags(u8) ‖ burstID(8) ‖ sequence(u16 BE) ‖ durationMs(u32 BE)` (see [Voice and photos](#voice-and-photos)) |
 | `0x0F` | Optional author's Ed25519 signature over the Walkie PTT v1 header, 64 bytes |
 
 Signature v2 is the author's Ed25519 signature over the following, where `len` is
@@ -192,8 +192,9 @@ still shown.
   lives 2 minutes, never longer than the share, but at least the 60 seconds receivers
   accept, so it disappears soon after sharing ends. Sharing runs in the group runtime
   rather than the screen, so it goes on with the radar closed. With the screen off it
-  relies on the mesh foreground service, which holds the location service type when
-  the permission is granted; Android asks for no background location permission. A
+  relies on the foreground service, which holds the location service type while a share
+  is active—even when background BLE mesh is disabled or Bluetooth permission is denied;
+  Android asks for no background location permission. A
   share ends at its time, when the user stops, on leaving or removal from the group,
   on a panic wipe and when the app process ends.
 - **Consent.** Sending needs the location permission, device location and the per-group
@@ -270,7 +271,7 @@ still shown.
   message only if it is a broadcast, dated at most 2 minutes ahead and 6 hours back, and
   carries a well-formed envelope with more than 16 bytes of ciphertext.
 
-## Voice
+## Voice and photos
 
 - **Live.** A hold on the composer's microphone or in the
   [walkie-talkie](WALKIE_TALKIE.md) streams to each member in range over their own Noise
@@ -281,6 +282,8 @@ still shown.
   announced to the group in an ordinary group message that holds the key
   ([Remote media v1](REMOTE_MEDIA_V1.md)). It therefore needs internet, also when members
   are nearby. Without it, a note that was streamed live counts as sent and any other fails.
+- **Photo.** Sent the same way as a voice note, and always needs internet. iOS shows photos it
+  receives in a group, but does not offer to send them there.
 - **Walkie PTT v1 over the internet (`0x0E`–`0x0F`).** When a private-group walkie-talkie
   hold is uploaded via Blossom, the announcing `GROUP_MESSAGE` may carry two optional
   encrypted fields:
@@ -317,14 +320,14 @@ still shown.
     servers learn group membership, sender identity or audio content.
 - **Receiving.** A member who heard the note live sees one message, not two, and never hears
   a second playback from the internet copy ([Live voice v1](LIVE_VOICE_V1.md#finalized-notes-in-groups)).
-  In chat, a voice note loads without a tap only from members who are favorites or verified,
+  In chat, any other file loads without a tap only from members who are favorites or verified,
   because a download shows the server this device's address (or Tor circuit). Being in a
   group together is not enough, which is stricter than iOS. Actively opening the
   [walkie-talkie](WALKIE_TALKIE.md) tuned to a group counts as explicit session consent to
   auto-download and play fresh incoming walkie clips (within 45 seconds) from members of
   that group—except in unsolicited groups (groups others added us to and we have not written
   in), where non-favorite/unverified members cannot trigger automatic downloads.
-- **Leaving.** Someone removed during a hold hears no more of it. Audio recorded for a
+- **Leaving.** Someone removed during a hold hears no more of it. A recording or photo for a
   group we have left meanwhile is deleted and sent to nobody.
 
 ## Limits
@@ -354,7 +357,7 @@ opened, and discards all queued work. Android has no Stealth mode yet.
 
 - Crew invite links (`bitchat://crew`), Crew Mode on Wear OS, ultra-wideband ranging,
   and Stealth mode, which on iOS turns Crew Mode pins off.
-- Photos and files in groups.
+- Files other than photos and voice notes in groups.
 - Wear OS does not take part in groups and does not advertise them. Watches still
   relay group messages.
 

@@ -1,15 +1,14 @@
 package com.bitchat.android.navigation
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.ChannelPasswordPrompt
 import com.bitchat.android.ui.LegacyPrivateMediaConsentRequest
 import kotlinx.coroutines.flow.StateFlow
@@ -41,52 +40,44 @@ fun SessionDialogs(
 
     val consent by legacyPrivateMediaConsent.collectAsStateWithLifecycle()
     consent?.let { request ->
-        AlertDialog(
+        PaperAlertDialog(
             onDismissRequest = { onCancelLegacyPrivateMedia(request.requestId) },
-            title = { Text(stringResource(R.string.private_media_legacy_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.private_media_legacy_body,
-                        request.fileName,
-                        request.recipientNickname,
-                        request.warning
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { onApproveLegacyPrivateMedia(request.requestId) }) {
-                    Text(stringResource(R.string.private_media_legacy_send_once))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onCancelLegacyPrivateMedia(request.requestId) }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
+            icon = PaperIcons.TriangleAlert,
+            title = stringResource(R.string.private_media_legacy_title),
+            text = stringResource(
+                R.string.private_media_legacy_body,
+                request.fileName,
+                request.recipientNickname,
+                request.warning
+            ),
+            confirm = PaperDialogAction(
+                text = stringResource(R.string.private_media_legacy_send_once),
+                onClick = { onApproveLegacyPrivateMedia(request.requestId) },
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(android.R.string.cancel),
+                style = PaperButtonStyle.Text,
+                onClick = { onCancelLegacyPrivateMedia(request.requestId) },
+            ),
         )
     }
 
     if (showPanicConfirmation) {
-        AlertDialog(
+        PaperAlertDialog(
             onDismissRequest = onDismissPanicConfirmation,
-            title = { Text(stringResource(R.string.panic_confirm_title)) },
-            text = { Text(stringResource(R.string.panic_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = onConfirmPanic,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(stringResource(R.string.panic_confirm_action))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissPanicConfirmation) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
+            icon = PaperIcons.TriangleAlert,
+            title = stringResource(R.string.panic_confirm_title),
+            text = stringResource(R.string.panic_confirm_body),
+            confirm = PaperDialogAction(
+                text = stringResource(R.string.panic_confirm_action),
+                style = PaperButtonStyle.Destructive,
+                onClick = onConfirmPanic,
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(android.R.string.cancel),
+                style = PaperButtonStyle.Text,
+                onClick = onDismissPanicConfirmation,
+            ),
         )
     }
 }

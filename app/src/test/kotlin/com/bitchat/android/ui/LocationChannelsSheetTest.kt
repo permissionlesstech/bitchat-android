@@ -33,6 +33,18 @@ class LocationChannelsSheetTest {
     }
 
     @Test
+    fun `a bookmarked channel that is already listed is not listed again`() {
+        assertEquals(
+            listOf("9q8yy"),
+            bookmarksShownSeparately(
+                bookmarks = listOf("U33DC", "ezs42", "9q8yy"),
+                nearby = listOf(channel("u33dc")),
+                teleported = channel("ezs42")
+            )
+        )
+    }
+
+    @Test
     fun `mesh selection has no standalone location row`() {
         assertNull(
             selectedLocationChannelOutsideNearby(

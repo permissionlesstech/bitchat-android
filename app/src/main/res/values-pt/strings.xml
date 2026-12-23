@@ -1,44 +1,245 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bitchat</string>
-
-    <!-- Justificativas de permissões -->
-    <string name="permission_bluetooth_rationale">A permissão do Bluetooth é necessária para conversar diretamente com outros sem internet.</string>
-    <string name="permission_location_rationale">A permissão de localização é necessária para encontrar dispositivos próximos via Bluetooth.</string>
-    <string name="permission_notification_rationale">A permissão de notificações é necessária para alertá-lo sobre novas mensagens.</string>
-
-    <!-- Placeholders / UI básica -->
-    <string name="nickname_hint">Apelido</string>
-    <string name="message_hint">Digite uma mensagem…</string>
+    <string name="cashu_pay_via">pagar com Cashu</string>
+    <string name="cashu_payment_description">Pagamento Cashu</string>
+    <string name="cashu_copy_token">Copiar token</string>
+    <string name="cashu_redeem_wallet">Resgatar na carteira</string>
+    <string name="cashu_redeem_web">Resgatar na web</string>
+    <string name="cashu_ticket_label">ecash</string>
+    <string name="nickname_hint">Alcunha</string>
     <string name="channel_password_hint">Palavra-passe</string>
-    <string name="join_channel">Juntar-se ao canal</string>
-    <string name="leave_channel">Sair</string>
     <string name="send_message">Enviar</string>
-    <string name="show_commands">Mostrar comandos</string>
     <string name="back">Voltar</string>
-    <string name="people">Pessoas</string>
     <string name="channels">Canais</string>
-    <string name="online_users">Utilizadores online</string>
+    <string name="private_group">Grupo privado</string>
+    <plurals name="group_member_count">
+        <item quantity="one">%1$d membro</item>
+        <item quantity="many">%1$d membros</item>
+        <item quantity="other">%1$d membros</item>
+    </plurals>
+    <string name="cd_group_member_actions">Ações para %1$s</string>
+    <string name="group_new">Novo grupo</string>
+    <string name="group_create_action">Criar grupo</string>
+    <string name="group_name_hint">Nome do grupo (p. ex., Fim de semana)</string>
+    <string name="group_create_explanation">As mensagens são encriptadas ponto a ponto. Viajam pela mesh Bluetooth quando há membros por perto e pelo Nostr quando estão online.</string>
+    <string name="group_add_members_optional">Adicionar membros (opcional)</string>
+    <string name="group_add_members">Adicionar membros</string>
+    <string name="group_add_selected">Adicionar</string>
+    <string name="group_no_candidates_create">Ainda não há pares por perto nem favoritos que possa adicionar. Pode criar o grupo agora e adicionar pessoas mais tarde.</string>
+    <string name="group_no_candidates">Ainda não há outros pares por perto nem favoritos que possa adicionar.</string>
+    <string name="group_info">Dados do grupo</string>
+    <string name="group_members">Membros</string>
+    <string name="group_members_summary">Membros: %1$d de %2$d · Encriptado</string>
+    <string name="group_creator">Criador</string>
+    <string name="group_co_admin">Coadmin</string>
+    <string name="group_you">%1$s (você)</string>
+    <string name="group_route_mesh">Bluetooth</string>
+    <string name="group_make_admin">Tornar admin</string>
+    <string name="group_demote">Retirar admin</string>
+    <string name="group_remove">Remover</string>
+    <string name="group_remove_title">Remover %1$s?</string>
+    <string name="group_remove_explanation">Essa pessoa deixa de poder ler mensagens novas. As que já recebeu ficam no dispositivo dela.</string>
+    <string name="group_leave">Sair do grupo</string>
+    <string name="group_leave_title">Sair deste grupo?</string>
+    <string name="group_leave_explanation">Isto elimina o grupo e as suas mensagens deste dispositivo. Para voltar, precisa de um novo convite de um admin.</string>
+    <string name="group_usage">utilização: /group create &lt;nome&gt; · invite @name · remove @name · leave · list</string>
+    <string name="group_usage_create">utilização: /group create &lt;nome&gt;</string>
+    <string name="group_usage_invite">utilização: /group invite @name</string>
+    <string name="group_usage_remove">utilização: /group remove @name</string>
+    <string name="group_commands_mesh_only">os comandos de grupo só funcionam no chat mesh e nas conversas de grupos privados</string>
+    <string name="group_created">grupo privado %1$s criado</string>
+    <string name="group_invited">%1$s recebeu um convite para %2$s</string>
+    <string name="group_removed_member">%1$s foi removido e a chave do grupo foi alterada</string>
+    <string name="group_promoted">%1$s agora é admin</string>
+    <string name="group_demoted">%1$s já não é admin</string>
+    <string name="group_self_promoted">agora é admin</string>
+    <string name="group_self_demoted">já não é admin</string>
+    <string name="group_left">saiu do grupo %1$s</string>
+    <string name="group_joined">entrou em %1$s, a convite de %2$s</string>
+    <string name="group_removed_from">foi removido de %1$s</string>
+    <string name="group_none">não está em nenhum grupo privado</string>
+    <string name="group_list_header">grupos privados:</string>
+    <string name="group_list_line">%1$s — %2$d/%3$d</string>
+    <string name="group_list_own_line">%1$s (criador) — %2$d/%3$d</string>
+    <string name="group_still_loading">os grupos privados ainda estão a carregar, tente novamente daqui a pouco</string>
+    <string name="group_identity_not_ready">a sua identidade criptográfica ainda não está pronta</string>
+    <string name="group_name_too_long">os nomes de grupo podem ter no máximo 40 caracteres</string>
+    <string name="group_create_failed">não foi possível criar o grupo</string>
+    <string name="group_rotate_failed">não foi possível alterar a chave do grupo</string>
+    <string name="group_leave_failed">não foi possível sair do grupo</string>
+    <string name="group_open_first">abra primeiro um grupo privado</string>
+    <string name="group_admins_only">só os admins do grupo podem fazer isso</string>
+    <string name="group_full">um grupo pode ter no máximo %1$d membros</string>
+    <string name="group_contact_unavailable">essa pessoa já não está contactável</string>
+    <string name="group_user_not_found">utilizador “%1$s” não encontrado</string>
+    <string name="group_not_a_member">%1$s não está neste grupo</string>
+    <string name="group_name_ambiguous">há mais do que uma pessoa chamada “%1$s”; use uma destas opções: %2$s</string>
+    <string name="group_already_member">%1$s já é membro</string>
+    <string name="group_not_supported">%1$s usa uma versão da app sem grupos privados</string>
+    <string name="group_support_unknown">%1$s ainda não confirmou o suporte para grupos privados, tente novamente daqui a pouco</string>
+    <string name="group_not_reachable">%1$s não está por perto nem contactável pelo Nostr</string>
+    <string name="group_cannot_remove_creator">não é possível remover o criador de um grupo</string>
+    <string name="group_cannot_demote_creator">o criador de um grupo é sempre admin</string>
+    <string name="group_unavailable">este grupo privado não está disponível</string>
+    <string name="group_send_failed">não foi possível encriptar a mensagem</string>
+    <string name="message_not_delivered_retry">Não entregue · Toque para tentar novamente</string>
+    <string name="media_retry_file_gone">Não é possível reenviar: o ficheiro já não está neste telemóvel.</string>
+    <string name="group_message_not_delivered">Não entregue</string>
+    <string name="network_search">Pesquisar conversas e pessoas</string>
+    <string name="network_no_results">Sem resultados</string>
+    <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
+    <string name="crew_radar_title">Radar do grupo</string>
+    <string name="cd_crew_radar">Abrir o radar do grupo</string>
+    <plurals name="crew_member_count">
+        <item quantity="one">%d membro</item>
+        <item quantity="many">%d membros</item>
+        <item quantity="other">%d membros</item>
+    </plurals>
+    <string name="crew_alert_sos">%1$s enviou um SOS</string>
+    <string name="crew_alert_need_help">%1$s precisa de ajuda</string>
+    <string name="crew_alert_share_to_see">Partilhe a sua localização para ver o caminho.</string>
+    <string name="crew_alert_battery">bateria %1$d%%</string>
+    <string name="crew_compass">Bússola</string>
+    <string name="cd_crew_compass">Bússola, roda o radar com o telemóvel</string>
+    <string name="crew_radar_one_pin">Só %1$s está a partilhar. Partilhe a sua localização para ver as distâncias.</string>
+    <string name="crew_radar_center_local">Centrado em si · não partilhado</string>
+    <string name="crew_radar_center_member">Distâncias a partir de %1$s</string>
+    <string name="crew_radar_center_middle">Centrado no grupo</string>
+    <string name="crew_radar_no_pins">Ainda ninguém está a partilhar.</string>
+    <string name="crew_radar_no_other_pins">Ainda mais ninguém está a partilhar.</string>
+    <string name="cd_crew_radar_summary">Radar do grupo. %1$s</string>
+    <string name="cd_crew_radar_member">%1$s, %2$s a %3$s</string>
+    <string name="crew_share_title">Partilhar localização em tempo real</string>
+    <string name="crew_share_off_hint">Atualiza a cada %1$s</string>
+    <string name="crew_share_live">A partilhar em tempo real</string>
+    <string name="cd_crew_share_duration">%1$s. Alterar o tempo de partilha</string>
+    <string name="crew_share_locating">A obter a sua localização…</string>
+    <string name="crew_share_no_fix">Sem sinal GPS. Tente ao ar livre.</string>
+    <string name="crew_share_unavailable">Localização indisponível</string>
+    <string name="crew_share_not_sent">Localização não enviada</string>
+    <string name="crew_share_duration_1_h">1 h</string>
+    <string name="crew_share_duration_3_h">3 h</string>
+    <string name="crew_share_duration_8_h">8 h</string>
+    <string name="crew_share_duration_until_stopped">Até eu parar</string>
+    <plurals name="cd_crew_share_duration_hours">
+        <item quantity="one">%d hora</item>
+        <item quantity="many">%d horas</item>
+        <item quantity="other">%d horas</item>
+    </plurals>
+    <string name="crew_share_note">Só para o grupo. Desaparece %1$s depois de parar.</string>
+    <string name="crew_just_now">agora mesmo</string>
+    <plurals name="crew_minutes_left">
+        <item quantity="one">falta %d min</item>
+        <item quantity="many">faltam %d min</item>
+        <item quantity="other">faltam %d min</item>
+    </plurals>
+    <plurals name="crew_hours_left">
+        <item quantity="one">falta %d h</item>
+        <item quantity="many">faltam %d h</item>
+        <item quantity="other">faltam %d h</item>
+    </plurals>
+    <plurals name="crew_duration_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="many">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="crew_duration_seconds">
+        <item quantity="one">%d segundo</item>
+        <item quantity="many">%d segundos</item>
+        <item quantity="other">%d segundos</item>
+    </plurals>
+    <string name="crew_location_needed">Precisa da permissão de localização.</string>
+    <string name="crew_location_permission_blocked">Localização recusada.</string>
+    <string name="crew_location_system_off">A localização está desligada.</string>
+    <string name="crew_allow">Permitir</string>
+    <string name="crew_open_settings">Abrir definições</string>
+    <string name="crew_check_in_hint">Os check-ins são enviados como mensagem.</string>
+    <string name="crew_check_in_hint_with_pin">Os check-ins são enviados com a sua localização.</string>
+    <string name="crew_status_safe">Tudo bem</string>
+    <string name="crew_status_moving">A caminho</string>
+    <string name="crew_status_at_meetup">No ponto de encontro</string>
+    <string name="crew_status_meetup_short">No local</string>
+    <string name="crew_status_need_help">Pedir ajuda</string>
+    <string name="crew_sos_hold">Manter para SOS</string>
+    <string name="crew_check_in_failed">Check-in não enviado.</string>
+    <string name="crew_confirm_sos_title">Enviar SOS?</string>
+    <string name="crew_confirm_need_help_title">Pedir ajuda?</string>
+    <string name="crew_confirm_urgent_text">Alerta agora toda a gente em %1$s.</string>
+    <string name="crew_confirm_urgent_text_with_pin">Alerta agora toda a gente em %1$s, com a sua localização.</string>
+    <string name="crew_confirm_send_sos">Enviar SOS</string>
+    <string name="crew_confirm_send_need_help">Pedir ajuda</string>
+    <string name="crew_members">Grupo</string>
+    <string name="crew_you">Você</string>
+    <string name="crew_not_checked_in">Sem check-in</string>
+    <string name="crew_member_is_center">centro</string>
+    <string name="cd_crew_member_from">%1$s, a %2$s de %3$s</string>
+    <string name="crew_member_no_reference">a partilhar</string>
+    <string name="crew_member_no_pin">sem localização</string>
+    <string name="crew_distance_meters">%1$d m</string>
+    <string name="crew_distance_kilometers">%1$s km</string>
+    <string name="cd_crew_battery">Bateria a %1$d por cento</string>
+    <string name="crew_privacy_footer">Encriptado · só em memória</string>
+    <string name="crew_direction_n">N</string>
+    <string name="crew_direction_ne">NE</string>
+    <string name="crew_direction_e">E</string>
+    <string name="crew_direction_se">SE</string>
+    <string name="crew_direction_s">S</string>
+    <string name="crew_direction_sw">SO</string>
+    <string name="crew_direction_w">O</string>
+    <string name="crew_direction_nw">NO</string>
+    <string name="cd_crew_direction_n">norte</string>
+    <string name="cd_crew_direction_ne">nordeste</string>
+    <string name="cd_crew_direction_e">este</string>
+    <string name="cd_crew_direction_se">sudeste</string>
+    <string name="cd_crew_direction_s">sul</string>
+    <string name="cd_crew_direction_sw">sudoeste</string>
+    <string name="cd_crew_direction_w">oeste</string>
+    <string name="cd_crew_direction_nw">noroeste</string>
     <string name="no_one_connected">Ninguém ligado</string>
-    <string name="emergency_clear_hint">Toque três vezes para apagar todos os dados</string>
-    <string name="your_network">A sua rede</string>
+    <string name="messages_title">Mensagens</string>
+    <string name="cd_messages_unread">Mensagens, não lidas</string>
+    <string name="profile_title">Perfil</string>
+    <string name="person_mute">Silenciar</string>
+    <string name="person_block">Bloquear</string>
+    <string name="person_unblock">Desbloquear</string>
+    <string name="person_unblock_title">Desbloquear %1$s?</string>
+    <string name="person_unblock_text">Voltará a receber as mensagens desta pessoa.</string>
+    <string name="person_block_title">Bloquear %1$s?</string>
+    <string name="person_block_text">Não receberá as mensagens desta pessoa. Para a desbloquear, toque nela em Mensagens.</string>
+    <string name="command_clear">Limpar esta conversa</string>
+    <string name="command_clear_next">Envie para limpar esta conversa</string>
+    <string name="command_hug">Enviar um abraço</string>
+    <string name="command_name_next">Escreva um nome e envie</string>
+    <string name="command_join">Entrar num canal ou criar um</string>
+    <string name="command_join_next">Escreva o nome de um canal e envie</string>
+    <string name="command_pay">Enviar ecash Cashu</string>
+    <string name="command_pay_next">Cole um token Cashu e envie</string>
+    <string name="command_slap">Dar com uma truta em alguém</string>
+    <string name="command_unblock">Desbloquear alguém</string>
+    <string name="command_block">Bloquear alguém</string>
+    <string name="command_channels">Listar os seus canais</string>
+    <string name="command_channels_next">Envie para listar os seus canais</string>
+    <string name="command_group">Gerir um grupo privado</string>
+    <string name="command_group_next">Escreva create, invite, remove, leave ou list</string>
+    <string name="command_message">Escrever a alguém em privado</string>
+    <string name="command_message_next">Escreva um nome e uma mensagem e envie</string>
+    <string name="command_who">Ver quem está por perto</string>
+    <string name="command_who_next">Envie para ver quem está por perto</string>
+    <string name="command_pass">Definir a palavra-passe do canal</string>
+    <string name="command_pass_next">Escreva uma nova palavra-passe e envie</string>
+    <string name="erase_everything">Apagar tudo</string>
+    <string name="chat_empty_mesh">Ainda ninguém por perto</string>
+    <string name="chat_empty">Ainda sem mensagens</string>
+    <string name="chat_empty_private">Diga olá</string>
+    <string name="channels_nearby">Bluetooth</string>
+    <string name="channels_nearby_wifi">Bluetooth e Wi-Fi</string>
+    <string name="channels_teleport_subtitle">Escolha um local no mapa ou escreva um geohash</string>
 
-    <!-- Otimização da bateria -->
-    <string name="battery_optimization_detected">Detetada otimização da bateria</string>
-    <string name="battery_optimization_disabled">Otimização da bateria desativada</string>
-    <string name="battery_optimization_checking">A verificar otimização da bateria</string>
-    <string name="battery_optimization_why_disable">Por que desativar a otimização da bateria?</string>
-    <string name="battery_optimization_explanation">O bitchat funciona em segundo plano para manter conexões de rede mesh com dispositivos próximos. A otimização da bateria pode interromper essas conexões, fazendo com que as mensagens cheguem atrasadas ou se percam.\n\nDesativar a otimização da bateria garante comunicação peer-to-peer confiável.</string>
-    <string name="battery_optimization_disable_button">Desativar otimização da bateria</string>
-    <string name="battery_optimization_note">Nota: Pode alterar isso posteriormente em Definições do Android &gt; Aplicações &gt; bitchat &gt; Bateria.</string>
-    <string name="battery_optimization_not_supported_explanation">O seu dispositivo não requer definições de otimização da bateria. O bitchat funcionará normalmente.</string>
-    <string name="retry">Tentar novamente</string>
     <string name="skip">Ignorar</string>
 
-    <!-- Notificações -->
-    <string name="notification_summary_more">e mais %1$d</string>
-    <string name="notification_messages_from_people">%1$d mensagens de %2$d pessoas</string>
-    <string name="notification_more_conversations">e mais %1$d conversas</string>
+    <!-- Notifications -->
+    <string name="notification_messages_from_people">Mensagens: %1$d · Pessoas: %2$d</string>
+    <string name="notification_more_conversations">e mais conversas: %1$d</string>
     <string name="notification_active_peers_title">bitchatters por perto!</string>
     <plurals name="notification_active_peers_body">
         <item quantity="one">%1$d pessoa por perto</item>
@@ -47,218 +248,634 @@
     </plurals>
     <string name="notification_new_messages">Novas mensagens</string>
     <string name="notification_new_location_messages">Novas mensagens de localização</string>
-    <string name="notification_mentions_in">Mencionado em %1$s</string>
-    <string name="notification_mentions_in_more">Mencionado em %1$s (+%2$d)</string>
-    <string name="notification_mentions_in_plural">%1$d menções em %2$s</string>
+    <string name="notification_mentions_in">Menção em %1$s</string>
+    <string name="notification_mentions_in_more">Menção em %1$s (e mais %2$d)</string>
+    <string name="notification_mentions_in_plural">Menções em %2$s: %1$d</string>
     <string name="notification_new_activity_in">Nova atividade em %1$s</string>
     <string name="notification_messages_in">Mensagens em %1$s</string>
     <string name="notification_joined_conversation">%1$s juntou-se à conversa</string>
-    <string name="notification_geohash_summary_title_mentions">bitchat – %1$d menções</string>
-    <string name="notification_geohash_summary_title">bitchat – Conversas de localização</string>
-    <string name="notification_geohash_summary_text">%1$d mensagens de %2$d localizações</string>
-    <string name="notification_mesh_mention_title_singular">Mencionado no chat mesh</string>
-    <string name="notification_mesh_mention_title_plural">%1$d menções no chat mesh</string>
-    <string name="notification_more_locations">e mais %1$d localizações</string>
+    <string name="notification_geohash_summary_title_mentions">bitchat - menções: %1$d</string>
+    <string name="notification_geohash_summary_title_replies">bitchat - respostas: %1$d</string>
+    <string name="notification_geohash_summary_title_attention">bitchat - respostas e menções: %1$d</string>
+    <string name="notification_geohash_summary_title">bitchat - Chats de localização</string>
+    <string name="notification_geohash_summary_text">Mensagens: %1$d · Localizações: %2$d</string>
+    <string name="notification_mesh_mention_title_singular">Menção no chat mesh</string>
+    <string name="notification_mesh_mention_title_plural">Menções no chat mesh: %1$d</string>
+    <string name="notification_mesh_reply_title_singular">Resposta no chat mesh</string>
+    <string name="notification_mesh_reply_title_plural">Respostas e menções no chat mesh: %1$d</string>
+    <string name="notification_mesh_mention_redacted_title">Atividade no chat mesh</string>
+    <string name="notification_geohash_reply_in">Resposta em %1$s</string>
+    <string name="notification_geohash_replies_in_plural">Respostas em %2$s: %1$d</string>
+    <string name="notification_geohash_attention_in_plural">Respostas e menções em %2$s: %1$d</string>
+    <string name="notification_more_locations">e mais localizações: %1$d</string>
     <string name="notification_and_more">e mais %1$d</string>
 
-    <!-- Acessibilidade de favoritos -->
-    <string name="cd_add_favorite">Adicionar aos favoritos</string>
-    <string name="cd_remove_favorite">Remover dos favoritos</string>
+    <!-- Mesh Service Foreground Notification -->
+    <string name="mesh_service_channel_name">Serviço mesh em segundo plano</string>
+    <string name="mesh_service_channel_desc">Mantém a mesh Bluetooth ativa em segundo plano</string>
+    <string name="mesh_service_notification_content">Mesh ativa — pares: %1$d</string>
+    <string name="mesh_service_notification_sharing_one">Mesh ativa — pares: %1$d · A partilhar a localização em tempo real com %2$s</string>
+    <string name="mesh_service_notification_sharing_many">Mesh ativa — pares: %1$d · A partilhar a localização em tempo real com %2$d grupos</string>
+    <string name="mesh_service_notification_sharing_generic">Mesh ativa — pares: %1$d · A partilhar a localização em tempo real</string>
+    <string name="crew_service_notification_sharing_one">A partilhar a localização em tempo real com %1$s</string>
+    <string name="crew_service_notification_sharing_many">A partilhar a localização em tempo real com %1$d grupos</string>
+    <string name="crew_service_notification_sharing_generic">A partilhar a localização em tempo real</string>
+    <string name="crew_service_notification_redacted">Localização em tempo real ativa</string>
+    <string name="notification_action_stop_sharing">Parar de partilhar</string>
+
+    <!-- Favorites accessibility -->
+    <string name="cd_favorite">Favorito</string>
+    <string name="cd_favorited_you">Está nos favoritos desta pessoa</string>
     <string name="cd_add_bookmark">Adicionar marcador</string>
 
-    <!-- Cabeçalho do chat e acessibilidade -->
-    <string name="cd_nostr_reachable">Alcançável via Nostr</string>
-    <string name="cd_unread_private_messages">Mensagens privadas não lidas</string>
-    <string name="cd_teleported">Teletransportado</string>
+    <!-- Chat header &amp; accessibility -->
+    <string name="cd_delivery_sending">A enviar mensagem</string>
+    <string name="cd_delivery_sent">Mensagem enviada</string>
+    <string name="cd_delivery_delivered">Mensagem entregue</string>
+    <string name="cd_delivery_read">Mensagem lida</string>
+    <string name="cd_delivery_failed">Falha ao enviar a mensagem</string>
+    <string name="cd_delivery_partial">A enviar mensagem, %1$d de %2$d partes entregues</string>
+    <string name="a11y_incoming_message">Nova mensagem de %1$s: %2$s</string>
+    <string name="a11y_incoming_voice_message">Mensagem de voz</string>
+    <string name="offline_not_in_mesh">Offline · fora da mesh</string>
+    <string name="offline_reachable_via_nostr">Fora da mesh · Nostr disponível</string>
+    <string name="delete">Eliminar</string>
+    <string name="clear">Limpar</string>
+    <string name="loading_conversations">A carregar conversas privadas…</string>
+    <string name="conversation_storage_error">Não foi possível carregar as conversas privadas</string>
+    <string name="no_conversations_yet">As conversas privadas aparecem aqui</string>
+    <string name="mark_read">Marcar como lida</string>
+    <string name="mark_unread">Marcar como não lida</string>
+    <string name="pin_conversation">Afixar conversa</string>
+    <string name="unpin_conversation">Desafixar conversa</string>
+    <string name="mute_conversation">Silenciar conversa</string>
+    <string name="unmute_conversation">Reativar som da conversa</string>
+    <string name="conversation_actions">Ações da conversa</string>
+    <string name="conversation_unread_count">Mensagens não lidas: %1$d</string>
+    <string name="conversation_read">Lida</string>
+    <string name="conversation_draft_preview">Rascunho: %1$s</string>
+    <string name="conversation_you_preview">Você: %1$s</string>
+    <string name="conversation_you_reacted">Reagiu com %1$s</string>
+    <string name="conversation_delete_failed">Não foi possível eliminar a conversa</string>
+    <string name="conversation_deleted">Conversa com %1$s eliminada</string>
+    <string name="undo">Anular</string>
+    <string name="conversation_restore_failed">Não foi possível restaurar a conversa</string>
+    <string name="notification_reply">Responder</string>
+    <string name="notification_mark_read">Marcar como lida</string>
+    <string name="notification_private_message">Nova mensagem privada</string>
+    <string name="notification_content_hidden">Abra o bitchat para a ver</string>
+    <string name="notification_group_invite_title">Adicionado a %1$s</string>
+    <string name="notification_group_invite_redacted_title">Novo convite para um grupo</string>
+    <string name="notification_group_removed_title">Removido de %1$s</string>
+    <string name="notification_group_removed_body">Foi removido de %1$s</string>
+    <string name="notification_group_admin_promoted_title">Admin em %1$s</string>
+    <string name="notification_group_admin_promoted_body">Agora é admin do grupo</string>
+    <string name="notification_group_admin_demoted_title">Alteração de admin em %1$s</string>
+    <string name="notification_group_admin_demoted_body">Já não é admin do grupo</string>
+    <string name="notification_group_update_redacted_title">Novidades no grupo</string>
+    <string name="notification_channel_direct_messages">Mensagens diretas</string>
+    <string name="notification_channel_direct_messages_description">Notificações de mensagens privadas de outros utilizadores</string>
+    <string name="notification_channel_geohash">Chats geohash</string>
+    <string name="notification_channel_geohash_description">Notificações de menções e mensagens em canais de localização geohash</string>
+    <string name="notification_channel_crew_check_ins">Check-ins do grupo</string>
+    <string name="notification_channel_crew_check_ins_description">Notificações de check-ins e alertas SOS do radar do grupo</string>
+    <string name="notification_crew_checkin_title_sos">%1$s enviou um SOS · %2$s</string>
+    <string name="notification_crew_checkin_title_need_help">%1$s precisa de ajuda · %2$s</string>
+    <string name="notification_crew_checkin_location_shared">Localização partilhada</string>
+    <string name="notification_crew_checkin_redacted_title">Check-in do grupo</string>
+    <string name="notification_crew_checkin_urgent_redacted_title">Check-in urgente do grupo</string>
+    <string name="notification_favorite_title">Agora está nos favoritos de %1$s</string>
+    <string name="notification_favorite_body_mutual">Favoritos mútuos — podem trocar mensagens pelo Nostr</string>
+    <string name="notification_favorite_body_one_way">Adicione também aos favoritos para continuarem a conversar pelo Nostr</string>
+    <string name="notification_favorite_redacted_title">Novo favorito</string>
+    <string name="notification_channel_place_feed">Feed do local</string>
+    <string name="notification_channel_place_feed_description">Notificações de respostas e reações às suas publicações no feed do local</string>
+    <string name="notification_place_feed_reply_title">Resposta em %1$s</string>
+    <string name="notification_place_feed_reaction_title">Reação em %1$s</string>
+    <string name="notification_place_feed_reaction_body">%1$s reagiu com %2$s à sua publicação</string>
+    <string name="notification_place_feed_redacted_title">Atividade no feed do local</string>
+    <string name="you">Você</string>
+    <string name="cd_teleported">Por teletransporte</string>
     <string name="cd_open_location_channels">Abrir definições de localização e canais</string>
     <string name="cd_connected_peers">Pares ligados</string>
-    <string name="cd_geohash_participants">Participantes geohash</string>
-    <string name="cd_ready_for_handshake">Pronto para handshake</string>
-    <string name="cd_handshake_in_progress">Handshake em andamento</string>
-    <string name="cd_encrypted">Encriptado ponto a ponto</string>
-    <string name="cd_handshake_failed">Handshake falhado</string>
+    <string name="cd_geohash_participants">Participantes do geohash</string>
+    <string name="cd_handshake_failed">Falha no handshake</string>
 
-    <!-- Diálogo do visualizador de ficheiros -->
+    <!-- One-shot private-media downgrade consent -->
+    <string name="private_media_legacy_title">Enviar sem encriptação ponto a ponto?</string>
+    <string name="private_media_legacy_body">Não é possível enviar %1$s com encriptação para %2$s porque a app dessa pessoa é mais antiga. %3$s</string>
+    <string name="private_media_legacy_send_once">Enviar este ficheiro uma vez</string>
+
+    <!-- Panic wipe confirmation and outcome -->
+    <string name="panic_confirm_title">Apagar tudo?</string>
+    <string name="panic_confirm_body">Isto elimina definitivamente a sua identidade, chaves, mensagens e multimédia deste dispositivo e cria uma nova identidade. Não é possível anular.</string>
+    <string name="panic_confirm_action">Apagar</string>
+    <string name="system_panic_completed">todos os dados foram apagados — nova identidade criada</string>
+    <string name="system_panic_incomplete">limpeza incompleta — podem restar alguns dados. toque três vezes na sua imagem para tentar novamente.</string>
+    <string name="wipe_incomplete_title">A limpeza não terminou</string>
+    <string name="wipe_incomplete_body">Podem restar alguns dados neste dispositivo. O bitchat só arranca quando a limpeza estiver concluída.</string>
+    <string name="wipe_incomplete_retry">Concluir limpeza</string>
+    <string name="wipe_incomplete_retrying">A apagar…</string>
+
+    <!-- File viewer dialog -->
     <string name="file_viewer_title">📎 Ficheiro recebido</string>
-    <string name="file_viewer_name">📄 %1$s</string>
-    <string name="file_viewer_size">📏 Tamanho: %1$s</string>
-    <string name="file_viewer_type">🏷️ Tipo: %1$s</string>
     <string name="file_viewer_open_save">📂 Abrir / Guardar</string>
-    <string name="close_with_emoji">❌ Fechar</string>
     <string name="pick_image">Escolher imagem</string>
+    <string name="cd_save_current_image">Guardar imagem atual</string>
+    <string name="cd_close">Fechar</string>
+    <string name="toast_image_saved">Imagem guardada em Transferências</string>
+    <string name="toast_failed_to_save_image">Não foi possível guardar a imagem</string>
+    <string name="cd_image_index_of">Imagem %1$d de %2$d</string>
+    <string name="cd_pick_file">Escolher ficheiro</string>
 
-    <!-- Folha sobre -->
-    <string name="about_offline_mesh_title">Chat mesh offline</string>
-    <string name="about_offline_mesh_desc">Comunique diretamente via Bluetooth LE sem internet ou servidores. As mensagens são retransmitidas através de dispositivos próximos para estender o alcance.</string>
-    <string name="about_online_geohash_title">Canais geohash online</string>
-    <string name="about_online_geohash_desc">Conecte-se com pessoas perto de si através de canais baseados em geohash. Estenda a mesh através de repetidores de internet pública.</string>
+    <!-- About sheet -->
+    <string name="about_tagline">O grupo à parte</string>
+
+    <!-- About sheet: tabs -->
+    <string name="about_tab_info">Info</string>
+    <string name="about_tab_settings">Definições</string>
+
+    <!-- About sheet: how-to-use instructions -->
+    <string name="about_how_to_use_heading">Como usar</string>
+    <string name="about_howto_nickname">Toque na sua imagem para mudar a alcunha</string>
+    <string name="about_howto_channels">Toque no nome do canal para mudar de canal</string>
+    <string name="about_howto_people">Toque no ícone das mensagens para ver as suas conversas e quem está aqui</string>
+    <string name="about_howto_bookmark">Adicione um marcador a um canal para o manter na sua lista</string>
+    <string name="about_howto_mention">Escreva @ para mencionar alguém</string>
+    <string name="about_howto_commands">Escreva / para ver os comandos disponíveis</string>
+    <string name="about_howto_panic">Toque três vezes na sua imagem para apagar tudo</string>
+
+    <!-- About sheet: section labels -->
+    <string name="about_section_about">Acerca de</string>
+    <string name="about_section_theme">Tema</string>
+    <string name="about_section_settings">Definições</string>
+
+    <!-- About sheet: feature list -->
+    <string name="about_no_tracking_title">Sem rastreio</string>
+    <string name="about_no_tracking_desc">Sem servidores, contas ou recolha de dados.</string>
+
+    <!-- About sheet: settings labels -->
+    <string name="about_tor_title">Rede Tor</string>
+    <string name="about_difficulty">Dificuldade</string>
+    <string name="pow_under_a_second">menos de 1 segundo</string>
+    <string name="place_feed_settings_pow_under_a_second">Menos de 1 segundo por publicação</string>
+    <string name="about_live_voice_title">Voz em direto (premir para falar)</string>
+    <string name="about_live_voice_desc">Reproduz a voz em direto na mesh; as notas de voz são sempre enviadas ao soltar</string>
+    <string name="about_difficulty_value">%1$d bits • %2$s</string>
+
+    <string name="about_offline_mesh_title">Comunicação offline</string>
+    <string name="about_offline_mesh_desc">Converse por uma mesh Bluetooth, sem internet nem servidores. As mensagens passam por dispositivos próximos para chegarem mais longe.</string>
+    <string name="about_online_geohash_title">Canais locais</string>
+    <string name="about_online_geohash_desc">Nos canais geohash conversa com pessoas próximas e alarga a mesh através de repetidores públicos.</string>
     <string name="about_e2e_title">Encriptação ponto a ponto</string>
-    <string name="about_e2e_desc">Mensagens privadas são encriptadas. Mensagens de canal são públicas.</string>
+    <string name="about_e2e_desc">As mensagens privadas são encriptadas. As mensagens de canal são públicas.</string>
     <string name="about_system">Sistema</string>
     <string name="about_light">Claro</string>
     <string name="about_dark">Escuro</string>
-    <string name="about_pow">Prova de Trabalho</string>
-    <string name="about_pow_off">PoW desligado</string>
-    <string name="about_pow_on">PoW ligado</string>
-    <string name="about_pow_tip">Adicionar prova de trabalho às mensagens geohash para tornar o spam mais difícil.</string>
-    <string name="about_pow_difficulty">Dificuldade: %1$d bits (~%2$s)</string>
-    <string name="about_pow_difficulty_attempts">Dificuldade %1$d requer ~%2$s tentativas de hash</string>
-    <string name="about_pow_desc_none">nenhuma prova de trabalho necessária</string>
-    <string name="about_pow_desc_very_low">muito baixo – proteção mínima contra spam</string>
-    <string name="about_pow_desc_low">baixo – proteção básica contra spam</string>
-    <string name="about_pow_desc_medium">médio – boa proteção contra spam</string>
-    <string name="about_pow_desc_high">alto – proteção forte contra spam</string>
-    <string name="about_pow_desc_very_high">muito alto – pode causar atrasos</string>
-    <string name="about_pow_desc_extreme">extremo – requer potência computacional significativa</string>
+    <string name="chat_ui_matrix">Matrix</string>
+    <string name="chat_ui_paper">Papel</string>
+    <string name="about_pow">Prova de trabalho</string>
+    <string name="about_pow_tip">Adiciona prova de trabalho às mensagens geohash para dificultar o spam.</string>
+    <string name="about_spam_filter_title">Filtro de spam</string>
+    <string name="about_spam_filter_desc">Oculta mensagens públicas de pessoas que publicam demasiado depressa, se repetem ou enviam demasiadas ligações.</string>
+    <string name="about_pow_desc_none">Sem prova de trabalho</string>
+    <string name="about_pow_desc_very_low">Muito baixa – proteção mínima contra spam</string>
+    <string name="about_pow_desc_low">Baixa – proteção básica contra spam</string>
+    <string name="about_pow_desc_medium">Média – boa proteção contra spam</string>
+    <string name="about_pow_desc_high">Alta – proteção forte contra spam</string>
+    <string name="about_pow_desc_very_high">Muito alta – pode causar atrasos</string>
+    <string name="about_pow_desc_extreme">Extrema – exige muita capacidade de cálculo</string>
     <string name="about_network">Rede</string>
-    <string name="about_tor_off">Tor desligado</string>
-    <string name="about_tor_on">Tor ligado</string>
-    <string name="about_tor_route">Encaminhar tráfego de internet através do Tor para maior privacidade.</string>
-    <string name="about_tor_status">Estado do Tor: %1$s, bootstrap %2$d%%</string>
-    <string name="about_last">Último: %1$s</string>
-    <string name="about_emergency_title">Limpeza de dados de emergência</string>
+    <string name="about_tor_route">Encaminha a internet pelo Tor para maior privacidade.</string>
     <string name="about_debug_settings">Definições de depuração</string>
     <string name="about_footer">Código aberto • Privacidade primeiro • Descentralizado</string>
     <string name="close_plain">Fechar</string>
-    <string name="cancel_lower">cancelar</string>
+    <string name="cancel_lower">Cancelar</string>
 
-    <!-- Descrições de conteúdo gerais -->
-    <string name="cd_warning">Aviso</string>
-    <string name="cd_unread_message">Mensagem não lida</string>
+    <!-- APK Sharing -->
+    <string name="share_bitchat_title">Partilhar o bitchat</string>
+    <string name="share_apk_title">Partilhar a app bitchat</string>
+    <string name="share_apk_explanation">Isto partilha os ficheiros de instalação do bitchat para que outras pessoas possam instalar a app sem internet. Ideal para alargar a mesh!</string>
+    <string name="share_apk_receiver_instructions">Quem recebe terá de:\n• Ativar “Instalar de fontes desconhecidas” nas definições do Android\n• Desinstalar primeiro o bitchat, se já o tiver (as assinaturas são diferentes)</string>
+    <string name="share_apk_confirm">Partilhar app</string>
+    <string name="share_apk_chooser_title">Partilhar o bitchat através de…</string>
+    <string name="share_apk_error">Não foi possível preparar a app para partilha. Tente novamente.</string>
+
+    <!-- Universal APK Preparation -->
+    <string name="prepare_apk_title">Preparar app para partilha</string>
+    <string name="prepare_apk_ready_title">App pronta para partilha offline</string>
+    <string name="prepare_apk_status_not_downloaded">Não está pronta • Toque para transferir</string>
+    <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
+    <string name="prepare_apk_ready_detail">Pronta a partilhar • %1$s • %2$d MB\n%3$s</string>
+    <string name="prepare_apk_status_resumable">%1$s • %2$d%% transferido</string>
+    <string name="prepare_apk_source_installed">Origem da partilha: este APK instalado</string>
+    <string name="prepare_apk_source_installed_arm64">Origem da partilha: este APK instalado • só para dispositivos ARM64</string>
+    <string name="prepare_apk_source_downloaded">Origem da partilha: APK universal transferido e verificado</string>
+    <string name="prepare_apk_update_available">A versão %1$s está disponível. Pode continuar a partilhar este APK ou transferir a atualização.</string>
+    <string name="prepare_apk_update_warning">Nova versão disponível</string>
+    <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
+    <string name="prepare_apk_get_universal">Transferir APK universal</string>
+    <string name="prepare_apk_retry">Tentar transferir novamente</string>
+    <string name="prepare_apk_status_downloading">A transferir… %1$d%%</string>
+    <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
+    <string name="prepare_apk_phase_awaiting_connectivity">A aguardar rede…</string>
+    <string name="prepare_apk_phase_retrying">A tentar novamente…</string>
+    <string name="prepare_apk_phase_selecting_source">A escolher a origem da transferência…</string>
+    <string name="prepare_apk_phase_awaiting_route">A aguardar o Tor…</string>
+    <string name="prepare_apk_phase_transferring">A transferir…</string>
+    <string name="prepare_apk_phase_verifying_signature">A verificar a assinatura…</string>
+    <string name="prepare_apk_stop">Parar transferência</string>
+    <string name="prepare_apk_button_delete">Eliminar</string>
+    <string name="prepare_apk_dialog_title">Transferir APK universal?</string>
+    <string name="prepare_apk_update_dialog_title">Transferir APK universal mais recente?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Será transferido um APK universal verificado de uma origem configurada. Só precisa de o fazer uma vez.</string>
+    <string name="prepare_apk_update_dialog_message">A versão %1$s está disponível no GitHub (%2$d MB). Pode continuar a partilhar o APK atual durante a transferência.</string>
+    <string name="prepare_apk_dialog_confirm">Transferir</string>
+    <!--
+    Download failures. These are named in the util layer, which has no Context, and resolved at
+    the presentation boundary: the row resolves its own status text, the ViewModel resolves the
+    toast shown when an APK is still shareable.
+  -->
+    <string name="prepare_apk_error_rate_limited">%1$s está a limitar os pedidos temporariamente. Tente novamente mais tarde.</string>
+    <string name="prepare_apk_error_no_universal">De momento, %1$s não tem um APK universal.</string>
+    <string name="prepare_apk_error_http">Falha na transferência de %1$s: HTTP %2$s %3$s</string>
+    <string name="prepare_apk_error_generic">Falha na transferência. Tente novamente.</string>
+    <string name="prepare_apk_error_storage_needed">Espaço insuficiente: são necessários %1$s MB, há %2$s MB livres.</string>
+    <string name="prepare_apk_error_no_sources">Não há origens de transferência do APK configuradas.</string>
+    <string name="prepare_apk_error_tor_connecting">O Tor ainda está a ligar. Tente novamente quando estiver pronto.</string>
+    <string name="prepare_apk_error_no_url">%1$s não tem um URL de APK utilizável.</string>
+    <string name="prepare_apk_error_unreachable">Não foi possível contactar %1$s.</string>
+    <string name="prepare_apk_error_insecure_redirect">%1$s redirecionou para um URL não seguro.</string>
+    <string name="prepare_apk_error_resume_rejected">%1$s rejeitou a posição guardada da transferência. A próxima tentativa recomeça do início.</string>
+    <string name="prepare_apk_error_incomplete">A transferência de %1$s terminou antes de chegarem todos os dados. Pode ser retomada.</string>
+    <string name="prepare_apk_error_invalid_resume">%1$s devolveu uma resposta de retoma inválida. A próxima tentativa recomeça do início.</string>
+    <string name="prepare_apk_error_untrusted_key">O APK de %1$s não está assinado com uma chave de lançamento fidedigna do bitchat.</string>
+    <string name="prepare_apk_error_not_universal">%1$s devolveu um APK para uma arquitetura específica, e não o APK universal necessário.</string>
+    <string name="prepare_apk_error_apk_unreadable">Não foi possível ler o APK transferido.</string>
+    <string name="prepare_apk_error_not_bitchat">O ficheiro transferido não é um APK do bitchat.</string>
+    <string name="prepare_apk_error_no_version">O APK transferido não tem informação de versão.</string>
+    <string name="prepare_apk_error_source_failed">Falha na transferência de %1$s.</string>
+    <string name="prepare_apk_error_all_sources">Todas as origens de APK configuradas falharam.</string>
+    <string name="prepare_apk_delete_confirm">Eliminar APK em cache?</string>
+    <string name="prepare_apk_delete_message">Isto liberta cerca de %1$d MB de armazenamento.</string>
+    <string name="prepare_apk_download_interrupted">Transferência interrompida</string>
+    <string name="prepare_apk_download_cancelled">Transferência cancelada</string>
+    <string name="apk_download_notification_title">A transferir APK universal</string>
+    <string name="apk_download_channel_name">Transferências de APK</string>
+
+    <!-- Hotspot Sharing -->
+    <string name="hotspot_share_via">Partilhar por hotspot</string>
+    <string name="hotspot_share_via_subtitle">Criar um hotspot Wi-Fi para partilhar offline</string>
+    <string name="hotspot_share_other">Partilhar por Quick Share</string>
+    <string name="hotspot_share_other_subtitle">Usar a partilha normal do Android</string>
+    <string name="hotspot_disconnect_title">Desligar a ligação Wi-Fi Direct atual?</string>
+    <string name="hotspot_disconnect_message">Ao iniciar o hotspot, a ligação Wi-Fi Direct atual é desligada. Isto pode interromper o Cast, o Android Auto, o Quick Share ou outra ligação próxima.</string>
+    <string name="hotspot_disconnect_confirm">Desligar e iniciar</string>
+
+    <!-- Generic content descriptions -->
+    <string name="cd_direct_wifi_aware">Wi-Fi Aware direto</string>
+    <string name="cd_direct_bluetooth">Bluetooth direto</string>
+    <string name="cd_routed_mesh">Encaminhado pela mesh</string>
     <string name="cd_open_map">Abrir mapa</string>
     <string name="cd_remove_bookmark">Remover marcador</string>
-    <string name="cd_teleport">Teletransportar</string>
+    <string name="notification_action_quit_bitchat">Sair do bitchat</string>
+    <string name="about_background_title">Executar em segundo plano</string>
+    <string name="about_background_desc">Mantém a mesh ativa com a app fechada (serviço em primeiro plano)</string>
     <string name="cd_leave_channel">Sair do canal</string>
-    <string name="cd_reachable_via_nostr">Alcançável via Nostr</string>
-    <string name="cd_offline_favorite">Favorito (offline)</string>
     <string name="cd_decrease_precision">Diminuir precisão</string>
     <string name="cd_increase_precision">Aumentar precisão</string>
-    <string name="cd_scroll_to_bottom">Deslocar para baixo</string>
+    <string name="cd_scroll_to_bottom">Ir para o fim</string>
     <string name="cd_file">Ficheiro</string>
     <string name="cd_image">Imagem</string>
     <string name="cd_cancel">Cancelar</string>
     <string name="cd_link">Ligação</string>
-    <string name="cd_pick_media">Escolher multimédia</string>
-    <string name="cd_pick_file">Escolher ficheiro</string>
-    <string name="cd_save_current_image">Guardar imagem atual</string>
-    <string name="cd_close">Fechar</string>
-    <string name="cd_image_index_of">Imagem %1$d de %2$d</string>
     <string name="cd_record_voice">Gravar nota de voz</string>
-    <string name="cd_offline_mesh_chat">Chat mesh offline</string>
-    <string name="cd_online_geohash_channels">Canais geohash online</string>
-    <string name="cd_end_to_end_encryption">Encriptação ponto a ponto</string>
+    <string name="cd_pick_media">Escolher multimédia</string>
 
-    <!-- Imagens e ficheiros -->
-    <string name="image_page_of">Imagem %1$d de %2$d</string>
     <string name="image_unavailable">Imagem indisponível</string>
-    <string name="image_saved_to_downloads">Imagem guardada em "Transferências"</string>
-    <string name="image_save_failed">Não foi possível guardar a imagem</string>
-    <string name="toast_image_saved">Imagem guardada em "Transferências"</string>
-    <string name="toast_failed_to_save_image">Não foi possível guardar a imagem</string>
-    <string name="pick_file">Escolher ficheiro</string>
-    <string name="file_unavailable">[Ficheiro indisponível]</string>
-    <string name="unknown">desconhecido</string>
+    <string name="remote_media_photo">Foto</string>
+    <string name="remote_media_voice_note">Nota de voz</string>
+    <string name="remote_media_file">Ficheiro</string>
+    <string name="remote_media_tap_to_load">Toque para carregar da internet</string>
+    <string name="remote_media_loading">A carregar…</string>
+    <string name="remote_media_tap_to_retry">%1$s Toque para tentar novamente.</string>
+    <string name="remote_media_not_sent">O conteúdo privado não foi enviado: %1$s</string>
+    <string name="private_media_unsupported_standard_nostr">Não é possível enviar conteúdo multimédia privado a este contacto Nostr. A app dele só recebe texto.</string>
+    <string name="remote_media_error_tor">O Tor ainda não está ligado.</string>
+    <string name="remote_media_error_server">Não foi possível contactar o servidor de multimédia.</string>
+    <string name="remote_media_error_gone">O ficheiro já não está disponível.</string>
+    <string name="remote_media_error_unsafe">O ficheiro não passou numa verificação de segurança.</string>
+    <string name="remote_media_error_too_large">O ficheiro tem mais de 2 MB.</string>
+    <string name="remote_media_error_type">Só é possível enviar fotos e notas de voz pela internet.</string>
+    <string name="remote_media_error_recipient">Já não é possível contactar esta pessoa pela internet.</string>
+    <string name="remote_media_error_storage">Não foi possível ler ou guardar o ficheiro.</string>
+    <string name="file_unavailable">[ficheiro indisponível]</string>
+    <string name="unknown">Desconhecido</string>
 
-    <!-- Folha de ações do utilizador -->
-    <string name="choose_action_message_or_user">Escolher ação para esta mensagem ou utilizador</string>
-    <string name="choose_action_user">Escolher ação para este utilizador</string>
+    <!-- Chat user sheet actions -->
+    <string name="choose_action_message_or_user">Escolha uma ação para esta mensagem ou utilizador</string>
+    <string name="choose_action_user">Escolha uma ação para este utilizador</string>
     <string name="action_reply_title">Responder</string>
     <string name="reply_banner_title">A responder a @%1$s</string>
     <string name="cd_cancel_reply">Cancelar resposta</string>
     <string name="cd_quoted_message">Resposta a %1$s: %2$s</string>
     <string name="reply_show_original">Mostrar mensagem original</string>
     <string name="reply_original_not_loaded">A mensagem original não está nesta conversa</string>
-    <string name="reply_preview_photo">Fotografia</string>
+    <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
+    <string name="reply_preview_photo">Foto</string>
     <string name="reply_preview_voice">Mensagem de voz</string>
     <string name="reply_preview_file">Ficheiro</string>
+    <string name="action_save_photo_title">Guardar foto</string>
     <string name="action_copy_message_title">Copiar mensagem</string>
     <string name="action_copy_message_subtitle">Copiar esta mensagem para a área de transferência</string>
     <string name="action_block_title">Bloquear %1$s</string>
     <string name="action_block_subtitle">Bloquear todas as mensagens deste utilizador</string>
+    <string name="action_private_message_title">Enviar mensagem a %1$s</string>
+    <string name="action_private_message_subtitle">Enviar uma mensagem privada</string>
 
-    <!-- Folha de canais geohash -->
-    <string name="location_channels_title">#Canais de localização</string>
-    <string name="location_channels_desc">Converse com pessoas perto de si através de canais geohash. Apenas um geohash aproximado é partilhado, nunca dados GPS exatos. Para preservar a sua privacidade, não tire capturas de ecrã nem partilhe este ecrã.</string>
-    <string name="grant_location_permission">Conceder permissão de localização</string>
-    <string name="location_permission_denied">Permissão de localização negada. Ative nas definições para usar canais de localização.</string>
-    <string name="open_settings">Abrir definições</string>
-    <string name="location_permission_granted">\u2713 Permissão de localização concedida</string>
-    <string name="checking_permissions">A verificar permissões…</string>
+    <!-- Location channels sheet -->
+    <string name="location_channels_title">Canais</string>
+    <string name="location_channels_heading">Canais de localização</string>
+    <string name="location_channels_desc">Converse por localização aproximada. Nunca partilha o GPS exato.</string>
+
+    <!-- Location channels sheet: sections and Tor routing -->
+    <string name="section_nearby">Por perto</string>
+
+    <!-- People sheet -->
+    <string name="people_count_title">Pessoas (%1$d)</string>
+    <string name="section_on_location">No local</string>
+    <string name="section_teleported_in">Por teletransporte</string>
+
+    <string name="location_permission_denied">Permissão de localização recusada. Ative-a nas definições para usar os canais de localização.</string>
+
     <string name="finding_nearby_channels">A procurar canais próximos…</string>
-    <string name="bookmarked">Marcado</string>
-    <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">Geohash inválido</string>
-    <string name="teleport">teletransportar</string>
-    <string name="disable_location_services">Desativar serviços de localização</string>
+    <string name="bookmarked">Com marcador</string>
+    <string name="geohash_placeholder">geohash</string>
+    <string name="teleport">Teletransportar</string>
+    <string name="disable_location_services">Remover acesso à localização</string>
     <string name="enable_location_services">Ativar serviços de localização</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">Quarteirão</string>
     <string name="location_level_neighborhood">Bairro</string>
     <string name="location_level_city">Cidade</string>
     <string name="location_level_province">Província</string>
     <string name="location_level_region">Região</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
-    <!-- Depuração / Diagnóstico -->
-    <string name="debug_tools">Ferramentas de depuração</string>
-    <string name="debug_tools_desc">Ferramentas de programador para diagnóstico e controlo</string>
-    <string name="debug_verbose_logging">registo detalhado</string>
-    <string name="debug_verbose_hint">Regista entradas/saídas de pares, direção de conexão, retransmissão de pacotes e repetidores</string>
+    <string name="dismiss">Dispensar</string>
+    <string name="location_level_building">Edifício</string>
+
+    <!-- Place Feed (all of it lives in the sheet opened from the top-bar Place Feed button) -->
+    <string name="place_feed_title">Feed do local</string>
+    <string name="place_feed_channels_subtitle">Publicações de pessoas à volta de um local</string>
+    <string name="place_feed_switch_place">Mudar de local</string>
+    <string name="place_feed_choose_place">Escolher um local</string>
+    <string name="place_feed_search">Pesquisar publicações</string>
+    <string name="place_feed_search_placeholder">Pesquisar publicações ou @nomes</string>
+    <string name="place_feed_scope_live">por perto</string>
+    <string name="place_feed_scope_remote">por teletransporte</string>
+    <string name="place_feed_sort_latest">Recentes</string>
+    <string name="place_feed_sort_top">Populares</string>
+    <string name="place_feed_filter_all">Todas</string>
+    <string name="place_feed_filter_on_site">No local</string>
+    <string name="place_feed_filter_pow">PoW</string>
+    <string name="place_feed_filter_verified">Verificadas</string>
+    <string name="place_feed_loading">A carregar publicações…</string>
+    <string name="place_feed_empty_title">Ainda sem publicações</string>
+    <string name="place_feed_empty_body">Seja a primeira pessoa a publicar aqui.</string>
+    <string name="place_feed_filtered_empty_title">Nenhuma publicação corresponde</string>
+    <string name="place_feed_clear_filters">Limpar filtros</string>
+    <string name="place_feed_no_relays_title">Sem ligação aos repetidores</string>
+    <string name="place_feed_no_relays_body">Verifique a sua ligação e tente novamente.</string>
+    <string name="place_feed_connecting_title">A ligar…</string>
+    <string name="place_feed_sort_toggle">Ordenar: %s</string>
+    <string name="place_feed_retry">Tentar novamente</string>
+    <string name="place_feed_time_now">agora</string>
+    <string name="place_feed_time_minutes">%d min</string>
+    <string name="place_feed_time_hours">%d h</string>
+    <string name="place_feed_time_days">%d d</string>
+    <string name="place_feed_tag_you">Você</string>
+    <string name="place_feed_tag_urgent">Urgente</string>
+    <string name="place_feed_tag_teleported">Por teletransporte</string>
+    <string name="place_feed_tag_fades">Desaparece em %s</string>
+    <string name="place_feed_trust_verified">Verificado em pessoa</string>
+    <string name="place_feed_trust_favorite">Favorito</string>
+    <string name="place_feed_open_thread">Abrir discussão</string>
+    <string name="place_feed_view_author">Ver autor</string>
+    <string name="place_feed_more_actions">Mais ações</string>
+    <string name="place_feed_copy_npub">Copiar npub</string>
+    <string name="place_feed_action_reply">Responder</string>
+    <string name="place_feed_action_react">Adicionar reação</string>
+    <string name="place_feed_action_delete">Eliminar</string>
+    <string name="place_feed_action_block">Bloquear</string>
+    <string name="place_feed_photo">Foto</string>
+    <string name="place_feed_photo_n">Foto %d</string>
+    <string name="place_feed_photo_load">Carregar foto</string>
+    <string name="place_feed_photo_tap_to_load">Toque para carregar</string>
+    <string name="place_feed_photo_size_kb">%d KB</string>
+    <string name="place_feed_photo_failed">Não foi possível carregar a foto</string>
+    <string name="place_feed_photo_retry">Toque para tentar novamente</string>
+    <string name="place_feed_photo_remove">Remover foto</string>
+    <string name="place_feed_photo_uploading">A enviar…</string>
+    <string name="place_feed_photo_upload_failed">Falha ao enviar a foto</string>
+    <string name="place_feed_composer_placeholder">Publicar neste local</string>
+    <string name="place_feed_reply_placeholder">Escreva uma resposta</string>
+    <string name="place_feed_replying_to">A responder a %s</string>
+    <string name="place_feed_cancel_reply">Cancelar resposta</string>
+    <string name="place_feed_identity_persona_short">Anónimo</string>
+    <string name="place_feed_identity_public_short">Público</string>
+    <string name="place_feed_expiry_title">Duração da publicação</string>
+    <string name="place_feed_expiry_permanent_long">Nunca desaparece</string>
+    <string name="place_feed_expiry_fades_after">Desaparece após %s</string>
+    <string name="place_feed_send">Publicar</string>
+    <string name="place_feed_sending">A publicar</string>
+    <string name="place_feed_mining">A calcular a prova de trabalho</string>
+    <string name="place_feed_back_to_feed">Voltar ao feed</string>
+    <string name="place_feed_thread_title">Discussão</string>
+    <string name="place_feed_thread_no_replies">Ainda sem respostas</string>
+    <string name="place_feed_thread_gone_title">Publicação indisponível</string>
+    <string name="place_feed_thread_gone_body">Foi eliminada, expirou ou está bloqueada.</string>
+    <plurals name="place_feed_reply_count">
+        <item quantity="one">%d resposta</item>
+        <item quantity="many">%d respostas</item>
+        <item quantity="other">%d respostas</item>
+    </plurals>
+    <string name="place_feed_author_title">Autor</string>
+    <string name="place_feed_author_you">É o seu perfil</string>
+    <string name="place_feed_author_verified">Verificado em pessoa</string>
+    <string name="place_feed_author_favorite">Nos seus favoritos</string>
+    <string name="place_feed_author_unknown">Não está nos seus contactos</string>
+    <string name="place_feed_author_posts_here">Publicações neste local</string>
+    <string name="place_feed_copy">Copiar</string>
+    <string name="place_feed_copied">Copiado</string>
+    <string name="place_feed_block_author">Bloquear autor</string>
+    <string name="place_feed_unblock_author">Desbloquear autor</string>
+    <string name="place_feed_unblock">Desbloquear</string>
+    <string name="place_feed_block_confirm_title">Bloquear %s?</string>
+    <string name="place_feed_block_confirm_body">Deixa de ver as publicações desta pessoa aqui e nos canais de localização. Pode desbloqueá-la quando quiser nas definições.</string>
+    <string name="place_feed_delete_post_title">Eliminar publicação?</string>
+    <string name="place_feed_delete_reply_title">Eliminar resposta?</string>
+    <string name="place_feed_delete_body">Será pedido aos repetidores que a eliminem. Podem restar cópias.</string>
+    <string name="place_feed_picker_title">Escolher local</string>
+    <string name="place_feed_picker_active">Canal atual</string>
+    <string name="place_feed_picker_active_channel">Canal de localização atual</string>
+    <string name="place_feed_picker_nearby">Por perto</string>
+    <string name="place_feed_picker_locating">A procurar células próximas…</string>
+    <string name="place_feed_picker_bookmarks">Com marcador</string>
+    <string name="place_feed_picker_custom">Qualquer geohash</string>
+    <string name="place_feed_picker_invalid">Não é um geohash válido</string>
+    <string name="place_feed_picker_open">Abrir</string>
+    <string name="place_feed_enable_location">Usar a minha localização</string>
+    <string name="place_feed_enable_location_desc">Fica neste dispositivo</string>
+    <string name="place_feed_settings_title">Definições</string>
+    <string name="place_feed_settings_identity">Publicar como</string>
+    <string name="place_feed_identity_persona">Anónimo aqui</string>
+    <string name="place_feed_identity_persona_desc">Uma chave diferente para cada local</string>
+    <string name="place_feed_identity_public">O meu perfil público</string>
+    <string name="place_feed_identity_public_desc">A mesma chave em todo o lado</string>
+    <string name="place_feed_settings_posting">Publicação</string>
+    <string name="place_feed_settings_expiry">Duração da publicação</string>
+    <string name="place_feed_settings_pow_toggle">Prova de trabalho</string>
+    <string name="place_feed_settings_pow_desc">Trava o spam ao publicar</string>
+    <string name="place_feed_settings_pow_estimate">~%s por publicação</string>
+    <string name="place_feed_settings_scope">Feed</string>
+    <string name="place_feed_settings_neighbors">Células próximas</string>
+    <string name="place_feed_settings_neighbors_desc">Incluir as áreas em redor</string>
+    <string name="place_feed_settings_default_sort">Ordenação predefinida</string>
+    <string name="place_feed_settings_default_filter">Filtro predefinido</string>
+    <string name="place_feed_settings_media">Privacidade</string>
+    <string name="place_feed_settings_autoload">Carregar fotos automaticamente</string>
+    <string name="place_feed_settings_autoload_desc">Caso contrário, toque para carregar</string>
+    <string name="place_feed_settings_tor_desc">Encaminha repetidores e fotos</string>
+    <string name="place_feed_tor_connected">ligado</string>
+    <string name="place_feed_tor_connecting">a ligar %d%%</string>
+    <string name="place_feed_tor_starting">a iniciar</string>
+    <string name="place_feed_tor_off">desligado</string>
+    <string name="tor_status_failed">falhou</string>
+    <string name="place_feed_settings_blocked">Bloqueados</string>
+    <string name="place_feed_settings_blocked_empty">Ninguém bloqueado</string>
+
+    <!-- Debug / Diagnostics -->
+    <string name="debug_tools">Depuração</string>
+    <string name="debug_tab_mesh">Mesh</string>
+    <string name="debug_tab_radio">Rádio</string>
+    <string name="debug_tab_logs">Registos</string>
+    <string name="debug_tab_app">App</string>
+    <string name="debug_topology">Topologia</string>
+    <string name="debug_topology_empty">Ainda nenhum par se anunciou</string>
+    <string name="debug_topology_summary">Pares: %1$d • Ligações: %2$d</string>
+    <string name="debug_packet_relay_hint">Reencaminha pacotes entre pares que não se alcançam diretamente</string>
+    <string name="debug_traffic">Tráfego</string>
+    <string name="debug_traffic_overall">Total</string>
+    <string name="debug_traffic_by_device">Por dispositivo</string>
+    <string name="debug_traffic_by_peer">Por par</string>
+    <string name="debug_traffic_incoming">Recebido</string>
+    <string name="debug_traffic_outgoing">Enviado</string>
+    <string name="debug_traffic_rate_fmt">%1$d/s</string>
+    <string name="debug_traffic_peak_fmt">Pico %1$d/s</string>
+    <string name="debug_traffic_counts_fmt">%1$d em 1 min • %2$d no total</string>
+    <string name="debug_traffic_counts_long_fmt">%1$d em 1 min • %2$d em 15 min • %3$d no total</string>
+    <string name="debug_no_connected_devices">Nenhum dispositivo ligado</string>
+    <string name="debug_no_scan_results">Ainda nada encontrado por perto</string>
+    <string name="debug_transports">Transportes</string>
+    <string name="debug_transport_ble_desc">Mesh Bluetooth LE</string>
+    <string name="debug_wifi_aware_unsupported">Não suportado neste dispositivo</string>
+    <string name="debug_wifi_aware_unavailable">Indisponível de momento</string>
+    <string name="debug_wifi_aware_running">Em execução</string>
+    <string name="debug_wifi_aware_stopped">Parado</string>
+    <string name="debug_wifi_aware_verbose">Registo detalhado do Wi‑Fi Aware</string>
+    <string name="debug_wifi_aware_announce">Anunciar</string>
+    <string name="debug_wifi_aware_discovered">Descobertos</string>
+    <string name="debug_wifi_aware_connected">Ligados</string>
+    <string name="debug_log_mesh">Mesh</string>
+    <string name="debug_log_empty">Ainda sem registos</string>
+    <string name="debug_tor_off_hint">O Tor está desligado. Ligue-o nas definições.</string>
+    <string name="debug_tor_socks_fmt">Proxy SOCKS na porta %1$d</string>
+    <string name="debug_install_info">Dados da instalação</string>
+    <string name="debug_verbose_logging">Registo detalhado</string>
+    <string name="debug_verbose_hint">Regista entradas/saídas de pares, direção das ligações, encaminhamento de pacotes e retransmissões</string>
     <string name="debug_bluetooth_roles">Funções Bluetooth</string>
     <string name="debug_gatt_server">Servidor GATT</string>
-    <string name="debug_connections_fmt">Conexões: %1$d / %2$d</string>
-    <string name="debug_max_server">máx. servidor</string>
+    <string name="debug_connections_fmt">Ligações: %1$d / %2$d</string>
+    <string name="debug_max_server">Máx. servidor</string>
     <string name="debug_gatt_client">Cliente GATT</string>
-    <string name="debug_max_client">máx. cliente</string>
-    <string name="debug_overall_connections_fmt">Conexões: %1$d / %2$d</string>
-    <string name="debug_max_overall">máx. geral</string>
+    <string name="debug_max_client">Máx. cliente</string>
+    <string name="debug_max_overall">Máx. total</string>
     <string name="debug_packet_relay">Retransmissão de pacotes</string>
-    <string name="debug_since_start_fmt">desde o início: %1$d</string>
-    <string name="debug_roles_hint">Alternar funções ligado/desligado e fechar todas as conexões ao desativar</string>
+    <string name="debug_roles_hint">Ligar/desligar funções e fechar todas as ligações ao desativar</string>
     <string name="debug_sync_settings">Definições de sincronização</string>
-    <string name="debug_max_packets_per_sync_fmt">máx. pacotes por sincronização: %1$d</string>
-    <string name="debug_max_gcs_filter_size_fmt">máx. tamanho do filtro GCS: %1$d bytes (128–1024)</string>
+    <string name="debug_max_packets_per_sync_fmt">Máx. de pacotes por sincronização: %1$d</string>
+    <string name="debug_max_gcs_filter_size_fmt">Tamanho máx. do filtro GCS: %1$d bytes (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR alvo: %1$.2f%%</string>
-    <string name="debug_connected_devices">dispositivos ligados</string>
-    <string name="debug_our_device_id_fmt">nosso ID do dispositivo: %1$s</string>
-    <string name="debug_none">nenhum</string>
-    <string name="debug_disconnect">desligar</string>
-    <string name="debug_recent_scan_results">dispositivos digitalizados recentemente</string>
-    <string name="debug_connect">ligar</string>
-    <string name="debug_debug_console">Consola de depuração</string>
-    <string name="debug_clear">limpar</string>
-    <string name="debug_relays_window_fmt">últimos 10s: %1$d • 1m: %2$d • 15m: %3$d</string>
-    <string name="debug_derived_p_fmt">P derivado: %1$s • máx. itens estimados: %2$s</string>
-    <string name="debug_direct_suffix"> • direto</string>
-    <string name="debug_role_server">como servidor (nós hospedamos)</string>
-    <string name="debug_role_client">como cliente (nós ligamos)</string>
+    <string name="debug_connected_devices">Dispositivos ligados</string>
+    <string name="debug_disconnect">Desligar</string>
+    <string name="debug_recent_scan_results">Resultados recentes da procura</string>
 
-    <!-- Ecrãs de integração -->
+    <string name="verify_title">Verificar</string>
+    <string name="verify_tab_my_qr">O meu QR</string>
+    <string name="verify_tab_scan">Ler</string>
+    <string name="verify_my_qr_title">Leia para me verificar</string>
+    <string name="verify_scan_prompt_friend">Ler o QR de outra pessoa</string>
+    <string name="verify_scan_someone">Ler o QR de outra pessoa</string>
+    <string name="verify_remove">Remover verificação</string>
+    <string name="verify_qr_unavailable">QR indisponível</string>
+    <string name="verify_camera_permission">É necessária a permissão da câmara para ler códigos QR</string>
+    <string name="verify_request_camera">Ativar câmara</string>
+    <string name="security_verification_title">Verificar segurança</string>
+    <string name="fingerprint_their">Impressão digital da outra pessoa</string>
+    <string name="fingerprint_yours">A sua impressão digital</string>
+    <string name="fingerprint_pending">Handshake pendente</string>
+    <string name="fingerprint_no_peer">Abra uma conversa privada para ver as impressões digitais</string>
+    <string name="fingerprint_status_verified">Encriptado e verificado</string>
+    <string name="fingerprint_status_encrypted">Encriptado</string>
+    <string name="fingerprint_status_handshaking">Handshake em curso</string>
+    <string name="fingerprint_status_failed">Falha no handshake</string>
+    <string name="fingerprint_status_uninitialized">Não encriptado</string>
+    <string name="fingerprint_verified_label">Verificado</string>
+    <string name="fingerprint_verified_message">Verificou a identidade desta pessoa.</string>
+    <string name="fingerprint_not_verified_label">Não verificado</string>
+    <string name="fingerprint_not_verified_message_fmt">Compare estas impressões digitais com %1$s através de um canal seguro.</string>
+    <string name="fingerprint_mark_verified">Marcar como verificado</string>
+    <string name="fingerprint_start_handshake">Iniciar handshake</string>
+    <string name="fingerprint_copy">Copiar</string>
+
+    <string name="verify_mutual_match_title">Verificação mútua</string>
+    <string name="verify_mutual_match_body">Você e %1$s verificaram-se mutuamente</string>
+    <string name="verify_mutual_system_message">Verificação mútua com %1$s</string>
+    <string name="verify_success_title">Verificado</string>
+    <string name="verify_success_body">Verificou %1$s</string>
+    <string name="verify_success_system_message">%1$s: identidade verificada</string>
+
+    <string name="debug_connect">Ligar</string>
+    <string name="debug_debug_console">Consola de depuração</string>
+    <string name="debug_clear">Limpar</string>
+    <string name="debug_derived_p_fmt">P derivado: %1$s • máx. estimado de elementos: %2$s</string>
+    <string name="debug_direct_suffix">" • direto"</string>
+    <string name="debug_role_server">Como servidor (recebemos ligações)</string>
+    <string name="debug_role_client">Como cliente (nós ligamos)</string>
+
+    <!-- Onboarding screens -->
     <string name="location_services_required">Serviços de localização necessários</string>
+    <string name="background_location_settings_tip">Escolha “Permitir sempre” no ecrã seguinte.</string>
     <string name="open_location_settings">Abrir definições de localização</string>
     <string name="location_services_unavailable">Serviços de localização indisponíveis</string>
     <string name="enable_bluetooth">Ativar Bluetooth</string>
     <string name="bluetooth_not_supported">Bluetooth não suportado</string>
     <string name="continue_btn">Continuar</string>
-    <string name="initializing_mesh_network">A inicializar rede mesh</string>
+    <string name="initializing_mesh_network">A iniciar a rede mesh</string>
     <string name="setup_not_complete">Configuração não concluída</string>
     <string name="try_again">Tentar novamente</string>
+    <string name="open_settings">Abrir definições</string>
     <string name="grant_permissions">Conceder permissões</string>
-    <string name="location_tracking_warning">O bitchat NÃO rastreia a sua localização</string>
-    <string name="nobody_around">ninguém por perto…</string>
-    <string name="you_suffix"> (você)</string>
-    <string name="type_a_message_placeholder">Digite uma mensagem…</string>
-    <string name="mention">mencionar</string>
-    <string name="version_prefix">v%1$s</string>
-    <string name="image_star">image/*</string>
+    <string name="you_suffix">" (você)"</string>
+    <string name="type_a_message_placeholder">Escreva uma mensagem…</string>
+    <string name="mention">Mencionar</string>
     <string name="media_type_image">Imagem</string>
     <string name="media_type_file">Ficheiro</string>
 
-    <!-- Auxiliares de texto de notificação -->
-    <string name="reaction_preview">Reação: %1$s</string>
+    <!-- Notification text helpers -->
+    <string name="reaction_preview">Reagiu com %1$s</string>
     <string name="cd_react_with">Reagir com %1$s</string>
     <string name="cd_more_emoji">Mais emojis</string>
-    <string name="emoji_search_hint">Pesquisar emoji</string>
+    <string name="emoji_search_hint">Pesquisar emojis</string>
     <string name="emoji_search_results">Resultados</string>
     <string name="emoji_search_empty">Nenhum emoji para “%1$s”</string>
     <string name="cd_clear_search">Limpar pesquisa</string>
@@ -273,15 +890,12 @@
     <string name="emoji_category_objects">Objetos</string>
     <string name="emoji_category_symbols">Símbolos</string>
     <string name="emoji_category_flags">Bandeiras</string>
-    <string name="notification_sent_image">📷 enviou uma imagem</string>
-    <string name="notification_sent_voice">🎤 enviou uma nota de voz</string>
-    <string name="notification_sent_file">📎 enviou um ficheiro</string>
 
-    <!-- Acessibilidade do reprodutor de voz -->
+    <!-- Voice player accessibility -->
     <string name="cd_play_voice">Reproduzir</string>
     <string name="cd_pause_voice">Pausar</string>
 
-    <!-- Descrições de permissões -->
+    <!-- Permission descriptions -->
     <string name="onboarding_privacy">Sem rastreio. As conversas por Bluetooth ficam offline; as de geohash usam a internet.</string>
     <string name="location_privacy_note">O bitchat nunca rastreia a sua localização.</string>
     <string name="perm_granted">Concedida</string>
@@ -290,93 +904,53 @@
     <string name="perm_wifi_aware_desc">Converse com pessoas próximas por Wi‑Fi.</string>
     <string name="perm_background_location_desc">Encontre pessoas com a app fechada.</string>
     <string name="perm_notifications_desc">Saiba quando recebe uma mensagem privada.</string>
-    <string name="perm_background_activity_desc">Mantenha as ligações da rede com a app fechada.</string>
+    <string name="perm_background_activity_desc">Mantenha as ligações da mesh com a app fechada.</string>
     <string name="perm_type_nearby_devices">Dispositivos próximos</string>
     <string name="perm_type_precise_location">Localização precisa</string>
     <string name="perm_type_background_location">Localização em segundo plano</string>
     <string name="perm_type_notifications">Notificações</string>
     <string name="perm_type_background_activity">Atividade em segundo plano</string>
-    <string name="background_location_settings_tip">Escolha “Permitir sempre” no ecrã seguinte.</string>
 
-    <!-- Diálogo de palavra-passe -->
-    <string name="pwd_prompt_title">Inserir palavra-passe do canal</string>
-    <string name="pwd_prompt_message">O canal %1$s está protegido por palavra-passe. Insira a palavra-passe para entrar.</string>
+    <!-- Password prompt dialog -->
+    <string name="pwd_prompt_title">Introduza a palavra-passe do canal</string>
+    <string name="pwd_prompt_message">O canal %1$s está protegido por palavra-passe. Introduza-a para entrar.</string>
     <string name="pwd_label">Palavra-passe</string>
     <string name="join">Entrar</string>
     <string name="cancel">Cancelar</string>
+    <string name="tor_not_available_in_this_build">Tor não disponível nesta versão</string>
+    <string name="checking">A verificar…</string>
+    <string name="apk_not_ready_please_prepare_it_first">O APK não está pronto. Prepare-o primeiro.</string>
 
-    <!-- Plurais -->
-    <plurals name="notification_and_more">
-        <item quantity="one">e mais %d</item>
-        <item quantity="other">e mais %d</item>
-    </plurals>
+    <!-- Plurals -->
 
     <plurals name="people_count">
-        <item quantity="one">1 pessoa</item>
+        <item quantity="one">%d pessoa</item>
+        <item quantity="many">%d pessoas</item>
         <item quantity="other">%d pessoas</item>
     </plurals>
 
-  <string name="dismiss">fechar</string>
     <string name="bluetooth_recommended">Bluetooth recomendado</string>
-    <string name="mesh_service_notification_content">Mesh em execução — %1$d pares</string>
-
-  <string name="verify_title">verificar</string>
-  <string name="verify_my_qr_title">digitalize para verificar-me</string>
-  <string name="verify_scan_prompt_friend">digitalizar outro qr</string>
-  <string name="verify_scan_someone">digitalizar outro qr</string>
-  <string name="verify_show_my_qr">mostrar meu qr</string>
-  <string name="verify_remove">remover verificação</string>
-  <string name="verify_qr_unavailable">qr indisponível</string>
-  <string name="verify_camera_permission">permissão de câmera necessária</string>
-  <string name="verify_request_camera">ativar câmera</string>
-  <string name="verify_paste_label">colar url de verificação</string>
-  <string name="verify_validate">validar</string>
-  <string name="verify_scanned">verificação solicitada</string>
-  <string name="security_verification_title">verificação de segurança</string>
-  <string name="fingerprint_their">impressão digital deles</string>
-  <string name="fingerprint_yours">sua impressão digital</string>
-  <string name="fingerprint_pending">handshake pendente</string>
-  <string name="fingerprint_no_peer">abra chat privado para ver</string>
-  <string name="fingerprint_status_verified">criptografado e verificado</string>
-  <string name="fingerprint_status_encrypted">criptografado</string>
-  <string name="fingerprint_status_handshaking">handshake</string>
-  <string name="fingerprint_status_failed">falha no handshake</string>
-  <string name="fingerprint_status_uninitialized">não criptografado</string>
-  <string name="fingerprint_verified_label">verificado</string>
-  <string name="fingerprint_verified_message">você verificou esta pessoa.</string>
-  <string name="fingerprint_not_verified_label">não verificado</string>
-  <string name="fingerprint_not_verified_message_fmt">compare com %1$s em canal seguro.</string>
-  <string name="fingerprint_mark_verified">marcar verificado</string>
-  <string name="fingerprint_start_handshake">iniciar handshake</string>
-  <string name="fingerprint_copy">copiar</string>
-  <string name="verify_mutual_match_title">Verificação mútua</string>
-  <string name="verify_mutual_match_body">Você e %1$s verificaram-se</string>
-  <string name="verify_mutual_system_message">verificação mútua com %1$s</string>
-  <string name="verify_success_title">Verificado</string>
-  <string name="verify_success_body">Você verificou %1$s</string>
-  <string name="verify_success_system_message">verificou %1$s</string>
-    <string name="cd_open_about">Abrir Sobre</string>
     <string name="about_language">Idioma</string>
-    <string name="about_app_language">Idioma da aplicação</string>
+    <string name="about_app_language">Idioma da app</string>
     <string name="about_system_default">Predefinição do sistema</string>
-    <string name="about_select_language">Selecionar idioma</string>
-    <string name="about_spam_filter_title">Filtro de spam</string>
-    <string name="about_spam_filter_desc">Ocultar mensagens públicas de pessoas que publicam demasiado depressa, se repetem ou enviam demasiadas ligações.</string>
-    <string name="globe_live">ao vivo</string>
+    <string name="globe_live">em direto</string>
     <string name="globe_connecting">a ligar</string>
     <string name="globe_offline">offline</string>
     <string name="globe_hint_drag">rodar</string>
     <string name="globe_hint_pinch">zoom</string>
     <string name="globe_hint_tap">toque num ponto</string>
+    <!-- Messages in an hour, such as 41/h. -->
+    <string name="globe_messages_per_hour">%1$s/h</string>
     <string name="globe_no_activity">sem atividade recente</string>
     <string name="cd_show_whole_globe">Mostrar o globo inteiro</string>
-    <string name="cd_globe_activity">%1$d conversas ativas, %2$d pessoas online</string>
-    <string name="cd_channel_activity">%1$d pessoas, %2$d mensagens na última hora</string>
+    <string name="cd_globe_activity">Conversas ativas: %1$d, pessoas online: %2$d</string>
+    <string name="cd_channel_activity">Na última hora, pessoas: %1$d, mensagens: %2$d</string>
+
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Abrir walkie-talkie</string>
     <string name="walkie_nearby_count">%1$d por perto</string>
-    <string name="walkie_hold_to_talk">mantenha premido para falar</string>
+    <string name="walkie_hold_to_talk">mantenha para falar</string>
     <string name="walkie_on_air">no ar</string>
     <string name="walkie_recording">a gravar</string>
     <string name="walkie_release_to_cancel">solte para cancelar</string>
@@ -384,14 +958,67 @@
     <string name="walkie_sent_at_limit">enviado · limite de 1 minuto</string>
     <string name="walkie_failed">microfone indisponível</string>
     <string name="walkie_talking">%1$s está a falar</string>
-    <string name="walkie_ready_voice_note">apenas nota de voz</string>
-    <string name="walkie_ready_live_off">voz em direto desativada</string>
+    <string name="walkie_ready_voice_note">só nota de voz</string>
+    <string name="walkie_ready_live_off">voz em direto desligada</string>
     <string name="walkie_hint_slide_cancel">deslize para cima para cancelar</string>
     <string name="walkie_a11y_talk">começar a falar</string>
     <string name="walkie_a11y_send">enviar</string>
-    <string name="walkie_you">tu</string>
+    <string name="walkie_you">você</string>
     <string name="walkie_a11y_channel">Canal %1$s, %2$d de %3$d</string>
     <string name="walkie_a11y_next_channel">Canal seguinte</string>
     <string name="walkie_a11y_previous_channel">Canal anterior</string>
     <string name="walkie_alone_title">Ainda ninguém ao alcance</string>
+    <!-- Mesh bridge & internet gateway -->
+    <string name="about_mesh_bridge_title">Ponte mesh</string>
+    <string name="about_mesh_bridge_desc">Une ilhas mesh próximas pela internet e partilha a internet com pares offline para os canais de localização</string>
+    <string name="about_mesh_bridge_cell">Célula de encontro: %1$s</string>
+    <string name="about_mesh_bridge_no_cell">Ainda sem célula de encontro — precisa de acesso à localização ou de um par com ponte por perto</string>
+    <string name="bridge_people_section_title">Do outro lado da ponte</string>
+    <string name="cd_bridge_scope_bridged">Com ponte: as mensagens também chegam a pessoas do outro lado da ponte mesh</string>
+    <string name="cd_bridge_scope_nearby_only">Só por perto: as mensagens ficam dentro do alcance de rádio local</string>
+    <string name="bridge_scope_bridged_hint">Por perto + internet</string>
+    <string name="bridge_scope_nearby_only">Só por perto</string>
+    <string name="cd_bridged_message">Chegou por uma ponte mesh</string>
+    <string name="cd_bridged_peers">Pessoas do outro lado da ponte: %1$d</string>
+
+    <!-- Offline app sharing over a hotspot -->
+    <string name="hotspot_title">Partilhar o bitchat</string>
+    <string name="hotspot_intro_title">Partilha da app offline</string>
+    <string name="hotspot_how_title">Como funciona</string>
+    <string name="hotspot_how_1">O seu dispositivo cria um hotspot Wi-Fi</string>
+    <string name="hotspot_how_2">As outras pessoas ligam-se ao seu hotspot</string>
+    <string name="hotspot_how_3">Leem um código QR ou introduzem um URL</string>
+    <string name="hotspot_how_4">O bitchat é transferido diretamente para o dispositivo delas</string>
+    <string name="hotspot_permission_title">Permissão necessária</string>
+    <string name="hotspot_permission_nearby_and_network">O bitchat precisa de acesso aos dispositivos próximos e à rede local para criar um hotspot Wi-Fi e enviar a app aos dispositivos ligados.</string>
+    <string name="hotspot_permission_nearby">O bitchat precisa da permissão de dispositivos próximos para criar um hotspot Wi-Fi e partilhar a app offline.</string>
+    <string name="hotspot_permission_location">O bitchat precisa da permissão de localização para criar um hotspot Wi-Fi. O Android exige-a para a procura de redes Wi-Fi, mas não são recolhidos dados de localização.</string>
+    <string name="hotspot_note_title">Nota</string>
+    <string name="hotspot_note_body">Será criado um hotspot Wi-Fi no seu dispositivo. A sua ligação Wi-Fi atual pode ser interrompida.</string>
+    <string name="hotspot_start">Iniciar hotspot</string>
+    <string name="hotspot_starting">A iniciar o hotspot…</string>
+    <string name="hotspot_tab_wifi">Wi-Fi</string>
+    <string name="hotspot_tab_website">Site</string>
+    <string name="hotspot_active">Hotspot ativo</string>
+    <string name="hotspot_step_1_title">Passo 1: ligar ao Wi-Fi</string>
+    <string name="hotspot_step_1_body">Peça às outras pessoas que leiam este código QR para se ligarem:</string>
+    <string name="cd_hotspot_wifi_qr">Código QR do Wi-Fi</string>
+    <string name="hotspot_enter_manually">Ou introduza manualmente</string>
+    <string name="hotspot_ssid">Nome da rede (SSID)</string>
+    <string name="hotspot_step_2_title">Passo 2: transferir o bitchat</string>
+    <string name="hotspot_step_2_body">Depois de ligar ao Wi-Fi, leia este código QR:</string>
+    <string name="cd_hotspot_url_qr">Código QR do URL do site</string>
+    <string name="hotspot_open_in_browser">Ou abra no navegador</string>
+    <string name="hotspot_url">URL do site</string>
+    <string name="hotspot_instructions_title">Instruções</string>
+    <string name="hotspot_instructions_1">Confirme que está ligado à rede Wi-Fi acima</string>
+    <string name="hotspot_instructions_2">Abra um navegador no seu dispositivo</string>
+    <string name="hotspot_instructions_3">Visite o URL acima ou leia o código QR</string>
+    <string name="hotspot_instructions_4">Toque em “Download bitchat”</string>
+    <string name="hotspot_instructions_5">Instale o APK transferido</string>
+    <string name="hotspot_error_title">Erro</string>
+    <string name="cd_cancel_recording">Cancelar gravação</string>
+    <string name="voice_slide_to_cancel">deslize para cancelar</string>
+    <string name="voice_live_label">em direto</string>
+    <string name="file_too_large_to_send">não é possível enviar %1$s: o ficheiro é demasiado grande (%2$d MB, máx. %3$d MB)</string>
 </resources>
