@@ -21,6 +21,7 @@ import androidx.core.graphics.drawable.IconCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.model.MessageReplyCodec
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupIds
@@ -516,7 +517,7 @@ class NotificationManager(
         conversationID: String,
         senderNickname: String
     ): String =
-        senderNickname.trim().takeIf { it.isNotEmpty() }
+        PeerNickname.clean(senderNickname)
             ?: senderPeerID.trim().takeIf { it.isNotEmpty() && !ContactDirectory.isContactConversationID(it) }
             ?: ContactIdentityResolver.fingerprintFromContactConversationId(conversationID)?.take(16)
             ?: text(R.string.unknown)
@@ -537,7 +538,9 @@ class NotificationManager(
         person: Person,
         contentIntent: Intent
     ) {
-        runCatching {
+        // Android rejects a shortcut it cannot accept, or any while the user is locked. The message
+        // must be shown regardless.
+        try {
             val shortcut = ShortcutInfoCompat.Builder(context, shortcutID)
                 .setShortLabel(shortLabel)
                 .setLongLived(true)
@@ -547,7 +550,9 @@ class NotificationManager(
                 .setIntent(Intent(contentIntent).apply { action = Intent.ACTION_VIEW })
                 .build()
             ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
-        }.onFailure { error ->
+        } catch (error: IllegalArgumentException) {
+            Log.w(TAG, "Failed to publish conversation shortcut: ${error.message}")
+        } catch (error: IllegalStateException) {
             Log.w(TAG, "Failed to publish conversation shortcut: ${error.message}")
         }
     }
