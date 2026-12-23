@@ -93,5 +93,13 @@ class GroupChatSession @Inject constructor(
 
     fun liveListenerCount(groupPeerID: String) = groupRuntime.liveListenerCount(groupPeerID)
 
+    fun internetListenerCount(groupPeerID: String) = groupRuntime.internetListenerCount(groupPeerID)
+
+    fun internetOnlyListenerCount(groupPeerID: String) =
+        groupRuntime.internetOnlyListenerCount(groupPeerID)
+
+    fun canReachWalkieOverInternet(groupPeerID: String) =
+        groupRuntime.canReachWalkieOverInternet(groupPeerID)
+
     fun prepareLiveVoice(groupPeerID: String) = groupRuntime.prepareLiveVoice(groupPeerID)
 }

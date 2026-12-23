@@ -950,6 +950,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Ireki walkie-talkiea</string>
     <string name="walkie_nearby_count">%1$d inguruan</string>
+    <string name="walkie_online_count">%1$d konektatuta</string>
+    <string name="walkie_nearby_and_online_count">%1$d inguruan · %2$d konektatuta</string>
     <string name="walkie_hold_to_talk">eutsi hitz egiteko</string>
     <string name="walkie_on_air">airean</string>
     <string name="walkie_recording">grabatzen</string>
