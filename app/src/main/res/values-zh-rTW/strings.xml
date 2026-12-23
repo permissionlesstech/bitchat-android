@@ -373,13 +373,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 開啟／儲存</string>
-    <string name="pick_image">選擇圖片</string>
     <string name="cd_save_current_image">儲存目前的圖片</string>
     <string name="cd_close">關閉</string>
     <string name="toast_image_saved">圖片已儲存至「下載」資料夾</string>
     <string name="toast_failed_to_save_image">無法儲存圖片</string>
     <string name="cd_image_index_of">第 %1$d 張圖片，共 %2$d 張</string>
-    <string name="cd_pick_file">選擇檔案</string>
 
     <!-- About sheet -->
     <string name="about_tagline">身邊的小圈圈聊天</string>
@@ -543,7 +541,6 @@
     <string name="cd_cancel">取消</string>
     <string name="cd_link">連結</string>
     <string name="cd_record_voice">錄製語音訊息</string>
-    <string name="cd_pick_media">選擇媒體</string>
 
     <string name="image_unavailable">圖片無法使用</string>
     <string name="remote_media_photo">照片</string>
@@ -859,8 +856,6 @@
     <string name="you_suffix">" (你)"</string>
     <string name="type_a_message_placeholder">輸入訊息…</string>
     <string name="mention">提及</string>
-    <string name="media_type_image">圖片</string>
-    <string name="media_type_file">檔案</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">回應了 %1$s</string>
@@ -1007,7 +1002,24 @@
     <string name="hotspot_instructions_5">安裝下載好的 APK</string>
     <string name="hotspot_error_title">錯誤</string>
     <string name="cd_cancel_recording">取消錄音</string>
-    <string name="voice_slide_to_cancel">滑動即可取消</string>
     <string name="voice_live_label">即時</string>
     <string name="file_too_large_to_send">無法傳送 %1$s：檔案過大（%2$d MB，上限 %3$d MB）</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">相機</string>
+    <string name="cd_attach">附加</string>
+    <string name="attachment_to">傳送給 %1$s</string>
+    <string name="attachment_to_nearby">傳送給附近所有人</string>
+    <string name="media_waiting_for">正在連線至 %1$s…</string>
+    <string name="media_not_sent">無法傳送。請再試一次。</string>
+    <string name="voice_seconds_left">剩 %1$d 秒</string>
+    <string name="voice_recording_full">已滿，放開即傳送</string>
+    <string name="voice_hold_to_record">按住錄音</string>
+    <string name="composer_photo_unreadable">無法開啟這張照片。</string>
+    <string name="composer_camera_unavailable">無法開啟相機。</string>
+    <string name="composer_camera_blocked">相機權限已關閉。</string>
+    <string name="composer_file_unreadable">無法開啟此檔案。</string>
+    <string name="composer_file_too_large">檔案太大。上限為 %1$d MB。</string>
+    <string name="composer_microphone_blocked">麥克風權限已關閉。</string>
+    <string name="composer_recording_failed">錄音失敗。請再試一次。</string>
 </resources>

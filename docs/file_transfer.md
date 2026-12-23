@@ -354,6 +354,8 @@ Files:
 ### 5.2 Recording UX
 
 - Hold the mic button to start recording. Recording runs until release, then we pad 500 ms and stop.
+- A voice note is at most 10 seconds long. A ring around the button shows how full it is, and the last seconds count down. When it is full, recording stops but nothing is sent until the finger lifts; sliding away still cancels it.
+- Tapping instead of holding shows “Hold to record” in the message field.
 - While recording, a dense, real‑time scrolling waveform overlays the input showing live audio; a timer is shown to the right.
   - Component: `RealtimeScrollingWaveform` (dense bars, ~240 columns, ~20 FPS) in `app/src/main/java/com/bitchat/android/ui/media/RealtimeScrollingWaveform.kt`.
   - The keyboard stays visible; the caret is hidden.
@@ -379,7 +381,11 @@ Files:
 
 ### 5.4 Image sending UX
 
-- A circular “+” button next to the mic opens the system image picker. After selection, we downscale to 512 px longest edge and show a local echo; the send begins immediately.
+- The “+” button at the start of the composer offers Camera, Photos and File. File is left out where only photos and voice notes can be delivered: groups, and people reached over the internet.
+- Nothing is sent when a photo is picked. It is downscaled to 512 px longest edge and shown above the text field, with the name of the chat it will go to and a button that removes it. Send delivers it, followed by the typed text, if any, as its own message.
+- A photo that cannot be read, a camera that cannot be opened, a file above the size limit, and a blocked permission are each explained above the text field.
+- While a private photo waits for a secure session, the chat says who it is connecting to. If that times out, the photo is back above the text field.
+- A photo that failed stays in the chat with “Tap to retry” under it, in public as in private chats.
 - Progress visualization
   - Instead of a linear progress bar, we reveal the image block‑by‑block (modem‑era homage).
   - The image is divided into a constant grid (default 24×16), and the blocks are rendered in order based on fragment progress; there are no gaps between tiles.
@@ -388,7 +394,8 @@ Files:
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt)
+- `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt`
+- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt`
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt)
 - `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt)
 - `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/MessageComponents.kt)
@@ -467,7 +474,8 @@ Audio capture and waveform:
 Image pipeline:
 
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` — downscale and save to app files. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt)
-- `app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt` — SAF picker button. (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/ImagePickerButton.kt)
+- `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt` — camera, photo and file pickers.
+- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt` — preview, problem and waiting cards above the text field.
 - `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` — block‑reveal progress renderer (no gaps, dense grid). (/Users/cc/git/bitchat-android/app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt)
 
 Recording overlay:

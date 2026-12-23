@@ -390,8 +390,25 @@ class ChatViewModel @Inject constructor(
     }
 
     // MARK: - Media & Voice
-    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath)
+    fun sendVoiceNote(
+        toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
+    ) = mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath, onDone)
+
+    /** What waits to be sent in each chat, by [attachmentChat]. */
+    val attachments: StateFlow<Map<String, ComposerAttachment>> = mediaSendingManager.attachments
+    val waitingMediaConversationID: StateFlow<String?> = mediaSendingManager.waitingConversationID
+
+    fun attach(peerID: String?, channel: String?, attachment: ComposerAttachment) =
+        mediaSendingManager.attach(peerID, channel, attachment)
+
+    fun removeAttachment(peerID: String?, channel: String?) =
+        mediaSendingManager.removeAttachment(peerID, channel)
+
+    fun sendAttachment(peerID: String?, channel: String?, onDone: () -> Unit) =
+        mediaSendingManager.sendAttachment(peerID, channel, onDone)
+
+    fun retryFailedPublicMedia(message: BitchatMessage) =
+        mediaSendingManager.retryFailedPublic(message)
 
     fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
         val context = getApplication<Application>().applicationContext
@@ -431,12 +448,6 @@ class ChatViewModel @Inject constructor(
             else -> null
         }
     }
-
-    fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        mediaSendingManager.sendFileNote(toPeerIDOrNull, channelOrNull, filePath)
-
-    fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        mediaSendingManager.sendImageNote(toPeerIDOrNull, channelOrNull, filePath)
 
     fun cancelMediaSend(messageId: String) = mediaSendingManager.cancelMediaSend(messageId)
     fun approveLegacyPrivateMedia(requestId: String) = mediaSendingManager.approveLegacyPrivateMedia(requestId)

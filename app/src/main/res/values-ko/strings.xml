@@ -373,13 +373,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 열기 / 저장</string>
-    <string name="pick_image">이미지 선택</string>
     <string name="cd_save_current_image">현재 이미지 저장</string>
     <string name="cd_close">닫기</string>
     <string name="toast_image_saved">이미지가 다운로드 폴더에 저장됨</string>
     <string name="toast_failed_to_save_image">이미지를 저장하지 못함</string>
     <string name="cd_image_index_of">이미지 %2$d개 중 %1$d번째</string>
-    <string name="cd_pick_file">파일 선택</string>
 
     <!-- About sheet -->
     <string name="about_tagline">우리끼리 나누는 채팅</string>
@@ -543,7 +541,6 @@
     <string name="cd_cancel">취소</string>
     <string name="cd_link">링크</string>
     <string name="cd_record_voice">음성 메시지 녹음</string>
-    <string name="cd_pick_media">미디어 선택</string>
 
     <string name="image_unavailable">이미지를 사용할 수 없음</string>
     <string name="remote_media_photo">사진</string>
@@ -859,8 +856,6 @@
     <string name="you_suffix">" (나)"</string>
     <string name="type_a_message_placeholder">메시지 입력…</string>
     <string name="mention">멘션</string>
-    <string name="media_type_image">이미지</string>
-    <string name="media_type_file">파일</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s 반응을 남김</string>
@@ -1007,7 +1002,24 @@
     <string name="hotspot_instructions_5">다운로드한 APK를 설치하세요</string>
     <string name="hotspot_error_title">오류</string>
     <string name="cd_cancel_recording">녹음 취소</string>
-    <string name="voice_slide_to_cancel">밀어서 취소</string>
     <string name="voice_live_label">실시간</string>
     <string name="file_too_large_to_send">%1$s 전송 불가: 파일이 너무 큽니다(%2$d MB, 최대 %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">카메라</string>
+    <string name="cd_attach">첨부</string>
+    <string name="attachment_to">받는 사람: %1$s</string>
+    <string name="attachment_to_nearby">주변의 모든 사람에게</string>
+    <string name="media_waiting_for">%1$s에 연결 중…</string>
+    <string name="media_not_sent">보내지 못했습니다. 다시 시도하세요.</string>
+    <string name="voice_seconds_left">%1$d초 남음</string>
+    <string name="voice_recording_full">가득 참. 놓으면 전송</string>
+    <string name="voice_hold_to_record">길게 눌러 녹음</string>
+    <string name="composer_photo_unreadable">이 사진을 열 수 없습니다.</string>
+    <string name="composer_camera_unavailable">카메라를 열 수 없습니다.</string>
+    <string name="composer_camera_blocked">카메라 접근이 꺼져 있습니다.</string>
+    <string name="composer_file_unreadable">이 파일을 열 수 없습니다.</string>
+    <string name="composer_file_too_large">파일이 너무 큽니다. 최대 %1$d MB입니다.</string>
+    <string name="composer_microphone_blocked">마이크 접근이 꺼져 있습니다.</string>
+    <string name="composer_recording_failed">녹음하지 못했습니다. 다시 시도하세요.</string>
 </resources>

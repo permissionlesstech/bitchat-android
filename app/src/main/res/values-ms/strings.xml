@@ -373,13 +373,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Buka / Simpan</string>
-    <string name="pick_image">Pilih imej</string>
     <string name="cd_save_current_image">Simpan imej ini</string>
     <string name="cd_close">Tutup</string>
     <string name="toast_image_saved">Imej disimpan ke Muat Turun</string>
     <string name="toast_failed_to_save_image">Gagal menyimpan imej</string>
     <string name="cd_image_index_of">Imej %1$d daripada %2$d</string>
-    <string name="cd_pick_file">Pilih fail</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Sembang untuk kumpulan kecil</string>
@@ -543,7 +541,6 @@
     <string name="cd_cancel">Batal</string>
     <string name="cd_link">Pautan</string>
     <string name="cd_record_voice">Rakam nota suara</string>
-    <string name="cd_pick_media">Pilih media</string>
 
     <string name="image_unavailable">Imej tidak tersedia</string>
     <string name="remote_media_photo">Foto</string>
@@ -859,8 +856,6 @@
     <string name="you_suffix">" (anda)"</string>
     <string name="type_a_message_placeholder">Taip mesej…</string>
     <string name="mention">Sebut</string>
-    <string name="media_type_image">Imej</string>
-    <string name="media_type_file">Fail</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reaksi %1$s</string>
@@ -1007,7 +1002,24 @@
     <string name="hotspot_instructions_5">Pasang APK yang dimuat turun</string>
     <string name="hotspot_error_title">Ralat</string>
     <string name="cd_cancel_recording">Batalkan rakaman</string>
-    <string name="voice_slide_to_cancel">leret untuk batal</string>
     <string name="voice_live_label">langsung</string>
     <string name="file_too_large_to_send">tidak dapat menghantar %1$s: fail terlalu besar (%2$d MB, maks. %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Kamera</string>
+    <string name="cd_attach">Lampirkan</string>
+    <string name="attachment_to">Kepada %1$s</string>
+    <string name="attachment_to_nearby">Kepada semua orang berdekatan</string>
+    <string name="media_waiting_for">Menyambung ke %1$s…</string>
+    <string name="media_not_sent">Tidak dapat dihantar. Cuba lagi.</string>
+    <string name="voice_seconds_left">tinggal %1$d s</string>
+    <string name="voice_recording_full">Penuh. Lepaskan untuk hantar</string>
+    <string name="voice_hold_to_record">Tahan untuk merakam</string>
+    <string name="composer_photo_unreadable">Foto ini tidak dapat dibuka.</string>
+    <string name="composer_camera_unavailable">Kamera tidak dapat dibuka.</string>
+    <string name="composer_camera_blocked">Akses kamera dimatikan.</string>
+    <string name="composer_file_unreadable">Fail ini tidak dapat dibuka.</string>
+    <string name="composer_file_too_large">Fail ini terlalu besar. Hadnya %1$d MB.</string>
+    <string name="composer_microphone_blocked">Akses mikrofon dimatikan.</string>
+    <string name="composer_recording_failed">Rakaman tidak berjaya. Cuba lagi.</string>
 </resources>

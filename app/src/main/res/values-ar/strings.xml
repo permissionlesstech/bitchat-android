@@ -418,13 +418,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 فتح / حفظ</string>
-    <string name="pick_image">اختيار صورة</string>
     <string name="cd_save_current_image">حفظ الصورة الحالية</string>
     <string name="cd_close">إغلاق</string>
     <string name="toast_image_saved">تم حفظ الصورة في «التنزيلات»</string>
     <string name="toast_failed_to_save_image">تعذّر حفظ الصورة</string>
     <string name="cd_image_index_of">الصورة %1$d من %2$d</string>
-    <string name="cd_pick_file">اختيار ملف</string>
 
     <!-- About sheet -->
     <string name="about_tagline">للأحاديث الجانبية</string>
@@ -588,7 +586,6 @@
     <string name="cd_cancel">إلغاء</string>
     <string name="cd_link">رابط</string>
     <string name="cd_record_voice">تسجيل رسالة صوتية</string>
-    <string name="cd_pick_media">اختيار وسائط</string>
 
     <string name="image_unavailable">الصورة غير متاحة</string>
     <string name="remote_media_photo">صورة</string>
@@ -909,8 +906,6 @@
     <string name="you_suffix">" (أنت)"</string>
     <string name="type_a_message_placeholder">اكتب رسالة…</string>
     <string name="mention">إشارة</string>
-    <string name="media_type_image">صورة</string>
-    <string name="media_type_file">ملف</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">تفاعل: %1$s</string>
@@ -1062,7 +1057,24 @@
     <string name="hotspot_instructions_5">ثبّت ملف APK الذي تم تنزيله</string>
     <string name="hotspot_error_title">خطأ</string>
     <string name="cd_cancel_recording">إلغاء التسجيل</string>
-    <string name="voice_slide_to_cancel">اسحب للإلغاء</string>
     <string name="voice_live_label">مباشر</string>
     <string name="file_too_large_to_send">لا يمكن إرسال %1$s: الملف كبير جدًا (%2$d ميغابايت، والحد الأقصى %3$d ميغابايت)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">الكاميرا</string>
+    <string name="cd_attach">إرفاق</string>
+    <string name="attachment_to">إلى %1$s</string>
+    <string name="attachment_to_nearby">إلى كل من بالقرب</string>
+    <string name="media_waiting_for">جارٍ الاتصال بـ %1$s…</string>
+    <string name="media_not_sent">تعذّر إرسال ذلك. حاول مرة أخرى.</string>
+    <string name="voice_seconds_left">بقي %1$d ث</string>
+    <string name="voice_recording_full">اكتمل. اتركه للإرسال</string>
+    <string name="voice_hold_to_record">اضغط مطوّلًا للتسجيل</string>
+    <string name="composer_photo_unreadable">تعذّر فتح هذه الصورة.</string>
+    <string name="composer_camera_unavailable">تعذّر فتح الكاميرا.</string>
+    <string name="composer_camera_blocked">الوصول إلى الكاميرا متوقف.</string>
+    <string name="composer_file_unreadable">تعذّر فتح هذا الملف.</string>
+    <string name="composer_file_too_large">هذا الملف كبير جدًا. الحد الأقصى %1$d ميغابايت.</string>
+    <string name="composer_microphone_blocked">الوصول إلى الميكروفون متوقف.</string>
+    <string name="composer_recording_failed">لم ينجح التسجيل. حاول مرة أخرى.</string>
 </resources>

@@ -382,13 +382,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Aç / Kaydet</string>
-    <string name="pick_image">Görsel seç</string>
     <string name="cd_save_current_image">Bu görseli kaydet</string>
     <string name="cd_close">Kapat</string>
     <string name="toast_image_saved">Görsel İndirilenler\'e kaydedildi</string>
     <string name="toast_failed_to_save_image">Görsel kaydedilemedi</string>
     <string name="cd_image_index_of">Görsel %1$d / %2$d</string>
-    <string name="cd_pick_file">Dosya seç</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Yakın çevrenin sohbeti</string>
@@ -552,7 +550,6 @@
     <string name="cd_cancel">İptal</string>
     <string name="cd_link">Bağlantı</string>
     <string name="cd_record_voice">Sesli not kaydet</string>
-    <string name="cd_pick_media">Medya seç</string>
 
     <string name="image_unavailable">Görsel kullanılamıyor</string>
     <string name="remote_media_photo">Fotoğraf</string>
@@ -869,8 +866,6 @@
     <string name="you_suffix">" (sen)"</string>
     <string name="type_a_message_placeholder">Mesaj yaz…</string>
     <string name="mention">Bahset</string>
-    <string name="media_type_image">Görsel</string>
-    <string name="media_type_file">Dosya</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Tepki: %1$s</string>
@@ -1018,7 +1013,24 @@
     <string name="hotspot_instructions_5">İndirilen APK\'yı yükle</string>
     <string name="hotspot_error_title">Hata</string>
     <string name="cd_cancel_recording">Kaydı iptal et</string>
-    <string name="voice_slide_to_cancel">iptal için kaydır</string>
     <string name="voice_live_label">canlı</string>
     <string name="file_too_large_to_send">%1$s gönderilemiyor: dosya çok büyük (%2$d MB, en fazla %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Kamera</string>
+    <string name="cd_attach">Ekle</string>
+    <string name="attachment_to">Alıcı: %1$s</string>
+    <string name="attachment_to_nearby">Yakındaki herkese</string>
+    <string name="media_waiting_for">%1$s ile bağlantı kuruluyor…</string>
+    <string name="media_not_sent">Gönderilemedi. Tekrar dene.</string>
+    <string name="voice_seconds_left">%1$d sn kaldı</string>
+    <string name="voice_recording_full">Doldu. Göndermek için bırak</string>
+    <string name="voice_hold_to_record">Kaydetmek için basılı tut</string>
+    <string name="composer_photo_unreadable">Bu fotoğraf açılamıyor.</string>
+    <string name="composer_camera_unavailable">Kamera açılamıyor.</string>
+    <string name="composer_camera_blocked">Kamera erişimi kapalı.</string>
+    <string name="composer_file_unreadable">Bu dosya açılamıyor.</string>
+    <string name="composer_file_too_large">Bu dosya çok büyük. Sınır %1$d MB.</string>
+    <string name="composer_microphone_blocked">Mikrofon erişimi kapalı.</string>
+    <string name="composer_recording_failed">Kayıt yapılamadı. Tekrar dene.</string>
 </resources>

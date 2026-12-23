@@ -391,13 +391,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Abrir / Guardar</string>
-    <string name="pick_image">Elegir imagen</string>
     <string name="cd_save_current_image">Guardar esta imagen</string>
     <string name="cd_close">Cerrar</string>
     <string name="toast_image_saved">Imagen guardada en Descargas</string>
     <string name="toast_failed_to_save_image">No se pudo guardar la imagen</string>
     <string name="cd_image_index_of">Imagen %1$d de %2$d</string>
-    <string name="cd_pick_file">Elegir archivo</string>
 
     <!-- About sheet -->
     <string name="about_tagline">El chat para hablar aparte</string>
@@ -561,7 +559,6 @@
     <string name="cd_cancel">Cancelar</string>
     <string name="cd_link">Enlace</string>
     <string name="cd_record_voice">Grabar mensaje de voz</string>
-    <string name="cd_pick_media">Elegir archivos multimedia</string>
 
     <string name="image_unavailable">Imagen no disponible</string>
     <string name="remote_media_photo">Foto</string>
@@ -879,8 +876,6 @@
     <string name="you_suffix">" (tú)"</string>
     <string name="type_a_message_placeholder">Escribe un mensaje…</string>
     <string name="mention">Mención</string>
-    <string name="media_type_image">Imagen</string>
-    <string name="media_type_file">Archivo</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reaccionó con %1$s</string>
@@ -1029,7 +1024,24 @@
     <string name="hotspot_instructions_5">Instala el APK descargado</string>
     <string name="hotspot_error_title">Error</string>
     <string name="cd_cancel_recording">Cancelar grabación</string>
-    <string name="voice_slide_to_cancel">desliza para cancelar</string>
     <string name="voice_live_label">en vivo</string>
     <string name="file_too_large_to_send">no se puede enviar %1$s: el archivo es demasiado grande (%2$d MB, máx. %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Cámara</string>
+    <string name="cd_attach">Adjuntar</string>
+    <string name="attachment_to">Para %1$s</string>
+    <string name="attachment_to_nearby">Para todos los que están cerca</string>
+    <string name="media_waiting_for">Conectando con %1$s…</string>
+    <string name="media_not_sent">No se pudo enviar. Inténtalo de nuevo.</string>
+    <string name="voice_seconds_left">quedan %1$d s</string>
+    <string name="voice_recording_full">Lleno. Suelta para enviar</string>
+    <string name="voice_hold_to_record">Mantén pulsado para grabar</string>
+    <string name="composer_photo_unreadable">No se puede abrir esta foto.</string>
+    <string name="composer_camera_unavailable">No se puede abrir la cámara.</string>
+    <string name="composer_camera_blocked">El acceso a la cámara está desactivado.</string>
+    <string name="composer_file_unreadable">No se puede abrir este archivo.</string>
+    <string name="composer_file_too_large">Este archivo es demasiado grande. El límite es de %1$d MB.</string>
+    <string name="composer_microphone_blocked">El acceso al micrófono está desactivado.</string>
+    <string name="composer_recording_failed">La grabación no funcionó. Inténtalo de nuevo.</string>
 </resources>

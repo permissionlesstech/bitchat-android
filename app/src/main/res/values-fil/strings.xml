@@ -382,13 +382,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Buksan / I-save</string>
-    <string name="pick_image">Pumili ng larawan</string>
     <string name="cd_save_current_image">I-save ang larawang ito</string>
     <string name="cd_close">Isara</string>
     <string name="toast_image_saved">Na-save ang larawan sa Downloads</string>
     <string name="toast_failed_to_save_image">Hindi na-save ang larawan</string>
     <string name="cd_image_index_of">Larawan %1$d ng %2$d</string>
-    <string name="cd_pick_file">Pumili ng file</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Ang chat para sa barkada</string>
@@ -552,7 +550,6 @@
     <string name="cd_cancel">Kanselahin</string>
     <string name="cd_link">Link</string>
     <string name="cd_record_voice">Mag-record ng voice note</string>
-    <string name="cd_pick_media">Pumili ng media</string>
 
     <string name="image_unavailable">Hindi available ang larawan</string>
     <string name="remote_media_photo">Larawan</string>
@@ -869,8 +866,6 @@
     <string name="you_suffix">" (ikaw)"</string>
     <string name="type_a_message_placeholder">Mag-type ng mensahe…</string>
     <string name="mention">Banggitin</string>
-    <string name="media_type_image">Larawan</string>
-    <string name="media_type_file">File</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Nag-react ng %1$s</string>
@@ -1018,7 +1013,24 @@
     <string name="hotspot_instructions_5">I-install ang na-download na APK</string>
     <string name="hotspot_error_title">May error</string>
     <string name="cd_cancel_recording">Kanselahin ang pagre-record</string>
-    <string name="voice_slide_to_cancel">i-slide para kanselahin</string>
     <string name="voice_live_label">live</string>
     <string name="file_too_large_to_send">hindi maipadala ang %1$s: masyadong malaki ang file (%2$d MB, max na %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Camera</string>
+    <string name="cd_attach">Mag-attach</string>
+    <string name="attachment_to">Para kay %1$s</string>
+    <string name="attachment_to_nearby">Para sa lahat ng nasa malapit</string>
+    <string name="media_waiting_for">Kumokonekta kay %1$s…</string>
+    <string name="media_not_sent">Hindi ito naipadala. Subukan muli.</string>
+    <string name="voice_seconds_left">%1$d s na lang</string>
+    <string name="voice_recording_full">Puno na. Bitawan para ipadala</string>
+    <string name="voice_hold_to_record">Pindutin nang matagal para mag-record</string>
+    <string name="composer_photo_unreadable">Hindi mabuksan ang larawang ito.</string>
+    <string name="composer_camera_unavailable">Hindi mabuksan ang camera.</string>
+    <string name="composer_camera_blocked">Naka-off ang access sa camera.</string>
+    <string name="composer_file_unreadable">Hindi mabuksan ang file na ito.</string>
+    <string name="composer_file_too_large">Masyadong malaki ang file na ito. %1$d MB ang limitasyon.</string>
+    <string name="composer_microphone_blocked">Naka-off ang access sa mikropono.</string>
+    <string name="composer_recording_failed">Hindi gumana ang pag-record. Subukan muli.</string>
 </resources>

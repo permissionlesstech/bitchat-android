@@ -17,7 +17,6 @@ import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.PaperType
 import android.view.HapticFeedbackConstants
 import com.bitchat.android.ui.theme.BitchatFontFamily
-// [Goose] TODO: Replace inline file attachment stub with FilePickerButton abstraction that dispatches via FileShareDispatcher
 
 
 import androidx.compose.animation.AnimatedContent
@@ -49,12 +48,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -62,6 +63,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -79,6 +82,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.features.voice.VoiceRecorder
@@ -92,8 +96,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.features.voice.normalizeAmplitudeSample
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.ui.media.RealtimeScrollingWaveform
-import com.bitchat.android.ui.media.ImagePickerButton
-import com.bitchat.android.ui.media.FilePickerButton
+import com.bitchat.android.ui.media.AttachmentPicker
 
 /**
  * Input components for ChatScreen
@@ -239,15 +242,15 @@ private val ComposerButtonDisc = 36.dp
 internal val ComposerIconSize = 20.dp
 
 /**
- * The shared visual treatment for every button in the composer: camera, microphone, send.
+ * The shared visual treatment for every button in the composer: attach, microphone, send.
  *
  * Soft Paper: at rest a button is a bare ink glyph on the white pill; "active" (send with
  * something to send, microphone while recording) fills into a solid disc — ink by default, the
  * caller's accent otherwise — with the glyph knocked out in paper. One clear primary action at a
  * time, the rest quiet.
  *
- * The caller owns the gesture, because the three buttons need very different ones (click,
- * long-press for the camera, press-and-hold for the microphone). This composable only supplies
+ * The caller owns the gesture, because the buttons need different ones (a click, or
+ * press-and-hold for the microphone). This composable only supplies
  * the geometry, the colours, and the press feedback.
  */
 
@@ -355,13 +358,16 @@ fun MessageInput(
     focusRequestKey: Any? = null,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
-    onSendImageNote: (String?, String?, String) -> Unit,
-    onSendFileNote: (String?, String?, String) -> Unit,
     selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
-    /** Shows the camera and the microphone. One without the other is not on offer anywhere. */
+    /** Shows the attach button and the microphone. One without the other is not on offer anywhere. */
     showMediaButtons: Boolean,
+    attachmentPicker: AttachmentPicker,
+    canSendFiles: Boolean = true,
+    /** A photo or file waits above the field, so there is something to send without any text. */
+    hasAttachment: Boolean = false,
+    onProblem: (ComposerProblem) -> Unit = {},
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
@@ -377,7 +383,7 @@ fun MessageInput(
     val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
     val isFocused = remember { mutableStateOf(false) }
-    val hasText = value.text.isNotBlank()
+    val canSend = value.text.isNotBlank() || hasAttachment
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(focusRequestKey) {
@@ -390,6 +396,16 @@ fun MessageInput(
     var isLiveRecording by remember { mutableStateOf(false) }
     var elapsedMs by remember { mutableStateOf(0L) }
     var amplitude by remember { mutableStateOf(0) }
+    var isRecordingFull by remember { mutableStateOf(false) }
+    // Counts the taps on a microphone that only listens to a hold, so each one explains it again.
+    var holdHints by remember { mutableIntStateOf(0) }
+    var showsHoldHint by remember { mutableStateOf(false) }
+    LaunchedEffect(holdHints) {
+        if (holdHints == 0) return@LaunchedEffect
+        showsHoldHint = true
+        delay(HoldHintMs)
+        showsHoldHint = false
+    }
     val cashuToken = remember(value.text) {
         CashuTokenDecoder.bareToken(value.text)
     }
@@ -504,7 +520,7 @@ fun MessageInput(
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = {
-                        if (hasText) onSend()
+                        if (canSend) onSend()
                     }),
                     singleLine = cashuToken != null,
                     // Cap the growth so a pasted wall of text cannot swallow the message list.
@@ -552,13 +568,22 @@ fun MessageInput(
                 )
                 if (value.text.isEmpty() && placeholderAlpha > 0f) {
                     Text(
-                        text = if (
-                            selectedPrivatePeer == null && currentChannel == null && activePublicTalker != null
-                        ) "$activePublicTalker is live" else stringResource(R.string.type_a_message_placeholder),
+                        text = when {
+                            showsHoldHint -> stringResource(R.string.voice_hold_to_record)
+                            selectedPrivatePeer == null && currentChannel == null &&
+                                activePublicTalker != null -> "$activePublicTalker is live"
+                            else -> stringResource(R.string.type_a_message_placeholder)
+                        },
                         style = ComposerTextStyle,
-                        color = palette.inkFaint,
+                        color = if (showsHoldHint) palette.ink else palette.inkFaint,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
+                            .then(
+                                if (showsHoldHint) {
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                } else Modifier
+                            )
                             .fillMaxWidth()
                             // Clear of the cursor, which otherwise covers the first letter.
                             .padding(start = 2.dp)
@@ -575,6 +600,8 @@ fun MessageInput(
                 if (waveformAlpha > 0f) {
                     Row(
                         modifier = Modifier
+                            // Level with the buttons, also where large text makes the field taller.
+                            .align(Alignment.BottomStart)
                             .fillMaxWidth()
                             // Same content height as the single-line text field, so the pill
                             // (and the separator above it) does not change size when the
@@ -583,28 +610,11 @@ fun MessageInput(
                             .alpha(waveformAlpha),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Timestamp on the left, clear of the thumb resting on the record
-                        // button; the waveform keeps the remaining width and its history
-                        // scrolls off the left edge while live data streams in from the right.
-                        val secs = (elapsedMs / 1000).toInt()
-                        Text(
-                            text = (if (isLiveRecording) "LIVE · " else "") +
-                                String.format("%02d:%02d", secs / 60, secs % 60),
-                            style = PaperType.monoValue,
-                            color = palette.accentRed,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        RealtimeScrollingWaveform(
-                            modifier = Modifier.weight(1f).height(22.dp),
-                            amplitudeNorm = normalizeAmplitudeSample(amplitude)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        // The cancel target sits right beside the finger; say what it is for.
-                        Text(
-                            text = stringResource(R.string.voice_slide_to_cancel),
-                            style = PaperType.monoLabel,
-                            color = palette.inkFaint,
-                            maxLines = 1,
+                        RecordingStatus(
+                            elapsedMs = elapsedMs,
+                            amplitude = amplitude,
+                            isLive = isLiveRecording,
+                            isFull = isRecordingFull
                         )
                     }
                 }
@@ -612,17 +622,33 @@ fun MessageInput(
 
             // MARK: - Action cluster, inside the pill.
             //
-            // Swaps between the auxiliary buttons and send. AnimatedContent cross-fades and
-            // scales between the two, and SizeTransform animates the width change, so typing the
-            // first character morphs camera+mic into send instead of snapping.
+            // The microphone turns into send once there is something to send. AnimatedContent
+            // cross-fades and scales between the two, and SizeTransform animates the width change.
             val latestSelectedPeer = rememberUpdatedState(selectedPrivatePeer)
             val latestChannel = rememberUpdatedState(currentChannel)
             val latestOnSendVoiceNote = rememberUpdatedState(onSendVoiceNote)
             // The conversation a voice note was started in, which is where it goes.
             var recordingFor by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
 
+            // Steps aside while recording, so the microphone is the only thing that can be
+            // released, and while something is attached already. Stays beside typed text, which
+            // can go out with a photo.
+            AnimatedVisibility(
+                visible = showMediaButtons && !isRecording && !hasAttachment,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    expandHorizontally(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+                    shrinkHorizontally(tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing))
+            ) {
+                AttachButton(
+                    picker = attachmentPicker,
+                    canSendFiles = canSendFiles,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            }
+
             AnimatedContent(
-                targetState = hasText,
+                targetState = canSend,
                 contentAlignment = Alignment.CenterEnd,
                 transitionSpec = {
                     (
@@ -658,28 +684,8 @@ fun MessageInput(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (showMediaButtons) {
-                            // The camera steps aside while recording so the microphone is the
-                            // only thing that can be released.
-                            AnimatedVisibility(
-                                visible = !isRecording,
-                                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-                                    expandHorizontally(
-                                        tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
-                                    ),
-                                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-                                    shrinkHorizontally(
-                                        tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)
-                                    )
-                            ) {
-                                ImagePickerButton(
-                                    peerID = selectedPrivatePeer,
-                                    channel = currentChannel,
-                                    onImageReady = onSendImageNote
-                                )
-                            }
-
                             // The slide-to-cancel target sits well clear of the record
-                            // button (camera's slot plus a gap), rests as a cancel disc,
+                            // button (the attach button's slot plus a gap), rests as a cancel disc,
                             // leans toward an approaching finger and snaps red on hover.
                             AnimatedVisibility(
                                 visible = isRecording,
@@ -722,6 +728,8 @@ fun MessageInput(
                                     recordingFor = latestSelectedPeer.value to latestChannel.value
                                     isRecording = true
                                     isLiveRecording = live
+                                    isRecordingFull = false
+                                    showsHoldHint = false
                                     elapsedMs = 0L
                                     // Keep existing focus to avoid IME collapse, but do not
                                     // force-show the keyboard.
@@ -733,6 +741,9 @@ fun MessageInput(
                                     amplitude = amp
                                     elapsedMs = ms
                                 },
+                                onFull = { isRecordingFull = true },
+                                onHoldNeeded = { holdHints++ },
+                                onProblem = onProblem,
                                 onFinish = { path ->
                                     isRecording = false
                                     isLiveRecording = false
@@ -770,6 +781,134 @@ fun MessageInput(
     }
 
     // Auto-stop handled inside VoiceRecordButton
+}
+
+/** How long "Hold to record" stands in for the placeholder. */
+private const val HoldHintMs = 2_500L
+
+/** From here on the time left is shown instead of the time gone. */
+private const val CountdownMs = 3_000L
+
+/** Above this text size the cancel button has to speak for itself. */
+private const val CancelLabelMaxFontScale = 1.3f
+
+/**
+ * What the field shows while recording: the time, the voice and the way to cancel. Near the limit
+ * it counts down, and at the limit it says that nothing is sent before the finger lifts.
+ */
+@Composable
+private fun RowScope.RecordingStatus(
+    elapsedMs: Long,
+    amplitude: Int,
+    isLive: Boolean,
+    isFull: Boolean
+) {
+    val palette = LocalPaperPalette.current
+    if (isFull) {
+        Text(
+            text = stringResource(R.string.voice_recording_full),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = palette.ink,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { liveRegion = LiveRegionMode.Assertive }
+        )
+        return
+    }
+    val leftMs = MaxRecordingMs - elapsedMs
+    val seconds = (elapsedMs / 1000).toInt()
+    Text(
+        text = if (leftMs <= CountdownMs) {
+            // Rounded up, so it reaches zero only when the recording ends.
+            stringResource(R.string.voice_seconds_left, ((leftMs + 999) / 1000).toInt().coerceAtLeast(1))
+        } else {
+            (if (isLive) stringResource(R.string.voice_live_label).uppercase() + " " else "") +
+                "%d:%02d".format(seconds / 60, seconds % 60)
+        },
+        style = PaperType.monoValue,
+        color = palette.accentRed,
+        maxLines = 1
+    )
+    Spacer(Modifier.width(10.dp))
+    RealtimeScrollingWaveform(
+        modifier = Modifier.weight(1f).height(22.dp),
+        amplitudeNorm = normalizeAmplitudeSample(amplitude)
+    )
+    if (LocalDensity.current.fontScale <= CancelLabelMaxFontScale) {
+        Spacer(Modifier.width(6.dp))
+        // Points at the cancel button, which is where the finger has to go.
+        Text(
+            text = stringResource(R.string.cancel),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkFaint,
+            maxLines = 1
+        )
+        Icon(
+            imageVector = PaperIcons.ChevronRight,
+            contentDescription = null,
+            tint = palette.inkFaint,
+            modifier = Modifier.size(14.dp)
+        )
+    }
+}
+
+/** Offers everything that can be attached. The plus turns into a cross while the menu is open. */
+@Composable
+private fun AttachButton(
+    picker: AttachmentPicker,
+    canSendFiles: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var isMenuOpen by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(
+        targetValue = if (isMenuOpen) 45f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "attachTurn"
+    )
+    Box(modifier) {
+        ComposerActionSurface(
+            isActive = false,
+            isPressed = isPressed,
+            modifier = Modifier.clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = !picker.isPreparing,
+                role = Role.Button
+            ) { isMenuOpen = true }
+        ) { tint ->
+            Icon(
+                imageVector = PaperIcons.Plus,
+                contentDescription = stringResource(R.string.cd_attach),
+                tint = tint,
+                modifier = Modifier.size(ComposerIconSize).rotate(turn)
+            )
+        }
+        PaperDropdownMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = { isMenuOpen = false },
+            actions = listOfNotNull(
+                PaperMenuAction(
+                    title = stringResource(R.string.attach_camera),
+                    icon = PaperIcons.Camera,
+                    onClick = picker.takePhoto
+                ),
+                PaperMenuAction(
+                    title = stringResource(R.string.shared_media_photos),
+                    icon = PaperIcons.Image,
+                    onClick = picker.pickPhoto
+                ),
+                PaperMenuAction(
+                    title = stringResource(R.string.remote_media_file),
+                    icon = PaperIcons.File,
+                    onClick = picker.pickFile
+                ).takeIf { canSendFiles }
+            )
+        )
+    }
 }
 
 /**

@@ -90,20 +90,27 @@ class VoiceRecorder(
             outFile = null
             return file
         }
-        try {
-            recorder?.apply {
-                try { stop() } catch (_: Exception) {}
-                try { reset() } catch (_: Exception) {}
-                try { release() } catch (_: Exception) {}
-            }
-        } catch (_: Exception) {}
+        releaseRecorder()
         val f = outFile
-        recorder = null
         outFile = null
         if (canceled) {
             f?.delete()
             return null
         }
         return f
+    }
+
+    /** Ends the recording at its length limit. [stop] then decides whether it is kept. */
+    fun finishInput() {
+        liveCapture?.finishInput() ?: releaseRecorder()
+    }
+
+    private fun releaseRecorder() {
+        recorder?.apply {
+            try { stop() } catch (_: Exception) {}
+            try { reset() } catch (_: Exception) {}
+            try { release() } catch (_: Exception) {}
+        }
+        recorder = null
     }
 }

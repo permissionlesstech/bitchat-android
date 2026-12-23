@@ -78,8 +78,6 @@ class ChatInputSectionTest {
                     onMessageTextChange = { text = it },
                     onSend = {},
                     onSendVoiceNote = { _, _, _ -> },
-                    onSendImageNote = { _, _, _ -> },
-                    onSendFileNote = { _, _, _ -> },
                     commandContext = CommandContext(isPrivate = true),
                     mentionCandidates = { listOf("alice", "bob") },
                     selectedPrivatePeer = "synthetic-peer",

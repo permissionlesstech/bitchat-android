@@ -382,13 +382,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 باز کردن / ذخیره</string>
-    <string name="pick_image">انتخاب تصویر</string>
     <string name="cd_save_current_image">ذخیرهٔ تصویر فعلی</string>
     <string name="cd_close">بستن</string>
     <string name="toast_image_saved">تصویر در «دانلودها» ذخیره شد</string>
     <string name="toast_failed_to_save_image">تصویر ذخیره نشد</string>
     <string name="cd_image_index_of">تصویر %1$d از %2$d</string>
-    <string name="cd_pick_file">انتخاب فایل</string>
 
     <!-- About sheet -->
     <string name="about_tagline">برای گپ‌های خودمانی</string>
@@ -552,7 +550,6 @@
     <string name="cd_cancel">لغو</string>
     <string name="cd_link">پیوند</string>
     <string name="cd_record_voice">ضبط پیام صوتی</string>
-    <string name="cd_pick_media">انتخاب رسانه</string>
 
     <string name="image_unavailable">تصویر در دسترس نیست</string>
     <string name="remote_media_photo">عکس</string>
@@ -869,8 +866,6 @@
     <string name="you_suffix">" (شما)"</string>
     <string name="type_a_message_placeholder">پیام بنویسید…</string>
     <string name="mention">اشاره</string>
-    <string name="media_type_image">تصویر</string>
-    <string name="media_type_file">فایل</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">واکنش: %1$s</string>
@@ -1018,7 +1013,24 @@
     <string name="hotspot_instructions_5">فایل APK دانلودشده را نصب کنید</string>
     <string name="hotspot_error_title">خطا</string>
     <string name="cd_cancel_recording">لغو ضبط</string>
-    <string name="voice_slide_to_cancel">برای لغو بکشید</string>
     <string name="voice_live_label">زنده</string>
     <string name="file_too_large_to_send">ارسال %1$s ممکن نیست: فایل خیلی بزرگ است (%2$d مگابایت، حداکثر %3$d مگابایت)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">دوربین</string>
+    <string name="cd_attach">پیوست</string>
+    <string name="attachment_to">به %1$s</string>
+    <string name="attachment_to_nearby">به همهٔ افراد نزدیک</string>
+    <string name="media_waiting_for">در حال اتصال به %1$s…</string>
+    <string name="media_not_sent">ارسال نشد. دوباره امتحان کنید.</string>
+    <string name="voice_seconds_left">%1$d ثانیه مانده</string>
+    <string name="voice_recording_full">پر شد. برای ارسال رها کنید</string>
+    <string name="voice_hold_to_record">برای ضبط نگه دارید</string>
+    <string name="composer_photo_unreadable">این عکس باز نمی‌شود.</string>
+    <string name="composer_camera_unavailable">دوربین باز نمی‌شود.</string>
+    <string name="composer_camera_blocked">دسترسی به دوربین خاموش است.</string>
+    <string name="composer_file_unreadable">این فایل باز نمی‌شود.</string>
+    <string name="composer_file_too_large">این فایل خیلی بزرگ است. حداکثر %1$d مگابایت.</string>
+    <string name="composer_microphone_blocked">دسترسی به میکروفون خاموش است.</string>
+    <string name="composer_recording_failed">ضبط انجام نشد. دوباره امتحان کنید.</string>
 </resources>

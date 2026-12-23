@@ -169,13 +169,19 @@ class LiveVoiceCapture(
         deliveredPackets = deliveredPackets.get()
     )
 
-    fun stop(canceled: Boolean): File? {
-        val wasRunning = running.getAndSet(false)
-        if (wasRunning) {
-            runCatching { audioRecord?.stop() }
-            runCatching { captureThread?.join(3_000L) }
-        }
+    /**
+     * Stops listening but holds back END, so [stop] can still cancel the burst. The speaker is
+     * at the length limit and has not let go yet.
+     */
+    fun finishInput() {
+        if (!running.getAndSet(false)) return
+        runCatching { audioRecord?.stop() }
+        runCatching { captureThread?.join(3_000L) }
         captureThread = null
+    }
+
+    fun stop(canceled: Boolean): File? {
+        finishInput()
 
         val elapsedMs = (System.currentTimeMillis() - startedAtMs).coerceAtLeast(0L)
         val durationMs = (encodedFrames.get().toLong() * SAMPLES_PER_AAC_FRAME * 1_000L) / SAMPLE_RATE

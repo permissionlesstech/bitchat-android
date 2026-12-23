@@ -382,13 +382,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Öppna / Spara</string>
-    <string name="pick_image">Välj bild</string>
     <string name="cd_save_current_image">Spara den här bilden</string>
     <string name="cd_close">Stäng</string>
     <string name="toast_image_saved">Bilden sparades i Nedladdningar</string>
     <string name="toast_failed_to_save_image">Bilden kunde inte sparas</string>
     <string name="cd_image_index_of">Bild %1$d av %2$d</string>
-    <string name="cd_pick_file">Välj fil</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Chatten för små gäng</string>
@@ -552,7 +550,6 @@
     <string name="cd_cancel">Avbryt</string>
     <string name="cd_link">Länk</string>
     <string name="cd_record_voice">Spela in röstmeddelande</string>
-    <string name="cd_pick_media">Välj media</string>
 
     <string name="image_unavailable">Bilden är inte tillgänglig</string>
     <string name="remote_media_photo">Foto</string>
@@ -869,8 +866,6 @@
     <string name="you_suffix">" (du)"</string>
     <string name="type_a_message_placeholder">Skriv ett meddelande…</string>
     <string name="mention">Nämn</string>
-    <string name="media_type_image">Bild</string>
-    <string name="media_type_file">Fil</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reaktion: %1$s</string>
@@ -1018,7 +1013,24 @@
     <string name="hotspot_instructions_5">Installera den nedladdade APK-filen</string>
     <string name="hotspot_error_title">Fel</string>
     <string name="cd_cancel_recording">Avbryt inspelning</string>
-    <string name="voice_slide_to_cancel">dra för att avbryta</string>
     <string name="voice_live_label">live</string>
     <string name="file_too_large_to_send">kan inte skicka %1$s: filen är för stor (%2$d MB, max %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Kamera</string>
+    <string name="cd_attach">Bifoga</string>
+    <string name="attachment_to">Till %1$s</string>
+    <string name="attachment_to_nearby">Till alla i närheten</string>
+    <string name="media_waiting_for">Ansluter till %1$s…</string>
+    <string name="media_not_sent">Det gick inte att skicka. Försök igen.</string>
+    <string name="voice_seconds_left">%1$d s kvar</string>
+    <string name="voice_recording_full">Fullt. Släpp för att skicka</string>
+    <string name="voice_hold_to_record">Håll för att spela in</string>
+    <string name="composer_photo_unreadable">Det går inte att öppna fotot.</string>
+    <string name="composer_camera_unavailable">Det går inte att öppna kameran.</string>
+    <string name="composer_camera_blocked">Kameraåtkomst är avstängd.</string>
+    <string name="composer_file_unreadable">Det går inte att öppna filen.</string>
+    <string name="composer_file_too_large">Filen är för stor. Gränsen är %1$d MB.</string>
+    <string name="composer_microphone_blocked">Mikrofonåtkomst är avstängd.</string>
+    <string name="composer_recording_failed">Inspelningen misslyckades. Försök igen.</string>
 </resources>

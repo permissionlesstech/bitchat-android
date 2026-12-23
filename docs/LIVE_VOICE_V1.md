@@ -182,6 +182,11 @@ component is the 16 lowercase characters representing the same eight-byte
 burst ID. This lets the receiver replace the transient live capture with the
 reliable final voice note without adding another wire field.
 
+A client may stop recording at a length limit of its own while the user still
+holds the button. It then withholds END, or CANCELED, until release. Receivers
+may have finalized the idle burst by then, so a cancel this late can come too
+late to take the burst back; the final note is still never sent.
+
 If capture is canceled or does not produce a valid recording, the sender emits
 CANCELED and does not send a final note.
 

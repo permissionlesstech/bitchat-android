@@ -382,13 +382,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Ireki / Gorde</string>
-    <string name="pick_image">Aukeratu irudia</string>
     <string name="cd_save_current_image">Gorde uneko irudia</string>
     <string name="cd_close">Itxi</string>
     <string name="toast_image_saved">Irudia Deskargak karpetan gorde da</string>
     <string name="toast_failed_to_save_image">Ezin izan da irudia gorde</string>
     <string name="cd_image_index_of">%1$d. irudia, guztira %2$d</string>
-    <string name="cd_pick_file">Aukeratu fitxategia</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Aparteko taldearen txata</string>
@@ -552,7 +550,6 @@
     <string name="cd_cancel">Utzi</string>
     <string name="cd_link">Esteka</string>
     <string name="cd_record_voice">Grabatu ahots-oharra</string>
-    <string name="cd_pick_media">Aukeratu multimedia</string>
 
     <string name="image_unavailable">Irudia ez dago erabilgarri</string>
     <string name="remote_media_photo">Argazkia</string>
@@ -869,8 +866,6 @@
     <string name="you_suffix">" (zu)"</string>
     <string name="type_a_message_placeholder">Idatzi mezu bat…</string>
     <string name="mention">Aipatu</string>
-    <string name="media_type_image">Irudia</string>
-    <string name="media_type_file">Fitxategia</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Erreakzioa: %1$s</string>
@@ -1018,7 +1013,24 @@
     <string name="hotspot_instructions_5">Instalatu deskargatutako APKa</string>
     <string name="hotspot_error_title">Errorea</string>
     <string name="cd_cancel_recording">Ezeztatu grabaketa</string>
-    <string name="voice_slide_to_cancel">irristatu ezeztatzeko</string>
     <string name="voice_live_label">zuzenean</string>
     <string name="file_too_large_to_send">ezin da %1$s bidali: fitxategia handiegia da (%2$d MB, gehienez %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Kamera</string>
+    <string name="cd_attach">Erantsi</string>
+    <string name="attachment_to">Honi: %1$s</string>
+    <string name="attachment_to_nearby">Inguruko guztiei</string>
+    <string name="media_waiting_for">%1$s-rekin konektatzen…</string>
+    <string name="media_not_sent">Ezin izan da bidali. Saiatu berriro.</string>
+    <string name="voice_seconds_left">%1$d s falta</string>
+    <string name="voice_recording_full">Beteta. Askatu bidaltzeko</string>
+    <string name="voice_hold_to_record">Eduki sakatuta grabatzeko</string>
+    <string name="composer_photo_unreadable">Ezin da argazki hau ireki.</string>
+    <string name="composer_camera_unavailable">Ezin da kamera ireki.</string>
+    <string name="composer_camera_blocked">Kamerarako sarbidea itzalita dago.</string>
+    <string name="composer_file_unreadable">Ezin da fitxategi hau ireki.</string>
+    <string name="composer_file_too_large">Fitxategia handiegia da. Muga %1$d MB da.</string>
+    <string name="composer_microphone_blocked">Mikrofonorako sarbidea itzalita dago.</string>
+    <string name="composer_recording_failed">Grabaketak ez du funtzionatu. Saiatu berriro.</string>
 </resources>

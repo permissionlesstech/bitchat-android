@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -23,8 +27,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.VoiceRecorder
+import com.bitchat.android.ui.media.isPermissionBlocked
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.rememberPermissionState
@@ -47,8 +54,14 @@ import java.io.File
  */
 private const val ArmDelayMs = 350L
 
-/** Hard cap on a single recording. */
-private const val MaxRecordingMs = 10_000L
+/** A recording ends here. It still waits for the finger to lift before it is sent. */
+internal const val MaxRecordingMs = 10_000L
+
+/** A hold this short was more likely meant as a tap, so it explains itself instead of failing. */
+private const val TooShortMs = 1_000L
+
+/** How wide the ring around the button is that fills up as the recording does. */
+private val LimitRingWidth = 2.5.dp
 
 /** Tail kept after release so the last syllable is not clipped. */
 private const val ReleaseTailMs = 500L
@@ -87,20 +100,36 @@ fun VoiceRecordButton(
     onOpenWalkieTalkie: (() -> Unit)? = null,
     onStart: (isLive: Boolean) -> Unit,
     onAmplitude: (amplitude: Int, elapsedMs: Long) -> Unit,
+    /** The recording reached its limit. It is kept, and [onFinish] follows when the finger lifts. */
+    onFull: () -> Unit = {},
     onFinish: (filePath: String) -> Unit,
     /**
      * Invoked whenever a recording ends without producing a file — permission denied, recorder
      * failure, the button being torn down mid-capture, or a deliberate slide-to-cancel.
      */
-    onCancel: () -> Unit = {}
+    onCancel: () -> Unit = {},
+    /** Tapped where only a hold does something, or let go too early to have said anything. */
+    onHoldNeeded: () -> Unit = {},
+    onProblem: (ComposerProblem) -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
-    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+    val latestOnHoldNeeded = rememberUpdatedState(onHoldNeeded)
+    val latestOnProblem = rememberUpdatedState(onProblem)
+    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO) { isGranted ->
+        if (isGranted) {
+            latestOnHoldNeeded.value()
+        } else if (context.isPermissionBlocked(Manifest.permission.RECORD_AUDIO)) {
+            latestOnProblem.value(ComposerProblem.MicrophoneBlocked)
+        }
+    }
 
     var isCapturing by remember { mutableStateOf(false) }
     var isPressed by remember { mutableStateOf(false) }
+    // How much of the longest recording is used up.
+    var usedUp by remember { mutableFloatStateOf(0f) }
+    val ringColor = LocalPaperPalette.current.accentRed
     var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
     var recordedFilePath by remember { mutableStateOf<String?>(null) }
     var recordingStart by remember { mutableStateOf(0L) }
@@ -112,6 +141,7 @@ fun VoiceRecordButton(
     // Ensure latest callbacks are used inside gesture coroutine
     val latestOnStart = rememberUpdatedState(onStart)
     val latestOnAmplitude = rememberUpdatedState(onAmplitude)
+    val latestOnFull = rememberUpdatedState(onFull)
     val latestOnFinish = rememberUpdatedState(onFinish)
     val latestOnCancel = rememberUpdatedState(onCancel)
     val latestShouldCancel = rememberUpdatedState(shouldCancel)
@@ -155,12 +185,23 @@ fun VoiceRecordButton(
         isActive = isRecording || isCapturing || courtesyActive,
         isPressed = isPressed || isCapturing,
         activeColor = if (courtesyActive && !isRecording && !isCapturing) {
-            com.bitchat.android.ui.theme.LocalPaperPalette.current.accentOrange
+            LocalPaperPalette.current.accentOrange
         } else if (isRecording || isCapturing) {
-            com.bitchat.android.ui.theme.LocalPaperPalette.current.accentRed
+            LocalPaperPalette.current.accentRed
         } else androidx.compose.ui.graphics.Color.Unspecified,
         modifier = modifier
             .onGloballyPositioned { buttonCoords = it }
+            .drawBehind {
+                if (!isCapturing) return@drawBehind
+                val width = LimitRingWidth.toPx()
+                val arc = Size(size.width - width, size.height - width)
+                val corner = Offset(width / 2, width / 2)
+                drawArc(ringColor.copy(alpha = 0.2f), 0f, 360f, false, corner, arc, style = Stroke(width))
+                drawArc(
+                    ringColor, -90f, 360f * usedUp, false, corner, arc,
+                    style = Stroke(width, cap = StrokeCap.Round)
+                )
+            }
             // The gesture below is invisible to screen readers, so the tap is declared here too.
             .semantics(mergeDescendants = true) {
                 if (onOpenWalkieTalkie != null) {
@@ -207,7 +248,10 @@ fun VoiceRecordButton(
                         micPermission.launchPermissionRequest()
                         return@awaitEachGesture
                     }
-                    if (releasedEarly != null) return@awaitEachGesture
+                    if (releasedEarly != null) {
+                        latestOnHoldNeeded.value()
+                        return@awaitEachGesture
+                    }
 
                     val rec = latestRecorderFactory.value?.invoke() ?: VoiceRecorder(context)
                     val startedFile = rec.start()
@@ -216,12 +260,15 @@ fun VoiceRecordButton(
                         // recording state that never began.
                         runCatching { rec.stop(canceled = true) }
                         latestOnCancel.value()
+                        latestOnProblem.value(ComposerProblem.RecordingFailed)
                         return@awaitEachGesture
                     }
 
                     recorder = rec
                     recordedFilePath = startedFile.absolutePath
-                    recordingStart = System.currentTimeMillis()
+                    recordingStart = SystemClock.uptimeMillis()
+                    usedUp = 0f
+                    var isFull = false
                     isCapturing = true
                     latestOnStart.value(rec.isLive)
                     buzz()
@@ -230,25 +277,15 @@ fun VoiceRecordButton(
                     ampJob = scope.launch {
                         while (isActive && isCapturing) {
                             val amp = recorder?.pollAmplitude() ?: 0
-                            val elapsed =
-                                (System.currentTimeMillis() - recordingStart).coerceAtLeast(0L)
+                            val elapsed = SystemClock.uptimeMillis() - recordingStart
+                            usedUp = (elapsed.toFloat() / MaxRecordingMs).coerceIn(0f, 1f)
                             latestOnAmplitude.value(amp, elapsed)
 
-                            if (elapsed >= MaxRecordingMs && isCapturing) {
-                                val file = recorder?.stop()
-                                isCapturing = false
-                                recorder = null
-                                val path = file?.absolutePath ?: recordedFilePath?.takeIf { File(it).isFile }
-                                recordedFilePath = null
-                                latestOnTrackFinger.value(null)
+                            if (elapsed >= MaxRecordingMs) {
+                                isFull = true
+                                recorder?.finishInput()
                                 buzz()
-                                // Always report the outcome, even when the file is unusable,
-                                // or the caller stays stuck showing the waveform.
-                                if (!path.isNullOrBlank()) {
-                                    latestOnFinish.value(path)
-                                } else {
-                                    latestOnCancel.value()
-                                }
+                                latestOnFull.value()
                                 break
                             }
                             delay(80)
@@ -273,10 +310,11 @@ fun VoiceRecordButton(
                     // reading recomposed state here could be one frame stale.
                     val cancel = finalPos?.let { latestShouldCancel.value(it) } == true
                     latestOnTrackFinger.value(null)
-                    if (isCapturing && !cancel) {
+                    if (isCapturing && !cancel && !isFull) {
                         withTimeoutOrNull(ReleaseTailMs) { awaitPointerEvent() }
                     }
                     if (isCapturing) {
+                        val heldMs = SystemClock.uptimeMillis() - recordingStart
                         val file = recorder?.stop(canceled = cancel)
                         isCapturing = false
                         recorder = null
@@ -295,6 +333,8 @@ fun VoiceRecordButton(
                                 latestOnFinish.value(path)
                             } else {
                                 latestOnCancel.value()
+                                if (heldMs < TooShortMs) latestOnHoldNeeded.value()
+                                else latestOnProblem.value(ComposerProblem.RecordingFailed)
                             }
                         }
                     }

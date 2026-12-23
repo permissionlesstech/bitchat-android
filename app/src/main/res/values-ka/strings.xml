@@ -382,13 +382,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 გახსნა / შენახვა</string>
-    <string name="pick_image">სურათის არჩევა</string>
     <string name="cd_save_current_image">ამ სურათის შენახვა</string>
     <string name="cd_close">დახურვა</string>
     <string name="toast_image_saved">სურათი შენახულია ჩამოტვირთვებში</string>
     <string name="toast_failed_to_save_image">სურათის შენახვა ვერ მოხერხდა</string>
     <string name="cd_image_index_of">სურათი %1$d, სულ %2$d</string>
-    <string name="cd_pick_file">ფაილის არჩევა</string>
 
     <!-- About sheet -->
     <string name="about_tagline">ჩატი თქვენი წრისთვის</string>
@@ -552,7 +550,6 @@
     <string name="cd_cancel">გაუქმება</string>
     <string name="cd_link">ბმული</string>
     <string name="cd_record_voice">ხმოვანი ჩანაწერის ჩაწერა</string>
-    <string name="cd_pick_media">მედიის არჩევა</string>
 
     <string name="image_unavailable">სურათი მიუწვდომელია</string>
     <string name="remote_media_photo">ფოტო</string>
@@ -869,8 +866,6 @@
     <string name="you_suffix">" (თქვენ)"</string>
     <string name="type_a_message_placeholder">დაწერეთ შეტყობინება…</string>
     <string name="mention">ხსენება</string>
-    <string name="media_type_image">სურათი</string>
-    <string name="media_type_file">ფაილი</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">რეაქცია: %1$s</string>
@@ -1018,7 +1013,24 @@
     <string name="hotspot_instructions_5">დააინსტალირეთ ჩამოტვირთული APK</string>
     <string name="hotspot_error_title">შეცდომა</string>
     <string name="cd_cancel_recording">ჩაწერის გაუქმება</string>
-    <string name="voice_slide_to_cancel">გასაუქმებლად გაასრიალეთ</string>
     <string name="voice_live_label">ლაივი</string>
     <string name="file_too_large_to_send">%1$s ვერ გაიგზავნება: ფაილი ძალიან დიდია (%2$d MB, მაქს. %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">კამერა</string>
+    <string name="cd_attach">მიმაგრება</string>
+    <string name="attachment_to">მიმღები: %1$s</string>
+    <string name="attachment_to_nearby">ყველას ახლომახლო</string>
+    <string name="media_waiting_for">%1$s: დაკავშირება…</string>
+    <string name="media_not_sent">გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
+    <string name="voice_seconds_left">დარჩა %1$d წმ</string>
+    <string name="voice_recording_full">სავსეა. გასაგზავნად აუშვით</string>
+    <string name="voice_hold_to_record">ჩასაწერად დააჭირეთ და გეჭიროთ</string>
+    <string name="composer_photo_unreadable">ეს ფოტო ვერ იხსნება.</string>
+    <string name="composer_camera_unavailable">კამერა ვერ იხსნება.</string>
+    <string name="composer_camera_blocked">კამერაზე წვდომა გამორთულია.</string>
+    <string name="composer_file_unreadable">ეს ფაილი ვერ იხსნება.</string>
+    <string name="composer_file_too_large">ფაილი ძალიან დიდია. ლიმიტია %1$d მბ.</string>
+    <string name="composer_microphone_blocked">მიკროფონზე წვდომა გამორთულია.</string>
+    <string name="composer_recording_failed">ჩაწერა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
 </resources>

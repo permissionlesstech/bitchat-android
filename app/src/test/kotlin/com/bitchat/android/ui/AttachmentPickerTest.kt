@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
-import android.content.res.Resources
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -15,17 +14,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
-import com.bitchat.android.ui.media.ImagePickerButton
+import com.bitchat.android.ui.media.AttachmentPicker
+import com.bitchat.android.ui.media.PreparedAttachment
+import com.bitchat.android.ui.media.rememberAttachmentPicker
 import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -39,7 +37,7 @@ import org.robolectric.annotation.Config
 /** A photo belongs to the conversation it was picked in, not to the one shown when it is ready. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
-class ImagePickerButtonTest {
+class AttachmentPickerTest {
     private val compose = createComposeRule()
 
     @get:Rule
@@ -67,36 +65,27 @@ class ImagePickerButtonTest {
         }
     }
 
-    /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */
-    private fun labelResources(): Resources {
-        val base = RuntimeEnvironment.getApplication().resources
-        @Suppress("DEPRECATION")
-        return object : Resources(base.assets, base.displayMetrics, base.configuration) {
-            override fun getText(id: Int): CharSequence = "label"
-        }
-    }
+    private var channel by mutableStateOf<String?>("#synthetic")
+    private val sent = mutableListOf<Triple<String?, String?, ComposerAttachment>>()
+    private val problems = mutableListOf<ComposerProblem>()
+    private lateinit var picker: AttachmentPicker
 
-    @Test
-    fun `leaving the channel while a photo is prepared does not make it public`() {
-        var channel by mutableStateOf<String?>("#synthetic")
-        val prepared = CountDownLatch(1)
-        val sent = mutableListOf<Triple<String?, String?, String>>()
+    private fun setContent(prepared: () -> PreparedAttachment) {
         compose.setContent {
-            CompositionLocalProvider(
-                LocalResources provides labelResources(),
-                LocalActivityResultRegistryOwner provides pickers
-            ) {
-                ImagePickerButton(
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides pickers) {
+                picker = rememberAttachmentPicker(
                     peerID = null,
                     channel = channel,
-                    modifier = Modifier.testTag("camera"),
-                    prepareImage = { _, _ -> prepared.await(); "photo.jpg" },
-                    onImageReady = { peerID, toChannel, path -> sent += Triple(peerID, toChannel, path) }
+                    preparePhoto = { _, _ -> prepared() },
+                    onProblem = { problems += it },
+                    onReady = { peerID, toChannel, attachment -> sent += Triple(peerID, toChannel, attachment) }
                 )
             }
         }
+    }
 
-        compose.onNodeWithTag("camera").performClick()
+    private fun choosePhoto() {
+        compose.runOnIdle { picker.pickPhoto() }
         compose.waitForIdle()
         val request = launchedRequest
         assertNotNull(request)
@@ -105,12 +94,41 @@ class ImagePickerButtonTest {
                 request!!, Activity.RESULT_OK, Intent().setData(Uri.parse("content://synthetic/1"))
             )
         }
+    }
+
+    private fun waitUntil(condition: () -> Boolean) = compose.waitUntil(5_000) {
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        condition()
+    }
+
+    @Test
+    fun `leaving the channel while a photo is prepared does not make it public`() {
+        val prepared = CountDownLatch(1)
+        setContent { prepared.await(); PreparedAttachment("photo.jpg") }
+
+        choosePhoto()
+        compose.runOnIdle { assertTrue(picker.isPreparing) }
         // Back: the composer now belongs to the public chat.
         compose.runOnIdle { channel = null }
         compose.waitForIdle()
         prepared.countDown()
-        compose.waitUntil(5_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); sent.isNotEmpty() }
+        waitUntil { sent.isNotEmpty() }
 
-        assertEquals(listOf(Triple(null, "#synthetic", "photo.jpg")), sent)
+        assertEquals(
+            listOf(Triple(null, "#synthetic", ComposerAttachment("photo.jpg", AttachmentKind.Photo))),
+            sent
+        )
+        assertFalse(picker.isPreparing)
+    }
+
+    @Test
+    fun `a photo that cannot be read is reported instead of dropped`() {
+        setContent { PreparedAttachment(problem = ComposerProblem.PhotoUnreadable) }
+
+        choosePhoto()
+        waitUntil { problems.isNotEmpty() }
+
+        assertEquals(listOf(ComposerProblem.PhotoUnreadable), problems)
+        assertTrue(sent.isEmpty())
     }
 }

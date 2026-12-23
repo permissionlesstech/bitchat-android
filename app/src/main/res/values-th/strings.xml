@@ -373,13 +373,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 เปิด / บันทึก</string>
-    <string name="pick_image">เลือกรูปภาพ</string>
     <string name="cd_save_current_image">บันทึกรูปภาพปัจจุบัน</string>
     <string name="cd_close">ปิด</string>
     <string name="toast_image_saved">บันทึกรูปภาพไว้ในโฟลเดอร์ดาวน์โหลดแล้ว</string>
     <string name="toast_failed_to_save_image">บันทึกรูปภาพไม่สำเร็จ</string>
     <string name="cd_image_index_of">รูปภาพ %1$d จาก %2$d</string>
-    <string name="cd_pick_file">เลือกไฟล์</string>
 
     <!-- About sheet -->
     <string name="about_tagline">แชทในแบบพวกเรา</string>
@@ -543,7 +541,6 @@
     <string name="cd_cancel">ยกเลิก</string>
     <string name="cd_link">ลิงก์</string>
     <string name="cd_record_voice">อัดข้อความเสียง</string>
-    <string name="cd_pick_media">เลือกสื่อ</string>
 
     <string name="image_unavailable">รูปภาพใช้งานไม่ได้</string>
     <string name="remote_media_photo">รูปภาพ</string>
@@ -859,8 +856,6 @@
     <string name="you_suffix">" (คุณ)"</string>
     <string name="type_a_message_placeholder">พิมพ์ข้อความ…</string>
     <string name="mention">กล่าวถึง</string>
-    <string name="media_type_image">รูปภาพ</string>
-    <string name="media_type_file">ไฟล์</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">แสดงความรู้สึก %1$s</string>
@@ -1007,7 +1002,24 @@
     <string name="hotspot_instructions_5">ติดตั้ง APK ที่ดาวน์โหลดมา</string>
     <string name="hotspot_error_title">ข้อผิดพลาด</string>
     <string name="cd_cancel_recording">ยกเลิกการอัดเสียง</string>
-    <string name="voice_slide_to_cancel">เลื่อนเพื่อยกเลิก</string>
     <string name="voice_live_label">สด</string>
     <string name="file_too_large_to_send">ส่ง %1$s ไม่ได้: ไฟล์ใหญ่เกินไป (%2$d MB สูงสุด %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">กล้อง</string>
+    <string name="cd_attach">แนบ</string>
+    <string name="attachment_to">ถึง %1$s</string>
+    <string name="attachment_to_nearby">ถึงทุกคนที่อยู่ใกล้</string>
+    <string name="media_waiting_for">กำลังเชื่อมต่อกับ %1$s…</string>
+    <string name="media_not_sent">ส่งไม่ได้ ลองอีกครั้ง</string>
+    <string name="voice_seconds_left">เหลือ %1$d วิ</string>
+    <string name="voice_recording_full">เต็มแล้ว ปล่อยเพื่อส่ง</string>
+    <string name="voice_hold_to_record">กดค้างเพื่ออัดเสียง</string>
+    <string name="composer_photo_unreadable">เปิดรูปนี้ไม่ได้</string>
+    <string name="composer_camera_unavailable">เปิดกล้องไม่ได้</string>
+    <string name="composer_camera_blocked">การเข้าถึงกล้องปิดอยู่</string>
+    <string name="composer_file_unreadable">เปิดไฟล์นี้ไม่ได้</string>
+    <string name="composer_file_too_large">ไฟล์นี้ใหญ่เกินไป ขีดจำกัดคือ %1$d MB</string>
+    <string name="composer_microphone_blocked">การเข้าถึงไมโครโฟนปิดอยู่</string>
+    <string name="composer_recording_failed">อัดเสียงไม่สำเร็จ ลองอีกครั้ง</string>
 </resources>

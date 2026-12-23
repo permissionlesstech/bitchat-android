@@ -373,13 +373,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Mở / Lưu</string>
-    <string name="pick_image">Chọn hình ảnh</string>
     <string name="cd_save_current_image">Lưu hình ảnh hiện tại</string>
     <string name="cd_close">Đóng</string>
     <string name="toast_image_saved">Đã lưu hình ảnh vào thư mục Tải xuống</string>
     <string name="toast_failed_to_save_image">Không thể lưu hình ảnh</string>
     <string name="cd_image_index_of">Hình ảnh %1$d trên %2$d</string>
-    <string name="cd_pick_file">Chọn tệp</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Góc trò chuyện của hội mình</string>
@@ -543,7 +541,6 @@
     <string name="cd_cancel">Hủy</string>
     <string name="cd_link">Liên kết</string>
     <string name="cd_record_voice">Ghi tin nhắn thoại</string>
-    <string name="cd_pick_media">Chọn nội dung đa phương tiện</string>
 
     <string name="image_unavailable">Hình ảnh không khả dụng</string>
     <string name="remote_media_photo">Ảnh</string>
@@ -859,8 +856,6 @@
     <string name="you_suffix">" (bạn)"</string>
     <string name="type_a_message_placeholder">Nhập tin nhắn…</string>
     <string name="mention">Nhắc đến</string>
-    <string name="media_type_image">Hình ảnh</string>
-    <string name="media_type_file">Tệp</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Đã bày tỏ cảm xúc %1$s</string>
@@ -1007,7 +1002,24 @@
     <string name="hotspot_instructions_5">Cài đặt APK đã tải xuống</string>
     <string name="hotspot_error_title">Lỗi</string>
     <string name="cd_cancel_recording">Hủy ghi âm</string>
-    <string name="voice_slide_to_cancel">vuốt để hủy</string>
     <string name="voice_live_label">trực tiếp</string>
     <string name="file_too_large_to_send">không thể gửi %1$s: tệp quá lớn (%2$d MB, tối đa %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Máy ảnh</string>
+    <string name="cd_attach">Đính kèm</string>
+    <string name="attachment_to">Gửi đến %1$s</string>
+    <string name="attachment_to_nearby">Gửi đến mọi người ở gần</string>
+    <string name="media_waiting_for">Đang kết nối với %1$s…</string>
+    <string name="media_not_sent">Không gửi được. Hãy thử lại.</string>
+    <string name="voice_seconds_left">còn %1$d giây</string>
+    <string name="voice_recording_full">Đã đầy. Thả ra để gửi</string>
+    <string name="voice_hold_to_record">Giữ để ghi âm</string>
+    <string name="composer_photo_unreadable">Không mở được ảnh này.</string>
+    <string name="composer_camera_unavailable">Không mở được máy ảnh.</string>
+    <string name="composer_camera_blocked">Quyền truy cập máy ảnh đang tắt.</string>
+    <string name="composer_file_unreadable">Không mở được tệp này.</string>
+    <string name="composer_file_too_large">Tệp này quá lớn. Giới hạn là %1$d MB.</string>
+    <string name="composer_microphone_blocked">Quyền truy cập micrô đang tắt.</string>
+    <string name="composer_recording_failed">Ghi âm không thành công. Hãy thử lại.</string>
 </resources>

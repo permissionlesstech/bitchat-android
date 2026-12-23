@@ -400,13 +400,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Открыть / Сохранить</string>
-    <string name="pick_image">Выбрать изображение</string>
     <string name="cd_save_current_image">Сохранить это изображение</string>
     <string name="cd_close">Закрыть</string>
     <string name="toast_image_saved">Изображение сохранено в папку «Загрузки»</string>
     <string name="toast_failed_to_save_image">Не удалось сохранить изображение</string>
     <string name="cd_image_index_of">Изображение %1$d из %2$d</string>
-    <string name="cd_pick_file">Выбрать файл</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Чат для своих</string>
@@ -570,7 +568,6 @@
     <string name="cd_cancel">Отмена</string>
     <string name="cd_link">Ссылка</string>
     <string name="cd_record_voice">Записать голосовое сообщение</string>
-    <string name="cd_pick_media">Выбрать медиа</string>
 
     <string name="image_unavailable">Изображение недоступно</string>
     <string name="remote_media_photo">Фото</string>
@@ -889,8 +886,6 @@
     <string name="you_suffix">" (вы)"</string>
     <string name="type_a_message_placeholder">Введите сообщение…</string>
     <string name="mention">Упомянуть</string>
-    <string name="media_type_image">Изображение</string>
-    <string name="media_type_file">Файл</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Реакция: %1$s</string>
@@ -1040,7 +1035,24 @@
     <string name="hotspot_instructions_5">Установите скачанный APK</string>
     <string name="hotspot_error_title">Ошибка</string>
     <string name="cd_cancel_recording">Отменить запись</string>
-    <string name="voice_slide_to_cancel">сдвиньте для отмены</string>
     <string name="voice_live_label">в эфире</string>
     <string name="file_too_large_to_send">не удалось отправить %1$s: файл слишком большой (%2$d МБ, максимум %3$d МБ)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Камера</string>
+    <string name="cd_attach">Прикрепить</string>
+    <string name="attachment_to">Кому: %1$s</string>
+    <string name="attachment_to_nearby">Всем поблизости</string>
+    <string name="media_waiting_for">Подключение к %1$s…</string>
+    <string name="media_not_sent">Не удалось отправить. Попробуйте ещё раз.</string>
+    <string name="voice_seconds_left">осталось %1$d с</string>
+    <string name="voice_recording_full">Всё. Отпустите для отправки</string>
+    <string name="voice_hold_to_record">Удерживайте для записи</string>
+    <string name="composer_photo_unreadable">Не удаётся открыть это фото.</string>
+    <string name="composer_camera_unavailable">Не удаётся открыть камеру.</string>
+    <string name="composer_camera_blocked">Доступ к камере выключен.</string>
+    <string name="composer_file_unreadable">Не удаётся открыть этот файл.</string>
+    <string name="composer_file_too_large">Файл слишком большой. Предел — %1$d МБ.</string>
+    <string name="composer_microphone_blocked">Доступ к микрофону выключен.</string>
+    <string name="composer_recording_failed">Запись не удалась. Попробуйте ещё раз.</string>
 </resources>

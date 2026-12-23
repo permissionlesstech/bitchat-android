@@ -391,13 +391,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 פתיחה / שמירה</string>
-    <string name="pick_image">בחירת תמונה</string>
     <string name="cd_save_current_image">שמירת התמונה הנוכחית</string>
     <string name="cd_close">סגירה</string>
     <string name="toast_image_saved">התמונה נשמרה ב״הורדות״</string>
     <string name="toast_failed_to_save_image">שמירת התמונה נכשלה</string>
     <string name="cd_image_index_of">תמונה %1$d מתוך %2$d</string>
-    <string name="cd_pick_file">בחירת קובץ</string>
 
     <!-- About sheet -->
     <string name="about_tagline">הצ׳אט שבצד</string>
@@ -561,7 +559,6 @@
     <string name="cd_cancel">ביטול</string>
     <string name="cd_link">קישור</string>
     <string name="cd_record_voice">הקלטת הודעה קולית</string>
-    <string name="cd_pick_media">בחירת מדיה</string>
 
     <string name="image_unavailable">התמונה לא זמינה</string>
     <string name="remote_media_photo">תמונה</string>
@@ -879,8 +876,6 @@
     <string name="you_suffix">" (אני)"</string>
     <string name="type_a_message_placeholder">כתיבת הודעה…</string>
     <string name="mention">אזכור</string>
-    <string name="media_type_image">תמונה</string>
-    <string name="media_type_file">קובץ</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">תגובה: %1$s</string>
@@ -1029,7 +1024,24 @@
     <string name="hotspot_instructions_5">יש להתקין את קובץ ה-APK שהורד</string>
     <string name="hotspot_error_title">שגיאה</string>
     <string name="cd_cancel_recording">ביטול ההקלטה</string>
-    <string name="voice_slide_to_cancel">החלקה לביטול</string>
     <string name="voice_live_label">שידור חי</string>
     <string name="file_too_large_to_send">לא ניתן לשלוח %1$s: הקובץ גדול מדי (%2$d MB, מקסימום %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">מצלמה</string>
+    <string name="cd_attach">צירוף</string>
+    <string name="attachment_to">אל %1$s</string>
+    <string name="attachment_to_nearby">אל כל מי שבקרבת מקום</string>
+    <string name="media_waiting_for">מתחבר אל %1$s…</string>
+    <string name="media_not_sent">השליחה נכשלה. נסו שוב.</string>
+    <string name="voice_seconds_left">נותרו %1$d ש׳</string>
+    <string name="voice_recording_full">מלא. שחררו כדי לשלוח</string>
+    <string name="voice_hold_to_record">החזיקו כדי להקליט</string>
+    <string name="composer_photo_unreadable">אי אפשר לפתוח את התמונה הזו.</string>
+    <string name="composer_camera_unavailable">אי אפשר לפתוח את המצלמה.</string>
+    <string name="composer_camera_blocked">הגישה למצלמה כבויה.</string>
+    <string name="composer_file_unreadable">אי אפשר לפתוח את הקובץ הזה.</string>
+    <string name="composer_file_too_large">הקובץ גדול מדי. המגבלה היא %1$d MB.</string>
+    <string name="composer_microphone_blocked">הגישה למיקרופון כבויה.</string>
+    <string name="composer_recording_failed">ההקלטה לא הצליחה. נסו שוב.</string>
 </resources>
