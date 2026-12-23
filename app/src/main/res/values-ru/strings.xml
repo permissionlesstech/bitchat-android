@@ -972,6 +972,8 @@
     <string name="walkie_title">Рация</string>
     <string name="cd_open_walkie">Открыть рацию</string>
     <string name="walkie_nearby_count">рядом: %1$d</string>
+    <string name="walkie_online_count">онлайн: %1$d</string>
+    <string name="walkie_nearby_and_online_count">рядом: %1$d · онлайн: %2$d</string>
     <string name="walkie_hold_to_talk">зажмите и говорите</string>
     <string name="walkie_on_air">в эфире</string>
     <string name="walkie_recording">запись</string>

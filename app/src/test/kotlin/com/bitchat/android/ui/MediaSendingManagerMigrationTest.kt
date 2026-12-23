@@ -762,6 +762,47 @@ class MediaSendingManagerMigrationTest {
         assertTrue(!file.exists())
     }
 
+    @Test
+    fun `retrying a failed group walkie voice note clears autoplay flag and streamedLiveOverMesh`() {
+        val groupID = com.bitchat.android.groups.GroupIds.peerID(ByteArray(16) { (it + 1).toByte() })
+        val burstHex = "0102030405060708"
+        val voiceFile = kotlin.io.path.createTempDirectory("group-retry").toFile()
+            .resolve("voice_${burstHex}.m4a")
+            .apply { writeBytes(byteArrayOf(0x00, 0x01, 0x02, 0x03)) }
+        try {
+            val capturedOptions = mutableListOf<com.bitchat.android.features.media.remote.WalkieMediaSendOptions?>()
+            whenever(internetMedia.canReach(groupID)).thenReturn(true)
+            whenever(internetMedia.rejectionReason(any())).thenReturn(null)
+            whenever(internetMedia.send(eq(groupID), any(), any(), any(), any())).thenAnswer { invocation ->
+                capturedOptions += invocation.getArgument<com.bitchat.android.features.media.remote.WalkieMediaSendOptions?>(4)
+                Unit
+            }
+            val failed = com.bitchat.android.model.BitchatMessage(
+                id = "FAILED-GROUP-WALKIE",
+                wireMessageID = "FAILED-GROUP-WALKIE",
+                sender = "me",
+                content = voiceFile.absolutePath,
+                type = BitchatMessageType.Audio,
+                timestamp = java.util.Date(0),
+                isPrivate = true,
+                deliveryStatus = DeliveryStatus.Failed("offline")
+            )
+            AppStateStore.addPrivateMessage(groupID, failed)
+
+            manager.retryFailed(failed, groupID)
+
+            val options = capturedOptions.single()
+            assertNotNull(options)
+            assertEquals(false, options!!.streamedLiveOverMesh)
+            assertNotNull(options.walkiePtt)
+            assertEquals(burstHex, options.walkiePtt!!.burstIDHex)
+            assertEquals(false, options.walkiePtt!!.isAutoplayPtt)
+            assertEquals(true, options.walkiePtt!!.isFinal)
+        } finally {
+            voiceFile.parentFile?.deleteRecursively()
+        }
+    }
+
     /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */
     private fun managerWithVirtualTime(scheduler: TestCoroutineScheduler): MediaSendingManager {
         val dispatcher = UnconfinedTestDispatcher(scheduler)

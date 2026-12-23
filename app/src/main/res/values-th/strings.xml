@@ -939,6 +939,8 @@
     <string name="walkie_title">วิทยุสื่อสาร</string>
     <string name="cd_open_walkie">เปิดวิทยุสื่อสาร</string>
     <string name="walkie_nearby_count">ใกล้เคียง %1$d คน</string>
+    <string name="walkie_online_count">ออนไลน์ %1$d คน</string>
+    <string name="walkie_nearby_and_online_count">ใกล้เคียง %1$d คน · ออนไลน์ %2$d คน</string>
     <string name="walkie_hold_to_talk">กดค้างไว้เพื่อพูด</string>
     <string name="walkie_on_air">กำลังออกอากาศ</string>
     <string name="walkie_recording">กำลังอัดเสียง</string>
