@@ -213,22 +213,47 @@ wire fields.
 
 ## Finalized notes in groups
 
-A group's voice note travels as an encrypted file on a server
-([Remote media v1](REMOTE_MEDIA_V1.md)), and its reference is an ordinary group
-message. The reference carries the file name above, so a receiver finds the live
-row by group, sender and burst ID. The row takes over the message's ID, which
-reactions refer to, and keeps playing the recording made from the stream. If
-packets were lost, Android drops the recording and the row becomes the note:
-like any received media it loads by itself from trusted people and on tap from
-everyone else, and a failed download can be repeated.
+A group's voice note travels as an encrypted file on a Blossom server
+([Remote media v1](REMOTE_MEDIA_V1.md)), and its reference is an ordinary
+`GROUP_MESSAGE` that may also carry signed Walkie PTT v1 metadata in encrypted fields
+`0x0E`/`0x0F` ([Private groups](PRIVATE_GROUPS.md#voice-and-photos)). Both the BLE
+`VoiceBurstPacket` stream and the internet `GROUP_MESSAGE` + Blossom file
+(`voice_<burstID>.m4a`) carry the same 8-byte `burstID`, so receivers replicate across
+both transports and deduplicate by `(sender, group, burstID)` with zero conflict:
 
-The note and the stream take different routes, so the note may arrive first. It
-must not end the stream: Android gives the row the message's ID at once and
-keeps adding frames to it, and a stream that starts after its note uses the
-note's row.
+- **BLE-first absorption.** When a complete BLE stream finishes with zero missing packets,
+  Android records the burst in its bounded played-burst set. When the matching
+  `GROUP_MESSAGE` + Blossom reference arrives later, `absorbFinalizedGroupNote` gives the
+  existing live row the message's shared wire ID (which reactions refer to), keeps the
+  local recording made from the stream so nothing has to be downloaded, and suppresses
+  internet autoplay so the burst never plays twice.
+- **Internet-first late-BLE suppression.** When the internet `GROUP_MESSAGE` + Blossom
+  clip arrives and plays first (or while internet playback is active), the burst is
+  recorded as played and the chat row already points to the decrypted local file. Any late
+  BLE `VoiceBurstPacket` frames for the same `(sender, group, burstID)` are silently
+  ignored—no second audio playback and no duplicate chat row.
+- **In-flight race resolution.** Because the BLE stream and the internet note take
+  different routes, they can overlap. If the `GROUP_MESSAGE` arrives while a BLE stream is
+  actively assembling, Android attaches the reference and shared wire ID to the in-flight
+  assembly at once without interrupting live playback, and skips internet autoplay.
+  Conversely, if a BLE burst begins after an internet download was claimed but before file
+  playback starts, `playInternetGroupBurst` sees the active BLE assembly and yields so BLE
+  remains the sole playback. The downloaded clip is kept until that stream ends, and plays
+  only if the stream was incomplete.
+- **One voice at a time.** An internet clip waits until the live burst before it has played
+  out its buffered audio, and until earlier internet clips have finished, so clips play in
+  the order they arrived. Up to four wait, for at most 45 seconds each. A new live burst
+  stops an internet clip that is playing. A clip also stays silent, ready to play by hand,
+  if its download takes more than 60 seconds.
+- **Incomplete-BLE recovery.** If a BLE stream finishes with missing packets, it is not
+  marked as completely played. When the finalized `GROUP_MESSAGE` reference arrives,
+  Android discards the damaged stream recording and turns the row into the Blossom
+  reference so the full audio can be fetched (automatically when eligible, or on tap, with
+  retries on failure).
 
-Without a server the upload fails. A note that was streamed live then still
-counts as sent, because the members in range heard it; any other fails.
+Without a server the upload fails. A note that was streamed live then still counts as
+sent, because the members in range heard it; an internet-only hold fails if the upload or
+delivery cannot complete.
 
 ## Relay behavior
 
@@ -285,6 +310,9 @@ The corresponding executable Android vectors live in
 - `app/src/main/java/com/bitchat/android/model/NoiseEncrypted.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/VoiceBurstPacket.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt`
+- `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt`
 - `app/src/main/java/com/bitchat/android/groups/GroupVoice.kt`
+- `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/GroupLiveVoiceTest.kt`
+- `app/src/test/kotlin/com/bitchat/android/features/voice/InternetWalkiePlaybackTest.kt`

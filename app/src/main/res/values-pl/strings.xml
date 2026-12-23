@@ -967,6 +967,8 @@
     <string name="walkie_title">Krótkofalówka</string>
     <string name="cd_open_walkie">Otwórz krótkofalówkę</string>
     <string name="walkie_nearby_count">w pobliżu: %1$d</string>
+    <string name="walkie_online_count">online: %1$d</string>
+    <string name="walkie_nearby_and_online_count">w pobliżu: %1$d · online: %2$d</string>
     <string name="walkie_hold_to_talk">przytrzymaj i mów</string>
     <string name="walkie_on_air">na antenie</string>
     <string name="walkie_recording">nagrywanie</string>

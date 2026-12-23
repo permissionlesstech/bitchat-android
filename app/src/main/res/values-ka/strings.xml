@@ -945,6 +945,8 @@
     <string name="walkie_title">რაცია</string>
     <string name="cd_open_walkie">რაციის გახსნა</string>
     <string name="walkie_nearby_count">%1$d ახლოს</string>
+    <string name="walkie_online_count">%1$d ონლაინ</string>
+    <string name="walkie_nearby_and_online_count">%1$d ახლოს · %2$d ონლაინ</string>
     <string name="walkie_hold_to_talk">გეჭიროთ და ისაუბრეთ</string>
     <string name="walkie_on_air">ეთერში</string>
     <string name="walkie_recording">იწერება</string>

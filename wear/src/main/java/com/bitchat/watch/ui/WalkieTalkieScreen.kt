@@ -783,6 +783,7 @@ private fun WalkieStatus(
         mode == WalkieMode.RECEIVING -> "talking · live"
         else -> when (readiness) {
             WalkieReadiness.LIVE -> "live"
+            WalkieReadiness.INTERNET -> "online"
             WalkieReadiness.VOICE_NOTE -> "no live link · note"
             WalkieReadiness.LIVE_OFF -> "live off · note"
         }

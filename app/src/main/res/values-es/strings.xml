@@ -956,6 +956,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Abrir walkie-talkie</string>
     <string name="walkie_nearby_count">%1$d cerca</string>
+    <string name="walkie_online_count">%1$d en línea</string>
+    <string name="walkie_nearby_and_online_count">%1$d cerca · %2$d en línea</string>
     <string name="walkie_hold_to_talk">mantén para hablar</string>
     <string name="walkie_on_air">en el aire</string>
     <string name="walkie_recording">grabando</string>

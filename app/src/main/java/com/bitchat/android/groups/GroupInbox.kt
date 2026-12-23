@@ -1,12 +1,15 @@
 package com.bitchat.android.groups
 
 import com.bitchat.android.R
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.model.ReactionHistory
 import com.bitchat.android.model.RemoteMediaReference
+import com.bitchat.android.model.mediaFileName
+import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.service.notifications.NotificationTextUtils
 import java.util.Date
 
@@ -28,6 +31,7 @@ internal class GroupInbox(
         val conversationID: String,
         val epoch: Long,
         val payload: ByteArray,
+        val viaNostr: Boolean,
         val expiresAtMs: Long
     )
 
@@ -48,7 +52,7 @@ internal class GroupInbox(
         val envelope = GroupMessageEnvelope.decode(payload) ?: return
         val conversationID = GroupIds.peerID(envelope.groupID)
         val waiting = Waiting(
-            conversationID, envelope.epoch, payload, environment.nowMs + WAIT_MS
+            conversationID, envelope.epoch, payload, viaNostr, environment.nowMs + WAIT_MS
         )
         val record = store.record(conversationID)
         if (record == null) {
@@ -68,7 +72,7 @@ internal class GroupInbox(
         } catch (_: GroupCryptoException) {
             return
         }
-        deliver(plaintext, record)
+        deliver(plaintext, record, viaNostr)
     }
 
     /** Retries what can be opened now that a state was accepted. */
@@ -84,7 +88,7 @@ internal class GroupInbox(
             if (later.isNotEmpty()) awaitingKey[conversationID] = ArrayDeque(later)
         }
         ready.filter { it.epoch == epoch && it.expiresAtMs > environment.nowMs }
-            .forEach { onMessage(it.payload, viaNostr = false) }
+            .forEach { onMessage(it.payload, viaNostr = it.viaNostr) }
         // Messages for an even newer epoch still need asking about.
         awaitingKey[conversationID]?.let { scheduleKeyRetry(conversationID) }
     }
@@ -120,7 +124,7 @@ internal class GroupInbox(
         retryTimerAtMs = Long.MAX_VALUE
     }
 
-    private fun deliver(plaintext: GroupMessagePlaintext, record: GroupRecord) {
+    private fun deliver(plaintext: GroupMessagePlaintext, record: GroupRecord, viaNostr: Boolean) {
         val group = record.group
         // Holding the group key does not make someone the author of a message.
         val member = group.memberWithSigningKey(plaintext.senderSigningKey) ?: return
@@ -173,8 +177,41 @@ internal class GroupInbox(
             // A reference keeps its shared ID once the content becomes a local path.
             wireMessageID = plaintext.messageID.takeIf { type != BitchatMessageType.Message }
         )
-        val isNew = environment.absorbLiveVoice(group.peerID, message) ||
-            environment.appendMessage(group.peerID, message)
+        val isFreshWalkieVoice = type == BitchatMessageType.Audio &&
+            message.remoteMedia != null &&
+            (nowMs - timestampMs) <= WALKIE_LIVE_MAX_AGE_MS &&
+            when {
+                plaintext.walkiePtt != null ->
+                    plaintext.walkiePtt.isAutoplayPtt &&
+                        plaintext.walkiePtt.durationMs <= WALKIE_MAX_AUTOPLAY_DURATION_MS
+                plaintext.hasWalkiePttExtension -> false
+                else -> LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName) != null
+            }
+        val triggerInternetWalkie: ((BitchatMessage) -> Unit)? = if (isFreshWalkieVoice) {
+            { targetMessage ->
+                environment.onInternetWalkieVoice(
+                    conversationID = group.peerID,
+                    groupName = group.name,
+                    message = targetMessage,
+                    walkiePtt = plaintext.walkiePtt,
+                    viaNostr = viaNostr,
+                    isUnsolicitedGroup = record.isUnsolicited,
+                    senderFingerprint = member.fingerprint
+                )
+            }
+        } else {
+            null
+        }
+        val absorbed = environment.absorbLiveVoice(
+            group.peerID,
+            message,
+            onIncompleteRecovery = triggerInternetWalkie
+        )
+        val appended = !absorbed && environment.appendMessage(group.peerID, message)
+        val isNew = absorbed || appended
+        if (!absorbed && appended && triggerInternetWalkie != null) {
+            triggerInternetWalkie(message)
+        }
         if (isNew && !environment.isViewing(group.peerID) && withinNotifyWindow) {
             if (checkIn != null && withinCheckInLifetime) {
                 environment.notifyCrewCheckIn(
@@ -334,6 +371,8 @@ internal class GroupInbox(
         private const val FIRST_KEY_RETRY_MS = 10_000L
         private const val MAX_CLOCK_SKEW_MS = 120_000L
         private const val NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000L
+        internal const val WALKIE_LIVE_MAX_AGE_MS = 45_000L
+        internal const val WALKIE_MAX_AUTOPLAY_DURATION_MS = 65_000L
         private const val MAX_SEEN_TEXTLESS_CHECK_INS = 64
     }
 }

@@ -945,6 +945,8 @@
     <string name="walkie_title">वाकीटकी</string>
     <string name="cd_open_walkie">वाकीटकी खोल्नुहोस्</string>
     <string name="walkie_nearby_count">नजिकै %1$d जना</string>
+    <string name="walkie_online_count">अनलाइन %1$d जना</string>
+    <string name="walkie_nearby_and_online_count">नजिकै %1$d जना · अनलाइन %2$d जना</string>
     <string name="walkie_hold_to_talk">बोल्न थिचिराख्नुहोस्</string>
     <string name="walkie_on_air">अन एयर</string>
     <string name="walkie_recording">रेकर्ड हुँदै छ</string>

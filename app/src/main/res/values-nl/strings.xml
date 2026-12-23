@@ -945,6 +945,8 @@
     <string name="walkie_title">Walkietalkie</string>
     <string name="cd_open_walkie">Walkietalkie openen</string>
     <string name="walkie_nearby_count">%1$d in de buurt</string>
+    <string name="walkie_online_count">%1$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d in de buurt · %2$d online</string>
     <string name="walkie_hold_to_talk">houd vast om te praten</string>
     <string name="walkie_on_air">in de lucht</string>
     <string name="walkie_recording">opname loopt</string>

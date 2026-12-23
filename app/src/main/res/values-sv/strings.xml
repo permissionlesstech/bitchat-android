@@ -945,6 +945,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Öppna walkie-talkien</string>
     <string name="walkie_nearby_count">%1$d i närheten</string>
+    <string name="walkie_online_count">%1$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d i närheten · %2$d online</string>
     <string name="walkie_hold_to_talk">håll in för att prata</string>
     <string name="walkie_on_air">i sändning</string>
     <string name="walkie_recording">spelar in</string>

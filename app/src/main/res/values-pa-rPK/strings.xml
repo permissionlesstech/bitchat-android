@@ -945,6 +945,8 @@
     <string name="walkie_title">واکی ٹاکی</string>
     <string name="cd_open_walkie">واکی ٹاکی کھولو</string>
     <string name="walkie_nearby_count">نیڑے: %1$d</string>
+    <string name="walkie_online_count">آن لائن: %1$d</string>
+    <string name="walkie_nearby_and_online_count">نیڑے: %1$d · آن لائن: %2$d</string>
     <string name="walkie_hold_to_talk">دبا کے رکھو تے بولو</string>
     <string name="walkie_on_air">آن ایئر</string>
     <string name="walkie_recording">ریکارڈ ہو رہیا اے</string>

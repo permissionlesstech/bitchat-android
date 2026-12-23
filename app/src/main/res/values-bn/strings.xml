@@ -945,6 +945,8 @@
     <string name="walkie_title">ওয়াকি-টকি</string>
     <string name="cd_open_walkie">ওয়াকি-টকি খুলুন</string>
     <string name="walkie_nearby_count">কাছাকাছি %1$d জন</string>
+    <string name="walkie_online_count">অনলাইনে %1$d জন</string>
+    <string name="walkie_nearby_and_online_count">কাছাকাছি %1$d জন · অনলাইনে %2$d জন</string>
     <string name="walkie_hold_to_talk">কথা বলতে চেপে ধরুন</string>
     <string name="walkie_on_air">অন এয়ার</string>
     <string name="walkie_recording">রেকর্ড হচ্ছে</string>
