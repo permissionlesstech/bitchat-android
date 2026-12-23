@@ -16,6 +16,9 @@ interface MeshTransport {
 
     fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean
 
+    /** Suspends until bulk [packet] may be sent to [peerID] without holding up urgent traffic. */
+    suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) {}
+
     /**
      * Send through an exact transport generation rather than a reusable peer alias.
      * Transports that cannot prove the link identity must decline the operation.

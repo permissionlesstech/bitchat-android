@@ -90,7 +90,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
   - Include missing historical key-bearing announcements (`> STALE_PEER_TIMEOUT_MS`, up to 6 hours + 3 minutes grace) **only** when at least one `MESSAGE` from that sender is missing and being served in this response.
 - Send missing `ANNOUNCE` packets before non-announce packets, ordered chronologically (ascending timestamp, packet ID breaks ties), with `TTL = 0` directly to the requester.
 - On the receiver, a `TTL = 0` `ANNOUNCE` older than `STALE_PEER_TIMEOUT_MS` (up to 6 hours + 3 minutes grace) undergoes full Ed25519 signature, Noise-key-to-peerID, and key-conflict validation and records the sender's verified key and nickname only in an offline historical key store (never marking the departed peer online, never updating the active peer roster, and never re-broadcasting).
-- Pace response packets at least 20 ms apart. Serve one response batch at a time; cancel active response work on `stop()` or `clear()`.
+- Pace response packets at least 20 ms apart, and no faster than the link to the requester carries them, so that a response never fills the send queue that live traffic (handshakes, DMs) shares. Over BLE that means 100 ms of air time per frame and no response packet while the link has a backlog. Serve one response batch at a time per requesting peer, so a slow link delays only its own responses; cancel active response work on `stop()` or `clear()`.
 
 ### Retention, Hygiene, and Age Bounds
 

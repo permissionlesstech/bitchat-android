@@ -296,6 +296,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         connectionManager.sendPacketToPeer(peerID, packet)
     }
 
+    override suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) =
+        connectionManager.awaitSendRoom(peerID, packet)
+
     private fun broadcastRoutedPacket(routed: RoutedPacket): Boolean {
         if (!isBleTransportEnabled()) return false
         val queued = connectionManager.broadcastPacket(routed)

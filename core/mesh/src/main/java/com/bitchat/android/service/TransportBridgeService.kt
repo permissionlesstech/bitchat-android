@@ -46,6 +46,12 @@ object TransportBridgeService {
         fun sendToPeer(peerID: String, packet: BitchatPacket) { }
 
         /**
+         * Suspend until bulk [packet] may be sent to [peerID] without holding up more urgent
+         * traffic on this transport (optional).
+         */
+        suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) { }
+
+        /**
          * Whether this transport currently holds an established Noise session with [peerID].
          */
         fun hasEstablishedNoiseSession(peerID: String): Boolean = false
@@ -217,6 +223,13 @@ object TransportBridgeService {
                 Log.e(TAG, "Failed to send local peer packet to $id: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Suspend until every active transport has room for bulk [packet] to [peerID].
+     */
+    suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) {
+        transports.values.forEach { it.awaitSendRoom(peerID, packet) }
     }
 
     private fun prepareForwardedPacket(kind: String, packet: BitchatPacket): PreparedForward? {
