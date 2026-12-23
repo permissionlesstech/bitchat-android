@@ -408,10 +408,11 @@ class ChatViewModel @Inject constructor(
     }
 
     // Tracks recent group voice recorders by burst ID so composer inline mic holds preserve exact
-    // duration and whether BLE live frames were actually emitted during the hold.
-    private val groupRecordersByBurstID = object : LinkedHashMap<String, java.lang.ref.WeakReference<VoiceRecorder>>() {
+    // duration and whether BLE live frames were actually emitted during the hold. Bounded to 8
+    // entries; each recorder holds only applicationContext once stopped.
+    private val groupRecordersByBurstID = object : LinkedHashMap<String, VoiceRecorder>() {
         override fun removeEldestEntry(
-            eldest: MutableMap.MutableEntry<String, java.lang.ref.WeakReference<VoiceRecorder>>?
+            eldest: MutableMap.MutableEntry<String, VoiceRecorder>?
         ): Boolean = size > 8
     }
 
@@ -424,7 +425,7 @@ class ChatViewModel @Inject constructor(
         ) {
             LiveVoiceManager.burstIDFromVoiceFileName(File(filePath).name)?.let { burstIDHex ->
                 val recorder = synchronized(groupRecordersByBurstID) {
-                    groupRecordersByBurstID.remove(burstIDHex)?.get()
+                    groupRecordersByBurstID.remove(burstIDHex)
                 }
                 WalkieMediaSendOptions(
                     walkiePtt = WalkiePttPayload.fromBurstIdHex(
@@ -478,7 +479,7 @@ class ChatViewModel @Inject constructor(
             if (burstID != null) {
                 val hex = VoiceBurstPacket.burstIDHex(burstID)
                 synchronized(groupRecordersByBurstID) {
-                    groupRecordersByBurstID[hex] = java.lang.ref.WeakReference(recorder)
+                    groupRecordersByBurstID[hex] = recorder
                 }
             }
         }

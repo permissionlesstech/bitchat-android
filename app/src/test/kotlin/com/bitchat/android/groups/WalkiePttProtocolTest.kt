@@ -742,6 +742,41 @@ class WalkiePttProtocolTest {
         )
     }
 
+    @Test
+    fun oversizedDeclaredWalkieDurationSuppressesAutoplay() {
+        val network = TestNetwork()
+        val alice = network.phone(1)
+        val bob = network.phone(2)
+        alice.knows(bob)
+        bob.knows(alice)
+        network.link(alice, bob)
+        val group = alice.coordinator.createGroup("Trail", listOf(bob.person.fingerprint)).conversationID!!
+        network.run()
+
+        val oversizedPtt = WalkiePttPayload.fromBurstIdHex(
+            BURST_ID_HEX,
+            durationMs = GroupInbox.WALKIE_MAX_AUTOPLAY_DURATION_MS + 1L
+        )!!
+        val payload = GroupCrypto.sealMessage(
+            content = audioRef("voice_${BURST_ID_HEX}.m4a"),
+            messageID = "OVERSIZE-WALKIE-NOTE",
+            senderNickname = alice.person.nickname,
+            senderSigningKey = alice.person.signingKey,
+            senderNostrBinding = null,
+            timestampMs = network.nowMs,
+            groupID = alice.record.group.groupID,
+            epoch = alice.record.group.epoch,
+            key = alice.record.key.bytes,
+            walkiePtt = oversizedPtt,
+            sign = alice.person::sign
+        )
+
+        bob.coordinator.onMessage(payload, viaNostr = true)
+
+        assertTrue(bob.environment.internetWalkieVoices.isEmpty())
+        assertEquals(1, bob.texts(group).size)
+    }
+
     // Helpers
 
     private fun audioRef(fileName: String): String = RemoteMediaReference(

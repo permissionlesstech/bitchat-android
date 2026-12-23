@@ -614,6 +614,61 @@ class InternetWalkiePlaybackTest {
     }
 
     @Test
+    fun internetClipQueuesBehindActiveLiveBleSpeakerAndPlaysAfterBleFinishes() {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        val internetFile = audioFile("voice_$burstHex2.m4a")
+
+        // Peer B is actively speaking live over BLE.
+        sendBle(startPacket(burstID), framesPacket(1, burstID))
+        assertEquals(
+            listOf(LiveVoiceTransport.MESH),
+            liveVoice.activeTalkers.value.map { it.transport }
+        )
+
+        // Peer A's delayed internet clip arrives mid-BLE burst -> must NOT preempt BLE.
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex2))
+        assertTrue(
+            liveVoice.playInternetGroupBurst(
+                talker, "alice", group, burstHex2, internetFile, requireClaim = true
+            )
+        )
+        assertTrue(createdPlayers.isEmpty())
+        assertEquals(
+            listOf(LiveVoiceTransport.MESH),
+            liveVoice.activeTalkers.value.map { it.transport }
+        )
+
+        // Once BLE finishes, the queued internet clip starts automatically.
+        sendBle(framesPacket(2, burstID), endPacket(total = 2, id = burstID))
+        assertEquals(1, createdPlayers.size)
+        assertEquals(
+            listOf(LiveVoiceTransport.INTERNET),
+            liveVoice.activeTalkers.value.map { it.transport }
+        )
+
+        createdPlayers.single().finish(completedNormally = true, durationMs = 1_200L)
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+    }
+
+    @Test
+    fun queuedInternetClipIsDroppedWhenRetunedAwayBeforeBleFinishes() {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        val internetFile = audioFile("voice_$burstHex2.m4a")
+
+        sendBle(startPacket(burstID), framesPacket(1, burstID))
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex2, internetFile))
+        assertTrue(createdPlayers.isEmpty())
+
+        // User retunes away before BLE ends -> queued clip for old group must be discarded.
+        liveVoice.tuneWalkie(LiveVoiceScope.PUBLIC_MESH, null)
+        sendBle(framesPacket(2, burstID), endPacket(total = 2, id = burstID))
+
+        assertTrue(createdPlayers.isEmpty())
+    }
+
+    @Test
     fun absorbFinalizedGroupNoteDoesNotTriggerRecoveryWhenActiveBleBurstCompletesCleanly() = runBlocking {
         liveVoice.setAppForeground(true)
         liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)

@@ -179,7 +179,9 @@ internal class GroupInbox(
             message.remoteMedia != null &&
             (nowMs - timestampMs) <= WALKIE_LIVE_MAX_AGE_MS &&
             when {
-                plaintext.walkiePtt != null -> plaintext.walkiePtt.isAutoplayPtt
+                plaintext.walkiePtt != null ->
+                    plaintext.walkiePtt.isAutoplayPtt &&
+                        plaintext.walkiePtt.durationMs <= WALKIE_MAX_AUTOPLAY_DURATION_MS
                 plaintext.hasWalkiePttExtension -> false
                 else -> LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName) != null
             }
@@ -368,6 +370,7 @@ internal class GroupInbox(
         private const val MAX_CLOCK_SKEW_MS = 120_000L
         private const val NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000L
         internal const val WALKIE_LIVE_MAX_AGE_MS = 45_000L
+        internal const val WALKIE_MAX_AUTOPLAY_DURATION_MS = 65_000L
         private const val MAX_SEEN_TEXTLESS_CHECK_INS = 64
     }
 }

@@ -34,10 +34,10 @@ internal class WalkieFilePlayer(
         private const val CODEC_TIMEOUT_US = 10_000L
         private const val MIN_AUDIO_BUFFER_BYTES = 4_096
         private const val MAX_IDLE_POLLS_AFTER_EOS = 200
-        private const val DRAIN_POLL_MS = 15L
-        private const val MIN_DRAIN_WAIT_MS = 200L
+        private const val OUTPUT_LATENCY_GRACE_MS = 60L
         private const val MAX_DRAIN_WAIT_MS = 1_500L
-        private const val MAX_STALLED_DRAIN_POLLS = 3
+        /** Hard cap on decoded autoplay duration (60 s max hold + release tail / codec margin). */
+        internal const val MAX_AUTOPLAY_DURATION_MS = 65_000L
 
         private fun channelOutMask(channelCount: Int): Int? = when (channelCount) {
             1 -> AudioFormat.CHANNEL_OUT_MONO
@@ -88,25 +88,21 @@ internal class WalkieFilePlayer(
 
         fun drainTrack(current: AudioTrack, sampleRate: Int, channelCount: Int) {
             if (writtenFrames <= 0L || stopped.get()) return
+            // AudioTrack.stop() in MODE_STREAM drains buffered frames asynchronously and resets
+            // playbackHeadPosition to 0, so measure remaining frames before stopping.
+            val headBeforeStop = runCatching {
+                current.playbackHeadPosition.toLong() and 0xFFFF_FFFFL
+            }.getOrDefault(0L)
+            val remainingFrames = (writtenFrames - headBeforeStop).coerceAtLeast(0L)
+            val frameBytes = channelCount.coerceAtLeast(1) * 2L
+            val bufferFrames = (trackBufferBytes.toLong() / frameBytes).coerceAtLeast(1L)
+            val framesToDrain = remainingFrames.coerceAtMost(bufferFrames * 2L)
+            val drainWaitMs = (
+                (framesToDrain * 1_000L) / sampleRate.coerceAtLeast(1) + OUTPUT_LATENCY_GRACE_MS
+                ).coerceIn(0L, MAX_DRAIN_WAIT_MS)
             runCatching { current.stop() }
-            val bytesPerSecond = sampleRate.toDouble() * channelCount * 2.0
-            val maxDrainMs = ((trackBufferBytes / bytesPerSecond) * 1_000.0)
-                .toLong()
-                .coerceIn(MIN_DRAIN_WAIT_MS, MAX_DRAIN_WAIT_MS)
-            val deadlineMs = System.currentTimeMillis() + maxDrainMs
-            var lastHead = -1L
-            var stalledPolls = 0
-            while (!stopped.get() && System.currentTimeMillis() < deadlineMs) {
-                val head = runCatching { current.playbackHeadPosition.toLong() and 0xFFFF_FFFFL }
-                    .getOrDefault(writtenFrames)
-                if (head >= writtenFrames) break
-                if (head == lastHead) {
-                    if (++stalledPolls >= MAX_STALLED_DRAIN_POLLS) break
-                } else {
-                    lastHead = head
-                    stalledPolls = 0
-                }
-                Thread.sleep(DRAIN_POLL_MS)
+            if (drainWaitMs > 0L && !stopped.get()) {
+                Thread.sleep(drainWaitMs)
             }
         }
 
@@ -168,8 +164,14 @@ internal class WalkieFilePlayer(
             var outputEnded = false
             var idlePollsAfterEos = 0
             var decodedSeconds = 0.0
+            var reachedMaxDuration = false
 
-            while (!stopped.get() && !outputEnded && idlePollsAfterEos < MAX_IDLE_POLLS_AFTER_EOS) {
+            while (
+                !stopped.get() &&
+                !outputEnded &&
+                !reachedMaxDuration &&
+                idlePollsAfterEos < MAX_IDLE_POLLS_AFTER_EOS
+            ) {
                 if (!inputEnded) {
                     val inputIndex = decoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
                     if (inputIndex >= 0) {
@@ -229,6 +231,9 @@ internal class WalkieFilePlayer(
                                 }
                                 val bytesPerSecond = sampleRate.coerceAtLeast(1).toDouble() * frameBytes
                                 decodedSeconds += info.size.toDouble() / bytesPerSecond
+                                if ((decodedSeconds * 1_000.0) >= MAX_AUTOPLAY_DURATION_MS) {
+                                    reachedMaxDuration = true
+                                }
                             }
                         }
                         outputEnded = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
@@ -238,7 +243,7 @@ internal class WalkieFilePlayer(
             }
 
             durationMs = (decodedSeconds * 1_000.0).toLong()
-            completedNormally = outputEnded && !stopped.get()
+            completedNormally = (outputEnded || reachedMaxDuration) && !stopped.get()
             if (completedNormally) {
                 track?.let { drainTrack(it, sampleRate, channelCount) }
                 completedNormally = !stopped.get()

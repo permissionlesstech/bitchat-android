@@ -307,19 +307,25 @@ still shown.
   - **Fail-closed verification.** As with Crew Mode telemetry, the last field of the right
     size counts (`0x0E` = 16 bytes, `0x0F` = 64 bytes). If `0x0E` is malformed, uses an
     unknown version or any reserved flag bit, lacks a valid `0x0F` signature by the author,
-    or carries a `burstID` that does not match the `voice_<burstID>.m4a` media reference,
-    receivers drop only the Walkie PTT metadata and keep the ordinary voice note intact.
+    or carries a `burstID` that conflicts with a `voice_<burstID>.m4a` media reference
+    filename, receivers drop only the Walkie PTT metadata and keep the ordinary voice note
+    intact (without falling back to filename autoplay heuristics).
   - **Backward compatibility.** iOS and older Android clients skip unknown inner TLV fields
     and still receive and play the ordinary voice note. Android walkie-talkie receivers also
     recognize fresh `voice_<16-hex>.m4a` group notes without `0x0E`/`0x0F`, so older senders
-    continue to work.
+    continue to work (note that because `0x0D` Signature v2 does not cover optional TLV
+    presence, legacy filename fallback remains reachable only when a group key holder omits
+    `0x0E`/`0x0F`).
   - **Privacy.** `0x0E` and `0x0F` live inside the ChaCha20-Poly1305 group message
     ciphertext, sent over Nostr inside one NIP-17 gift wrap per member. The audio file itself
     is encrypted with a fresh random per-file AES-256-GCM key and uploaded to Blossom using
     an ephemeral per-upload authorization key (kind `24242`), so neither relays nor Blossom
     servers learn group membership, sender identity or audio content.
-- **Receiving.** A member who heard the note live sees one message, not two, and never hears
-  a second playback from the internet copy ([Live voice v1](LIVE_VOICE_V1.md#finalized-notes-in-groups)).
+- **Receiving.** A member who heard the complete note live sees one message, not two, and
+  never hears a second playback from the internet copy (an incomplete BLE stream recovers
+  by downloading and playing the full Blossom clip, see
+  [Live voice v1](LIVE_VOICE_V1.md#finalized-notes-in-groups)). Autoplayed internet clips
+  are capped at 65 seconds of decoded audio.
   In chat, any other file loads without a tap only from members who are favorites or verified,
   because a download shows the server this device's address (or Tor circuit). Being in a
   group together is not enough, which is stricter than iOS. Actively opening the

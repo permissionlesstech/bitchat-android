@@ -6,7 +6,7 @@ finger is down and the ordinary voice note on release, exactly like the composer
 microphone. For private groups, when members are out of Bluetooth range, it falls
 back seamlessly to the encrypted group channel + Blossom (`GROUP_MESSAGE` with
 optional signed Walkie PTT v1 fields `0x0E`/`0x0F`, see
-[Private groups](PRIVATE_GROUPS.md#voice)) so tuned group members still hear each
+[Private groups](PRIVATE_GROUPS.md#voice-and-photos)) so tuned group members still hear each
 transmission aloud. iOS peers hear BLE bursts live and receive the same voice note.
 
 The composer's microphone is also the way in: a tap opens the walkie-talkie, and a

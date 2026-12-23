@@ -8,6 +8,7 @@ import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
@@ -195,7 +196,15 @@ class MediaSendingManager(
                 val retryWalkieOptions = if (
                     GroupIds.isGroup(conversationPeerID) && message.type == BitchatMessageType.Audio
                 ) {
-                    WalkieMediaSendOptions(walkiePtt = null, streamedLiveOverMesh = false)
+                    val burstIDHex = LiveVoiceManager.burstIDFromVoiceFileName(java.io.File(filePath).name)
+                    WalkieMediaSendOptions(
+                        // Explicitly clear FLAG_AUTOPLAY_PTT on retry so stale retried walkie clips
+                        // never fall back to filename heuristics and autoplay hours later.
+                        walkiePtt = burstIDHex?.let {
+                            WalkiePttPayload.fromBurstIdHex(it, flags = WalkiePttPayload.FLAG_IS_FINAL)
+                        },
+                        streamedLiveOverMesh = false
+                    )
                 } else {
                     null
                 }

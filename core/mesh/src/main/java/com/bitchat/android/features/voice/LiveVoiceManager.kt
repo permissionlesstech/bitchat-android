@@ -102,6 +102,8 @@ class LiveVoiceManager private constructor(private val context: Context) {
         private const val FINISHED_TTL_MS = 10 * 60 * 1_000L
         private const val FINISHED_CAP = 32
         private const val PLAYED_CAP = 64
+        private const val MAX_QUEUED_INTERNET_PLAYBACKS = 4
+        private const val QUEUED_INTERNET_TTL_MS = 45_000L
 
         // The manager constructor immediately narrows this to context.applicationContext.
         @SuppressLint("StaticFieldLeak")
@@ -195,12 +197,20 @@ class LiveVoiceManager private constructor(private val context: Context) {
         val player: WalkiePlaybackHandle
     )
 
+    private class QueuedInternetPlayback(
+        val key: AssemblyKey,
+        val nickname: String,
+        val file: File,
+        val expiresAtMs: Long
+    )
+
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val assemblies = linkedMapOf<AssemblyKey, Assembly>()
     private val finishedBursts = linkedMapOf<AssemblyKey, FinishedBurst>()
     private val playedBursts = linkedMapOf<AssemblyKey, Long>()
     private val claimedInternetBursts = linkedSetOf<AssemblyKey>()
     private val activeInternetPlaybacks = linkedMapOf<AssemblyKey, InternetPlayback>()
+    private val queuedInternetPlaybacks = ArrayDeque<QueuedInternetPlayback>()
     private val _liveMessageIDs = MutableStateFlow<Set<String>>(emptySet())
     val liveMessageIDs: StateFlow<Set<String>> = _liveMessageIDs.asStateFlow()
     private val _activePublicTalker = MutableStateFlow<String?>(null)
@@ -241,6 +251,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
                 assemblies.values.forEach { assembly -> assembly.player?.stop() }
                 stopInternetPlaybacksLocked()
                 claimedInternetBursts.clear()
+                queuedInternetPlaybacks.clear()
                 _playbackLevel.value = 0f
                 publishLiveState()
             }
@@ -298,6 +309,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
     private fun stopInaudibleInternetPlaybacksLocked() {
         stopInternetPlaybacksLocked { key -> !isAudible(key.scope, key.privateConversationID) }
         claimedInternetBursts.removeAll { key -> !isAudible(key.scope, key.privateConversationID) }
+        queuedInternetPlaybacks.removeAll { !isAudible(it.key.scope, it.key.privateConversationID) }
         publishLiveState()
     }
 
@@ -324,6 +336,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
         if (key in playedBursts) return false
         if (key in claimedInternetBursts) return false
         if (key in activeInternetPlaybacks) return false
+        if (queuedInternetPlaybacks.any { it.key == key }) return false
         return true
     }
 
@@ -372,9 +385,67 @@ class LiveVoiceManager private constructor(private val context: Context) {
         ) {
             return false
         }
+        // Never silence an active live BLE speaker; queue delayed internet clips behind it.
+        if (hasActiveAudibleBleLocked()) {
+            enqueueInternetPlaybackLocked(key, nickname, file)
+            return true
+        }
+        return startInternetGroupPlaybackLocked(key, nickname, file)
+    }
+
+    private fun hasActiveAudibleBleLocked(): Boolean =
+        assemblies.values.any { it.player != null && isAudible(it.key.scope, it.key.privateConversationID) }
+
+    private fun enqueueInternetPlaybackLocked(key: AssemblyKey, nickname: String, file: File) {
+        val now = System.currentTimeMillis()
+        queuedInternetPlaybacks.removeAll { it.expiresAtMs <= now }
+        if (queuedInternetPlaybacks.any { it.key == key }) return
+        while (queuedInternetPlaybacks.size >= MAX_QUEUED_INTERNET_PLAYBACKS) {
+            queuedInternetPlaybacks.removeFirst()
+        }
+        queuedInternetPlaybacks.addLast(
+            QueuedInternetPlayback(
+                key = key,
+                nickname = nickname,
+                file = file,
+                expiresAtMs = now + QUEUED_INTERNET_TTL_MS
+            )
+        )
+    }
+
+    private fun drainQueuedInternetPlaybackLocked() {
+        if (hasActiveAudibleBleLocked() || activeInternetPlaybacks.isNotEmpty()) return
+        val now = System.currentTimeMillis()
+        pruneFinished()
+        prunePlayed()
+        while (queuedInternetPlaybacks.isNotEmpty()) {
+            val next = queuedInternetPlaybacks.removeFirst()
+            if (next.expiresAtMs <= now) continue
+            if (
+                !next.file.isFile ||
+                next.key in assemblies ||
+                finishedBursts[next.key]?.isComplete == true ||
+                next.key in playedBursts ||
+                next.key in activeInternetPlaybacks ||
+                !canAutoplay(next.key)
+            ) {
+                continue
+            }
+            if (startInternetGroupPlaybackLocked(next.key, next.nickname, next.file)) {
+                return
+            }
+        }
+    }
+
+    private fun startInternetGroupPlaybackLocked(
+        key: AssemblyKey,
+        nickname: String,
+        file: File
+    ): Boolean {
+        val conversationID = key.groupConversationID ?: return false
+        val peerID = key.peerID
+        val normalizedBurstID = key.burstID
         recordPlayed(key)
-        activePlayer?.stop()
-        activePlayer = null
         stopInternetPlaybacksLocked()
         _playbackLevel.value = 0f
 
@@ -414,6 +485,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
                             durationMs = durationMs
                         )
                     )
+                    drainQueuedInternetPlaybackLocked()
                 }
             }
         }
@@ -435,6 +507,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
                         durationMs = durationMs
                     )
                 )
+                drainQueuedInternetPlaybackLocked()
             }
         } else {
             activeFilePlayer = player
@@ -684,6 +757,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
     /** We are no longer in this group: stop its voices and forget them. */
     @Synchronized
     fun discardGroup(conversationID: String) {
+        queuedInternetPlaybacks.removeAll { it.key.groupConversationID.equals(conversationID, ignoreCase = true) }
         assemblies.values.filter { it.key.groupConversationID.equals(conversationID, ignoreCase = true) }
             .forEach(::cancelAssembly)
         finishedBursts.keys.removeAll { it.groupConversationID.equals(conversationID, ignoreCase = true) }
@@ -695,6 +769,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
 
     @Synchronized
     fun reset() {
+        queuedInternetPlaybacks.clear()
         assemblies.values.toList().forEach(::cancelAssembly)
         activePlayer?.stop()
         activePlayer = null
@@ -815,6 +890,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             if (note == null) removeBubble(assembly)
             assembly.file.delete()
             publishLiveState()
+            drainQueuedInternetPlaybackLocked()
             val callback = assembly.onIncompleteRecovery
             return if (restoredNote != null && callback != null) {
                 { callback(restoredNote) }
@@ -879,6 +955,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             if (!keepsRecording) assembly.file.delete()
         }
         publishLiveState()
+        drainQueuedInternetPlaybackLocked()
         val callback = assembly.onIncompleteRecovery
         return if (restoredNote != null && callback != null) {
             { callback(restoredNote) }
@@ -917,6 +994,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             LiveVoiceEvent.Canceled(assembly.key.peerID, assembly.key.burstID, assembly.key.scope)
         )
         publishLiveState()
+        drainQueuedInternetPlaybackLocked()
     }
 
     private fun skipGap(assembly: Assembly, nextAvailableSequence: Int) {
