@@ -1,114 +1,36 @@
 package com.bitchat.android.onboarding
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Loading screen shown during app initialization after permissions are granted
  */
 @Composable
 fun InitializingScreen(modifier: Modifier) {
-    val colorScheme = MaterialTheme.colorScheme
-    
-    // Animated rotation for the loading indicator
-    val infiniteTransition = rememberInfiniteTransition(label = "loading")
-    val rotationAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
-
-    // Animated dots for loading text
-    val dotCount = 3
-    val animationDelay = 300
-    val dots = (0 until dotCount).map { index ->
-        val alpha by infiniteTransition.animateFloat(
-            initialValue = 0.3f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = animationDelay * dotCount),
-                repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset(animationDelay * index)
-            ),
-            label = "dot_$index"
-        )
-        alpha
-    }
-
-    Box(
-        modifier = modifier.padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    OnboardingScaffold(modifier = modifier, centered = true) {
+        OnboardingLoadingMark()
+        Spacer(Modifier.height(28.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            // App title
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.primary
-                ),
-                textAlign = TextAlign.Center
+            OnboardingTitle(
+                text = stringResource(R.string.initializing_mesh_network),
+                modifier = Modifier.weight(1f, fill = false),
             )
-
-            // Loading indicator
-            Box(
-                modifier = Modifier.size(60.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .rotate(rotationAngle),
-                    color = colorScheme.primary,
-                    strokeWidth = 3.dp
-                )
-            }
-
-            // Loading text with animated dots
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.initializing_mesh_network),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = BitchatFontFamily,
-                        color = colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                )
-                
-                // Animated dots
-                dots.forEach { alpha ->
-                    Text(
-                        text = stringResource(R.string.dot),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = BitchatFontFamily,
-                            color = colorScheme.onSurface.copy(alpha = alpha)
-                        )
-                    )
-                }
-            }
+            OnboardingBreathingDots(modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -125,11 +47,11 @@ fun InitializationErrorScreen(
 ) {
     OnboardingPrompt(
         modifier = modifier,
-        icon = Icons.Outlined.ErrorOutline,
+        icon = PaperIcons.CircleAlert,
         title = stringResource(R.string.setup_not_complete),
         body = errorMessage,
         primary = OnboardingButton(stringResource(R.string.try_again), onRetry),
         secondary = OnboardingButton(stringResource(R.string.open_settings), onOpenSettings),
-        accent = MaterialTheme.colorScheme.error
+        accent = LocalPaperPalette.current.accentRed
     )
 }

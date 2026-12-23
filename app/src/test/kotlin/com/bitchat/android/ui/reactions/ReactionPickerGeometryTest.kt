@@ -67,6 +67,29 @@ class ReactionPickerGeometryTest {
         assertEquals(600f, placement.menuTop)
     }
 
+    @Test
+    fun `a message near the bottom rises until its menu fits below it`() {
+        assertEquals(0f, lift(rowTop = 400f, rowBottom = 460f))
+        // 780 + gap 8 + menu 200 = 988, 188 past the safe bottom.
+        assertEquals(188f, lift(rowTop = 700f, rowBottom = 780f))
+    }
+
+    @Test
+    fun `a tall message rises only while the bar keeps its place above it`() {
+        assertEquals(200f - 8f - 50f - 50f, lift(rowTop = 200f, rowBottom = 780f))
+        assertEquals(0f, lift(rowTop = -500f, rowBottom = 2000f))
+    }
+
+    private fun lift(rowTop: Float, rowBottom: Float) = reactionPickerLift(
+        rowTop = rowTop,
+        rowBottom = rowBottom,
+        barHeight = 50f,
+        menuHeight = 200f,
+        safeTop = 50f,
+        safeBottom = 800f,
+        gap = 8f,
+    )
+
     private fun place(rowTop: Float, rowBottom: Float) = placeReactionPicker(
         rowTop = rowTop,
         rowBottom = rowBottom,

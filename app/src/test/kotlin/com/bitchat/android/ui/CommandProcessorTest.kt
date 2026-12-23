@@ -14,7 +14,6 @@ import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.services.ContactIdentityResolver
 import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -239,11 +238,9 @@ class CommandProcessorTest {
   }
 
   @Test
-  fun `join help includes optional password in usage and suggestions`() {
+  fun `join help includes the optional password`() {
     execute("/join")
     assertEquals("usage: /join <channel> [password]", chatState.getMessagesValue().single().content)
-    commandProcessor.updateCommandSuggestions("/j")
-    assertEquals("<channel> [password]", chatState.getCommandSuggestionsValue().first().syntax)
   }
 
   private fun execute(command: String) {
@@ -492,33 +489,6 @@ class CommandProcessorTest {
   }
 
   @Test
-  fun `clearSuggestions hides the command suggestion popup`() {
-    // Typing "/" opens the command popup.
-    commandProcessor.updateCommandSuggestions("/")
-    assertTrue(chatState.getShowCommandSuggestionsValue())
-
-    // The send handlers call this after clearing the field in code, which does
-    // not run the text-change handler that normally hides the popup.
-    commandProcessor.clearSuggestions()
-    assertFalse(chatState.getShowCommandSuggestionsValue())
-    assertTrue(chatState.getCommandSuggestionsValue().isEmpty())
-  }
-
-  @Test
-  fun `clearSuggestions hides the mention suggestion popup`() {
-    whenever(meshService.getPeerNicknames()).thenReturn(mapOf("peer-1" to "alice"))
-
-    // Typing "@a" opens the mention popup.
-    commandProcessor.updateMentionSuggestions("@a", meshService)
-    assertTrue(chatState.getShowMentionSuggestionsValue())
-
-    commandProcessor.clearSuggestions()
-    assertFalse(chatState.getShowMentionSuggestionsValue())
-    assertTrue(chatState.getMentionSuggestionsValue().isEmpty())
-
-  }
-
-  @Test
   fun `msg command via MessageRouter updates delivery status for NOSTR and DROPPED routes`() {
     val pubkeyHex = "1234567890abcdef".repeat(4)
     val nostrAlias = "nostr_${pubkeyHex.take(16)}"
@@ -542,7 +512,8 @@ class CommandProcessorTest {
       privateChatSession = mock(),
       contactFavorites = mock(),
       meshAccess = meshAccess,
-      sessionScope = sessionScope
+      sessionScope = sessionScope,
+      mediaSendingManager = mock()
     )
     val nostrTransport: NostrTransport = mock()
     val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")

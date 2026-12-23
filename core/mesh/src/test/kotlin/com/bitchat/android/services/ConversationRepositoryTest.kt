@@ -1,5 +1,7 @@
 package com.bitchat.android.services
 
+import java.io.File
+import com.bitchat.android.model.BitchatMessageType
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
@@ -79,6 +81,40 @@ class ConversationRepositoryTest {
             listOf(message),
             reloadedSnapshot.get().chats.getValue("peer-alice")
         )
+    }
+
+    @Test
+    fun `photos and files are read without the rest of the conversation`() {
+        repository = ConversationRepository(
+            context = context,
+            dispatcher = dispatcher,
+            databaseName = databaseName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        fun store(conversationID: String, id: String, type: BitchatMessageType) = repository.upsertMessage(
+            conversationID = conversationID,
+            aliases = setOf(conversationID),
+            displayName = conversationID,
+            message = BitchatMessage(
+                id = id,
+                sender = "alice",
+                content = "/media/$id",
+                type = type,
+                timestamp = Date(100L),
+                isPrivate = true
+            ),
+            isRead = true
+        )
+        store("peer-alice", "photo", BitchatMessageType.Image)
+        store("peer-alice", "text", BitchatMessageType.Message)
+        store("peer-alice", "voice", BitchatMessageType.Audio)
+        store("peer-alice", "file", BitchatMessageType.File)
+        store("peer-bob", "other photo", BitchatMessageType.Image)
+
+        val media = runBlocking { repository.loadPhotosAndFiles("PEER-alice") }
+
+        assertEquals(listOf("photo", "file"), media.map { it.id })
+        assertEquals("/media/photo", media.first().content)
     }
 
     @Test
@@ -168,5 +204,133 @@ class ConversationRepositoryTest {
 
         val stored = runBlocking { repository.loadConversationAndWait("peer-alice") }!!
         assertEquals(listOf(message.copy(content = "/photo.jpg")), stored.chats.values.flatten())
+    }
+
+    @Test
+    fun `an undone deletion keeps its photos and a finished one removes them`() {
+        val cipher = InMemoryConversationStorageCipher()
+        repository = openRepository(cipher)
+        val photo = storedPhoto()
+        val message = photoMessage("photo", photo)
+        store(message)
+
+        val undone = deleteKeepingMedia()
+        assertTrue(photo.exists())
+        assertTrue(runBlocking {
+            repository.restoreConversationAndWait(
+                "peer-alice", setOf("peer-alice"), "alice", listOf(message), setOf(message.id)
+            )
+        })
+        repository.deletePendingMedia(undone)
+        runBlocking { repository.awaitPendingWrites() }
+        assertTrue("used again after the undo", photo.exists())
+
+        repository.deletePendingMedia(deleteKeepingMedia())
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(photo.exists())
+    }
+
+    @Test
+    fun `photos of a deleted chat go on the next start if the app ended before the undo did`() {
+        val cipher = InMemoryConversationStorageCipher()
+        repository = openRepository(cipher)
+        val photo = storedPhoto()
+        store(photoMessage("photo", photo))
+        deleteKeepingMedia()
+        repository.closeForTest()
+
+        repository = openRepository(cipher)
+        repository.initialize {}
+        runBlocking { repository.awaitPendingWrites() }
+
+        assertFalse(photo.exists())
+    }
+
+    @Test
+    fun `a photo shared with another chat outlives both of its deletions until the undo ends`() {
+        repository = openRepository(InMemoryConversationStorageCipher())
+        val photo = storedPhoto()
+        store(photoMessage("photo-alice", photo))
+        store(photoMessage("photo-bob", photo), conversationID = "peer-bob")
+
+        repository.deletePendingMedia(deleteKeepingMedia())
+        runBlocking { repository.awaitPendingWrites() }
+        assertTrue("still in the other chat", photo.exists())
+
+        val bob = deleteKeepingMedia("peer-bob")
+        store(photoMessage("photo-carol", photo), conversationID = "peer-carol")
+        repository.deleteConversation("peer-carol", setOf("peer-carol"))
+        runBlocking { repository.awaitPendingWrites() }
+        assertTrue("an undo may still need it", photo.exists())
+
+        repository.deletePendingMedia(bob)
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(photo.exists())
+    }
+
+    @Test
+    fun `ending one deletion leaves the files of another that can still be undone`() {
+        repository = openRepository(InMemoryConversationStorageCipher())
+        val alicePhoto = storedPhoto()
+        val bobPhoto = storedPhoto()
+        val sharedPhoto = storedPhoto()
+        store(photoMessage("photo-alice", alicePhoto))
+        store(photoMessage("shared-alice", sharedPhoto))
+        store(photoMessage("photo-bob", bobPhoto), conversationID = "peer-bob")
+        store(photoMessage("shared-bob", sharedPhoto), conversationID = "peer-bob")
+
+        val alice = deleteKeepingMedia()
+        val bob = deleteKeepingMedia("peer-bob")
+        repository.deletePendingMedia(alice)
+        runBlocking { repository.awaitPendingWrites() }
+
+        assertFalse(alicePhoto.exists())
+        assertTrue("bob's chat can still come back", bobPhoto.exists())
+        assertTrue("bob's chat can still come back", sharedPhoto.exists())
+
+        repository.deletePendingMedia(bob)
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(bobPhoto.exists())
+        assertFalse(sharedPhoto.exists())
+    }
+
+    private fun openRepository(cipher: ConversationStorageCipher) = ConversationRepository(
+        context = context,
+        dispatcher = dispatcher,
+        databaseName = databaseName,
+        storageCipher = cipher
+    )
+
+    private fun storedPhoto() = File(context.filesDir, "photo-${UUID.randomUUID()}.jpg")
+        .apply { writeBytes(byteArrayOf(1, 2, 3)); deleteOnExit() }
+
+    private fun photoMessage(id: String, photo: File) = BitchatMessage(
+        id = id,
+        sender = "alice",
+        content = photo.path,
+        type = BitchatMessageType.Image,
+        timestamp = Date(100L),
+        isPrivate = true
+    )
+
+    private fun store(message: BitchatMessage, conversationID: String = "peer-alice") = runBlocking {
+        assertTrue(
+            repository.upsertMessageAndWait(
+                conversationID, setOf(conversationID), null, message, isRead = true
+            )
+        )
+    }
+
+    /** Returns the deletion's ID. */
+    private fun deleteKeepingMedia(conversationID: String = "peer-alice"): String {
+        val deletionID = UUID.randomUUID().toString()
+        assertTrue(
+            runBlocking {
+                repository.deleteConversationKeepingMediaAndWait(
+                    conversationID, setOf(conversationID), deletionID
+                )
+            }
+        )
+        return deletionID
     }
 }

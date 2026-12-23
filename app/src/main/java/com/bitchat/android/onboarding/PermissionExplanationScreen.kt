@@ -7,15 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Power
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,13 +18,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconGap
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Lists what bitchat needs, why, and what is already granted, before requesting permissions.
@@ -42,7 +40,7 @@ fun PermissionExplanationScreen(
     onContinue: () -> Unit,
     isRequesting: Boolean = false
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
 
     OnboardingScaffold(
         modifier = modifier,
@@ -50,66 +48,60 @@ fun PermissionExplanationScreen(
         isLoading = isRequesting
     ) {
         Text(
-            text = stringResource(R.string.app_name),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineLarge,
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 32.sp,
-            color = colorScheme.onBackground
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
             text = stringResource(R.string.onboarding_privacy),
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = BitchatFontFamily,
-            color = colorScheme.onBackground.copy(alpha = 0.8f)
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.inkMuted,
+            modifier = Modifier
+                .padding(horizontal = OnboardingCopyInset)
+                .padding(top = 10.dp)
         )
-        Spacer(modifier = Modifier.height(20.dp))
-        permissionCategories.forEach { category ->
-            PermissionRow(category)
+        Spacer(modifier = Modifier.height(28.dp))
+        PaperCard(modifier = Modifier.fillMaxWidth()) {
+            permissionCategories.forEachIndexed { index, category ->
+                if (index > 0) PaperDivider(startInset = PaperRowIconInset)
+                PermissionRow(category)
+            }
         }
     }
 }
 
 @Composable
 private fun PermissionRow(category: PermissionCategory) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(PaperRowIconGap),
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .padding(vertical = 12.dp)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp)
     ) {
-        Icon(
-            imageVector = category.type.icon,
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(24.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
+        PaperRowIcon(icon = category.type.icon)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = stringResource(category.type.title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onBackground
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.ink
             )
             Text(
                 text = stringResource(category.type.description),
                 style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onBackground.copy(alpha = 0.8f)
+                color = palette.inkMuted
             )
         }
         // Space is always reserved so text does not reflow once a permission is granted.
-        Box(modifier = Modifier.size(24.dp)) {
+        Box(modifier = Modifier.size(20.dp)) {
             if (category.isGranted) {
                 Icon(
-                    imageVector = Icons.Filled.CheckCircle,
+                    imageVector = PaperIcons.CircleCheck,
                     contentDescription = stringResource(R.string.perm_granted),
-                    tint = colorScheme.primary
+                    tint = palette.accentGreen,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -118,10 +110,10 @@ private fun PermissionRow(category: PermissionCategory) {
 
 private val PermissionType.icon: ImageVector
     get() = when (this) {
-        PermissionType.NEARBY_DEVICES -> Icons.Filled.Bluetooth
+        PermissionType.NEARBY_DEVICES -> PaperIcons.Bluetooth
         PermissionType.PRECISE_LOCATION,
-        PermissionType.BACKGROUND_LOCATION -> Icons.Filled.LocationOn
-        PermissionType.NOTIFICATIONS -> Icons.Filled.Notifications
-        PermissionType.WIFI_AWARE -> Icons.Filled.Wifi
-        PermissionType.BACKGROUND_ACTIVITY -> Icons.Filled.Power
+        PermissionType.BACKGROUND_LOCATION -> PaperIcons.MapPin
+        PermissionType.NOTIFICATIONS -> PaperIcons.Bell
+        PermissionType.WIFI_AWARE -> PaperIcons.Wifi
+        PermissionType.BACKGROUND_ACTIVITY -> PaperIcons.Power
     }

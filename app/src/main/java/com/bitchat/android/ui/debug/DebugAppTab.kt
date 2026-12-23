@@ -7,15 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
-import com.bitchat.android.ui.SheetCardDivider
-import com.bitchat.android.ui.SheetRowHorizontal
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.util.DistributionInfoProvider.DistributionInfo
 
 /** This build and its spam filter. */
@@ -30,17 +30,17 @@ private fun InstallInfoSection(info: DistributionInfo?) {
     DebugSectionHeader(stringResource(R.string.debug_install_info))
     DebugCard {
         if (info == null) {
-            DebugCaption("Inspecting installed package…", Modifier.padding(SheetRowHorizontal))
+            DebugCaption("Inspecting installed package…", Modifier.padding(PaperSpacing.Card))
             return@DebugCard
         }
         DebugValueRow("Version", "${info.versionName} (${info.versionCode})")
-        SheetCardDivider(startInset = SheetRowHorizontal)
+        PaperDivider(startInset = PaperSpacing.Card)
         DebugValueRow("Source", info.installSource)
         info.installerPackage?.let { DebugValueRow("Installer", it) }
         DebugValueRow("Format", info.packageFormat)
         DebugValueRow("Architecture", info.architecture)
         DebugValueRow("Shares", info.sharingSource)
-        SheetCardDivider(startInset = SheetRowHorizontal)
+        PaperDivider(startInset = PaperSpacing.Card)
         DebugValueRow("Signing", info.signingChannel)
     }
 
@@ -59,11 +59,11 @@ private fun InstallInfoSection(info: DistributionInfo?) {
         }
     )
     DebugCard {
-        Column(Modifier.padding(SheetRowHorizontal), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(PaperSpacing.Card), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // Groups of 8 keep a fingerprint comparable by eye.
-            DebugCaption(
+            DebugMono(
                 text = fingerprint?.chunked(8)?.joinToString(" ") ?: "Unavailable",
-                color = MaterialTheme.colorScheme.onSurface
+                color = LocalPaperPalette.current.ink
             )
         }
     }

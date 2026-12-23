@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.replies
 
+import androidx.compose.ui.text.style.TextDirection
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -15,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -38,12 +36,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.ParsedReply
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.ui.peerIdentityForMessage
+import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import androidx.compose.ui.text.TextStyle
 
 private val QuoteShape = RoundedCornerShape(6.dp)
 private val QuoteBarWidth = 3.dp
@@ -57,11 +59,11 @@ private const val QuoteInsetAlpha = 0.55f
  */
 @Composable
 fun quoteAccentColor(quotedSender: String, quoted: BitchatMessage?, isOwnName: Boolean): Color {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     return when {
         isOwnName -> palette.accentOrange
         quoted != null -> colorForPeer(peerIdentityForMessage(quoted), palette)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        else -> palette.inkMuted
     }
 }
 
@@ -84,22 +86,31 @@ fun QuotedMessagePreview(
         quote.quotedSnippet
     )
     val showOriginal = stringResource(R.string.reply_show_original)
-    val haptic = LocalHapticFeedback.current
+    val palette = LocalPaperPalette.current
+    // Inside a Soft Paper card the quote is a sunken well in sans; in the text transcript it
+    // stays a mono inset. Peer hues lack contrast on ink, so the user's own card uses onInk.
+    val bubble = LocalPaperBubbleStyle.current
+    val railColor = if (bubble?.isInk == true) bubble.content else accent
+    val nameStyle = if (bubble != null) {
+        MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    } else {
+        TextStyle(fontFamily = BitchatFontFamily, fontWeight = FontWeight.SemiBold, fontSize = QuoteFontSize, lineHeight = QuoteLineHeight)
+    }
+    val snippetStyle = if (bubble != null) {
+        MaterialTheme.typography.bodySmall
+    } else {
+        TextStyle(fontFamily = BitchatFontFamily, fontSize = QuoteFontSize, lineHeight = QuoteLineHeight)
+    }
     Row(
         modifier = modifier
             .height(IntrinsicSize.Min)
-            .clip(QuoteShape)
-            // A neutral inset rather than the quoted author's colour: the bubble around it is
-            // already tinted by the replying author, and two tints mix into mud.
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = QuoteInsetAlpha))
+            .clip(if (bubble != null) RoundedCornerShape(12.dp) else QuoteShape)
+            .background(bubble?.well ?: palette.sunken.copy(alpha = QuoteInsetAlpha))
             .combinedClickable(
                 role = Role.Button,
                 onClickLabel = showOriginal,
                 onClick = onClick,
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongPress()
-                },
+                onLongClick = onLongPress,
             )
             .clearAndSetSemantics { contentDescription = description },
     ) {
@@ -107,25 +118,20 @@ fun QuotedMessagePreview(
             Modifier
                 .width(QuoteBarWidth)
                 .fillMaxHeight()
-                .background(accent)
+                .background(railColor)
         )
-        Column(Modifier.padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 5.dp)) {
+        Column(Modifier.padding(start = 9.dp, end = 12.dp, top = 6.dp, bottom = 7.dp)) {
             Text(
-                text = "@${quote.quotedSender}",
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = accent,
+                text = if (bubble != null) quote.quotedSender else RtlBidiHelper.isolateLtr("@${quote.quotedSender}"),
+                style = nameStyle,
+                color = railColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = quote.quotedSnippet,
-                fontFamily = BitchatFontFamily,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                style = snippetStyle.copy(textDirection = TextDirection.Content),
+                color = bubble?.muted ?: palette.inkMuted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -142,17 +148,18 @@ fun ReplyComposerBanner(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            .padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 2.dp)
+            .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .width(QuoteBarWidth)
-                .height(34.dp)
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(2.dp))
                 .background(accent)
         )
@@ -160,32 +167,27 @@ fun ReplyComposerBanner(
         Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.reply_banner_title, sender),
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = accent,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = snippet,
-                fontFamily = BitchatFontFamily,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = palette.textTertiary,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onCancel) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.cd_cancel_reply),
-                tint = palette.textTertiary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        PaperIconButton(
+            icon = PaperIcons.Close,
+            contentDescription = stringResource(R.string.cd_cancel_reply),
+            onClick = onCancel,
+            size = 30.dp,
+            iconSize = 15.dp,
+            elevated = false,
+        )
     }
 }
 

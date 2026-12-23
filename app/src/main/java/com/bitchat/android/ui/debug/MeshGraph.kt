@@ -4,9 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,25 +30,24 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
 import com.bitchat.android.services.meshgraph.MeshGraphService.GraphEdge
 import com.bitchat.android.services.meshgraph.MeshGraphService.GraphNode
 import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
-import kotlinx.coroutines.channels.Channel
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.channels.Channel
 
 // Physics constants, in dp and frames so the layout looks the same on every screen density.
 private const val REPULSION_FORCE = 9_000f
@@ -379,7 +375,7 @@ internal class MeshGraphStyle(
 /** This device is always orange; everyone else keeps the color they have in chat. */
 @Composable
 internal fun meshNodeColor(localPeerID: String?): (String) -> Color {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     return remember(palette, localPeerID) {
         { id -> if (id == localPeerID) palette.accentOrange else colorForPeer(PeerIdentity.mesh(id), palette) }
     }
@@ -401,22 +397,23 @@ internal fun MeshGraph(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
+    val labelFont = MaterialTheme.typography.labelMedium
     val colorOf = meshNodeColor(localPeerID)
     val textMeasurer = rememberTextMeasurer(cacheSize = 64)
-    val bluetooth = rememberVectorPainter(Icons.Filled.Bluetooth)
-    val wifi = rememberVectorPainter(Icons.Filled.Wifi)
+    val bluetooth = rememberVectorPainter(PaperIcons.Bluetooth)
+    val wifi = rememberVectorPainter(PaperIcons.Wifi)
 
     val style = remember(
-        colorScheme, colorOf, textMeasurer, bluetooth, wifi, wifiAwarePeerIDs, blePeerIDs, localPeerID, density
+        palette, labelFont, colorOf, textMeasurer, bluetooth, wifi, wifiAwarePeerIDs, blePeerIDs, localPeerID, density
     ) {
-        val labelStyle = TextStyle(fontFamily = BitchatFontFamily, fontSize = 11.sp)
+        val labelStyle = labelFont.copy(fontSize = 11.sp)
         val labelConstraints = Constraints(maxWidth = with(density) { 88.dp.roundToPx() })
         MeshGraphStyle(
-            edgeColor = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            routeColor = colorScheme.primary,
-            surfaceColor = colorScheme.surface,
-            iconFilter = ColorFilter.tint(colorScheme.onSurfaceVariant),
+            edgeColor = palette.ink.copy(alpha = 0.38f),
+            routeColor = palette.accentGreen,
+            surfaceColor = palette.card,
+            iconFilter = ColorFilter.tint(palette.inkMuted),
             colorOf = colorOf,
             transportsOf = { edge ->
                 buildList {

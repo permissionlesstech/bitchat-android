@@ -1,5 +1,18 @@
 package com.bitchat.android.ui
 
+import kotlinx.coroutines.test.advanceTimeBy
+import org.junit.Assert.assertFalse
+import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.ui.session.MessageSender
+import com.bitchat.android.ui.session.ConversationDirectory
+import com.bitchat.android.ui.session.ConversationDeletionNotice
+import org.junit.Assert.assertTrue
+import java.util.Date
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
@@ -34,6 +47,7 @@ import org.mockito.MockedConstruction
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -220,8 +234,9 @@ class PrivateChatSheetSendRobolectricTest {
         assertNotNull(router)
         assertEquals(2, router!!.pendingMessageCount())
 
-        val deletion = viewModel.deletePrivateConversation(otherPeerID)
-        assertNotNull(deletion)
+        viewModel.deleteConversationWithUndo(otherPeerID, "bob")
+        awaitRealIo { viewModel.deletionNotice.value != null }
+        assertTrue(viewModel.deletionNotice.value is ConversationDeletionNotice.Deleted)
         assertEquals(1, router.pendingMessageCount())
     }
 
@@ -281,6 +296,352 @@ class PrivateChatSheetSendRobolectricTest {
             assertNull(viewModel.privateChatSheetPeer.value)
             assertNull(viewModel.selectedPrivateChatPeer.value)
         }
+
+    @Test
+    fun `a chat opens only once its whole history is loaded`() = runTest(dispatcher) {
+        repeat(5) { index ->
+            conversationRepository.upsertMessage(
+                conversationID = otherPeerID,
+                aliases = setOf(otherPeerID),
+                displayName = "alice",
+                message = BitchatMessage(
+                    id = "history-$index",
+                    sender = "alice",
+                    content = "message $index",
+                    timestamp = Date(1_000L * index),
+                    isPrivate = true,
+                    senderPeerID = otherPeerID
+                ),
+                isRead = true
+            )
+        }
+        val order = mutableListOf<String>()
+        privateChatSession().onNavigateToPrivateChat = { order += "open" }
+
+        viewModel.showPrivateChatSheet(
+            otherPeerID,
+            onOpening = { order += "history:${viewModel.privateChats.value[otherPeerID]?.size}" }
+        )
+        awaitRealIo { order.size == 2 }
+
+        assertEquals(listOf("history:5", "open"), order)
+    }
+
+    @Test
+    fun `a chat counts as loaded from its opening until it is closed`() = runTest(dispatcher) {
+        repeat(3) { index ->
+            conversationRepository.upsertMessage(
+                conversationID = otherPeerID,
+                aliases = setOf(otherPeerID),
+                displayName = "alice",
+                message = BitchatMessage(
+                    id = "loaded-$index",
+                    sender = "alice",
+                    content = "message $index",
+                    timestamp = Date(1_000L * index),
+                    isPrivate = true,
+                    senderPeerID = otherPeerID
+                ),
+                isRead = true
+            )
+        }
+        var opened = false
+        privateChatSession().onNavigateToPrivateChat = { opened = true }
+        assertNull(viewModel.loadedConversationID.value)
+
+        viewModel.showPrivateChatSheet(otherPeerID)
+        awaitRealIo { opened }
+        viewModel.startPrivateChat(otherPeerID)
+        awaitRealIo { viewModel.selectedPrivateChatPeer.value == otherPeerID }
+
+        assertEquals(otherPeerID, viewModel.loadedConversationID.value)
+        assertEquals(3, viewModel.privateChats.value[otherPeerID]?.size)
+
+        viewModel.endPrivateChatIfShowing(otherPeerID)
+
+        assertNull(viewModel.loadedConversationID.value)
+        assertEquals("only the latest stays in memory", 1, viewModel.privateChats.value[otherPeerID]?.size)
+    }
+
+    @Test
+    fun `a covered chat becomes active again, and the one above lets go of its history`() =
+        runTest(dispatcher) {
+            listOf(previousPeerID, otherPeerID).forEach { peerID ->
+                repeat(3) { index ->
+                    conversationRepository.upsertMessage(
+                        conversationID = peerID,
+                        aliases = setOf(peerID),
+                        displayName = "alice",
+                        message = BitchatMessage(
+                            id = "$peerID-$index",
+                            sender = "alice",
+                            content = "message $index",
+                            timestamp = Date(1_000L * index),
+                            isPrivate = true,
+                            senderPeerID = peerID
+                        ),
+                        isRead = true
+                    )
+                }
+            }
+            viewModel.startPrivateChat(previousPeerID)
+            awaitRealIo { viewModel.loadedConversationID.value == previousPeerID }
+            viewModel.startPrivateChat(otherPeerID)
+            awaitRealIo { viewModel.loadedConversationID.value == otherPeerID }
+
+            // Back to a page of the first chat. The chat above it goes once it has slid out.
+            launch { viewModel.resumePrivateChat(previousPeerID) }
+            awaitRealIo { viewModel.selectedPrivateChatPeer.value == previousPeerID }
+            viewModel.endPrivateChatIfShowing(otherPeerID)
+            runCurrent()
+
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+            assertEquals(previousPeerID, viewModel.privateChatSheetPeer.value)
+            assertEquals(previousPeerID, viewModel.loadedConversationID.value)
+            assertEquals(3, viewModel.privateChats.value[previousPeerID]?.size)
+            assertEquals(1, AppStateStore.privateMessages.value[otherPeerID]?.size)
+        }
+
+    @Test
+    fun `shared media holds what is on this phone, stored or only in memory, the latest first`() =
+        runTest(dispatcher) {
+            val stored = File(application.cacheDir, "stored.jpg").apply { writeBytes(ByteArray(3)) }
+            val live = File(application.cacheDir, "live.pdf").apply { writeBytes(ByteArray(5)) }
+            fun media(id: String, path: String, type: BitchatMessageType) = BitchatMessage(
+                id = id,
+                sender = "alice",
+                content = path,
+                type = type,
+                timestamp = Date(1_000L),
+                isPrivate = true,
+                senderPeerID = otherPeerID
+            )
+            listOf(
+                media("stored", stored.path, BitchatMessageType.Image),
+                media("deleted", File(application.cacheDir, "deleted.jpg").path, BitchatMessageType.Image)
+            ).forEach {
+                conversationRepository.upsertMessage(
+                    conversationID = otherPeerID,
+                    aliases = setOf(otherPeerID),
+                    displayName = "alice",
+                    message = it,
+                    isRead = true
+                )
+            }
+            AppStateStore.addPrivateMessage(otherPeerID, media("live", live.path, BitchatMessageType.File))
+
+            val shared = viewModel.sharedMedia(otherPeerID)
+
+            assertEquals(listOf("live", "stored"), shared.map { it.messageID })
+            assertEquals(listOf<Long?>(5, 3), shared.map { it.size })
+            assertEquals(listOf(false, true), shared.map { it.isPhoto })
+        }
+
+    @Test
+    fun `tapping a chat twice while it loads opens it once with its whole history`() =
+        runTest(dispatcher) {
+            repeat(5) { index ->
+                conversationRepository.upsertMessage(
+                    conversationID = otherPeerID,
+                    aliases = setOf(otherPeerID),
+                    displayName = "alice",
+                    message = BitchatMessage(
+                        id = "double-$index",
+                        sender = "alice",
+                        content = "message $index",
+                        timestamp = Date(1_000L * index),
+                        isPrivate = true,
+                        senderPeerID = otherPeerID
+                    ),
+                    isRead = true
+                )
+            }
+            val opened = mutableListOf<Int?>()
+            privateChatSession().onNavigateToPrivateChat = {
+                opened += AppStateStore.privateMessages.value[otherPeerID]?.size
+            }
+
+            viewModel.showPrivateChatSheet(otherPeerID)
+            viewModel.showPrivateChatSheet(otherPeerID)
+            awaitRealIo { opened.isNotEmpty() }
+            repeat(20) { runCurrent(); Thread.sleep(5) }
+
+            assertEquals(listOf<Int?>(5), opened)
+            assertEquals(5, AppStateStore.privateMessages.value[otherPeerID]?.size)
+        }
+
+    @Test
+    fun `a chat replaced by another while loading never opens`() = runTest(dispatcher) {
+        val opened = mutableListOf<String>()
+        privateChatSession().onNavigateToPrivateChat = { opened += it }
+
+        viewModel.showPrivateChatSheet(previousPeerID)
+        viewModel.showPrivateChatSheet(otherPeerID)
+        awaitRealIo { opened.isNotEmpty() }
+
+        assertEquals(listOf(otherPeerID), opened)
+    }
+
+    @Test
+    fun `retrying a failed message sends the same message again instead of a copy`() = runTest(dispatcher) {
+        val failed = BitchatMessage(
+            id = "failed-1",
+            sender = "me",
+            content = "try again",
+            timestamp = Date(1_000L),
+            isPrivate = true,
+            senderPeerID = "aaaaaaaaaaaaaaaa",
+            deliveryStatus = DeliveryStatus.Failed("timeout")
+        )
+        AppStateStore.addPrivateMessage(otherPeerID, failed)
+        viewModel.startPrivateChat(otherPeerID)
+        awaitRealIo { viewModel.privateChats.value[otherPeerID] != null }
+
+        viewModel.retryFailedMessage(failed, otherPeerID)
+        runCurrent()
+
+        assertEquals(
+            listOf("failed-1"),
+            AppStateStore.privateThread(otherPeerID).map { it.id }
+        )
+        assertEquals(
+            DeliveryStatus.Sending,
+            AppStateStore.privateThread(otherPeerID).single().deliveryStatus
+        )
+        assertEquals(1, MessageRouter.tryGetInstance()?.pendingMessageCount())
+    }
+
+    @Test
+    fun `a retry does nothing if the message arrived after the screen was drawn`() = runTest(dispatcher) {
+        val shown = failedMessage("late-1")
+        AppStateStore.addPrivateMessage(otherPeerID, shown.copy(deliveryStatus = DeliveryStatus.Sent))
+        AppStateStore.updatePrivateMessageStatus("late-1", DeliveryStatus.Delivered("bob", Date(2_000L)))
+        viewModel.startPrivateChat(otherPeerID)
+        awaitRealIo { viewModel.privateChats.value[otherPeerID] != null }
+
+        viewModel.retryFailedMessage(shown, otherPeerID)
+        runCurrent()
+
+        assertTrue(
+            AppStateStore.privateThread(otherPeerID).single().deliveryStatus is DeliveryStatus.Delivered
+        )
+        assertEquals(0, MessageRouter.tryGetInstance()?.pendingMessageCount() ?: 0)
+    }
+
+    @Test
+    fun `tapping retry twice sends the message once`() = runTest(dispatcher) {
+        val failed = failedMessage("twice-1")
+        AppStateStore.addPrivateMessage(otherPeerID, failed)
+
+        assertTrue(AppStateStore.claimFailedPrivateMessage("twice-1"))
+        assertFalse(AppStateStore.claimFailedPrivateMessage("twice-1"))
+        viewModel.retryFailedMessage(failed, otherPeerID)
+        runCurrent()
+
+        assertEquals(0, MessageRouter.tryGetInstance()?.pendingMessageCount() ?: 0)
+    }
+
+    @Test
+    fun `a failed SOS is never sent again as plain text`() = runTest(dispatcher) {
+        val group = GroupIds.peerID(ByteArray(16) { 7 })
+        val sos = failedMessage("sos-1").copy(content = CrewCheckInStatus.SOS.fallbackText(80))
+        AppStateStore.addPrivateMessage(group, sos)
+
+        viewModel.retryFailedMessage(sos, group)
+        runCurrent()
+
+        assertTrue(AppStateStore.privateThread(group).single().deliveryStatus is DeliveryStatus.Failed)
+        // The same words to one person are no check-in.
+        assertTrue(MessageSender.isCrewCheckIn(sos, group))
+        assertFalse(MessageSender.isCrewCheckIn(sos, otherPeerID))
+    }
+
+    @Test
+    fun `a chat still being opened does not appear after the user went elsewhere`() = runTest(dispatcher) {
+        val opened = mutableListOf<String>()
+        privateChatSession().onNavigateToPrivateChat = { opened += it }
+
+        viewModel.showPrivateChatSheet(previousPeerID, onOpening = { opened += "opening" })
+        viewModel.cancelPendingChatOpen()
+        assertNull(viewModel.privateChatSheetPeer.value)
+        // Gives the cancelled one every chance to finish first.
+        viewModel.showPrivateChatSheet(otherPeerID)
+        awaitRealIo { opened.isNotEmpty() }
+        repeat(20) { runCurrent(); Thread.sleep(5) }
+
+        assertEquals(listOf(otherPeerID), opened)
+    }
+
+    @Test
+    fun `leaving while a msg command opens its chat keeps the public composer public`() =
+        runTest(dispatcher) {
+            whenever(mesh.getPeerNicknames()).thenReturn(mapOf(otherPeerID to "fixture-otter"))
+            val opened = mutableListOf<String>()
+            privateChatSession().onNavigateToPrivateChat = { opened += it }
+
+            // The chat is selected at once. Running the dispatcher here would let its history finish
+            // loading on a fast machine, and then there is no opening left to cancel.
+            viewModel.sendMessage("/msg fixture-otter")
+            assertEquals(otherPeerID, viewModel.selectedPrivateChatPeer.value)
+            viewModel.cancelPendingChatOpen()
+            assertNull(viewModel.selectedPrivateChatPeer.value)
+            assertNull(viewModel.privateChatSheetPeer.value)
+
+            viewModel.sendMessage("hello everyone")
+            runCurrent()
+            repeat(20) { runCurrent(); Thread.sleep(5) }
+
+            verify(mesh).sendMessage(eq("hello everyone"), any(), anyOrNull(), any())
+            assertEquals(emptyList<String>(), sentTextIn(otherPeerID))
+            assertEquals(emptyList<String>(), opened)
+        }
+
+    @Test
+    fun `undo brings a deleted chat back and is only offered for a while`() = runTest(dispatcher) {
+        val message = failedMessage("undo-1").copy(deliveryStatus = DeliveryStatus.Sent)
+        AppStateStore.addPrivateMessage(otherPeerID, message)
+
+        viewModel.deleteConversationWithUndo(otherPeerID, "bob")
+        awaitRealIo { viewModel.deletionNotice.value != null }
+        assertTrue(AppStateStore.privateThread(otherPeerID).isEmpty())
+        viewModel.undoConversationDeletion(
+            viewModel.deletionNotice.value as ConversationDeletionNotice.Deleted
+        )
+        awaitRealIo { AppStateStore.privateThread(otherPeerID).isNotEmpty() }
+        assertEquals(listOf("undo-1"), AppStateStore.privateThread(otherPeerID).map { it.id })
+        assertNull(viewModel.deletionNotice.value)
+
+        viewModel.deleteConversationWithUndo(otherPeerID, "bob")
+        awaitRealIo { viewModel.deletionNotice.value != null }
+        advanceTimeBy(ConversationDirectory.UNDO_TIMEOUT_MS - 1)
+        assertNotNull(viewModel.deletionNotice.value)
+        advanceTimeBy(2)
+        assertNull(viewModel.deletionNotice.value)
+    }
+
+    private fun failedMessage(id: String) = BitchatMessage(
+        id = id,
+        sender = "me",
+        content = "try again",
+        timestamp = Date(1_000L),
+        isPrivate = true,
+        senderPeerID = "aaaaaaaaaaaaaaaa",
+        deliveryStatus = DeliveryStatus.Failed("timeout")
+    )
+
+    private fun privateChatSession(): com.bitchat.android.ui.session.PrivateChatSession =
+        ChatViewModel::class.java.getDeclaredField("privateChatSession")
+            .apply { isAccessible = true }
+            .get(viewModel) as com.bitchat.android.ui.session.PrivateChatSession
+
+    /** History is read on a real IO thread, which virtual time does not wait for. */
+    private fun kotlinx.coroutines.test.TestScope.awaitRealIo(done: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (!done() && System.nanoTime() < deadline) {
+            runCurrent()
+            Thread.sleep(5)
+        }
+    }
 
     private fun sentTextIn(conversationID: String): List<String> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()

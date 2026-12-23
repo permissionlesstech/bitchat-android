@@ -103,4 +103,14 @@ class VerificationHandlerNostrPrefixTest {
             handler.getPeerFingerprintForDisplay("nostr:$firstPubkey")
         )
     }
+
+    @Test
+    fun `somebody without a known name is unknown, never part of their fingerprint`() {
+        val handler = createHandler(emptyMap())
+        val fingerprint = "ab12cd34".repeat(8)
+
+        assertEquals("Unknown", handler.resolvePeerDisplayNameForFingerprint(fingerprint))
+        // Asking twice must not turn a fallback into a remembered name.
+        assertEquals("Unknown", handler.resolvePeerDisplayNameForFingerprint(fingerprint))
+    }
 }

@@ -1,5 +1,7 @@
 # Public composer panic regression
 
+> A confirmed wipe now restarts the app's process, which also ends the instrumentation. Until the suite is adapted to that, it reports "Process crashed" at the first wipe.
+
 These nine app-screen tests exercise the real application, Activity and panic-wipe confirmation. They check that confirming a wipe clears the old draft and suggestions, and that stale mention selections cannot restore text.
 
 ## 1. Prepare a disposable emulator environment
@@ -74,8 +76,8 @@ The mention fixture inserts an unverified synthetic nickname into the local peer
 Remove one protection at a time, run the affected tests, then restore it and rerun:
 
 1. Remove the input reset from the real panic-confirmation callback. The main regression test should fail its empty-input assertion after wipe completion.
-2. Remove the suggestion-clear call. The command and mention popup checks should fail.
-3. In `ChatScreen`, remove the current-state check of `viewModel.showMentionSuggestions.value` and membership in `viewModel.mentionSuggestions.value` from `onMentionSuggestionClick`, leaving its mention-selection body in place. In `exitingMentionRowsCannotRefillInput`, the empty-input assertion after invoking the captured callback before redraw should fail. Keep the separate `mentionPickerVisible` guard unchanged for this check.
+2. In `ChatInputSection`, let the command and mention suggestions ignore `isTyping` and the current text, so that they outlive a cleared field. The command and mention popup checks should fail.
+3. In `ChatInputSection`, complete a tapped mention from the last `mentionQuery` that was not null instead of asking `mentionQueryAt(currentText)`. In `exitingMentionRowsCannotRefillInput`, clicking a closing row should refill the field and fail.
 
 Restore every protection before running the full suite.
 

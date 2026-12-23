@@ -1,15 +1,29 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,45 +31,135 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.BitchatPalette
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.BreakIterator
 
-/** Avatar next to a conversation, which carries two lines of text. */
-internal val ConversationAvatarSize = 48.dp
-
-/** Avatar next to a person in a dense list. */
-internal val PersonAvatarSize = 40.dp
-
-private val AvatarBadgeSize = 20.dp
+internal val PeerAvatarBadgeSize = 18.dp
+internal val PeerAvatarSize = 44.dp
+private val PeerAvatarDiscSize = 40.dp
+private val PeerAvatarStarSize = 17.dp
+private val PeerAvatarVerifiedSize = 17.dp
 private val GroupAvatarShape = RoundedCornerShape(percent = 30)
-private const val AVATAR_TINT_ALPHA = 0.22f
 private const val MOSAIC_MEMBERS = 4
+private const val MAX_MARK_SCALE = 1.5f
 
-/** One person: the initial of [name] on a disc tinted with their identity [color]. */
+/**
+ * A peer's avatar: a soft paper disc washed in the peer's identity hue with their initial set in
+ * that hue. Offline peers drop to a plain sunken disc so they read as inactive at a glance.
+ *
+ * Status marks sit on small card-coloured buttons around the disc: the transport [badge] at the
+ * bottom end, a favourite star at the top end and the verified seal at the top start. They grow with
+ * the avatar up to [MAX_MARK_SCALE].
+ */
 @Composable
 internal fun PeerAvatar(
     name: String,
     color: Color,
     modifier: Modifier = Modifier,
-    size: Dp = PersonAvatarSize,
+    size: Dp = PeerAvatarSize,
+    isFavorite: Boolean = false,
+    theyFavoritedUs: Boolean = false,
+    isVerified: Boolean = false,
+    isOffline: Boolean = false,
     badge: (@Composable () -> Unit)? = null
 ) {
-    TintedAvatar(color, size, CircleShape, modifier, badge) {
-        AvatarInitial(name = name, color = color, size = size)
+    val palette = LocalPaperPalette.current
+    // Offline peers render their badges without accent colours, matching the greyed avatar.
+    val starTint = if (isOffline) palette.inkFaint else palette.accentOrange
+    val verifiedTint = if (isOffline) palette.inkFaint else palette.accentGreen
+    val discColor = if (isOffline) {
+        palette.sunken
+    } else {
+        avatarWash(color, palette)
+    }
+    val initialColor = if (isOffline) palette.inkFaint else color
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        val discSize = size - (PeerAvatarSize - PeerAvatarDiscSize)
+        Box(
+            modifier = Modifier
+                .size(discSize)
+                .background(discColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            AvatarInitial(name = name, color = initialColor, size = discSize)
+        }
+
+        val density = LocalDensity.current
+        val markScale = (size / PeerAvatarSize).coerceAtMost(MAX_MARK_SCALE)
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density * markScale, density.fontScale)
+        ) {
+            if (badge != null) {
+                AvatarMark(size = PeerAvatarBadgeSize, modifier = Modifier.align(Alignment.BottomEnd)) {
+                    badge()
+                }
+            }
+
+            if (isFavorite || theyFavoritedUs) {
+                AvatarMark(size = PeerAvatarStarSize, modifier = Modifier.align(Alignment.TopEnd)) {
+                    Icon(
+                        painter = painterResource(
+                            if (isFavorite) R.drawable.ic_spec_star_filled else R.drawable.ic_spec_star
+                        ),
+                        contentDescription = stringResource(
+                            if (isFavorite) R.string.cd_favorite else R.string.cd_favorited_you
+                        ),
+                        modifier = Modifier.size(11.dp),
+                        tint = starTint
+                    )
+                }
+            }
+
+            if (isVerified) {
+                AvatarMark(size = PeerAvatarVerifiedSize, modifier = Modifier.align(Alignment.TopStart)) {
+                    Icon(
+                        imageVector = Icons.Filled.Verified,
+                        contentDescription = stringResource(R.string.fingerprint_verified_label),
+                        modifier = Modifier.size(13.dp),
+                        tint = verifiedTint
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Your own avatar: a plain disc in the orange that marks you everywhere, without status marks. */
+@Composable
+internal fun OwnAvatar(name: String, size: Dp, modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(avatarWash(palette.accentOrange, palette), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        AvatarInitial(name = name, color = palette.accentOrange, size = size)
     }
 }
 
@@ -74,16 +178,22 @@ internal fun GroupAvatar(
     color: Color,
     modifier: Modifier = Modifier,
     members: List<AvatarMember> = emptyList(),
-    size: Dp = ConversationAvatarSize
+    size: Dp = PeerAvatarDiscSize
 ) {
     if (members.size >= 2) {
         GroupMosaic(members.take(MOSAIC_MEMBERS), size, modifier)
         return
     }
-    TintedAvatar(color, size, GroupAvatarShape, modifier) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(avatarWash(color, palette), GroupAvatarShape),
+        contentAlignment = Alignment.Center
+    ) {
         if (name.isBlank()) {
             Icon(
-                painter = painterResource(R.drawable.ic_spec_people),
+                imageVector = PaperIcons.Users,
                 contentDescription = null,
                 modifier = Modifier.size(size * 0.45f),
                 tint = color
@@ -97,7 +207,8 @@ internal fun GroupAvatar(
 /** Two members side by side, a third across the bottom, or four in a square. */
 @Composable
 private fun GroupMosaic(members: List<AvatarMember>, size: Dp, modifier: Modifier) {
-    val gap = size / 48
+    val palette = LocalPaperPalette.current
+    val gap = size / 24
     Column(
         modifier = modifier
             .size(size)
@@ -114,10 +225,10 @@ private fun GroupMosaic(members: List<AvatarMember>, size: Dp, modifier: Modifie
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .background(member.color.copy(alpha = AVATAR_TINT_ALPHA)),
+                            .background(avatarWash(member.color, palette)),
                         contentAlignment = Alignment.Center
                     ) {
-                        AvatarInitial(member.name, member.color, size * 0.55f)
+                        AvatarInitial(member.name, member.color, size * 0.6f)
                     }
                 }
             }
@@ -125,37 +236,9 @@ private fun GroupMosaic(members: List<AvatarMember>, size: Dp, modifier: Modifie
     }
 }
 
-@Composable
-private fun TintedAvatar(
-    color: Color,
-    size: Dp,
-    shape: Shape,
-    modifier: Modifier,
-    badge: (@Composable () -> Unit)? = null,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .background(color.copy(alpha = AVATAR_TINT_ALPHA), shape),
-            contentAlignment = Alignment.Center,
-            content = content
-        )
-        if (badge != null) {
-            // Filled with the page color, so the badge looks cut out of the avatar.
-            Box(
-                modifier = Modifier
-                    .align(BadgeAlignment)
-                    .size(AvatarBadgeSize)
-                    .background(MaterialTheme.colorScheme.background, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                badge()
-            }
-        }
-    }
-}
+/** An identity colour thinned to a wash on the card. */
+private fun avatarWash(color: Color, palette: PaperPalette): Color =
+    color.copy(alpha = if (palette.isDark) 0.24f else 0.14f).compositeOver(palette.card)
 
 @Composable
 private fun AvatarInitial(name: String, color: Color, size: Dp) {
@@ -164,32 +247,35 @@ private fun AvatarInitial(name: String, color: Color, size: Dp) {
     val fontSize = with(LocalDensity.current) { (size * 0.4f).toSp() }
     Text(
         text = initial,
-        fontFamily = BitchatFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = fontSize,
-        lineHeight = fontSize,
+        style = MaterialTheme.typography.titleMedium.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontSize = fontSize,
+            lineHeight = fontSize
+        ),
         color = color,
-        maxLines = 1
+        maxLines = 1,
+        // A picture, not text: the name stands next to it.
+        modifier = Modifier.clearAndSetSemantics {}
     )
 }
 
 /**
  * Who stands for a group in its avatar. We come last, because the others tell more about which
- * group it is, and in the color that marks us everywhere else.
+ * group it is, and in the orange that marks us everywhere else.
  */
 internal fun groupAvatarMembers(
     members: List<GroupMember>,
     myFingerprint: String,
-    palette: BitchatPalette
+    palette: PaperPalette
 ): List<AvatarMember> {
     val (own, others) = members.partition { it.fingerprint == myFingerprint }
     return others.map { AvatarMember(it.nickname, groupMemberColor(it.fingerprint, palette)) } +
         own.map { AvatarMember(it.nickname, palette.accentOrange) }
 }
 
-/** As in the group's chat, where people are known by the same short ID. */
-internal fun groupMemberColor(fingerprint: String, palette: BitchatPalette): Color =
-    colorForPeer(PeerIdentity.mesh(fingerprint.take(16)), palette)
+/** The colour a member has in the group's chat. */
+internal fun groupMemberColor(fingerprint: String, palette: PaperPalette): Color =
+    colorForPeer(PeerIdentity.fingerprint(fingerprint), palette)
 
 /** The first character as people see it, so that a leading emoji stays whole. */
 internal fun avatarInitial(name: String): String {
@@ -202,5 +288,89 @@ internal fun avatarInitial(name: String): String {
     return trimmed.substring(0, if (end == BreakIterator.DONE) trimmed.length else end).uppercase()
 }
 
-/** Bottom end, slightly outside the avatar so that the badge covers less of it. */
-private val BadgeAlignment = BiasAlignment(1.25f, 1.25f)
+/** A small card-coloured button that holds one status glyph on the edge of an avatar. */
+@Composable
+private fun AvatarMark(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(palette.card, CircleShape)
+            .then(
+                if (palette.isDark) Modifier.border(1.dp, palette.hairline, CircleShape) else Modifier
+            ),
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
+/**
+ * Unread count on a conversation, peer or channel: a small orange pill (orange is reserved for
+ * things addressed to you), or a plain sunken one when [isQuiet], for muted ones. Scales and fades in and out so a badge appearing while the sheet is
+ * open is noticed, and one clearing does not just blink away.
+ */
+@Composable
+internal fun PeerUnreadBadge(
+    count: Int,
+    modifier: Modifier = Modifier,
+    isQuiet: Boolean = false
+) {
+    val palette = LocalPaperPalette.current
+    AnimatedVisibility(
+        visible = count > 0,
+        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+            scaleIn(
+                initialScale = 0.5f,
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+            ),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+            scaleOut(
+                targetScale = 0.5f,
+                animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)
+            ),
+        modifier = modifier
+    ) {
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                .background(if (isQuiet) palette.sunken else palette.accentOrange, PaperShapes.Pill)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedCountLabel(
+                count = count,
+                text = if (count > 99) "99+" else count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                fontFamily = BitchatFontFamily,
+                color = if (isQuiet) palette.inkMuted else palette.onAccentOrange
+            )
+        }
+    }
+}
+
+/**
+ * A whispered presence line under a name: a status dot and a mono label (`DIRECT BLUETOOTH`).
+ *
+ * Purely visual. The same facts are announced by the avatar badge or the row description, so this
+ * line is hidden from accessibility services to avoid reading them twice.
+ */
+@Composable
+internal fun PeerPresenceLabel(
+    text: String,
+    dotColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.clearAndSetSemantics { },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PaperDot(color = dotColor, size = 6.dp)
+        MonoLabel(text = text)
+    }
+}

@@ -399,39 +399,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.string.permission_bluetooth_rationale` appears to be unused"
-        errorLine1="    &lt;string name=&quot;permission_bluetooth_rationale&quot;>Bluetooth permission is required for peer-to-peer messaging without internet.&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="4"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.permission_location_rationale` appears to be unused"
-        errorLine1="    &lt;string name=&quot;permission_location_rationale&quot;>Location permission is required to discover nearby devices via Bluetooth.&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="5"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.permission_notification_rationale` appears to be unused"
-        errorLine1="    &lt;string name=&quot;permission_notification_rationale&quot;>Notification permission is required to alert you of new messages.&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="6"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.string.nickname_hint` appears to be unused"
         errorLine1="    &lt;string name=&quot;nickname_hint&quot;>nickname&lt;/string>"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
@@ -443,45 +410,12 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.string.message_hint` appears to be unused"
-        errorLine1="    &lt;string name=&quot;message_hint&quot;>type a message…&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="8"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.string.channel_password_hint` appears to be unused"
         errorLine1="    &lt;string name=&quot;channel_password_hint&quot;>Password&lt;/string>"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/strings.xml"
             line="9"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.join_channel` appears to be unused"
-        errorLine1="    &lt;string name=&quot;join_channel&quot;>Join Channel&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="10"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.leave_channel` appears to be unused"
-        errorLine1="    &lt;string name=&quot;leave_channel&quot;>Leave&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="11"
             column="13"/>
     </issue>
 
@@ -509,17 +443,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.string.people` appears to be unused"
-        errorLine1="    &lt;string name=&quot;people&quot;>People&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="14"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.string.channels` appears to be unused"
         errorLine1="    &lt;string name=&quot;channels&quot;>Channels&lt;/string>"
         errorLine2="            ~~~~~~~~~~~~~~~">
@@ -531,34 +454,12 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.string.online_users` appears to be unused"
-        errorLine1="    &lt;string name=&quot;online_users&quot;>Online Users&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="16"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.string.no_one_connected` appears to be unused"
         errorLine1="    &lt;string name=&quot;no_one_connected&quot;>No one connected&lt;/string>"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/strings.xml"
             line="17"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.emergency_clear_hint` appears to be unused"
-        errorLine1="    &lt;string name=&quot;emergency_clear_hint&quot;>Triple tap to clear all data&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="18"
             column="13"/>
     </issue>
 
