@@ -41,7 +41,7 @@ internal class PlaceFeedLocationAccess(
     val request: () -> Unit
 )
 
-private val LocationPermissions = arrayOf(
+internal val LocationPermissions = arrayOf(
     Manifest.permission.ACCESS_COARSE_LOCATION,
     Manifest.permission.ACCESS_FINE_LOCATION
 )
@@ -127,14 +127,14 @@ internal fun rememberPlaceFeedLocationAccess(
 }
 
 /** Same destination as the location sheet's "Open Settings" for a denied permission. */
-private fun openAppDetailsSettings(context: Context) {
+internal fun openAppDetailsSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
         data = Uri.fromParts("package", context.packageName, null)
     }
     startSettings(context, intent)
 }
 
-private fun openLocationSourceSettings(context: Context) {
+internal fun openLocationSourceSettings(context: Context) {
     startSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
 }
 
@@ -147,7 +147,7 @@ private fun startSettings(context: Context, intent: Intent) {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

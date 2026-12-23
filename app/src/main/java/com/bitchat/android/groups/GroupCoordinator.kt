@@ -26,11 +26,12 @@ internal data class GroupStateSender(
 internal class GroupCoordinator(
     private val store: GroupStore,
     private val outbox: GroupOutbox,
-    private val environment: GroupEnvironment
+    private val environment: GroupEnvironment,
+    private val crewRadar: CrewRadarStore
 ) {
     private val keys = GroupKeyDelivery(store, environment)
-    private val messages = GroupMessageDelivery(store, outbox, environment)
-    private val inbox = GroupInbox(store, environment, onRouteLearned = messages::flush)
+    private val messages = GroupMessageDelivery(store, outbox, environment, crewRadar)
+    private val inbox = GroupInbox(store, environment, crewRadar, onRouteLearned = messages::flush)
 
     /** Events that arrived while the key store was unavailable. */
     private val deferred = ArrayDeque<() -> Unit>()
@@ -219,6 +220,46 @@ internal class GroupCoordinator(
         return messages.send(content, conversationID)
     }
 
+    /** Sends [content] for the message [messageID], which the conversation already shows. */
+    fun sendPrepared(messageID: String, content: String, conversationID: String): Boolean =
+        load() && messages.sendPrepared(messageID, content, conversationID)
+
+    /** Sends our Crew Mode pin. It is never queued, so that it cannot go out late. */
+    fun sendCrewLocation(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean = true
+    ): Boolean = sendCrewLocationDetailed(conversationID, location, viaRelays).accepted
+
+    internal fun sendCrewLocationDetailed(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean = true
+    ): CrewPinDispatch = if (load()) {
+        messages.sendCrewLocationDetailed(conversationID, location, viaRelays)
+    } else {
+        CrewPinDispatch.NOT_SENT
+    }
+
+    /**
+     * Sends a Crew Mode check-in, with our pin if [location] is set. Without a pin it is queued
+     * like any message. With one it is sent once, like a pin on its own.
+     */
+    fun sendCrewCheckIn(
+        conversationID: String,
+        status: CrewCheckInStatus,
+        location: CrewLocationBeacon?,
+        viaRelays: Boolean = true
+    ): Boolean {
+        if (!load()) {
+            environment.addGroupSystemMessage(
+                conversationID, environment.text(R.string.group_still_loading)
+            )
+            return false
+        }
+        return messages.sendCrewCheckIn(conversationID, status, location, viaRelays)
+    }
+
     fun markSeen(conversationID: String) {
         if (store.isReady) store.update(conversationID) { it.copy(isUnseen = false) }
     }
@@ -277,6 +318,7 @@ internal class GroupCoordinator(
 
     fun wipe(): Boolean {
         deferred.clear()
+        crewRadar.wipe()
         inbox.clear()
         store.groups.value.forEach { keys.removeGroup(it.peerID) }
         keys.onRelaysDisconnected()
@@ -316,10 +358,14 @@ internal class GroupCoordinator(
         val ownFingerprint = environment.myFingerprint() ?: return
         if (!state.group.isMember(ownFingerprint)) {
             if (existing == null) return
+            val wasViewing = environment.isViewing(existing.group.peerID)
             forget(existing.group, state.group.epoch)
             environment.addSystemMessage(
                 environment.text(R.string.group_removed_from, existing.group.name)
             )
+            if (!wasViewing) {
+                environment.notifyGroupRemoved(existing.group.peerID, existing.group.name)
+            }
             return
         }
 
@@ -342,21 +388,36 @@ internal class GroupCoordinator(
                 else emptyMap()
             )
         }
-        if (existing == null) announceMembership(accepted.group, senderFingerprint)
+        if (existing == null) {
+            announceMembership(accepted.group, senderFingerprint)
+        } else {
+            val wasAdmin = existing.group.isAdmin(ownFingerprint)
+            val isNowAdmin = accepted.group.isAdmin(ownFingerprint)
+            if (wasAdmin != isNowAdmin) {
+                environment.addGroupSystemMessage(
+                    conversationID,
+                    environment.text(
+                        if (isNowAdmin) R.string.group_self_promoted else R.string.group_self_demoted
+                    )
+                )
+                if (!environment.isViewing(conversationID)) {
+                    environment.notifyGroupAdminChanged(conversationID, accepted.group.name, isNowAdmin)
+                }
+            }
+        }
+        crewRadar.retainMembers(
+            conversationID, accepted.group.members.mapTo(HashSet()) { it.fingerprint }
+        )
         inbox.onStateAccepted(conversationID)
         keys.flush(conversationID)
         messages.flush()
     }
 
     private fun announceMembership(group: BitchatGroup, inviterFingerprint: String) {
-        val inviter = group.member(inviterFingerprint)?.nickname.orEmpty()
+        val inviter = group.member(inviterFingerprint)?.nickname.orEmpty().ifBlank { "?" }
         val notice = environment.text(R.string.group_joined, group.name, inviter)
         environment.addSystemMessage(notice)
-        environment.notify(
-            group.peerID,
-            environment.text(R.string.group_notification_title, inviter, group.name),
-            notice
-        )
+        environment.notifyGroupInvite(group.peerID, group.name, notice)
     }
 
     /**
@@ -382,6 +443,9 @@ internal class GroupCoordinator(
             ownFingerprint,
             invited
         ) ?: return null
+        crewRadar.retainMembers(
+            rotated.group.peerID, rotated.group.members.mapTo(HashSet()) { it.fingerprint }
+        )
         keys.flush(rotated.group.peerID)
         messages.flush()
         return rotated
@@ -390,9 +454,11 @@ internal class GroupCoordinator(
     private fun forget(group: BitchatGroup, throughEpoch: Long): Boolean {
         val conversationID = group.peerID
         if (!store.remove(conversationID, throughEpoch)) return false
+        environment.cancelPendingNostr(conversationID)
         messages.removeGroup(conversationID)
         keys.removeGroup(conversationID)
         inbox.removeGroup(conversationID)
+        crewRadar.removeGroup(conversationID)
         environment.deleteConversation(conversationID)
         return true
     }

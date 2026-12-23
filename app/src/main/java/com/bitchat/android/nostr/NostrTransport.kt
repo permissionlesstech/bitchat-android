@@ -7,16 +7,20 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Nostr transport for offline private messages and receipts.
@@ -29,6 +33,7 @@ class NostrTransport internal constructor(
     private val context: Context,
     // BLE short peer ID embedded in favorites (recipient-addressed) envelopes.
     // Geohash envelopes never carry it (see NostrEmbeddedBitChat).
+    @Volatile
     var senderPeerID: String = "",
     private val peerInteropStore: NostrPeerInteropStore = NostrPeerInteropStore.shared,
     private val accountIdentityProvider: () -> NostrIdentity? = {
@@ -42,15 +47,26 @@ class NostrTransport internal constructor(
     },
     private val accountEventSender: (NostrEvent, List<String>) -> Unit = { event, extraRelays ->
         NostrRelayManager.registerPendingGiftWrap(event.id)
-        NostrRelayManager.getInstance(context).sendEventToDirectMessageRelays(event, extraRelays)
+        NostrRelayManager.getInstance(context).sendEventToDirectMessageRelays(
+            event,
+            extraRelays,
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+        )
     },
     /** Sends an already-dispatched event to recipient inbox relays only (no default relays). */
     private val accountInboxEventSender: (NostrEvent, List<String>) -> Unit = { event, inboxRelays ->
-        NostrRelayManager.getInstance(context).sendEventToInboxRelays(event, inboxRelays)
+        NostrRelayManager.getInstance(context).sendEventToInboxRelays(
+            event,
+            inboxRelays,
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+        )
     },
     private val geohashEventSender: (NostrEvent) -> Unit = { event ->
         NostrRelayManager.registerPendingGiftWrap(event.id)
-        NostrRelayManager.getInstance(context).sendEvent(event)
+        NostrRelayManager.getInstance(context).sendEvent(
+            event,
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+        )
     },
     private val nowSeconds: () -> Int = { (System.currentTimeMillis() / 1000).toInt() },
     dispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -69,6 +85,8 @@ class NostrTransport internal constructor(
         @Volatile
         private var INSTANCE: NostrTransport? = null
 
+        fun tryGetInstance(): NostrTransport? = INSTANCE
+
         fun getInstance(context: Context): NostrTransport {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: NostrTransport(context.applicationContext).also { INSTANCE = it }
@@ -82,7 +100,8 @@ class NostrTransport internal constructor(
     )
 
     private val readQueue = ConcurrentLinkedQueue<QueuedRead>()
-    private var isSendingReadAcks = false
+    private val isSendingReadAcks = AtomicBoolean(false)
+    private val panicGeneration = AtomicLong(0L)
     private val transportScope = CoroutineScope(dispatcher + SupervisorJob())
 
     val myPeerID: String get() = senderPeerID
@@ -93,8 +112,10 @@ class NostrTransport internal constructor(
         recipientNickname: String,
         messageID: String
     ) {
+        val generation = panicGeneration.get()
         transportScope.launch {
             try {
+                if (panicGeneration.get() != generation) return@launch
                 val recipientNostrPubkey = resolveNostrPublicKey(to)
                 if (recipientNostrPubkey == null) {
                     Log.w(TAG, "No Nostr public key found for peerID: $to")
@@ -115,6 +136,7 @@ class NostrTransport internal constructor(
 
                 val mode = peerInteropStore.mode(recipientHex)
                 if (mode == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT) {
+                    if (panicGeneration.get() != generation) return@launch
                     sendStandardNip17Plaintext(content, recipientHex, senderIdentity)
                     return@launch
                 }
@@ -149,7 +171,10 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
+                if (panicGeneration.get() != generation) return@launch
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send private message via Nostr: ${e.message}")
             }
@@ -165,8 +190,10 @@ class NostrTransport internal constructor(
         recipientPubkeyHex: String,
         messageID: String
     ) {
+        val generation = panicGeneration.get()
         transportScope.launch {
             try {
+                if (panicGeneration.get() != generation) return@launch
                 val recipientHex = ContactIdentityResolver.nostrPubkeyHex(recipientPubkeyHex) ?: return@launch
                 val senderIdentity = accountIdentityProvider()
                 if (senderIdentity == null) {
@@ -176,6 +203,7 @@ class NostrTransport internal constructor(
 
                 val mode = peerInteropStore.mode(recipientHex)
                 if (mode == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT) {
+                    if (panicGeneration.get() != generation) return@launch
                     sendStandardNip17Plaintext(content, recipientHex, senderIdentity)
                     return@launch
                 }
@@ -196,7 +224,10 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
+                if (panicGeneration.get() != generation) return@launch
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account DM via Nostr: ${e.message}")
             }
@@ -209,45 +240,50 @@ class NostrTransport internal constructor(
     }
 
     private fun processReadQueueIfNeeded() {
-        if (isSendingReadAcks) return
         if (readQueue.isEmpty()) return
-
-        isSendingReadAcks = true
-        sendNextReadAck()
+        if (!isSendingReadAcks.compareAndSet(false, true)) return
+        sendNextReadAck(panicGeneration.get())
     }
 
-    private fun sendNextReadAck() {
+    private fun sendNextReadAck(generation: Long) {
+        if (panicGeneration.get() != generation) return
         val item = readQueue.poll()
         if (item == null) {
-            isSendingReadAcks = false
+            if (panicGeneration.get() == generation) {
+                isSendingReadAcks.set(false)
+                if (!readQueue.isEmpty()) {
+                    processReadQueueIfNeeded()
+                }
+            }
             return
         }
 
         transportScope.launch {
             try {
+                if (panicGeneration.get() != generation) return@launch
                 val recipientNostrPubkey = resolveNostrPublicKey(item.peerID)
                 if (recipientNostrPubkey == null) {
                     Log.w(TAG, "No Nostr public key found for read receipt to: ${item.peerID}")
-                    scheduleNextReadAck()
+                    scheduleNextReadAck(generation)
                     return@launch
                 }
 
                 val senderIdentity = accountIdentityProvider()
                 if (senderIdentity == null) {
                     Log.e(TAG, "No Nostr identity available for read receipt")
-                    scheduleNextReadAck()
+                    scheduleNextReadAck(generation)
                     return@launch
                 }
 
                 val recipientHex = ContactIdentityResolver.nostrPubkeyHex(recipientNostrPubkey)
                 if (recipientHex == null) {
-                    scheduleNextReadAck()
+                    scheduleNextReadAck(generation)
                     return@launch
                 }
 
                 val mode = peerInteropStore.mode(recipientHex)
                 if (mode == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT) {
-                    scheduleNextReadAck()
+                    scheduleNextReadAck(generation)
                     return@launch
                 }
 
@@ -259,7 +295,7 @@ class NostrTransport internal constructor(
                 )
                 if (ack == null) {
                     Log.e(TAG, "NostrTransport: failed to embed READ ack")
-                    scheduleNextReadAck()
+                    scheduleNextReadAck(generation)
                     return@launch
                 }
 
@@ -270,19 +306,24 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
+                if (panicGeneration.get() != generation) return@launch
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
-                scheduleNextReadAck()
+                scheduleNextReadAck(generation)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send read receipt via Nostr: ${e.message}")
-                scheduleNextReadAck()
+                scheduleNextReadAck(generation)
             }
         }
     }
 
-    private fun scheduleNextReadAck() {
+    private fun scheduleNextReadAck(generation: Long) {
+        if (panicGeneration.get() != generation) return
         transportScope.launch {
             delay(READ_ACK_INTERVAL)
-            isSendingReadAcks = false
+            if (panicGeneration.get() != generation) return@launch
+            isSendingReadAcks.set(false)
             processReadQueueIfNeeded()
         }
     }
@@ -661,6 +702,18 @@ class NostrTransport internal constructor(
             Log.e(TAG, "Failed to resolve Nostr public key for $peerID: ${e.message}")
             return null
         }
+    }
+
+    /** Clears queued receipts, rumor timestamps, in-flight sends, and pre-panic peer identity during panic wipe. */
+    fun clearForPanic() {
+        panicGeneration.incrementAndGet()
+        transportScope.coroutineContext.cancelChildren()
+        readQueue.clear()
+        isSendingReadAcks.set(false)
+        synchronized(lastRumorCreatedAt) {
+            lastRumorCreatedAt.clear()
+        }
+        senderPeerID = ""
     }
 
     fun cleanup() {

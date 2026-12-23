@@ -7,6 +7,9 @@ is shared with iOS.
 
 Media for contacts on the mesh uses [PRIVATE_MEDIA_V1.md](PRIVATE_MEDIA_V1.md).
 
+Photos and voice notes in private groups always travel this way. Their reference is an
+ordinary group message ([PRIVATE_GROUPS.md](PRIVATE_GROUPS.md#voice-and-photos)).
+
 ## Encrypted file
 
 - AES-256-GCM with a new random key for every file and no associated data.

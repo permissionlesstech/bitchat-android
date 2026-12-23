@@ -10,7 +10,9 @@ import com.bitchat.android.mesh.PowerManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.random.asKotlinRandom
 
 /**
@@ -28,6 +31,8 @@ import kotlin.random.asKotlinRandom
  */
 object NostrBackgroundRuntime {
     private const val TAG = "NostrBackground"
+    private const val ACCOUNT_DM_SUBSCRIBE_INITIAL_RETRY_MS = 5_000L
+    private const val ACCOUNT_DM_SUBSCRIBE_MAX_RETRY_MS = 60_000L
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val random = SecureRandom().asKotlinRandom()
@@ -36,6 +41,8 @@ object NostrBackgroundRuntime {
     internal val participants = GeohashParticipantStore()
 
     @Volatile private var initialized = false
+    @Volatile private var accountDmSubscribedPubkey: String? = null
+    private var accountDmSubscribeRetryJob: Job? = null
     @Volatile private var activeGeohash: String? = null
     @Volatile private var activeGeohashLiveToken: Long? = null
     @Volatile private var conversationGeohash: String? = null
@@ -46,6 +53,15 @@ object NostrBackgroundRuntime {
     private lateinit var locationChannels: LocationChannelManager
     private lateinit var eventProcessor: NostrBackgroundEventProcessor
     private val dmRelayListRetry = DmRelayListRetry(scope, attempt = { publishDmRelayListIfConnected() })
+    private val geohashEventListeners = CopyOnWriteArraySet<(NostrEvent, String, Long?) -> Unit>()
+
+    fun addGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.add(listener)
+    }
+
+    fun removeGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.remove(listener)
+    }
 
     fun initialize(app: Application) {
         synchronized(lock) {
@@ -62,25 +78,51 @@ object NostrBackgroundRuntime {
         }
 
         subscriptions.connect()
-        subscribeAccountDm()
         observeDirectMessageRelayConnectivity()
         observeSelectedChannel()
         startPresenceScheduler()
+        ensureAccountDmSubscribed()
     }
 
     fun resetSubscriptions() {
         if (!initialized) return
         // A retry for the previous identity's list must not outlive it.
         dmRelayListRetry.cancel()
+        synchronized(lock) {
+            accountDmSubscribedPubkey = null
+            accountDmSubscribeRetryJob?.cancel()
+            accountDmSubscribeRetryJob = null
+        }
         subscriptions.unsubscribeAllOwned()
         scope.launch {
             // Let CLOSE frames be queued before replacing the deterministic IDs.
             delay(100)
-            subscribeAccountDm()
+            if (!initialized) return@launch
+            ensureAccountDmSubscribed()
             activeGeohash?.let { geohash ->
                 subscribeSelectedGeohash(geohash, activeGeohashLiveToken)
             }
         }
+    }
+
+    /**
+     * Permanently silences all background Nostr subscriptions, retry timers, and presence
+     * heartbeats during panic teardown without scheduling a re-subscribe.
+     */
+    fun stopForPanic() {
+        synchronized(lock) {
+            if (!initialized) return
+            initialized = false
+            accountDmSubscribedPubkey = null
+            accountDmSubscribeRetryJob?.cancel()
+            accountDmSubscribeRetryJob = null
+        }
+        dmRelayListRetry.cancel()
+        scope.coroutineContext.cancelChildren()
+        activeGeohash = null
+        activeGeohashLiveToken = null
+        conversationGeohash = null
+        runCatching { subscriptions.unsubscribeAllOwned() }
     }
 
     fun ensureConversationDm(geohash: String) {
@@ -100,31 +142,91 @@ object NostrBackgroundRuntime {
         )
     }
 
-    private fun subscribeAccountDm() {
-        val identity = NostrIdentityBridge.getCurrentNostrIdentity(application) ?: return
-        subscriptions.subscribeGiftWraps(
-            pubkey = identity.publicKeyHex,
-            sinceMs = System.currentTimeMillis() - 172_800_000L,
-            id = "chat-messages",
-            handler = { event ->
-                eventProcessor.onAccountDm(event, identity)
+    private fun ensureAccountDmSubscribed(fromRetry: Boolean = false) {
+        if (!initialized) return
+        val identity = runCatching {
+            NostrIdentityBridge.getCurrentNostrIdentity(application)
+        }.onFailure {
+            Log.w(TAG, "Account Nostr identity unavailable during subscribe; scheduling retry")
+        }.getOrNull()
+        if (identity == null) {
+            if (!fromRetry) scheduleAccountDmSubscribeRetry()
+            return
+        }
+        val shouldSubscribe = synchronized(lock) {
+            if (!initialized || accountDmSubscribedPubkey == identity.publicKeyHex) {
+                false
+            } else {
+                accountDmSubscribedPubkey = identity.publicKeyHex
+                if (!fromRetry) {
+                    accountDmSubscribeRetryJob?.cancel()
+                }
+                accountDmSubscribeRetryJob = null
+                true
             }
-        )
+        }
+        if (shouldSubscribe) {
+            try {
+                subscriptions.subscribeGiftWraps(
+                    pubkey = identity.publicKeyHex,
+                    sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
+                    id = "chat-messages",
+                    handler = { event ->
+                        eventProcessor.onAccountDm(event, identity)
+                    }
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to subscribe account DM gift wraps; scheduling retry: ${e.message}")
+                synchronized(lock) {
+                    if (accountDmSubscribedPubkey == identity.publicKeyHex) {
+                        accountDmSubscribedPubkey = null
+                    }
+                }
+                if (!fromRetry) scheduleAccountDmSubscribeRetry()
+                return
+            }
+        }
         publishDmRelayListIfConnected()
+    }
+
+    private fun scheduleAccountDmSubscribeRetry() {
+        synchronized(lock) {
+            if (!initialized || accountDmSubscribedPubkey != null || accountDmSubscribeRetryJob?.isActive == true) {
+                return
+            }
+            accountDmSubscribeRetryJob = scope.launch {
+                var backoffMs = ACCOUNT_DM_SUBSCRIBE_INITIAL_RETRY_MS
+                try {
+                    while (initialized && accountDmSubscribedPubkey == null) {
+                        delay(backoffMs)
+                        if (!initialized || accountDmSubscribedPubkey != null) break
+                        ensureAccountDmSubscribed(fromRetry = true)
+                        backoffMs = (backoffMs * 2).coerceAtMost(ACCOUNT_DM_SUBSCRIBE_MAX_RETRY_MS)
+                    }
+                } finally {
+                    synchronized(lock) {
+                        if (accountDmSubscribeRetryJob === coroutineContext[Job]) {
+                            accountDmSubscribeRetryJob = null
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun observeDirectMessageRelayConnectivity() {
         val relayManager = NostrRelayManager.getInstance(application)
         val defaultRelays = NostrRelayManager.defaultRelays().toSet()
         scope.launch {
-            // Every newly connected default relay is another chance to publish: the publisher
-            // skips a list that is already confirmed or in flight.
+            // Every newly connected default relay is another chance to ensure the account DM
+            // subscription is active (self-healing if identity storage wasn't ready at startup)
+            // and publish our DM relay list.
             relayManager.relays
                 .map { relays -> relays.filter { it.isConnected && it.url in defaultRelays }.map { it.url }.toSet() }
                 .distinctUntilChanged()
                 .collect { connected ->
                     if (connected.isNotEmpty()) {
-                        publishDmRelayListIfConnected()
+                        ensureAccountDmSubscribed()
                     }
                 }
         }
@@ -197,8 +299,9 @@ object NostrBackgroundRuntime {
             id = "geohash-$geohash",
             handler = { event ->
                 eventProcessor.onGeohashMessage(event, geohash)
-                com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
-                    ?.onRelayGeohashEvent(event, geohash)
+                geohashEventListeners.forEach { listener ->
+                    runCatching { listener(event, geohash, liveLocationToken) }
+                }
             },
             liveLocationToken = liveLocationToken
         )
@@ -215,7 +318,7 @@ object NostrBackgroundRuntime {
                 val identity = NostrIdentityBridge.deriveIdentity(geohash, application)
                 subscriptions.subscribeGiftWraps(
                     pubkey = identity.publicKeyHex,
-                    sinceMs = System.currentTimeMillis() - 172_800_000L,
+                    sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
                     id = subscriptionId,
                     handler = { event ->
                         eventProcessor.onGeohashDm(event, geohash, identity)
@@ -292,7 +395,8 @@ object NostrBackgroundRuntime {
                                     geohash = geohash,
                                     includeDefaults = false,
                                     nRelays = 5,
-                                    liveLocationToken = token
+                                    liveLocationToken = token,
+                                    queueWhenOffline = false
                                 )
                             }
                         } catch (e: CancellationException) {

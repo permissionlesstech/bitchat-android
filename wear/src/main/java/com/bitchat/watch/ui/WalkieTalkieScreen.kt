@@ -103,10 +103,11 @@ import com.bitchat.android.ui.walkie.WalkieTransmitter
 import com.bitchat.android.ui.walkie.asWalkieRecorder
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -181,10 +182,12 @@ fun WalkieTalkieScreen(
     val canStreamLive = when (target) {
         WalkieTarget.PublicMesh -> mesh != null && peers.isNotEmpty()
         is WalkieTarget.Direct -> mesh != null && sessionEstablished
+        // The watch is in no groups, so it never opens on one.
+        is WalkieTarget.Group -> false
     }
     val readiness = WalkieTalkieRules.readiness(liveEnabled, canStreamLive)
     val talker = WalkieTalkieRules.talkerFor(target, talkers)
-    val talkerColor = talker?.let { colorForPeer(it.nickname + it.peerID, palette) }
+    val talkerColor = talker?.let { colorForPeer(PeerIdentity.mesh(it.peerID), palette) }
     val talkerLabel = talker?.let { "@" + ((target as? WalkieTarget.Direct)?.displayName ?: it.nickname) }
 
     val scope = rememberCoroutineScope()
@@ -472,7 +475,8 @@ private fun ChannelLine(
             val (name, nameColor) = when (target) {
                 WalkieTarget.PublicMesh -> "#mesh" to colors.primary
                 is WalkieTarget.Direct ->
-                    "@${target.displayName}" to colorForPeer(target.displayName + target.peerID, palette)
+                    "@${target.displayName}" to colorForPeer(PeerIdentity.mesh(target.peerID), palette)
+                is WalkieTarget.Group -> "#${target.name}" to colors.primary
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

@@ -1,0 +1,414 @@
+package com.bitchat.android.ui.session
+
+import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.ui.MediaSendingManager
+import com.bitchat.android.model.BitchatMessageType
+import android.app.Application
+import com.bitchat.android.R
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.PrivateMessagePacket
+import com.bitchat.android.model.ReactionTargets
+import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.nostr.AccountNostrConversations
+import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.NostrPeerInteropStore
+import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.services.ConversationAliasResolver
+import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.ui.ChannelManager
+import com.bitchat.android.ui.ChatState
+import com.bitchat.android.ui.CommandHost
+import com.bitchat.android.ui.CommandProcessor
+import com.bitchat.android.ui.MessageManager
+import com.bitchat.android.ui.PrivateChatManager
+import com.bitchat.android.ui.reactions.ReactionSendPacer
+import com.bitchat.android.ui.replies.ComposerReplies
+import com.bitchat.android.ui.replies.privateComposerKey
+import dagger.hilt.android.scopes.ActivityRetainedScoped
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.util.Date
+import javax.inject.Inject
+
+/**
+ * Coordinates sending public, channel, geohash, private, and group messages, IRC commands,
+ * quoted replies, and paced emoji reactions.
+ */
+@ActivityRetainedScoped
+class MessageSender @Inject constructor(
+    private val application: Application,
+    private val state: ChatState,
+    private val messageManager: MessageManager,
+    private val channelManager: ChannelManager,
+    private val privateChatManager: PrivateChatManager,
+    private val commandProcessor: CommandProcessor,
+    private val geohashSession: GeohashSession,
+    private val groupChatSession: GroupChatSession,
+    private val privateChatSession: PrivateChatSession,
+    private val contactFavorites: ContactFavorites,
+    private val mediaSendingManager: MediaSendingManager,
+    private val meshAccess: MeshAccess,
+    private val sessionScope: ChatSessionScope
+) : CommandHost {
+
+    private val reactionPacer = ReactionSendPacer(sessionScope.scope)
+    private val composerReplies = ComposerReplies()
+
+    val replyTargets: StateFlow<Map<String, ReplyTarget>> = composerReplies.targets
+
+    fun startReply(composer: String, target: ReplyTarget) {
+        composerReplies.set(composer, target)
+    }
+
+    fun cancelReply(composer: String) {
+        composerReplies.cancel(composer)
+    }
+
+    fun clearAllReplies() {
+        composerReplies.clearAll()
+    }
+
+    override fun sendGroupMessage(
+        content: String,
+        groupPeerID: String,
+        onAccepted: (Boolean) -> Unit
+    ) {
+        groupChatSession.sendGroupMessage(content, groupPeerID, onAccepted)
+    }
+
+    override fun handleGroupCommand(arguments: List<String>, onResult: (String) -> Unit) {
+        groupChatSession.handleGroupCommand(
+            arguments = arguments,
+            onOpenGroup = privateChatSession::openGroup,
+            onResult = onResult
+        )
+    }
+
+    override fun routePrivateMessage(
+        content: String,
+        peerID: String,
+        recipientNickname: String,
+        messageId: String
+    ) {
+        val route = MessageRouter
+            .getInstance(application, meshAccess.unified)
+            .sendPrivate(content, peerID, recipientNickname, messageId)
+        when (route) {
+            MessageRouter.RouteResult.NOSTR ->
+                messageManager.updateMessageDeliveryStatus(messageId, DeliveryStatus.Sent)
+            MessageRouter.RouteResult.DROPPED ->
+                messageManager.updateMessageDeliveryStatus(
+                    messageId,
+                    SEND_FAILED
+                )
+            else -> Unit
+        }
+    }
+
+    override fun onOpenPrivateChat(peerID: String) {
+        privateChatSession.showSheet(peerID)
+    }
+
+    override fun blockPerson(peerID: String): Boolean = privateChatSession.blockPerson(peerID)
+
+    override fun unblockPerson(peerID: String): Boolean = privateChatSession.unblockPerson(peerID)
+
+    override fun blockUserInGeohash(targetNickname: String, pubkeyHex: String?) {
+        geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)
+    }
+
+    override fun groupCommandsMeshOnlyMessage(): String =
+        application.getString(R.string.group_commands_mesh_only)
+
+    fun sendMessage(
+        content: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        if (content.isEmpty()) {
+            onAccepted(false)
+            return
+        }
+
+        if (content.startsWith("/")) {
+            val mesh = meshAccess.unified
+            val selectedLocationForCommand = state.selectedLocationChannel.value
+            commandProcessor.processCommand(
+                command = content,
+                meshService = mesh,
+                myPeerID = mesh.myPeerID,
+                onSendMessage = { messageContent, mentions, channel, timestampMs ->
+                    if (channel == null && selectedLocationForCommand is ChannelID.Location) {
+                        geohashSession.sendGeohashMessage(
+                            messageContent,
+                            selectedLocationForCommand.channel,
+                            mesh.myPeerID,
+                            state.getNicknameValue()
+                        )
+                    } else if (channel != null && channelManager.refuseSendIfPasswordProtected(channel)) {
+                        // Refused with a visible notice; never falls back to plaintext.
+                    } else {
+                        mesh.sendMessage(messageContent, mentions, channel, timestampMs)
+                    }
+                },
+                host = this
+            )
+            onAccepted(true)
+            return
+        }
+
+        val selectedPeer = state.getSelectedPrivateChatPeerValue()
+        if (selectedPeer != null) {
+            sendPrivateConversationMessage(selectedPeer, content, onAccepted)
+        } else {
+            onAccepted(sendPublicTimelineMessage(content))
+        }
+    }
+
+    /** Sends [content] to the public timeline on screen; returns false when it was refused. */
+    fun sendPublicTimelineMessage(content: String): Boolean {
+        val mesh = meshAccess.unified
+        val currentChannelValue = state.getCurrentChannelValue()
+        val selectedLocationChannel = state.selectedLocationChannel.value
+        if (currentChannelValue == null && selectedLocationChannel is ChannelID.Location) {
+            geohashSession.sendGeohashMessage(
+                content,
+                selectedLocationChannel.channel,
+                mesh.myPeerID,
+                state.getNicknameValue()
+            )
+            return true
+        }
+
+        val mentions = messageManager.parseMentions(
+            content,
+            mesh.getPeerNicknames().values.toSet(),
+            state.getNicknameValue()
+        )
+        if (currentChannelValue != null &&
+            channelManager.refuseSendIfPasswordProtected(currentChannelValue)
+        ) {
+            return false
+        }
+
+        val message = BitchatMessage(
+            sender = state.getNicknameValue() ?: mesh.myPeerID,
+            content = content,
+            timestamp = Date(),
+            isRelay = false,
+            senderPeerID = mesh.myPeerID,
+            mentions = if (mentions.isNotEmpty()) mentions else null,
+            channel = currentChannelValue
+        )
+
+        if (currentChannelValue != null) {
+            channelManager.addChannelMessage(currentChannelValue, message, mesh.myPeerID)
+        } else {
+            messageManager.addMessage(message)
+        }
+        mesh.sendMessage(content, mentions, currentChannelValue, message.timestamp.time)
+        return true
+    }
+
+    /**
+     * Sends [text] typed into the timeline [composer], quoting the message it replies to.
+     * The reply ends once the message is accepted.
+     */
+    fun sendComposerMessage(
+        composer: String,
+        text: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        val target = replyTargets.value[composer]
+        sendMessage(composerReplies.payload(composer, text)) { accepted ->
+            if (accepted && target != null) composerReplies.sent(composer, target)
+            onAccepted(accepted)
+        }
+    }
+
+    /** Like [sendComposerMessage], for the private chat composer for [sheetPeerID]. */
+    fun sendPrivateChatSheetComposerMessage(
+        sheetPeerID: String,
+        text: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        val composer = privateComposerKey(sheetPeerID)
+        val target = replyTargets.value[composer]
+        val limit = if (GroupIds.isGroup(sheetPeerID)) null
+        else PrivateMessagePacket.MAX_PLAIN_CONTENT_BYTES
+        sendPrivateChatSheetMessage(
+            sheetPeerID,
+            composerReplies.payload(composer, text, limit)
+        ) { accepted ->
+            if (accepted && target != null) composerReplies.sent(composer, target)
+            onAccepted(accepted)
+        }
+    }
+
+    fun toggleReaction(
+        message: BitchatMessage,
+        emoji: String,
+        conversationPeerID: String? = null
+    ) {
+        val targetID = ReactionTargets.targetID(message) ?: return
+        if (message.isPrivate != (conversationPeerID != null)) return
+        // Plain NIP-17 clients have no BitChat reactions; they would see the encoded text.
+        if (conversationPeerID != null &&
+            AccountNostrConversations.isStandardNip17Plaintext(conversationPeerID)
+        ) return
+        val payload = MessageReactionCodec.encode(emoji, targetID)
+        if (MessageReactionCodec.parse(payload) == null) return
+
+        reactionPacer.submit(payload) {
+            if (conversationPeerID != null) {
+                sendPrivateChatSheetMessage(conversationPeerID, payload)
+            } else {
+                sendPublicTimelineMessage(payload)
+            }
+        }
+    }
+
+    /**
+     * Sends text typed into the private-chat composer for [sheetPeerID].
+     * Never falls through to the public timeline or a different selected conversation.
+     */
+    fun sendPrivateChatSheetMessage(
+        sheetPeerID: String,
+        content: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        if (content.isEmpty()) {
+            onAccepted(false)
+            return
+        }
+
+        if (content.startsWith("/")) {
+            val selectedPeer = state.getSelectedPrivateChatPeerValue()
+            if (selectedPeer != null && privateChatSession.isSameConversation(selectedPeer, sheetPeerID)) {
+                sendMessage(content, onAccepted)
+            } else {
+                onAccepted(false)
+            }
+            return
+        }
+
+        val blocked = privateChatManager.isPeerBlocked(sheetPeerID)
+        sendPrivateConversationMessage(sheetPeerID, content) { accepted ->
+            onAccepted(accepted)
+            if (blocked && !accepted) {
+                privateChatSession.closeIfShowing(sheetPeerID)
+            }
+        }
+    }
+
+    /**
+     * Sends a private message that failed once more, in place: it keeps its ID, so a recipient who
+     * did get it the first time will not see it twice. See [MediaSendingManager.retryFailed] for
+     * media.
+     *
+     * [message] is what the screen showed. Nothing is sent if it has arrived since, or is already
+     * being sent again. A Crew Mode check-in is refused: sent as text it would lose its signed
+     * status and position, so an SOS would alert nobody.
+     */
+    fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) {
+        if (!message.isPrivate) return
+        if (isCrewCheckIn(message, conversationPeerID)) return
+        if (message.type != BitchatMessageType.Message) {
+            mediaSendingManager.retryFailed(message, conversationPeerID)
+            return
+        }
+        if (!messageManager.claimFailedPrivateMessage(message.id)) return
+        sessionScope.scope.launch {
+            if (GroupIds.isGroup(conversationPeerID)) {
+                if (!groupChatSession.resend(message, conversationPeerID)) {
+                    messageManager.updateMessageDeliveryStatus(message.id, SEND_FAILED)
+                }
+            } else {
+                routePrivateMessage(
+                    content = message.content,
+                    peerID = ContactDirectory.canonicalConversationId(conversationPeerID),
+                    recipientNickname = message.recipientNickname.orEmpty(),
+                    messageId = message.id
+                )
+            }
+        }
+    }
+
+    private fun sendPrivateConversationMessage(
+        targetPeerID: String,
+        content: String,
+        onAccepted: (Boolean) -> Unit
+    ) {
+        if (GroupIds.isGroup(targetPeerID)) {
+            groupChatSession.sendGroupMessage(content, targetPeerID, onAccepted)
+            return
+        }
+        val mesh = meshAccess.unified
+        val destination = ContactDirectory.canonicalConversationId(
+            ConversationAliasResolver.resolveCanonicalPeerID(
+                selectedPeerID = targetPeerID,
+                connectedPeers = state.getConnectedPeersValue(),
+                meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
+                nostrPubHexForAlias = { alias ->
+                    NostrPeerInteropStore.shared.accountDmPubkey(alias)
+                        ?: GeohashAliasRegistry.get(alias)
+                },
+                findNoiseKeyForNostr = { key ->
+                    FavoritesPersistenceService.shared.findNoiseKey(key)
+                }
+            )
+        )
+        if (
+            destination != state.getSelectedPrivateChatPeerValue() &&
+            !privateChatManager.isPeerBlocked(destination)
+        ) {
+            privateChatManager.startPrivateChat(destination, mesh)
+            if (state.getPrivateChatSheetPeerValue() != null) {
+                privateChatSession.showSheet(destination)
+            }
+        }
+
+        val recipientNickname = contactFavorites.nicknameForPeer(destination)
+        sessionScope.scope.launch {
+            val accepted = privateChatManager.sendPrivateMessageDurably(
+                content,
+                destination,
+                recipientNickname,
+                state.getNicknameValue(),
+                mesh.myPeerID
+            ) { messageContent, peerID, recipientNicknameParam, messageId ->
+                val router = MessageRouter.getInstance(application, mesh)
+                val route = router.sendPrivate(
+                    messageContent,
+                    peerID,
+                    recipientNicknameParam,
+                    messageId
+                )
+                when (route) {
+                    MessageRouter.RouteResult.NOSTR ->
+                        messageManager.updateMessageDeliveryStatus(messageId, DeliveryStatus.Sent)
+                    MessageRouter.RouteResult.DROPPED ->
+                        messageManager.updateMessageDeliveryStatus(
+                            messageId,
+                            SEND_FAILED
+                        )
+                    else -> Unit
+                }
+            }
+            onAccepted(accepted)
+        }
+    }
+
+    companion object {
+        /** Whether [message] is a check-in to a group, which only Crew Radar can send again. */
+        internal fun isCrewCheckIn(message: BitchatMessage, conversationPeerID: String): Boolean =
+            message.type == BitchatMessageType.Message && GroupIds.isGroup(conversationPeerID) &&
+                CrewCheckInStatus.ofFallbackText(message.content) != null
+
+        private val SEND_FAILED = DeliveryStatus.Failed("Message could not be sent")
+    }
+}

@@ -71,7 +71,7 @@ internal interface GroupEnvironment {
 
     /** Requires a peer ID from [connectedPeerID]. */
     fun sendState(payload: ByteArray, kind: PendingState, peerID: String)
-    fun broadcastMessage(payload: ByteArray)
+    fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean = true)
 
     val isNostrConnected: Boolean
     /** [onResult] gets true once a relay has accepted the event. */
@@ -79,12 +79,37 @@ internal interface GroupEnvironment {
         payload: ByteArray,
         kind: PendingState,
         pubkeyHex: String,
+        conversationID: String? = null,
         onResult: (Boolean) -> Unit
     )
-    fun sendMessageViaNostr(payload: ByteArray, pubkeyHex: String, onResult: (Boolean) -> Unit)
+    fun sendMessageViaNostr(
+        payload: ByteArray,
+        pubkeyHex: String,
+        conversationID: String? = null,
+        onResult: (Boolean) -> Unit
+    )
+
+    /**
+     * Publishes an ephemeral payload (such as a Crew Mode pin or located check-in) to currently
+     * connected relays only, without queuing for offline/connecting inbox relays.
+     */
+    fun sendEphemeralMessageViaNostr(
+        conversationID: String,
+        payload: ByteArray,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    ) = sendMessageViaNostr(payload, pubkeyHex, conversationID, onResult)
+
+    /** Cancels any queued Nostr publications belonging to [conversationID]. */
+    fun cancelPendingNostr(conversationID: String) = Unit
 
     /** Returns false if the message is already known. */
     fun appendMessage(conversationID: String, message: BitchatMessage): Boolean
+    /**
+     * Gives the row of a voice message already heard live the identity of its finalized [message].
+     * Returns false if it was not heard, so that the message still has to be appended.
+     */
+    fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean
     /** The messages shown in [conversationID], oldest first. */
     fun conversation(conversationID: String): List<BitchatMessage>
     fun setDeliveryStatus(messageID: String, status: DeliveryStatus)
@@ -93,6 +118,16 @@ internal interface GroupEnvironment {
     fun addSystemMessage(text: String)
     fun isViewing(conversationID: String): Boolean
     fun notify(conversationID: String, title: String, text: String)
+    fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
+    fun notifyGroupRemoved(conversationID: String, groupName: String)
+    fun notifyGroupAdminChanged(conversationID: String, groupName: String, isNowAdmin: Boolean)
+    fun notifyCrewCheckIn(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        checkIn: CrewCheckInPayload,
+        hasLocation: Boolean
+    )
 
     fun text(@StringRes id: Int, vararg arguments: Any): String
     fun schedule(delayMs: Long, action: () -> Unit): Cancellable

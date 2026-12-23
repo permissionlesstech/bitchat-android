@@ -111,6 +111,12 @@
             android:theme="@style/Theme.BitchatAndroid"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".panic.ProcessRestartActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":restart"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"

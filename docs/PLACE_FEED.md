@@ -31,6 +31,9 @@ All events use the shared Nostr wire format and are compatible with `permissionl
   - Tags: `["e", "<target-id>"]`, optional `["g", "<geohash>"]`.
   - Author-pubkey verified before removing a post, reply, or reaction.
   - Out-of-order deletions (common during descending relay backfill) are buffered per target ID (bounded LRU, capped at 64 `e` tags per deletion event) so delayed replays are suppressed on arrival.
+- **Internet Gateway Carrier Interop (`0x28`)**:
+  - When relays are disconnected, Place Feed posts/replies (`kind 1`), reactions (`kind 7`), and geohash-tagged deletions (`kind 5`) uplink to a reachable mesh peer advertising `PeerCapabilities.GATEWAY` via `TO_GATEWAY` carriers (respecting `LiveLocationPrivacyGate` tokens and never falling back to default relays when geo-relay lookup fails).
+  - Enabled gateways with Place Feed open rebroadcast verified live relay events (and fresh `< 15m` backfill) with a canonical lowercase `g` tag as `FROM_GATEWAY` broadcasts. Offline peers passively inject verified `FROM_GATEWAY` Place Feed events only while Place Feed is explicitly open on a matching cell, through the same validation, expiration, dedup, and blocking pipeline as relay events. See `docs/MESH_BRIDGE_AND_GATEWAY.md`.
 
 ## Privacy & Identity Invariants
 
