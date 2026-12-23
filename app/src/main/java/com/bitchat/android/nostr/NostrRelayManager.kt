@@ -289,18 +289,27 @@ class NostrRelayManager internal constructor(
             probes++
             probed.remove(relay.url)
             probed.add(relay.url)
-            // Not a child of this coroutine: an answer ends the probing, but not the connect.
-            scope.launch {
-                if (relay.isConnected) {
-                    // An open socket reveals nothing by itself: it may be idle, or dead unnoticed.
-                    val address = Request.Builder().url(relay.url).build().url
-                    tryTorCircuit(address.host, address.port)
-                } else {
-                    backgroundThrottledRelays.remove(relay.url)
-                    reconnectJobs.remove(relay.url)?.cancel()
-                    reconnectIfAllowed(relay.url)
-                }
+            // Not children of this coroutine: an answer ends the probing, but not the connect.
+            if (relay.isConnected) {
+                scope.launchIfAllowed(relay.url) { tryOpenRelay(relay.url) }
+            } else {
+                backgroundThrottledRelays.remove(relay.url)
+                reconnectJobs.remove(relay.url)?.cancel()
+                scope.launchIfAllowed(relay.url) { connectToRelay(relay.url, it) }
             }
+        }
+    }
+
+    /** An open socket reveals nothing by itself: it may be idle, or dead unnoticed. */
+    private suspend fun tryOpenRelay(url: String) {
+        val job = currentCoroutineContext().job
+        openRelayTries.add(job)
+        try {
+            if (!desiredConnected.get() || !networkAvailable.get()) return
+            val address = Request.Builder().url(url).build().url
+            tryTorCircuit(address.host, address.port)
+        } finally {
+            openRelayTries.remove(job)
         }
     }
 
@@ -319,14 +328,22 @@ class NostrRelayManager internal constructor(
         }
     }
 
-    private fun CoroutineScope.reconnectIfAllowed(url: String) {
+    /**
+     * Runs [action] if the relay may be contacted. Losing access to the live location cancels it
+     * when the relay depends on that access. The job is registered before access is checked again,
+     * so that a revocation at any moment is seen either by the check or by the job.
+     */
+    private fun CoroutineScope.launchIfAllowed(url: String, action: suspend (liveToken: Long?) -> Unit) {
         val (allowed, liveToken) = authorizeRelayConnection(url)
         if (!allowed) return
-        val job = launch { connectToRelay(url, liveToken) }
+        val job = launch(start = CoroutineStart.LAZY) {
+            if (authorizeRelayConnection(url, liveToken).first) action(liveToken)
+        }
         if (liveToken != null) {
             liveLocationConnectionJobs.add(job)
             job.invokeOnCompletion { liveLocationConnectionJobs.remove(job) }
         }
+        job.start()
     }
 
     internal fun reconnectDisconnectedRelays(resetBackoff: Boolean) {
@@ -345,7 +362,7 @@ class NostrRelayManager internal constructor(
         scope.launch {
             snapshot.forEach { url ->
                 if (!desiredConnected.get()) return@launch
-                if (!connections.containsKey(url)) reconnectIfAllowed(url)
+                if (!connections.containsKey(url)) launchIfAllowed(url) { connectToRelay(url, it) }
             }
         }
     }
@@ -384,6 +401,7 @@ class NostrRelayManager internal constructor(
      */
     private val directMessageExtraRelayUrls = LinkedHashMap<String, Unit>(16, 0.75f, true)
     private val liveLocationConnectionJobs = ConcurrentHashMap.newKeySet<Job>()
+    private val openRelayTries = ConcurrentHashMap.newKeySet<Job>()
 
     // --- Public API for geohash-specific operation ---
 
@@ -1120,6 +1138,7 @@ class NostrRelayManager internal constructor(
         reconnectJobs.clear()
         liveLocationConnectionJobs.forEach(Job::cancel)
         liveLocationConnectionJobs.clear()
+        openRelayTries.forEach(Job::cancel)
 
         val sockets = buildList { connections.values.forEach { add(it) } }
         connections.clear()

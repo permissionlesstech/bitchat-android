@@ -7,8 +7,10 @@ import info.guardianproject.arti.ArtiLogListener
 import info.guardianproject.arti.ArtiProxy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,7 +38,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -170,7 +171,11 @@ class ArtiTorManager internal constructor(
     private val circuitHealth = TorCircuitHealthPolicy()
     private val dormantLock = Any()
     private var dormantJob: Job? = null
-    private val restartInFlight = AtomicBoolean(false)
+    private var networkResetJob: Job? = null
+
+    /** Counts the starts. A request to restart applies only to the start that gave rise to it. */
+    @Volatile
+    private var startNumber = 0
     private var currentApplication: Application? = null
     @Volatile
     private var isAppInBackground = false
@@ -184,9 +189,11 @@ class ArtiTorManager internal constructor(
     private enum class LifecycleState {
         STOPPED,
 
-        /** Arti is being started, or a failed start is waiting for its next attempt. */
         STARTING,
         RUNNING,
+
+        /** The start failed, and the next attempt is planned. */
+        FAILED,
         STOPPING;
 
         val isUp: Boolean get() = this == STARTING || this == RUNNING
@@ -271,7 +278,7 @@ class ArtiTorManager internal constructor(
         }
     }
 
-    private fun onNetworkAvailabilityChanged(available: Boolean) {
+    internal fun onNetworkAvailabilityChanged(available: Boolean) {
         val wasAvailable = _statusFlow.value.networkAvailable
         _statusFlow.update { it.copy(networkAvailable = available) }
         if (available) {
@@ -407,7 +414,7 @@ class ArtiTorManager internal constructor(
                 lastMode = mode
                 val s = _statusFlow.value
                 if (mode == s.mode && mode != TorMode.OFF &&
-                    lifecycleState.isUp
+                    (lifecycleState.isUp || lifecycleState == LifecycleState.FAILED)
                 ) {
                     return
                 }
@@ -477,10 +484,12 @@ class ArtiTorManager internal constructor(
     /**
      * Wait for Tor bootstrap to reach RUNNING, then republish [socksAddr] and reset clients
      * strictly under [applyMutex] so a concurrent `applyMode(TorMode.OFF)` can never be
-     * overwritten by a finishing startup or automatic restart.
+     * overwritten by a finishing startup or automatic restart. Call only while holding
+     * [applyMutex]. It replaces the wait for an earlier start, so clients are reset once.
      */
     private fun launchPostBootstrapNetworkReset(reason: String) {
-        appScope.launch {
+        networkResetJob?.cancel()
+        networkResetJob = appScope.launch {
             waitUntilBootstrapped()
             applyMutex.withLock {
                 if (
@@ -502,16 +511,19 @@ class ArtiTorManager internal constructor(
     /**
      * Starts Arti, stopping it first if it runs. Call only while holding [applyMutex].
      *
-     * The new state is published before the old port closes, so nobody is sent to a closed port, and
-     * before Arti starts, so none of its progress is mistaken for output of the previous run.
+     * The new status is published before the old port closes, so nobody is sent to a closed port.
+     * Until that port is closed the lifecycle is STOPPING, so the last output of the previous run is
+     * not mistaken for progress of the new one.
      */
     private fun startArti(application: Application) {
         if (shuttingDown) return
-        lifecycleState = LifecycleState.STARTING
+        startNumber++
+        lifecycleState = LifecycleState.STOPPING
         _statusFlow.update {
             it.copy(running = true, bootstrapPercent = 0, state = TorState.STARTING)
         }
         stopArtiInternal()
+        lifecycleState = LifecycleState.STARTING
         try {
             proxyForCurrentPort(application).start()
             lastLogTime.set(System.currentTimeMillis())
@@ -535,10 +547,11 @@ class ArtiTorManager internal constructor(
                     bindRetryAttempts = 0
                     moveToSocksPort(DEFAULT_SOCKS_PORT)
                 }
+                lifecycleState = LifecycleState.FAILED
                 _statusFlow.update {
                     it.copy(running = false, bootstrapPercent = 0, state = TorState.ERROR)
                 }
-                scheduleStartRetry(application)
+                scheduleStartRetry()
             }
         }
     }
@@ -624,28 +637,20 @@ class ArtiTorManager internal constructor(
     }
 
     /**
-     * Runs an automatic restart in its own coroutine. The watchdog and retry jobs request restarts,
-     * and stopping Arti cancels both jobs, so a restart running inside either would cancel itself.
-     * Holding [applyMutex] serializes the restart with mode changes, so turning Tor off always
-     * ends with Arti stopped.
+     * Starts Arti again in its own coroutine if [isStillNeeded]. The watchdog and retry jobs ask for
+     * this, and stopping Arti cancels both jobs, so a restart running inside either would cancel
+     * itself. Holding [applyMutex] serializes it with mode changes, so turning Tor off always ends
+     * with Arti stopped, and lets [isStillNeeded] see the result of any start that came first.
      */
-    private fun launchRestart(application: Application) {
-        if (!restartInFlight.compareAndSet(false, true)) return
+    private fun launchRestart(isStillNeeded: () -> Boolean) {
+        val application = currentApplication ?: return
         appScope.launch {
-            try {
-                applyMutex.withLock {
-                    if (
-                        !shuttingDown &&
-                        desiredMode == TorMode.ON &&
-                        lifecycleState.isUp
-                    ) {
-                        Log.i(TAG, "Restarting Arti")
-                        startArti(application)
-                        launchPostBootstrapNetworkReset("Tor restarted")
-                    }
+            applyMutex.withLock {
+                if (!shuttingDown && desiredMode == TorMode.ON && isStillNeeded()) {
+                    Log.i(TAG, "Restarting Arti")
+                    startArti(application)
+                    launchPostBootstrapNetworkReset("Tor restarted")
                 }
-            } finally {
-                restartInFlight.set(false)
             }
         }
     }
@@ -664,6 +669,7 @@ class ArtiTorManager internal constructor(
             inactivityJob = null
             return
         }
+        val watched = startNumber
         inactivityJob = appScope.launch {
             delay(INACTIVITY_TIMEOUT_MS)
             val timeSinceLastActivity = System.currentTimeMillis() - lastLogTime.get()
@@ -674,7 +680,7 @@ class ArtiTorManager internal constructor(
                 lifecycleState == LifecycleState.RUNNING
             ) {
                 Log.w(TAG, "Bootstrap inactivity detected (${timeSinceLastActivity}ms), restarting Arti")
-                currentApplication?.let { launchRestart(it) }
+                launchRestart { startNumber == watched && _statusFlow.value.bootstrapPercent < 100 }
             }
         }
     }
@@ -687,29 +693,25 @@ class ArtiTorManager internal constructor(
     /**
      * Plans another attempt after a failed start. There is no last attempt: nothing else would bring
      * Tor back, and traffic stays blocked for as long as Tor is wanted but not running.
+     * Call only while holding [applyMutex].
      */
-    private fun scheduleStartRetry(application: Application) {
+    private fun scheduleStartRetry() {
         val delayMs = startRetryDelayMs
         startRetryDelayMs = (delayMs * 2).coerceAtMost(MAX_START_RETRY_MS)
         Log.w(TAG, "Trying to start Arti again in ${delayMs}ms")
+        val failed = startNumber
         startRetryJob?.cancel()
         startRetryJob = appScope.launch {
             delay(delayMs)
-            retryStart(application)
+            launchRestart { startNumber == failed }
         }
     }
 
-    private fun retryStart(application: Application) {
-        startRetryJob = null
-        launchRestart(application)
-    }
-
     /** The reason for a failed start may be gone with the previous network. */
-    private fun retryFailedStartNow() {
-        startRetryDelayMs = FIRST_START_RETRY_MS
-        val pending = startRetryJob ?: return
-        pending.cancel()
-        currentApplication?.let(::retryStart)
+    private fun retryFailedStartNow() = launchRestart {
+        val failed = lifecycleState == LifecycleState.FAILED
+        if (failed) startRetryDelayMs = FIRST_START_RETRY_MS
+        failed
     }
 
     private fun cancelStartRetry() {
@@ -737,6 +739,7 @@ class ArtiTorManager internal constructor(
      * Arti's startup lines only show that the SOCKS port is open, so an exit has to answer first.
      */
     private fun onConnectOutcome(reported: TorConnectOutcome) {
+        val current = startNumber
         // Without a network every attempt fails, whatever state Tor is in.
         val outcome = if (
             reported == TorConnectOutcome.EXIT_ANSWERED || _statusFlow.value.networkAvailable
@@ -752,7 +755,7 @@ class ArtiTorManager internal constructor(
         }
         if (restartDue) {
             Log.w(TAG, "Tor circuits still failing; restarting Arti to clear its guard backoff")
-            currentApplication?.let { launchRestart(it) }
+            launchRestart { startNumber == current }
         }
     }
 
@@ -785,22 +788,13 @@ class ArtiTorManager internal constructor(
             alreadyRunning -> Unit
 
             s.contains("Sufficiently bootstrapped; system SOCKS now functional", ignoreCase = true) -> {
-                _statusFlow.update {
-                    it.copy(
-                        bootstrapPercent = 75,
-                        state = TorState.BOOTSTRAPPING
-                    )
-                }
+                publishProgress { it.copy(bootstrapPercent = 75, state = TorState.BOOTSTRAPPING) }
                 startInactivityMonitoring()
             }
 
             s.contains("We have found that guard [scrubbed] is usable.", ignoreCase = true) -> {
-                _statusFlow.update {
-                    it.copy(
-                        state = TorState.RUNNING,
-                        bootstrapPercent = 100,
-                        running = true
-                    )
+                publishProgress {
+                    it.copy(state = TorState.RUNNING, bootstrapPercent = 100, running = true)
                 }
                 stopInactivityMonitoring()
                 syncDormantMode()
@@ -809,19 +803,40 @@ class ArtiTorManager internal constructor(
     }
 
     /**
+     * Checks the lifecycle again as part of the update. A stop changes the lifecycle first and the
+     * status second, so a line that arrives during a stop cannot overwrite its status.
+     */
+    private fun publishProgress(progress: (TorStatus) -> TorStatus) =
+        _statusFlow.update { if (lifecycleState.isUp) progress(it) else it }
+
+    /**
      * Opens a stream to [host] through Tor and closes it again. The caller learns nothing from it;
      * Arti reports how it went, which updates [TorStatus.circuits].
      */
     suspend fun tryCircuit(host: String, port: Int) {
         if (!isProxyEnabled()) return
         val socks = currentSocksAddress() ?: return
+        openStream(socks, host, port)
+    }
+
+    /** Cancelling it closes the socket, because a blocking connect ignores cancellation. */
+    internal suspend fun openStream(socks: InetSocketAddress, host: String, port: Int) {
         withContext(Dispatchers.IO) {
-            try {
-                Socket(Proxy(Proxy.Type.SOCKS, socks)).use {
-                    // Unresolved, so that the exit looks up the name and not this phone.
-                    it.connect(InetSocketAddress.createUnresolved(host, port), TRY_CIRCUIT_TIMEOUT_MS)
+            Socket(Proxy(Proxy.Type.SOCKS, socks)).use { socket ->
+                val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        socket.close()
+                    }
                 }
-            } catch (_: IOException) {
+                try {
+                    // Unresolved, so that the exit looks up the name and not this phone.
+                    socket.connect(InetSocketAddress.createUnresolved(host, port), TRY_CIRCUIT_TIMEOUT_MS)
+                } catch (_: IOException) {
+                } finally {
+                    closer.cancel()
+                }
             }
         }
     }

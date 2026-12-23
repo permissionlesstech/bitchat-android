@@ -7,6 +7,7 @@ import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -384,6 +385,54 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
 
         assertEquals(NostrRelayManager.defaultRelays().toSet(), tried.toSet())
         assertTrue("open sockets are left alone", factory.openedSinceReset.isEmpty())
+    }
+
+    @Test
+    fun `losing location access stops trying a connected live-location relay`() {
+        LiveLocationPrivacyGate.update(true)
+        val circuits = MutableStateFlow(TorCircuits())
+        val running = mutableSetOf<String>()
+        val liveHost = "live-only-geo.example"
+        val probing = NostrRelayManager(
+            webSocketFactory = { factory },
+            scope = scope,
+            monotonicClockMs = { fakeMonoMs.get() },
+            awaitTorRoute = { true },
+            torCircuits = circuits,
+            tryTorCircuit = { host, _ ->
+                running += host
+                try {
+                    awaitCancellation()
+                } finally {
+                    running -= host
+                }
+            },
+            closestRelaysForGeohash = { _, _ -> listOf("wss://$liveHost") }
+        )
+        probing.connect()
+        probing.ensureGeohashRelaysConnected(
+            geohash = "s0000",
+            liveLocationToken = LiveLocationPrivacyGate.captureToken()!!
+        )
+        dispatcher.scheduler.runCurrent()
+        factory.openedWithListeners.toList().forEach { (socket, listener) ->
+            listener.onOpen(socket, switchingProtocols(socket.request()))
+        }
+
+        circuits.value = TorCircuits(TorCircuitHealth.FAILING)
+        dispatcher.scheduler.advanceTimeBy(5 * ONE_MINUTE_MS)
+        dispatcher.scheduler.runCurrent()
+        assertTrue("the live-location relay is being tried", liveHost in running)
+
+        LiveLocationPrivacyGate.update(false)
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue("no attempt outlives the access", liveHost !in running)
+        assertTrue("other relays are still being tried", running.isNotEmpty())
+
+        probing.clearAllOnPanic(reconnect = false)
+        dispatcher.scheduler.runCurrent()
+        assertTrue("no attempt outlives a panic wipe", running.isEmpty())
     }
 
     private fun switchingProtocols(request: Request) = okhttp3.Response.Builder()

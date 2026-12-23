@@ -3,6 +3,7 @@ package com.bitchat.android.net
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import info.guardianproject.arti.ArtiException
+import info.guardianproject.arti.ArtiLogListener
 import info.guardianproject.arti.ArtiProxy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,6 +41,7 @@ class ArtiTorManagerRestartRobolectricTest {
     /** Records proxy calls; the first [failFirstStarts] starts throw a non-bind failure. */
     private class ProxyProbe(var failFirstStarts: Int = 0) {
         var duringStart: () -> Unit = {}
+        var duringStop: () -> Unit = {}
         var startCalls = 0
             private set
         var running = false
@@ -57,6 +59,7 @@ class ArtiTorManagerRestartRobolectricTest {
                 Unit
             }.on { start() }
             doAnswer {
+                duringStop()
                 running = false
                 Unit
             }.on { stop() }
@@ -130,6 +133,90 @@ class ArtiTorManagerRestartRobolectricTest {
     }
 
     @Test
+    fun `the network returning during a start that fails is not missed`() = withManager(
+        probe = ProxyProbe(failFirstStarts = Int.MAX_VALUE)
+    ) { manager, probe ->
+        manager.applyMode(application, TorMode.ON)
+        advanceTimeBy(DAY_MS)
+        probe.duringStart = {
+            probe.duringStart = {}
+            probe.failFirstStarts = 1
+            manager.onNetworkAvailabilityChanged(false)
+            manager.onNetworkAvailabilityChanged(true)
+        }
+        val attempts = probe.startCalls
+
+        while (probe.startCalls == attempts) {
+            advanceTimeBy(1L)
+            runCurrent()
+        }
+
+        assertTrue("tried again without waiting", probe.running)
+    }
+
+    @Test
+    fun `several requests to restart the same run restart it once`() = withManager { manager, probe ->
+        manager.applyMode(application, TorMode.ON)
+        manager.makeBootstrapLookInactive()
+        // Each line arms the watchdog anew. Two of them asking is what a lost cancellation causes.
+        repeat(2) {
+            manager.setField("inactivityJob", null)
+            manager.logListener().onLogLine("synthetic progress")
+            manager.makeBootstrapLookInactive()
+        }
+
+        advanceTimeBy(ArtiTorManager.INACTIVITY_TIMEOUT_MS + 1)
+        runCurrent()
+
+        assertEquals(2, probe.startCalls)
+    }
+
+    @Test
+    fun `last output of a run that is being stopped does not make the next one look ready`() =
+        withManager { manager, probe ->
+            manager.applyMode(application, TorMode.ON)
+            probe.duringStop = { manager.logListener().onLogLine(ArtiLogLines.GUARD_USABLE) }
+            var readyDuringStart: Boolean? = null
+            probe.duringStart = { readyDuringStart = manager.isProxyEnabled() }
+
+            manager.makeBootstrapLookInactive()
+            advanceTimeBy(ArtiTorManager.INACTIVITY_TIMEOUT_MS + 1)
+            runCurrent()
+
+            assertEquals(false, readyDuringStart)
+        }
+
+    @Test
+    fun `late output does not make a failed start look ready`() = withManager(
+        probe = ProxyProbe(failFirstStarts = Int.MAX_VALUE)
+    ) { manager, _ ->
+        manager.applyMode(application, TorMode.ON)
+
+        manager.logListener().onLogLine(ArtiLogLines.GUARD_USABLE)
+
+        assertEquals(ArtiTorManager.TorState.ERROR, manager.statusFlow.value.state)
+        assertFalse(manager.isProxyEnabled())
+    }
+
+    @Test
+    fun `clients are reset once however many starts it took`() = withManager { manager, probe ->
+        manager.applyMode(application, TorMode.ON)
+        repeat(3) {
+            manager.makeBootstrapLookInactive()
+            advanceTimeBy(ArtiTorManager.INACTIVITY_TIMEOUT_MS + 1)
+            runCurrent()
+        }
+        assertTrue(probe.startCalls > 2)
+        val before = manager.routeGeneration()
+
+        manager.logListener().onLogLine(ArtiLogLines.GUARD_USABLE)
+        runCurrent()
+
+        assertTrue(manager.isProxyEnabled())
+        assertEquals(before + 1, manager.routeGeneration())
+    }
+
+    @Test
     fun `turning tor off while a failed start waits for its retry leaves tor stopped`() = withManager(
         probe = ProxyProbe(failFirstStarts = Int.MAX_VALUE)
     ) { manager, probe ->
@@ -193,7 +280,13 @@ class ArtiTorManagerRestartRobolectricTest {
         (field.get(this) as AtomicLong).set(0L)
     }
 
-    private fun ArtiTorManager.setField(name: String, value: Any) {
+    private fun ArtiTorManager.logListener(): ArtiLogListener {
+        val field = ArtiTorManager::class.java.getDeclaredField("artiLogListener")
+        field.isAccessible = true
+        return field.get(this) as ArtiLogListener
+    }
+
+    private fun ArtiTorManager.setField(name: String, value: Any?) {
         val field = ArtiTorManager::class.java.getDeclaredField(name)
         field.isAccessible = true
         field.set(this, value)
