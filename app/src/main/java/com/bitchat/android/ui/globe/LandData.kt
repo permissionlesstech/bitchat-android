@@ -117,6 +117,8 @@ object LandData {
                     )
                 )
             }
+            // Most important first: when names would overlap, the map keeps these.
+            cities.sortWith(compareBy<City>({ it.rank }, { !it.capital }, { !it.megacity }))
             cachedCities = cities
             return cities
         }

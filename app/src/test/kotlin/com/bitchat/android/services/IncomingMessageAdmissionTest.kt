@@ -77,6 +77,24 @@ class IncomingMessageAdmissionTest {
     }
 
     @Test
+    fun `a live recording is stored with its final file, not the partial one`() {
+        val live = privateMessage(id = "live-row").copy(content = "/live/partial.mp4")
+        assertTrue(AppStateStore.addPrivateMessage("peer-alice", live))
+        AppStateStore.upsertPrivateMessage("peer-alice", live.copy(content = "/incoming/final.mp4"))
+
+        AppStateStore.clear()
+        repository.reload { snapshot ->
+            AppStateStore.restorePrivateConversations(snapshot)
+        }
+        runBlocking { repository.awaitPendingWrites() }
+
+        assertEquals(
+            listOf("/incoming/final.mp4"),
+            AppStateStore.privateMessages.value.values.flatten().map { it.content }
+        )
+    }
+
+    @Test
     fun `older retained replay is rejected after summary-only restart`() {
         val older = privateMessage(id = "older-retained")
         val latest = privateMessage(id = "latest-summary").copy(timestamp = Date(2L))

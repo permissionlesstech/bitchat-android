@@ -10,43 +10,38 @@ import android.provider.MediaStore
 import android.view.Surface
 import android.view.TextureView
 import android.widget.Toast
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,44 +53,47 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSlider
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.features.video.LiveVideoManager
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-
-private val fullScreenDialog = DialogProperties(
-    usePlatformDefaultWidth = false,
-    decorFitsSystemWindows = false,
-    dismissOnClickOutside = false
-)
-
-private val topScrim = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent))
-private val bottomScrim = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))
 
 /**
- * Distraction-free live viewer: just the stream, with controls that fade away. Tap toggles
- * the controls, double-tap switches between fit and fill.
+ * Distraction-free live viewer: just the stream, with controls that fade away. Tap toggles the
+ * controls, double-tap switches between fit and fill, and pulling the picture away closes it.
  */
 @Composable
 fun FullScreenLiveVideoViewer(
@@ -120,152 +118,102 @@ fun FullScreenLiveVideoViewer(
         }
     }
 
-    Dialog(onDismissRequest = onClose, properties = fullScreenDialog) {
-        ImmersiveDialogEffect()
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { controlsVisible = !controlsVisible },
-                        onDoubleTap = { fill = !fill; interaction++ }
-                    )
-                }
-        ) {
+    ViewerDialog(
+        onClose = onClose,
+        onTap = { controlsVisible = !controlsVisible },
+        onDoubleTap = { fill = !fill; interaction++ },
+        picture = {
             LiveVideoFrameView(
                 messageID = messageID,
                 contentScale = if (fill) ContentScale.Crop else ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
-
-            if ((info?.frozen == true || info?.reconnecting == true) && !ended) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(
-                            if (info.reconnecting) R.string.video_reconnecting else R.string.video_weak_signal_reconnecting
-                        ),
-                        color = Color.White,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            if (ended) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .background(Color.Black.copy(alpha = 0.7f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = stringResource(R.string.video_live_ended),
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.video_live_ended_by, senderNickname),
-                        color = Color.White.copy(alpha = 0.75f),
-                        fontSize = 13.sp
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = onReplay,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
-                    ) {
-                        Icon(Icons.Filled.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.video_watch_replay))
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = controlsVisible || ended,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter)
+        }
+    ) {
+        if ((info?.frozen == true || info?.reconnecting == true) && !ended) {
+            PicturePill(
+                modifier = Modifier.align(Alignment.Center),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(topScrim)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cd_close), tint = Color.White)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = senderNickname,
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (info != null) {
-                            Text(
-                                text = stringResource(R.string.video_live_rate, info.receivedKbps),
-                                color = Color.White.copy(alpha = 0.7f),
-                                fontSize = 11.sp,
-                                fontFamily = BitchatFontFamily
-                            )
-                        }
-                    }
-                    if (!ended) {
-                        LiveBadge(startedAtMs = info?.startedAtMs)
-                        Spacer(Modifier.width(10.dp))
-                        SignalBars(info?.loss ?: 0.0)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = (controlsVisible && info?.hasAudio == true) && !ended,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.BottomCenter)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(bottomScrim)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    val isMuted = messageID in muted
-                    IconButton(
-                        onClick = {
-                            manager.setMuted(messageID, !isMuted)
-                            interaction++
-                        },
-                        modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = stringResource(if (isMuted) R.string.cd_unmute else R.string.cd_mute),
-                            tint = Color.White
-                        )
-                    }
-                }
+                CircularProgressIndicator(color = ViewerContent, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(
+                        if (info.reconnecting) R.string.video_reconnecting else R.string.video_weak_signal_reconnecting
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ViewerContent
+                )
             }
         }
+
+        if (ended) {
+            LiveEndedCard(senderNickname, onReplay, Modifier.align(Alignment.Center))
+        }
+
+        ViewerBar(
+            visible = controlsVisible || ended,
+            title = senderNickname,
+            subtitle = info?.let { stringResource(R.string.video_live_rate, it.receivedKbps) },
+            onClose = onClose
+        ) {
+            if (!ended) {
+                PicturePill(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                    SignalBars(info)
+                }
+                LiveBadge(startedAtMs = info?.startedAtMs)
+            }
+        }
+
+        FadingControls(
+            visible = controlsVisible && info?.hasAudio == true && !ended,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        ) {
+            val isMuted = messageID in muted
+            ViewerButton(
+                icon = if (isMuted) PaperIcons.VolumeOff else PaperIcons.Volume,
+                contentDescription = stringResource(if (isMuted) R.string.cd_unmute else R.string.cd_mute),
+                onClick = {
+                    manager.setMuted(messageID, !isMuted)
+                    interaction++
+                },
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .padding(PaperSpacing.Screen)
+            )
+        }
+    }
+}
+
+/** What a viewer sees once the stream they were watching is over. */
+@Composable
+private fun LiveEndedCard(senderNickname: String, onReplay: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
+    PaperCard(
+        modifier = modifier.padding(horizontal = 32.dp),
+        contentPadding = PaddingValues(24.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.video_live_ended),
+            style = PaperType.title,
+            color = palette.ink,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.video_live_ended_by, senderNickname),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.inkMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(Modifier.height(20.dp))
+        PaperButton(
+            text = stringResource(R.string.video_watch_replay),
+            onClick = onReplay,
+            leadingIcon = PaperIcons.RotateCcw,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
     }
 }
 
@@ -273,13 +221,11 @@ fun FullScreenLiveVideoViewer(
 @Composable
 fun FullScreenVideoPlayer(path: String, title: String, onClose: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var prepared by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var aspect by remember { mutableFloatStateOf(0f) }
@@ -350,15 +296,10 @@ fun FullScreenVideoPlayer(path: String, title: String, onClose: () -> Unit) {
         interaction++
     }
 
-    Dialog(onDismissRequest = onClose, properties = fullScreenDialog) {
-        ImmersiveDialogEffect()
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .pointerInput(Unit) { detectTapGestures(onTap = { controlsVisible = !controlsVisible }) },
-            contentAlignment = Alignment.Center
-        ) {
+    ViewerDialog(
+        onClose = onClose,
+        onTap = { controlsVisible = !controlsVisible },
+        picture = {
             AndroidView(
                 factory = { context ->
                     TextureView(context).apply {
@@ -381,139 +322,226 @@ fun FullScreenVideoPlayer(path: String, title: String, onClose: () -> Unit) {
                 // Largest box of the video's aspect ratio that fits the screen (letterboxed).
                 modifier = if (aspect > 0f) Modifier.aspectRatio(aspect) else Modifier.size(1.dp)
             )
-
-            if (failed) {
-                Text(stringResource(R.string.video_unavailable), color = Color.White.copy(alpha = 0.8f))
-            } else if (!prepared) {
-                CircularProgressIndicator(color = Color.White)
-            }
-
-            AnimatedVisibility(
-                visible = controlsVisible && prepared && !failed,
-                enter = fadeIn(),
-                exit = fadeOut(),
+        }
+    ) {
+        if (failed) {
+            Text(
+                text = stringResource(R.string.video_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ViewerContent.copy(alpha = 0.7f),
                 modifier = Modifier.align(Alignment.Center)
+            )
+        } else if (!prepared) {
+            CircularProgressIndicator(
+                color = ViewerContent,
+                strokeWidth = 2.dp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(28.dp)
+            )
+        }
+
+        FadingControls(
+            visible = controlsVisible && prepared && !failed,
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            PaperIconButton(
+                icon = when {
+                    completed -> PaperIcons.RotateCcw
+                    playing -> Icons.Filled.Pause
+                    else -> Icons.Filled.PlayArrow
+                },
+                contentDescription = stringResource(if (playing) R.string.cd_pause_video else R.string.cd_play_video),
+                onClick = ::togglePlay,
+                size = 68.dp,
+                iconSize = 34.dp,
+                elevated = false,
+                tint = ViewerContent,
+                container = PictureScrim
+            )
+        }
+
+        ViewerBar(visible = controlsVisible, title = title, subtitle = null, onClose = onClose) {
+            if (canSaveVideoToGallery && !failed) {
+                ViewerButton(
+                    icon = PaperIcons.Download,
+                    contentDescription = stringResource(R.string.cd_save_video),
+                    onClick = {
+                        interaction++
+                        saveVideo(context, path)
+                    }
+                )
+            }
+        }
+
+        FadingControls(
+            visible = controlsVisible && prepared && !failed,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            Row(
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = PaperSpacing.Screen, vertical = 12.dp)
+                    .clip(PaperShapes.Pill)
+                    .background(PictureScrim)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val shown = scrubbing?.let { (it * durationMs).toLong() } ?: positionMs
+                Text(text = formatVideoDuration(shown), style = PaperType.monoValue, color = ViewerContent)
+                PaperSlider(
+                    value = scrubbing ?: if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
+                    onValueChange = {
+                        scrubbing = it
+                        interaction++
+                    },
+                    onValueChangeFinished = {
+                        scrubbing?.let { fraction ->
+                            val target = (fraction * durationMs).toLong()
+                            player?.seekTo(target.toInt())
+                            positionMs = target
+                            completed = false
+                        }
+                        scrubbing = null
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                )
+                Text(text = formatVideoDuration(durationMs), style = PaperType.monoValue, color = ViewerContent)
+            }
+        }
+    }
+}
+
+// MARK: - Shared chrome
+
+/** The full-screen darkroom both viewers share: the picture on black, put away by pulling it. */
+@Composable
+private fun ViewerDialog(
+    onClose: () -> Unit,
+    onTap: () -> Unit,
+    onDoubleTap: (() -> Unit)? = null,
+    picture: @Composable () -> Unit,
+    controls: @Composable BoxScope.() -> Unit
+) {
+    val latestTap by rememberUpdatedState(onTap)
+    val latestDoubleTap by rememberUpdatedState(onDoubleTap)
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        ImmersiveDialogEffect()
+        val pull = rememberPullToClose()
+        Darkroom {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind { drawRect(pull.backdrop) }
+                    .pointerInput(onDoubleTap != null) {
+                        detectTapGestures(
+                            onTap = { latestTap() },
+                            onDoubleTap = if (latestDoubleTap != null) ({ latestDoubleTap?.invoke() }) else null
+                        )
+                    }
             ) {
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
-                        .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                        .clickable { togglePlay() },
+                        .fillMaxSize()
+                        .pullToClose(pull, onClose),
                     contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = when {
-                            completed -> Icons.Filled.Replay
-                            playing -> Icons.Filled.Pause
-                            else -> Icons.Filled.PlayArrow
-                        },
-                        contentDescription = stringResource(if (playing) R.string.cd_pause_video else R.string.cd_play_video),
-                        tint = Color.White,
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = controlsVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter)
-            ) {
-                Row(
+                ) { picture() }
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(topScrim)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cd_close), tint = Color.White)
-                    }
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = 1f - pull.leaving },
+                    content = controls
+                )
+            }
+        }
+    }
+}
+
+/** Who sent the video, with its actions and the way out at the end, as in the photo viewer. */
+@Composable
+private fun BoxScope.ViewerBar(
+    visible: Boolean,
+    title: String,
+    subtitle: String?,
+    onClose: () -> Unit,
+    actions: @Composable RowScope.() -> Unit
+) {
+    FadingControls(visible = visible, modifier = Modifier.align(Alignment.TopCenter)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(PictureScrim, Color.Transparent)))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(horizontal = PaperSpacing.Screen, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ViewerContent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
                     Text(
-                        text = title,
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                        text = subtitle,
+                        style = PaperType.monoLabel,
+                        color = ViewerContent.copy(alpha = 0.7f),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (!failed) {
-                        IconButton(
-                            enabled = !saving,
-                            onClick = {
-                                saving = true
-                                interaction++
-                                scope.launch {
-                                    val saved = withContext(Dispatchers.IO) {
-                                        saveVideoToGallery(context, path)
-                                    }
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(
-                                            if (saved) R.string.toast_video_saved else R.string.toast_failed_to_save_video
-                                        ),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    saving = false
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Download,
-                                contentDescription = stringResource(R.string.cd_save_video),
-                                tint = if (saving) Color.White.copy(alpha = 0.5f) else Color.White
-                            )
-                        }
-                    }
                 }
             }
+            actions()
+            ViewerButton(
+                icon = PaperIcons.Close,
+                contentDescription = stringResource(R.string.cd_close),
+                onClick = onClose
+            )
+        }
+    }
+}
 
-            AnimatedVisibility(
-                visible = controlsVisible && prepared && !failed,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.BottomCenter)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(bottomScrim)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val shown = scrubbing?.let { (it * durationMs).toLong() } ?: positionMs
-                    Text(formatVideoDuration(shown), color = Color.White, fontSize = 12.sp, fontFamily = BitchatFontFamily)
-                    Slider(
-                        value = scrubbing ?: if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
-                        onValueChange = {
-                            scrubbing = it
-                            interaction++
-                        },
-                        onValueChangeFinished = {
-                            scrubbing?.let { fraction ->
-                                val target = (fraction * durationMs).toLong()
-                                player?.seekTo(target.toInt())
-                                positionMs = target
-                                completed = false
-                            }
-                            scrubbing = null
-                        },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.3f)
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp)
-                    )
-                    Text(formatVideoDuration(durationMs), color = Color.White, fontSize = 12.sp, fontFamily = BitchatFontFamily)
-                }
-            }
+@Composable
+private fun FadingControls(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+        modifier = modifier
+    ) { content() }
+}
+
+// MARK: - Saving
+
+/** Before Android 10 the gallery only takes files from apps holding the storage permission. */
+internal val canSaveVideoToGallery: Boolean
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+/** Copies the video at [path] into the phone's gallery and says how it went. */
+internal fun saveVideo(context: Context, path: String) {
+    val app = context.applicationContext
+    // Outlives the screen it was started from: leaving the player must not cut the copy short.
+    CoroutineScope(Dispatchers.IO).launch {
+        val saved = saveVideoToGallery(app, path)
+        withContext(Dispatchers.Main) {
+            Toast.makeText(
+                app,
+                if (saved) R.string.toast_video_saved else R.string.toast_failed_to_save_video,
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 }

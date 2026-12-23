@@ -58,10 +58,7 @@ class DebugSettingsManager private constructor() {
     val debugSheetVisible: StateFlow<Boolean> = _debugSheetVisible.asStateFlow()
     fun setDebugSheetVisible(visible: Boolean) {
         _debugSheetVisible.value = visible
-        if (visible) {
-            publishTotalsSnapshots()
-            updateRelayStatsFromTimestamps()
-        }
+        if (visible) refreshTrafficStats()
     }
 
     // Connection limit overrides (debug)
@@ -206,6 +203,15 @@ class DebugSettingsManager private constructor() {
     private val debugMessageQueue = ConcurrentLinkedQueue<DebugMessage>()
     private val scanResultsQueue = ConcurrentLinkedQueue<DebugScanResult>()
     
+    /**
+     * Recompute rates and totals now. Packets publish them as they arrive, so without this the
+     * last rate would stay on screen after traffic stops.
+     */
+    fun refreshTrafficStats() {
+        publishTotalsSnapshots()
+        updateRelayStatsFromTimestamps()
+    }
+
     private fun updateRelayStatsFromTimestamps() {
         if (!_debugSheetVisible.value) return
         val nowSec = System.currentTimeMillis() / 1_000L
@@ -685,6 +691,13 @@ class DebugSettingsManager private constructor() {
  * Different types of debug messages for categorization and formatting
  */
 sealed class DebugMessage(val content: String, val timestamp: Date = Date()) {
+    /** Unique for the lifetime of the process, so lists can key on it. */
+    val id: Long = nextId.getAndIncrement()
+
+    private companion object {
+        val nextId = AtomicLong(0L)
+    }
+
     class SystemMessage(content: String) : DebugMessage("⚙️ $content")
     class PeerEvent(content: String) : DebugMessage(content)
     class PacketEvent(content: String) : DebugMessage(content)

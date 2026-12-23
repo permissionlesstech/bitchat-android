@@ -24,19 +24,22 @@ class CrewPinSharerTest {
     private val provider = FakeLocationProvider()
     private var hasPermission = true
     private var groupTakesPins = true
+    private var relaysTakePins = true
     private val sent = mutableListOf<Sent>()
 
     private class Sent(val conversationID: String, val pin: CrewLocationBeacon, val viaRelays: Boolean, val atMs: Long)
 
     private class Crew(val radar: CrewRadarStore, val locator: CrewPinLocator, val sharer: CrewPinSharer)
 
-    private fun TestScope.crew(): Crew {
-        val clock = { testScheduler.currentTime }
-        val radar = CrewRadarStore(backgroundScope, clock)
+    private fun TestScope.crew(
+        wallClock: () -> Long = { testScheduler.currentTime },
+        monoClock: () -> Long = { testScheduler.currentTime }
+    ): Crew {
+        val radar = CrewRadarStore(backgroundScope, wallClock)
         val locator = CrewPinLocator(
             ApplicationProvider.getApplicationContext(),
             providerFactory = { isAllowed -> provider.also { it.isAllowed = isAllowed } },
-            elapsedRealtimeMs = clock,
+            elapsedRealtimeMs = monoClock,
             hasPermission = { hasPermission },
             isSystemLocationOn = { true }
         )
@@ -47,10 +50,14 @@ class CrewPinSharerTest {
             prepareAccess = { locator.setAllowed(radar.sharing.value.isNotEmpty()) },
             batteryPercent = { 70 },
             send = { conversationID, pin, viaRelays ->
-                if (groupTakesPins) sent += Sent(conversationID, pin, viaRelays, clock())
-                groupTakesPins
+                if (groupTakesPins) sent += Sent(conversationID, pin, viaRelays, wallClock())
+                CrewPinDispatch(
+                    accepted = groupTakesPins,
+                    sentOverRelays = groupTakesPins && viaRelays && relaysTakePins
+                )
             },
-            clock = clock
+            clock = wallClock,
+            monotonicClock = monoClock
         )
         return Crew(radar, locator, sharer)
     }
@@ -111,13 +118,13 @@ class CrewPinSharerTest {
     @Test
     fun `a share ends on time, its last pins expire with it and nothing goes out after`() = runTest {
         val crew = crew()
-        start(crew, group, duration = CrewShareDuration.TEN_MINUTES)
-        walk(15 * 60_000L)
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        walk(65 * 60_000L)
 
         assertTrue(sent.isNotEmpty())
-        assertTrue(sent.all { it.atMs < 10 * 60_000L })
+        assertTrue(sent.all { it.atMs < 60 * 60_000L })
         // A pin never outlives the share by more than the shortest lifetime receivers accept.
-        sent.forEach { assertTrue(it.atMs + it.pin.ttlSeconds * 1000L <= 11 * 60_000L) }
+        sent.forEach { assertTrue(it.atMs + it.pin.ttlSeconds * 1000L <= 61 * 60_000L) }
         assertTrue(crew.radar.sharing.value.isEmpty())
         assertEquals(CrewShareHealth.IDLE, crew.sharer.health.value)
         assertTrue(provider.updateRemovals > 0)
@@ -206,6 +213,110 @@ class CrewPinSharerTest {
         assertEquals(90, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 89_001), nowMs))
         assertEquals(60, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 10_000), nowMs))
         assertFalse(CrewShare(CrewShareDuration.ONE_HOUR, nowMs).isActiveAt(nowMs))
+    }
+
+    @Test
+    fun `offline relays do not burn the thirty-second relay cooldown`() = runTest {
+        relaysTakePins = false
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(listOf(true), sent.map { it.viaRelays })
+
+        // Relays reconnect before the next 10s tick: sharer must retry viaRelays immediately
+        // instead of waiting 30s.
+        relaysTakePins = true
+        walk(10_000)
+        assertEquals(listOf(true, true), sent.map { it.viaRelays })
+
+        // Once relays accepted at t=10s, the 30s cooldown applies (t=20s, 30s skip relays; t=40s sends).
+        walk(30_000)
+        assertEquals(listOf(true, true, false, false, true), sent.map { it.viaRelays })
+    }
+
+    @Test
+    fun `backward wall-clock jump does not pause relay pin sends`() = runTest {
+        var wallOffsetMs = 1_000_000L
+        val crew = crew(
+            wallClock = { testScheduler.currentTime + wallOffsetMs },
+            monoClock = { testScheduler.currentTime }
+        )
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(listOf(true), sent.map { it.viaRelays })
+
+        // Simulate NTP pulling wall clock backward by 5 minutes while monotonic clock advances 30s.
+        wallOffsetMs -= 5 * 60_000L
+        walk(30_000)
+
+        assertEquals(listOf(true, false, false, true), sent.map { it.viaRelays })
+    }
+
+    @Test
+    fun `fix update wakes sharer immediately when monotonic clock advances during CPU sleep`() = runTest {
+        var monoOffsetMs = 0L
+        val crew = crew(
+            wallClock = { testScheduler.currentTime + monoOffsetMs },
+            monoClock = { testScheduler.currentTime + monoOffsetMs }
+        )
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(1, sent.size)
+
+        // Simulate 15 seconds of CPU deep sleep: coroutine delay clock (testScheduler) barely
+        // moved (+1s), while elapsedRealtime advanced by 15s and GPS delivered a wakeup fix.
+        monoOffsetMs += 15_000L
+        advanceTimeBy(1_000L)
+        val wokeFix = Location("synthetic").apply {
+            latitude = 0.0002
+            longitude = -0.0003
+            accuracy = 5f
+            elapsedRealtimeNanos = (testScheduler.currentTime + monoOffsetMs) * 1_000_000
+        }
+        provider.update(wokeFix)
+        runCurrent()
+
+        assertEquals(
+            "Location callback must wake CrewPinSharer immediately without waiting for paused delay",
+            2,
+            sent.size
+        )
+    }
+
+    @Test
+    fun `shouldAcceptFix rejects coarse network fix while recent GPS fix is fresh and allows indoor fallback`() {
+        val gpsFix = CrewFix(
+            latitude = 0.0001,
+            longitude = -0.0002,
+            accuracyMeters = 5f,
+            elapsedRealtimeMs = 10_000L
+        )
+        val coarseNetworkImmediatelyAfter = CrewFix(
+            latitude = 0.0010,
+            longitude = -0.0010,
+            accuracyMeters = 120f,
+            elapsedRealtimeMs = 11_000L
+        )
+        val olderFix = CrewFix(
+            latitude = 0.0001,
+            longitude = -0.0002,
+            accuracyMeters = 3f,
+            elapsedRealtimeMs = 9_000L
+        )
+        val slightGpsDrift = CrewFix(
+            latitude = 0.00015,
+            longitude = -0.00025,
+            accuracyMeters = 8f,
+            elapsedRealtimeMs = 16_000L
+        )
+        val indoorNetworkAfterStale = CrewFix(
+            latitude = 0.0005,
+            longitude = -0.0005,
+            accuracyMeters = 40f,
+            elapsedRealtimeMs = 10_000L + CrewPinLocator.COARSE_SUPERSEDE_AGE_MS
+        )
+
+        assertFalse(CrewPinLocator.shouldAcceptFix(gpsFix, coarseNetworkImmediatelyAfter))
+        assertFalse(CrewPinLocator.shouldAcceptFix(gpsFix, olderFix))
+        assertTrue(CrewPinLocator.shouldAcceptFix(gpsFix, slightGpsDrift))
+        assertTrue(CrewPinLocator.shouldAcceptFix(gpsFix, indoorNetworkAfterStale))
     }
 
     private class FakeLocationProvider : LocationProvider {

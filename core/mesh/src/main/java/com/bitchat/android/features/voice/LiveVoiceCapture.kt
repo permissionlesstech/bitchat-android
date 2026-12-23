@@ -23,6 +23,9 @@ import kotlin.math.sin
 /** Destination selected for one hold gesture. Calls must be safe from a capture thread. */
 fun interface LiveVoiceTarget {
     fun send(packet: ByteArray)
+
+    /** The private group the burst is spoken into; every packet of the burst then names it. */
+    val groupID: ByteArray? get() = null
 }
 
 data class LiveVoiceCaptureStats(
@@ -71,7 +74,7 @@ class LiveVoiceCapture(
     private val deliveredPackets = AtomicInteger(0)
     private val outboundQueue = LinkedBlockingQueue<ByteArray>(OUTBOUND_QUEUE_CAPACITY)
     private val senderRunning = AtomicBoolean(false)
-    private val packetizer = VoiceBurstPacketizer(burstID)
+    private val packetizer = VoiceBurstPacketizer(burstID, groupID = target.groupID)
     private var streamStarted = false
     private var startedAtMs = 0L
     private var totalSamples = 0L
@@ -186,7 +189,7 @@ class LiveVoiceCapture(
         } else {
             VoiceBurstPacket.Kind.Canceled
         }
-        VoiceBurstPacket.create(burstID, packetizer.nextSequence, controlKind)
+        VoiceBurstPacket.create(burstID, packetizer.nextSequence, controlKind, target.groupID)
             ?.encode()
             ?.let(::queueOutbound)
         senderRunning.set(false)
@@ -316,7 +319,8 @@ class LiveVoiceCapture(
             VoiceBurstPacket.create(
                 burstID,
                 0,
-                VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO)
+                VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO),
+                target.groupID
             )?.encode()?.let(::queueOutbound)
         }
         encodedFrames.incrementAndGet()

@@ -1,5 +1,10 @@
 package com.bitchat.android
 
+import com.bitchat.android.ui.ConversationInfoScreen
+import com.bitchat.android.navigation.ConversationRoute
+import com.bitchat.android.navigation.ConversationInfoRoute
+import com.bitchat.android.ui.ProfileScreen
+import com.bitchat.android.navigation.ProfileRoute
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -34,13 +39,13 @@ import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.navigation.AboutRoute
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.ChatUserRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
-import com.bitchat.android.navigation.LaunchIntentPolicy
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.OnboardingRoute
@@ -80,6 +85,7 @@ import com.bitchat.android.ui.debug.DebugSettingsSheet
 import com.bitchat.android.ui.placefeed.PlaceFeedSheetPresenter
 import com.bitchat.android.ui.session.MainActivitySession
 import com.bitchat.android.ui.theme.BitchatTheme
+import com.bitchat.android.ui.walkie.WalkieTarget
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
@@ -234,6 +240,7 @@ class MainActivity : OrientationAwareActivity() {
             navigator.switchRoot(initialRoot)
         }
 
+        navigator.onUserNavigation = privateChatSession::cancelPendingOpen
         privateChatSession.onNavigateToPrivateChat = { conversationID ->
             runOnUiThread {
                 if (navigator.root == ChatRoute) {
@@ -245,7 +252,7 @@ class MainActivity : OrientationAwareActivity() {
             runOnUiThread {
                 navigator.removeMatching { route ->
                     val routeConversationID = when (route) {
-                        is PrivateChatRoute -> route.conversationID
+                        is ConversationRoute -> route.conversationID
                         is SecurityVerificationRoute -> route.conversationID
                         is WalkieTalkieRoute -> route.peerID
                         else -> null
@@ -296,16 +303,28 @@ class MainActivity : OrientationAwareActivity() {
                 val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
                 val connectedPeers by chatViewModel.connectedPeers.collectAsState()
                 val topRoute = navigator.top
+                LaunchedEffect(topRoute) {
+                    val placeFeedFocused = topRoute == PlaceFeedRoute
+                    activeSession.notificationManager.setPlaceFeedVisible(placeFeedFocused)
+                    if (placeFeedFocused) {
+                        activeSession.notificationManager.clearPlaceFeedNotifications()
+                    }
+                }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
-                        topRoute is PrivateChatRoute -> {
+                        topRoute is ConversationRoute &&
+                            GroupIds.isGroup(topRoute.conversationID) ->
+                            liveVoiceManager.showGroup(topRoute.conversationID)
+                        topRoute is ConversationRoute -> {
                             val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
                                 ?: topRoute.conversationID
                             liveVoiceManager.showDirectMessage(meshPeerID)
                             liveVideoManager.showDirectMessage(meshPeerID)
                         }
                         topRoute is WalkieTalkieRoute -> {
-                            if (topRoute.peerID != null) {
+                            if (topRoute.peerID != null && GroupIds.isGroup(topRoute.peerID)) {
+                                liveVoiceManager.showGroup(topRoute.peerID)
+                            } else if (topRoute.peerID != null) {
                                 val meshPeerID = topRoute.meshPeerID
                                     ?: ContactDirectory.resolve(topRoute.peerID).meshPeerID
                                     ?: topRoute.peerID
@@ -346,9 +365,8 @@ class MainActivity : OrientationAwareActivity() {
                             ChatScreen(
                                 viewModel = chatViewModel,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
-                                onOpenAbout = { navigator.goTo(AboutRoute) },
+                                onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
-                                onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                                 onOpenChatUser = { nick, msgId ->
                                     navigator.goTo(ChatUserRoute(nickname = nick, messageID = msgId))
@@ -376,18 +394,35 @@ class MainActivity : OrientationAwareActivity() {
                                     chatViewModel.endPrivateChatIfShowing(route.conversationID)
                                     navigator.remove(route)
                                 },
+                                onLeft = { endChatUnlessStillOpen(route, navigator) },
+                                onOpenInfo = { navigator.goTo(ConversationInfoRoute(route.conversationID)) },
                                 onShowSecurityVerification = { convId ->
                                     navigator.goTo(SecurityVerificationRoute(convId))
                                 },
                                 onOpenWalkieTalkie = { target ->
-                                    navigator.goTo(
-                                        WalkieTalkieRoute(
-                                            peerID = target.peerID,
-                                            meshPeerID = target.meshPeerID,
-                                            displayName = target.displayName
-                                        )
-                                    )
+                                    navigator.goTo(target.toRoute())
                                 }
+                            )
+                        }
+
+                        entry<ConversationInfoRoute> { route ->
+                            ConversationInfoScreen(
+                                peerID = route.conversationID,
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(route) },
+                                onLeft = { endChatUnlessStillOpen(route, navigator) },
+                                onVerify = {
+                                    navigator.goTo(SecurityVerificationRoute(route.conversationID))
+                                }
+                            )
+                        }
+
+                        entry<ProfileRoute> {
+                            ProfileScreen(
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(ProfileRoute) },
+                                onScan = { navigator.goTo(VerificationRoute(scans = true)) },
+                                onOpenSettings = { navigator.goTo(AboutRoute) }
                             )
                         }
 
@@ -395,7 +430,8 @@ class MainActivity : OrientationAwareActivity() {
                             AboutSheet(
                                 isPresented = true,
                                 onDismiss = { navigator.remove(AboutRoute) },
-                                onShowDebug = { navigator.goTo(DebugSettingsRoute) }
+                                onShowDebug = { navigator.goTo(DebugSettingsRoute) },
+                                onEraseEverything = { showPanicConfirmation = true }
                             )
                         }
 
@@ -411,6 +447,7 @@ class MainActivity : OrientationAwareActivity() {
                             LocationChannelsSheet(
                                 isPresented = true,
                                 onDismiss = { navigator.remove(LocationChannelsRoute) },
+                                onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
                                 viewModel = chatViewModel
                             )
                         }
@@ -427,7 +464,8 @@ class MainActivity : OrientationAwareActivity() {
                                 isPresented = true,
                                 onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
-                                targetPeerID = route.peerID
+                                targetPeerID = route.peerID,
+                                startsScanning = route.scans
                             )
                         }
 
@@ -459,17 +497,8 @@ class MainActivity : OrientationAwareActivity() {
                                 }
                                 return@sheetEntry
                             }
-                            val target = if (route.peerID != null) {
-                                com.bitchat.android.ui.walkie.WalkieTarget.Direct(
-                                    peerID = route.peerID,
-                                    meshPeerID = route.meshPeerID ?: route.peerID,
-                                    displayName = route.displayName.orEmpty()
-                                )
-                            } else {
-                                com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh
-                            }
                             com.bitchat.android.ui.walkie.WalkieTalkieContent(
-                                initialTarget = target,
+                                initialTarget = route.toWalkieTarget(),
                                 viewModel = chatViewModel,
                                 onDismiss = { navigator.remove(route) }
                             )
@@ -488,8 +517,10 @@ class MainActivity : OrientationAwareActivity() {
                             showPanicConfirmation = showPanicConfirmation,
                             onConfirmPanic = {
                                 showPanicConfirmation = false
+                                // Also started from the settings; nothing of the old identity
+                                // may stay on screen.
+                                navigator.popTo(ChatRoute)
                                 composerResetGeneration++
-                                chatViewModel.clearSuggestions()
                                 chatViewModel.panicClearAllData()
                             },
                             onDismissPanicConfirmation = { showPanicConfirmation = false }
@@ -581,6 +612,10 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onDestroy() {
         session?.let { activeSession ->
+            activeSession.notificationManager.setPlaceFeedVisible(false)
+            activeSession.navigator.onUserNavigation = null
+            // Its screen could no longer be pushed, so the open would be left half done.
+            activeSession.privateChatSession.cancelPendingOpen()
             activeSession.privateChatSession.onNavigateToPrivateChat = null
             activeSession.privateChatSession.onClosePrivateChat = null
             activeSession.startupGate.setForegroundServiceRequester(null)
@@ -592,6 +627,13 @@ class MainActivity : OrientationAwareActivity() {
         super.onDestroy()
     }
 
+    /** The chat and its overview are two pages of one conversation, which ends with the last of them. */
+    private fun endChatUnlessStillOpen(left: ConversationRoute, navigator: AppNavigator) {
+        if (!navigator.staysInConversation(left)) {
+            chatViewModel.endPrivateChatIfShowing(left.conversationID)
+        }
+    }
+
     private fun handleNotificationIntent(intent: Intent, navigator: AppNavigator) {
         val shouldOpenPrivateChat = intent.getBooleanExtra(
             NotificationManager.EXTRA_OPEN_PRIVATE_CHAT,
@@ -601,13 +643,31 @@ class MainActivity : OrientationAwareActivity() {
             NotificationManager.EXTRA_OPEN_GEOHASH_CHAT,
             false
         )
+        val shouldOpenPlaceFeed = intent.getBooleanExtra(
+            NotificationManager.EXTRA_OPEN_PLACE_FEED,
+            false
+        )
 
         when {
+            shouldOpenPlaceFeed -> {
+                if (navigator.popTo(ChatRoute)) {
+                    navigator.goTo(PlaceFeedRoute)
+                    session?.notificationManager?.clearPlaceFeedNotifications()
+                }
+            }
             shouldOpenPrivateChat -> {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
+                val openCrewRadar = intent.getBooleanExtra(
+                    NotificationManager.EXTRA_OPEN_CREW_RADAR,
+                    false
+                )
                 if (peerID != null && navigator.popTo(ChatRoute)) {
-                    navigator.goTo(MeshPeerListRoute)
-                    chatViewModel.showPrivateChatSheet(peerID)
+                    chatViewModel.showPrivateChatSheet(
+                        peerID,
+                        openCrewRadar = openCrewRadar &&
+                            com.bitchat.android.groups.GroupIds.isGroup(peerID),
+                        onOpening = { navigator.goTo(MeshPeerListRoute) }
+                    )
                     chatViewModel.clearNotificationsForSender(peerID)
                 }
             }
@@ -650,6 +710,18 @@ class MainActivity : OrientationAwareActivity() {
         private const val TAG = "MainActivity"
         private const val KEY_NAV_BACK_STACK = "nav_back_stack"
     }
+}
+
+private fun WalkieTarget.toRoute(): WalkieTalkieRoute = when (this) {
+    WalkieTarget.PublicMesh -> WalkieTalkieRoute()
+    is WalkieTarget.Direct -> WalkieTalkieRoute(peerID, meshPeerID, displayName)
+    is WalkieTarget.Group -> WalkieTalkieRoute(peerID = conversationID, displayName = name)
+}
+
+private fun WalkieTalkieRoute.toWalkieTarget(): WalkieTarget = when {
+    peerID == null -> WalkieTarget.PublicMesh
+    GroupIds.isGroup(peerID) -> WalkieTarget.Group(peerID, displayName.orEmpty())
+    else -> WalkieTarget.Direct(peerID, meshPeerID ?: peerID, displayName.orEmpty())
 }
 
 @Composable

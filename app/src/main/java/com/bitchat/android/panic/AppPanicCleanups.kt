@@ -8,6 +8,8 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.net.ArtiTorManager
+import com.bitchat.android.service.notifications.NotificationManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,6 +22,7 @@ class NotificationsPanicCleanup @Inject constructor(
     @ApplicationContext private val context: Context
 ) : PanicCleanup {
     override fun clear(): Boolean = runCatching {
+        NotificationManager.clearAllLiveManagers(context, removeConversationShortcuts = false)
         NotificationManagerCompat.from(context).cancelAll()
         val shortcutFlags = ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or
             ShortcutManagerCompat.FLAG_MATCH_CACHED or
@@ -60,14 +63,16 @@ class ClipboardPanicCleanup @Inject constructor(
 }
 
 /**
- * Clears in-memory debug logs and packet buffers on panic.
+ * Clears in-memory debug logs, packet buffers and Tor logs on panic.
  */
 @Singleton
 class DebugBuffersPanicCleanup @Inject constructor(
-    private val debugSettingsManager: DebugSettingsManager
+    private val debugSettingsManager: DebugSettingsManager,
+    private val torManager: ArtiTorManager
 ) : PanicCleanup {
     override fun clear(): Boolean = runCatching {
         debugSettingsManager.clearDebugMessages()
+        torManager.log.clear()
         true
     }.getOrElse { e ->
         Log.e("DebugBuffersPanic", "Failed to clear debug buffers: ${e.javaClass.simpleName}")

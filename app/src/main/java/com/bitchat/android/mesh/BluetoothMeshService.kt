@@ -606,20 +606,35 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 // And forward to UI delegate if attached
                 delegate?.didReceiveMessage(message)
 
-                // If no UI delegate attached (app closed), show DM notification via service manager
-                if (
-                    delegate == null && message.isPrivate && message.sender != "system" &&
-                    com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
-                ) {
-                    try {
-                        val senderPeerID = message.senderPeerID
-                        if (senderPeerID != null) {
-                            val nick = try { peerManager.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                            val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
-                            serviceNotificationManager.setAppBackgroundState(true)
-                            serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
-                        }
-                    } catch (_: Exception) { }
+                // If no UI delegate attached (app closed/backgrounded), show DM or public mesh
+                // reply/mention notifications via the service-owned manager.
+                if (delegate == null) {
+                    if (
+                        message.isPrivate && message.sender != "system" &&
+                        com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
+                    ) {
+                        try {
+                            val senderPeerID = message.senderPeerID
+                            if (senderPeerID != null) {
+                                val nick = try { peerManager.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
+                                val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
+                                serviceNotificationManager.setAppBackgroundState(true)
+                                serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
+                            }
+                        } catch (_: Exception) { }
+                    } else if (!message.isPrivate && message.channel == null) {
+                        try {
+                            com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
+                                .notifyPublicMeshAttentionIfNeeded(
+                                    context = context,
+                                    message = message,
+                                    myPeerID = myPeerID,
+                                    notificationManager = serviceNotificationManager,
+                                    peerNicknameLookup = peerManager::getPeerNickname,
+                                    peerFingerprintLookup = ::getPeerFingerprint
+                                )
+                        } catch (_: Exception) { }
+                    }
                 }
             }
             
@@ -685,6 +700,24 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
             override fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
+            }
+
+            override fun onPeerFavoritedUs(
+                conversationID: String,
+                senderNickname: String,
+                isMutual: Boolean
+            ) {
+                try {
+                    com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
+                        .notifyFavoriteIfAllowed(
+                            context = context,
+                            conversationID = conversationID,
+                            senderNickname = senderNickname,
+                            isMutual = isMutual,
+                            notificationManager = serviceNotificationManager,
+                            peerFingerprintLookup = ::getPeerFingerprint
+                        )
+                } catch (_: Exception) { }
             }
         }
         

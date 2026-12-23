@@ -1,10 +1,14 @@
 package com.bitchat.android.ui.walkie
 
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.Manifest
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -38,7 +42,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,17 +89,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
@@ -128,12 +128,12 @@ private const val RELEASE_MS = 140f
 /** Each of your takes is its own voice on the tape, so a discarded one can fade on its own. */
 private const val TAKE_VOICE_PREFIX = "self:"
 
-private const val MESH_LABEL = "#mesh"
 
 /**
  * The phone's walkie-talkie, styled as a piece of radio hardware.
  *
- * A rail of glass chips across the top switches between `#mesh` and every nearby person, a
+ * A rail of glass chips across the top switches between `#mesh`, the private groups and every
+ * nearby person, a
  * recessed screen shows one shared waveform where each voice draws in its own colour as it is
  * heard (or a radar sweep while no one is in range), and a round transmit puck across the bottom
  * is the talk key. Hold it to talk: audio streams to listeners as it is spoken (when a live route
@@ -166,7 +166,7 @@ fun WalkieTalkieContent(
     val context = LocalContext.current
     val view = LocalView.current
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val deck = walkieDeckColors()
     val haptics = rememberWalkieHaptics()
 
@@ -180,19 +180,29 @@ fun WalkieTalkieContent(
     // The tuned channel. It starts on the conversation the screen was opened from, and survives
     // a light/dark switch (which recreates the screen).
     var target by rememberSaveable(stateSaver = WalkieTargetSaver) { mutableStateOf(initialTarget) }
-    val channels = remember(target, connectedPeers, nicknames) {
-        WalkieTalkieRules.channels(target, connectedPeers, viewModel.myPeerID, nicknames)
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val channels = remember(target, connectedPeers, nicknames, groups) {
+        WalkieTalkieRules.channels(
+            selected = target,
+            connectedPeerIDs = connectedPeers,
+            myPeerID = viewModel.myPeerID,
+            nicknames = nicknames,
+            groups = groups.map { WalkieTarget.Group(it.peerID, it.name) }
+        )
     }
     val selectedIndex = channels.indexOfFirst { it.channelKey == target.channelKey }.coerceAtLeast(0)
     val channel = channels.getOrElse(selectedIndex) { target }
 
+    val nearbyLabel = stringResource(R.string.section_nearby)
     fun labelOf(c: WalkieTarget): String = when (c) {
-        WalkieTarget.PublicMesh -> MESH_LABEL
+        WalkieTarget.PublicMesh -> nearbyLabel
         is WalkieTarget.Direct -> c.displayName
+        is WalkieTarget.Group -> c.name
     }
     fun colorOf(c: WalkieTarget): Color = when (c) {
-        WalkieTarget.PublicMesh -> colorScheme.primary
+        WalkieTarget.PublicMesh -> palette.action
         is WalkieTarget.Direct -> colorForPeer(PeerIdentity.mesh(c.meshPeerID), palette)
+        is WalkieTarget.Group -> palette.action
     }
     val stations = channels.map { c ->
         TunerStation(
@@ -200,7 +210,7 @@ fun WalkieTalkieContent(
             label = labelOf(c),
             color = colorOf(c),
             live = WalkieTalkieRules.talkerFor(c, talkers) != null,
-            isPrivate = c is WalkieTarget.Direct
+            isPrivate = c != WalkieTarget.PublicMesh
         )
     }
 
@@ -209,7 +219,21 @@ fun WalkieTalkieContent(
     LaunchedEffect(selectedIndex) { focusIndex = selectedIndex }
     val focus = channels.getOrElse(focusIndex) { channel }
 
-    val canStreamLive = remember(channel.channelKey, connectedPeers, sessionStates) {
+    // Leaving a group must not retune to the next channel, which would send a hold meant for the
+    // group to someone else.
+    val tunedGroupID = (channel as? WalkieTarget.Group)?.conversationID
+    if (tunedGroupID != null) {
+        val isMember = groups.any { it.peerID == tunedGroupID }
+        var wasMember by remember(tunedGroupID) { mutableStateOf(isMember) }
+        LaunchedEffect(tunedGroupID, isMember) {
+            if (wasMember && !isMember) onDismiss() else wasMember = isMember
+        }
+        LaunchedEffect(tunedGroupID, connectedPeers) {
+            viewModel.prepareGroupLiveVoice(tunedGroupID)
+        }
+    }
+
+    val canStreamLive = remember(channel.channelKey, connectedPeers, sessionStates, groups) {
         viewModel.canStreamLiveVoice(channel.peerIDOrNull)
     }
     val readiness = WalkieTalkieRules.readiness(liveVoiceEnabled, canStreamLive)
@@ -225,6 +249,7 @@ fun WalkieTalkieContent(
         when (val tuned = channel) {
             WalkieTarget.PublicMesh -> liveVoice.tuneWalkie(LiveVoiceScope.PUBLIC_MESH, null)
             is WalkieTarget.Direct -> liveVoice.tuneWalkie(LiveVoiceScope.DIRECT_MESSAGE, tuned.meshPeerID)
+            is WalkieTarget.Group -> liveVoice.tuneWalkie(LiveVoiceScope.GROUP, tuned.conversationID)
         }
     }
     DisposableEffect(liveVoice) {
@@ -375,6 +400,8 @@ fun WalkieTalkieContent(
     val nearLimit = keyMode == KeyMode.ON_AIR && pastWarning
     val accent = when {
         keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
+        // In Paper the key records in red, like the message field; in Matrix it is the channel.
+        deck.isFlat -> palette.accentRed
         nearLimit -> palette.accentOrange
         else -> channelColor
     }
@@ -448,7 +475,7 @@ fun WalkieTalkieContent(
             if (!riverActive && river.isQuiet(now, RIVER_DRAIN_MS)) break
         }
     }
-    val nowColor by animateColorAsState(
+    val nowColor by animatePaperColorAsState(
         targetValue = when {
             keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
             isTransmitting -> palette.accentOrange
@@ -483,8 +510,8 @@ fun WalkieTalkieContent(
         keyMode == KeyMode.ON_AIR -> stringResource(
             if (isLive) R.string.walkie_on_air else R.string.walkie_recording
         ) to colorScheme.onSurface
-        outcome != null -> outcomeText(outcome!!, colorScheme.primary, colorScheme.error)
-        talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: colorScheme.primary)
+        outcome != null -> outcomeText(outcome!!, palette.accentGreen, colorScheme.error)
+        talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: palette.accentGreen)
         alone -> null
         // Streaming live is the normal case and needs no words; only say so when it will not.
         readiness == WalkieReadiness.VOICE_NOTE ->
@@ -520,22 +547,24 @@ fun WalkieTalkieContent(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ConversationHeader(
-            leadingIconRes = R.drawable.ic_spec_walkie_talkie,
-            leadingIconTint = colorScheme.primary,
-            title = stringResource(R.string.walkie_title)
-        ) {
-            val dismiss = LocalSheetDismiss.current
-            CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
-        }
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-
-        Spacer(Modifier.height(8.dp))
+        BitchatSheetTopBar(
+            onClose = onDismiss,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PaperRowIcon(iconRes = R.drawable.ic_spec_walkie_talkie, tint = palette.action)
+                    BitchatSheetTitle(text = stringResource(R.string.walkie_title))
+                }
+            }
+        )
         WalkieTuner(
             stations = stations,
             selectedIndex = selectedIndex,
             enabled = !isTransmitting,
-            searching = alone,
+            // Its placeholders stand where the chips beside `#mesh` would be.
+            searching = alone && channels.size == 1,
             haptics = haptics,
             colors = deck,
             onSelect = { index ->
@@ -552,10 +581,17 @@ fun WalkieTalkieContent(
         ChannelLine(
             name = labelOf(focus),
             color = colorOf(focus),
-            isPrivate = focus is WalkieTarget.Direct,
-            detail = when {
-                alone || focus is WalkieTarget.Direct -> ""
-                else -> stringResource(R.string.walkie_nearby_count, nearbyCount)
+            isPrivate = focus != WalkieTarget.PublicMesh,
+            detail = when (focus) {
+                is WalkieTarget.Direct -> ""
+                is WalkieTarget.Group -> stringResource(
+                    R.string.walkie_nearby_count,
+                    remember(focus.conversationID, connectedPeers, sessionStates, groups) {
+                        viewModel.groupLiveListenerCount(focus.conversationID)
+                    }
+                )
+                WalkieTarget.PublicMesh ->
+                    if (alone) "" else stringResource(R.string.walkie_nearby_count, nearbyCount)
             },
             lamp = when {
                 alone -> LinkLamp.SEARCHING
@@ -573,13 +609,14 @@ fun WalkieTalkieContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = PaperSpacing.Screen)
         ) {
             if (radarAlpha > 0.01f) {
                 WalkieRadar(
                     alpha = { radarAlpha },
-                    beam = colorScheme.primary,
+                    beam = palette.instrument,
                     you = palette.accentOrange,
+                    isFlat = deck.isFlat,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -679,7 +716,7 @@ private fun AloneCopy() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = stringResource(R.string.walkie_alone_title),
-            fontFamily = BitchatFontFamily,
+            fontFamily = walkieDeckColors().nameFont,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             color = colorScheme.onSurface,
@@ -691,7 +728,8 @@ private fun AloneCopy() {
 /**
  * "● detail" under the rail: a link lamp and, for #mesh, how many people are nearby. While the rail
  * is dragged the name of the chip under the centre appears, so you can read where you will land
- * before letting go. While no one is around only the amber lamp shows.
+ * before letting go. A lamp with no words beside it would say nothing, so while no one is around
+ * the line stays empty and the screen above does the telling.
  */
 @Composable
 private fun ChannelLine(
@@ -703,11 +741,11 @@ private fun ChannelLine(
     showName: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    val tertiary = palette.textTertiary
-    val dotColor by animateColorAsState(
+    val palette = LocalPaperPalette.current
+    val tertiary = palette.inkFaint
+    val dotColor by animatePaperColorAsState(
         targetValue = when (lamp) {
-            LinkLamp.LIVE -> colorScheme.primary
+            LinkLamp.LIVE -> palette.accentGreen
             LinkLamp.SEARCHING -> palette.accentOrange
             LinkLamp.NOTE -> tertiary
         },
@@ -730,14 +768,16 @@ private fun ChannelLine(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .graphicsLayer { alpha = dotAlpha }
-                .clip(CircleShape)
-                .background(dotColor)
-        )
-        Spacer(Modifier.width(8.dp))
+        if (showName || detail.isNotEmpty()) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { alpha = dotAlpha }
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         if (showName) {
             AnimatedContent(
                 targetState = Triple(name, color, isPrivate),
@@ -752,7 +792,7 @@ private fun ChannelLine(
                     Text(
                         text = label,
                         style = style,
-                        fontFamily = BitchatFontFamily,
+                        fontFamily = walkieDeckColors().nameFont,
                         fontWeight = FontWeight.SemiBold,
                         color = tint,
                         maxLines = 1,
@@ -807,6 +847,10 @@ private fun WalkieScreen(
                     brush = Brush.verticalGradient(listOf(colors.screenTop, colors.screenBottom)),
                     cornerRadius = radius
                 )
+                if (colors.isFlat) {
+                    drawRoundRect(color = colors.screenRim, cornerRadius = radius, style = Stroke(width = 1.dp.toPx()))
+                    return@drawBehind
+                }
                 // A soft pool of light off-centre, as if the panel were lit from behind.
                 drawRect(
                     brush = Brush.radialGradient(
@@ -867,7 +911,7 @@ private fun ScreenStatus(headline: Pair<String, Color>?, lamp: Color?, end: Stri
                     }
                     Text(
                         text = line.first,
-                        fontFamily = BitchatFontFamily,
+                        fontFamily = walkieDeckColors().nameFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                         color = line.second,
@@ -892,17 +936,24 @@ private fun ScreenStatus(headline: Pair<String, Color>?, lamp: Color?, end: Stri
     }
 }
 
-/** Saves the tuned channel as plain strings: `[]` for `#mesh`, `[peerID, meshPeerID, name]` for a DM. */
+/**
+ * Saves the tuned channel as plain strings: `[]` for `#mesh`, `[conversationID, name]` for a group,
+ * `[peerID, meshPeerID, name]` for a DM.
+ */
 private val WalkieTargetSaver = listSaver<WalkieTarget, String>(
     save = { t ->
         when (t) {
             WalkieTarget.PublicMesh -> emptyList()
             is WalkieTarget.Direct -> listOf(t.peerID, t.meshPeerID, t.displayName)
+            is WalkieTarget.Group -> listOf(t.conversationID, t.name)
         }
     },
     restore = { v ->
-        if (v.size == 3) WalkieTarget.Direct(peerID = v[0], meshPeerID = v[1], displayName = v[2])
-        else WalkieTarget.PublicMesh
+        when (v.size) {
+            3 -> WalkieTarget.Direct(peerID = v[0], meshPeerID = v[1], displayName = v[2])
+            2 -> WalkieTarget.Group(conversationID = v[0], name = v[1])
+            else -> WalkieTarget.PublicMesh
+        }
     }
 )
 

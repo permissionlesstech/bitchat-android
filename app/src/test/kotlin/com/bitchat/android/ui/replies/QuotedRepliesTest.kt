@@ -110,7 +110,9 @@ class QuotedRepliesTest {
         val photo = message("alice", "/files/x.jpg", BitchatMessageType.Image)
         val english = message("bob", "> @alice: Photo\nnice")
         val german = message("bob", "> @alice: Foto\nschön")
-        val germanLabels = ReplyPreviewLabels(photo = "Foto", voice = "Sprachnachricht", file = "Datei")
+        val germanLabels = ReplyPreviewLabels(
+            photo = "Foto", voice = "Sprachnachricht", video = "Video", file = "Datei"
+        )
         val messages = listOf(photo, english, german)
 
         assertSame(
@@ -120,6 +122,21 @@ class QuotedRepliesTest {
         assertSame(
             photo,
             QuotedReplies.findQuoted(messages, german, MessageReplyCodec.parse(german.content)!!, germanLabels)
+        )
+    }
+
+    @Test
+    fun `a quoted video names itself, not the file it is stored in`() {
+        val video = message("alice", "/files/clip.mp4", BitchatMessageType.Video)
+        val quote = QuotedReplies.target(video, labels)!!
+        val reply = message("bob", MessageReplyCodec.encode(quote, "nice"))
+
+        assertEquals("Video", quote.snippet)
+        assertSame(
+            video,
+            QuotedReplies.findQuoted(
+                listOf(video, reply), reply, MessageReplyCodec.parse(reply.content)!!, labels
+            )
         )
     }
 

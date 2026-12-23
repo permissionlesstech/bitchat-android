@@ -520,6 +520,23 @@ class ConversationDatabaseTest {
     }
 
     @Test
+    fun `a version four database gains the list of files kept for an undo`() {
+        database.upsertMessage(
+            "contact_alice", setOf("contact_alice"), "alice", message("kept", "alice", 1L), true
+        )
+        database.writableDatabase.apply {
+            execSQL("DROP TABLE pending_media_deletions")
+            version = 4
+        }
+        database.close()
+
+        database = ConversationDatabase(context, databaseName, storageCipher = storageCipher)
+
+        assertEquals(listOf("kept"), database.loadSnapshot().arrivalOrder)
+        assertTrue(database.pendingMediaDeletions(deletionID = null).isEmpty())
+    }
+
+    @Test
     fun `version one plaintext database migrates without losing history`() {
         database.close()
         context.deleteDatabase(databaseName)

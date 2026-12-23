@@ -242,6 +242,14 @@ media packets cannot recreate it.
   encoder rescales whatever geometry and rotation the new lens delivers, so the
   wire format is unchanged. Front-lens frames are streamed unmirrored; only the
   sender's own preview (and captured selfie photos) are mirrored.
+  Its look is described under "Tray, camera and video" in
+  `docs/soft-paper-design.md`.
+- **Where video is offered.** Video, live or as a file, travels over the mesh
+  only. The internet media format carries photos and voice notes, so in private
+  groups and for contacts who are not on the mesh the tray and camera offer
+  photos only, and a video is never sent there by another route.
+- **Destination.** A photo, clip or stream goes to the conversation the tray was
+  opened in, even if another one is on screen by the time it is ready.
 
 ### Final file
 

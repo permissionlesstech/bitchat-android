@@ -35,6 +35,24 @@ internal fun snapToReaction(
 internal data class ReactionPickerPlacement(val barTop: Float, val menuTop: Float)
 
 /**
+ * How far the conversation moves up so that the menu fits under the message, reactions and all.
+ * The message stops early enough to leave the emoji bar its place above it.
+ */
+internal fun reactionPickerLift(
+    rowTop: Float,
+    rowBottom: Float,
+    barHeight: Float,
+    menuHeight: Float,
+    safeTop: Float,
+    safeBottom: Float,
+    gap: Float,
+): Float {
+    val missing = rowBottom + gap + menuHeight - safeBottom
+    val spare = rowTop - gap - barHeight - safeTop
+    return minOf(missing, spare).coerceAtLeast(0f)
+}
+
+/**
  * Puts the emoji bar above the message and the menu below it.
  *
  * Near the top of the screen both go below the message instead. When neither fits, both stay on

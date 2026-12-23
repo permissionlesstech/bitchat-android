@@ -104,6 +104,27 @@ class AppStartupGateTest {
     }
 
     @Test
+    fun `first launch with every permission granted skips onboarding and completes it`() = runTest {
+        val readiness = FakeReadinessSource()
+        readiness.current = readiness.current.copy(isFirstTimeLaunch = true)
+        val gate = AppStartupGate(
+            readiness = readiness,
+            bluetoothSkipSession = BluetoothSkipSession(),
+            scope = this,
+            syncLocationPermissions = {},
+            startWifiAwareIfPossible = {},
+            performInit = {},
+            postInitDelayMs = 0L
+        )
+
+        gate.startIfNeeded()
+        runCurrent()
+
+        assertEquals(AppPhase.READY, gate.phase.value)
+        assertFalse(readiness.current.isFirstTimeLaunch)
+    }
+
+    @Test
     fun `init fails cleanly when required permissions are revoked and recovers on retry`() = runTest {
         val readiness = FakeReadinessSource()
         readiness.current = readiness.current.copy(requiredPermissionsGranted = false)
@@ -193,7 +214,7 @@ class OnboardingViewModelTest {
 
         // Enable bluetooth -> ONBOARDING advances to INITIALIZING -> throws -> INIT_FAILED.
         readiness.current = readiness.current.copy(bluetooth = BluetoothStatus.ENABLED)
-        vm.onAction(OnboardingAction.RetryBluetooth)
+        vm.onAction(OnboardingAction.Resumed)
         advanceUntilIdle()
 
         assertEquals(AppPhase.INIT_FAILED, gate.phase.value)
@@ -226,12 +247,54 @@ class OnboardingViewModelTest {
 
         vm.onAction(OnboardingAction.ContinuePermissions)
         runCurrent()
-        assertEquals(OnboardingUiState.PermissionRequesting, vm.uiState.value)
+        assertTrue(vm.uiState.value is OnboardingUiState.PermissionRequesting)
 
         // Radio event arriving mid-dialog must not clobber PermissionRequesting.
         readiness.events.tryEmit(SystemEvent.BluetoothChanged(BluetoothStatus.ENABLED))
         runCurrent()
-        assertEquals(OnboardingUiState.PermissionRequesting, vm.uiState.value)
+        assertTrue(vm.uiState.value is OnboardingUiState.PermissionRequesting)
+    }
+
+    @Test
+    fun `permissions changed outside the app are picked up on resume`() = runTest(dispatcher) {
+        val missing = PermissionCategory(PermissionType.NEARBY_DEVICES, emptyList(), isGranted = false)
+        val granted = missing.copy(isGranted = true)
+        val readiness = FakeReadinessSource()
+        readiness.current = readiness.current.copy(
+            isFirstTimeLaunch = true,
+            requiredPermissionsGranted = false,
+            permissionCategories = listOf(missing)
+        )
+        readiness.missingRequired = listOf("android.permission.BLUETOOTH_SCAN")
+        val skipSession = BluetoothSkipSession()
+        val gate = AppStartupGate(
+            readiness = readiness,
+            bluetoothSkipSession = skipSession,
+            scope = backgroundScope,
+            syncLocationPermissions = {},
+            startWifiAwareIfPossible = {},
+            performInit = {},
+            postInitDelayMs = 0L
+        )
+        gate.startIfNeeded()
+        val vm = OnboardingViewModel(readiness, skipSession, gate)
+        runCurrent()
+        assertEquals(OnboardingUiState.PermissionExplanation(listOf(missing)), vm.uiState.value)
+
+        readiness.current = readiness.current.copy(permissionCategories = listOf(granted))
+        vm.onAction(OnboardingAction.Resumed)
+        assertEquals(OnboardingUiState.PermissionExplanation(listOf(granted)), vm.uiState.value)
+
+        // Denied in the dialog, so onboarding stops on the error until settings change.
+        vm.onAction(OnboardingAction.ContinuePermissions)
+        vm.onAction(OnboardingAction.PermissionsResult(emptyMap()))
+        vm.onAction(OnboardingAction.Resumed)
+        assertTrue(vm.uiState.value is OnboardingUiState.Error)
+
+        readiness.current = readiness.current.copy(requiredPermissionsGranted = true)
+        vm.onAction(OnboardingAction.Resumed)
+        runCurrent()
+        assertEquals(AppPhase.READY, gate.phase.value)
     }
 
     @Test

@@ -5,17 +5,14 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.ComposerActionSurface
 import com.bitchat.android.ui.ComposerIconSize
 
@@ -31,7 +28,6 @@ fun ImagePickerButton(
     modifier: Modifier = Modifier,
     isActive: Boolean = false
 ) {
-    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -43,14 +39,11 @@ fun ImagePickerButton(
             interactionSource = interactionSource,
             indication = null,
             onClick = onOpenTray,
-            onLongClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onOpenCamera()
-            }
+            onLongClick = onOpenCamera
         )
     ) { tint ->
         Icon(
-            imageVector = Icons.Filled.PhotoCamera,
+            imageVector = PaperIcons.Camera,
             contentDescription = stringResource(R.string.cd_pick_media),
             tint = tint,
             modifier = Modifier.size(ComposerIconSize)

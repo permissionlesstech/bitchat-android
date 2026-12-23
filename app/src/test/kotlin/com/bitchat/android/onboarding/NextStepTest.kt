@@ -21,14 +21,29 @@ class NextStepTest {
     )
 
     @Test
-    fun `first-time launch always starts at permission explanation even when radios are off`() {
+    fun `first-time launch with missing permissions explains them even when radios are off`() {
         val readiness = readyBase().copy(
             isFirstTimeLaunch = true,
+            requiredPermissionsGranted = false,
             bluetooth = BluetoothStatus.DISABLED,
             location = LocationStatus.DISABLED,
             batteryOptimization = BatteryOptimizationStatus.ENABLED
         )
         assertEquals(OnboardingStep.PermissionExplanation(emptyList()), nextStep(readiness))
+    }
+
+    @Test
+    fun `first-time launch skips permission explanation when nothing is left to request`() {
+        val granted = readyBase().copy(isFirstTimeLaunch = true)
+        assertEquals(OnboardingStep.Ready, nextStep(granted))
+        assertEquals(
+            OnboardingStep.BluetoothCheck(BluetoothStatus.DISABLED),
+            nextStep(granted.copy(bluetooth = BluetoothStatus.DISABLED))
+        )
+        assertEquals(
+            OnboardingStep.PermissionExplanation(emptyList()),
+            nextStep(granted.copy(hasUnrequestedOptionalPermissions = true))
+        )
     }
 
     @Test

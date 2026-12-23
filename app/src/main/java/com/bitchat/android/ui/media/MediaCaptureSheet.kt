@@ -61,10 +61,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -88,7 +88,10 @@ import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.video.LiveVideoQuality
 import com.bitchat.android.features.video.VideoTranscoder
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -104,6 +107,12 @@ import kotlin.math.roundToInt
 private const val TAG = "MediaCaptureSheet"
 private const val PHOTO_DRAFT_MAX_DIM = 1600
 
+/**
+ * Finishes what the user has already sent. Leaving the conversation meanwhile must not drop a photo
+ * still being scaled or a clip still being written.
+ */
+private val CaptureDeliveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
 private class PhotoDraft(val path: String, val bitmap: ImageBitmap)
 
 /**
@@ -114,15 +123,18 @@ private class PhotoDraft(val path: String, val bitmap: ImageBitmap)
  * before sending), hold it to record video, or switch to VIDEO. Video streams live to the
  * conversation when a live path exists and otherwise records a clip. The lens can be flipped at
  * any time, including mid-recording.
+ *
+ * Whatever is captured goes to the conversation the sheet was opened in, even when another one is on
+ * screen by the time it is ready. The tray is paper; the camera is a [Darkroom] in every theme.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MediaCaptureSheet(
-    peer: String?,
-    channel: String?,
+    openedForPeer: String?,
+    openedForChannel: String?,
     videoActions: VideoComposerActions?,
     startInCamera: Boolean,
-    onImageReady: (String) -> Unit,
+    onImageReady: (peer: String?, channel: String?, path: String) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -131,7 +143,9 @@ fun MediaCaptureSheet(
     val latestOnClose by rememberUpdatedState(onClose)
     val latestOnImageReady by rememberUpdatedState(onImageReady)
 
-    val videoEnabled = videoActions != null
+    val peer = remember { openedForPeer }
+    val channel = remember { openedForChannel }
+    val videoEnabled = remember { videoActions?.canSendVideo?.invoke(peer, channel) == true }
     val liveTarget = remember { videoActions?.createLiveTarget(peer, channel) }
     val activePublicStreamer by remember(context) {
         LiveVideoManager.getInstance(context).activePublicStreamer
@@ -245,7 +259,7 @@ fun MediaCaptureSheet(
         processingLabel = R.string.video_finishing
         hold = HoldState.NONE
         holdProgress = 0f
-        scope.launch {
+        CaptureDeliveryScope.launch {
             val file = withContext(Dispatchers.IO) { capture.stop(canceled) }
             captureHasAudio = false
             if (file == null) {
@@ -283,7 +297,7 @@ fun MediaCaptureSheet(
     }
 
     fun startVideo(holding: Boolean) {
-        if (phase != CapturePhase.IDLE || videoActions == null || !cameraGranted) return
+        if (phase != CapturePhase.IDLE || !videoEnabled || !cameraGranted) return
         val live = liveAvailable
         val preset = if (live) quality else LiveVideoQuality.CLIP
         val audioEnabled = micOn && hasPermission(context, Manifest.permission.RECORD_AUDIO)
@@ -394,11 +408,12 @@ fun MediaCaptureSheet(
         if (phase != CapturePhase.REVIEW || sendingPhoto) return
         sendingPhoto = true
         haptic(HapticFeedbackConstants.VIRTUAL_KEY)
-        scope.launch {
+        // Sent from here on, so closing the sheet no longer discards it.
+        draftRef.set(null)
+        CaptureDeliveryScope.launch {
             val out = withContext(Dispatchers.IO) {
                 ImageUtils.downscalePathAndSaveToAppFiles(context, draft.path).also { File(draft.path).delete() }
             }
-            draftRef.set(null)
             if (out.isNullOrBlank()) {
                 toast(R.string.photo_capture_failed)
                 photo = null
@@ -406,7 +421,7 @@ fun MediaCaptureSheet(
                 phase = CapturePhase.IDLE
                 return@launch
             }
-            latestOnImageReady(out)
+            latestOnImageReady(peer, channel, out)
             dismiss()
         }
     }
@@ -417,12 +432,12 @@ fun MediaCaptureSheet(
         expanded = true
         phase = CapturePhase.PROCESSING
         if (type.startsWith("video/")) {
-            if (videoActions == null) {
+            if (videoActions == null || !videoEnabled) {
                 phase = CapturePhase.IDLE
                 return
             }
             processingLabel = R.string.video_compressing
-            scope.launch {
+            CaptureDeliveryScope.launch {
                 val out = File(videoDir, "clip_${System.currentTimeMillis()}.mp4")
                 val result = withContext(Dispatchers.IO) { VideoTranscoder.transcode(context, uri, out) }
                 if (result != null) {
@@ -582,7 +597,8 @@ fun MediaCaptureSheet(
             dismissOnClickOutside = false
         )
     ) {
-        CaptureWindowEffect(immersive = expanded)
+        val palette = LocalPaperPalette.current
+        CaptureWindowEffect(immersive = expanded, lightBars = !palette.isDark)
         BackHandler(enabled = true) { onBack() }
         val density = LocalDensity.current
         val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
@@ -603,13 +619,14 @@ fun MediaCaptureSheet(
             val trayVisible by remember { derivedStateOf { progress.value < 0.999f } }
             val recordingNow = phase == CapturePhase.RUNNING
 
-            // Scrim: dims the chat behind the tray and becomes the stage's black.
+            // Scrim: the one every sheet has behind the tray, turning into the stage's black.
+            val scrim = palette.shadow.copy(alpha = if (palette.isDark) 0.6f else 0.32f)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawBehind {
-                        val alpha = max(0.5f * sheetIn.value, progress.value).coerceIn(0f, 1f)
-                        drawRect(Color.Black.copy(alpha = alpha))
+                        val resting = scrim.copy(alpha = scrim.alpha * sheetIn.value.coerceIn(0f, 1f))
+                        drawRect(lerpColor(resting, ViewerBackdrop, progress.value.coerceIn(0f, 1f)))
                     }
                     .pointerInput(expanded) {
                         if (!expanded) detectTapGestures { dismiss() }
@@ -624,7 +641,7 @@ fun MediaCaptureSheet(
                         .graphicsLayer { alpha = progress.value }
                 )
                 if (recordingNow && recordingLive) {
-                    RecordingGlow(frame = geometry.frame, cornerPx = geometry.frameCorner, weak = weakLink)
+                    Darkroom { RecordingGlow(frame = geometry.frame, cornerPx = geometry.frameCorner, weak = weakLink) }
                 }
             }
 
@@ -672,7 +689,7 @@ fun MediaCaptureSheet(
                         shape = RoundedCornerShape(CornerSize(geometry.tileCorner + (geometry.frameCorner - geometry.tileCorner) * p))
                         clip = true
                     }
-                    .background(TileBackdrop)
+                    .background(ViewerBackdrop)
                     .then(
                         if (!expanded) {
                             Modifier
@@ -723,7 +740,7 @@ fun MediaCaptureSheet(
                         .fillMaxSize()
                         .drawBehind {
                             val a = flash.value
-                            if (a > 0f) drawRect(Color.White.copy(alpha = a))
+                            if (a > 0f) drawRect(ViewerContent.copy(alpha = a))
                         }
                 )
 
@@ -738,67 +755,72 @@ fun MediaCaptureSheet(
                 }
 
                 if (expanded) {
-                    FrameOverlays(
-                        phase = phase,
-                        cameraGranted = cameraGranted,
-                        recordingLive = recordingLive,
-                        startedAt = startedAt,
-                        weakLink = weakLink,
-                        frameCorner = with(density) { geometry.frameCorner.toDp() },
-                        showQuality = phase == CapturePhase.IDLE && mode == CameraMode.VIDEO && liveAvailable && photo == null,
-                        quality = quality,
-                        processingLabel = processingLabel,
-                        onQuality = {
-                            if (phase == CapturePhase.IDLE && it != quality) {
-                                quality = it
-                                haptic(HapticFeedbackConstants.CLOCK_TICK)
-                            }
-                        },
-                        onGrantCamera = { permissions.launch(arrayOf(Manifest.permission.CAMERA)) },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { alpha = ((progress.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }
-                    )
+                    Darkroom {
+                        FrameOverlays(
+                            phase = phase,
+                            cameraGranted = cameraGranted,
+                            recordingLive = recordingLive,
+                            startedAt = startedAt,
+                            weakLink = weakLink,
+                            frameCorner = with(density) { geometry.frameCorner.toDp() },
+                            showQuality = phase == CapturePhase.IDLE && mode == CameraMode.VIDEO && liveAvailable && photo == null,
+                            quality = quality,
+                            processingLabel = processingLabel,
+                            onQuality = {
+                                if (phase == CapturePhase.IDLE && it != quality) {
+                                    quality = it
+                                    haptic(HapticFeedbackConstants.CLOCK_TICK)
+                                }
+                            },
+                            onGrantCamera = { permissions.launch(arrayOf(Manifest.permission.CAMERA)) },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = ((progress.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }
+                        )
+                    }
                 }
             }
 
             if (expanded) {
-                StageChrome(
-                    geometry = geometry,
-                    heightPx = heightPx,
-                    topInset = topInset,
-                    bottomInset = bottomInset,
-                    mode = mode,
-                    phase = phase,
-                    hold = hold,
-                    holdProgress = holdProgress,
-                    videoEnabled = videoEnabled,
-                    liveAvailable = liveAvailable,
-                    liveUnavailableText = liveUnavailableText,
-                    quality = quality,
-                    micOn = micOn,
-                    captureHasAudio = captureHasAudio,
-                    clipProgress = clipProgress,
-                    flipTurns = flipTurns,
-                    sendingPhoto = sendingPhoto,
-                    onBack = ::onBack,
-                    onMic = ::onMic,
-                    onFlip = ::onFlip,
-                    onGallery = ::openGallery,
-                    onMode = ::switchMode,
-                    onShutter = ::onShutter,
-                    onHoldDrag = { holdProgress = it },
-                    onRetake = {
-                        if (!sendingPhoto) {
-                            discardDraft()
-                            phase = CapturePhase.IDLE
-                        }
-                    },
-                    onSendPhoto = ::sendPhoto,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = ((progress.value - 0.55f) / 0.45f).coerceIn(0f, 1f) }
-                )
+                Darkroom {
+                    StageChrome(
+                        geometry = geometry,
+                        heightPx = heightPx,
+                        topInset = topInset,
+                        bottomInset = bottomInset,
+                        mode = mode,
+                        phase = phase,
+                        hold = hold,
+                        holdProgress = holdProgress,
+                        videoEnabled = videoEnabled,
+                        liveAvailable = liveAvailable,
+                        liveUnavailableText = liveUnavailableText,
+                        quality = quality,
+                        micOn = micOn,
+                        captureHasAudio = captureHasAudio,
+                        clipProgress = clipProgress,
+                        flipTurns = flipTurns,
+                        sendingPhoto = sendingPhoto,
+                        onBack = ::onBack,
+                        onMic = ::onMic,
+                        onFlip = ::onFlip,
+                        onGallery = ::openGallery,
+                        onMode = ::switchMode,
+                        onShutter = ::onShutter,
+                        onHoldDrag = { holdProgress = it },
+                        onRetake = {
+                            if (!sendingPhoto) {
+                                discardDraft()
+                                phase = CapturePhase.IDLE
+                            }
+                        },
+                        accentedSend = peer != null || channel != null,
+                        onSendPhoto = ::sendPhoto,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = ((progress.value - 0.55f) / 0.45f).coerceIn(0f, 1f) }
+                    )
+                }
             }
         }
     }

@@ -3,25 +3,21 @@ package com.bitchat.android.ui.media
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,24 +29,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperProgressBar
 import com.bitchat.android.features.video.LiveVideoManager
+import com.bitchat.android.features.video.LiveVideoStreamInfo
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import java.text.SimpleDateFormat
+
+/** Proportions assumed until the stream or the file says otherwise: the camera's own 3:4. */
+private const val DEFAULT_ASPECT = 3f / 4f
+
+/** The picture's corners follow those of the card it is matted in, as a photo's do. */
+private val PictureShape = RoundedCornerShape(17.dp)
 
 /**
  * Chat row for a video message. While the sender is live it shows the decoded stream with a
@@ -62,71 +63,35 @@ fun VideoMessageItem(
     message: BitchatMessage,
     currentUserNickname: String,
     meshService: MeshService,
-    colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     onCancelTransfer: ((BitchatMessage) -> Unit)?,
     modifier: Modifier = Modifier,
-    showSender: Boolean = true,
-    bubbles: Boolean = false
+    showSender: Boolean = true
 ) {
-    val palette = LocalBitchatPalette.current
-    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val live by remember(context) { LiveVideoManager.getInstance(context) }.live.collectAsState()
+    val stream = live[message.id]
     var showViewer by rememberSaveable(message.id) { mutableStateOf(false) }
 
-    val card: @Composable () -> Unit = {
-        VideoMessageCard(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            onOpen = { showViewer = true },
-            onCancelTransfer = onCancelTransfer,
-            onLongPress = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onMessageLongPress?.invoke(message)
-            }
-        )
-    }
-
-    if (bubbles) {
-        MediaBubbleShell(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            myPeerID = meshService.myPeerID,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            modifier = modifier,
-        ) { card() }
-    } else {
-        Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            val headerText = com.bitchat.android.ui.formatMessageHeaderAnnotatedString(
-                message = message,
-                currentUserNickname = currentUserNickname,
-                myPeerID = meshService.myPeerID,
-                palette = palette,
-                contentColor = colorScheme.onSurface,
-                timeFormatter = timeFormatter,
-                includeSender = showSender
-            )
-            AnnotatedClickableText(
-                text = headerText,
-                annotationTags = listOf("nickname_click"),
-                onAnnotationClick = { tag, item ->
-                    if (tag == "nickname_click" && onNicknameClick != null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onNicknameClick.invoke(item)
-                        true
-                    } else {
-                        false
-                    }
-                },
-                onLongPress = { onMessageLongPress?.invoke(message) },
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.onSurface,
-            )
-            card()
+    MediaBubbleShell(
+        message = message,
+        currentUserNickname = currentUserNickname,
+        myPeerID = meshService.myPeerID,
+        showSender = showSender,
+        timeFormatter = timeFormatter,
+        onNicknameClick = onNicknameClick,
+        onLongPress = { onMessageLongPress?.invoke(message) },
+        modifier = modifier,
+        contentPadding = PaddingValues(5.dp),
+    ) {
+        val open = { showViewer = true }
+        val longPress = { onMessageLongPress?.invoke(message); Unit }
+        if (stream != null) {
+            LiveVideoCard(message.id, stream, onOpen = open, onLongPress = longPress)
+        } else {
+            VideoCard(message, currentUserNickname, onOpen = open, onLongPress = longPress, onCancelTransfer = onCancelTransfer)
         }
     }
 
@@ -146,9 +111,7 @@ fun VideoMessageItem(
  */
 @Composable
 fun VideoViewer(messageID: String, path: String, senderNickname: String, onClose: () -> Unit) {
-    val context = LocalContext.current
-    val live by remember(context) { LiveVideoManager.getInstance(context) }.live.collectAsState()
-    val isLive = live.containsKey(messageID)
+    val isLive = isLiveVideo(messageID)
     val openedLive = remember { isLive }
     var replayRequested by remember { mutableStateOf(false) }
     if (isLive || (openedLive && !replayRequested)) {
@@ -164,148 +127,138 @@ fun VideoViewer(messageID: String, path: String, senderNickname: String, onClose
     }
 }
 
+/** Whether the video of this message is still being streamed to us. */
+@Composable
+internal fun isLiveVideo(messageID: String): Boolean {
+    val context = LocalContext.current
+    val live by remember(context) { LiveVideoManager.getInstance(context) }.live.collectAsState()
+    return messageID in live
+}
+
+/** One frame for every state of a video, sized by the picture's proportions alone. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VideoMessageCard(
-    message: BitchatMessage,
-    currentUserNickname: String,
+private fun PictureFrame(
+    width: Int,
+    height: Int,
     onOpen: () -> Unit,
-    onCancelTransfer: ((BitchatMessage) -> Unit)?,
-    onLongPress: () -> Unit
+    onLongPress: () -> Unit,
+    content: @Composable BoxScope.() -> Unit
 ) {
-    val context = LocalContext.current
-    val manager = remember(context) { LiveVideoManager.getInstance(context) }
-    val live by manager.live.collectAsState()
-    val info = live[message.id]
-    val shape = RoundedCornerShape(10.dp)
-    val path = message.content.trim()
+    val aspect = (width.toFloat() / height).takeIf { it.isFinite() && it > 0f } ?: DEFAULT_ASPECT
+    Box(
+        modifier = Modifier
+            .widthIn(max = 264.dp)
+            .heightIn(max = 360.dp)
+            .aspectRatio(aspect)
+            .clip(PictureShape)
+            .background(LocalPaperPalette.current.sunken)
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress),
+        content = content
+    )
+}
 
-    if (info != null) {
-        val aspect = (info.width.toFloat() / info.height.toFloat()).takeIf { it.isFinite() && it > 0f } ?: 0.75f
-        Box(
+@Composable
+private fun LiveVideoCard(messageID: String, stream: LiveVideoStreamInfo, onOpen: () -> Unit, onLongPress: () -> Unit) {
+    PictureFrame(stream.width, stream.height, onOpen, onLongPress) {
+        LiveVideoFrameView(messageID = messageID, modifier = Modifier.matchParentSize())
+        LiveBadge(
+            startedAtMs = stream.startedAtMs,
             modifier = Modifier
-                .widthIn(max = 220.dp)
-                .aspectRatio(aspect)
-                .clip(shape)
-                .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
-        ) {
-            LiveVideoFrameView(messageID = message.id, modifier = Modifier.fillMaxSize())
-            LiveBadge(
-                startedAtMs = info.startedAtMs,
-                compact = true,
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+        )
+        PicturePill(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+        ) { SignalBars(stream) }
+        if (stream.reconnecting || stream.frozen) {
+            PicturePill(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(6.dp)
-            )
-            VideoOverlayPill(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-            ) { SignalBars(info.loss) }
-            if (info.reconnecting || info.frozen) {
+                    .align(Alignment.BottomCenter)
+                    .padding(8.dp)
+            ) {
                 Text(
-                    text = stringResource(if (info.reconnecting) R.string.video_reconnecting else R.string.video_weak_signal),
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = 0.5f))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                    text = stringResource(if (stream.reconnecting) R.string.video_reconnecting else R.string.video_weak_signal),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ViewerContent
                 )
             }
         }
-        return
     }
+}
 
-    val preview = rememberVideoPreview(path)
-    val aspect = preview?.let { (it.width.toFloat() / it.height.toFloat()) }
-        ?.takeIf { it.isFinite() && it > 0f } ?: 0.75f
-    val sending = message.deliveryStatus as? DeliveryStatus.PartiallyDelivered
+@Composable
+private fun VideoCard(
+    message: BitchatMessage,
+    currentUserNickname: String,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+    onCancelTransfer: ((BitchatMessage) -> Unit)?
+) {
+    val palette = LocalPaperPalette.current
+    val preview = rememberVideoPreview(message.content.trim())
+    val sending = (message.deliveryStatus as? DeliveryStatus.PartiallyDelivered)
+        ?.takeIf { message.sender == currentUserNickname }
     val progress = sending?.let { if (it.total > 0) it.reached.toFloat() / it.total else 0f }
-    val isOwnSend = message.sender == currentUserNickname && sending != null
-    Box(
-        modifier = Modifier
-            .widthIn(max = 220.dp)
-            .aspectRatio(aspect)
-            .clip(shape)
-            .background(Color.Black)
-            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
-    ) {
+    PictureFrame(preview?.width ?: 0, preview?.height ?: 0, onOpen, onLongPress) {
         val thumbnail = preview?.thumbnail
         if (thumbnail != null) {
             Image(
                 bitmap = remember(thumbnail) { thumbnail.asImageBitmap() },
                 contentDescription = stringResource(R.string.cd_video),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Filled.Videocam,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(36.dp)
+                modifier = Modifier.matchParentSize()
             )
         }
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(46.dp)
-                .background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                .size(48.dp)
+                .background(palette.ink.copy(alpha = 0.82f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = stringResource(R.string.cd_play_video),
-                tint = Color.White,
-                modifier = Modifier.size(30.dp)
+                tint = palette.onInk,
+                modifier = Modifier.size(26.dp)
             )
-        }
-        if (preview != null && preview.durationMs > 0) {
-            VideoOverlayPill(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-            ) {
-                Text(
-                    text = formatVideoDuration(preview.durationMs),
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontFamily = BitchatFontFamily
-                )
-            }
         }
         if (progress != null && progress < 1f) {
-            LinearProgressIndicator(
-                progress = { progress },
-                color = Color(0xFF1E88E5),
-                trackColor = Color.White.copy(alpha = 0.25f),
+            PaperProgressBar(
+                fraction = progress,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
+                    .padding(10.dp),
+                // On the picture, not on the page: white in both themes.
+                color = ViewerContent,
+                trackColor = ViewerContent.copy(alpha = 0.3f)
             )
+        } else if (preview != null && preview.durationMs > 0) {
+            PicturePill(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+            ) {
+                Text(text = formatVideoDuration(preview.durationMs), style = PaperType.monoLabel, color = ViewerContent)
+            }
         }
-        if (isOwnSend) {
-            Box(
+        if (sending != null) {
+            PaperIconButton(
+                icon = PaperIcons.Close,
+                contentDescription = stringResource(R.string.cd_cancel),
+                onClick = { onCancelTransfer?.invoke(message) },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .size(22.dp)
-                    .background(Color.Gray.copy(alpha = 0.6f), CircleShape)
-                    .clickable { onCancelTransfer?.invoke(message) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.cd_cancel),
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
+                    .padding(8.dp),
+                size = 30.dp,
+                iconSize = 15.dp,
+                filled = true,
+                container = palette.ink.copy(alpha = 0.82f),
+                tint = palette.onInk
+            )
         }
     }
 }

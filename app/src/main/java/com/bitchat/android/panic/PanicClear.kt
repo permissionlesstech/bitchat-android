@@ -1,5 +1,6 @@
 package com.bitchat.android.panic
 
+import com.bitchat.android.ui.session.ConversationDirectory
 import android.app.Application
 import android.content.Intent
 import android.util.Log
@@ -101,6 +102,7 @@ class PanicClear internal constructor(
         channelManager: ChannelManager,
         privateChatManager: PrivateChatManager,
         messageSender: MessageSender,
+        conversationDirectory: ConversationDirectory,
         chatSessionStartup: ChatSessionStartup,
         sessionScope: ChatSessionScope,
         cleanups: Set<@JvmSuppressWildcards PanicCleanup>,
@@ -138,6 +140,7 @@ class PanicClear internal constructor(
             channelManager.clearAllChannels()
             privateChatManager.clearAllPrivateChats()
             messageSender.clearAllReplies()
+            conversationDirectory.clearDeletionNotice()
         },
         blankFrame = {
             // Yield one main-thread turn so Compose commits the cleared screen before disk teardown.

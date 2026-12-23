@@ -1,13 +1,10 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import android.view.WindowManager
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -25,40 +22,34 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,14 +59,17 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -92,34 +86,40 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperSegmented
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.core.ui.component.sheet.PaperSheetGrip
 import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.video.LiveVideoQuality
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.rememberPressScale
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import kotlin.math.min
 import kotlin.math.roundToInt
-
-internal val GlassFill = Color(0xFF121613).copy(alpha = 0.62f)
-internal val GlassEdge = Color.White.copy(alpha = 0.10f)
-internal val TileBackdrop = Color(0xFF0C0F0D)
-internal val WeakAmber = Color(0xFFFFB020)
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Precomputed geometry shared by the tray, the camera stage and the tile-to-frame morph. */
 internal class CaptureLayout(
@@ -143,7 +143,7 @@ internal class CaptureLayout(
                 val frameHeight = frameWidth * 4f / 3f
                 val frameLeft = (width - frameWidth) / 2f
                 val frameTop = topInset + topBar
-                val pad = 12.dp.toPx()
+                val pad = PaperSpacing.Screen.toPx()
                 val gap = 8.dp.toPx()
                 val header = TRAY_HEADER.toPx()
                 val row = TRAY_ROW.toPx()
@@ -153,17 +153,20 @@ internal class CaptureLayout(
                     tileInSheet = Rect(pad, header, pad + tileWidth, header + row),
                     sheetHeight = header + row + TRAY_BOTTOM.toPx() + bottomInset,
                     lockDistance = width / 2f - 28.dp.toPx() - 26.dp.toPx(),
-                    tileCorner = 18.dp.toPx(),
-                    frameCorner = 24.dp.toPx()
+                    tileCorner = 16.dp.toPx(),
+                    frameCorner = 22.dp.toPx()
                 )
             }
     }
 }
 
-internal val TRAY_HEADER = 28.dp
+internal val TRAY_HEADER = 26.dp
 internal val TRAY_ROW = 184.dp
 internal val TRAY_BOTTOM = 16.dp
 internal const val TILE_WEIGHT = 1.4f
+
+/** The gallery and the lens switch either side of the shutter. */
+private val SideButtonSize = 52.dp
 
 // MARK: - Tray
 
@@ -182,7 +185,7 @@ internal fun TraySheet(
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val colors = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -192,8 +195,8 @@ internal fun TraySheet(
                 IntOffset(0, top.roundToInt())
             }
             .graphicsLayer { alpha = (1f - progress.value * 1.6f).coerceIn(0f, 1f) }
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .background(colors.surface)
+            .clip(PaperShapes.Sheet)
+            .background(palette.paper)
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta ->
@@ -208,22 +211,10 @@ internal fun TraySheet(
                 }
             )
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(TRAY_HEADER),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                Modifier
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.onSurface.copy(alpha = 0.22f))
-            )
-        }
+        PaperSheetGrip(Modifier.height(TRAY_HEADER))
         Row(
             modifier = Modifier
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = PaperSpacing.Screen)
                 .fillMaxWidth()
                 .height(TRAY_ROW)
         ) {
@@ -232,8 +223,8 @@ internal fun TraySheet(
                 Modifier
                     .weight(TILE_WEIGHT)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(TileBackdrop)
+                    .clip(PaperShapes.CardSmall)
+                    .background(ViewerBackdrop)
             )
             Spacer(Modifier.width(8.dp))
             Column(
@@ -243,21 +234,19 @@ internal fun TraySheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TrayTile(
-                    icon = Icons.Filled.PhotoLibrary,
+                    icon = PaperIcons.Image,
                     title = stringResource(R.string.media_tray_gallery),
                     subtitle = stringResource(
-                        if (videoEnabled) R.string.media_tray_gallery_hint else R.string.media_type_image
+                        if (videoEnabled) R.string.media_tray_gallery_hint else R.string.reply_preview_photo
                     ),
-                    accent = colors.primary,
                     onClick = onGallery,
                     modifier = Modifier.weight(1f)
                 )
                 if (videoEnabled) {
                     TrayTile(
-                        icon = Icons.Filled.Videocam,
+                        icon = PaperIcons.Video,
                         title = stringResource(if (liveAvailable) R.string.media_tray_go_live else R.string.media_type_video),
                         subtitle = stringResource(if (liveAvailable) R.string.media_tray_live_hint else R.string.media_tray_clip_hint),
-                        accent = LiveRed,
                         onClick = onVideo,
                         modifier = Modifier.weight(1f)
                     )
@@ -267,57 +256,40 @@ internal fun TraySheet(
     }
 }
 
+/** One thing to attach: a bare glyph over its name, on a card of its own. */
 @Composable
 private fun TrayTile(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalPaperPalette.current
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 800f),
-        label = "trayTileScale"
-    )
-    val palette = LocalBitchatPalette.current
+    val scale = rememberPressScale(interaction, pressedScale = 0.97f)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .scale(scale)
+            .paperSurface(palette, PaperShapes.CardSmall)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .background(accent.copy(alpha = 0.16f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-        }
+        Icon(icon, contentDescription = null, tint = palette.ink, modifier = Modifier.size(22.dp))
         Column {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textTertiary,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -329,29 +301,21 @@ private fun TrayTile(
 internal fun TileLabel(cameraGranted: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.padding(10.dp)) {
         if (!cameraGranted) {
-            Icon(
-                Icons.Filled.PhotoCamera,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(30.dp)
+            PaperHeroIcon(
+                icon = PaperIcons.Camera,
+                tint = ViewerContent.copy(alpha = 0.6f),
+                size = PaperEmptyIconSize,
+                modifier = Modifier.align(Alignment.Center)
             )
         }
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .clip(RoundedCornerShape(50))
-                .background(GlassFill)
-                .padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
+        PicturePill(
+            modifier = Modifier.align(Alignment.BottomStart),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
         ) {
-            Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(5.dp))
             Text(
                 text = stringResource(R.string.media_tray_camera),
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium
+                style = MaterialTheme.typography.labelMedium,
+                color = ViewerContent
             )
         }
     }
@@ -414,7 +378,7 @@ internal fun Viewfinder(session: CameraSession, cameraGranted: Boolean, flipTurn
 @Composable
 internal fun AmbientBackdrop(session: CameraSession, modifier: Modifier = Modifier) {
     val ambient by session.ambient.collectAsState()
-    Box(modifier = modifier.background(Color.Black)) {
+    Box(modifier = modifier.background(ViewerBackdrop)) {
         Crossfade(targetState = ambient, animationSpec = tween(300), label = "ambient") { bitmap ->
             if (bitmap != null) {
                 Image(
@@ -445,8 +409,9 @@ internal fun AmbientBackdrop(session: CameraSession, modifier: Modifier = Modifi
 /** Breathing live color: red, or amber while the mesh is shedding frames. Read only while drawing. */
 @Composable
 private fun rememberLiveGlow(weak: Boolean): Pair<State<Color>, State<Float>> {
-    val color = animateColorAsState(
-        targetValue = if (weak) WeakAmber else LiveRed,
+    val palette = LocalPaperPalette.current
+    val color = animatePaperColorAsState(
+        targetValue = if (weak) palette.accentOrange else palette.accentRed,
         animationSpec = tween(400),
         label = "glowColor"
     )
@@ -536,26 +501,16 @@ internal fun FrameOverlays(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(40.dp))
-                Spacer(Modifier.height(10.dp))
+                PaperHeroIcon(icon = PaperIcons.Camera, tint = ViewerContent.copy(alpha = 0.7f))
+                Spacer(Modifier.height(16.dp))
                 Text(
                     text = stringResource(R.string.video_camera_permission),
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = ViewerContent.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.video_grant_camera),
-                    color = Color.Black,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White)
-                        .clickable(role = Role.Button, onClick = onGrantCamera)
-                        .padding(horizontal = 18.dp, vertical = 9.dp)
-                )
+                Spacer(Modifier.height(16.dp))
+                PaperButton(text = stringResource(R.string.video_grant_camera), onClick = onGrantCamera)
             }
         }
 
@@ -567,7 +522,13 @@ internal fun FrameOverlays(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 14.dp)
         ) {
-            QualitySelector(quality = quality, onQuality = onQuality)
+            PaperSegmented(
+                options = LiveVideoQuality.entries.filter { it.isLivePreset },
+                selected = quality,
+                onSelect = onQuality,
+                label = { stringResource(it.labelRes()) },
+                modifier = Modifier.width(264.dp)
+            )
         }
 
         AnimatedVisibility(
@@ -576,17 +537,10 @@ internal fun FrameOverlays(
             exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(targetScale = 0.92f),
             modifier = Modifier.align(Alignment.Center)
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(GlassFill)
-                    .border(0.5.dp, GlassEdge, RoundedCornerShape(50))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            PicturePill(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                CircularProgressIndicator(color = ViewerContent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(10.dp))
-                Text(text = stringResource(processingLabel), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(processingLabel), color = ViewerContent, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -609,29 +563,12 @@ private fun RecordingTimer(startedAt: Long, live: Boolean, weak: Boolean) {
         label = "timerDotAlpha"
     )
     val elapsed = (now - startedAt).coerceAtLeast(0L)
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(GlassFill)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .graphicsLayer { alpha = dotAlpha }
-                .background(LiveRed, CircleShape)
-        )
+    val palette = LocalPaperPalette.current
+    PicturePill(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)) {
+        PaperDot(color = palette.accentRed, size = 7.dp, modifier = Modifier.graphicsLayer { alpha = dotAlpha })
         Spacer(Modifier.width(7.dp))
         if (live) {
-            Text(
-                text = stringResource(R.string.video_live_badge),
-                color = Color.White,
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                letterSpacing = 0.8.sp
-            )
+            Text(text = stringResource(R.string.video_live_badge), style = PaperType.monoSection, color = ViewerContent)
             Spacer(Modifier.width(6.dp))
         }
         val text = if (live) {
@@ -640,49 +577,12 @@ private fun RecordingTimer(startedAt: Long, live: Boolean, weak: Boolean) {
             val remaining = (LiveVideoLimits.MAX_CLIP_DURATION_MS - elapsed).coerceAtLeast(0L)
             "${formatVideoDuration(elapsed)} · -${formatVideoDuration(remaining + 999)}"
         }
-        Text(text = text, color = Color.White, fontFamily = BitchatFontFamily, fontSize = 12.sp)
+        Text(text = text, style = PaperType.monoValue, color = ViewerContent)
         AnimatedVisibility(visible = weak) {
             Text(
                 text = " · " + stringResource(R.string.video_weak_signal),
-                color = WeakAmber,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun QualitySelector(quality: LiveVideoQuality, onQuality: (LiveVideoQuality) -> Unit) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(GlassFill)
-            .border(0.5.dp, GlassEdge, RoundedCornerShape(50))
-            .padding(3.dp)
-    ) {
-        LiveVideoQuality.entries.filter { it.isLivePreset }.forEach { preset ->
-            val selected = preset == quality
-            val background by animateColorAsState(
-                targetValue = if (selected) Color.White else Color.Transparent,
-                animationSpec = tween(BitchatMotion.STANDARD_MS),
-                label = "qualityBg"
-            )
-            val foreground by animateColorAsState(
-                targetValue = if (selected) Color.Black else Color.White.copy(alpha = 0.85f),
-                animationSpec = tween(BitchatMotion.STANDARD_MS),
-                label = "qualityFg"
-            )
-            Text(
-                text = stringResource(preset.labelRes()),
-                color = foreground,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(background)
-                    .clickable(role = Role.RadioButton) { onQuality(preset) }
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                style = PaperType.monoValue,
+                color = palette.accentOrange
             )
         }
     }
@@ -715,6 +615,8 @@ internal fun StageChrome(
     onShutter: (ShutterGesture) -> Unit,
     onHoldDrag: (Float) -> Unit,
     onRetake: () -> Unit,
+    /** Private chats and channels send in orange, like the composer. */
+    accentedSend: Boolean,
     onSendPhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -733,25 +635,17 @@ internal fun StageChrome(
             verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedVisibility(visible = idle || reviewing, enter = fadeIn(), exit = fadeOut()) {
-                GlassButton(onClick = onBack, contentDescription = stringResource(R.string.cd_close), size = 44.dp) {
-                    Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                }
+                ViewerButton(icon = PaperIcons.Close, contentDescription = stringResource(R.string.cd_close), onClick = onBack)
             }
             Spacer(Modifier.weight(1f))
             val showMic = (idle && mode == CameraMode.VIDEO) || (recording && captureHasAudio)
             AnimatedVisibility(visible = showMic, enter = fadeIn(), exit = fadeOut()) {
-                GlassButton(
-                    onClick = onMic,
+                ViewerButton(
+                    icon = if (micOn) PaperIcons.Mic else PaperIcons.MicOff,
                     contentDescription = stringResource(if (micOn) R.string.cd_mute else R.string.cd_unmute),
-                    size = 44.dp
-                ) {
-                    Icon(
-                        imageVector = if (micOn) Icons.Filled.Mic else Icons.Filled.MicOff,
-                        contentDescription = null,
-                        tint = if (micOn) Color.White else LiveRed,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                    onClick = onMic,
+                    tint = if (micOn) ViewerContent else LocalPaperPalette.current.accentRed
+                )
             }
         }
 
@@ -767,7 +661,7 @@ internal fun StageChrome(
         ) {
             Crossfade(targetState = reviewing, animationSpec = tween(BitchatMotion.STANDARD_MS), label = "band") { review ->
                 if (review) {
-                    ReviewControls(sending = sendingPhoto, onRetake = onRetake, onSend = onSendPhoto)
+                    ReviewControls(sending = sendingPhoto, accented = accentedSend, onRetake = onRetake, onSend = onSendPhoto)
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         ShutterRow(
@@ -784,8 +678,8 @@ internal fun StageChrome(
                             onShutter = onShutter,
                             onHoldDrag = onHoldDrag
                         )
-                        Spacer(Modifier.height(14.dp))
-                        Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) {
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.height(40.dp), contentAlignment = Alignment.Center) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = idle && videoEnabled,
                                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
@@ -794,7 +688,7 @@ internal fun StageChrome(
                                 ModeRail(mode = mode, onMode = onMode)
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(2.dp))
                         val hint = when {
                             hold == HoldState.HOLDING && recording -> stringResource(R.string.camera_hint_lock)
                             !idle -> ""
@@ -811,8 +705,8 @@ internal fun StageChrome(
                             Crossfade(targetState = hint, animationSpec = tween(BitchatMotion.STANDARD_MS), label = "hint") { text ->
                                 Text(
                                     text = text,
-                                    color = Color.White.copy(alpha = 0.6f),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ViewerContent.copy(alpha = 0.7f),
+                                    style = MaterialTheme.typography.labelMedium,
                                     textAlign = TextAlign.Center,
                                     maxLines = 2
                                 )
@@ -856,15 +750,18 @@ private fun ShutterRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(SideButtonSize), contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedVisibility(
                 visible = idle,
                 enter = fadeIn() + scaleIn(initialScale = 0.8f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f)
             ) {
-                GlassButton(onClick = onGallery, contentDescription = stringResource(R.string.media_tray_gallery)) {
-                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                }
+                ViewerButton(
+                    icon = PaperIcons.Image,
+                    contentDescription = stringResource(R.string.media_tray_gallery),
+                    onClick = onGallery,
+                    size = SideButtonSize
+                )
             }
         }
         CaptureShutter(
@@ -874,37 +771,31 @@ private fun ShutterRow(
             liveLabel = liveLabel,
             clipProgress = if (recording) clipArc else 0f,
             lockDistancePx = lockDistance,
-            contentDescription = stringResource(R.string.cd_shutter),
+            contentDescription = stringResource(if (recording) R.string.cd_stop_recording else R.string.cd_shutter),
             onGesture = onShutter,
             onHoldDrag = onHoldDrag
         )
-        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(SideButtonSize), contentAlignment = Alignment.Center) {
             Crossfade(targetState = holding, animationSpec = tween(BitchatMotion.STANDARD_MS), label = "rightSlot") { showLock ->
                 if (showLock) {
                     HoldLockTarget(progress = holdProgress, locked = false) {
                         Icon(
-                            Icons.Filled.Lock,
+                            PaperIcons.Lock,
                             contentDescription = stringResource(R.string.camera_hint_lock),
-                            tint = if (holdProgress > 0.5f) Color.Black else Color.White,
+                            tint = if (holdProgress > 0.5f) ViewerBackdrop else ViewerContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 } else {
                     val canFlip = phase == CapturePhase.IDLE || phase == CapturePhase.RUNNING
-                    GlassButton(
+                    ViewerButton(
+                        icon = PaperIcons.SwitchCamera,
+                        contentDescription = stringResource(R.string.cd_switch_camera),
                         onClick = onFlip,
                         enabled = canFlip,
-                        contentDescription = stringResource(R.string.cd_switch_camera)
-                    ) {
-                        Icon(
-                            Icons.Filled.Cameraswitch,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer { rotationZ = flipRotation }
-                        )
-                    }
+                        size = SideButtonSize,
+                        modifier = Modifier.graphicsLayer { rotationZ = flipRotation }
+                    )
                 }
             }
         }
@@ -913,7 +804,11 @@ private fun ShutterRow(
 
 @Composable
 private fun ModeRail(mode: CameraMode, onMode: (CameraMode) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         ModeTab(text = stringResource(R.string.camera_mode_photo), selected = mode == CameraMode.PHOTO) { onMode(CameraMode.PHOTO) }
         ModeTab(text = stringResource(R.string.video_mode_clip), selected = mode == CameraMode.VIDEO) { onMode(CameraMode.VIDEO) }
     }
@@ -921,8 +816,8 @@ private fun ModeRail(mode: CameraMode, onMode: (CameraMode) -> Unit) {
 
 @Composable
 private fun ModeTab(text: String, selected: Boolean, onClick: () -> Unit) {
-    val color by animateColorAsState(
-        targetValue = if (selected) Color.White else Color.White.copy(alpha = 0.5f),
+    val color by animatePaperColorAsState(
+        targetValue = if (selected) ViewerContent else ViewerContent.copy(alpha = 0.6f),
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "modeTabColor"
     )
@@ -931,126 +826,73 @@ private fun ModeTab(text: String, selected: Boolean, onClick: () -> Unit) {
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 700f),
         label = "modeTabDot"
     )
-    val accent = MaterialTheme.colorScheme.primary
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .heightIn(min = 40.dp)
+            .selectable(
+                selected = selected,
+                // The dot is the feedback.
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = text,
-            color = color,
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
-            letterSpacing = 1.4.sp
-        )
+        Text(text = text, style = PaperType.monoSection, color = color)
         Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier
-                .size(4.dp)
-                .graphicsLayer {
-                    scaleX = dot
-                    scaleY = dot
-                }
-                .background(accent, CircleShape)
+        PaperDot(
+            color = LocalPaperPalette.current.action,
+            size = 4.dp,
+            modifier = Modifier.graphicsLayer {
+                scaleX = dot
+                scaleY = dot
+            }
         )
     }
 }
 
 @Composable
-private fun ReviewControls(sending: Boolean, onRetake: () -> Unit, onSend: () -> Unit) {
+private fun ReviewControls(sending: Boolean, accented: Boolean, onRetake: () -> Unit, onSend: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val onContainer = if (accented) palette.onAccentOrange else palette.onAction
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 28.dp)
+            .padding(horizontal = PaperSpacing.Screen)
     ) {
-        Row(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .height(44.dp)
-                .graphicsLayer { alpha = if (sending) 0.4f else 1f }
-                .clip(RoundedCornerShape(50))
-                .background(GlassFill)
-                .border(0.5.dp, GlassEdge, RoundedCornerShape(50))
-                .clickable(enabled = !sending, role = Role.Button, onClick = onRetake)
-                .padding(start = 12.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Filled.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.cd_retake_photo), color = Color.White, style = MaterialTheme.typography.labelLarge)
-        }
-        val interaction = remember { MutableInteractionSource() }
-        val pressed by interaction.collectIsPressedAsState()
-        val scale by animateFloatAsState(if (pressed) 0.92f else 1f, spring(dampingRatio = 0.6f, stiffness = 800f), label = "sendScale")
-        val sendLabel = stringResource(R.string.cd_send_photo)
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(76.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(interactionSource = interaction, indication = null, enabled = !sending, role = Role.Button, onClick = onSend)
-                .semantics { contentDescription = sendLabel },
-            contentAlignment = Alignment.Center
-        ) {
+        PaperButton(
+            text = stringResource(R.string.cd_retake_photo),
+            onClick = onRetake,
+            style = PaperButtonStyle.Text,
+            enabled = !sending,
+            leadingIcon = PaperIcons.RotateCcw,
+            modifier = Modifier.align(Alignment.CenterStart)
+        )
+        Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
+            PaperIconButton(
+                icon = PaperIcons.ArrowUp,
+                contentDescription = stringResource(R.string.cd_send_photo),
+                onClick = onSend,
+                size = 76.dp,
+                iconSize = 32.dp,
+                filled = true,
+                enabled = !sending,
+                container = if (accented) palette.accentOrange else palette.action,
+                tint = if (sending) Color.Transparent else onContainer
+            )
             if (sending) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
-            } else {
-                Icon(
-                    Icons.AutoMirrored.Filled.Send,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(30.dp)
-                )
+                CircularProgressIndicator(color = onContainer, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
             }
         }
     }
-}
-
-@Composable
-private fun GlassButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    size: Dp = 52.dp,
-    content: @Composable () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 800f),
-        label = "glassScale"
-    )
-    Box(
-        modifier = modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.4f
-            }
-            .clip(CircleShape)
-            .background(GlassFill)
-            .border(0.5.dp, GlassEdge, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center
-    ) { content() }
 }
 
 /** Transparent, dim-free window; system bars hide while the camera fills the screen. */
 @Composable
-internal fun CaptureWindowEffect(immersive: Boolean) {
+internal fun CaptureWindowEffect(immersive: Boolean, lightBars: Boolean) {
     val view = LocalView.current
     val window = remember(view) { (view.parent as? DialogWindowProvider)?.window }
     DisposableEffect(window) {
@@ -1063,12 +905,13 @@ internal fun CaptureWindowEffect(immersive: Boolean) {
         }
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
-    LaunchedEffect(window, immersive) {
+    LaunchedEffect(window, immersive, lightBars) {
         val target = window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(target, view).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+            // Behind the tray the bars still belong to the chat and the paper sheet.
+            isAppearanceLightStatusBars = lightBars && !immersive
+            isAppearanceLightNavigationBars = lightBars && !immersive
             if (immersive) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
         }
     }

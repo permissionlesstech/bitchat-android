@@ -23,4 +23,15 @@ class OkHttpProviderTest {
         assertNotSame(cachedHttp.client, rebuiltHttp.client)
         assertNotSame(cachedWebSocket, rebuiltWebSocket)
     }
+
+    @Test
+    fun `webSocketClient configures periodic ping interval for background liveness`() {
+        OkHttpProvider.reset()
+        val wsClient = OkHttpProvider.webSocketClient()
+
+        assertEquals(
+            (OkHttpProvider.WEBSOCKET_PING_INTERVAL_SECONDS * 1_000L).toInt(),
+            wsClient.pingIntervalMillis
+        )
+    }
 }

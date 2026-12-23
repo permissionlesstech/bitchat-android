@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
+import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceEvent
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
@@ -18,6 +19,7 @@ import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.video.LiveVideoQuality
 import com.bitchat.android.features.video.LiveVideoTarget
 import com.bitchat.android.features.video.VideoTranscoder
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshCore
@@ -30,6 +32,8 @@ import com.bitchat.android.wifiaware.WifiAwareController
 import com.bitchat.android.wifiaware.WifiAwareMeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.protocol.BitchatPacket
@@ -54,6 +58,7 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.Date
+import java.util.UUID
 
 /**
  * Headless engine behind [TestHookReceiver]. Drives the public [MeshService] API and
@@ -685,6 +690,9 @@ object TestHookDriver {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
         val mesh = mesh(context)
         LiveVoicePreferences.setEnabled(context, true)
+        intent.getStringExtra("group")?.let { group ->
+            return pttSendToGroup(context, group, durationMs, timeoutMs)
+        }
         val recipient = requestedPeer?.let {
             PrivateMediaRecipientResolver.resolve(it, mesh)
                 ?: return err("ptt_send", "no active mesh route for private conversation")
@@ -694,26 +702,9 @@ object TestHookDriver {
             if (handshake.optString("status") != "ok") return handshake.put("cmd", "ptt_send")
         }
         val target = LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipient?.meshPeerID, payload) }
-        val recorder = LiveVoiceCapture(
-            File(context.filesDir, "voicenotes/outgoing"),
-            target,
-            syntheticPcm = true
-        )
-        val pendingFile = recorder.start() ?: return err("ptt_send", "live codec failed to start")
-        delay(durationMs)
-        val finalFile = recorder.stop(canceled = false)
-            ?: return err("ptt_send", "capture did not produce a finalized note")
-        val captureStats = recorder.stats()
-        if (finalFile != pendingFile || !finalFile.isFile) {
-            return err("ptt_send", "finalized note is unavailable")
-        }
-        val content = withContext(Dispatchers.IO) { finalFile.readBytes() }
-        val packet = BitchatFilePacket(
-            fileName = finalFile.name,
-            fileSize = content.size.toLong(),
-            mimeType = "audio/mp4",
-            content = content
-        )
+        val burst = captureTone(context, target, durationMs)
+            ?: return err("ptt_send", "live codec did not produce a finalized note")
+        val packet = burst.note
         val encoded = packet.encode() ?: return err("ptt_send", "failed to encode finalized note")
         val transferId = sha256Hex(encoded)
         return coroutineScope {
@@ -736,28 +727,112 @@ object TestHookDriver {
             val event = withTimeoutOrNull(timeoutMs) { completion.await() }
                 ?: return@coroutineScope err("ptt_send", "timeout waiting for finalized note transfer")
             if (event.failed) return@coroutineScope err("ptt_send", "finalized note transfer failed")
-            ok("ptt_send")
-                .put("live", true)
-                .put("scope", if (recipient == null) "public" else "dm")
-                .put("duration_ms", durationMs)
-                .put("burst_id", LiveVoiceManager.burstIDFromVoiceFileName(finalFile.name))
-                .put("bytes", content.size)
-                .put("queued_pcm_frames", captureStats.queuedPcmFrames)
-                .put("encoded_frames", captureStats.encodedFrames)
-                .put("data_packets", captureStats.dataPackets)
-                .put("dropped_oversize_frames", captureStats.droppedOversizeFrames)
-                .put("outbound_packets", captureStats.outboundPackets)
-                .put("delivered_packets", captureStats.deliveredPackets)
+            burst.result(if (recipient == null) "public" else "dm", durationMs)
         }
+    }
+
+    /** A finished synthetic hold: what was streamed live, and the note that follows it. */
+    private class ToneBurst(
+        val file: File,
+        val note: BitchatFilePacket,
+        private val capture: LiveVoiceCapture
+    ) {
+        fun result(scope: String, durationMs: Long): JSONObject {
+            val stats = capture.stats()
+            return ok("ptt_send")
+                .put("live", true)
+                .put("scope", scope)
+                .put("duration_ms", durationMs)
+                .put("burst_id", LiveVoiceManager.burstIDFromVoiceFileName(file.name))
+                .put("bytes", note.content.size)
+                .put("queued_pcm_frames", stats.queuedPcmFrames)
+                .put("encoded_frames", stats.encodedFrames)
+                .put("data_packets", stats.dataPackets)
+                .put("dropped_oversize_frames", stats.droppedOversizeFrames)
+                .put("outbound_packets", stats.outboundPackets)
+                .put("delivered_packets", stats.deliveredPackets)
+        }
+    }
+
+    /** Streams a synthetic tone, never the microphone, to [target]. */
+    private suspend fun captureTone(
+        context: Context,
+        target: LiveVoiceTarget,
+        durationMs: Long
+    ): ToneBurst? {
+        val capture = LiveVoiceCapture(
+            File(context.filesDir, "voicenotes/outgoing"),
+            target,
+            syntheticPcm = true
+        )
+        val pendingFile = capture.start() ?: return null
+        delay(durationMs)
+        val file = capture.stop(canceled = false)
+        if (file != pendingFile || !file.isFile) return null
+        val content = withContext(Dispatchers.IO) { file.readBytes() }
+        val note = BitchatFilePacket(
+            fileName = file.name,
+            fileSize = content.size.toLong(),
+            mimeType = "audio/mp4",
+            content = content
+        )
+        return ToneBurst(file, note, capture)
+    }
+
+    /**
+     * Speaks live to the group members in range, then sends the note the way the app does: over
+     * the internet. `note_status` is how that went; the live part does not depend on it.
+     */
+    private suspend fun pttSendToGroup(
+        context: Context,
+        group: String,
+        durationMs: Long,
+        timeoutMs: Long
+    ): JSONObject {
+        val groups = GroupRuntime.getInstance(context)
+        val listeners = groups.liveListenerCount(group)
+        val target = groups.liveVoiceTarget(group)
+            ?: return err("ptt_send", "no group member in range")
+        val burst = captureTone(context, target, durationMs)
+            ?: return err("ptt_send", "live codec did not produce a finalized note")
+        val messageID = UUID.randomUUID().toString().uppercase()
+        val shown = AppStateStore.addPrivateMessageDurably(
+            group,
+            BitchatMessage(
+                id = messageID,
+                sender = AppStateStore.nickname.value.orEmpty(),
+                content = burst.file.absolutePath,
+                type = BitchatMessageType.Audio,
+                timestamp = Date(),
+                isPrivate = true,
+                senderPeerID = mesh(context).myPeerID,
+                deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
+                wireMessageID = messageID
+            ),
+            forceRead = true
+        )
+        if (!shown) return err("ptt_send", "the note could not be saved to the group")
+        RemoteMediaService.getInstance(context).send(group, "", messageID, burst.note)
+        val status = withTimeoutOrNull(timeoutMs) {
+            AppStateStore.privateMessages
+                .mapNotNull { chats ->
+                    chats[group].orEmpty().firstOrNull { it.id == messageID }?.deliveryStatus
+                }
+                .first { it !is DeliveryStatus.PartiallyDelivered }
+        }
+        return burst.result("group", durationMs)
+            .put("listeners", listeners)
+            .put("note_status", status?.javaClass?.simpleName)
     }
 
     private suspend fun pttRecv(context: Context, intent: Intent): JSONObject {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
         val fromPeer = intent.getStringExtra("peer")
-        val expectedScope = if (intent.getStringExtra("scope") == "public") {
-            LiveVoiceScope.PUBLIC_MESH
-        } else {
-            LiveVoiceScope.DIRECT_MESSAGE
+        val scopeName = intent.getStringExtra("scope") ?: "dm"
+        val expectedScope = when (scopeName) {
+            "public" -> LiveVoiceScope.PUBLIC_MESH
+            "group" -> LiveVoiceScope.GROUP
+            else -> LiveVoiceScope.DIRECT_MESSAGE
         }
         LiveVoicePreferences.setEnabled(context, true)
         var finished: LiveVoiceEvent.Finished? = null
@@ -777,19 +852,27 @@ object TestHookDriver {
                 }
                 matches && event is LiveVoiceEvent.Absorbed
             } as LiveVoiceEvent.Absorbed
-        } ?: return err("ptt_recv", "timeout waiting for live burst and finalized note")
+        }
+        // A group's note needs the internet, so what was heard live counts without it.
+        val heard = absorbed ?: finished?.takeIf { expectedScope == LiveVoiceScope.GROUP }
+            ?: return err("ptt_recv", "timeout waiting for live burst and finalized note")
         val analysis = liveSnapshot?.let { snapshot ->
             try {
                 withContext(Dispatchers.IO) { PttTestAudioAnalyzer.analyze(snapshot) }
             } finally {
                 snapshot.delete()
             }
-        } ?: return err("ptt_recv", "live AAC snapshot was unavailable")
+        } ?: return err(
+            "ptt_recv",
+            "live AAC snapshot was unavailable, ${finished?.missingPackets} packets missing"
+        )
         return ok("ptt_recv")
             .put("live_observed", finished != null)
-            .put("scope", if (expectedScope == LiveVoiceScope.PUBLIC_MESH) "public" else "dm")
-            .put("from", absorbed.peerID)
-            .put("burst_id", absorbed.burstID)
+            .put("scope", scopeName)
+            .put("from", heard.peerID)
+            .put("burst_id", heard.burstID)
+            .put("note_absorbed", absorbed != null)
+            .put("conversations", conversationsShowing(heard.burstID))
             .put("frames", finished?.frames ?: 0)
             .put("data_packets", finished?.dataPackets ?: 0)
             .put("bytes", finished?.bytes ?: 0)
@@ -1046,6 +1129,15 @@ object TestHookDriver {
             runCatching { retriever.release() }
         }
     }
+
+    /** The conversations that show this burst, one entry for each row. */
+    private fun conversationsShowing(burstID: String): JSONArray = JSONArray(
+        AppStateStore.privateMessages.value.flatMap { (conversationID, messages) ->
+            messages
+                .filter { it.content.contains(burstID, ignoreCase = true) }
+                .map { conversationID }
+        }
+    )
 
     // MARK: - Raw packet injection
 

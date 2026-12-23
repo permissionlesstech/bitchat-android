@@ -1,6 +1,5 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -32,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,11 +41,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 
 internal enum class CameraMode { PHOTO, VIDEO }
 
@@ -115,6 +113,7 @@ internal fun CaptureShutter(
     onHoldDrag: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalPaperPalette.current
     val latestGesture by rememberUpdatedState(onGesture)
     val latestDrag by rememberUpdatedState(onHoldDrag)
     val latestLock by rememberUpdatedState(lockDistancePx)
@@ -144,8 +143,8 @@ internal fun CaptureShutter(
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 700f),
         label = "shutterCorner"
     )
-    val innerColor by animateColorAsState(
-        targetValue = if (photoIdle) Color.White else LiveRed,
+    val innerColor by animatePaperColorAsState(
+        targetValue = if (photoIdle) ViewerContent else palette.accentRed,
         animationSpec = tween(180, easing = FastOutSlowInEasing),
         label = "shutterColor"
     )
@@ -219,7 +218,7 @@ internal fun CaptureShutter(
             val stroke = 4.dp.toPx()
             val inset = stroke / 2 + 2.dp.toPx()
             drawCircle(
-                color = if (holding) Color.White.copy(alpha = 0.55f) else Color.White,
+                color = if (holding) ViewerContent.copy(alpha = 0.55f) else ViewerContent,
                 radius = size.minDimension / 2 - inset,
                 style = Stroke(width = stroke)
             )
@@ -227,7 +226,7 @@ internal fun CaptureShutter(
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
             if (!starting && clipProgress > 0f) {
                 drawArc(
-                    color = LiveRed,
+                    color = palette.accentRed,
                     startAngle = -90f,
                     sweepAngle = 360f * clipProgress.coerceIn(0f, 1f),
                     useCenter = false,
@@ -249,11 +248,8 @@ internal fun CaptureShutter(
             if (liveLabel != null && mode == CameraMode.VIDEO && !recording) {
                 Text(
                     text = liveLabel,
-                    color = Color.White,
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    letterSpacing = 0.8.sp
+                    style = PaperType.monoSection,
+                    color = palette.onAccentRed
                 )
             }
         }
@@ -279,7 +275,7 @@ internal fun HoldLockTarget(progress: Float, locked: Boolean, modifier: Modifier
                 scaleY = s
             }
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f + 0.86f * fill)),
+            .background(ViewerContent.copy(alpha = 0.14f + 0.86f * fill)),
         contentAlignment = Alignment.Center
     ) { content() }
 }
@@ -287,6 +283,7 @@ internal fun HoldLockTarget(progress: Float, locked: Boolean, modifier: Modifier
 /** A short red arc chasing around the ring while the encoder and mesh link warm up. */
 @Composable
 private fun StartingSpinner(modifier: Modifier = Modifier) {
+    val red = LocalPaperPalette.current.accentRed
     val spinner = rememberInfiniteTransition(label = "shutterSpinner")
     val spin = spinner.animateFloat(
         initialValue = 0f,
@@ -298,7 +295,7 @@ private fun StartingSpinner(modifier: Modifier = Modifier) {
         val stroke = 4.dp.toPx()
         val inset = stroke / 2 + 2.dp.toPx()
         drawArc(
-            color = LiveRed,
+            color = red,
             startAngle = spin.value - 90f,
             sweepAngle = 80f,
             useCenter = false,

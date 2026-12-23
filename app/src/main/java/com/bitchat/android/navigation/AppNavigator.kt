@@ -17,6 +17,12 @@ class AppNavigator @Inject constructor() : Navigator {
 
     val backStack: SnapshotStateList<NavKey> = mutableStateListOf()
 
+    /**
+     * Called when the user goes somewhere else, before the stack changes. A screen that removes
+     * itself does not count, so a chat opened from it still appears.
+     */
+    var onUserNavigation: (() -> Unit)? = null
+
     private var suspendedChatStack: List<NavKey>? = null
 
     val root: NavKey?
@@ -24,6 +30,15 @@ class AppNavigator @Inject constructor() : Navigator {
 
     val top: NavKey?
         get() = backStack.lastOrNull()
+
+    /**
+     * Whether the chat of [left] stays open now that this page has gone, because the other page of
+     * the same chat took its place. Sheets over a page do not count as pages.
+     */
+    fun staysInConversation(left: ConversationRoute): Boolean {
+        val page = backStack.lastOrNull { it !is SheetRoute }
+        return page is ConversationRoute && page != left && page.conversationID == left.conversationID
+    }
 
     /**
      * Ensures the stack has [initialRoot] when empty. Safe to call repeatedly across recomposition
@@ -44,6 +59,7 @@ class AppNavigator @Inject constructor() : Navigator {
      * - Pushing a route equal to the current top is a no-op (prevents double-tap duplicate screens).
      */
     override fun goTo(route: NavKey) {
+        onUserNavigation?.invoke()
         if (backStack.lastOrNull() == route) return
         if (backStack.lastOrNull() is SheetRoute && backStack.size > 1) {
             backStack.removeAt(backStack.lastIndex)
@@ -58,6 +74,7 @@ class AppNavigator @Inject constructor() : Navigator {
     }
 
     override fun goBack(): Boolean {
+        onUserNavigation?.invoke()
         if (backStack.size <= 1) return false
         backStack.removeAt(backStack.lastIndex)
         return true
@@ -113,6 +130,7 @@ class AppNavigator @Inject constructor() : Navigator {
     override fun popTo(route: NavKey): Boolean {
         val index = backStack.indexOfLast { it == route }
         if (index < 0) return false
+        onUserNavigation?.invoke()
         while (backStack.lastIndex > index) {
             backStack.removeAt(backStack.lastIndex)
         }
@@ -135,6 +153,7 @@ class AppNavigator @Inject constructor() : Navigator {
      */
     fun switchRoot(desiredRoot: NavKey) {
         if (root == desiredRoot) return
+        onUserNavigation?.invoke()
         if (root == ChatRoute && desiredRoot != ChatRoute) {
             val preserved = backStack.filterNot { it is SheetRoute }
             suspendedChatStack = preserved.takeIf { it.size > 1 && it.firstOrNull() == ChatRoute }

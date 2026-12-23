@@ -10,7 +10,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,9 +20,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,34 +29,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.video.LiveVideoManager
+import com.bitchat.android.features.video.LiveVideoStreamInfo
 import com.bitchat.android.features.video.LiveVideoTarget
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -66,13 +63,13 @@ import java.io.File
 
 /** Conversation-scoped video actions the composer needs; built by the chat view model. */
 class VideoComposerActions(
+    /** False where only photos can be sent, such as a group or a contact who left the mesh. */
+    val canSendVideo: (peer: String?, channel: String?) -> Boolean,
     /** Null when the conversation cannot carry a live stream right now. */
     val createLiveTarget: (peer: String?, channel: String?) -> LiveVideoTarget?,
     val onLiveFinished: (peer: String?, channel: String?, path: String) -> Unit,
     val onVideoReady: (peer: String?, channel: String?, path: String) -> Unit
 )
-
-internal val LiveRed = Color(0xFFE53935)
 
 fun formatVideoDuration(ms: Long): String {
     val totalSeconds = (ms / 1_000L).coerceAtLeast(0L)
@@ -84,11 +81,12 @@ fun formatVideoDuration(ms: Long): String {
 
 /** Red "● LIVE 0:42" pill with a breathing dot. */
 @Composable
-fun LiveBadge(startedAtMs: Long?, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun LiveBadge(startedAtMs: Long?, modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
     val transition = rememberInfiniteTransition(label = "liveDot")
     val dotAlpha by transition.animateFloat(
         initialValue = 1f,
-        targetValue = 0.25f,
+        targetValue = 0.35f,
         animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
         label = "liveDotAlpha"
     )
@@ -101,60 +99,52 @@ fun LiveBadge(startedAtMs: Long?, modifier: Modifier = Modifier, compact: Boolea
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(LiveRed)
-            .padding(horizontal = if (compact) 5.dp else 7.dp, vertical = 2.dp),
+            .clip(PaperShapes.Pill)
+            .background(palette.accentRed)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Box(
-            Modifier
-                .size(if (compact) 5.dp else 6.dp)
-                .alpha(dotAlpha)
-                .background(Color.White, CircleShape)
-        )
-        Text(
-            text = stringResource(R.string.video_live_badge),
-            color = Color.White,
-            fontSize = if (compact) 10.sp else 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp
-        )
+        PaperDot(color = palette.onAccentRed, size = 6.dp, modifier = Modifier.graphicsLayer { alpha = dotAlpha })
+        Text(text = stringResource(R.string.video_live_badge), style = PaperType.monoLabel, color = palette.onAccentRed)
         if (startedAtMs != null) {
-            Text(
-                text = formatVideoDuration(now - startedAtMs),
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = if (compact) 10.sp else 12.sp,
-                fontFamily = BitchatFontFamily
-            )
+            Text(text = formatVideoDuration(now - startedAtMs), style = PaperType.monoLabel, color = palette.onAccentRed)
         }
     }
 }
 
-/** Four-bar signal meter from recent pre-FEC packet loss. */
+/**
+ * Four-bar signal meter from recent pre-FEC packet loss, drawn on the picture. Loss is only
+ * measured on packets around it, so a stream gone silent shows the lowest level instead.
+ */
 @Composable
-fun SignalBars(loss: Double, modifier: Modifier = Modifier) {
-    val level = when {
-        loss < 0.05 -> 4
-        loss < 0.15 -> 3
-        loss < 0.30 -> 2
-        else -> 1
-    }
-    val color = when (level) {
-        4, 3 -> Color.White
-        2 -> Color(0xFFFFC107)
-        else -> LiveRed
-    }
-    Canvas(modifier = modifier.size(width = 16.dp, height = 12.dp)) {
-        val barWidth = size.width / 5.5f
-        for (bar in 0 until 4) {
-            val barHeight = size.height * (bar + 1) / 4f
-            drawRoundRect(
-                color = if (bar < level) color else Color.White.copy(alpha = 0.3f),
-                topLeft = Offset(bar * barWidth * 1.5f, size.height - barHeight),
-                size = Size(barWidth, barHeight),
-                cornerRadius = CornerRadius(1.5f, 1.5f)
-            )
+fun SignalBars(stream: LiveVideoStreamInfo?, modifier: Modifier = Modifier) {
+    val loss = if (stream?.reconnecting == true) 1.0 else stream?.loss ?: 0.0
+    // The picture is dark whatever the theme, so the warnings take their night colours.
+    Darkroom {
+        val palette = LocalPaperPalette.current
+        val level = when {
+            loss < 0.05 -> 4
+            loss < 0.15 -> 3
+            loss < 0.30 -> 2
+            else -> 1
+        }
+        val color = when (level) {
+            4, 3 -> ViewerContent
+            2 -> palette.accentOrange
+            else -> palette.accentRed
+        }
+        Canvas(modifier = modifier.size(width = 16.dp, height = 12.dp)) {
+            val barWidth = size.width / 5.5f
+            for (bar in 0 until 4) {
+                val barHeight = size.height * (bar + 1) / 4f
+                drawRoundRect(
+                    color = if (bar < level) color else ViewerContent.copy(alpha = 0.3f),
+                    topLeft = Offset(bar * barWidth * 1.5f, size.height - barHeight),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(1.5f, 1.5f)
+                )
+            }
         }
     }
 }
@@ -186,7 +176,7 @@ fun LiveVideoFrameView(
         }
     }
 
-    Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.background(ViewerBackdrop), contentAlignment = Alignment.Center) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { ctx ->
                 android.view.TextureView(ctx).apply {
@@ -226,12 +216,12 @@ fun LiveVideoFrameView(
 
         if (!hasFrame) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                CircularProgressIndicator(color = ViewerContent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.video_joining_live),
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ViewerContent.copy(alpha = 0.85f)
                 )
             }
         }
@@ -266,13 +256,20 @@ private fun applyVideoTransform(
 data class VideoPreview(val thumbnail: Bitmap?, val durationMs: Long, val width: Int, val height: Int)
 
 object VideoPreviews {
-    private val cache = object : LruCache<String, VideoPreview>(24) {}
+    private val cache = LruCache<String, VideoPreview>(24)
+    private val latest = LruCache<String, VideoPreview>(24)
+
+    /** The preview last made for [path], so a row scrolled back into view has its shape at once. */
+    fun cached(path: String): VideoPreview? = latest.get(path)
 
     suspend fun load(path: String): VideoPreview? = withContext(Dispatchers.IO) {
         val file = File(path)
         if (!file.isFile || file.length() == 0L) return@withContext null
         val key = "$path:${file.lastModified()}:${file.length()}"
-        cache.get(key)?.let { return@withContext it }
+        cache.get(key)?.let { cached ->
+            latest.put(path, cached)
+            return@withContext cached
+        }
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(path)
@@ -284,7 +281,10 @@ object VideoPreviews {
             // A frame a little in avoids black fade-ins; fall back to the first sync frame.
             val frame = retriever.getFrameAtTime(minOf(500_000L, duration * 500L), MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 ?: retriever.frameAtTime
-            VideoPreview(frame, duration, width, height).also { cache.put(key, it) }
+            VideoPreview(frame, duration, width, height).also {
+                cache.put(key, it)
+                latest.put(path, it)
+            }
         } catch (_: Exception) {
             null
         } finally {
@@ -295,9 +295,8 @@ object VideoPreviews {
 
 @Composable
 fun rememberVideoPreview(path: String): VideoPreview? {
-    val preview by produceState<VideoPreview?>(initialValue = null, path) {
-        value = VideoPreviews.load(path)
-    }
+    var preview by remember(path) { mutableStateOf(VideoPreviews.cached(path)) }
+    LaunchedEffect(path) { preview = VideoPreviews.load(path) }
     return preview
 }
 
@@ -319,16 +318,4 @@ fun ImmersiveDialogEffect() {
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
-}
-
-/** Small translucent capsule used for overlay controls on top of video. */
-@Composable
-fun VideoOverlayPill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.Black.copy(alpha = 0.45f))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) { content() }
 }
