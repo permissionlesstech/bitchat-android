@@ -385,9 +385,16 @@ class BluetoothConnectionManager internal constructor(
         )
     }
 
-    /** Suspends until bulk [packet] may be sent to [peerID] without holding up urgent traffic. */
-    suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) =
-        packetBroadcaster.awaitSendRoom(peerID, packet)
+    /** [sendPacketToPeer] at a pace that leaves room for urgent traffic; returns once all is queued. */
+    suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket): Boolean {
+        if (!isActive) return false
+        return packetBroadcaster.sendBulkToPeer(
+            RoutedPacket(packet),
+            peerID,
+            serverManager.getGattServer(),
+            serverManager.getCharacteristic()
+        )
+    }
 
     fun sendPacketToLink(deviceAddress: String, linkID: String, packet: BitchatPacket): Boolean {
         if (!isActive) return false

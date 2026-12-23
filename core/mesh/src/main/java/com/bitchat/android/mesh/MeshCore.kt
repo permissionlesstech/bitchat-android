@@ -189,8 +189,10 @@ class MeshCore(
                     TransportBridgeService.sendToPeer(transport.id, peerID, packet)
                 }
 
-                override suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) =
-                    transport.awaitSendRoom(peerID, packet)
+                override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+                    transport.sendBulkToPeer(peerID, packet)
+                    TransportBridgeService.sendToPeer(transport.id, peerID, packet)
+                }
 
                 override fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket {
                     return signPacketBeforeBroadcast(packet)

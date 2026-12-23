@@ -53,11 +53,11 @@ class GossipSyncManager(
         fun sendPacketToPeer(peerID: String, packet: BitchatPacket)
 
         /**
-         * Suspends until [packet] may be sent to [peerID] without holding up more urgent traffic.
-         * A sync reply can be hundreds of packets, so it must go at the pace of the link: a reply
-         * that fills the send queue delays or evicts live traffic, handshakes included.
+         * [sendPacketToPeer] at a pace that leaves room for more urgent traffic. A sync reply can
+         * be hundreds of packets, and one that fills the send queue delays or evicts live traffic,
+         * handshakes included.
          */
-        suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) {}
+        suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) = sendPacketToPeer(peerID, packet)
 
         fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket
     }
@@ -832,9 +832,8 @@ class GossipSyncManager(
             }
             missing.forEachIndexed { index, (_, packet) ->
                 if (index > 0) delay(20L)
-                delegate?.awaitSendRoom(next.peerID, packet)
                 currentCoroutineContext().ensureActive()
-                delegate?.sendPacketToPeer(
+                delegate?.sendBulkToPeer(
                     next.peerID,
                     packet.copy(ttl = AppConstants.SYNC_TTL_HOPS)
                 )

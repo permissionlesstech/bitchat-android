@@ -192,11 +192,10 @@ class GossipSyncManagerTest {
         )
         manager.delegate = object : GossipSyncManager.Delegate {
             override fun sendPacket(packet: BitchatPacket) = Unit
-            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
-                sentByPeer.merge(peerID, 1, Int::plus)
-            }
-            override suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) {
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) = Unit
+            override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
                 if (peerID == requesterA) roomOnSlowLink.receive()
+                sentByPeer.merge(peerID, 1, Int::plus)
             }
             override fun signPacketForBroadcast(packet: BitchatPacket) = packet
         }
@@ -239,8 +238,11 @@ class GossipSyncManagerTest {
         )
         manager.delegate = object : GossipSyncManager.Delegate {
             override fun sendPacket(packet: BitchatPacket) = Unit
-            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) { sent += packet }
-            override suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) = linkHasRoom.await()
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) = Unit
+            override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+                linkHasRoom.await()
+                sent += packet
+            }
             override fun signPacketForBroadcast(packet: BitchatPacket) = packet
         }
         manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs, "only-msg"))

@@ -5,6 +5,9 @@ import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.Collections
 import java.util.LinkedHashMap
@@ -46,10 +49,10 @@ object TransportBridgeService {
         fun sendToPeer(peerID: String, packet: BitchatPacket) { }
 
         /**
-         * Suspend until bulk [packet] may be sent to [peerID] without holding up more urgent
-         * traffic on this transport (optional).
+         * [sendToPeer] at a pace that leaves room for more urgent traffic on this transport
+         * (optional).
          */
-        suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) { }
+        suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) = sendToPeer(peerID, packet)
 
         /**
          * Whether this transport currently holds an established Noise session with [peerID].
@@ -226,10 +229,21 @@ object TransportBridgeService {
     }
 
     /**
-     * Suspend until every active transport has room for bulk [packet] to [peerID].
+     * [sendToPeerFromLocal] for traffic that is not urgent. Every transport sends at its own pace,
+     * and this returns when the slowest has finished.
      */
-    suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) {
-        transports.values.forEach { it.awaitSendRoom(peerID, packet) }
+    suspend fun sendBulkToPeerFromLocal(peerID: String, packet: BitchatPacket): Unit = coroutineScope {
+        transports.forEach { (id, layer) ->
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    layer.sendBulkToPeer(peerID, packet)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to send local bulk packet to $id: ${e.message}")
+                }
+            }
+        }
     }
 
     private fun prepareForwardedPacket(kind: String, packet: BitchatPacket): PreparedForward? {

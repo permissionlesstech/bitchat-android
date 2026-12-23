@@ -139,8 +139,8 @@ object MeshServiceHolder {
             TransportBridgeService.sendToPeerFromLocal(peerID, packet)
         }
 
-        override suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) =
-            TransportBridgeService.awaitSendRoom(peerID, packet)
+        override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) =
+            TransportBridgeService.sendBulkToPeerFromLocal(peerID, packet)
 
         override fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket {
             return signer(packet)

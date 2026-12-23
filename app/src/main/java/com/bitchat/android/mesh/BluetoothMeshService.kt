@@ -291,13 +291,18 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     }
 
     override fun sendToPeer(peerID: String, packet: BitchatPacket) {
-        if (!isBleTransportEnabled()) return
-        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectBlePeer)) return
+        if (!maySendToPeer(packet)) return
         connectionManager.sendPacketToPeer(peerID, packet)
     }
 
-    override suspend fun awaitSendRoom(peerID: String, packet: BitchatPacket) =
-        connectionManager.awaitSendRoom(peerID, packet)
+    override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+        if (!maySendToPeer(packet)) return
+        connectionManager.sendBulkToPeer(peerID, packet)
+    }
+
+    private fun maySendToPeer(packet: BitchatPacket): Boolean =
+        isBleTransportEnabled() &&
+            !NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectBlePeer)
 
     private fun broadcastRoutedPacket(routed: RoutedPacket): Boolean {
         if (!isBleTransportEnabled()) return false

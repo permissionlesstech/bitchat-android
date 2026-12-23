@@ -14,7 +14,6 @@ import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.util.AppConstants
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -186,25 +185,19 @@ class BluetoothPacketBroadcaster(
     }
 
     /**
-     * Suspends until [packet], which is not urgent, may follow the ones before it to this peer:
+     * Suspends until one more frame that is not urgent may follow the ones before it to this peer:
      * for the air time it needs, and while the link that [sendPacketToPeer] would use still has a
      * backlog. Returns at once if there is no link, and ends the wait when the link goes away.
      */
-    suspend fun awaitSendRoom(targetPeerID: String, packet: BitchatPacket) {
+    private suspend fun awaitSendRoom(targetPeerID: String) {
         if (sendKeyForPeer(targetPeerID) == null) return
-        delay(frameCount(packet) * BULK_FRAME_INTERVAL_MS)
+        delay(BULK_FRAME_INTERVAL_MS)
         while (true) {
             val key = sendKeyForPeer(targetPeerID) ?: return
             val backlog = synchronized(sendLock) { sendStates[key]?.backlog } ?: return
             if (backlog.value < BULK_SEND_BACKLOG) return
             backlog.first { it < BULK_SEND_BACKLOG }
         }
-    }
-
-    private fun frameCount(packet: BitchatPacket): Int {
-        val size = packet.toBinaryData(padding = false)?.size ?: return 1
-        if (size <= AppConstants.Fragmentation.FRAGMENT_SIZE_THRESHOLD) return 1
-        return (size - 1) / AppConstants.Fragmentation.MAX_FRAGMENT_SIZE + 1
     }
 
     private fun sendKeyForPeer(targetPeerID: String): SendKey? =
@@ -260,6 +253,26 @@ class BluetoothPacketBroadcaster(
     ): Boolean {
         if (!hasPeerConnection(targetPeerID)) return false
         return fragmentingSender.send(routed, "BLE peer ${targetPeerID.take(8)}") { packet ->
+            sendSinglePacketToPeer(packet, targetPeerID, gattServer, characteristic)
+        }
+    }
+
+    /**
+     * [sendPacketToPeer] for traffic that is not urgent: every frame waits for its turn, and the
+     * call returns once the last one is queued.
+     */
+    suspend fun sendBulkToPeer(
+        routed: RoutedPacket,
+        targetPeerID: String,
+        gattServer: BluetoothGattServer?,
+        characteristic: BluetoothGattCharacteristic?
+    ): Boolean {
+        if (!hasPeerConnection(targetPeerID)) return false
+        return fragmentingSender.sendPaced(
+            routed,
+            "BLE peer ${targetPeerID.take(8)}",
+            awaitRoom = { awaitSendRoom(targetPeerID) }
+        ) { packet ->
             sendSinglePacketToPeer(packet, targetPeerID, gattServer, characteristic)
         }
     }

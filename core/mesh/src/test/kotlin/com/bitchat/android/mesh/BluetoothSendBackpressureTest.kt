@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
@@ -34,7 +35,8 @@ import kotlin.random.Random
 class BluetoothSendBackpressureTest {
     private val scope = TestScope()
     private val tracker = BluetoothConnectionTracker(scope, mock())
-    private val broadcaster = BluetoothPacketBroadcaster(scope, tracker, null, "0011223344556677")
+    private val broadcaster = BluetoothPacketBroadcaster(scope, tracker, FragmentManager(), "0011223344556677")
+    private val writtenAt = mutableListOf<Long>()
 
     @After
     fun tearDown() {
@@ -44,60 +46,79 @@ class BluetoothSendBackpressureTest {
 
     @Test
     fun `a peer without a link holds nothing up`() {
-        val waiting = scope.launch { broadcaster.awaitSendRoom(PEER, packet(0)) }
+        val sending = scope.launch { assertFalse(broadcaster.sendBulkToPeer(packet(0))) }
         scope.runCurrent()
-        assertTrue(waiting.isCompleted)
+        assertTrue(sending.isCompleted)
     }
 
     @Test
-    fun `bulk traffic is paced by the frames it needs even when the link looks idle`() {
-        connect()
-        assertEquals(100L, timeUntilRoomFor(packet(0)))
-        assertEquals(300L, timeUntilRoomFor(packet(0, size = 1_200)))
+    fun `every frame of a large packet takes its turn, also on an idle link`() {
+        connect(completeWrites = true)
+
+        val sending = scope.launch { assertTrue(broadcaster.sendBulkToPeer(packet(0, size = 1_200))) }
+        scope.advanceUntilIdle()
+
+        assertTrue(sending.isCompleted)
+        assertTrue("fragments: ${writtenAt.size}", writtenAt.size >= 3)
+        assertEquals(writtenAt.indices.map { (it + 1) * 100L }, writtenAt)
     }
 
     @Test
     fun `a backlog holds bulk traffic until enough of it is sent`() {
         connect()
         send(40)
-        val waiting = scope.launch { broadcaster.awaitSendRoom(PEER, packet(0)) }
+        val sending = scope.launch { broadcaster.sendBulkToPeer(packet(0)) }
 
         scope.advanceTimeBy(1_000L)
         repeat(30) { completeOne() }
-        assertFalse(waiting.isCompleted)
+        assertFalse(sending.isCompleted)
         repeat(5) { completeOne() }
-        assertTrue(waiting.isCompleted)
+        assertTrue(sending.isCompleted)
     }
 
     @Test
     fun `losing the link releases whoever waits for it`() {
         connect()
         send(40)
-        val waiting = scope.launch { broadcaster.awaitSendRoom(PEER, packet(0)) }
+        val sending = scope.launch { broadcaster.sendBulkToPeer(packet(0, size = 1_200)) }
         scope.advanceTimeBy(1_000L)
-        assertFalse(waiting.isCompleted)
+        assertFalse(sending.isCompleted)
 
         tracker.removeConnections(ConnectionRole.CLIENT)
         broadcaster.onLinkDisconnected(ADDRESS, LINK)
         scope.runCurrent()
-        assertTrue(waiting.isCompleted)
+        assertTrue(sending.isCompleted)
     }
 
-    private fun timeUntilRoomFor(packet: BitchatPacket): Long {
-        val start = scope.currentTime
-        scope.launch { broadcaster.awaitSendRoom(PEER, packet) }
+    @Test
+    fun `whoever gives up on a large packet stops the rest of it`() {
+        connect(completeWrites = true)
+        val sending = scope.launch { broadcaster.sendBulkToPeer(packet(0, size = 5_000)) }
+        scope.advanceTimeBy(250L)
+
+        sending.cancel()
         scope.advanceUntilIdle()
-        return scope.currentTime - start
+
+        assertEquals(listOf(100L, 200L), writtenAt)
     }
+
+    private suspend fun BluetoothPacketBroadcaster.sendBulkToPeer(packet: BitchatPacket) =
+        sendBulkToPeer(RoutedPacket(packet), PEER, null, null)
 
     // Random, because the encoder compresses anything regular.
     private fun packet(id: Int, size: Int = 1) =
         BitchatPacket(MessageType.MESSAGE.value, 1u, "0011223344556677", Random(id).nextBytes(size))
 
     @Suppress("DEPRECATION")
-    private fun connect() {
+    private fun connect(completeWrites: Boolean = false) {
         val device = mock<BluetoothDevice> { on { address } doReturn ADDRESS }
-        val gatt = mock<BluetoothGatt> { on { writeCharacteristic(any()) } doReturn true }
+        val gatt = mock<BluetoothGatt> {
+            on { writeCharacteristic(any()) } doAnswer {
+                writtenAt += scope.currentTime
+                if (completeWrites) scope.launch { reportWritten() }
+                true
+            }
+        }
         tracker.addDeviceConnection(
             ADDRESS,
             DeviceConnection(
@@ -115,8 +136,11 @@ class BluetoothSendBackpressureTest {
         assertTrue(broadcaster.sendPacketToPeer(RoutedPacket(packet(it)), PEER, null, null))
     }
 
-    private fun completeOne() {
+    private fun reportWritten() =
         broadcaster.onGattClientWriteComplete(ADDRESS, LINK, BluetoothGatt.GATT_SUCCESS)
+
+    private fun completeOne() {
+        reportWritten()
         scope.runCurrent()
     }
 
