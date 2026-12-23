@@ -105,6 +105,11 @@
     <string name="crew_radar_center_local">Centralizado em você · não compartilhado</string>
     <string name="crew_radar_center_member">Distâncias a partir de %1$s</string>
     <string name="crew_radar_center_middle">Centralizado na galera</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d pessoa compartilhando</item>
+        <item quantity="many">%1$d de pessoas compartilhando</item>
+        <item quantity="other">%1$d pessoas compartilhando</item>
+    </plurals>
     <string name="crew_radar_no_pins">Ninguém está compartilhando ainda.</string>
     <string name="crew_radar_no_other_pins">Mais ninguém está compartilhando ainda.</string>
     <string name="cd_crew_radar_summary">Radar da galera. %1$s</string>
@@ -200,12 +205,19 @@
     <string name="cd_messages_unread">Mensagens, não lidas</string>
     <string name="profile_title">Perfil</string>
     <string name="person_mute">Silenciar</string>
+    <string name="person_muted">Silenciado</string>
+    <string name="person_message">Mensagem</string>
+    <string name="person_groups_in_common">Grupos em comum</string>
+    <string name="shared_media_title">Compartilhado</string>
+    <string name="shared_media_all">Tudo (%1$d)</string>
+    <string name="shared_media_photos">Fotos</string>
+    <string name="shared_media_files">Arquivos</string>
     <string name="person_block">Bloquear</string>
     <string name="person_unblock">Desbloquear</string>
     <string name="person_unblock_title">Desbloquear %1$s?</string>
     <string name="person_unblock_text">Você vai voltar a receber as mensagens dessa pessoa.</string>
     <string name="person_block_title">Bloquear %1$s?</string>
-    <string name="person_block_text">Você não vai receber as mensagens dessa pessoa. Para desbloquear, toque nela em Mensagens.</string>
+    <string name="person_block_text">Você não vai receber as mensagens dessa pessoa. Você pode desbloqueá-la nas Configurações.</string>
     <string name="command_clear">Limpar esta conversa</string>
     <string name="command_clear_next">Envie para limpar esta conversa</string>
     <string name="command_hug">Mandar um abraço</string>

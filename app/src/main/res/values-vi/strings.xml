@@ -101,6 +101,9 @@
     <string name="crew_radar_center_local">Lấy bạn làm tâm · không chia sẻ</string>
     <string name="crew_radar_center_member">Khoảng cách tính từ %1$s</string>
     <string name="crew_radar_center_middle">Lấy nhóm bạn làm tâm</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d người đang chia sẻ</item>
+    </plurals>
     <string name="crew_radar_no_pins">Chưa có ai chia sẻ.</string>
     <string name="crew_radar_no_other_pins">Chưa có ai khác chia sẻ.</string>
     <string name="cd_crew_radar_summary">Radar nhóm bạn. %1$s</string>
@@ -186,12 +189,19 @@
     <string name="cd_messages_unread">Tin nhắn, chưa đọc</string>
     <string name="profile_title">Hồ sơ</string>
     <string name="person_mute">Tắt thông báo</string>
+    <string name="person_muted">Đã tắt thông báo</string>
+    <string name="person_message">Nhắn tin</string>
+    <string name="person_groups_in_common">Nhóm chung</string>
+    <string name="shared_media_title">Đã chia sẻ</string>
+    <string name="shared_media_all">Tất cả %1$d</string>
+    <string name="shared_media_photos">Ảnh</string>
+    <string name="shared_media_files">Tệp</string>
     <string name="person_block">Chặn</string>
     <string name="person_unblock">Bỏ chặn</string>
     <string name="person_unblock_title">Bỏ chặn %1$s?</string>
     <string name="person_unblock_text">Bạn sẽ lại nhận được tin nhắn của họ.</string>
     <string name="person_block_title">Chặn %1$s?</string>
-    <string name="person_block_text">Bạn sẽ không nhận được tin nhắn của họ. Để bỏ chặn, hãy chạm vào họ trong Tin nhắn.</string>
+    <string name="person_block_text">Bạn sẽ không nhận được tin nhắn của họ. Bạn có thể bỏ chặn họ trong Cài đặt.</string>
     <string name="command_clear">Xóa cuộc trò chuyện này</string>
     <string name="command_clear_next">Gửi để xóa cuộc trò chuyện này</string>
     <string name="command_hug">Gửi một cái ôm</string>

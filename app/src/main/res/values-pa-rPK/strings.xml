@@ -103,6 +103,10 @@
     <string name="crew_radar_center_local">مرکز تُسی او · شیئر نئیں ہو رہی</string>
     <string name="crew_radar_center_member">%1$s توں فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ٹولی دے وچکار</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d بندہ شیئر کر رہیا اے</item>
+        <item quantity="other">%1$d بندے شیئر کر رہے نیں</item>
+    </plurals>
     <string name="crew_radar_no_pins">حالے کوئی وی شیئر نئیں کر رہیا۔</string>
     <string name="crew_radar_no_other_pins">حالے کوئی ہور شیئر نئیں کر رہیا۔</string>
     <string name="cd_crew_radar_summary">ٹولی ریڈار۔ %1$s</string>
@@ -193,12 +197,19 @@
     <string name="cd_messages_unread">سنیہے، کجھ نئیں پڑھے گئے</string>
     <string name="profile_title">پروفائل</string>
     <string name="person_mute">خاموش کرو</string>
+    <string name="person_muted">خاموش اے</string>
+    <string name="person_message">سنیہا</string>
+    <string name="person_groups_in_common">سانجھے گروپ</string>
+    <string name="shared_media_title">سانجھا کیتا</string>
+    <string name="shared_media_all">سارے %1$d</string>
+    <string name="shared_media_photos">فوٹواں</string>
+    <string name="shared_media_files">فائلاں</string>
     <string name="person_block">بلاک کرو</string>
     <string name="person_unblock">بلاک ہٹاؤ</string>
     <string name="person_unblock_title">%1$s دا بلاک ہٹاؤنا اے؟</string>
     <string name="person_unblock_text">تہانوں اوہناں دے سنیہے دوبارہ ملن لگ پین گے۔</string>
     <string name="person_block_title">%1$s نوں بلاک کرنا اے؟</string>
-    <string name="person_block_text">تہانوں اوہناں دے سنیہے نئیں ملن گے۔ بلاک ہٹاؤن لئی سنیہیاں وچ اوہناں تے ٹیپ کرو۔</string>
+    <string name="person_block_text">تہانوں اوہناں دے سنیہے نئیں ملن گے۔ تسیں سیٹنگاں وچ بلاک ہٹا سکدے او۔</string>
     <string name="command_clear">ایہہ چیٹ صاف کرو</string>
     <string name="command_clear_next">ایہہ چیٹ صاف کرن لئی بھیجو</string>
     <string name="command_hug">کسے نوں جپھی پاؤ</string>

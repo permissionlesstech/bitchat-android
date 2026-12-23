@@ -105,6 +105,11 @@
     <string name="crew_radar_center_local">Centrado en ti · sin compartir</string>
     <string name="crew_radar_center_member">Distancias desde %1$s</string>
     <string name="crew_radar_center_middle">Centrado en el grupo</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d persona comparte</item>
+        <item quantity="many">%1$d de personas comparten</item>
+        <item quantity="other">%1$d personas comparten</item>
+    </plurals>
     <string name="crew_radar_no_pins">Nadie comparte su ubicación todavía.</string>
     <string name="crew_radar_no_other_pins">Nadie más comparte su ubicación todavía.</string>
     <string name="cd_crew_radar_summary">Radar del grupo. %1$s</string>
@@ -200,12 +205,19 @@
     <string name="cd_messages_unread">Mensajes, sin leer</string>
     <string name="profile_title">Perfil</string>
     <string name="person_mute">Silenciar</string>
+    <string name="person_muted">Silenciado</string>
+    <string name="person_message">Mensaje</string>
+    <string name="person_groups_in_common">Grupos en común</string>
+    <string name="shared_media_title">Compartido</string>
+    <string name="shared_media_all">Todo (%1$d)</string>
+    <string name="shared_media_photos">Fotos</string>
+    <string name="shared_media_files">Archivos</string>
     <string name="person_block">Bloquear</string>
     <string name="person_unblock">Desbloquear</string>
     <string name="person_unblock_title">¿Desbloquear a %1$s?</string>
     <string name="person_unblock_text">Volverás a recibir sus mensajes.</string>
     <string name="person_block_title">¿Bloquear a %1$s?</string>
-    <string name="person_block_text">No recibirás sus mensajes. Para desbloquear a esta persona, toca su nombre en Mensajes.</string>
+    <string name="person_block_text">No recibirás sus mensajes. Puedes desbloquear a esta persona en Ajustes.</string>
     <string name="command_clear">Vaciar este chat</string>
     <string name="command_clear_next">Envía para vaciar este chat</string>
     <string name="command_hug">Enviar un abrazo</string>

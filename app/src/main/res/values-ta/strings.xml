@@ -103,6 +103,10 @@
     <string name="crew_radar_center_local">மையத்தில் நீங்கள் · பகிரப்படவில்லை</string>
     <string name="crew_radar_center_member">%1$s-இடமிருந்து தொலைவு</string>
     <string name="crew_radar_center_middle">மையத்தில் முழு அணி</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d நபர் பகிர்கிறார்</item>
+        <item quantity="other">%1$d பேர் பகிர்கிறார்கள்</item>
+    </plurals>
     <string name="crew_radar_no_pins">இன்னும் யாரும் பகிரவில்லை.</string>
     <string name="crew_radar_no_other_pins">இன்னும் வேறு யாரும் பகிரவில்லை.</string>
     <string name="cd_crew_radar_summary">அணி ரேடார். %1$s</string>
@@ -193,12 +197,19 @@
     <string name="cd_messages_unread">செய்திகள், படிக்காதவை உள்ளன</string>
     <string name="profile_title">சுயவிவரம்</string>
     <string name="person_mute">ஒலியடக்கு</string>
+    <string name="person_muted">ஒலியடக்கப்பட்டது</string>
+    <string name="person_message">செய்தி</string>
+    <string name="person_groups_in_common">பொதுவான குழுக்கள்</string>
+    <string name="shared_media_title">பகிரப்பட்டவை</string>
+    <string name="shared_media_all">அனைத்தும் %1$d</string>
+    <string name="shared_media_photos">படங்கள்</string>
+    <string name="shared_media_files">கோப்புகள்</string>
     <string name="person_block">தடு</string>
     <string name="person_unblock">தடைநீக்கு</string>
     <string name="person_unblock_title">%1$s-ஐத் தடைநீக்கவா?</string>
     <string name="person_unblock_text">அவருடைய செய்திகள் மீண்டும் உங்களுக்கு வரும்.</string>
     <string name="person_block_title">%1$s-ஐத் தடுக்கவா?</string>
-    <string name="person_block_text">அவருடைய செய்திகள் உங்களுக்கு வராது. தடைநீக்க, செய்திகளில் அவருடைய பெயரைத் தட்டவும்.</string>
+    <string name="person_block_text">அவருடைய செய்திகள் உங்களுக்கு வராது. அமைப்புகளில் அவரைத் தடைநீக்கலாம்.</string>
     <string name="command_clear">இந்த அரட்டையை அழி</string>
     <string name="command_clear_next">இந்த அரட்டையை அழிக்க அனுப்பவும்</string>
     <string name="command_hug">ஒரு அரவணைப்பை அனுப்பு</string>

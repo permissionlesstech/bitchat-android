@@ -125,6 +125,8 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
@@ -223,9 +225,7 @@ internal fun CrewRadarSheet(
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as Application
-    val crew: CrewRadarViewModel = viewModel(key = "crew-radar-${group.peerID}") {
-        CrewRadarViewModel(application, group.peerID)
-    }
+    val crew = rememberCrew(group)
     val storedPins by crew.pins.collectAsStateWithLifecycle()
     val share by crew.share.collectAsStateWithLifecycle()
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
@@ -233,10 +233,7 @@ internal fun CrewRadarSheet(
     val ownPosition by crew.ownPosition.collectAsStateWithLifecycle()
     val nowMs = rememberClock()
 
-    val members = remember(group) { group.members.mapTo(HashSet()) { it.fingerprint } }
-    val pins = remember(storedPins, nowMs, members) {
-        storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members }
-    }
+    val pins = rememberCurrentPins(storedPins, group, nowMs)
 
     val locationManager = remember { LocationChannelManager.getInstance(application) }
     val access = rememberCrewLocationAccess(locationManager)
@@ -457,31 +454,87 @@ internal fun LazyListScope.crewRadarItems(
  */
 @Composable
 internal fun rememberCrewAlerts(group: BitchatGroup, myFingerprint: String): List<CrewMemberPin> {
+    val storedPins by rememberCrew(group).pins.collectAsStateWithLifecycle()
+    val pins = rememberCurrentPins(storedPins, group, rememberClock())
+    return remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+}
+
+@Composable
+private fun rememberCrew(group: BitchatGroup): CrewRadarViewModel {
     val application = LocalContext.current.applicationContext as Application
-    val crew: CrewRadarViewModel = viewModel(key = "crew-radar-${group.peerID}") {
-        CrewRadarViewModel(application, group.peerID)
-    }
-    val storedPins by crew.pins.collectAsStateWithLifecycle()
-    val nowMs = rememberClock()
+    return viewModel(key = "crew-radar-${group.peerID}") { CrewRadarViewModel(application, group.peerID) }
+}
+
+/** The pins that still count at [nowMs], of those who still are members of [group]. */
+@Composable
+private fun rememberCurrentPins(
+    storedPins: List<CrewMemberPin>,
+    group: BitchatGroup,
+    nowMs: Long
+): List<CrewMemberPin> {
     val members = remember(group) { group.members.mapTo(HashSet()) { it.fingerprint } }
-    return remember(storedPins, nowMs, members, myFingerprint) {
-        urgentPins(
-            storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members },
-            myFingerprint
-        )
+    return remember(storedPins, nowMs, members) {
+        storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members }
     }
+}
+
+/**
+ * The way to the radar on the group's page, with what matters of it right now: someone asking for
+ * help, then our own sharing, then how many others share. Reads no location.
+ */
+@Composable
+internal fun CrewRadarRow(group: BitchatGroup, myFingerprint: String, onOpen: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val crew = rememberCrew(group)
+    val storedPins by crew.pins.collectAsStateWithLifecycle()
+    val share by crew.share.collectAsStateWithLifecycle()
+    val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
+    val nowMs = rememberClock()
+    val pins = rememberCurrentPins(storedPins, group, nowMs)
+    val alerts = remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+    val sharing = pins.count { it.location != null && it.fingerprint != myFingerprint }
+    val (status, tint) = when {
+        alerts.isNotEmpty() -> alertText(alerts) to palette.accentRed
+        share != null -> {
+            val (text, isProblem) = shareStatus(share, shareHealth)
+            when {
+                isProblem -> text to palette.accentRed
+                shareHealth == CrewShareHealth.LIVE ->
+                    "$text · ${timeLeft(requireNotNull(share), nowMs)}" to palette.accentGreen
+                else -> text to null
+            }
+        }
+        sharing > 0 -> pluralStringResource(R.plurals.crew_sharing_count, sharing, sharing) to palette.accentGreen
+        else -> stringResource(R.string.crew_radar_no_pins) to null
+    }
+    PaperRow(
+        title = stringResource(R.string.crew_radar_title),
+        subtitle = status,
+        subtitleDot = tint,
+        subtitleColor = if (alerts.isEmpty()) palette.inkMuted else palette.accentRed,
+        leading = { PaperRowIcon(icon = PaperIcons.Radar) },
+        trailing = { RowChevron() },
+        onClick = onOpen
+    )
+}
+
+/** The latest of [alerts], and how many more there are. */
+@Composable
+private fun alertText(alerts: List<CrewMemberPin>): String {
+    val pin = alerts.first()
+    return stringResource(
+        if (pin.checkIn?.value?.status == CrewCheckInStatus.SOS) R.string.crew_alert_sos
+        else R.string.crew_alert_need_help,
+        pin.nickname
+    ) + if (alerts.size > 1) " +${alerts.size - 1}" else ""
 }
 
 /** A red bar under a group chat's header while someone asks for help. Opens the radar. */
 @Composable
 internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val pin = alerts.firstOrNull() ?: return
+    if (alerts.isEmpty()) return
     val palette = LocalPaperPalette.current
-    val text = stringResource(
-        if (pin.checkIn?.value?.status == CrewCheckInStatus.SOS) R.string.crew_alert_sos
-        else R.string.crew_alert_need_help,
-        pin.nickname
-    ) + if (alerts.size > 1) " +${alerts.size - 1}" else ""
+    val text = alertText(alerts)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1484,12 +1537,12 @@ private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
 
 /** What sharing is doing right now, and whether that is a problem the user should see. */
 @Composable
-private fun shareStatus(state: CrewRadarState): Pair<String, Boolean> = when {
-    state.share == null -> stringResource(
+private fun shareStatus(share: CrewShare?, health: CrewShareHealth): Pair<String, Boolean> = when {
+    share == null -> stringResource(
         R.string.crew_share_off_hint,
         seconds(CrewPinSharer.UPDATE_INTERVAL_MS)
     ) to false
-    else -> when (state.shareHealth) {
+    else -> when (health) {
         CrewShareHealth.IDLE, CrewShareHealth.LOCATING ->
             stringResource(R.string.crew_share_locating) to false
         CrewShareHealth.LIVE -> stringResource(R.string.crew_share_live) to false
@@ -1535,7 +1588,7 @@ private val ShareTextPadding = PaddingValues(start = PaperSpacing.Card, top = 10
 @Composable
 private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: CrewRadarActions) {
     val palette = LocalPaperPalette.current
-    val (status, isProblem) = shareStatus(state)
+    val (status, isProblem) = shareStatus(state.share, state.shareHealth)
     val tint = if (isProblem) palette.accentRed else palette.accentGreen
     val switchDescription = stringResource(R.string.crew_share_title)
     val left = timeLeft(share, state.nowMs)
@@ -1649,7 +1702,7 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
 @Composable
 private fun ShareCard(state: CrewRadarState, actions: CrewRadarActions) {
     val palette = LocalPaperPalette.current
-    val (status, isProblem) = shareStatus(state)
+    val (status, isProblem) = shareStatus(state.share, state.shareHealth)
     ShareRow(
         modifier = Modifier.toggleable(
             value = state.isSharing,

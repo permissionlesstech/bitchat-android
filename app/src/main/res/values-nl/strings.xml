@@ -103,6 +103,10 @@
     <string name="crew_radar_center_local">Jij in het midden · niet gedeeld</string>
     <string name="crew_radar_center_member">Afstanden vanaf %1$s</string>
     <string name="crew_radar_center_middle">Crew in het midden</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d persoon deelt</item>
+        <item quantity="other">%1$d personen delen</item>
+    </plurals>
     <string name="crew_radar_no_pins">Nog niemand deelt een locatie.</string>
     <string name="crew_radar_no_other_pins">Nog niemand anders deelt een locatie.</string>
     <string name="cd_crew_radar_summary">Crewradar. %1$s</string>
@@ -193,12 +197,19 @@
     <string name="cd_messages_unread">Berichten, ongelezen</string>
     <string name="profile_title">Profiel</string>
     <string name="person_mute">Dempen</string>
+    <string name="person_muted">Gedempt</string>
+    <string name="person_message">Bericht</string>
+    <string name="person_groups_in_common">Gemeenschappelijke groepen</string>
+    <string name="shared_media_title">Gedeeld</string>
+    <string name="shared_media_all">Alle %1$d</string>
+    <string name="shared_media_photos">Foto\'s</string>
+    <string name="shared_media_files">Bestanden</string>
     <string name="person_block">Blokkeren</string>
     <string name="person_unblock">Deblokkeren</string>
     <string name="person_unblock_title">%1$s deblokkeren?</string>
     <string name="person_unblock_text">Je krijgt dan weer berichten van deze persoon.</string>
     <string name="person_block_title">%1$s blokkeren?</string>
-    <string name="person_block_text">Je krijgt dan geen berichten meer van deze persoon. Tik op de naam in Berichten om te deblokkeren.</string>
+    <string name="person_block_text">Je krijgt dan geen berichten meer van deze persoon. Je kunt de persoon deblokkeren in Instellingen.</string>
     <string name="command_clear">Deze chat leegmaken</string>
     <string name="command_clear_next">Verzend om deze chat leeg te maken</string>
     <string name="command_hug">Een knuffel sturen</string>
