@@ -225,6 +225,8 @@
     <string name="command_pass_next">Taip kata laluan baharu, kemudian hantar</string>
     <string name="erase_everything">Padam semuanya</string>
     <string name="chat_empty_mesh">Belum ada sesiapa berdekatan</string>
+    <string name="chat_empty_mesh_next">Minta seseorang berdekatan membuka bitchat, atau berbual melalui internet dalam saluran.</string>
+    <string name="chat_empty_mesh_channels">Buka saluran</string>
     <string name="chat_empty">Belum ada mesej</string>
     <string name="chat_empty_private">Ucapkan hai</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -253,10 +255,10 @@
     <string name="notification_geohash_summary_title_attention">bitchat - %1$d balasan dan sebutan</string>
     <string name="notification_geohash_summary_title">bitchat - Sembang lokasi</string>
     <string name="notification_geohash_summary_text">%1$d mesej daripada %2$d lokasi</string>
-    <string name="notification_mesh_mention_title_singular">Disebut dalam Sembang Mesh</string>
-    <string name="notification_mesh_mention_title_plural">%1$d sebutan dalam Sembang Mesh</string>
-    <string name="notification_mesh_reply_title_singular">Balasan dalam Sembang Mesh</string>
-    <string name="notification_mesh_reply_title_plural">%1$d balasan dan sebutan dalam Sembang Mesh</string>
+    <string name="notification_mesh_mention_title_singular">Disebut dalam sembang mesh</string>
+    <string name="notification_mesh_mention_title_plural">%1$d sebutan dalam sembang mesh</string>
+    <string name="notification_mesh_reply_title_singular">Balasan dalam sembang mesh</string>
+    <string name="notification_mesh_reply_title_plural">%1$d balasan dan sebutan dalam sembang mesh</string>
     <string name="notification_mesh_mention_redacted_title">Aktiviti sembang mesh</string>
     <string name="notification_geohash_reply_in">Balasan dalam %1$s</string>
     <string name="notification_geohash_replies_in_plural">%1$d balasan dalam %2$s</string>
@@ -291,8 +293,8 @@
     <string name="cd_delivery_partial">Mesej sedang dihantar, %1$d daripada %2$d bahagian telah sampai</string>
     <string name="a11y_incoming_message">Mesej baharu daripada %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Mesej suara</string>
-    <string name="offline_not_in_mesh">Luar talian · tiada dalam mesh</string>
-    <string name="offline_reachable_via_nostr">Tiada dalam mesh · Nostr tersedia</string>
+    <string name="offline_not_in_mesh">Tidak berdekatan</string>
+    <string name="offline_reachable_via_nostr">Melalui internet</string>
     <string name="delete">Padam</string>
     <string name="clear">Kosongkan</string>
     <string name="loading_conversations">Memuatkan perbualan peribadi…</string>
@@ -372,11 +374,11 @@
     <string name="wipe_incomplete_retrying">Memadam…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Buka / Simpan</string>
     <string name="cd_save_current_image">Simpan imej ini</string>
+    <string name="cd_share_photo">Kongsi foto</string>
     <string name="cd_close">Tutup</string>
-    <string name="toast_image_saved">Imej disimpan ke Muat Turun</string>
-    <string name="toast_failed_to_save_image">Gagal menyimpan imej</string>
+    <string name="toast_saved_to_downloads">Disimpan ke Muat Turun</string>
+    <string name="toast_not_saved">Tidak disimpan. Cuba lagi.</string>
     <string name="cd_image_index_of">Imej %1$d daripada %2$d</string>
 
     <!-- About sheet -->
@@ -458,13 +460,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Sedia untuk dikongsi • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% dimuat turun</string>
-    <string name="prepare_apk_source_installed">Yang dikongsi: APK yang dipasang ini</string>
-    <string name="prepare_apk_source_installed_arm64">Yang dikongsi: APK yang dipasang ini • peranti ARM64 sahaja</string>
-    <string name="prepare_apk_source_downloaded">Yang dikongsi: APK universal yang dimuat turun dan disahkan</string>
-    <string name="prepare_apk_update_available">Versi %1$s tersedia. Anda boleh terus berkongsi APK ini atau memuat turun kemas kini.</string>
+    <string name="prepare_apk_source_installed">Versi pada telefon ini</string>
+    <string name="prepare_apk_source_installed_arm64">Versi pada telefon ini, untuk telefon lebih baharu sahaja</string>
+    <string name="prepare_apk_source_downloaded">Versi yang dimuat turun, untuk semua telefon</string>
+    <string name="prepare_apk_update_available">Versi %1$s tersedia. Anda boleh terus berkongsi versi ini atau memuat turun kemas kini.</string>
     <string name="prepare_apk_update_warning">Versi baharu tersedia</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Muat turun APK universal</string>
+    <string name="prepare_apk_get_universal">Muat turun versi untuk semua telefon</string>
     <string name="prepare_apk_retry">Cuba muat turun lagi</string>
     <string name="prepare_apk_status_downloading">Memuat turun… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -476,10 +478,10 @@
     <string name="prepare_apk_phase_verifying_signature">Mengesahkan tandatangan…</string>
     <string name="prepare_apk_stop">Hentikan muat turun</string>
     <string name="prepare_apk_button_delete">Padam</string>
-    <string name="prepare_apk_dialog_title">Muat turun APK universal?</string>
-    <string name="prepare_apk_update_dialog_title">Muat turun APK universal yang lebih baharu?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">APK universal yang disahkan akan dimuat turun daripada sumber yang dikonfigurasikan. Anda hanya perlu melakukannya sekali.</string>
-    <string name="prepare_apk_update_dialog_message">Versi %1$s tersedia di GitHub (%2$d MB). APK semasa anda masih boleh dikongsi sepanjang muat turun.</string>
+    <string name="prepare_apk_dialog_title">Muat turun aplikasi?</string>
+    <string name="prepare_apk_update_dialog_title">Muat turun versi baharu?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Ini memuat turun versi bitchat yang berjalan pada semua telefon. Anda hanya perlu melakukannya sekali.</string>
+    <string name="prepare_apk_update_dialog_message">Versi %1$s tersedia di GitHub (%2$d MB). Anda masih boleh berkongsi versi semasa sewaktu muat turun.</string>
     <string name="prepare_apk_dialog_confirm">Muat turun</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -487,31 +489,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s sedang mengehadkan bilangan permintaan buat sementara waktu. Cuba lagi nanti.</string>
-    <string name="prepare_apk_error_no_universal">%1$s tidak mempunyai APK universal pada masa ini.</string>
+    <string name="prepare_apk_error_no_universal">%1$s tidak menawarkan aplikasi untuk dimuat turun buat masa ini.</string>
     <string name="prepare_apk_error_http">Muat turun dari %1$s gagal: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Muat turun gagal. Sila cuba lagi.</string>
     <string name="prepare_apk_error_storage_needed">Storan tidak mencukupi: %1$s MB diperlukan, %2$s MB tersedia.</string>
-    <string name="prepare_apk_error_no_sources">Tiada sumber muat turun APK dikonfigurasikan.</string>
     <string name="prepare_apk_error_tor_connecting">Tor masih menyambung. Cuba lagi apabila Tor sudah sedia.</string>
-    <string name="prepare_apk_error_no_url">%1$s tidak mempunyai URL APK yang boleh digunakan.</string>
     <string name="prepare_apk_error_unreachable">%1$s tidak dapat dihubungi.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s mengubah hala ke URL yang tidak selamat.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s menolak kedudukan muat turun yang disimpan. Percubaan seterusnya akan memulakan semula muat turun.</string>
     <string name="prepare_apk_error_incomplete">Muat turun dari %1$s tamat sebelum semua data diterima. Muat turun boleh disambung semula.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s memberikan respons sambung semula yang tidak sah. Percubaan seterusnya akan memulakan semula muat turun.</string>
-    <string name="prepare_apk_error_untrusted_key">APK dari %1$s tidak ditandatangani dengan kunci keluaran bitchat yang dipercayai.</string>
-    <string name="prepare_apk_error_not_universal">%1$s memberikan APK untuk seni bina tertentu, bukan APK universal yang diperlukan.</string>
-    <string name="prepare_apk_error_apk_unreadable">APK yang dimuat turun tidak dapat dibaca.</string>
-    <string name="prepare_apk_error_not_bitchat">Fail yang dimuat turun bukan APK bitchat.</string>
-    <string name="prepare_apk_error_no_version">APK yang dimuat turun tidak mempunyai maklumat versi.</string>
+    <string name="prepare_apk_error_untrusted_key">Fail daripada %1$s tidak ditandatangani oleh bitchat.</string>
+    <string name="prepare_apk_error_unusable">Fail yang dimuat turun tidak boleh digunakan.</string>
     <string name="prepare_apk_error_source_failed">Muat turun dari %1$s gagal.</string>
-    <string name="prepare_apk_error_all_sources">Semua sumber APK yang dikonfigurasikan gagal.</string>
-    <string name="prepare_apk_delete_confirm">Padam APK yang disimpan?</string>
+    <string name="prepare_apk_error_all_sources">Aplikasi tidak dapat dimuat turun. Cuba lagi kemudian.</string>
+    <string name="prepare_apk_delete_confirm">Padam aplikasi yang dimuat turun?</string>
     <string name="prepare_apk_delete_message">Ini akan mengosongkan kira-kira %1$d MB storan.</string>
     <string name="prepare_apk_download_interrupted">Muat turun terganggu</string>
     <string name="prepare_apk_download_cancelled">Muat turun dibatalkan</string>
-    <string name="apk_download_notification_title">Memuat turun APK universal</string>
-    <string name="apk_download_channel_name">Muat turun APK</string>
+    <string name="apk_download_notification_title">Memuat turun bitchat</string>
+    <string name="apk_download_channel_name">Muat turun aplikasi</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Kongsi melalui hotspot</string>
@@ -523,9 +520,9 @@
     <string name="hotspot_disconnect_confirm">Putuskan dan mulakan</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware terus</string>
-    <string name="cd_direct_bluetooth">Bluetooth terus</string>
-    <string name="cd_routed_mesh">Melalui mesh</string>
+    <string name="cd_direct_wifi_aware">Berdekatan melalui Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Berdekatan melalui Bluetooth</string>
+    <string name="cd_routed_mesh">Berdekatan melalui telefon lain</string>
     <string name="cd_open_map">Buka peta</string>
     <string name="cd_remove_bookmark">Alih keluar penanda halaman</string>
     <string name="notification_action_quit_bitchat">Keluar daripada bitchat</string>
@@ -573,6 +570,8 @@
     <string name="reply_preview_voice">Mesej suara</string>
     <string name="reply_preview_file">Fail</string>
     <string name="action_save_photo_title">Simpan foto</string>
+    <string name="action_save_file_title">Simpan fail</string>
+    <string name="action_view_profile">Lihat profil</string>
     <string name="action_copy_message_title">Salin mesej</string>
     <string name="action_block_title">Sekat %1$s</string>
     <string name="action_private_message_title">Mesej %1$s</string>
@@ -704,7 +703,7 @@
     <string name="place_feed_picker_bookmarks">Penanda halaman</string>
     <string name="place_feed_picker_custom">Mana-mana geohash</string>
     <string name="place_feed_picker_invalid">Geohash tidak sah</string>
-    <string name="place_feed_picker_open">Buka</string>
+    <string name="action_open">Buka</string>
     <string name="place_feed_enable_location">Gunakan lokasi saya</string>
     <string name="place_feed_enable_location_desc">Kekal pada peranti ini</string>
     <string name="place_feed_settings_title">Tetapan</string>
@@ -795,6 +794,7 @@
     <string name="verify_tab_my_qr">QR saya</string>
     <string name="verify_tab_scan">Imbas</string>
     <string name="verify_my_qr_title">Imbas untuk mengesahkan saya</string>
+    <string name="qr_enlarge">Ketik untuk membesarkan</string>
     <string name="verify_scan_prompt_friend">Imbas QR orang lain</string>
     <string name="verify_scan_someone">Imbas QR orang lain</string>
     <string name="verify_remove">Alih keluar pengesahan</string>
@@ -898,7 +898,7 @@
     <string name="cancel">Batal</string>
     <string name="tor_not_available_in_this_build">Tor tidak tersedia dalam binaan ini</string>
     <string name="checking">Menyemak…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK belum sedia. Sila sediakannya dahulu.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Aplikasi belum sedia untuk dikongsi. Muat turun dahulu.</string>
 
     <!-- Plurals -->
 
@@ -947,9 +947,10 @@
     <string name="walkie_a11y_next_channel">Saluran seterusnya</string>
     <string name="walkie_a11y_previous_channel">Saluran sebelumnya</string>
     <string name="walkie_alone_title">Belum ada sesiapa dalam jarak liputan</string>
+    <string name="walkie_alone_hint">Minta seseorang berdekatan membuka bitchat. Anda boleh bercakap sebaik sahaja mereka muncul.</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Jambatan mesh</string>
-    <string name="about_mesh_bridge_desc">Menghubungkan mesh berasingan yang berdekatan melalui internet dan berkongsi internet dengan rakan luar talian untuk saluran lokasi</string>
+    <string name="about_mesh_bridge_desc">Menghubungkan kumpulan telefon berdekatan melalui internet dan membolehkan telefon tanpa internet menggunakan saluran lokasi</string>
     <string name="about_mesh_bridge_cell">Sel pertemuan: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Belum ada sel pertemuan — memerlukan akses lokasi atau rakan jambatan berdekatan</string>
     <string name="bridge_people_section_title">Di seberang jambatan</string>
@@ -994,7 +995,7 @@
     <string name="hotspot_instructions_2">Buka penyemak imbas web pada peranti anda</string>
     <string name="hotspot_instructions_3">Lawati URL di atas atau imbas kod QR</string>
     <string name="hotspot_instructions_4">Ketik “Download bitchat”</string>
-    <string name="hotspot_instructions_5">Pasang APK yang dimuat turun</string>
+    <string name="hotspot_instructions_5">Pasang aplikasi yang dimuat turun</string>
     <string name="hotspot_error_title">Ralat</string>
     <string name="cd_cancel_recording">Batalkan rakaman</string>
     <string name="voice_live_label">langsung</string>

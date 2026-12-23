@@ -55,6 +55,15 @@ internal data class ConversationPerson(
     val color: Color
         @Composable get() = colorForPeer(identity, LocalPaperPalette.current)
 
+    /** How they are reached right now, in a few words. */
+    val reachability: String
+        @Composable get() = reachabilityDescription(
+            isConnected = isConnected && !isReachedOverNostr,
+            isReachableOverNostr = isReachedOverNostr,
+            isWifiAware = isWifiAware,
+            isDirect = isDirect
+        )
+
     /** A mesh session does not matter while Nostr carries the chat. */
     val hasFailedSession: Boolean
         get() = !isReachedOverNostr && isFailedSession(sessionState)

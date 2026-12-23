@@ -240,6 +240,8 @@
     <string name="command_pass_next">Type a new password, then send</string>
     <string name="erase_everything">Erase everything</string>
     <string name="chat_empty_mesh">No one nearby yet</string>
+    <string name="chat_empty_mesh_next">Ask someone close by to open bitchat, or chat over the internet in a channel.</string>
+    <string name="chat_empty_mesh_channels">Open channels</string>
     <string name="chat_empty">No messages yet</string>
     <string name="chat_empty_private">Say hi</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -256,8 +258,8 @@
       <item quantity="one">%1$d person around</item>
       <item quantity="other">%1$d people around</item>
     </plurals>
-    <string name="notification_new_messages">New Messages</string>
-    <string name="notification_new_location_messages">New Location Messages</string>
+    <string name="notification_new_messages">New messages</string>
+    <string name="notification_new_location_messages">New location messages</string>
     <string name="notification_mentions_in">Mentioned in %1$s</string>
     <string name="notification_mentions_in_more">Mentioned in %1$s (+%2$d more)</string>
     <string name="notification_mentions_in_plural">%1$d mentions in %2$s</string>
@@ -269,10 +271,10 @@
     <string name="notification_geohash_summary_title_attention">bitchat - %1$d replies and mentions</string>
     <string name="notification_geohash_summary_title">bitchat - Location chats</string>
     <string name="notification_geohash_summary_text">%1$d messages from %2$d locations</string>
-    <string name="notification_mesh_mention_title_singular">Mentioned in Mesh Chat</string>
-    <string name="notification_mesh_mention_title_plural">%1$d mentions in Mesh Chat</string>
-    <string name="notification_mesh_reply_title_singular">Reply in Mesh Chat</string>
-    <string name="notification_mesh_reply_title_plural">%1$d replies and mentions in Mesh Chat</string>
+    <string name="notification_mesh_mention_title_singular">Mentioned in mesh chat</string>
+    <string name="notification_mesh_mention_title_plural">%1$d mentions in mesh chat</string>
+    <string name="notification_mesh_reply_title_singular">Reply in mesh chat</string>
+    <string name="notification_mesh_reply_title_plural">%1$d replies and mentions in mesh chat</string>
     <string name="notification_mesh_mention_redacted_title">Mesh chat activity</string>
     <string name="notification_geohash_reply_in">Reply in %1$s</string>
     <string name="notification_geohash_replies_in_plural">%1$d replies in %2$s</string>
@@ -281,7 +283,7 @@
     <string name="notification_and_more">and %1$d more</string>
 
     <!-- Mesh Service Foreground Notification -->
-    <string name="mesh_service_channel_name">Mesh Background Service</string>
+    <string name="mesh_service_channel_name">Mesh background service</string>
     <string name="mesh_service_channel_desc">Keeps the Bluetooth mesh running in the background</string>
     <string name="mesh_service_notification_content">Mesh running — %1$d peers</string>
     <string name="mesh_service_notification_sharing_one">Mesh running — %1$d peers · Sharing live location with %2$s</string>
@@ -307,8 +309,8 @@
     <string name="cd_delivery_partial">Message sending, %1$d of %2$d parts delivered</string>
     <string name="a11y_incoming_message">New message from %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Voice message</string>
-    <string name="offline_not_in_mesh">Offline · not in mesh</string>
-    <string name="offline_reachable_via_nostr">Offline from mesh · Nostr available</string>
+    <string name="offline_not_in_mesh">Not nearby</string>
+    <string name="offline_reachable_via_nostr">Over the internet</string>
     <string name="delete">Delete</string>
     <string name="clear">Clear</string>
     <string name="loading_conversations">Loading private conversations…</string>
@@ -343,11 +345,11 @@
     <string name="notification_group_admin_demoted_title">Admin change in %1$s</string>
     <string name="notification_group_admin_demoted_body">You are no longer a group admin</string>
     <string name="notification_group_update_redacted_title">Group update</string>
-    <string name="notification_channel_direct_messages">Direct Messages</string>
+    <string name="notification_channel_direct_messages">Direct messages</string>
     <string name="notification_channel_direct_messages_description">Notifications for private messages from other users</string>
-    <string name="notification_channel_geohash">Geohash Chats</string>
+    <string name="notification_channel_geohash">Geohash chats</string>
     <string name="notification_channel_geohash_description">Notifications for mentions and messages in geohash location channels</string>
-    <string name="notification_channel_crew_check_ins">Crew Check-ins</string>
+    <string name="notification_channel_crew_check_ins">Crew check-ins</string>
     <string name="notification_channel_crew_check_ins_description">Notifications for crew radar check-ins and SOS alerts</string>
     <string name="notification_crew_checkin_title" translatable="false">%1$s · %2$s</string>
     <string name="notification_crew_checkin_title_sos">%1$s sent SOS · %2$s</string>
@@ -389,11 +391,11 @@
     <string name="wipe_incomplete_retrying">Wiping…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Open / Save</string>
     <string name="cd_save_current_image">Save current image</string>
+    <string name="cd_share_photo">Share photo</string>
     <string name="cd_close">Close</string>
-    <string name="toast_image_saved">Image saved to Downloads</string>
-    <string name="toast_failed_to_save_image">Failed to save image</string>
+    <string name="toast_saved_to_downloads">Saved to Downloads</string>
+    <string name="toast_not_saved">Not saved. Try again.</string>
     <string name="cd_image_index_of">Image %1$d of %2$d</string>
 
     <!-- About sheet -->
@@ -404,7 +406,7 @@
     <string name="about_tab_settings">Settings</string>
 
     <!-- About sheet: how-to-use instructions -->
-    <string name="about_how_to_use_heading">How To Use</string>
+    <string name="about_how_to_use_heading">How to use</string>
     <string name="about_howto_nickname">Tap your picture to change your nickname</string>
     <string name="about_howto_channels">Tap the channel name to change channels</string>
     <string name="about_howto_people">Tap the messages icon to see your chats and who\'s here</string>
@@ -419,11 +421,11 @@
     <string name="about_section_settings">Settings</string>
 
     <!-- About sheet: feature list -->
-    <string name="about_no_tracking_title">No Tracking</string>
+    <string name="about_no_tracking_title">No tracking</string>
     <string name="about_no_tracking_desc">No servers, accounts, or data collection.</string>
 
     <!-- About sheet: settings labels -->
-    <string name="about_tor_title">Tor Network</string>
+    <string name="about_tor_title">Tor network</string>
     <string name="about_difficulty">Difficulty</string>
     <string name="pow_under_a_second">under 1 second</string>
     <string name="place_feed_settings_pow_under_a_second">Under 1 second per post</string>
@@ -431,20 +433,20 @@
     <string name="about_live_voice_desc">Play voice bursts live on the mesh; voice notes are always sent on release</string>
     <string name="about_difficulty_value">%1$d bits • %2$s</string>
 
-    <string name="about_offline_mesh_title">Offline Communication</string>
+    <string name="about_offline_mesh_title">Offline communication</string>
     <string name="about_offline_mesh_desc">Chat over a Bluetooth mesh with no internet and no servers. Messages relay through nearby devices to extend range.</string>
-    <string name="about_online_geohash_title">Local Channels</string>
+    <string name="about_online_geohash_title">Local channels</string>
     <string name="about_online_geohash_desc">Geohash channels connect you with people nearby, extending the mesh over public relays.</string>
-    <string name="about_e2e_title">End-to-End Encryption</string>
+    <string name="about_e2e_title">End-to-end encryption</string>
     <string name="about_e2e_desc">Private messages are encrypted. Channel messages are public.</string>
     <string name="about_system">System</string>
     <string name="about_light">Light</string>
     <string name="about_dark">Dark</string>
     <string name="chat_ui_matrix">Matrix</string>
     <string name="chat_ui_paper">Paper</string>
-    <string name="about_pow">Proof of Work</string>
+    <string name="about_pow">Proof of work</string>
     <string name="about_pow_tip">Add proof of work to geohash messages for spam deterrence.</string>
-    <string name="about_spam_filter_title">Spam Filter</string>
+    <string name="about_spam_filter_title">Spam filter</string>
     <string name="about_spam_filter_desc">Hide public messages from people who post too fast, repeat themselves, or flood links.</string>
     <string name="about_pow_desc_none">No proof of work required</string>
     <string name="about_pow_desc_very_low">Very low – minimal spam protection</string>
@@ -455,33 +457,33 @@
     <string name="about_pow_desc_extreme">Extreme – significant computation required</string>
     <string name="about_network">Network</string>
     <string name="about_tor_route">Route internet over Tor for enhanced privacy.</string>
-    <string name="about_debug_settings">Debug Settings</string>
-    <string name="about_footer">Open Source • Privacy First • Decentralized</string>
+    <string name="about_debug_settings">Debug settings</string>
+    <string name="about_footer">Open source • Privacy first • Decentralized</string>
     <string name="close_plain">Close</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Share bitchat</string>
-    <string name="share_apk_title">Share bitchat App</string>
+    <string name="share_apk_title">Share the bitchat app</string>
     <string name="share_apk_explanation">This will share the bitchat installation file(s) so others can install the app without internet access. Perfect for mesh network expansion!</string>
     <string name="share_apk_receiver_instructions">The receiver will need to:\n• Enable \"Install from unknown sources\" in Android settings\n• Uninstall bitchat first if already installed (signatures differ)</string>
-    <string name="share_apk_confirm">Share App</string>
+    <string name="share_apk_confirm">Share app</string>
     <string name="share_apk_chooser_title">Share bitchat via…</string>
     <string name="share_apk_error">Failed to prepare app for sharing. Please try again.</string>
 
     <!-- Universal APK Preparation -->
-    <string name="prepare_apk_title">Prepare App for Sharing</string>
-    <string name="prepare_apk_ready_title">App Ready for Offline Sharing</string>
+    <string name="prepare_apk_title">Prepare app for sharing</string>
+    <string name="prepare_apk_ready_title">App ready for offline sharing</string>
     <string name="prepare_apk_status_not_downloaded">Not ready • Tap to download</string>
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Ready to share • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% downloaded</string>
-    <string name="prepare_apk_source_installed">Sharing source: this installed APK</string>
-    <string name="prepare_apk_source_installed_arm64">Sharing source: this installed APK • ARM64 devices only</string>
-    <string name="prepare_apk_source_downloaded">Sharing source: verified downloaded universal APK</string>
-    <string name="prepare_apk_update_available">Version %1$s is available. You can keep sharing this APK or download the update.</string>
+    <string name="prepare_apk_source_installed">The version on this phone</string>
+    <string name="prepare_apk_source_installed_arm64">The version on this phone, for newer phones only</string>
+    <string name="prepare_apk_source_downloaded">Downloaded version, for every phone</string>
+    <string name="prepare_apk_update_available">Version %1$s is available. You can keep sharing this one or download the update.</string>
     <string name="prepare_apk_update_warning">New version available</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Download universal APK</string>
+    <string name="prepare_apk_get_universal">Download the version for every phone</string>
     <string name="prepare_apk_retry">Retry download</string>
     <string name="prepare_apk_status_downloading">Downloading… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -493,10 +495,10 @@
     <string name="prepare_apk_phase_verifying_signature">Verifying signature…</string>
     <string name="prepare_apk_stop">Stop download</string>
     <string name="prepare_apk_button_delete">Delete</string>
-    <string name="prepare_apk_dialog_title">Download Universal APK?</string>
-    <string name="prepare_apk_update_dialog_title">Download Newer Universal APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">This will download a verified universal APK from a configured source. You only need to do this once.</string>
-    <string name="prepare_apk_update_dialog_message">Version %1$s is available from GitHub (%2$d MB). Your current APK remains shareable during the download.</string>
+    <string name="prepare_apk_dialog_title">Download the app?</string>
+    <string name="prepare_apk_update_dialog_title">Download the new version?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">This downloads the version of bitchat that runs on every phone. You only need to do it once.</string>
+    <string name="prepare_apk_update_dialog_message">Version %1$s is available from GitHub (%2$d MB). You can still share your current version while it downloads.</string>
     <string name="prepare_apk_dialog_confirm">Download</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -504,34 +506,29 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s is temporarily rate limited. Try again later.</string>
-    <string name="prepare_apk_error_no_universal">%1$s does not currently have a universal APK.</string>
+    <string name="prepare_apk_error_no_universal">%1$s does not offer the app for download right now.</string>
     <string name="prepare_apk_error_http">%1$s download failed: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Download failed. Please try again.</string>
     <string name="prepare_apk_error_storage_needed">Not enough storage: %1$s MB needed, %2$s MB free.</string>
-    <string name="prepare_apk_error_no_sources">No APK download sources are configured.</string>
     <string name="prepare_apk_error_tor_connecting">Tor is still connecting. Try again when Tor is ready.</string>
-    <string name="prepare_apk_error_no_url">%1$s has no usable APK URL.</string>
     <string name="prepare_apk_error_unreachable">%1$s could not be reached.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s redirected to an insecure URL.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s rejected the saved download position. The next attempt will restart the download.</string>
     <string name="prepare_apk_error_incomplete">%1$s download ended before all bytes arrived. It can be resumed.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s returned an invalid resume response. The next attempt will restart the download.</string>
-    <string name="prepare_apk_error_untrusted_key">The APK from %1$s is not signed by a trusted bitchat release key.</string>
-    <string name="prepare_apk_error_not_universal">%1$s returned an architecture-specific APK, not the required universal APK.</string>
-    <string name="prepare_apk_error_apk_unreadable">The downloaded APK could not be read.</string>
-    <string name="prepare_apk_error_not_bitchat">The downloaded file is not a bitchat APK.</string>
-    <string name="prepare_apk_error_no_version">The downloaded APK has no version information.</string>
+    <string name="prepare_apk_error_untrusted_key">The file from %1$s is not signed by bitchat.</string>
+    <string name="prepare_apk_error_unusable">The downloaded file can’t be used.</string>
     <string name="prepare_apk_error_source_failed">%1$s download failed.</string>
-    <string name="prepare_apk_error_all_sources">All configured APK sources failed.</string>
-    <string name="prepare_apk_delete_confirm">Delete cached APK?</string>
+    <string name="prepare_apk_error_all_sources">The app could not be downloaded. Try again later.</string>
+    <string name="prepare_apk_delete_confirm">Delete the downloaded app?</string>
     <string name="prepare_apk_delete_message">This will free up ~%1$d MB of storage.</string>
     <string name="prepare_apk_download_interrupted">Download interrupted</string>
     <string name="prepare_apk_download_cancelled">Download cancelled</string>
-    <string name="apk_download_notification_title">Downloading universal APK</string>
-    <string name="apk_download_channel_name">APK downloads</string>
+    <string name="apk_download_notification_title">Downloading bitchat</string>
+    <string name="apk_download_channel_name">App downloads</string>
 
     <!-- Hotspot Sharing -->
-    <string name="hotspot_share_via">Share via Hotspot</string>
+    <string name="hotspot_share_via">Share via hotspot</string>
     <string name="hotspot_share_via_subtitle">Create Wi-Fi hotspot to share offline</string>
     <string name="hotspot_share_other">Share via Quick Share</string>
     <string name="hotspot_share_other_subtitle">Use standard Android sharing</string>
@@ -540,13 +537,13 @@
     <string name="hotspot_disconnect_confirm">Disconnect and start</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Direct Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Direct Bluetooth</string>
-    <string name="cd_routed_mesh">Routed mesh</string>
+    <string name="cd_direct_wifi_aware">Nearby over Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Nearby over Bluetooth</string>
+    <string name="cd_routed_mesh">Nearby through other phones</string>
     <string name="cd_open_map">Open map</string>
     <string name="cd_remove_bookmark">Remove bookmark</string>
     <string name="notification_action_quit_bitchat">Quit bitchat</string>
-    <string name="about_background_title">Run in Background</string>
+    <string name="about_background_title">Run in background</string>
     <string name="about_background_desc">Keep mesh active when app is closed (foreground service)</string>
     <string name="cd_leave_channel">Leave channel</string>
     <string name="cd_decrease_precision">Decrease precision</string>
@@ -590,13 +587,15 @@
     <string name="reply_preview_voice">Voice message</string>
     <string name="reply_preview_file">File</string>
     <string name="action_save_photo_title">Save photo</string>
+    <string name="action_save_file_title">Save file</string>
+    <string name="action_view_profile">View profile</string>
     <string name="action_copy_message_title">Copy message</string>
     <string name="action_block_title">Block %1$s</string>
     <string name="action_private_message_title">Message %1$s</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Channels</string>
-    <string name="location_channels_heading">Location Channels</string>
+    <string name="location_channels_heading">Location channels</string>
     <string name="location_channels_desc">Chat by coarse location. Never shares exact GPS.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
@@ -726,7 +725,7 @@
     <string name="place_feed_picker_bookmarks">Bookmarked</string>
     <string name="place_feed_picker_custom">Any geohash</string>
     <string name="place_feed_picker_invalid">Not a valid geohash</string>
-    <string name="place_feed_picker_open">Open</string>
+    <string name="action_open">Open</string>
     <string name="place_feed_enable_location">Use my location</string>
     <string name="place_feed_enable_location_desc">Stays on this device</string>
     <string name="place_feed_settings_title">Settings</string>
@@ -759,7 +758,7 @@
     <string name="place_feed_settings_blocked_empty">No one blocked</string>
 
     <!-- Debug / Diagnostics -->
-    <string name="debug_tools">Debug Tools</string>
+    <string name="debug_tools">Debug tools</string>
     <string name="debug_tab_mesh">Mesh</string>
     <string name="debug_tab_radio">Radio</string>
     <string name="debug_tab_logs">Logs</string>
@@ -819,6 +818,7 @@
     <string name="verify_tab_my_qr">My QR</string>
     <string name="verify_tab_scan">Scan</string>
     <string name="verify_my_qr_title">Scan to verify me</string>
+    <string name="qr_enlarge">Tap to enlarge</string>
     <string name="verify_scan_prompt_friend">Scan someone else\'s QR</string>
     <string name="verify_scan_someone">Scan someone else\'s QR</string>
     <string name="verify_remove">Remove verification</string>
@@ -860,16 +860,16 @@
 
     <!-- Onboarding screens -->
     <string name="background_location_settings_tip">Choose “Allow all the time” on the next screen.</string>
-    <string name="open_location_settings">Open Location Settings</string>
-    <string name="location_services_unavailable">Location Services Unavailable</string>
+    <string name="open_location_settings">Open location settings</string>
+    <string name="location_services_unavailable">Location services unavailable</string>
     <string name="enable_bluetooth">Enable Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth Not Supported</string>
+    <string name="bluetooth_not_supported">Bluetooth not supported</string>
     <string name="continue_btn">Continue</string>
     <string name="initializing_mesh_network">Initializing mesh network</string>
-    <string name="setup_not_complete">Setup Not Complete</string>
-    <string name="try_again">Try Again</string>
-    <string name="open_settings">Open Settings</string>
-    <string name="grant_permissions">Grant Permissions</string>
+    <string name="setup_not_complete">Setup not complete</string>
+    <string name="try_again">Try again</string>
+    <string name="open_settings">Open settings</string>
+    <string name="grant_permissions">Grant permissions</string>
     <string name="you_suffix">" (you)"</string>
     <string name="type_a_message_placeholder">Type a message…</string>
     <string name="mention_suggestion_at" translatable="false">@%1$s</string>
@@ -912,22 +912,22 @@
     <string name="perm_background_location_desc">Find people while the app is closed.</string>
     <string name="perm_notifications_desc">Know when you get a private message.</string>
     <string name="perm_background_activity_desc">Keep mesh connections alive while the app is closed.</string>
-    <string name="perm_type_nearby_devices">Nearby Devices</string>
-    <string name="perm_type_precise_location">Precise Location</string>
+    <string name="perm_type_nearby_devices">Nearby devices</string>
+    <string name="perm_type_precise_location">Precise location</string>
     <string name="perm_type_wifi_aware" translatable="false">Wi‑Fi Aware</string>
-    <string name="perm_type_background_location">Background Location</string>
+    <string name="perm_type_background_location">Background location</string>
     <string name="perm_type_notifications">Notifications</string>
-    <string name="perm_type_background_activity">Background Activity</string>
+    <string name="perm_type_background_activity">Background activity</string>
 
     <!-- Password prompt dialog -->
-    <string name="pwd_prompt_title">Enter Channel Password</string>
+    <string name="pwd_prompt_title">Enter channel password</string>
     <string name="pwd_prompt_message">Channel %1$s is password protected. Enter the password to join.</string>
     <string name="pwd_label">Password</string>
     <string name="join">Join</string>
     <string name="cancel">Cancel</string>
     <string name="tor_not_available_in_this_build">Tor not available in this build</string>
     <string name="checking">Checking…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK not ready. Please prepare it first.</string>
+    <string name="apk_not_ready_please_prepare_it_first">The app is not ready to share yet. Download it first.</string>
 
     <!-- Plurals -->
 
@@ -936,7 +936,7 @@
     <item quantity="other">%d people</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
+    <string name="bluetooth_recommended">Bluetooth recommended</string>
     <string name="about_language">Language</string>
     <string name="about_app_language">App language</string>
     <string name="about_system_default">System default</string>
@@ -977,9 +977,10 @@
     <string name="walkie_a11y_next_channel">Next channel</string>
     <string name="walkie_a11y_previous_channel">Previous channel</string>
     <string name="walkie_alone_title">No one in range yet</string>
+    <string name="walkie_alone_hint">Ask someone close by to open bitchat. You can talk as soon as they appear.</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh bridge</string>
-    <string name="about_mesh_bridge_desc">Joins nearby mesh islands over the internet and shares internet with offline peers for location channels</string>
+    <string name="about_mesh_bridge_desc">Connects groups of nearby phones over the internet, and lets phones without internet use location channels</string>
     <string name="about_mesh_bridge_cell">Rendezvous cell: %1$s</string>
     <string name="about_mesh_bridge_no_cell">No rendezvous cell yet — needs location access or a nearby bridge peer</string>
     <string name="bridge_people_section_title">Across the bridge</string>
@@ -992,7 +993,7 @@
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Share bitchat</string>
-    <string name="hotspot_intro_title">Offline App Sharing</string>
+    <string name="hotspot_intro_title">Offline app sharing</string>
     <string name="hotspot_how_title">How it works</string>
     <string name="hotspot_how_1">Your device creates a Wi-Fi hotspot</string>
     <string name="hotspot_how_2">Others connect to your hotspot</string>
@@ -1004,19 +1005,19 @@
     <string name="hotspot_permission_location">bitchat needs location permission to create a Wi-Fi hotspot. This is required by Android for Wi-Fi scanning, but no location data is collected.</string>
     <string name="hotspot_note_title">Note</string>
     <string name="hotspot_note_body">This will create a Wi-Fi hotspot on your device. Your current Wi-Fi connection may be interrupted.</string>
-    <string name="hotspot_start">Start Hotspot</string>
+    <string name="hotspot_start">Start hotspot</string>
     <string name="hotspot_starting">Starting hotspot…</string>
     <string name="hotspot_tab_wifi">Wi-Fi</string>
     <string name="hotspot_tab_website">Website</string>
-    <string name="hotspot_active">Hotspot Active</string>
+    <string name="hotspot_active">Hotspot active</string>
     <string name="hotspot_step_1_title">Step 1: Connect to Wi-Fi</string>
     <string name="hotspot_step_1_body">Have others scan this QR code to connect:</string>
-    <string name="cd_hotspot_wifi_qr">Wi-Fi QR Code</string>
+    <string name="cd_hotspot_wifi_qr">Wi-Fi QR code</string>
     <string name="hotspot_enter_manually">Or enter manually</string>
-    <string name="hotspot_ssid">Network Name (SSID)</string>
+    <string name="hotspot_ssid">Network name (SSID)</string>
     <string name="hotspot_step_2_title">Step 2: Download bitchat</string>
     <string name="hotspot_step_2_body">After connecting to the Wi-Fi, scan this QR code:</string>
-    <string name="cd_hotspot_url_qr">Website URL QR Code</string>
+    <string name="cd_hotspot_url_qr">Website URL QR code</string>
     <string name="hotspot_open_in_browser">Or open in browser</string>
     <string name="hotspot_url">Website URL</string>
     <string name="hotspot_instructions_title">Instructions</string>
@@ -1024,7 +1025,7 @@
     <string name="hotspot_instructions_2">Open a web browser on your device</string>
     <string name="hotspot_instructions_3">Visit the URL above or scan the QR code</string>
     <string name="hotspot_instructions_4">Tap \'Download bitchat\'</string>
-    <string name="hotspot_instructions_5">Install the downloaded APK</string>
+    <string name="hotspot_instructions_5">Install the downloaded app</string>
     <string name="hotspot_error_title">Error</string>
     <string name="cd_cancel_recording">Cancel recording</string>
     <string name="voice_live_label">live</string>

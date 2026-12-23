@@ -1,12 +1,19 @@
 package com.bitchat.android.ui.media
 
+import android.text.format.DateUtils
+import androidx.annotation.StringRes
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.annotation.RequiresApi
-import androidx.annotation.ChecksSdkIntAtLeast
-import kotlinx.coroutines.withContext
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.ui.splitSuffix
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
 import kotlin.math.abs
 import com.bitchat.android.ui.theme.BitchatMotion
 import androidx.core.view.WindowCompat
@@ -22,14 +29,10 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import android.view.WindowManager
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.InputStream
-import android.content.ContentValues
 import android.os.Build
-import android.provider.MediaStore
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -61,30 +64,47 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.PaperType
 import java.io.File
 
-/** A photo for the [FullScreenImageViewer], from wherever it is kept. */
+/** Who sent a photo, null for ourselves, and when. */
+internal data class PhotoCaption(val sender: String?, val sentAtMs: Long)
+
+/** A photo for the [FullScreenPhotoViewer], from wherever it is kept. */
 internal class ViewerPhoto(
     /** What it is called once saved. */
     val name: String,
+    val caption: PhotoCaption?,
     val decode: () -> Bitmap?,
-    val open: () -> InputStream
+    val open: () -> InputStream,
+    /** Where it is on this phone; null for one that is only in memory. */
+    val file: File? = null
 ) {
-    constructor(path: String) : this(
+    constructor(path: String, caption: PhotoCaption? = null) : this(
         name = File(path).name,
+        caption = caption,
         decode = { BitmapFactory.decodeFile(path) },
-        open = { File(path).inputStream() }
+        open = { File(path).inputStream() },
+        file = File(path)
     )
 }
 
-/**
- * Full-screen photos, swiped sideways from one to the next and pulled up or down to close.
- *
- * @param imagePaths the files of all photos of the chat
- */
-@Composable
-fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClose: () -> Unit) {
-    FullScreenPhotoViewer(remember(imagePaths) { imagePaths.map(::ViewerPhoto) }, initialIndex, onClose)
+/** The photos of a chat at [paths], with who sent each of them. */
+internal fun viewerPhotosOf(
+    messages: List<BitchatMessage>,
+    paths: List<String>,
+    isOwn: (BitchatMessage) -> Boolean
+): List<ViewerPhoto> {
+    val byPath = messages.filter { it.type == BitchatMessageType.Image }.associateBy { it.content.trim() }
+    return paths.map { path -> ViewerPhoto(path, byPath[path]?.photoCaption(isOwn)) }
 }
 
+internal fun BitchatMessage.photoCaption(isOwn: (BitchatMessage) -> Boolean) = PhotoCaption(
+    sender = if (isOwn(this)) null else splitSuffix(sender).first,
+    sentAtMs = timestamp.time
+)
+
+/**
+ * Full-screen photos: swiped sideways from one to the next, pulled up or down to close, and
+ * zoomed with two fingers or a double tap.
+ */
 @Composable
 internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int = 0, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -113,11 +133,19 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
         // translucent paper circles floating over it.
         Surface(color = ViewerBackdrop.copy(alpha = 1f - 0.45f * leaving)) {
             Box(modifier = Modifier.fillMaxSize()) {
+                val zooms = remember(photos) { mutableStateMapOf<Int, PhotoZoom>() }
+                val isZoomedIn = zooms[pagerState.currentPage]?.isZoomedIn == true
+                // Each photo is whole again once another has taken its place.
+                LaunchedEffect(pagerState.settledPage) {
+                    zooms.forEach { (page, zoom) -> if (page != pagerState.settledPage) zoom.reset() }
+                }
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
                         .fillMaxSize()
                         .draggable(
+                            // Moves the photo itself while it is zoomed in.
+                            enabled = !isZoomedIn,
                             orientation = Orientation.Vertical,
                             state = rememberDraggableState { delta ->
                                 scope.launch { pull.snapTo(pull.value + delta) }
@@ -140,10 +168,15 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                     val bmp = remember(photo) { runCatching(photo.decode).getOrNull() }
 
                     bmp?.let {
+                        val zoom = remember(it) { PhotoZoom(Size(it.width.toFloat(), it.height.toFloat())) }
+                        DisposableEffect(zoom) {
+                            zooms[page] = zoom
+                            onDispose { if (zooms[page] === zoom) zooms.remove(page) }
+                        }
                         Image(
                             bitmap = it.asImageBitmap(),
                             contentDescription = stringResource(R.string.cd_image_index_of, page + 1, photos.size),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().clipToBounds().zoomable(zoom),
                             contentScale = ContentScale.Fit
                         )
                     } ?: ImageUnavailable()
@@ -174,34 +207,78 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    if (canSaveImageToDownloads) {
-                        PaperIconButton(
-                            icon = PaperIcons.Download,
-                            contentDescription = stringResource(R.string.cd_save_current_image),
-                            onClick = {
-                                photos.getOrNull(pagerState.currentPage)
-                                    ?.let { savePhotoToDownloads(context, it) }
-                            },
-                            size = ViewerButtonSize,
-                            iconSize = 21.dp,
-                            elevated = false,
-                            tint = ViewerContent,
-                            container = ViewerControl
-                        )
+                    val photo = photos[pagerState.currentPage]
+                    ViewerButton(PaperIcons.Share, R.string.cd_share_photo) {
+                        scope.launch { sharePhoto(context, photo) }
                     }
-                    PaperIconButton(
-                        icon = PaperIcons.Close,
-                        contentDescription = stringResource(R.string.cd_close),
-                        onClick = onClose,
-                        size = ViewerButtonSize,
-                        iconSize = 21.dp,
-                        elevated = false,
-                        tint = ViewerContent,
-                        container = ViewerControl
+                    if (canSaveToDownloads) {
+                        ViewerButton(PaperIcons.Download, R.string.cd_save_current_image) {
+                            saveToDownloads(context, photo.name, photo.open)
+                        }
+                    }
+                    ViewerButton(PaperIcons.Close, R.string.cd_close, onClose)
+                }
+
+                photos[pagerState.currentPage].caption?.let { caption ->
+                    PhotoCaptionLine(
+                        caption = caption,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .graphicsLayer { alpha = 1f - leaving }
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ViewerButton(icon: ImageVector, @StringRes description: Int, onClick: () -> Unit) {
+    PaperIconButton(
+        icon = icon,
+        contentDescription = stringResource(description),
+        onClick = onClick,
+        size = ViewerButtonSize,
+        iconSize = 21.dp,
+        elevated = false,
+        tint = ViewerContent,
+        container = ViewerControl
+    )
+}
+
+/** Who sent the photo and when, over its lower edge. */
+@Composable
+private fun PhotoCaptionLine(caption: PhotoCaption, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            // Readable on a bright photo too.
+            .background(Brush.verticalGradient(listOf(Color.Transparent, ViewerBackdrop.copy(alpha = 0.7f))))
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+            )
+            .padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = 40.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = caption.sender ?: stringResource(R.string.you),
+            style = MaterialTheme.typography.titleMedium,
+            color = ViewerContent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = remember(caption) {
+                DateUtils.formatDateTime(
+                    context,
+                    caption.sentAtMs,
+                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME
+                )
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = ViewerContent.copy(alpha = 0.8f)
+        )
     }
 }
 
@@ -258,58 +335,4 @@ private fun BlackSystemBars() {
             isAppearanceLightNavigationBars = false
         }
     }
-}
-
-/** Before Android 10 there is no Downloads collection that an app can add to by itself. */
-internal val canSaveImageToDownloads: Boolean
-    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
-    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-
-/** Copies the photo at [path] into the phone's Downloads and says how it went. */
-internal fun saveImageToDownloads(context: Context, path: String) =
-    savePhotoToDownloads(context, ViewerPhoto(path))
-
-private fun savePhotoToDownloads(context: Context, photo: ViewerPhoto) {
-    val app = context.applicationContext
-    // Outlives the screen it was started from: leaving the viewer must not cut the copy short.
-    CoroutineScope(Dispatchers.IO).launch {
-        val saved = canSaveImageToDownloads &&
-            runCatching { copyToDownloads(app, photo) }.getOrDefault(false)
-        withContext(Dispatchers.Main) {
-            Toast.makeText(
-                app,
-                if (saved) R.string.toast_image_saved else R.string.toast_failed_to_save_image,
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.Q)
-private fun copyToDownloads(context: Context, photo: ViewerPhoto): Boolean {
-    val name = photo.name
-    val mime = when {
-        name.endsWith(".png", true) -> "image/png"
-        name.endsWith(".webp", true) -> "image/webp"
-        else -> "image/jpeg"
-    }
-    val values = ContentValues().apply {
-        put(MediaStore.Downloads.DISPLAY_NAME, name)
-        put(MediaStore.Downloads.MIME_TYPE, mime)
-        put(MediaStore.Downloads.IS_PENDING, 1)
-    }
-    val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
-    try {
-        resolver.openOutputStream(uri).use { out ->
-            photo.open().use { it.copyTo(checkNotNull(out)) }
-        }
-        val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-        resolver.update(uri, done, null, null)
-    } catch (error: Exception) {
-        // Otherwise an empty or half a photo stays behind in Downloads.
-        runCatching { resolver.delete(uri, null, null) }
-        throw error
-    }
-    return true
 }

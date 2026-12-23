@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.ui.media.PhotoCaption
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.splitTrailingUrlPunctuation
 import com.bitchat.android.ui.openMessageUrl
@@ -683,7 +684,7 @@ private fun parseImageDimension(raw: String): Int? {
 
 /** A photo that was loaded. It keeps its bytes: the cache may have let go of them by the time it is opened. */
 internal class PlaceFeedPhoto(val attachment: NostrProtocol.MediaAttachment, private val bytes: ByteArray) {
-    fun forViewer(): ViewerPhoto {
+    fun forViewer(caption: PhotoCaption): ViewerPhoto {
         val type = when (attachment.mimeType) {
             "image/png" -> "png"
             "image/webp" -> "webp"
@@ -691,6 +692,7 @@ internal class PlaceFeedPhoto(val attachment: NostrProtocol.MediaAttachment, pri
         }
         return ViewerPhoto(
             name = "bitchat_${attachment.sha256Hex.take(12)}.$type",
+            caption = caption,
             decode = { decodeSampled(bytes, maxDimension = 2560) },
             open = { bytes.inputStream() }
         )

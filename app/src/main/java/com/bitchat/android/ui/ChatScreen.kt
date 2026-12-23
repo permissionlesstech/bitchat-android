@@ -34,7 +34,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
-import com.bitchat.android.ui.media.FullScreenImageViewer
+import com.bitchat.android.core.ui.component.button.QuickTaps
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.ui.media.FullScreenPhotoViewer
+import com.bitchat.android.ui.media.ViewerPhoto
+import com.bitchat.android.ui.media.viewerPhotosOf
 import com.bitchat.android.ui.media.rememberAttachmentPicker
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.reactions.ReactionPickerHost
@@ -57,7 +62,10 @@ fun ChatScreen(
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
-    onRequestPanicConfirmation: () -> Unit = {},
+    /** Opens the profile of whoever wrote a message. */
+    onOpenPerson: (conversationID: String) -> Unit = {},
+    /** Three quick taps on our avatar ask to erase everything. */
+    avatarTaps: QuickTaps = remember { QuickTaps() },
     composerResetGeneration: Int = 0
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -81,10 +89,11 @@ fun ChatScreen(
         drafts.clear()
     }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
-    var viewerImagePaths by remember { mutableStateOf(emptyList<String>()) }
+    var viewerPhotos by remember { mutableStateOf(emptyList<ViewerPhoto>()) }
     var initialViewerIndex by remember { mutableStateOf(0) }
     var forceScrollToBottom by remember { mutableStateOf(false) }
     var isScrolledUp by remember { mutableStateOf(false) }
+    var unseenCount by remember { mutableIntStateOf(0) }
     val reactionPicker = rememberReactionPickerState()
     var blocking by remember { mutableStateOf<MessageUserActions?>(null) }
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
@@ -304,10 +313,26 @@ fun ChatScreen(
                     val isMesh = currentChannel == null && selectedLocationChannel !is ChannelID.Location
                     val isAlone = isMesh && connectedPeers.none { it != viewModel.myPeerID }
                     EmptyConversation(
-                        text = stringResource(
+                        title = stringResource(
                             if (isAlone) R.string.chat_empty_mesh else R.string.chat_empty
                         ),
-                        contentPadding = listPadding
+                        text = if (isAlone) stringResource(R.string.chat_empty_mesh_next) else null,
+                        contentPadding = listPadding,
+                        action = if (isAlone) {
+                            {
+                                PaperButton(
+                                    text = stringResource(R.string.chat_empty_mesh_channels),
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onOpenLocationChannels()
+                                    },
+                                    style = PaperButtonStyle.Tonal,
+                                    compact = true
+                                )
+                            }
+                        } else {
+                            null
+                        }
                     ) {
                         PaperHeroIcon(
                             icon = if (isAlone) PaperIcons.Mesh else PaperIcons.MessageCircle,
@@ -327,6 +352,7 @@ fun ChatScreen(
                     contentPadding = listPadding,
                     forceScrollToBottom = forceScrollToBottom,
                     onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
+                    onUnseenCountChanged = { unseenCount = it },
                     onNicknameClick = { fullSenderName ->
                         // The suffix tells people of the same name apart only in a location channel.
                         val isLocation = viewModel.selectedLocationChannel.value is ChannelID.Location
@@ -343,36 +369,19 @@ fun ChatScreen(
                         viewModel.cancelMediaSend(msg.id)
                     },
                     onRetryFailed = viewModel::retryFailedPublicMedia,
-                    onImageClick = { currentPath, allImagePaths, initialIndex ->
-                        viewerImagePaths = allImagePaths
+                    onImageClick = { _, allImagePaths, initialIndex ->
+                        viewerPhotos = viewerPhotosOf(displayMessages, allImagePaths, viewModel::isOwnMessage)
                         initialViewerIndex = initialIndex
                         showFullScreenImageViewer = true
                     }
                 )
             },
             scrollToBottom = {
-                AnimatedVisibility(
-                    visible = isScrolledUp,
-                    // Short and eased: the button appears mid-scroll, so a slow entrance draws the eye
-                    // away from the messages the user is actually reading.
-                    enter = slideInVertically(
-                        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                        initialOffsetY = { it / 2 }
-                    ) + fadeIn(tween(BitchatMotion.STANDARD_MS)),
-                    exit = slideOutVertically(
-                        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-                        targetOffsetY = { it / 2 }
-                    ) + fadeOut(tween(BitchatMotion.QUICK_MS)),
-                ) {
-                    // A floating paper disc, lifted above the transcript by its shadow.
-                    com.bitchat.android.core.ui.component.paper.PaperIconButton(
-                        icon = PaperIcons.ArrowDown,
-                        contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
-                        onClick = { forceScrollToBottom = !forceScrollToBottom },
-                        size = 44.dp,
-                        iconSize = 20.dp,
-                    )
-                }
+                ScrollToLatestButton(
+                    isVisible = isScrolledUp,
+                    unseenCount = unseenCount,
+                    onClick = { forceScrollToBottom = !forceScrollToBottom }
+                )
             },
         )
 
@@ -390,10 +399,7 @@ fun ChatScreen(
                 focusManager.clearFocus()
                 onOpenProfile()
             },
-            onPanicClear = {
-                focusManager.clearFocus()
-                onRequestPanicConfirmation()
-            },
+            avatarTaps = avatarTaps,
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
@@ -415,7 +421,8 @@ fun ChatScreen(
                     message,
                     viewModel,
                     onBlock = { blocking = it },
-                    onReply = ::reply
+                    onReply = ::reply,
+                    profileOf = { MessageUserActions(viewModel, it).profile(onOpenPerson) }
                 )
             },
             onReact = { message, emoji -> viewModel.toggleReaction(message, emoji) }
@@ -434,8 +441,8 @@ fun ChatScreen(
 
     // Full-screen image viewer - separate from other sheets to allow image browsing without navigation
     if (showFullScreenImageViewer) {
-        FullScreenImageViewer(
-            imagePaths = viewerImagePaths,
+        FullScreenPhotoViewer(
+            photos = viewerPhotos,
             initialIndex = initialViewerIndex,
             onClose = { showFullScreenImageViewer = false }
         )
@@ -712,7 +719,7 @@ private fun ChatFloatingHeader(
     colorScheme: ColorScheme,
     onMessagesClick: () -> Unit,
     onProfileClick: () -> Unit,
-    onPanicClear: () -> Unit,
+    avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit,
     /** What stopped working, under the header. */
     banner: @Composable () -> Unit
@@ -739,7 +746,7 @@ private fun ChatFloatingHeader(
                 onBackClick = { viewModel.switchToChannel(null) },
                 onMessagesClick = onMessagesClick,
                 onProfileClick = onProfileClick,
-                onProfileTripleClick = onPanicClear,
+                avatarTaps = avatarTaps,
                 onLocationChannelsClick = onLocationChannelsClick
             )
             banner()

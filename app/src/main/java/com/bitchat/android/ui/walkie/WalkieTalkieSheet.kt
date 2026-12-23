@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -72,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -628,6 +630,7 @@ fun WalkieTalkieContent(
         )
 
         Spacer(Modifier.height(12.dp))
+        var aloneCopyHeight by remember { mutableIntStateOf(0) }
         WalkieScreen(
             colors = deck,
             modifier = Modifier
@@ -641,7 +644,8 @@ fun WalkieTalkieContent(
                     beam = palette.instrument,
                     you = palette.accentOrange,
                     isFlat = deck.isFlat,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    wordsHeight = { aloneCopyHeight }
                 )
             }
             Column(Modifier.fillMaxSize()) {
@@ -663,7 +667,8 @@ fun WalkieTalkieContent(
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
+                        .onSizeChanged { aloneCopyHeight = it.height }
+                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp)
                         .graphicsLayer {
                             alpha = aloneShown
                             translationY = (1f - aloneShown) * 12.dp.toPx()
@@ -733,7 +738,7 @@ private fun outcomeText(
     WalkieOutcome.FAILED -> stringResource(R.string.walkie_failed) to error
 }
 
-/** The one line the empty state needs; the radar says the rest. */
+/** What the empty state is waiting for, and how to end it; the radar says the rest. */
 @Composable
 private fun AloneCopy() {
     val colorScheme = MaterialTheme.colorScheme
@@ -745,6 +750,14 @@ private fun AloneCopy() {
             fontSize = 14.sp,
             color = colorScheme.onSurface,
             textAlign = TextAlign.Center
+        )
+        Text(
+            text = stringResource(R.string.walkie_alone_hint),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp).widthIn(max = 280.dp)
         )
     }
 }

@@ -17,6 +17,9 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.ui.media.canSaveToDownloads
+import com.bitchat.android.ui.media.saveToDownloads
 import com.bitchat.android.ui.replies.QuotedReplies
 
 /** What can be done about the author of [message]. */
@@ -40,6 +43,23 @@ internal class MessageUserActions(
             onStartGeohashDmByNickname = viewModel::startGeohashDMByNickname,
             onShowMeshPrivateChat = { viewModel.showPrivateChatSheet(it) }
         )
+    }
+
+    /** Opens the page about the author; null for someone we have no way to reach. */
+    fun profile(onOpen: (conversationID: String) -> Unit): (() -> Unit)? {
+        if (!canSendPrivateMessage) return null
+        return {
+            dispatchPrivateMessageAction(
+                selectedChannel = viewModel.selectedLocationChannel.value,
+                nickname = nickname,
+                message = message,
+                resolveMeshPeerId = viewModel::getPeerIDForNickname,
+                onStartGeohashDm = { viewModel.findGeohashPerson(it, onOpen) },
+                onStartGeohashDmByShortId = { viewModel.findGeohashPersonByShortId(it, onOpen) },
+                onStartGeohashDmByNickname = { viewModel.findGeohashPersonByNickname(it, onOpen) },
+                onShowMeshPrivateChat = { onOpen(ContactDirectory.canonicalConversationId(it)) }
+            )
+        }
     }
 
     /** False while we know no identity that a block could hold on to. */
@@ -140,7 +160,9 @@ internal fun messageMenuActions(
     viewModel: ChatViewModel,
     onBlock: ((MessageUserActions) -> Unit)?,
     /** Starts a quoted reply to the message; null where replies are not offered. */
-    onReply: ((BitchatMessage) -> Unit)? = null
+    onReply: ((BitchatMessage) -> Unit)? = null,
+    /** What opens the profile of the author; null where there is none, or the chat already leads to it. */
+    profileOf: (BitchatMessage) -> (() -> Unit)? = { null }
 ): List<PaperMenuAction> {
     val clipboardManager = LocalClipboardManager.current
     val reply = if (onReply != null && QuotedReplies.canReply(message)) PaperMenuAction(
@@ -158,20 +180,28 @@ internal fun messageMenuActions(
         icon = PaperIcons.Copy
     ) else null
     val context = LocalContext.current
-    val canSave = message.type == BitchatMessageType.Image && message.remoteMedia == null &&
-        com.bitchat.android.ui.media.canSaveImageToDownloads
+    val isFile = message.type == BitchatMessageType.File
+    val canSave = (isFile || message.type == BitchatMessageType.Image) && message.remoteMedia == null &&
+        canSaveToDownloads
     val save = if (canSave) PaperMenuAction(
-        title = stringResource(R.string.action_save_photo_title),
-        onClick = { com.bitchat.android.ui.media.saveImageToDownloads(context, message.content.trim()) },
+        title = stringResource(if (isFile) R.string.action_save_file_title else R.string.action_save_photo_title),
+        onClick = { saveToDownloads(context, message.content.trim()) },
         icon = PaperIcons.Download
     ) else null
     val myNickname by viewModel.nickname.collectAsState()
-    if (onBlock == null ||
-        message.sender == MessageReactionCodec.SYSTEM_SENDER ||
+    if (message.sender == MessageReactionCodec.SYSTEM_SENDER ||
         message.isFromSelf(myNickname, viewModel.myPeerID)
     ) {
         return listOfNotNull(reply, copy, save)
     }
+    val profile = profileOf(message)?.let { open ->
+        PaperMenuAction(
+            title = stringResource(R.string.action_view_profile),
+            onClick = open,
+            icon = PaperIcons.User
+        )
+    }
+    if (onBlock == null) return listOfNotNull(reply, copy, save, profile)
 
     val actions = remember(message, viewModel) { MessageUserActions(viewModel, message) }
     val canBlock = remember(actions) { actions.canBlock }
@@ -179,6 +209,7 @@ internal fun messageMenuActions(
         reply,
         copy,
         save,
+        profile,
         if (actions.canSendPrivateMessage) {
             PaperMenuAction(
                 title = stringResource(R.string.action_private_message_title, actions.nickname),

@@ -176,7 +176,9 @@ data class PaperDialogAction(
 
 /**
  * The app's dialog: a white card (lifted charcoal at night) with a sans title, muted body and
- * pill buttons. Use [content] for custom bodies such as text fields; it replaces [text].
+ * pill buttons. Use [content] for custom bodies such as text fields; it replaces [text]. It has no
+ * icon on purpose: Material centres the title of a dialog with one, and the app's all start at the
+ * same edge.
  */
 @Composable
 fun PaperAlertDialog(
@@ -186,7 +188,6 @@ fun PaperAlertDialog(
     modifier: Modifier = Modifier,
     text: String? = null,
     dismiss: PaperDialogAction? = null,
-    icon: ImageVector? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val palette = LocalPaperPalette.current
@@ -196,10 +197,8 @@ fun PaperAlertDialog(
         shape = RoundedCornerShape(28.dp),
         containerColor = palette.card,
         tonalElevation = 0.dp,
-        iconContentColor = palette.ink,
         titleContentColor = palette.ink,
         textContentColor = palette.inkMuted,
-        icon = icon?.let { { PaperHeroIcon(it, size = 32.dp) } },
         title = { Text(title, style = PaperType.title) },
         text = if (content != null || text != null) {
             {

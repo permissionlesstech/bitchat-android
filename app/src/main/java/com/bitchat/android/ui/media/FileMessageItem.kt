@@ -16,10 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,7 +56,7 @@ fun FileMessageItem(
     onLongClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    var showDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val fileName = packet.fileName
     val fileSize = packet.fileSize
     val mimeType = packet.mimeType
@@ -69,7 +66,7 @@ fun FileMessageItem(
     val content = bubble?.content ?: palette.ink
     val muted = bubble?.muted ?: palette.inkMuted
     val ext = remember(fileName, mimeType) { fileTypeLabel(fileName, mimeType) }
-    val openLabel = stringResource(com.bitchat.android.R.string.cd_file)
+    val openLabel = stringResource(com.bitchat.android.R.string.action_open)
 
     Column(
         modifier = (
@@ -91,7 +88,7 @@ fun FileMessageItem(
                 .combinedClickable(
                     enabled = sendProgress == null || onLongClick != null,
                     onClickLabel = if (sendProgress == null) openLabel else null,
-                    onClick = { if (sendProgress == null) showDialog = true },
+                    onClick = { if (sendProgress == null) openStoredFile(context, contentPath) },
                     onLongClick = onLongClick,
                 )
                 .padding(if (framed) 12.dp else 2.dp),
@@ -137,10 +134,6 @@ fun FileMessageItem(
                 modifier = Modifier.padding(start = if (framed) 12.dp else 2.dp, end = if (framed) 12.dp else 2.dp, bottom = if (framed) 12.dp else 4.dp, top = 2.dp),
             )
         }
-    }
-
-    if (showDialog) {
-        FileViewerDialog(path = contentPath, fileSize = fileSize, onDismiss = { showDialog = false })
     }
 }
 

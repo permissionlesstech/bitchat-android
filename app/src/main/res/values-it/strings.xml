@@ -241,6 +241,8 @@
     <string name="command_pass_next">Scrivi una nuova password, poi invia</string>
     <string name="erase_everything">Cancella tutto</string>
     <string name="chat_empty_mesh">Ancora nessuno nelle vicinanze</string>
+    <string name="chat_empty_mesh_next">Chiedi a qualcuno vicino di aprire bitchat, oppure chatta via Internet in un canale.</string>
+    <string name="chat_empty_mesh_channels">Apri i canali</string>
     <string name="chat_empty">Ancora nessun messaggio</string>
     <string name="chat_empty_private">Saluta</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -309,8 +311,8 @@
     <string name="cd_delivery_partial">Messaggio in fase di invio, parti consegnate: %1$d di %2$d</string>
     <string name="a11y_incoming_message">Nuovo messaggio da %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Messaggio vocale</string>
-    <string name="offline_not_in_mesh">Offline · non nella mesh</string>
-    <string name="offline_reachable_via_nostr">Fuori dalla mesh · Raggiungibile su Nostr</string>
+    <string name="offline_not_in_mesh">Non vicino</string>
+    <string name="offline_reachable_via_nostr">Via Internet</string>
     <string name="delete">Elimina</string>
     <string name="clear">Cancella</string>
     <string name="loading_conversations">Caricamento delle conversazioni private…</string>
@@ -390,11 +392,11 @@
     <string name="wipe_incomplete_retrying">Cancellazione…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Apri / Salva</string>
     <string name="cd_save_current_image">Salva questa immagine</string>
+    <string name="cd_share_photo">Condividi foto</string>
     <string name="cd_close">Chiudi</string>
-    <string name="toast_image_saved">Immagine salvata in Download</string>
-    <string name="toast_failed_to_save_image">Impossibile salvare l\'immagine</string>
+    <string name="toast_saved_to_downloads">Salvato in Download</string>
+    <string name="toast_not_saved">Non salvato. Riprova.</string>
     <string name="cd_image_index_of">Immagine %1$d di %2$d</string>
 
     <!-- About sheet -->
@@ -476,13 +478,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Pronta da condividere • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • scaricato il %2$d%%</string>
-    <string name="prepare_apk_source_installed">Origine della condivisione: questo APK installato</string>
-    <string name="prepare_apk_source_installed_arm64">Origine della condivisione: questo APK installato • Solo dispositivi ARM64</string>
-    <string name="prepare_apk_source_downloaded">Origine della condivisione: APK universale scaricato e verificato</string>
-    <string name="prepare_apk_update_available">È disponibile la versione %1$s. Puoi continuare a condividere questo APK o scaricare l\'aggiornamento.</string>
+    <string name="prepare_apk_source_installed">La versione su questo telefono</string>
+    <string name="prepare_apk_source_installed_arm64">La versione su questo telefono, solo per telefoni più recenti</string>
+    <string name="prepare_apk_source_downloaded">Versione scaricata, per tutti i telefoni</string>
+    <string name="prepare_apk_update_available">È disponibile la versione %1$s. Puoi continuare a condividere questa o scaricare l’aggiornamento.</string>
     <string name="prepare_apk_update_warning">Nuova versione disponibile</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Scarica APK universale</string>
+    <string name="prepare_apk_get_universal">Scarica la versione per tutti i telefoni</string>
     <string name="prepare_apk_retry">Riprova a scaricare</string>
     <string name="prepare_apk_status_downloading">Download in corso… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -494,10 +496,10 @@
     <string name="prepare_apk_phase_verifying_signature">Verifica della firma…</string>
     <string name="prepare_apk_stop">Interrompi download</string>
     <string name="prepare_apk_button_delete">Elimina</string>
-    <string name="prepare_apk_dialog_title">Scaricare l\'APK universale?</string>
-    <string name="prepare_apk_update_dialog_title">Scaricare il nuovo APK universale?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Verrà scaricato un APK universale verificato da una fonte configurata. Basta farlo una volta sola.</string>
-    <string name="prepare_apk_update_dialog_message">La versione %1$s è disponibile su GitHub (%2$d MB). Durante il download puoi continuare a condividere l\'APK attuale.</string>
+    <string name="prepare_apk_dialog_title">Scaricare l’app?</string>
+    <string name="prepare_apk_update_dialog_title">Scaricare la nuova versione?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Verrà scaricata la versione di bitchat che funziona su tutti i telefoni. Basta farlo una volta.</string>
+    <string name="prepare_apk_update_dialog_message">La versione %1$s è disponibile su GitHub (%2$d MB). Durante il download puoi continuare a condividere quella attuale.</string>
     <string name="prepare_apk_dialog_confirm">Scarica</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -505,31 +507,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s limita temporaneamente le richieste. Riprova più tardi.</string>
-    <string name="prepare_apk_error_no_universal">%1$s al momento non ha un APK universale.</string>
+    <string name="prepare_apk_error_no_universal">Al momento %1$s non offre l’app per il download.</string>
     <string name="prepare_apk_error_http">Download da %1$s non riuscito: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Download non riuscito. Riprova.</string>
     <string name="prepare_apk_error_storage_needed">Spazio insufficiente: servono %1$s MB, liberi %2$s MB.</string>
-    <string name="prepare_apk_error_no_sources">Nessuna fonte configurata per scaricare l\'APK.</string>
     <string name="prepare_apk_error_tor_connecting">Tor si sta ancora connettendo. Riprova quando Tor è pronto.</string>
-    <string name="prepare_apk_error_no_url">%1$s non ha un URL utilizzabile per l\'APK.</string>
     <string name="prepare_apk_error_unreachable">Impossibile raggiungere %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s ha reindirizzato a un URL non sicuro.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s non ha accettato la ripresa del download. Il prossimo tentativo ricomincerà da capo.</string>
     <string name="prepare_apk_error_incomplete">Il download da %1$s si è interrotto prima della fine. Può essere ripreso.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s ha dato una risposta non valida alla ripresa. Il prossimo tentativo ricomincerà da capo.</string>
-    <string name="prepare_apk_error_untrusted_key">L\'APK da %1$s non è firmato con una chiave di rilascio bitchat attendibile.</string>
-    <string name="prepare_apk_error_not_universal">%1$s ha fornito un APK per una sola architettura, non l\'APK universale richiesto.</string>
-    <string name="prepare_apk_error_apk_unreadable">Impossibile leggere l\'APK scaricato.</string>
-    <string name="prepare_apk_error_not_bitchat">Il file scaricato non è un APK di bitchat.</string>
-    <string name="prepare_apk_error_no_version">L\'APK scaricato non contiene informazioni sulla versione.</string>
+    <string name="prepare_apk_error_untrusted_key">Il file di %1$s non è firmato da bitchat.</string>
+    <string name="prepare_apk_error_unusable">Il file scaricato non è utilizzabile.</string>
     <string name="prepare_apk_error_source_failed">Download da %1$s non riuscito.</string>
-    <string name="prepare_apk_error_all_sources">Nessuna delle fonti APK configurate ha funzionato.</string>
-    <string name="prepare_apk_delete_confirm">Eliminare l\'APK nella cache?</string>
+    <string name="prepare_apk_error_all_sources">Impossibile scaricare l’app. Riprova più tardi.</string>
+    <string name="prepare_apk_delete_confirm">Eliminare l’app scaricata?</string>
     <string name="prepare_apk_delete_message">Verranno liberati circa %1$d MB di spazio.</string>
     <string name="prepare_apk_download_interrupted">Download interrotto</string>
     <string name="prepare_apk_download_cancelled">Download annullato</string>
-    <string name="apk_download_notification_title">Download dell\'APK universale</string>
-    <string name="apk_download_channel_name">Download di APK</string>
+    <string name="apk_download_notification_title">Download di bitchat</string>
+    <string name="apk_download_channel_name">Download dell’app</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Condividi tramite hotspot</string>
@@ -541,9 +538,9 @@
     <string name="hotspot_disconnect_confirm">Interrompi e avvia</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware diretto</string>
-    <string name="cd_direct_bluetooth">Bluetooth diretto</string>
-    <string name="cd_routed_mesh">Mesh instradata</string>
+    <string name="cd_direct_wifi_aware">Vicino, via Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Vicino, via Bluetooth</string>
+    <string name="cd_routed_mesh">Vicino, tramite altri telefoni</string>
     <string name="cd_open_map">Apri mappa</string>
     <string name="cd_remove_bookmark">Rimuovi segnalibro</string>
     <string name="notification_action_quit_bitchat">Chiudi bitchat</string>
@@ -591,6 +588,8 @@
     <string name="reply_preview_voice">Messaggio vocale</string>
     <string name="reply_preview_file">File</string>
     <string name="action_save_photo_title">Salva foto</string>
+    <string name="action_save_file_title">Salva file</string>
+    <string name="action_view_profile">Vedi profilo</string>
     <string name="action_copy_message_title">Copia messaggio</string>
     <string name="action_block_title">Blocca %1$s</string>
     <string name="action_private_message_title">Scrivi a %1$s</string>
@@ -724,7 +723,7 @@
     <string name="place_feed_picker_bookmarks">Segnalibri</string>
     <string name="place_feed_picker_custom">Qualsiasi geohash</string>
     <string name="place_feed_picker_invalid">Geohash non valido</string>
-    <string name="place_feed_picker_open">Apri</string>
+    <string name="action_open">Apri</string>
     <string name="place_feed_enable_location">Usa la mia posizione</string>
     <string name="place_feed_enable_location_desc">Resta su questo dispositivo</string>
     <string name="place_feed_settings_title">Impostazioni</string>
@@ -815,6 +814,7 @@
     <string name="verify_tab_my_qr">Il mio QR</string>
     <string name="verify_tab_scan">Scansiona</string>
     <string name="verify_my_qr_title">Scansiona per verificarmi</string>
+    <string name="qr_enlarge">Tocca per ingrandire</string>
     <string name="verify_scan_prompt_friend">Scansiona il QR di qualcuno</string>
     <string name="verify_scan_someone">Scansiona il QR di qualcuno</string>
     <string name="verify_remove">Rimuovi verifica</string>
@@ -918,7 +918,7 @@
     <string name="cancel">Annulla</string>
     <string name="tor_not_available_in_this_build">Tor non è disponibile in questa versione</string>
     <string name="checking">Controllo…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK non pronto. Prima devi prepararlo.</string>
+    <string name="apk_not_ready_please_prepare_it_first">L’app non è ancora pronta per la condivisione. Prima scaricala.</string>
 
     <!-- Plurals -->
 
@@ -969,9 +969,10 @@
     <string name="walkie_a11y_next_channel">Canale successivo</string>
     <string name="walkie_a11y_previous_channel">Canale precedente</string>
     <string name="walkie_alone_title">Ancora nessuno nel raggio</string>
+    <string name="walkie_alone_hint">Chiedi a qualcuno vicino di aprire bitchat. Potrai parlare appena compare.</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Ponte mesh</string>
-    <string name="about_mesh_bridge_desc">Collega via internet le isole mesh vicine e condivide internet con i peer offline per i canali di posizione</string>
+    <string name="about_mesh_bridge_desc">Collega via Internet gruppi di telefoni vicini e permette ai telefoni senza Internet di usare i canali di posizione</string>
     <string name="about_mesh_bridge_cell">Cella di incontro: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Ancora nessuna cella di incontro — serve l\'accesso alla posizione o un peer ponte nelle vicinanze</string>
     <string name="bridge_people_section_title">Oltre il ponte</string>
@@ -1016,7 +1017,7 @@
     <string name="hotspot_instructions_2">Apri un browser web sul tuo dispositivo</string>
     <string name="hotspot_instructions_3">Vai all\'URL qui sopra o scansiona il codice QR</string>
     <string name="hotspot_instructions_4">Tocca “Download bitchat”</string>
-    <string name="hotspot_instructions_5">Installa l\'APK scaricato</string>
+    <string name="hotspot_instructions_5">Installa l’app scaricata</string>
     <string name="hotspot_error_title">Errore</string>
     <string name="cd_cancel_recording">Annulla registrazione</string>
     <string name="voice_live_label">in diretta</string>

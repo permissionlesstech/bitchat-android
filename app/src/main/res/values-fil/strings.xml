@@ -233,6 +233,8 @@
     <string name="command_pass_next">Mag-type ng bagong password, tapos ipadala</string>
     <string name="erase_everything">Burahin ang lahat</string>
     <string name="chat_empty_mesh">Wala pang tao sa malapit</string>
+    <string name="chat_empty_mesh_next">Hilingin sa isang taong malapit na buksan ang bitchat, o makipag-chat gamit ang internet sa isang channel.</string>
+    <string name="chat_empty_mesh_channels">Buksan ang mga channel</string>
     <string name="chat_empty">Wala pang mensahe</string>
     <string name="chat_empty_private">Mag-hi ka na</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -262,10 +264,10 @@
     <string name="notification_geohash_summary_title_attention">bitchat - %1$d sagot at pagbanggit</string>
     <string name="notification_geohash_summary_title">bitchat - Mga chat sa lokasyon</string>
     <string name="notification_geohash_summary_text">%1$d mensahe mula sa %2$d lokasyon</string>
-    <string name="notification_mesh_mention_title_singular">Nabanggit ka sa Mesh Chat</string>
-    <string name="notification_mesh_mention_title_plural">%1$d pagbanggit sa Mesh Chat</string>
-    <string name="notification_mesh_reply_title_singular">Sagot sa Mesh Chat</string>
-    <string name="notification_mesh_reply_title_plural">%1$d sagot at pagbanggit sa Mesh Chat</string>
+    <string name="notification_mesh_mention_title_singular">Nabanggit ka sa mesh chat</string>
+    <string name="notification_mesh_mention_title_plural">%1$d pagbanggit sa mesh chat</string>
+    <string name="notification_mesh_reply_title_singular">Sagot sa mesh chat</string>
+    <string name="notification_mesh_reply_title_plural">%1$d sagot at pagbanggit sa mesh chat</string>
     <string name="notification_mesh_mention_redacted_title">Aktibidad sa mesh chat</string>
     <string name="notification_geohash_reply_in">Sagot sa %1$s</string>
     <string name="notification_geohash_replies_in_plural">%1$d sagot sa %2$s</string>
@@ -300,8 +302,8 @@
     <string name="cd_delivery_partial">Ipinapadala ang mensahe, %1$d sa %2$d bahagi ang naihatid</string>
     <string name="a11y_incoming_message">Bagong mensahe mula kay %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Voice message</string>
-    <string name="offline_not_in_mesh">Offline · wala sa mesh</string>
-    <string name="offline_reachable_via_nostr">Wala sa mesh · available sa Nostr</string>
+    <string name="offline_not_in_mesh">Wala sa malapit</string>
+    <string name="offline_reachable_via_nostr">Sa internet</string>
     <string name="delete">I-delete</string>
     <string name="clear">I-clear</string>
     <string name="loading_conversations">Nilo-load ang mga pribadong usapan…</string>
@@ -381,11 +383,11 @@
     <string name="wipe_incomplete_retrying">Binubura…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Buksan / I-save</string>
     <string name="cd_save_current_image">I-save ang larawang ito</string>
+    <string name="cd_share_photo">Ibahagi ang larawan</string>
     <string name="cd_close">Isara</string>
-    <string name="toast_image_saved">Na-save ang larawan sa Downloads</string>
-    <string name="toast_failed_to_save_image">Hindi na-save ang larawan</string>
+    <string name="toast_saved_to_downloads">Na-save sa Downloads</string>
+    <string name="toast_not_saved">Hindi na-save. Subukan ulit.</string>
     <string name="cd_image_index_of">Larawan %1$d ng %2$d</string>
 
     <!-- About sheet -->
@@ -467,13 +469,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Handa nang ibahagi • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% na ang na-download</string>
-    <string name="prepare_apk_source_installed">Ibabahagi: ang naka-install na APK na ito</string>
-    <string name="prepare_apk_source_installed_arm64">Ibabahagi: ang naka-install na APK na ito • para sa mga ARM64 device lang</string>
-    <string name="prepare_apk_source_downloaded">Ibabahagi: ang na-download at na-verify na universal APK</string>
-    <string name="prepare_apk_update_available">Available ang bersyon %1$s. Puwede mo pa ring ibahagi ang APK na ito o i-download ang update.</string>
+    <string name="prepare_apk_source_installed">Ang bersyon sa phone na ito</string>
+    <string name="prepare_apk_source_installed_arm64">Ang bersyon sa phone na ito, para lang sa mas bagong phone</string>
+    <string name="prepare_apk_source_downloaded">Na-download na bersyon, para sa lahat ng phone</string>
+    <string name="prepare_apk_update_available">Available na ang bersyong %1$s. Puwede mong ituloy ang pagbabahagi nito o i-download ang update.</string>
     <string name="prepare_apk_update_warning">May bagong bersyon</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">I-download ang universal APK</string>
+    <string name="prepare_apk_get_universal">I-download ang bersyon para sa lahat ng phone</string>
     <string name="prepare_apk_retry">Subukan ulit ang pag-download</string>
     <string name="prepare_apk_status_downloading">Dina-download… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -485,10 +487,10 @@
     <string name="prepare_apk_phase_verifying_signature">Vine-verify ang signature…</string>
     <string name="prepare_apk_stop">Ihinto ang pag-download</string>
     <string name="prepare_apk_button_delete">I-delete</string>
-    <string name="prepare_apk_dialog_title">I-download ang universal APK?</string>
-    <string name="prepare_apk_update_dialog_title">I-download ang mas bagong universal APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Magda-download ito ng na-verify na universal APK mula sa naka-configure na source. Isang beses mo lang itong kailangang gawin.</string>
-    <string name="prepare_apk_update_dialog_message">Available ang bersyon %1$s sa GitHub (%2$d MB). Maibabahagi mo pa rin ang kasalukuyan mong APK habang nagda-download.</string>
+    <string name="prepare_apk_dialog_title">I-download ang app?</string>
+    <string name="prepare_apk_update_dialog_title">I-download ang bagong bersyon?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Ida-download nito ang bersyon ng bitchat na gumagana sa lahat ng phone. Isang beses mo lang itong kailangang gawin.</string>
+    <string name="prepare_apk_update_dialog_message">Available ang bersyong %1$s sa GitHub (%2$d MB). Maibabahagi mo pa rin ang kasalukuyan mong bersyon habang nagda-download.</string>
     <string name="prepare_apk_dialog_confirm">I-download</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -496,31 +498,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">Pansamantalang naglilimita ng mga request ang %1$s. Subukan ulit mamaya.</string>
-    <string name="prepare_apk_error_no_universal">Walang universal APK sa ngayon ang %1$s.</string>
+    <string name="prepare_apk_error_no_universal">Hindi inaalok ng %1$s ang app para i-download sa ngayon.</string>
     <string name="prepare_apk_error_http">Hindi natuloy ang download mula sa %1$s: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Hindi natuloy ang download. Subukan ulit.</string>
     <string name="prepare_apk_error_storage_needed">Kulang ang storage: %1$s MB ang kailangan, %2$s MB ang bakante.</string>
-    <string name="prepare_apk_error_no_sources">Walang naka-configure na source ng APK.</string>
     <string name="prepare_apk_error_tor_connecting">Kumokonekta pa ang Tor. Subukan ulit kapag handa na ang Tor.</string>
-    <string name="prepare_apk_error_no_url">Walang magagamit na APK URL ang %1$s.</string>
     <string name="prepare_apk_error_unreachable">Hindi maabot ang %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">Nag-redirect ang %1$s sa hindi secure na URL.</string>
     <string name="prepare_apk_error_resume_rejected">Tinanggihan ng %1$s ang na-save na posisyon ng download. Magsisimula ulit ang download sa susunod na subok.</string>
     <string name="prepare_apk_error_incomplete">Natapos ang download mula sa %1$s bago dumating ang lahat ng data. Puwede itong ituloy.</string>
     <string name="prepare_apk_error_invalid_resume">Hindi valid ang tugon ng %1$s sa pagtutuloy ng download. Magsisimula ulit ang download sa susunod na subok.</string>
-    <string name="prepare_apk_error_untrusted_key">Ang APK mula sa %1$s ay hindi naka-sign gamit ang pinagkakatiwalaang release key ng bitchat.</string>
-    <string name="prepare_apk_error_not_universal">APK para sa partikular na architecture ang ibinigay ng %1$s, hindi ang kinakailangang universal APK.</string>
-    <string name="prepare_apk_error_apk_unreadable">Hindi mabasa ang na-download na APK.</string>
-    <string name="prepare_apk_error_not_bitchat">Hindi bitchat APK ang na-download na file.</string>
-    <string name="prepare_apk_error_no_version">Walang impormasyon ng bersyon ang na-download na APK.</string>
+    <string name="prepare_apk_error_untrusted_key">Hindi pirmado ng bitchat ang file mula sa %1$s.</string>
+    <string name="prepare_apk_error_unusable">Hindi magamit ang na-download na file.</string>
     <string name="prepare_apk_error_source_failed">Hindi natuloy ang download mula sa %1$s.</string>
-    <string name="prepare_apk_error_all_sources">Hindi gumana ang lahat ng naka-configure na source ng APK.</string>
-    <string name="prepare_apk_delete_confirm">I-delete ang naka-cache na APK?</string>
+    <string name="prepare_apk_error_all_sources">Hindi na-download ang app. Subukan ulit mamaya.</string>
+    <string name="prepare_apk_delete_confirm">I-delete ang na-download na app?</string>
     <string name="prepare_apk_delete_message">Magbabakante ito ng ~%1$d MB na storage.</string>
     <string name="prepare_apk_download_interrupted">Naputol ang download</string>
     <string name="prepare_apk_download_cancelled">Kinansela ang download</string>
-    <string name="apk_download_notification_title">Dina-download ang universal APK</string>
-    <string name="apk_download_channel_name">Mga download ng APK</string>
+    <string name="apk_download_notification_title">Dina-download ang bitchat</string>
+    <string name="apk_download_channel_name">Mga download ng app</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Ibahagi gamit ang hotspot</string>
@@ -532,9 +529,9 @@
     <string name="hotspot_disconnect_confirm">Idiskonekta at simulan</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Direktang Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Direktang Bluetooth</string>
-    <string name="cd_routed_mesh">Dumaan sa mesh</string>
+    <string name="cd_direct_wifi_aware">Malapit gamit ang Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Malapit gamit ang Bluetooth</string>
+    <string name="cd_routed_mesh">Malapit sa pamamagitan ng ibang phone</string>
     <string name="cd_open_map">Buksan ang mapa</string>
     <string name="cd_remove_bookmark">Alisin ang bookmark</string>
     <string name="notification_action_quit_bitchat">Umalis sa bitchat</string>
@@ -582,6 +579,8 @@
     <string name="reply_preview_voice">Voice message</string>
     <string name="reply_preview_file">File</string>
     <string name="action_save_photo_title">I-save ang larawan</string>
+    <string name="action_save_file_title">I-save ang file</string>
+    <string name="action_view_profile">Tingnan ang profile</string>
     <string name="action_copy_message_title">Kopyahin ang mensahe</string>
     <string name="action_block_title">I-block si %1$s</string>
     <string name="action_private_message_title">I-message si %1$s</string>
@@ -714,7 +713,7 @@
     <string name="place_feed_picker_bookmarks">Mga naka-bookmark</string>
     <string name="place_feed_picker_custom">Kahit anong geohash</string>
     <string name="place_feed_picker_invalid">Hindi valid na geohash</string>
-    <string name="place_feed_picker_open">Buksan</string>
+    <string name="action_open">Buksan</string>
     <string name="place_feed_enable_location">Gamitin ang lokasyon ko</string>
     <string name="place_feed_enable_location_desc">Nananatili sa device na ito</string>
     <string name="place_feed_settings_title">Mga setting</string>
@@ -805,6 +804,7 @@
     <string name="verify_tab_my_qr">QR ko</string>
     <string name="verify_tab_scan">I-scan</string>
     <string name="verify_my_qr_title">I-scan para i-verify ako</string>
+    <string name="qr_enlarge">I-tap para palakihin</string>
     <string name="verify_scan_prompt_friend">I-scan ang QR ng iba</string>
     <string name="verify_scan_someone">I-scan ang QR ng iba</string>
     <string name="verify_remove">Alisin ang pag-verify</string>
@@ -908,7 +908,7 @@
     <string name="cancel">Kanselahin</string>
     <string name="tor_not_available_in_this_build">Hindi available ang Tor sa build na ito</string>
     <string name="checking">Sinusuri…</string>
-    <string name="apk_not_ready_please_prepare_it_first">Hindi pa handa ang APK. Ihanda muna ito.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Hindi pa handang ibahagi ang app. I-download muna ito.</string>
 
     <!-- Plurals -->
 
@@ -958,9 +958,10 @@
     <string name="walkie_a11y_next_channel">Susunod na channel</string>
     <string name="walkie_a11y_previous_channel">Nakaraang channel</string>
     <string name="walkie_alone_title">Wala pang taong abot ng signal</string>
+    <string name="walkie_alone_hint">Hilingin sa isang taong malapit na buksan ang bitchat. Puwede ka nang magsalita kapag lumitaw siya.</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh bridge</string>
-    <string name="about_mesh_bridge_desc">Pinagdurugtong ang magkakahiwalay na mesh sa malapit gamit ang internet at ibinabahagi ang internet sa mga offline na peer para sa mga channel ng lokasyon</string>
+    <string name="about_mesh_bridge_desc">Pinagdurugtong ang mga grupo ng magkakalapit na phone gamit ang internet, at pinapayagan ang mga phone na walang internet na gumamit ng mga channel ng lokasyon</string>
     <string name="about_mesh_bridge_cell">Cell ng tagpuan: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Wala pang cell ng tagpuan — kailangan ng access sa lokasyon o kalapit na bridge peer</string>
     <string name="bridge_people_section_title">Sa kabila ng bridge</string>
@@ -1005,7 +1006,7 @@
     <string name="hotspot_instructions_2">Magbukas ng web browser sa device mo</string>
     <string name="hotspot_instructions_3">Pumunta sa URL sa itaas o i-scan ang QR code</string>
     <string name="hotspot_instructions_4">I-tap ang “Download bitchat”</string>
-    <string name="hotspot_instructions_5">I-install ang na-download na APK</string>
+    <string name="hotspot_instructions_5">I-install ang na-download na app</string>
     <string name="hotspot_error_title">May error</string>
     <string name="cd_cancel_recording">Kanselahin ang pagre-record</string>
     <string name="voice_live_label">live</string>

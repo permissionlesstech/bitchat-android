@@ -233,6 +233,8 @@
     <string name="command_pass_next">Idatzi pasahitz berri bat eta bidali</string>
     <string name="erase_everything">Ezabatu dena</string>
     <string name="chat_empty_mesh">Oraindik ez dago inor inguruan</string>
+    <string name="chat_empty_mesh_next">Eskatu inguruko norbaiti bitchat irekitzeko, edo txateatu Internet bidez kanal batean.</string>
+    <string name="chat_empty_mesh_channels">Ireki kanalak</string>
     <string name="chat_empty">Oraindik ez dago mezurik</string>
     <string name="chat_empty_private">Esan kaixo</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -300,8 +302,8 @@
     <string name="cd_delivery_partial">Mezua bidaltzen, %1$d/%2$d zati entregatuta</string>
     <string name="a11y_incoming_message">%1$s erabiltzailearen mezu berria: %2$s</string>
     <string name="a11y_incoming_voice_message">Ahots-mezua</string>
-    <string name="offline_not_in_mesh">Lineaz kanpo · ez dago mesh sarean</string>
-    <string name="offline_reachable_via_nostr">Mesh saretik kanpo · Nostr erabilgarri</string>
+    <string name="offline_not_in_mesh">Ez dago hurbil</string>
+    <string name="offline_reachable_via_nostr">Internet bidez</string>
     <string name="delete">Ezabatu</string>
     <string name="clear">Garbitu</string>
     <string name="loading_conversations">Elkarrizketa pribatuak kargatzen…</string>
@@ -381,11 +383,11 @@
     <string name="wipe_incomplete_retrying">Ezabatzen…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Ireki / Gorde</string>
     <string name="cd_save_current_image">Gorde uneko irudia</string>
+    <string name="cd_share_photo">Partekatu argazkia</string>
     <string name="cd_close">Itxi</string>
-    <string name="toast_image_saved">Irudia Deskargak karpetan gorde da</string>
-    <string name="toast_failed_to_save_image">Ezin izan da irudia gorde</string>
+    <string name="toast_saved_to_downloads">Deskargak karpetan gorde da</string>
+    <string name="toast_not_saved">Ez da gorde. Saiatu berriro.</string>
     <string name="cd_image_index_of">%1$d. irudia, guztira %2$d</string>
 
     <!-- About sheet -->
@@ -467,13 +469,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Partekatzeko prest • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %%%2$d deskargatuta</string>
-    <string name="prepare_apk_source_installed">Partekatzeko iturria: instalatutako APK hau</string>
-    <string name="prepare_apk_source_installed_arm64">Partekatzeko iturria: instalatutako APK hau • ARM64 gailuetarako soilik</string>
-    <string name="prepare_apk_source_downloaded">Partekatzeko iturria: deskargatutako APK unibertsal egiaztatua</string>
-    <string name="prepare_apk_update_available">%1$s bertsioa eskuragarri dago. APK hau partekatzen jarrai dezakezu, edo eguneraketa deskargatu.</string>
+    <string name="prepare_apk_source_installed">Telefono honetako bertsioa</string>
+    <string name="prepare_apk_source_installed_arm64">Telefono honetako bertsioa, telefono berrientzat bakarrik</string>
+    <string name="prepare_apk_source_downloaded">Deskargatutako bertsioa, telefono guztientzat</string>
+    <string name="prepare_apk_update_available">%1$s bertsioa eskuragarri dago. Hau partekatzen jarrai dezakezu, edo eguneraketa deskargatu.</string>
     <string name="prepare_apk_update_warning">Bertsio berria eskuragarri</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Deskargatu APK unibertsala</string>
+    <string name="prepare_apk_get_universal">Deskargatu telefono guztientzako bertsioa</string>
     <string name="prepare_apk_retry">Saiatu berriro deskargatzen</string>
     <string name="prepare_apk_status_downloading">Deskargatzen… %%%1$d</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -485,10 +487,10 @@
     <string name="prepare_apk_phase_verifying_signature">Sinadura egiaztatzen…</string>
     <string name="prepare_apk_stop">Gelditu deskarga</string>
     <string name="prepare_apk_button_delete">Ezabatu</string>
-    <string name="prepare_apk_dialog_title">APK unibertsala deskargatu?</string>
-    <string name="prepare_apk_update_dialog_title">APK unibertsal berriagoa deskargatu?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">APK unibertsal egiaztatu bat deskargatuko da konfiguratutako iturri batetik. Behin bakarrik egin behar duzu.</string>
-    <string name="prepare_apk_update_dialog_message">%1$s bertsioa GitHub-en eskuragarri dago (%2$d MB). Uneko APKa partekatzen jarrai dezakezu deskargak irauten duen bitartean.</string>
+    <string name="prepare_apk_dialog_title">Aplikazioa deskargatu?</string>
+    <string name="prepare_apk_update_dialog_title">Bertsio berria deskargatu?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Telefono guztietan dabilen bitchat bertsioa deskargatuko da. Behin bakarrik egin behar da.</string>
+    <string name="prepare_apk_update_dialog_message">%1$s bertsioa eskuragarri dago GitHub-en (%2$d MB). Deskargatzen den bitartean, oraingo bertsioa parteka dezakezu.</string>
     <string name="prepare_apk_dialog_confirm">Deskargatu</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -496,31 +498,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s iturriak eskaerak mugatu ditu aldi baterako. Saiatu berriro geroago.</string>
-    <string name="prepare_apk_error_no_universal">%1$s iturriak ez du APK unibertsalik une honetan.</string>
+    <string name="prepare_apk_error_no_universal">%1$s zerbitzuak ez du aplikazioa deskargatzeko eskaintzen une honetan.</string>
     <string name="prepare_apk_error_http">%1$s: deskargak huts egin du, HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Deskargak huts egin du. Saiatu berriro.</string>
     <string name="prepare_apk_error_storage_needed">Ez dago behar adina leku: %1$s MB behar dira, %2$s MB libre.</string>
-    <string name="prepare_apk_error_no_sources">Ez dago APKa deskargatzeko iturririk konfiguratuta.</string>
     <string name="prepare_apk_error_tor_connecting">Tor konektatzen ari da oraindik. Saiatu berriro Tor prest dagoenean.</string>
-    <string name="prepare_apk_error_no_url">%1$s iturriak ez du APK URL erabilgarririk.</string>
     <string name="prepare_apk_error_unreachable">Ezin izan da %1$s iturrira iritsi.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s iturriak segurua ez den URL batera birbideratu du.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s iturriak ez du onartu gordetako deskarga-posizioa. Hurrengo saiakeran deskarga hasieratik hasiko da.</string>
     <string name="prepare_apk_error_incomplete">%1$s: deskarga byte guztiak iritsi aurretik amaitu da. Berrekin daiteke.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s iturriak berrekiteko erantzun baliogabea itzuli du. Hurrengo saiakeran deskarga hasieratik hasiko da.</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s iturriko APKa ez dago bitchat-en bertsio-gako fidagarri batekin sinatuta.</string>
-    <string name="prepare_apk_error_not_universal">%1$s iturriak arkitektura jakin baterako APKa itzuli du, ez behar den APK unibertsala.</string>
-    <string name="prepare_apk_error_apk_unreadable">Ezin izan da deskargatutako APKa irakurri.</string>
-    <string name="prepare_apk_error_not_bitchat">Deskargatutako fitxategia ez da bitchat APK bat.</string>
-    <string name="prepare_apk_error_no_version">Deskargatutako APKak ez du bertsio-informaziorik.</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s zerbitzuko fitxategia ez dago bitchat-ek sinatuta.</string>
+    <string name="prepare_apk_error_unusable">Ezin da deskargatutako fitxategia erabili.</string>
     <string name="prepare_apk_error_source_failed">%1$s: deskargak huts egin du.</string>
-    <string name="prepare_apk_error_all_sources">Konfiguratutako APK iturri guztiek huts egin dute.</string>
-    <string name="prepare_apk_delete_confirm">Cachean gordetako APKa ezabatu?</string>
+    <string name="prepare_apk_error_all_sources">Ezin izan da aplikazioa deskargatu. Saiatu geroago.</string>
+    <string name="prepare_apk_delete_confirm">Deskargatutako aplikazioa ezabatu?</string>
     <string name="prepare_apk_delete_message">~%1$d MB biltegiratze-leku askatuko dira.</string>
     <string name="prepare_apk_download_interrupted">Deskarga eten da</string>
     <string name="prepare_apk_download_cancelled">Deskarga bertan behera utzi da</string>
-    <string name="apk_download_notification_title">APK unibertsala deskargatzen</string>
-    <string name="apk_download_channel_name">APK deskargak</string>
+    <string name="apk_download_notification_title">bitchat deskargatzen</string>
+    <string name="apk_download_channel_name">Aplikazioaren deskargak</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Partekatu Wi-Fi gune bidez</string>
@@ -532,9 +529,9 @@
     <string name="hotspot_disconnect_confirm">Deskonektatu eta abiarazi</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware zuzena</string>
-    <string name="cd_direct_bluetooth">Bluetooth zuzena</string>
-    <string name="cd_routed_mesh">Mesh bidez bideratua</string>
+    <string name="cd_direct_wifi_aware">Hurbil, Wi-Fi bidez</string>
+    <string name="cd_direct_bluetooth">Hurbil, Bluetooth bidez</string>
+    <string name="cd_routed_mesh">Hurbil, beste telefono batzuen bidez</string>
     <string name="cd_open_map">Ireki mapa</string>
     <string name="cd_remove_bookmark">Kendu laster-marka</string>
     <string name="notification_action_quit_bitchat">Irten bitchat-etik</string>
@@ -582,6 +579,8 @@
     <string name="reply_preview_voice">Ahots-mezua</string>
     <string name="reply_preview_file">Fitxategia</string>
     <string name="action_save_photo_title">Gorde argazkia</string>
+    <string name="action_save_file_title">Gorde fitxategia</string>
+    <string name="action_view_profile">Ikusi profila</string>
     <string name="action_copy_message_title">Kopiatu mezua</string>
     <string name="action_block_title">Blokeatu %1$s</string>
     <string name="action_private_message_title">Idatzi %1$s erabiltzaileari</string>
@@ -714,7 +713,7 @@
     <string name="place_feed_picker_bookmarks">Laster-markak</string>
     <string name="place_feed_picker_custom">Edozein geohash</string>
     <string name="place_feed_picker_invalid">Ez da baliozko geohash bat</string>
-    <string name="place_feed_picker_open">Ireki</string>
+    <string name="action_open">Ireki</string>
     <string name="place_feed_enable_location">Erabili nire kokapena</string>
     <string name="place_feed_enable_location_desc">Gailu honetan geratzen da</string>
     <string name="place_feed_settings_title">Ezarpenak</string>
@@ -805,6 +804,7 @@
     <string name="verify_tab_my_qr">Nire QRa</string>
     <string name="verify_tab_scan">Eskaneatu</string>
     <string name="verify_my_qr_title">Eskaneatu ni egiaztatzeko</string>
+    <string name="qr_enlarge">Sakatu handitzeko</string>
     <string name="verify_scan_prompt_friend">Eskaneatu beste norbaiten QRa</string>
     <string name="verify_scan_someone">Eskaneatu beste norbaiten QRa</string>
     <string name="verify_remove">Kendu egiaztapena</string>
@@ -908,7 +908,7 @@
     <string name="cancel">Utzi</string>
     <string name="tor_not_available_in_this_build">Tor ez dago erabilgarri bertsio honetan</string>
     <string name="checking">Egiaztatzen…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APKa ez dago prest. Prestatu lehenik.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Aplikazioa oraindik ez dago partekatzeko prest. Deskargatu lehenik.</string>
 
     <!-- Plurals -->
 
@@ -958,9 +958,10 @@
     <string name="walkie_a11y_next_channel">Hurrengo kanala</string>
     <string name="walkie_a11y_previous_channel">Aurreko kanala</string>
     <string name="walkie_alone_title">Oraindik ez dago inor irismenean</string>
+    <string name="walkie_alone_hint">Eskatu inguruko norbaiti bitchat irekitzeko. Agertu bezain laster hitz egin ahal izango duzu.</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh zubia</string>
-    <string name="about_mesh_bridge_desc">Inguruko mesh uharteak internet bidez lotzen ditu, eta interneta partekatzen du lineaz kanpoko kideekin kokapen-kanaletarako</string>
+    <string name="about_mesh_bridge_desc">Inguruko telefono-taldeak Internet bidez lotzen ditu, eta Internetik gabeko telefonoei kokapen-kanalak erabiltzen uzten die</string>
     <string name="about_mesh_bridge_cell">Elkartze-gelaxka: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Oraindik ez dago elkartze-gelaxkarik — kokapenerako sarbidea edo inguruan zubia duen kide bat behar da</string>
     <string name="bridge_people_section_title">Zubiaz bestaldean</string>
@@ -1005,7 +1006,7 @@
     <string name="hotspot_instructions_2">Ireki web-nabigatzaile bat zure gailuan</string>
     <string name="hotspot_instructions_3">Joan goiko URLra edo eskaneatu QR kodea</string>
     <string name="hotspot_instructions_4">Sakatu “Download bitchat”</string>
-    <string name="hotspot_instructions_5">Instalatu deskargatutako APKa</string>
+    <string name="hotspot_instructions_5">Instalatu deskargatutako aplikazioa</string>
     <string name="hotspot_error_title">Errorea</string>
     <string name="cd_cancel_recording">Ezeztatu grabaketa</string>
     <string name="voice_live_label">zuzenean</string>

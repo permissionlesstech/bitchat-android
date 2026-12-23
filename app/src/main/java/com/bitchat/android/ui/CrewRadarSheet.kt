@@ -131,7 +131,6 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -995,7 +994,7 @@ private fun RadarCanvas(
         stringResource(R.string.crew_direction_s) to 180,
         stringResource(R.string.crew_direction_w) to 270
     )
-    val ringLabels = (1..3).map { formatDistance(scaleMeters * it / 3) }
+    val ringLabels = (1..RADAR_RINGS).map { formatDistance(scaleMeters * it / RADAR_RINGS) }
     // Where labels went last time, so that they stay put while the radar turns. Plain objects:
     // updating them while drawing must not redraw.
     val labelSlots = remember { HashMap<String, RadarLabelSlot>() }
@@ -1014,10 +1013,10 @@ private fun RadarCanvas(
         }
 
         drawCircle(radarAccent.copy(alpha = if (palette.isDark) 0.08f else 0.05f), radius, center)
-        for (ring in 1..3) {
+        for (ring in 1..RADAR_RINGS) {
             drawCircle(
-                radarAccent.copy(alpha = if (ring == 3) 0.30f else 0.16f),
-                radius * ring / 3f,
+                radarAccent.copy(alpha = if (ring == RADAR_RINGS) 0.30f else 0.16f),
+                radius * ring / RADAR_RINGS,
                 center,
                 style = Stroke(1.dp.toPx())
             )
@@ -1127,7 +1126,7 @@ private fun RadarCanvas(
         fun ringRects(angle: Float) = ringTexts.mapIndexed { index, text ->
             CrewRadarLayout.ringLabelRect(
                 center,
-                radius * (index + 1) / 3f,
+                radius * (index + 1) / RADAR_RINGS,
                 angle,
                 Size(text.size.width.toFloat(), text.size.height.toFloat()),
                 gap
@@ -1216,14 +1215,21 @@ private fun RadarCanvas(
     }
 }
 
-/** The outer ring: a round distance a little beyond the farthest member. */
+/**
+ * The outer of the three rings, a little beyond the farthest member. The rings are evenly spaced,
+ * so it is three times a round distance: then each of them has a round one.
+ */
 internal fun radarScaleMeters(farthestMeters: Double): Double =
-    RADAR_SCALES_METERS.firstOrNull { it >= farthestMeters * 1.1 } ?: RADAR_SCALES_METERS.last()
+    RADAR_RINGS * (RADAR_RING_STEPS_METERS.firstOrNull { it * RADAR_RINGS >= farthestMeters * 1.1 }
+        ?: RADAR_RING_STEPS_METERS.last())
 
-private val RADAR_SCALES_METERS = listOf(
-    50.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0, 5_000.0, 10_000.0, 25_000.0, 50_000.0,
-    100_000.0, 250_000.0, 500_000.0, 1_000_000.0, 2_500_000.0, 5_000_000.0, 10_000_000.0,
-    20_100_000.0
+private const val RADAR_RINGS = 3
+
+private val RADAR_RING_STEPS_METERS = listOf(
+    20.0, 50.0, 100.0, 200.0, 500.0, 1_000.0, 2_000.0, 5_000.0, 10_000.0, 20_000.0, 50_000.0,
+    100_000.0, 200_000.0, 500_000.0, 1_000_000.0, 2_000_000.0, 5_000_000.0,
+    // Reaches the other side of the earth.
+    7_000_000.0
 )
 
 // Members

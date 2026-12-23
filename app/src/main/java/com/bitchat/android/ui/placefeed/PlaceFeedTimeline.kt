@@ -1,9 +1,8 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.ui.SearchField
 import com.bitchat.android.ui.rememberIsTakingTooLong
 import com.bitchat.android.nostr.placefeed.PlaceFeedError
-import com.bitchat.android.ui.composerOutline
-import com.bitchat.android.ui.ComposerTextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.bitchat.android.util.RtlBidiHelper
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,8 +38,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -64,14 +60,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,7 +75,6 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
-import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
@@ -221,7 +213,16 @@ internal fun PlaceFeedTimeline(
             exit = shrinkVertically(tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)) +
                 fadeOut(tween(BitchatMotion.QUICK_MS))
         ) {
-            SearchField(value = query.text, onValueChange = query.onTextChange, requestFocus = focusSearch)
+            val focusRequester = remember { FocusRequester() }
+            LaunchedEffect(focusSearch) { if (focusSearch) focusRequester.requestFocus() }
+            SearchField(
+                query = query.text,
+                onQueryChange = { query.onTextChange(it.take(64)) },
+                placeholder = stringResource(R.string.place_feed_search_placeholder),
+                modifier = Modifier
+                    .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 4.dp, bottom = 6.dp)
+                    .focusRequester(focusRequester)
+            )
         }
 
         FeedRail(query = query)
@@ -610,59 +611,6 @@ private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
         )
     }
     }
-}
-
-/** Search as a white pill lifted off the paper, matching the composer field. */
-@Composable
-private fun SearchField(value: String, onValueChange: (String) -> Unit, requestFocus: Boolean) {
-    val palette = LocalPaperPalette.current
-    val focusRequester = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(requestFocus) { if (requestFocus) focusRequester.requestFocus() }
-    BasicTextField(
-        value = value,
-        onValueChange = { onValueChange(it.take(64)) },
-        singleLine = true,
-        textStyle = ComposerTextStyle.copy(color = palette.ink),
-        cursorBrush = SolidColor(palette.action),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 4.dp, bottom = 6.dp)
-            .heightIn(min = 44.dp)
-            .focusRequester(focusRequester)
-            .onFocusChanged { focused = it.isFocused }
-            .paperCard(shape = PaperShapes.Pill)
-            .composerOutline(isFocused = focused, shape = PaperShapes.Pill),
-        decorationBox = { inner ->
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = PaperIcons.Search,
-                    contentDescription = null,
-                    tint = palette.inkFaint,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Box(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.place_feed_search_placeholder),
-                            style = ComposerTextStyle,
-                            color = palette.inkFaint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            // Clear of the cursor, which sits on the first letter's edge.
-                            modifier = Modifier.padding(start = 2.dp)
-                        )
-                    }
-                    inner()
-                }
-            }
-        }
-    )
 }
 
 /** Compact low-emphasis action for notices and rows: a Soft Paper tonal pill. */

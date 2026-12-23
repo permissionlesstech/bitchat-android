@@ -233,6 +233,8 @@
     <string name="command_pass_next">Soraty ny teny miafina vaovao, dia alefaso</string>
     <string name="erase_everything">Hamafa ny zava-drehetra</string>
     <string name="chat_empty_mesh">Mbola tsy misy olona akaiky</string>
+    <string name="chat_empty_mesh_next">Angataho ny olona akaiky hanokatra bitchat, na miresaha amin’ny aterineto ao amin’ny fantsona iray.</string>
+    <string name="chat_empty_mesh_channels">Hanokatra ny fantsona</string>
     <string name="chat_empty">Mbola tsy misy hafatra</string>
     <string name="chat_empty_private">Miarahabà</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -300,8 +302,8 @@
     <string name="cd_delivery_partial">Mandefa ny hafatra, tonga ny ampahany %1$d amin\'ny %2$d</string>
     <string name="a11y_incoming_message">Hafatra vaovao avy amin\'i %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Hafatra feo</string>
-    <string name="offline_not_in_mesh">Tsy an-tserasera · tsy ao amin\'ny mesh</string>
-    <string name="offline_reachable_via_nostr">Tsy ao amin\'ny mesh · azo ifandraisana amin\'ny Nostr</string>
+    <string name="offline_not_in_mesh">Tsy akaiky</string>
+    <string name="offline_reachable_via_nostr">Amin’ny aterineto</string>
     <string name="delete">Hamafa</string>
     <string name="clear">Hamafa</string>
     <string name="loading_conversations">Maka ny resaka manokana…</string>
@@ -381,11 +383,11 @@
     <string name="wipe_incomplete_retrying">Mamafa…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Hanokatra / Hitahiry</string>
     <string name="cd_save_current_image">Hitahiry ity sary ity</string>
+    <string name="cd_share_photo">Hizara ny sary</string>
     <string name="cd_close">Hanakatona</string>
-    <string name="toast_image_saved">Voatahiry ao amin\'ny Downloads ny sary</string>
-    <string name="toast_failed_to_save_image">Tsy voatahiry ny sary</string>
+    <string name="toast_saved_to_downloads">Voatahiry ao amin’ny Downloads</string>
+    <string name="toast_not_saved">Tsy voatahiry. Andramo indray.</string>
     <string name="cd_image_index_of">Sary %1$d amin\'ny %2$d</string>
 
     <!-- About sheet -->
@@ -467,13 +469,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Vonona hozaraina • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% voasintona</string>
-    <string name="prepare_apk_source_installed">Loharano zaraina: ity APK voapetraka ity</string>
-    <string name="prepare_apk_source_installed_arm64">Loharano zaraina: ity APK voapetraka ity • Fitaovana ARM64 ihany</string>
-    <string name="prepare_apk_source_downloaded">Loharano zaraina: APK ho an\'ny fitaovana rehetra, voasintona sy voamarina</string>
-    <string name="prepare_apk_update_available">Misy ny kinova %1$s. Azonao zaraina foana ity APK ity, na sintonina ny fanavaozana.</string>
+    <string name="prepare_apk_source_installed">Ny kinova ato amin’ity finday ity</string>
+    <string name="prepare_apk_source_installed_arm64">Ny kinova ato amin’ity finday ity, ho an’ny finday vaovao ihany</string>
+    <string name="prepare_apk_source_downloaded">Kinova nosintonina, ho an’ny finday rehetra</string>
+    <string name="prepare_apk_update_available">Misy ny kinova %1$s. Azonao zaraina foana ity kinova ity, na sintonina ny fanavaozana.</string>
     <string name="prepare_apk_update_warning">Misy kinova vaovao</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Hisintona ny APK ho an\'ny fitaovana rehetra</string>
+    <string name="prepare_apk_get_universal">Hisintona ny kinova ho an’ny finday rehetra</string>
     <string name="prepare_apk_retry">Hisintona indray</string>
     <string name="prepare_apk_status_downloading">Misintona… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -485,10 +487,10 @@
     <string name="prepare_apk_phase_verifying_signature">Manamarina ny sonia…</string>
     <string name="prepare_apk_stop">Atsaharo ny fisintomana</string>
     <string name="prepare_apk_button_delete">Hamafa</string>
-    <string name="prepare_apk_dialog_title">Hisintona ny APK ho an\'ny fitaovana rehetra?</string>
-    <string name="prepare_apk_update_dialog_title">Hisintona ny APK vaovao kokoa ho an\'ny fitaovana rehetra?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Hisintona APK voamarina ho an\'ny fitaovana rehetra avy amin\'ny loharano voafaritra. Indray mandeha ihany no ilaina izany.</string>
-    <string name="prepare_apk_update_dialog_message">Misy ao amin\'ny GitHub ny kinova %1$s (%2$d MB). Azo zaraina foana ny APK anananao mandritra ny fisintomana.</string>
+    <string name="prepare_apk_dialog_title">Hisintona ny rindranasa?</string>
+    <string name="prepare_apk_update_dialog_title">Hisintona ny kinova vaovao?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Hisintona ny kinovan’ny bitchat mandeha amin’ny finday rehetra ity. Indray mandeha ihany no ilaina.</string>
+    <string name="prepare_apk_update_dialog_message">Misy ao amin’ny GitHub ny kinova %1$s (%2$d MB). Mbola azonao zaraina ny kinova ankehitriny mandritra ny fisintonana.</string>
     <string name="prepare_apk_dialog_confirm">Hisintona</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -496,31 +498,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">Mametra vonjimaika ny fangatahana ny %1$s. Andramo indray any aoriana.</string>
-    <string name="prepare_apk_error_no_universal">Tsy manana APK ho an\'ny fitaovana rehetra ny %1$s amin\'izao.</string>
+    <string name="prepare_apk_error_no_universal">Tsy manome ny rindranasa hosintonina ny %1$s amin’izao.</string>
     <string name="prepare_apk_error_http">Tsy nahomby ny fisintomana avy amin\'ny %1$s: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Tsy nahomby ny fisintomana. Andramo indray azafady.</string>
     <string name="prepare_apk_error_storage_needed">Tsy ampy ny toerana fitehirizana: %1$s MB no ilaina, %2$s MB no malalaka.</string>
-    <string name="prepare_apk_error_no_sources">Tsy misy loharano voafaritra hisintomana APK.</string>
     <string name="prepare_apk_error_tor_connecting">Mbola mampifandray ny Tor. Andramo indray rehefa vonona ny Tor.</string>
-    <string name="prepare_apk_error_no_url">Tsy manana URL APK azo ampiasaina ny %1$s.</string>
     <string name="prepare_apk_error_unreachable">Tsy azo nifandraisana ny %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">Nampitodika tany amin\'ny URL tsy azo antoka ny %1$s.</string>
     <string name="prepare_apk_error_resume_rejected">Nolavin\'ny %1$s ny fanohizana ny fisintomana. Hiverina amin\'ny voalohany ny fisintomana manaraka.</string>
     <string name="prepare_apk_error_incomplete">Tapaka talohan\'ny nahavitany ny fisintomana avy amin\'ny %1$s. Azo tohizana izany.</string>
     <string name="prepare_apk_error_invalid_resume">Valiny tsy mety no azo avy amin\'ny %1$s rehefa hanohy. Hiverina amin\'ny voalohany ny fisintomana manaraka.</string>
-    <string name="prepare_apk_error_untrusted_key">Tsy vita sonia tamin\'ny fanalahidy azo itokisana an\'ny bitchat ny APK avy amin\'ny %1$s.</string>
-    <string name="prepare_apk_error_not_universal">APK ho an\'ny karazana fitaovana iray ihany no nomen\'ny %1$s, fa tsy ilay ho an\'ny fitaovana rehetra.</string>
-    <string name="prepare_apk_error_apk_unreadable">Tsy voavaky ny APK voasintona.</string>
-    <string name="prepare_apk_error_not_bitchat">Tsy APK bitchat ny rakitra voasintona.</string>
-    <string name="prepare_apk_error_no_version">Tsy misy fampahalalana momba ny kinova ny APK voasintona.</string>
+    <string name="prepare_apk_error_untrusted_key">Tsy nosoniavin’ny bitchat ny rakitra avy amin’ny %1$s.</string>
+    <string name="prepare_apk_error_unusable">Tsy azo ampiasaina ny rakitra nosintonina.</string>
     <string name="prepare_apk_error_source_failed">Tsy nahomby ny fisintomana avy amin\'ny %1$s.</string>
-    <string name="prepare_apk_error_all_sources">Tsy nahomby daholo ny loharano APK voafaritra.</string>
-    <string name="prepare_apk_delete_confirm">Hamafa ny APK voatahiry?</string>
+    <string name="prepare_apk_error_all_sources">Tsy voasintona ny rindranasa. Andramo indray any aoriana.</string>
+    <string name="prepare_apk_delete_confirm">Hamafa ny rindranasa nosintonina?</string>
     <string name="prepare_apk_delete_message">Hanafaka toerana manodidina ny %1$d MB izany.</string>
     <string name="prepare_apk_download_interrupted">Tapaka ny fisintomana</string>
     <string name="prepare_apk_download_cancelled">Nofoanana ny fisintomana</string>
-    <string name="apk_download_notification_title">Misintona ny APK ho an\'ny fitaovana rehetra</string>
-    <string name="apk_download_channel_name">Fisintomana APK</string>
+    <string name="apk_download_notification_title">Misintona ny bitchat</string>
+    <string name="apk_download_channel_name">Fisintonana ny rindranasa</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Hizara amin\'ny hotspot</string>
@@ -532,9 +529,9 @@
     <string name="hotspot_disconnect_confirm">Tapahina dia alefa</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware mivantana</string>
-    <string name="cd_direct_bluetooth">Bluetooth mivantana</string>
-    <string name="cd_routed_mesh">Mandalo amin\'ny mesh</string>
+    <string name="cd_direct_wifi_aware">Akaiky amin’ny Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Akaiky amin’ny Bluetooth</string>
+    <string name="cd_routed_mesh">Akaiky amin’ny alalan’ny finday hafa</string>
     <string name="cd_open_map">Hanokatra sarintany</string>
     <string name="cd_remove_bookmark">Hanala bookmark</string>
     <string name="notification_action_quit_bitchat">Hiala amin\'ny bitchat</string>
@@ -582,6 +579,8 @@
     <string name="reply_preview_voice">Hafatra feo</string>
     <string name="reply_preview_file">Rakitra</string>
     <string name="action_save_photo_title">Hitahiry ny sary</string>
+    <string name="action_save_file_title">Hitahiry ny rakitra</string>
+    <string name="action_view_profile">Hijery ny mombamomba</string>
     <string name="action_copy_message_title">Handika ny hafatra</string>
     <string name="action_block_title">Hanakana an\'i %1$s</string>
     <string name="action_private_message_title">Hanoratra amin\'i %1$s</string>
@@ -714,7 +713,7 @@
     <string name="place_feed_picker_bookmarks">Misy bookmark</string>
     <string name="place_feed_picker_custom">Geohash na inona na inona</string>
     <string name="place_feed_picker_invalid">Tsy geohash mety ity</string>
-    <string name="place_feed_picker_open">Hanokatra</string>
+    <string name="action_open">Hanokatra</string>
     <string name="place_feed_enable_location">Hampiasa ny toerana misy ahy</string>
     <string name="place_feed_enable_location_desc">Mijanona ato amin\'ity fitaovana ity</string>
     <string name="place_feed_settings_title">Fikirana</string>
@@ -805,6 +804,7 @@
     <string name="verify_tab_my_qr">QR-ko</string>
     <string name="verify_tab_scan">Hanao scan</string>
     <string name="verify_my_qr_title">Ataovy scan raha hanamarina ahy</string>
+    <string name="qr_enlarge">Tsindrio mba hanalehibeazana</string>
     <string name="verify_scan_prompt_friend">Ataovy scan ny QR-n\'ny olon-kafa</string>
     <string name="verify_scan_someone">Ataovy scan ny QR-n\'ny olon-kafa</string>
     <string name="verify_remove">Hanala ny fanamarinana</string>
@@ -908,7 +908,7 @@
     <string name="cancel">Hanafoana</string>
     <string name="tor_not_available_in_this_build">Tsy misy Tor ity kinova ity</string>
     <string name="checking">Manamarina…</string>
-    <string name="apk_not_ready_please_prepare_it_first">Mbola tsy vonona ny APK. Omano aloha azafady.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Mbola tsy vonona hozaraina ny rindranasa. Sintomy aloha.</string>
 
     <!-- Plurals -->
 
@@ -958,9 +958,10 @@
     <string name="walkie_a11y_next_channel">Fantsona manaraka</string>
     <string name="walkie_a11y_previous_channel">Fantsona teo aloha</string>
     <string name="walkie_alone_title">Mbola tsy misy olona azo ifandraisana</string>
+    <string name="walkie_alone_hint">Angataho ny olona akaiky hanokatra bitchat. Afaka miteny ianao raha vao miseho izy.</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Tetezana mesh</string>
-    <string name="about_mesh_bridge_desc">Mampitohy amin\'ny aterineto ireo mesh misaraka eo akaiky ary mizara aterineto amin\'ny fitaovana tsy an-tserasera ho an\'ny fantsona toerana</string>
+    <string name="about_mesh_bridge_desc">Mampitohy vondrona finday akaiky amin’ny aterineto, ary mamela ny finday tsy misy aterineto hampiasa ny fantsona toerana</string>
     <string name="about_mesh_bridge_cell">Efitra fihaonana: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Mbola tsy misy efitra fihaonana — mila alalana momba ny toerana na fitaovana tetezana eo akaiky</string>
     <string name="bridge_people_section_title">Any ampitan\'ny tetezana</string>
@@ -1005,7 +1006,7 @@
     <string name="hotspot_instructions_2">Manokafa navigateur amin\'ny fitaovanao</string>
     <string name="hotspot_instructions_3">Tsidiho ny URL etsy ambony na ataovy scan ny QR code</string>
     <string name="hotspot_instructions_4">Tsindrio ny “Download bitchat”</string>
-    <string name="hotspot_instructions_5">Apetraho ny APK voasintona</string>
+    <string name="hotspot_instructions_5">Apetraho ny rindranasa nosintonina</string>
     <string name="hotspot_error_title">Nisy olana</string>
     <string name="cd_cancel_recording">Hanafoana ny fandraiketana</string>
     <string name="voice_live_label">mivantana</string>

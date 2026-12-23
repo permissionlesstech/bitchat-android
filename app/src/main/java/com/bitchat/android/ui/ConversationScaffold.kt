@@ -69,10 +69,12 @@ internal fun List<BitchatMessage>.hasVisibleMessages(): Boolean =
  */
 @Composable
 internal fun EmptyConversation(
-    text: String,
+    title: String,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    title: String? = null,
+    /** What to do next. */
+    text: String? = null,
+    action: (@Composable () -> Unit)? = null,
     leading: @Composable () -> Unit
 ) {
     val palette = LocalPaperPalette.current
@@ -93,14 +95,14 @@ internal fun EmptyConversation(
             leading()
             // Set like every empty page: a heading in ink, and anything more under it, muted.
             Text(
-                text = title ?: text,
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.ink,
                 textAlign = TextAlign.Center,
-                maxLines = if (title != null) 1 else 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (title != null) {
+            if (text != null) {
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium,
@@ -108,6 +110,7 @@ internal fun EmptyConversation(
                     textAlign = TextAlign.Center
                 )
             }
+            action?.invoke()
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -127,6 +128,17 @@ private fun BlockedPersonRow(person: BlockedPerson, onUnblock: () -> Unit) {
         ?: person.shortID.takeIf { person.fingerprint == null }
         ?: unknownPersonLabel(context)
     val unblock = stringResource(R.string.person_unblock)
+    val button: @Composable (Modifier) -> Unit = { modifier ->
+        PaperButton(
+            text = unblock,
+            onClick = onUnblock,
+            style = PaperButtonStyle.Tonal,
+            compact = true,
+            modifier = modifier.semantics { contentDescription = "$unblock $name" }
+        )
+    }
+    // Beside large text the button would leave no room for the name.
+    val isLargeText = LocalDensity.current.fontScale >= 1.5f
     PaperRow(
         title = name,
         subtitle = person.shortID.takeUnless { it == name },
@@ -138,14 +150,9 @@ private fun BlockedPersonRow(person: BlockedPerson, onUnblock: () -> Unit) {
                 modifier = Modifier.clearAndSetSemantics { }
             )
         },
-        trailing = {
-            PaperButton(
-                text = unblock,
-                onClick = onUnblock,
-                style = PaperButtonStyle.Tonal,
-                compact = true,
-                modifier = Modifier.semantics { contentDescription = "$unblock $name" }
-            )
-        }
+        trailing = if (isLargeText) null else { { button(Modifier) } }
     )
+    if (isLargeText) {
+        button(Modifier.padding(start = PaperSpacing.Card + PeerAvatarSize + 14.dp, bottom = 12.dp))
+    }
 }

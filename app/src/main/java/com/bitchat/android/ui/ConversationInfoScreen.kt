@@ -348,13 +348,7 @@ private fun PersonInfoPage(
         item {
             OverviewHero(
                 name = person.title,
-                // Being off the mesh says nothing about someone who was never on it.
-                caption = if (person.isNostrPeer) null else reachabilityDescription(
-                    isConnected = person.isConnected,
-                    isReachableOverNostr = person.isReachedOverNostr,
-                    isWifiAware = person.isWifiAware,
-                    isDirect = person.isDirect
-                )
+                caption = person.reachability
             ) {
                 ConversationPersonAvatar(
                     person = person,

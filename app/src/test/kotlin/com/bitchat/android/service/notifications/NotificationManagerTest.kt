@@ -354,7 +354,7 @@ class NotificationManagerTest {
         )
         val meshNotif = shadowOf(systemManager).getNotification(4000)
         assertNotNull(meshNotif)
-        assertEquals("Reply in Mesh Chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Reply in mesh chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("alice: yes, five minutes", meshNotif.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Notification.VISIBILITY_PRIVATE, meshNotif.visibility)
         assertEquals(
@@ -562,7 +562,7 @@ class NotificationManagerTest {
         )
         val meshNotif = shadowOf(systemManager).getNotification(4000)
         assertNotNull(meshNotif)
-        assertEquals("Reply in Mesh Chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Reply in mesh chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("alice: yes, right here", meshNotif.extras.getString(Notification.EXTRA_TEXT))
 
         // Blocked / panic-suspended mesh favorite -> suppressed
