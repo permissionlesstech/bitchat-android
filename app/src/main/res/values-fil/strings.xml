@@ -950,6 +950,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Buksan ang walkie-talkie</string>
     <string name="walkie_nearby_count">%1$d sa malapit</string>
+    <string name="walkie_online_count">%1$d ang online</string>
+    <string name="walkie_nearby_and_online_count">%1$d sa malapit · %2$d ang online</string>
     <string name="walkie_hold_to_talk">i-hold para magsalita</string>
     <string name="walkie_on_air">on air</string>
     <string name="walkie_recording">nagre-record</string>

@@ -175,6 +175,7 @@ fun WalkieTalkieContent(
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
     val sessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
     val nicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
+    val isNostrConnected by viewModel.isNostrConnected.collectAsStateWithLifecycle()
     val liveVoiceEnabled = remember(context) { LiveVoicePreferences.isEnabled(context) }
 
     // The tuned channel. It starts on the conversation the screen was opened from, and survives
@@ -236,7 +237,10 @@ fun WalkieTalkieContent(
     val canStreamLive = remember(channel.channelKey, connectedPeers, sessionStates, groups) {
         viewModel.canStreamLiveVoice(channel.peerIDOrNull)
     }
-    val readiness = WalkieTalkieRules.readiness(liveVoiceEnabled, canStreamLive)
+    val canReachInternet = remember(channel.channelKey, connectedPeers, sessionStates, groups, isNostrConnected) {
+        (channel as? WalkieTarget.Group)?.let { viewModel.canReachWalkieOverInternet(it.conversationID) } == true
+    }
+    val readiness = WalkieTalkieRules.readiness(liveVoiceEnabled, canStreamLive, canReachInternet)
     val nearbyCount = connectedPeers.count { it != viewModel.myPeerID }
     val alone = nearbyCount == 0 && channel is WalkieTarget.PublicMesh
     val channelColor = colorOf(channel)
@@ -263,7 +267,7 @@ fun WalkieTalkieContent(
         WalkieTransmitter(
             scope = scope,
             recorderFactory = { viewModel.createVoiceRecorder(sendTo, null).asWalkieRecorder() },
-            onSend = { path -> viewModel.sendVoiceNote(sendTo, null, path) }
+            onSendClip = { clip -> viewModel.sendWalkieVoiceClip(sendTo, null, clip) }
         )
     }
     val transmitState by transmitter.state.collectAsStateWithLifecycle()
@@ -508,7 +512,7 @@ fun WalkieTalkieContent(
         // The 300 ms tail after release: too short to read, so the screen stays quiet.
         keyMode == KeyMode.SENDING -> null
         keyMode == KeyMode.ON_AIR -> stringResource(
-            if (isLive) R.string.walkie_on_air else R.string.walkie_recording
+            if (isLive || readiness == WalkieReadiness.INTERNET) R.string.walkie_on_air else R.string.walkie_recording
         ) to colorScheme.onSurface
         outcome != null -> outcomeText(outcome!!, palette.accentGreen, colorScheme.error)
         talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: palette.accentGreen)
@@ -584,18 +588,38 @@ fun WalkieTalkieContent(
             isPrivate = focus != WalkieTarget.PublicMesh,
             detail = when (focus) {
                 is WalkieTarget.Direct -> ""
-                is WalkieTarget.Group -> stringResource(
-                    R.string.walkie_nearby_count,
-                    remember(focus.conversationID, connectedPeers, sessionStates, groups) {
+                is WalkieTarget.Group -> {
+                    val meshCount = remember(focus.conversationID, connectedPeers, sessionStates, groups) {
                         viewModel.groupLiveListenerCount(focus.conversationID)
                     }
-                )
+                    val internetOnlyCount = remember(
+                        focus.conversationID,
+                        connectedPeers,
+                        sessionStates,
+                        groups,
+                        isNostrConnected
+                    ) {
+                        viewModel.groupInternetOnlyListenerCount(focus.conversationID)
+                    }
+                    when {
+                        meshCount > 0 && internetOnlyCount > 0 -> stringResource(
+                            R.string.walkie_nearby_and_online_count,
+                            meshCount,
+                            internetOnlyCount
+                        )
+                        meshCount == 0 && internetOnlyCount > 0 -> stringResource(
+                            R.string.walkie_online_count,
+                            internetOnlyCount
+                        )
+                        else -> stringResource(R.string.walkie_nearby_count, meshCount)
+                    }
+                }
                 WalkieTarget.PublicMesh ->
                     if (alone) "" else stringResource(R.string.walkie_nearby_count, nearbyCount)
             },
             lamp = when {
                 alone -> LinkLamp.SEARCHING
-                readiness == WalkieReadiness.LIVE -> LinkLamp.LIVE
+                readiness == WalkieReadiness.LIVE || readiness == WalkieReadiness.INTERNET -> LinkLamp.LIVE
                 else -> LinkLamp.NOTE
             },
             // The chip already names the tuned channel; the name only appears while dragging,

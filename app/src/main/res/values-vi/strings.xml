@@ -939,6 +939,8 @@
     <string name="walkie_title">Bộ đàm</string>
     <string name="cd_open_walkie">Mở bộ đàm</string>
     <string name="walkie_nearby_count">%1$d người ở gần</string>
+    <string name="walkie_online_count">%1$d người trực tuyến</string>
+    <string name="walkie_nearby_and_online_count">%1$d người ở gần · %2$d người trực tuyến</string>
     <string name="walkie_hold_to_talk">giữ để nói</string>
     <string name="walkie_on_air">đang phát sóng</string>
     <string name="walkie_recording">đang ghi âm</string>

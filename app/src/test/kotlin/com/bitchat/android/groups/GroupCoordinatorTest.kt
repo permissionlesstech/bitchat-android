@@ -820,6 +820,22 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `a member without a visible name is named after their fingerprint`() {
+        val nameless = alice.person.member().copy(nickname = " ")
+        val invited = BitchatGroup(
+            ByteArray(16), "Trip", 1, listOf(nameless, bob.person.member()), alice.fingerprint
+        )
+        val key = GroupKey(ByteArray(32) { 5 })
+        bob.coordinator.onMessage(
+            message(invited, key, alice.person, "hello", nickname = "\u200B"), viaNostr = true
+        )
+        receive(bob, invited, alice, PendingState.INVITE, key)
+
+        val hello = bob.environment.messages[invited.peerID]!!.single { it.content == "hello" }
+        assertEquals("anon${alice.fingerprint.take(4)}", hello.sender)
+    }
+
+    @Test
     fun `messages from the future and messages without text are not shown`() {
         val group = trip(bob)
         fun receive(content: String, offsetMs: Long) = bob.coordinator.onMessage(

@@ -961,6 +961,8 @@
     <string name="walkie_title">ווקי-טוקי</string>
     <string name="cd_open_walkie">פתיחת הווקי-טוקי</string>
     <string name="walkie_nearby_count">%1$d בסביבה</string>
+    <string name="walkie_online_count">מחוברים: %1$d</string>
+    <string name="walkie_nearby_and_online_count">%1$d בסביבה · מחוברים: %2$d</string>
     <string name="walkie_hold_to_talk">לחיצה ארוכה לדיבור</string>
     <string name="walkie_on_air">בשידור</string>
     <string name="walkie_recording">מקליט</string>

@@ -950,6 +950,8 @@
     <string name="walkie_title">بی‌سیم</string>
     <string name="cd_open_walkie">باز کردن بی‌سیم</string>
     <string name="walkie_nearby_count">%1$d نفر در نزدیکی</string>
+    <string name="walkie_online_count">%1$d نفر آنلاین</string>
+    <string name="walkie_nearby_and_online_count">%1$d نفر در نزدیکی · %2$d نفر آنلاین</string>
     <string name="walkie_hold_to_talk">برای صحبت نگه دارید</string>
     <string name="walkie_on_air">روی آنتن</string>
     <string name="walkie_recording">در حال ضبط</string>

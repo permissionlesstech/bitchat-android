@@ -157,3 +157,28 @@ Fixed freshness vectors at synthetic receiver time `1700000000` seconds:
 | `9223372036854775807` | greater than 300 | reject |
 
 Signature and key validation still apply after this freshness check.
+
+## Verification challenge and response TLVs
+
+Inside an established Noise session, `VERIFY_CHALLENGE` (`0x10`) encodes two
+sequential TLVs (`0x01` UTF-8 `noiseKeyHex`, `0x02` `nonceA`) and
+`VERIFY_RESPONSE` (`0x11`) appends a third (`0x03` Ed25519 signature). Each
+TLV header is one unsigned type byte followed by one unsigned 8-bit length byte
+(`0..255`), matching the iOS `UInt8` wire layout.
+
+Decoders must treat length bytes as unsigned integers (`0..255`) and return
+`null` fail-closed whenever fewer than two header bytes remain, the TLV type
+does not match, or the remaining payload is shorter than the declared length.
+High-bit lengths (`0x80..0xFF`) must never sign-extend into negative slice
+bounds.
+
+Fixed TLV vectors (hex):
+
+| Payload (hex) | Parser | Expected result |
+|---|---|---|
+| `0104616263640202cafe` | challenge | `noiseKeyHex = "abcd"`, `nonceA = cafe` |
+| `0104616263640202cafe0303010203` | response | `noiseKeyHex = "abcd"`, `nonceA = cafe`, `signature = 010203` |
+| `01046162` | challenge | reject (`null`, truncated value) |
+| `0204616263640202cafe` | challenge | reject (`null`, wrong type) |
+| `0104616263640202cafe` | response | reject (`null`, missing TLV `0x03`) |
+| `018000` | challenge / response | reject (`null`, unsigned length 128 exceeds remaining bytes) |
