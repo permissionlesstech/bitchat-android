@@ -275,14 +275,23 @@ class ConversationRepository constructor(
     /**
      * Deletes a conversation that [restoreConversationAndWait] may still bring back. Its photos,
      * voice notes and files therefore stay on disk until [deletePendingMedia] is called with the
-     * same [deletionID].
+     * same [deletionID]. Returns what a restore needs besides the messages, or null if the
+     * conversation could not be deleted.
      */
     suspend fun deleteConversationKeepingMediaAndWait(
         conversationID: String,
         aliases: Set<String>,
         deletionID: String
-    ): Boolean = withContext(dispatcher) {
-        deleteConversationLocked(conversationID, aliases, pendingDeletionID = deletionID)
+    ): KeptConversationState? = withContext(dispatcher) {
+        val state = try {
+            KeptConversationState(writtenTo = database.isWrittenTo(aliases + conversationID))
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to read the conversation to delete: ${error.message}")
+            return@withContext null
+        }
+        state.takeIf {
+            deleteConversationLocked(conversationID, aliases, pendingDeletionID = deletionID)
+        }
     }
 
     /**
@@ -310,7 +319,8 @@ class ConversationRepository constructor(
         aliases: Set<String>,
         displayName: String?,
         messages: List<BitchatMessage>,
-        readMessageIDs: Set<String>
+        readMessageIDs: Set<String>,
+        writtenTo: Boolean
     ): Boolean = withContext(dispatcher) {
         try {
             deleteStoredMedia(
@@ -319,7 +329,8 @@ class ConversationRepository constructor(
                     aliases,
                     displayName,
                     messages,
-                    readMessageIDs
+                    readMessageIDs,
+                    writtenTo
                 )
             )
             _storeState.value = ConversationStoreState.Ready
@@ -450,12 +461,43 @@ data class PersistedConversationSnapshot(
     val arrivalSequenceByMessageID: Map<String, Long> = emptyMap()
 )
 
+/** What a deleted conversation's messages do not tell, for a restore. */
+data class KeptConversationState(
+    /** Whether we ever wrote there, even if none of our messages are left. */
+    val writtenTo: Boolean
+)
+
+data class KnownContacts(
+    /** Every ID under which a conversation with a favorite or verified person may be stored. */
+    val conversationIDs: Set<String>,
+    /** False if some could not be looked up, so that a missing ID does not mean a stranger. */
+    val isComplete: Boolean
+)
+
+/**
+ * Tells the people we chose to talk to from strangers, who only get part of the storage.
+ *
+ * Messages are stored and deleted from the start of the process on, so the answers may only need
+ * the given context, not a running mesh or anything else that is set up later.
+ */
+internal interface ConversationTrust {
+    /** Whether we wrote [message]. Must not rely on anything a sender can choose, like a name. */
+    fun isOwnMessage(context: Context, message: BitchatMessage): Boolean
+
+    fun knownContacts(context: Context): KnownContacts
+}
+
 /**
  * Versioned SQLite schema for bounded private-message history.
  *
  * Conversation rows are intentionally tiny and remain until explicit deletion. Message rows are
  * bounded by per-conversation, global-row, and payload-byte limits. Media bytes stay in the app's
  * existing media storage; SQLite only stores the message metadata/path already present in content.
+ *
+ * Anyone nearby can send messages, so what makes room for new ones is not only age: once a global
+ * limit is reached, unread messages, and messages of strangers, may each keep a quarter of it. A
+ * stranger is someone we neither wrote to nor made a favorite nor verified; that goes for a group
+ * we never wrote in as well.
  */
 internal class ConversationDatabase(
     context: Context,
@@ -465,7 +507,8 @@ internal class ConversationDatabase(
     private val maxPayloadBytes: Long = MAX_PAYLOAD_BYTES,
     private val maxMediaBytes: Long = MAX_MEDIA_BYTES,
     private val storageCipher: ConversationStorageCipher =
-        AndroidConversationStorageCipher()
+        AndroidConversationStorageCipher(),
+    private val trust: ConversationTrust = ContactDirectory
 ) : SQLiteOpenHelper(context, databaseName, null, DATABASE_VERSION) {
 
     companion object {
@@ -476,10 +519,36 @@ internal class ConversationDatabase(
         const val MAX_MEDIA_BYTES = 256L * 1024L * 1024L
 
         internal const val DEFAULT_DATABASE_NAME = "private_conversations.db"
-        internal const val DATABASE_VERSION = 5
+        internal const val DATABASE_VERSION = 6
         private const val PRUNE_INTERVAL = 64
         private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
+        private const val SHARE_DIVISOR = 4
+
+        /** That a message is not the latest of its conversation. */
+        private const val HAS_NEWER =
+            "EXISTS (SELECT 1 FROM private_messages AS newer " +
+                "WHERE newer.conversation_id = candidate.conversation_id " +
+                "AND newer.arrival_sequence > candidate.arrival_sequence)"
+        private const val FROM_STRANGER =
+            "candidate.conversation_id IN (SELECT conversation_id FROM conversations " +
+                "WHERE written_to = 0 AND is_contact = 0)"
+        private const val IN_OPENED_CONVERSATION =
+            "candidate.conversation_id IN (SELECT conversation_id FROM private_messages " +
+                "WHERE is_read = 1)"
+
+        private val UNREAD = PruneShare(
+            condition = "candidate.is_read = 0",
+            order = "$FROM_STRANGER DESC, $IN_OPENED_CONVERSATION ASC, $HAS_NEWER DESC, " +
+                "candidate.arrival_sequence ASC"
+        )
+        private val STRANGERS = PruneShare(
+            condition = FROM_STRANGER,
+            order = "$HAS_NEWER DESC, candidate.is_read DESC, candidate.arrival_sequence ASC"
+        )
+
+        /** How many of the [limit] messages of a full conversation may be unread. */
+        fun maxUnreadPerConversation(limit: Int): Int = (limit / 2).coerceAtLeast(1)
     }
 
     private val applicationContext = context.applicationContext
@@ -521,7 +590,9 @@ internal class ConversationDatabase(
                 display_name TEXT,
                 display_name_ciphertext BLOB,
                 created_at INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL
+                updated_at INTEGER NOT NULL,
+                written_to INTEGER NOT NULL DEFAULT 0,
+                is_contact INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -632,6 +703,24 @@ internal class ConversationDatabase(
         if (version == 4) {
             createPendingMediaDeletionsTable(db)
             version = 5
+        }
+        if (version == 5) {
+            db.execSQL(
+                "ALTER TABLE conversations ADD COLUMN written_to INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL(
+                "ALTER TABLE conversations ADD COLUMN is_contact INTEGER NOT NULL DEFAULT 0"
+            )
+            // Who wrote a message is encrypted. Ours were always stored as read, so this includes
+            // every conversation we wrote in, and those we have at least opened.
+            db.execSQL(
+                """
+                UPDATE conversations SET written_to = 1 WHERE conversation_id IN (
+                    SELECT conversation_id FROM private_messages WHERE is_read = 1
+                )
+                """.trimIndent()
+            )
+            version = 6
         }
         check(version == newVersion) {
             "Missing conversation database migration from $version to $newVersion"
@@ -929,6 +1018,7 @@ internal class ConversationDatabase(
             messageInserted = inserted != -1L
             if (inserted != -1L) {
                 registerAttachmentLocked(this, message)
+                markWrittenToLocked(this, normalizedID, message)
             }
             if (inserted == -1L) {
                 val existingConversation = rawQuery(
@@ -1209,6 +1299,16 @@ internal class ConversationDatabase(
             }
         }
 
+    /** Whether we ever wrote in the conversation stored under any of [conversationIDs]. */
+    fun isWrittenTo(conversationIDs: Set<String>): Boolean = writableDatabase.inTransaction {
+        conversationIDs.filter(String::isNotBlank).any { value ->
+            rawQuery(
+                "SELECT 1 FROM conversations WHERE conversation_id = ? AND written_to = 1",
+                arrayOf(resolveStoredConversationLocked(this, value))
+            ).use { it.moveToFirst() }
+        }
+    }
+
     /**
      * The files [deleteConversation] kept for [deletionID] that nothing else uses: no message and
      * no other deletion that can still be undone. With a null [deletionID], as on start, when no
@@ -1309,6 +1409,7 @@ internal class ConversationDatabase(
                 .apply { put("arrival_sequence", sequence) }
             insertOrThrow("private_messages", null, values)
             registerAttachmentLocked(this, message)
+            markWrittenToLocked(this, normalizedID, message)
             ConversationUpsertResult(
                 inserted = true,
                 orphanedMediaPaths = unreferencedAttachmentPathsLocked(this, attachmentCandidates)
@@ -1354,7 +1455,8 @@ internal class ConversationDatabase(
         aliases: Set<String>,
         displayName: String?,
         messages: List<BitchatMessage>,
-        readMessageIDs: Set<String>
+        readMessageIDs: Set<String>,
+        writtenTo: Boolean
     ): Set<String> {
         if (messages.isEmpty()) return emptySet()
         val now = System.currentTimeMillis()
@@ -1381,8 +1483,12 @@ internal class ConversationDatabase(
                     ),
                     SQLiteDatabase.CONFLICT_IGNORE
                 )
-                if (inserted != -1L) registerAttachmentLocked(this, message)
+                if (inserted != -1L) {
+                    registerAttachmentLocked(this, message)
+                    markWrittenToLocked(this, conversationID, message)
+                }
             }
+            if (writtenTo) markWrittenToLocked(this, conversationID)
             updateConversationMetadataLocked(this, conversationID, displayName, now)
         }
         return pruneToRetentionLimits()
@@ -1433,61 +1539,19 @@ internal class ConversationDatabase(
                 }
             }
 
-            var stats = storageStatsLocked(this)
-            while (
-                stats.messageCount > maxMessagesTotal ||
-                stats.payloadBytes > maxPayloadBytes ||
-                stats.mediaBytes > maxMediaBytes
-            ) {
-                val candidateLimit = if (stats.messageCount > maxMessagesTotal) {
-                    (stats.messageCount - maxMessagesTotal)
-                        .coerceAtMost(PRUNE_BATCH_SIZE.toLong())
-                        .toInt()
-                } else {
-                    // Payload sizes vary, so recalculate after each removal instead of
-                    // discarding an entire batch unnecessarily.
-                    1
-                }
-                val candidates = pruneCandidatesLocked(
-                    db = this,
-                    readOnly = true,
-                    preserveLatest = true,
-                    limit = candidateLimit
-                ).ifEmpty {
-                    pruneCandidatesLocked(
-                        db = this,
-                        readOnly = false,
-                        preserveLatest = true,
-                        limit = candidateLimit
-                    )
-                }.ifEmpty {
-                    // A store with one message in every conversation still needs a hard bound.
-                    // Prefer retiring read conversations before unread ones.
-                    pruneCandidatesLocked(
-                        db = this,
-                        readOnly = true,
-                        preserveLatest = false,
-                        limit = candidateLimit
-                    )
-                }.ifEmpty {
-                    pruneCandidatesLocked(
-                        db = this,
-                        readOnly = false,
-                        preserveLatest = false,
-                        limit = candidateLimit
-                    )
-                }
+            var usage = storageUsageLocked(this)
+            if (usage.total.exceedsAny(limits)) {
+                refreshContactsLocked(this)
+                usage = storageUsageLocked(this)
+            }
+            while (usage.total.exceedsAny(limits)) {
+                val candidates = pruneShareLocked(this, usage.total, usage.unread, UNREAD)
+                    .ifEmpty { pruneShareLocked(this, usage.total, usage.strangers, STRANGERS) }
+                    .ifEmpty { pruneOldestLocked(this, usage.total) }
                 if (candidates.isEmpty()) break
-                tombstoneMessagesLocked(this, candidates)
-                val attachmentCandidates = attachmentCandidatesLocked(this, candidates)
-                candidates.forEach { messageID ->
-                    delete("private_messages", "message_id = ?", arrayOf(messageID))
-                }
-                orphanedMediaPaths +=
-                    unreferencedAttachmentPathsLocked(this, attachmentCandidates)
+                orphanedMediaPaths += deleteMessagesLocked(this, candidates)
                 deleteEmptyConversationsLocked(this)
-                pruneDeletedMessageIDsLocked(this)
-                stats = storageStatsLocked(this)
+                usage = storageUsageLocked(this)
             }
         }
         db.rawQuery("PRAGMA incremental_vacuum(128)", null).use { }
@@ -1536,6 +1600,16 @@ internal class ConversationDatabase(
                     "conversation_id = ? COLLATE NOCASE",
                     arrayOf(sourceID)
                 )
+                db.execSQL(
+                    """
+                    UPDATE conversations SET written_to = 1
+                    WHERE conversation_id = ? AND EXISTS (
+                        SELECT 1 FROM conversations AS source
+                        WHERE source.conversation_id = ? AND source.written_to = 1
+                    )
+                    """.trimIndent(),
+                    arrayOf(targetConversationID, sourceID)
+                )
                 db.delete(
                     "conversations",
                     "conversation_id = ? COLLATE NOCASE",
@@ -1560,6 +1634,43 @@ internal class ConversationDatabase(
             effectiveDisplayName,
             now
         )
+    }
+
+    private fun markWrittenToLocked(
+        db: SQLiteDatabase,
+        conversationID: String,
+        message: BitchatMessage
+    ) {
+        if (trust.isOwnMessage(applicationContext, message)) {
+            markWrittenToLocked(db, conversationID)
+        }
+    }
+
+    private fun markWrittenToLocked(db: SQLiteDatabase, conversationID: String) {
+        db.execSQL(
+            "UPDATE conversations SET written_to = 1 WHERE conversation_id = ? AND written_to = 0",
+            arrayOf(conversationID)
+        )
+    }
+
+    /** People become and stop being contacts elsewhere, so this is looked up when it matters. */
+    private fun refreshContactsLocked(db: SQLiteDatabase) {
+        val contacts = trust.knownContacts(applicationContext)
+        if (contacts.isComplete) {
+            db.execSQL("UPDATE conversations SET is_contact = 0 WHERE is_contact = 1")
+        }
+        contacts.conversationIDs.chunked(400).forEach { ids ->
+            val placeholders = ids.joinToString(",") { "?" }
+            db.execSQL(
+                """
+                UPDATE conversations SET is_contact = 1 WHERE conversation_id IN (
+                    SELECT conversation_id FROM conversation_aliases
+                    WHERE alias IN ($placeholders)
+                )
+                """.trimIndent(),
+                ids.toTypedArray()
+            )
+        }
     }
 
     private fun storedConversationDisplayNameLocked(
@@ -1680,6 +1791,14 @@ internal class ConversationDatabase(
         )
         val excess = (count - maxMessagesPerConversation).coerceAtLeast(0L)
         if (excess == 0L) return emptySet()
+        // Whoever writes a lot while we are away must not push out everything we have read.
+        val unread = db.longForQuery(
+            "SELECT COUNT(*) FROM private_messages " +
+                "WHERE conversation_id = ? COLLATE NOCASE AND is_read = 0",
+            arrayOf(conversationID)
+        )
+        val unreadExcess = (unread - maxUnreadPerConversation(maxMessagesPerConversation))
+            .coerceIn(0L, excess)
         return db.rawQuery(
             """
             SELECT message_id
@@ -1690,47 +1809,73 @@ internal class ConversationDatabase(
                     FROM private_messages
                     WHERE conversation_id = ? COLLATE NOCASE
                 )
-            ORDER BY is_read DESC, arrival_sequence ASC
-            LIMIT ?
+            ORDER BY
+                arrival_sequence IN (
+                    SELECT arrival_sequence FROM private_messages
+                    WHERE conversation_id = ? COLLATE NOCASE AND is_read = 0
+                    ORDER BY arrival_sequence ASC
+                    LIMIT $unreadExcess
+                ) DESC,
+                is_read DESC,
+                arrival_sequence ASC
+            LIMIT $excess
             """.trimIndent(),
-            arrayOf(conversationID, conversationID, excess.toString())
+            arrayOf(conversationID, conversationID, conversationID)
         ).use { cursor ->
-            val ids = mutableListOf<String>()
-            while (cursor.moveToNext()) ids.add(cursor.getString(0))
-            val attachmentCandidates = attachmentCandidatesLocked(db, ids)
-            tombstoneMessagesLocked(db, ids)
-            ids.forEach { db.delete("private_messages", "message_id = ?", arrayOf(it)) }
-            pruneDeletedMessageIDsLocked(db)
-            unreferencedAttachmentPathsLocked(db, attachmentCandidates)
-        }
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }.let { deleteMessagesLocked(db, it) }
     }
 
-    private fun storageStatsLocked(db: SQLiteDatabase): ConversationStorageStats =
-        db.rawQuery(
+    /** Deletes messages for good and returns the files nothing refers to any more. */
+    private fun deleteMessagesLocked(db: SQLiteDatabase, messageIDs: List<String>): Set<String> {
+        val attachmentCandidates = attachmentCandidatesLocked(db, messageIDs)
+        tombstoneMessagesLocked(db, messageIDs)
+        messageIDs.forEach { db.delete("private_messages", "message_id = ?", arrayOf(it)) }
+        pruneDeletedMessageIDsLocked(db)
+        return unreferencedAttachmentPathsLocked(db, attachmentCandidates)
+    }
+
+    /**
+     * What all messages, the unread ones, and those of strangers take up. A file several messages
+     * share counts once, and only as unread or as a stranger's if that is true for all of them.
+     */
+    private fun storageUsageLocked(db: SQLiteDatabase): StorageUsage {
+        val (messages, payload) = db.rawQuery(
             """
-            SELECT COUNT(*),
-                COALESCE(SUM(
-                    COALESCE(length(payload_ciphertext), 0)
-                ), 0),
-                COALESCE((
-                    SELECT SUM(unique_attachment.byte_size)
-                    FROM (
-                        SELECT MAX(byte_size) AS byte_size
-                        FROM message_attachments
-                        GROUP BY path_hash
-                    ) AS unique_attachment
-                ), 0)
-            FROM private_messages
+            SELECT COUNT(*), SUM(is_unread), SUM(is_stranger),
+                SUM(size), SUM(size * is_unread), SUM(size * is_stranger)
+            FROM (
+                SELECT length(candidate.payload_ciphertext) AS size,
+                    ${UNREAD.condition} AS is_unread,
+                    ${STRANGERS.condition} AS is_stranger
+                FROM private_messages AS candidate
+            )
             """.trimIndent(),
             null
         ).use { cursor ->
             cursor.moveToFirst()
-            ConversationStorageStats(
-                messageCount = cursor.getLong(0),
-                payloadBytes = cursor.getLong(1),
-                mediaBytes = cursor.getLong(2)
-            )
+            List(3, cursor::getLong) to List(3) { cursor.getLong(3 + it) }
         }
+        val media = db.rawQuery(
+            """
+            SELECT SUM(size), SUM(size * is_unread), SUM(size * is_stranger)
+            FROM (
+                SELECT MAX(attachment.byte_size) AS size,
+                    MIN(${UNREAD.condition}) AS is_unread,
+                    MIN(${STRANGERS.condition}) AS is_stranger
+                FROM message_attachments AS attachment
+                INNER JOIN private_messages AS candidate USING (message_id)
+                GROUP BY attachment.path_hash
+            )
+            """.trimIndent(),
+            null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            List(3, cursor::getLong)
+        }
+        fun amount(index: Int) = StorageAmount(messages[index], payload[index], media[index])
+        return StorageUsage(total = amount(0), unread = amount(1), strangers = amount(2))
+    }
 
     private fun registerAttachmentLocked(db: SQLiteDatabase, message: BitchatMessage) {
         if (message.type !in MEDIA_MESSAGE_TYPES) return
@@ -1863,11 +2008,35 @@ internal class ConversationDatabase(
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
-    private data class ConversationStorageStats(
-        val messageCount: Long,
+    private enum class PruneReadFilter {
+        ANY,
+        READ_ONLY
+    }
+
+    private data class StorageAmount(
+        val messages: Long,
         val payloadBytes: Long,
         val mediaBytes: Long
+    ) {
+        fun exceedsAny(limits: StorageAmount): Boolean =
+            messages > limits.messages ||
+                payloadBytes > limits.payloadBytes ||
+                mediaBytes > limits.mediaBytes
+    }
+
+    private data class StorageUsage(
+        val total: StorageAmount,
+        val unread: StorageAmount,
+        val strangers: StorageAmount
     )
+
+    /**
+     * Messages that may only take up part of the storage once it is full. [condition] and [order],
+     * which says what goes first, are about a row of `private_messages AS candidate`.
+     */
+    private class PruneShare(val condition: String, val order: String)
+
+    private val limits = StorageAmount(maxMessagesTotal.toLong(), maxPayloadBytes, maxMediaBytes)
 
     private data class AttachmentCandidate(
         val pathHash: ByteArray,
@@ -1880,39 +2049,101 @@ internal class ConversationDatabase(
         BitchatMessageType.File
     )
 
-    private fun pruneCandidatesLocked(
+    /** The share of [limit] that unread messages, or those of strangers, may use. */
+    private fun shareOf(limit: Long): Long =
+        if (limit > 0L) (limit / SHARE_DIVISOR).coerceAtLeast(1L) else 0L
+
+    /**
+     * What to delete because [used], the part of [total] that [share] takes up, is over budget for
+     * a limit that is exceeded. Empty if it is not.
+     */
+    private fun pruneShareLocked(
         db: SQLiteDatabase,
-        readOnly: Boolean,
-        preserveLatest: Boolean,
-        limit: Int
+        total: StorageAmount,
+        used: StorageAmount,
+        share: PruneShare
     ): List<String> {
-        val readClause = if (readOnly) "AND candidate.is_read = 1" else ""
-        val newerMessageClause = if (preserveLatest) {
-            """
-            AND EXISTS (
-                SELECT 1
-                FROM private_messages AS newer
-                WHERE newer.conversation_id = candidate.conversation_id
-                    AND newer.arrival_sequence > candidate.arrival_sequence
+        fun excess(select: (StorageAmount) -> Long): Long = minOf(
+            select(total) - select(limits),
+            select(used) - shareOf(select(limits))
+        )
+        val messages = excess(StorageAmount::messages)
+        val payloadBytes = excess(StorageAmount::payloadBytes)
+        return when {
+            messages > 0 -> selectPrunableLocked(db, share.condition, share.order, messages)
+            payloadBytes > 0 -> selectPrunableLocked(
+                db, share.condition, share.order, payloadBytes = payloadBytes
             )
-            """.trimIndent()
-        } else {
-            ""
+            // Files differ in size and may be shared, so look again after each one.
+            excess(StorageAmount::mediaBytes) > 0 -> selectPrunableLocked(
+                db,
+                """
+                candidate.message_id IN (
+                    SELECT message_id FROM message_attachments WHERE path_hash IN (
+                        SELECT attachment.path_hash
+                        FROM message_attachments AS attachment
+                        INNER JOIN private_messages AS candidate USING (message_id)
+                        GROUP BY attachment.path_hash
+                        HAVING MIN(${share.condition}) = 1 AND MAX(attachment.byte_size) > 0
+                    )
+                )
+                """.trimIndent(),
+                share.order,
+                messages = 1
+            )
+            else -> emptyList()
         }
-        return db.rawQuery(
-            """
-            SELECT candidate.message_id
-            FROM private_messages AS candidate
-            WHERE 1 = 1
-            $newerMessageClause
-            $readClause
-            ORDER BY candidate.arrival_sequence ASC
-            LIMIT $limit
-            """.trimIndent(),
-            null
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) add(cursor.getString(0))
+    }
+
+    /** What to delete when everybody is within budget: the oldest, read messages first. */
+    private fun pruneOldestLocked(db: SQLiteDatabase, total: StorageAmount): List<String> {
+        val messages = total.messages - limits.messages
+        val payloadBytes = total.payloadBytes - limits.payloadBytes
+        fun oldest(readFilter: PruneReadFilter, preserveLatest: Boolean): List<String> {
+            val condition = listOfNotNull(
+                "candidate.is_read = 1".takeIf { readFilter == PruneReadFilter.READ_ONLY },
+                HAS_NEWER.takeIf { preserveLatest }
+            ).joinToString(" AND ").ifEmpty { "1" }
+            val order = "candidate.arrival_sequence ASC"
+            return when {
+                messages > 0 -> selectPrunableLocked(db, condition, order, messages)
+                payloadBytes > 0 ->
+                    selectPrunableLocked(db, condition, order, payloadBytes = payloadBytes)
+                else -> selectPrunableLocked(db, condition, order, messages = 1)
+            }
+        }
+        return oldest(PruneReadFilter.READ_ONLY, preserveLatest = true)
+            .ifEmpty { oldest(PruneReadFilter.ANY, preserveLatest = true) }
+            // A store with one message in every conversation still needs a hard bound.
+            .ifEmpty { oldest(PruneReadFilter.READ_ONLY, preserveLatest = false) }
+            .ifEmpty { oldest(PruneReadFilter.ANY, preserveLatest = false) }
+    }
+
+    /**
+     * The first messages by [order] that match [condition]: as many as [messages] says, or enough
+     * to free [payloadBytes].
+     */
+    private fun selectPrunableLocked(
+        db: SQLiteDatabase,
+        condition: String,
+        order: String,
+        messages: Long = Long.MAX_VALUE,
+        payloadBytes: Long = Long.MAX_VALUE
+    ): List<String> = db.rawQuery(
+        """
+        SELECT candidate.message_id, length(candidate.payload_ciphertext)
+        FROM private_messages AS candidate
+        WHERE $condition
+        ORDER BY $order
+        LIMIT ${minOf(messages, PRUNE_BATCH_SIZE.toLong())}
+        """.trimIndent(),
+        null
+    ).use { cursor ->
+        buildList {
+            var freed = 0L
+            while (freed < payloadBytes && cursor.moveToNext()) {
+                add(cursor.getString(0))
+                freed += cursor.getLong(1)
             }
         }
     }

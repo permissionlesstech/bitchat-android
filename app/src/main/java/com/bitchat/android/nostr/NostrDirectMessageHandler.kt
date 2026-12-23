@@ -236,8 +236,8 @@ class NostrDirectMessageHandler(
             isRelay = false,
             isPrivate = true,
             recipientNickname = senderDisplayName(conversationID, peerPubkey, geohash = ""),
-            // Set to this device's peer ID when stored, like messages sent from here.
-            senderPeerID = null,
+            // As in messages sent from here, so it stays outgoing after a nickname change.
+            senderPeerID = ContactDirectory.ownPeerID(application),
             senderNostrPubkey = localPubkey,
             // Plain NIP-17 clients never acknowledge, so "sent" is the most that is known.
             deliveryStatus = DeliveryStatus.Sent

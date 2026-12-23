@@ -484,16 +484,13 @@ class PrivateChatManager(
     /**
      * Durably records a message this account sent from another client (a NIP-17 self-copy) as
      * outgoing history. It is never counted as unread and never triggers receipts.
-     *
-     * The copy carries this device's peer ID, as messages sent from here do, so it stays on the
-     * outgoing side after a nickname change.
      */
     suspend fun recordOutgoingCopyDurably(conversationID: String, message: BitchatMessage): Boolean {
         if (isPeerBlocked(conversationID)) return false
         messageManager.initializePrivateChat(conversationID)
         return messageManager.addPrivateMessageDurably(
             peerID = conversationID,
-            message = message.copy(senderPeerID = noiseSessionDelegate.getMyPeerID()),
+            message = message,
             forceRead = true
         )
     }

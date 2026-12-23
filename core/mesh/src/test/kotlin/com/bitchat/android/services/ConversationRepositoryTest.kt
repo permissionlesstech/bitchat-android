@@ -4,6 +4,7 @@ import java.io.File
 import com.bitchat.android.model.BitchatMessageType
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -11,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -218,7 +220,8 @@ class ConversationRepositoryTest {
         assertTrue(photo.exists())
         assertTrue(runBlocking {
             repository.restoreConversationAndWait(
-                "peer-alice", setOf("peer-alice"), "alice", listOf(message), setOf(message.id)
+                "peer-alice", setOf("peer-alice"), "alice", listOf(message), setOf(message.id),
+                writtenTo = false
             )
         })
         repository.deletePendingMedia(undone)
@@ -228,6 +231,50 @@ class ConversationRepositoryTest {
         repository.deletePendingMedia(deleteKeepingMedia())
         runBlocking { repository.awaitPendingWrites() }
         assertFalse(photo.exists())
+    }
+
+    @Test
+    fun `an undone deletion remembers that we wrote there after our messages are gone`() {
+        val identity = SecureIdentityStateManager(
+            context.getSharedPreferences("identity-${UUID.randomUUID()}", Context.MODE_PRIVATE),
+            testOnly = true
+        )
+        val publicKey = ByteArray(32) { 7 }
+        identity.saveStaticKey(ByteArray(32) { 8 }, publicKey)
+        val previousProvider = ContactDirectory.identityManagerProvider
+        ContactDirectory.identityManagerProvider = { identity }
+        ContactDirectory.initialize(context) { null }
+        repository = openRepository(InMemoryConversationStorageCipher())
+        AppStateStore.clear()
+        AppStateStore.setConversationRepositoryForTest(repository)
+        try {
+            val received = BitchatMessage(
+                id = "received", sender = "alice", content = "hello", timestamp = Date(100L),
+                isPrivate = true
+            )
+            store(received)
+            store(
+                received.copy(
+                    id = "ours", sender = "me",
+                    senderPeerID = ContactIdentityResolver.fingerprintHex(publicKey).take(16)
+                )
+            )
+            repository.deleteMessage("ours")
+
+            runBlocking {
+                repeat(2) {
+                    val deletion =
+                        AppStateStore.deletePrivateConversationAndWait("peer-alice")!!
+                    assertEquals(setOf("received"), deletion.messageIDs)
+                    assertTrue(deletion.writtenTo)
+                    assertTrue(AppStateStore.restoreDeletedConversation(deletion))
+                }
+            }
+        } finally {
+            AppStateStore.clear()
+            AppStateStore.setConversationRepositoryForTest(null)
+            ContactDirectory.identityManagerProvider = previousProvider
+        }
     }
 
     @Test
@@ -324,7 +371,7 @@ class ConversationRepositoryTest {
     /** Returns the deletion's ID. */
     private fun deleteKeepingMedia(conversationID: String = "peer-alice"): String {
         val deletionID = UUID.randomUUID().toString()
-        assertTrue(
+        assertNotNull(
             runBlocking {
                 repository.deleteConversationKeepingMediaAndWait(
                     conversationID, setOf(conversationID), deletionID

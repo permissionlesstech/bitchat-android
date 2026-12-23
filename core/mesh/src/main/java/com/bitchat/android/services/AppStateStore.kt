@@ -874,15 +874,11 @@ object AppStateStore {
             buildDeletedConversationLocked(peerOrConversationID)
         }
         val repository = conversationRepository ?: return null
-        if (
-            !repository.deleteConversationKeepingMediaAndWait(
-                deletion.conversationID,
-                deletion.aliases,
-                deletion.deletionID
-            )
-        ) {
-            return null
-        }
+        val keptState = repository.deleteConversationKeepingMediaAndWait(
+            deletion.conversationID,
+            deletion.aliases,
+            deletion.deletionID
+        ) ?: return null
         synchronized(this) {
             val updated = _privateMessages.value.toMutableMap()
             updated.keys.toList().forEach { key ->
@@ -916,7 +912,7 @@ object AppStateStore {
                 _selectedPrivateChatPeer.value = null
             }
         }
-        return deletion
+        return deletion.copy(writtenTo = keptState.writtenTo)
     }
 
     suspend fun restoreDeletedConversation(
@@ -935,7 +931,8 @@ object AppStateStore {
                 aliases = deletion.aliases,
                 displayName = restoredDisplayName,
                 messages = deletion.messages,
-                readMessageIDs = deletion.readMessageIDs
+                readMessageIDs = deletion.readMessageIDs,
+                writtenTo = deletion.writtenTo
             )
         ) {
             return false
@@ -1358,9 +1355,18 @@ object AppStateStore {
             val excess =
                 messages.size - ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION
             if (excess > 0) {
-                val removable = messages
-                    .dropLast(1)
-                    .sortedWith(privateMessagePruneComparator())
+                // The same rule as in the database: unread messages first, but only while they
+                // make up more than their part of the conversation.
+                val unreadExcess = messages.count { it.id !in _readPrivateMessageIDs.value } -
+                    ConversationDatabase.maxUnreadPerConversation(
+                        ConversationDatabase.MAX_MESSAGES_PER_CONVERSATION
+                    )
+                val byPriority = messages.dropLast(1).sortedWith(privateMessagePruneComparator())
+                val removable = byPriority
+                    .filter { it.id !in _readPrivateMessageIDs.value }
+                    .take(unreadExcess.coerceIn(0, excess))
+                    .plus(byPriority)
+                    .distinctBy { it.id }
                     .take(excess)
                     .mapTo(linkedSetOf()) { it.id }
                 removedIDs.addAll(removable)
@@ -1472,6 +1478,8 @@ data class DeletedPrivateConversation(
     val wasPinned: Boolean = false,
     val wasMuted: Boolean = false,
     val draft: String? = null,
+    /** Whether we ever wrote there, even if none of our messages are left. */
+    val writtenTo: Boolean = false,
     /** Names the files this deletion keeps for an undo, apart from those of other deletions. */
     val deletionID: String = java.util.UUID.randomUUID().toString()
 ) {
