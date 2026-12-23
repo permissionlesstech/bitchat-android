@@ -93,7 +93,7 @@ class CashuPaymentChipTest {
         }
 
         composeRule.onNodeWithText(spoofedHost, useUnmergedTree = true).assertLosesItsStart()
-        composeRule.onNodeWithText("500 sat", substring = true, useUnmergedTree = true)
+        composeRule.onNodeWithText("₿500", substring = true, useUnmergedTree = true)
             .assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Clear", useUnmergedTree = true)
             .assertIsDisplayed()

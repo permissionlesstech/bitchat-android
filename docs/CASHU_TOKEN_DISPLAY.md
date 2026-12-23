@@ -13,6 +13,15 @@ a token's structure or mint identity is ambiguous.
 - V4 (`cashuB`) CBOR maps reject duplicate text keys in both display and strict
   modes.
 
+## Amounts
+
+Amounts in the `sat` unit, or without a unit, use the
+[BIP 177](https://github.com/bitcoin/bips/blob/master/bip-0177.mediawiki)
+notation: `₿` directly followed by the whole number of base units, grouped with
+commas in every locale (`₿10,000` for 10,000 sat). Other units keep the name
+given in the token, `msat` and `btc` included. Currency units with minor digits
+are shown with their decimals (`9.01 usd`).
+
 ## Mint URL identity
 
 Mint URLs are canonicalized before comparing V3 entries or deriving a display

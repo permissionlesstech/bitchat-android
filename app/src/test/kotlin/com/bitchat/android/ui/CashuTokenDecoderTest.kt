@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import java.util.Locale
 
 class CashuTokenDecoderTest {
     @Test
@@ -17,7 +18,7 @@ class CashuTokenDecoderTest {
         val info = CashuTokenDecoder.decode(token, strict = true)
 
         assertEquals(21L, info?.amount)
-        assertEquals("21 sat", info?.displayAmount)
+        assertEquals("₿21", info?.displayAmount)
         assertEquals("mint.example.com", info?.mintHost)
         assertEquals("lunch", info?.memo)
     }
@@ -41,10 +42,36 @@ class CashuTokenDecoderTest {
     @Test
     fun `display amount keeps units outside the currency table as integers`() {
         val minorUnits = mapOf("USD" to 2, "JPY" to 0)
-        assertEquals("21 sat", CashuTokenDecoder.formatDisplayAmount(21, "sat", minorUnits))
         assertEquals("21 btc", CashuTokenDecoder.formatDisplayAmount(21, "btc", minorUnits))
         assertEquals("9.01 usd", CashuTokenDecoder.formatDisplayAmount(901, "usd", minorUnits))
         assertEquals("901 jpy", CashuTokenDecoder.formatDisplayAmount(901, "jpy", minorUnits))
+    }
+
+    @Test
+    fun `bitcoin amounts use the bip 177 notation`() {
+        assertEquals("₿21", CashuTokenDecoder.formatDisplayAmount(21, "sat"))
+        assertEquals("₿10,000", CashuTokenDecoder.formatDisplayAmount(10_000, "sat"))
+        assertEquals("₿100,000,000", CashuTokenDecoder.formatDisplayAmount(100_000_000, "SAT"))
+        assertEquals("₿1,000", CashuTokenDecoder.formatDisplayAmount(1_000, null))
+    }
+
+    @Test
+    fun `bitcoin units other than the base unit keep their name`() {
+        assertEquals("21000 msat", CashuTokenDecoder.formatDisplayAmount(21_000, "msat"))
+        assertEquals("1 btc", CashuTokenDecoder.formatDisplayAmount(1, "btc"))
+    }
+
+    @Test
+    fun `bitcoin amounts look the same in every locale`() {
+        val previous = Locale.getDefault()
+        try {
+            listOf("de", "ar-EG", "hi").forEach { tag ->
+                Locale.setDefault(Locale.forLanguageTag(tag))
+                assertEquals(tag, "₿10,000", CashuTokenDecoder.formatDisplayAmount(10_000, "sat"))
+            }
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test

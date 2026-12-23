@@ -1298,6 +1298,8 @@ internal fun CashuPaymentChip(
                         color = palette.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // The ₿ can come from a taller fallback font, which moves the line down.
+                        modifier = Modifier.alignByBaseline(),
                     )
                 }
                 if (mintHost != null) {
@@ -1305,7 +1307,7 @@ internal fun CashuPaymentChip(
                         host = mintHost,
                         style = style,
                         color = palette.ink,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
                     )
                 }
             }

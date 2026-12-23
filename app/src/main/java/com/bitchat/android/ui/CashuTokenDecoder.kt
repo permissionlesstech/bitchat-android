@@ -23,6 +23,7 @@ object CashuTokenDecoder {
     const val MAX_TOKEN_LENGTH = 60_000
     private const val MAX_AMOUNT = 2_100_000_000_000_000L
     private const val MAX_JSON_DEPTH = 16
+    private const val BITCOIN_BASE_UNIT = "sat"
 
     data class TokenInfo(
         val version: Char,
@@ -36,13 +37,20 @@ object CashuTokenDecoder {
             get() = formatDisplayAmount(amount, unit)
     }
 
+    /**
+     * Bitcoin amounts use the BIP 177 notation: the base unit is the bitcoin, so 10,000 sat is
+     * "₿10,000". Any other unit, "msat" and "btc" included, keeps the name the token gives it.
+     */
     internal fun formatDisplayAmount(
         amount: Long?,
         unit: String?,
         minorUnits: Map<String, Int> = platformMinorUnits,
     ): String? {
         val value = amount ?: return null
-        val displayUnit = unit ?: "sat"
+        val displayUnit = unit ?: BITCOIN_BASE_UNIT
+        if (displayUnit.equals(BITCOIN_BASE_UNIT, ignoreCase = true)) {
+            return "₿" + String.format(Locale.ROOT, "%,d", value)
+        }
         val minorDigits = minorUnits[displayUnit.uppercase(Locale.ROOT)]?.takeIf { it > 0 }
         val formatted = if (minorDigits == null) {
             value.toString()
