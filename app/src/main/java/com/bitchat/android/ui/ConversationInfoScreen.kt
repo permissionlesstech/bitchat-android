@@ -30,12 +30,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -224,7 +227,7 @@ private fun RowScope.OverviewActionButton(
         modifier = Modifier
             // Side by side at their full width, or narrower where that does not fit.
             .weight(1f, fill = false)
-            .width(OverviewActionWidth)
+            .width(OverviewActionWidth * LocalDensity.current.fontScale.coerceAtLeast(1f))
             .then(modifier)
             .semantics { contentDescription = spokenLabel },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -249,7 +252,11 @@ private fun RowScope.OverviewActionButton(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                // One long word, as in German, in large type.
+                hyphens = Hyphens.Auto,
+                lineBreak = LineBreak.Paragraph
+            ),
             color = palette.inkMuted,
             textAlign = TextAlign.Center,
             maxLines = 2,
