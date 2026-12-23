@@ -619,7 +619,7 @@ class NostrTransport internal constructor(
     private fun standardRumorCreatedAt(recipientHex: String, content: String): Int {
         val key = MessageDigest.getInstance("SHA-256")
             .digest("$recipientHex|$content".toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .toHexString()
         return synchronized(lastRumorCreatedAt) {
             val previous = lastRumorCreatedAt[key]
             val now = nowSeconds()
