@@ -27,7 +27,10 @@ host for V3 and V4 tokens:
   `https://mint.example.com/` and `https://mint.example.com` share one identity.
 - All non-root paths, including trailing slashes (`/mint` vs `/mint/`), multiple
   slashes (`//`), queries, and fragments are preserved verbatim.
-- The display host is the lowercased canonical host truncated to 48 characters.
+- The display host is the full lowercased canonical host. Where it does not fit on
+  one line, its start is replaced by an ellipsis, never its end: the end says who
+  owns the host, and anyone can put a trusted name in front of their own.
+  Screen readers get the full host.
 
 ## Single-mint V3 rule
 

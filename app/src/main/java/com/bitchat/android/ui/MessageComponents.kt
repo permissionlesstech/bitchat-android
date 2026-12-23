@@ -84,6 +84,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1282,14 +1283,32 @@ internal fun CashuPaymentChip(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MonoLabel(text = ticketLabel, color = palette.accentOrange)
-            Text(
-                text = primaryLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            Row(modifier = Modifier.weight(1f, fill = false)) {
+                val mintHost = info?.mintHost
+                val amount = info?.displayAmount?.let(RtlBidiHelper::isolateLtr)
+                val style = MaterialTheme.typography.labelLarge
+                if (amount != null || mintHost == null) {
+                    Text(
+                        text = when {
+                            amount == null -> primaryLabel
+                            mintHost == null -> amount
+                            else -> "$amount · "
+                        },
+                        style = style,
+                        color = palette.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (mintHost != null) {
+                    CashuMintHost(
+                        host = mintHost,
+                        style = style,
+                        color = palette.ink,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
             if (onClear != null) {
                 Box(
                     modifier = Modifier
@@ -1356,12 +1375,10 @@ internal fun CashuPaymentChip(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(
-                    text = info?.mintHost ?: stringResource(R.string.cashu_pay_via),
+                CashuMintHost(
+                    host = info?.mintHost,
                     style = PaperType.monoValue,
                     color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 info?.memo?.let {
                     Text(
@@ -1432,6 +1449,27 @@ internal fun CashuPaymentChip(
             )
         }
     }
+}
+
+/**
+ * The mint of a token on one line. The end of a host name says who owns it, so a name that is too
+ * long loses its start: anybody can put a trusted name in front of their own.
+ */
+@Composable
+private fun CashuMintHost(
+    host: String?,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = host ?: stringResource(R.string.cashu_pay_via),
+        style = if (host == null) style else style.copy(textDirection = TextDirection.Ltr),
+        color = color,
+        maxLines = 1,
+        overflow = if (host == null) TextOverflow.Ellipsis else TextOverflow.StartEllipsis,
+        modifier = modifier,
+    )
 }
 
 /** Vertical dotted rule between a ticket's stub and body. */

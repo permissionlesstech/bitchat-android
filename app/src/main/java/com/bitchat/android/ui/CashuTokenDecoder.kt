@@ -28,6 +28,7 @@ object CashuTokenDecoder {
         val version: Char,
         val amount: Long?,
         val unit: String?,
+        /** In full. If it does not fit, only its start may be cut off: its end says whose it is. */
         val mintHost: String?,
         val memo: String?
     ) {
@@ -320,7 +321,7 @@ object CashuTokenDecoder {
             if (port != null) append(':').append(port)
             append(path).append(query).append(fragment)
         }
-        return canonical to host.take(48)
+        return canonical to host
     }
 
     private fun sanitizeUnit(value: String?): String? =

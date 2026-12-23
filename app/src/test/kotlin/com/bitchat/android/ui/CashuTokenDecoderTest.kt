@@ -145,6 +145,15 @@ class CashuTokenDecoderTest {
     }
 
     @Test
+    fun `a long mint host keeps the end that says whose it is`() {
+        val host = "mint.trusted.example." + "a".repeat(60) + ".attacker.example"
+        val token = v3Token("""{"token":[{"mint":"https://$host","proofs":[{"amount":1}]}]}""")
+
+        assertEquals(host, CashuTokenDecoder.decode(token, strict = true)?.mintHost)
+        assertEquals(host, CashuTokenDecoder.decode(token)?.mintHost)
+    }
+
+    @Test
     fun `literal cashu mint identity contract vectors match strict and display decoding`() {
         val stream = requireNotNull(javaClass.getResourceAsStream("/contracts/cashu-mint-identity-v1.csv"))
         stream.bufferedReader().useLines { lines ->
