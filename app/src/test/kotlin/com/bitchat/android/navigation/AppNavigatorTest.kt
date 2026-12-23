@@ -1,5 +1,6 @@
 package com.bitchat.android.navigation
 
+import kotlin.reflect.KClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -157,12 +158,17 @@ class AppNavigatorTest {
             ChatRoute,
             MeshPeerListRoute,
             PrivateChatRoute("conv-1"),
+            ConversationInfoRoute("conv-1"),
+            SharedMediaRoute("conv-1"),
             AboutRoute,
             DebugSettingsRoute,
             LocationChannelsRoute,
             PlaceFeedRoute,
             VerificationRoute(null),
             VerificationRoute("peer-1"),
+            VerificationRoute(scans = true),
+            VerificationRoute("peer-1", scans = true),
+            ProfileRoute,
             ChatUserRoute("alice", null),
             ChatUserRoute("alice", "msg-1"),
             SecurityVerificationRoute("conv-1"),
@@ -170,13 +176,74 @@ class AppNavigatorTest {
             WalkieTalkieRoute(peerID = "peer-1", meshPeerID = "mesh-1", displayName = "alice")
         )
         val coveredClasses = sampleRoutes.map { it::class }.toSet()
-        val declaredClasses = AppRoute::class.sealedSubclasses.toSet()
+        val declaredClasses = leafClasses(AppRoute::class)
         assertEquals("Every AppRoute subtype must be covered by codec tests", declaredClasses, coveredClasses)
 
         sampleRoutes.forEach { route ->
             val encoded = AppRouteCodec.encode(route)
             assertEquals(route, encoded?.let(AppRouteCodec::decode))
         }
+    }
+
+    private fun leafClasses(type: KClass<out AppRoute>): Set<KClass<out AppRoute>> =
+        if (type.isSealed) type.sealedSubclasses.flatMap(::leafClasses).toSet() else setOf(type)
+
+    @Test
+    fun `a chat stays open while its overview is in front, and ends with the last of the two`() {
+        val chat = PrivateChatRoute("peer-a")
+        val info = ConversationInfoRoute("peer-a")
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(chat)
+        nav.goTo(info)
+        assertTrue(nav.staysInConversation(left = chat))
+
+        // Verification opens as a sheet over the overview.
+        nav.goTo(SecurityVerificationRoute("peer-a"))
+        assertTrue(nav.staysInConversation(left = chat))
+
+        nav.goBack()
+        nav.goBack()
+        assertTrue(nav.staysInConversation(left = info))
+
+        nav.goBack()
+        assertFalse(nav.staysInConversation(left = chat))
+    }
+
+    @Test
+    fun `a chat stays open under another one until it leaves the stack`() {
+        val chat = PrivateChatRoute("peer-a")
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(chat)
+        // The activity is destroyed with the page still on the stack.
+        assertFalse(nav.staysInConversation(left = chat))
+
+        // A group, one of its members, and the chat with them.
+        val member = ConversationInfoRoute("peer-b")
+        nav.goTo(member)
+        assertTrue(nav.staysInConversation(left = chat))
+        nav.goTo(PrivateChatRoute("peer-b"))
+        assertTrue(nav.staysInConversation(left = member))
+
+        nav.popTo(chat)
+        assertFalse(nav.staysInConversation(left = PrivateChatRoute("peer-b")))
+        nav.popTo(ChatRoute)
+        nav.goTo(member)
+        assertFalse(nav.staysInConversation(left = chat))
+    }
+
+    @Test
+    fun `a profile alone does not count as an open chat`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(ConversationInfoRoute("peer-a"))
+        assertFalse(nav.isChatOpen("peer-a"))
+
+        nav.goTo(PrivateChatRoute("peer-a"))
+        assertTrue(nav.isChatOpen("peer-a"))
+        nav.goTo(SharedMediaRoute("peer-a"))
+        assertTrue(nav.isChatOpen("peer-a"))
     }
 
     @Test
@@ -251,5 +318,27 @@ class AppNavigatorTest {
 
         nav.switchRoot(ChatRoute)
         assertEquals(listOf(ChatRoute, MeshPeerListRoute), nav.backStack.toList())
+    }
+
+    @Test
+    fun `going somewhere is reported but a screen removing itself is not`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        var reports = 0
+        nav.onUserNavigation = { reports++ }
+
+        nav.goTo(MeshPeerListRoute)
+        assertEquals(1, reports)
+        nav.remove(MeshPeerListRoute)
+        assertEquals(1, reports)
+        nav.goTo(MeshPeerListRoute)
+        nav.goBack()
+        assertEquals(3, reports)
+        nav.popTo(ChatRoute)
+        assertEquals(4, reports)
+        nav.switchRoot(ChatRoute)
+        assertEquals("no switch", 4, reports)
+        nav.switchRoot(StartupErrorRoute)
+        assertEquals(5, reports)
     }
 }

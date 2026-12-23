@@ -1,28 +1,19 @@
 package com.bitchat.android.ui.debug
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,22 +27,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.bitchat.android.ui.AboutCardShape
-import com.bitchat.android.ui.AboutHorizontalPadding
-import com.bitchat.android.ui.AboutSectionLabel
-import com.bitchat.android.ui.SheetRowHorizontal
-import com.bitchat.android.ui.SheetRowVertical
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperCardSlice
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
+import com.bitchat.android.core.ui.component.paper.PaperSlider
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.pressScaleClickable
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import kotlin.math.roundToInt
 
-/** Uppercase section label with an optional action, e.g. `CLEAR`, on the right. */
+/** Section label with an optional action, e.g. `Clear`, on the right. */
 @Composable
 internal fun DebugSectionHeader(
     label: String,
@@ -59,45 +49,53 @@ internal fun DebugSectionHeader(
     actionEnabled: Boolean = true,
     onAction: () -> Unit = {}
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Bottom
-    ) {
-        AboutSectionLabel(text = label, modifier = Modifier.weight(1f))
-        if (actionLabel != null) {
-            Text(
-                text = actionLabel.uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
-                color = if (actionEnabled) colorScheme.primary else LocalBitchatPalette.current.textTertiary,
-                modifier = Modifier
-                    .pressScaleClickable(
-                        onClick = onAction,
-                        enabled = actionEnabled,
-                        onClickLabel = actionLabel,
-                        pressedScale = 0.92f
-                    )
-                    .padding(start = 16.dp, end = AboutHorizontalPadding, top = 24.dp, bottom = 8.dp)
-            )
+    PaperSectionHeader(
+        text = label,
+        modifier = Modifier.padding(
+            start = PaperSpacing.Screen,
+            end = PaperSpacing.Screen,
+            top = PaperSpacing.Group
+        ),
+        trailing = actionLabel?.let {
+            { DebugTextAction(text = it, onClick = onAction, enabled = actionEnabled) }
         }
-    }
+    )
+}
+
+/** A quiet text action: ink that opens or does something, red when it takes something away. */
+@Composable
+internal fun DebugTextAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    color: Color = LocalPaperPalette.current.link
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (enabled) color else LocalPaperPalette.current.inkFaint.copy(alpha = 0.6f),
+        maxLines = 1,
+        modifier = modifier
+            .pressScaleClickable(
+                onClick = onClick,
+                enabled = enabled,
+                onClickLabel = text,
+                pressedScale = 0.92f
+            )
+            .padding(horizontal = 6.dp, vertical = 8.dp)
+    )
 }
 
 /** The grouped card every debug section sits in; same surface as the Settings tab. */
 @Composable
 internal fun DebugCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
+    PaperCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding),
-        shape = AboutCardShape,
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), content = content)
-    }
+            .padding(horizontal = PaperSpacing.Screen),
+        content = content
+    )
 }
 
 /**
@@ -113,25 +111,13 @@ internal fun <T : Any> LazyListScope.debugCardItems(
 ) {
     if (items.isEmpty()) {
         item(key = "$keyPrefix:empty") {
-            DebugCard { DebugCaption(emptyText, Modifier.padding(SheetRowHorizontal)) }
+            DebugCard { DebugCaption(emptyText, Modifier.padding(PaperSpacing.Card)) }
         }
         return
     }
     itemsIndexed(items, key = { _, item -> "$keyPrefix:${key(item)}" }) { index, item ->
-        val square = CornerSize(0.dp)
-        val shape = AboutCardShape.copy(
-            topStart = if (index == 0) AboutCardShape.topStart else square,
-            topEnd = if (index == 0) AboutCardShape.topEnd else square,
-            bottomStart = if (index == items.lastIndex) AboutCardShape.bottomStart else square,
-            bottomEnd = if (index == items.lastIndex) AboutCardShape.bottomEnd else square
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AboutHorizontalPadding)
-                .background(MaterialTheme.colorScheme.surface, shape)
-        ) {
-            row(index, item)
+        PaperCardSlice(isFirst = index == 0, isLast = index == items.lastIndex) {
+            Column(Modifier.fillMaxWidth()) { row(index, item) }
         }
     }
 }
@@ -141,14 +127,29 @@ internal fun <T : Any> LazyListScope.debugCardItems(
 internal fun DebugCaption(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    color: Color = LocalPaperPalette.current.inkMuted,
     textAlign: TextAlign? = null
 ) {
     Text(
         text = text,
-        fontFamily = BitchatFontFamily,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        textAlign = textAlign,
+        modifier = modifier
+    )
+}
+
+/** A machine value: counts, rates, IDs, addresses. */
+@Composable
+internal fun DebugMono(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = LocalPaperPalette.current.inkMuted,
+    textAlign: TextAlign? = null
+) {
+    Text(
+        text = text,
+        style = PaperType.monoValue,
         color = color,
         textAlign = textAlign,
         modifier = modifier
@@ -160,42 +161,42 @@ internal fun DebugCaption(
 internal fun DebugFootnote(text: String) {
     DebugCaption(
         text = text,
-        color = LocalBitchatPalette.current.textTertiary,
+        color = LocalPaperPalette.current.inkFaint,
         modifier = Modifier.padding(
-            start = AboutHorizontalPadding + SheetRowHorizontal,
-            end = AboutHorizontalPadding + SheetRowHorizontal,
+            start = PaperSpacing.Screen + 6.dp,
+            end = PaperSpacing.Screen + 6.dp,
             top = 8.dp
         )
     )
 }
 
-/** Label on the left, value on the right. */
+/** Label on the left, machine value on the right. */
 @Composable
 internal fun DebugValueRow(label: String, value: String) {
-    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = SheetRowHorizontal, vertical = 11.dp),
+            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = label,
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            color = colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalPaperPalette.current.inkMuted
         )
-        Text(
+        DebugMono(
             text = value,
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            color = colorScheme.onSurface,
+            color = LocalPaperPalette.current.ink,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f)
         )
     }
 }
+
+/** Dividers between [DebugDeviceRow]s start under the text, after the dot. */
+internal val DebugDeviceDividerInset = PaperSpacing.Card + 10.dp + 14.dp
 
 /** A radio neighbour: colored dot, who it is, how it is linked, and one action. */
 @Composable
@@ -204,52 +205,38 @@ internal fun DebugDeviceRow(
     title: String,
     subtitle: String,
     actionLabel: String? = null,
-    actionColor: Color = MaterialTheme.colorScheme.primary,
+    actionColor: Color = LocalPaperPalette.current.link,
     onAction: () -> Unit = {}
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = SheetRowHorizontal, end = 12.dp),
+            .heightIn(min = 56.dp)
+            .padding(start = PaperSpacing.Card, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .background(dotColor, CircleShape)
-        )
-        Spacer(Modifier.width(14.dp))
+        PaperDot(color = dotColor, size = 10.dp)
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = SheetRowVertical),
+                .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = title,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge,
+                color = LocalPaperPalette.current.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            DebugCaption(subtitle)
+            DebugMono(subtitle)
         }
         if (actionLabel != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = actionLabel.uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
+            DebugTextAction(
+                text = actionLabel,
+                onClick = onAction,
                 color = actionColor,
-                maxLines = 1,
-                modifier = Modifier
-                    .pressScaleClickable(onClick = onAction, onClickLabel = actionLabel, pressedScale = 0.92f)
-                    .padding(horizontal = 4.dp, vertical = 16.dp)
+                modifier = Modifier.padding(vertical = 6.dp)
             )
         }
     }
@@ -271,7 +258,7 @@ internal fun DebugSlider(
     valueText: ((Int) -> String)? = null,
     onCommit: (Int) -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     var draft by remember(value) { mutableStateOf<Int?>(null) }
     LaunchedEffect(interactionSource) {
@@ -293,25 +280,20 @@ internal fun DebugSlider(
     val labelText = label(shown)
     val trailing = valueText?.invoke(shown)
 
-    Column(modifier = Modifier.padding(start = SheetRowHorizontal, end = SheetRowHorizontal, top = 12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = 14.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             Text(
                 text = labelText,
-                fontFamily = BitchatFontFamily,
-                fontSize = 13.sp,
-                color = colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.ink,
                 modifier = Modifier.weight(1f)
             )
-            if (trailing != null) {
-                Text(
-                    text = trailing,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 13.sp,
-                    color = colorScheme.onSurfaceVariant
-                )
-            }
+            if (trailing != null) DebugMono(trailing)
         }
-        Slider(
+        PaperSlider(
             value = shown.toFloat(),
             onValueChange = { draft = snapToStep(it, range, step) },
             onValueChangeFinished = {
@@ -320,11 +302,6 @@ internal fun DebugSlider(
             },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             interactionSource = interactionSource,
-            colors = SliderDefaults.colors(
-                thumbColor = colorScheme.primary,
-                activeTrackColor = colorScheme.primary,
-                inactiveTrackColor = colorScheme.surfaceVariant
-            ),
             modifier = Modifier.semantics {
                 contentDescription = labelText
                 stateDescription = trailing ?: shown.toString()

@@ -1,9 +1,35 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import com.bitchat.android.ui.theme.sosHoldFill
+import androidx.compose.runtime.withFrameMillis
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.Animatable
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.app.Application
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -31,35 +57,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Support
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -75,16 +89,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -95,6 +105,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -111,6 +122,22 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwitch
+import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.LocationChannelManager
@@ -130,7 +157,8 @@ import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.NumberFormat
 import kotlin.math.cos
@@ -145,6 +173,8 @@ internal data class CrewRadarState(
     val groupName: String,
     val memberCount: Int,
     val myFingerprint: String,
+    /** Our nickname in the group, whose letter stands on our avatar. */
+    val myNickname: String = "",
     val pins: List<CrewMemberPin>,
     val nowMs: Long,
     /** Our live location share with this group, or null when we do not share. */
@@ -185,6 +215,8 @@ internal class CrewRadarActions(
     val onResolvePositionBlocker: () -> Unit,
     /** Urgent statuses are confirmed by the caller before they are sent. */
     val onCheckIn: (CrewCheckInStatus) -> Unit,
+    /** SOS, already confirmed by holding its button. */
+    val onSosHeld: () -> Unit,
     val onFollowsPhoneChange: (Boolean) -> Unit
 )
 
@@ -204,9 +236,7 @@ internal fun CrewRadarSheet(
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as Application
-    val crew: CrewRadarViewModel = viewModel(key = "crew-radar-${group.peerID}") {
-        CrewRadarViewModel(application, group.peerID)
-    }
+    val crew = rememberCrew(group)
     val storedPins by crew.pins.collectAsStateWithLifecycle()
     val share by crew.share.collectAsStateWithLifecycle()
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
@@ -215,10 +245,7 @@ internal fun CrewRadarSheet(
     val showsPosition by crew.showsPosition.collectAsStateWithLifecycle()
     val nowMs = rememberClock()
 
-    val members = remember(group) { group.members.mapTo(HashSet()) { it.fingerprint } }
-    val pins = remember(storedPins, nowMs, members) {
-        storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members }
-    }
+    val pins = rememberCurrentPins(storedPins, group, nowMs)
 
     val locationManager = remember { LocationChannelManager.getInstance(application) }
     val access = rememberCrewLocationAccess(locationManager)
@@ -239,13 +266,14 @@ internal fun CrewRadarSheet(
     var confirming by remember { mutableStateOf<CrewCheckInStatus?>(null) }
     // Asked after a call for help has gone out, so that it never holds one back.
     var offersSharing by rememberSaveable(group.peerID) { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    val listState = rememberAlertListState(urgentPins(pins, myFingerprint).map { it.fingerprint })
     val scope = rememberCoroutineScope()
 
     val state = CrewRadarState(
         groupName = group.name,
         memberCount = group.members.size,
         myFingerprint = myFingerprint,
+        myNickname = group.members.firstOrNull { it.fingerprint == myFingerprint }?.nickname.orEmpty(),
         pins = pins,
         nowMs = nowMs,
         share = share,
@@ -290,6 +318,7 @@ internal fun CrewRadarSheet(
             access.request()
         },
         onCheckIn = { status -> if (status.isUrgent) confirming = status else crew.checkIn(status) },
+        onSosHeld = { crew.checkIn(CrewCheckInStatus.SOS) },
         onFollowsPhoneChange = { followsPhone = it }
     )
     val heading = rememberDeviceHeading(
@@ -299,24 +328,28 @@ internal fun CrewRadarSheet(
         referenceLongitude = center?.longitude
     )
 
-    BitchatBottomSheet(onDismissRequest = onDismiss) {
+    BitchatBottomSheet(
+        onDismissRequest = onDismiss,
+        // The list runs on behind the navigation bar and pads itself.
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             BitchatSheetTopBar(
                 title = { CrewSheetTitle(state.groupName, state.memberCount) },
                 onClose = onDismiss,
-                modifier = Modifier.padding(top = 6.dp)
+                backgroundAlpha = rememberTopBarAlpha(listState),
+                modifier = Modifier.zIndex(1f)
             )
-            // An alert enters above everything else, where the list would otherwise keep its place
-            // and leave it out of sight.
-            SideEffect {
-                if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
-                    listState.requestScrollToItem(0)
-                }
-            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 28.dp)
+                contentPadding = PaddingValues(
+                    start = PaperSpacing.Screen,
+                    end = PaperSpacing.Screen,
+                    top = 8.dp,
+                    bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 crewRadarItems(state, center, actions, heading = { heading.value })
             }
@@ -355,48 +388,52 @@ internal fun CrewRadarSheet(
             },
             onDismiss = { offersSharing = false },
             dismiss = R.string.not_now,
-            confirmColor = MaterialTheme.colorScheme.primary
+            confirmStyle = PaperButtonStyle.Primary
         )
     }
 }
 
 @Composable
 private fun CrewSheetTitle(groupName: String, memberCount: Int) {
-    // Line heights are set, or the top bar's title style would push the two lines apart.
-    Column(
-        modifier = Modifier.padding(start = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+    val palette = LocalPaperPalette.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = stringResource(R.string.crew_radar_title),
-            fontFamily = BitchatFontFamily,
-            fontSize = 18.sp,
-            lineHeight = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { heading() }
+        PaperRowIcon(
+            icon = PaperIcons.Radar,
+            tint = palette.action
         )
-        // Separate texts, so that the name keeps its "#" in front in right-to-left layouts.
-        Row {
+        Column {
             Text(
-                text = "#$groupName",
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.crew_radar_title),
+                style = PaperType.title,
+                color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier.semantics { heading() }
             )
-            Text(
-                text = " · " +
-                    pluralStringResource(R.plurals.crew_member_count, memberCount, memberCount),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+            Row {
+                Text(
+                    text = groupName,
+                    style = PaperType.monoValue.copy(fontSize = 11.sp),
+                    color = palette.inkFaint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(
+                    text = " · ",
+                    style = PaperType.monoValue.copy(fontSize = 11.sp),
+                    color = palette.inkFaint
+                )
+                Text(
+                    text = pluralStringResource(R.plurals.crew_member_count, memberCount, memberCount),
+                    style = PaperType.monoValue.copy(fontSize = 11.sp, textDirection = TextDirection.Content),
+                    color = palette.inkFaint,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -418,10 +455,8 @@ internal fun LazyListScope.crewRadarItems(
     // A member alone at the center draws no radar, so the roster measures nothing from them.
     val rosterCenter = center.takeIf { center !is CrewRadarCenter.Member ||
         others.any { it.location != null && it.fingerprint != center.pin.fingerprint } }
-    val urgent = others.filter { it.checkIn?.value?.status?.isUrgent == true }
-        .sortedByDescending { it.checkIn?.sentAtMs }
 
-    urgent.forEach { pin ->
+    urgentPins(state.pins, state.myFingerprint).forEach { pin ->
         item(key = "alert-${pin.fingerprint}") {
             AlertCard(
                 pin,
@@ -442,8 +477,7 @@ internal fun LazyListScope.crewRadarItems(
         ShareControl(state, actions)
     }
     item(key = "radar") {
-        Spacer(modifier = Modifier.height(12.dp))
-        CrewCard {
+        PaperCard(modifier = Modifier.fillMaxWidth()) {
             RadarSection(state, center, others, actions, turning)
             // Sharing shows us as well, and without anyone else there is nothing to measure to.
             if (!state.isSharing && (state.showsPosition || others.any { it.location != null })) {
@@ -452,38 +486,167 @@ internal fun LazyListScope.crewRadarItems(
         }
     }
     item(key = "crew") {
-        CrewLabel(stringResource(R.string.crew_members))
-        CrewCard {
-            OwnRow(
-                pin = state.pins.firstOrNull { it.fingerprint == state.myFingerprint },
-                lastCheckIn = state.lastCheckIn,
-                nowMs = state.nowMs,
-                onCheckIn = actions.onCheckIn
-            )
-            rosterOrder(others, rosterCenter).forEachIndexed { index, pin ->
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = if (index == 0) 0.dp else MemberTextInset),
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
+        Column(modifier = Modifier.padding(top = PaperSpacing.Group - 12.dp)) {
+            PaperSectionHeader(text = stringResource(R.string.crew_members))
+            PaperCard(modifier = Modifier.fillMaxWidth()) {
+                OwnRow(
+                    nickname = state.myNickname,
+                    pin = state.pins.firstOrNull { it.fingerprint == state.myFingerprint },
+                    lastCheckIn = state.lastCheckIn,
+                    nowMs = state.nowMs,
+                    onCheckIn = actions.onCheckIn,
+                    onSosHeld = actions.onSosHeld
                 )
-                MemberRow(pin, rosterCenter, state.nowMs, turning)
+                rosterOrder(others, rosterCenter).forEachIndexed { index, pin ->
+                    PaperDivider(startInset = if (index == 0) 0.dp else CrewMemberDividerInset)
+                    MemberRow(pin, rosterCenter, state.nowMs, turning)
+                }
             }
-        }
-        TertiaryText(
-            stringResource(
-                if (state.isSharing) R.string.crew_check_in_hint_with_pin
-                else R.string.crew_check_in_hint
-            ),
-            modifier = Modifier.padding(
-                start = SheetHorizontalPadding + 14.dp,
-                end = SheetHorizontalPadding,
-                top = 8.dp
+            NoteText(
+                stringResource(
+                    if (state.isSharing) R.string.crew_check_in_hint_with_pin
+                    else R.string.crew_check_in_hint
+                ),
+                modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = PaperSpacing.Label)
             )
-        )
+        }
     }
     item(key = "footer") {
         PrivacyFooter()
     }
+}
+
+/**
+ * Everyone else in [group] who asked for help and still does, the latest first. For the group's
+ * chat, which shows it without the radar open.
+ */
+@Composable
+internal fun rememberCrewAlerts(group: BitchatGroup, myFingerprint: String): List<CrewMemberPin> {
+    val storedPins by rememberCrew(group).pins.collectAsStateWithLifecycle()
+    val pins = rememberCurrentPins(storedPins, group, rememberClock())
+    return remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+}
+
+@Composable
+private fun rememberCrew(group: BitchatGroup): CrewRadarViewModel {
+    val application = LocalContext.current.applicationContext as Application
+    return viewModel(key = "crew-radar-${group.peerID}") { CrewRadarViewModel(application, group.peerID) }
+}
+
+/** The pins that still count at [nowMs], of those who still are members of [group]. */
+@Composable
+private fun rememberCurrentPins(
+    storedPins: List<CrewMemberPin>,
+    group: BitchatGroup,
+    nowMs: Long
+): List<CrewMemberPin> {
+    val members = remember(group) { group.members.mapTo(HashSet()) { it.fingerprint } }
+    return remember(storedPins, nowMs, members) {
+        storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members }
+    }
+}
+
+/**
+ * The way to the radar on the group's page, with what matters of it right now: someone asking for
+ * help, then our own sharing, then how many others share. Reads no location.
+ */
+@Composable
+internal fun CrewRadarRow(group: BitchatGroup, myFingerprint: String, onOpen: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val crew = rememberCrew(group)
+    val storedPins by crew.pins.collectAsStateWithLifecycle()
+    val share by crew.share.collectAsStateWithLifecycle()
+    val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
+    val nowMs = rememberClock()
+    val pins = rememberCurrentPins(storedPins, group, nowMs)
+    val alerts = remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+    val sharing = pins.count { it.location != null && it.fingerprint != myFingerprint }
+    val (status, tint) = when {
+        alerts.isNotEmpty() -> alertText(alerts) to palette.accentRed
+        share != null -> {
+            val (text, isProblem) = shareStatus(share, shareHealth)
+            when {
+                isProblem -> text to palette.accentRed
+                shareHealth == CrewShareHealth.LIVE ->
+                    "$text · ${timeLeft(requireNotNull(share), nowMs)}" to palette.accentGreen
+                else -> text to null
+            }
+        }
+        sharing > 0 -> pluralStringResource(R.plurals.crew_sharing_count, sharing, sharing) to palette.accentGreen
+        else -> stringResource(R.string.crew_radar_no_pins) to null
+    }
+    PaperRow(
+        title = stringResource(R.string.crew_radar_title),
+        subtitle = status,
+        subtitleDot = tint,
+        subtitleColor = if (alerts.isEmpty()) palette.inkMuted else palette.accentRed,
+        leading = { PaperRowIcon(icon = PaperIcons.Radar) },
+        trailing = { RowChevron() },
+        onClick = onOpen
+    )
+}
+
+/** The latest of [alerts], and how many more there are. */
+@Composable
+private fun alertText(alerts: List<CrewMemberPin>): String {
+    val pin = alerts.first()
+    return stringResource(
+        if (pin.checkIn?.value?.status == CrewCheckInStatus.SOS) R.string.crew_alert_sos
+        else R.string.crew_alert_need_help,
+        pin.nickname
+    ) + if (alerts.size > 1) " +${alerts.size - 1}" else ""
+}
+
+/** A red bar under a group chat's header while someone asks for help. Opens the radar. */
+@Composable
+internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    if (alerts.isEmpty()) return
+    val palette = LocalPaperPalette.current
+    val text = alertText(alerts)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = CrewAlertBarHeight)
+            .background(palette.accentRed)
+            .clickable(onClickLabel = stringResource(R.string.cd_crew_radar), onClick = onOpen)
+            .padding(horizontal = PaperSpacing.Screen, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Assertive },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(PaperIcons.Siren, contentDescription = null, tint = palette.onAccentRed, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = palette.onAccentRed,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(PaperIcons.ChevronRight, contentDescription = null, tint = palette.onAccentRed, modifier = Modifier.size(16.dp))
+    }
+}
+
+internal val CrewAlertBarHeight = 44.dp
+
+/** Everyone else who asked for help, the latest first. */
+private fun urgentPins(pins: List<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
+    pins.filter { it.fingerprint != myFingerprint && it.checkIn?.value?.status?.isUrgent == true }
+        .sortedByDescending { it.checkIn?.sentAtMs }
+
+/**
+ * Keeps a list that is at its top there when an alert arrives. A lazy list otherwise holds on to
+ * what was first, which would leave the alert out of sight above it. A list scrolled further down
+ * stays put, so that nothing moves under a finger.
+ */
+@Composable
+private fun rememberAlertListState(urgentFingerprints: List<String>): LazyListState {
+    val listState = rememberLazyListState()
+    DisposableEffect(urgentFingerprints) {
+        if (!listState.canScrollBackward) listState.requestScrollToItem(0)
+        onDispose { }
+    }
+    return listState
 }
 
 /** Urgent members first, then everyone else from nearest to farthest from the radar's center. */
@@ -531,29 +694,32 @@ internal fun UrgentCheckInDialog(
 
 // Building blocks
 
+/** Something under way or wrong, in [tint]: an outlined wash rather than a white card. */
 @Composable
-private fun CrewLabel(text: String) {
-    SheetSectionLabel(text, modifier = Modifier.semantics { heading() })
+private fun Modifier.tintedCard(tint: Color): Modifier {
+    val isDark = LocalPaperPalette.current.isDark
+    return this
+        .fillMaxWidth()
+        .clip(PaperShapes.Card)
+        .background(tint.copy(alpha = if (isDark) 0.14f else 0.08f))
+        .border(1.dp, tint.copy(alpha = if (isDark) 0.40f else 0.28f), PaperShapes.Card)
 }
 
 @Composable
-private fun CrewCard(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SheetHorizontalPadding),
-        color = MaterialTheme.colorScheme.surface,
-        shape = AboutCardShape
-    ) {
-        Column { content() }
-    }
+private fun NoteText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalPaperPalette.current.inkFaint
+    )
 }
 
 /** The colour of a member everywhere in the app; ours is the self accent. */
 @Composable
 private fun memberColor(pin: CrewMemberPin, isSelf: Boolean): Color {
-    val palette = LocalBitchatPalette.current
-    return if (isSelf) palette.accentOrange else colorForPeer(PeerIdentity.mesh(pin.fingerprint), palette)
+    val palette = LocalPaperPalette.current
+    return if (isSelf) palette.accentOrange else colorForPeer(PeerIdentity.fingerprint(pin.fingerprint), palette)
 }
 
 @Composable
@@ -587,7 +753,7 @@ private fun AlertCard(
     blocker: CrewLocationBlocker,
     onResolveBlocker: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     val checkIn = pin.checkIn ?: return
     val status = checkIn.value.status
     val location = pin.location?.value
@@ -621,15 +787,11 @@ private fun AlertCard(
 
     Column(
         modifier = Modifier
-            .padding(start = SheetHorizontalPadding, end = SheetHorizontalPadding, top = 12.dp)
-            .fillMaxWidth()
-            .clip(AboutCardShape)
-            .background(colors.error.copy(alpha = 0.08f))
-            .border(1.dp, colors.error.copy(alpha = 0.35f), AboutCardShape)
+            .tintedCard(palette.accentRed)
     ) {
         Column(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(PaperSpacing.Card)
                 .clearAndSetSemantics {
                     contentDescription = description
                     liveRegion = LiveRegionMode.Assertive
@@ -638,33 +800,37 @@ private fun AlertCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MemberAvatar(pin)
                 Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.error
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.accentRed
                     )
-                    SecondaryText(meta)
+                    MonoLabel(text = meta, color = palette.inkMuted)
                 }
             }
             if (vector != null) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BearingArrow(vector, colors.error, 30.dp, heading)
+                    BearingArrow(vector, palette.accentRed, 30.dp, heading)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = distance!!,
                         fontFamily = BitchatFontFamily,
-                        fontSize = 30.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.onSurface
+                        color = palette.ink
                     )
                     Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        SecondaryText(direction!!)
-                        if (detail.isNotEmpty()) TertiaryText(detail)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = direction!!,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.ink
+                        )
+                        if (detail.isNotEmpty()) {
+                            MonoLabel(text = detail, color = palette.inkFaint)
+                        }
                     }
                 }
             }
@@ -672,18 +838,19 @@ private fun AlertCard(
         // What is missing before the way can be shown.
         if (vector == null && location != null) when {
             blocker != CrewLocationBlocker.NONE -> BlockerRow(blocker, onResolveBlocker)
-            onShowPosition == null -> TertiaryText(
-                stringResource(R.string.crew_share_locating),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+            onShowPosition == null -> Text(
+                text = stringResource(R.string.crew_share_locating),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
+                modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = 14.dp)
             )
-            else -> TextButton(
+            else -> PaperButton(
+                text = stringResource(R.string.crew_alert_show_position),
                 onClick = onShowPosition,
-                modifier = Modifier
-                    .padding(start = 4.dp, bottom = 8.dp)
-                    .defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text(stringResource(R.string.crew_alert_show_position), fontFamily = BitchatFontFamily)
-            }
+                style = PaperButtonStyle.Tonal,
+                compact = true,
+                modifier = Modifier.padding(start = PaperSpacing.Card, bottom = 10.dp)
+            )
         }
     }
 }
@@ -698,20 +865,32 @@ private fun RadarSection(
     actions: CrewRadarActions,
     heading: () -> Float?
 ) {
+    val palette = LocalPaperPalette.current
     val centerPin = (center as? CrewRadarCenter.Member)?.pin
     val around = others.mapNotNull { pin ->
         pin.location?.value?.takeIf { pin.fingerprint != centerPin?.fingerprint }?.let { pin to it }
     }
     if (center == null || around.isEmpty()) {
         // The switch to start sharing sits right above.
-        Column(modifier = Modifier.padding(SheetRowHorizontal)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(PaperSpacing.Card),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            PaperRowIcon(
+                icon = PaperIcons.Radar,
+                tint = if (center != null) palette.action else palette.inkFaint
+            )
             SecondaryText(
-                when {
+                text = when {
                     centerPin != null -> stringResource(R.string.crew_radar_one_pin, centerPin.nickname)
                     // Our own position is in, but nobody else's yet.
                     center != null -> stringResource(R.string.crew_radar_no_other_pins)
                     else -> stringResource(R.string.crew_radar_no_pins)
-                }
+                },
+                modifier = Modifier.weight(1f)
             )
         }
         return
@@ -743,7 +922,6 @@ private fun RadarSection(
         R.string.cd_crew_radar_summary,
         listOfNotNull(centerLine, memberDescriptions.joinToString("; ")).joinToString(". ")
     )
-    val palette = LocalBitchatPalette.current
     val mark = when (center) {
         is CrewRadarCenter.Self -> RadarCenterMark.Self(palette.accentOrange, center.isShared)
         is CrewRadarCenter.Member -> RadarCenterMark.Member(
@@ -771,8 +949,8 @@ private fun RadarSection(
                     .clearAndSetSemantics { contentDescription = summary }
             ) {
                 RadarSweep(
-                    targets = vectors.map { it.target(scaleMeters, MaterialTheme.colorScheme.error) },
-                    color = MaterialTheme.colorScheme.primary,
+                    targets = vectors.map { it.target(scaleMeters, palette.accentRed) },
+                    color = palette.instrument,
                     heading = heading,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -800,14 +978,11 @@ private fun RadarSection(
         if (centerLine != null) {
             Text(
                 text = centerLine,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = palette.inkMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .padding(horizontal = SheetRowHorizontal)
+                    .padding(horizontal = PaperSpacing.Card)
                     .clearAndSetSemantics { }
             )
         }
@@ -817,8 +992,7 @@ private fun RadarSection(
 /** Puts us on the radar without telling anyone. */
 @Composable
 private fun PositionControl(state: CrewRadarState, actions: CrewRadarActions) {
-    val colors = MaterialTheme.colorScheme
-    HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+    PaperDivider()
     SwitchRow(
         title = stringResource(R.string.crew_show_position),
         subtitle = stringResource(
@@ -834,40 +1008,45 @@ private fun PositionControl(state: CrewRadarState, actions: CrewRadarActions) {
         onChange = actions.onShowsPositionChange
     )
     if (state.positionBlocker != CrewLocationBlocker.NONE) {
-        HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+        PaperDivider()
         BlockerRow(state.positionBlocker, actions.onResolvePositionBlocker)
     }
 }
 
 @Composable
 private fun CompassChip(isOn: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    val tint = if (isOn) colors.primary else palette.textTertiary
+    val palette = LocalPaperPalette.current
+    // On is solid ink, so it never reads as a disabled grey; off is a plain outlined card.
+    val tint = if (isOn) palette.onAction else palette.inkMuted
+    val bg = if (isOn) palette.action else palette.card
     val description = stringResource(R.string.cd_crew_compass)
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(PaperShapes.Pill)
             .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
             .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (isOn) colors.primary.copy(alpha = 0.12f) else palette.inputButton)
+                .clip(PaperShapes.Pill)
+                .background(bg)
+                .then(
+                    if (isOn) Modifier
+                    else Modifier.border(1.dp, palette.hairline, PaperShapes.Pill)
+                )
                 .defaultMinSize(minHeight = 32.dp)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Outlined.Explore, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Icon(PaperIcons.Compass, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.crew_compass),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (isOn) FontWeight.SemiBold else FontWeight.Medium
+                ),
                 color = tint
             )
         }
@@ -919,8 +1098,9 @@ private fun RadarCanvas(
     heading: () -> Float?,
     modifier: Modifier
 ) {
-    val colors = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
+    val radarAccent = palette.instrument
+    val urgentAccent = palette.accentRed
     val textMeasurer = rememberTextMeasurer()
     val cardinals = listOf(
         stringResource(R.string.crew_direction_n) to 0,
@@ -933,6 +1113,7 @@ private fun RadarCanvas(
     // updating them while drawing must not redraw.
     val labelSlots = remember { HashMap<String, RadarLabelSlot>() }
     val ringLabelAngle = remember { floatArrayOf(Float.NaN) }
+    val nameLabelStyle = MaterialTheme.typography.labelSmall
     Canvas(modifier = modifier) {
         val turn = heading() ?: 0f
         val center = Offset(size.width / 2, size.height / 2)
@@ -945,10 +1126,10 @@ private fun RadarCanvas(
             )
         }
 
-        drawCircle(colors.primary.copy(alpha = 0.05f), radius, center)
+        drawCircle(radarAccent.copy(alpha = if (palette.isDark) 0.08f else 0.05f), radius, center)
         for (ring in 1..3) {
             drawCircle(
-                colors.primary.copy(alpha = if (ring == 3) 0.28f else 0.14f),
+                radarAccent.copy(alpha = if (ring == 3) 0.30f else 0.16f),
                 radius * ring / 3f,
                 center,
                 style = Stroke(1.dp.toPx())
@@ -957,7 +1138,7 @@ private fun RadarCanvas(
         for (degrees in 0 until 360 step 15) {
             val isMajor = degrees % 90 == 0
             drawLine(
-                colors.primary.copy(alpha = if (isMajor) 0.6f else 0.25f),
+                radarAccent.copy(alpha = if (isMajor) 0.6f else 0.25f),
                 at(degrees.toFloat(), radius - (if (isMajor) 9.dp else 4.dp).toPx()),
                 at(degrees.toFloat(), radius),
                 1.dp.toPx()
@@ -970,7 +1151,7 @@ private fun RadarCanvas(
                     fontFamily = BitchatFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (index == 0) colors.primary else palette.textTertiary
+                    color = if (index == 0) radarAccent else palette.inkFaint
                 )
             )
             val point = at(degrees.toFloat(), radius + 12.dp.toPx())
@@ -1024,11 +1205,9 @@ private fun RadarCanvas(
         val nameTexts = markers.map { marker ->
             textMeasurer.measure(
                 marker.pin.nickname.take(12),
-                TextStyle(
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (marker.isUrgent) colors.error else colors.onSurface
+                nameLabelStyle.copy(
+                    fontWeight = if (marker.isUrgent) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (marker.isUrgent) urgentAccent else palette.ink
                 ),
                 maxLines = 1
             )
@@ -1055,7 +1234,7 @@ private fun RadarCanvas(
         val ringTexts = ringLabels.map {
             textMeasurer.measure(
                 it,
-                TextStyle(fontFamily = BitchatFontFamily, fontSize = 9.sp, color = palette.textTertiary)
+                TextStyle(fontFamily = BitchatFontFamily, fontSize = 9.sp, color = palette.inkFaint)
             )
         }
         fun ringRects(angle: Float) = ringTexts.mapIndexed { index, text ->
@@ -1076,7 +1255,22 @@ private fun RadarCanvas(
             ringLabelAngle[0].takeIf { !it.isNaN() }
         )
         ringLabelAngle[0] = ringAngle
-        ringRects(ringAngle).forEachIndexed { index, rect -> drawText(ringTexts[index], topLeft = rect.topLeft) }
+        // Labels sit on a small patch of the card, so rings, pulses and other labels never
+        // run through their letters.
+        val labelPadX = 3.dp.toPx()
+        val labelPadY = 1.dp.toPx()
+        val labelCorner = CornerRadius(4.dp.toPx())
+        val labelBacking = palette.card.copy(alpha = 0.92f)
+        fun backLabel(rect: Rect) = drawRoundRect(
+            color = labelBacking,
+            topLeft = Offset(rect.left - labelPadX, rect.top - labelPadY),
+            size = Size(rect.width + labelPadX * 2, rect.height + labelPadY * 2),
+            cornerRadius = labelCorner
+        )
+        ringRects(ringAngle).forEachIndexed { index, rect ->
+            backLabel(rect)
+            drawText(ringTexts[index], topLeft = rect.topLeft)
+        }
 
         when (centerMark) {
             is RadarCenterMark.Self -> {
@@ -1084,34 +1278,39 @@ private fun RadarCanvas(
                 if (centerMark.isShared) {
                     drawCircle(centerMark.color, 6.dp.toPx(), center)
                 } else {
-                    drawCircle(colors.surface, 6.dp.toPx(), center)
+                    drawCircle(palette.card, 6.dp.toPx(), center)
                     drawCircle(centerMark.color, 6.dp.toPx(), center, style = Stroke(2.5.dp.toPx()))
                 }
             }
             is RadarCenterMark.Member -> Unit
             RadarCenterMark.Middle -> {
                 val arm = 7.dp.toPx()
-                val tint = colors.primary.copy(alpha = 0.7f)
+                val tint = radarAccent.copy(alpha = 0.7f)
                 drawLine(tint, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), 1.5.dp.toPx())
                 drawLine(tint, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), 1.5.dp.toPx())
             }
         }
         // The member at the center last, on top, so that it stays readable when someone is close.
         markers.forEach { marker ->
-            val fill = if (marker.isUrgent) colors.error else marker.color
-            if (marker.isUrgent) {
-                drawCircle(colors.error.copy(alpha = 0.18f), disc * 2.1f, marker.point)
-                drawCircle(colors.error.copy(alpha = 0.35f), disc * 1.55f, marker.point)
+            val fill = if (marker.isUrgent) urgentAccent else marker.color
+            val initialColor = when {
+                marker.isUrgent -> palette.onAccentRed
+                palette.isDark -> palette.onInk
+                else -> Color.White
             }
-            drawCircle(colors.surface, disc + 2.dp.toPx(), marker.point)
+            if (marker.isUrgent) {
+                drawCircle(urgentAccent.copy(alpha = 0.18f), disc * 2.1f, marker.point)
+                drawCircle(urgentAccent.copy(alpha = 0.35f), disc * 1.55f, marker.point)
+            }
+            drawCircle(palette.card, disc + 2.dp.toPx(), marker.point)
             drawCircle(fill, disc, marker.point)
             val initial = textMeasurer.measure(
-                marker.pin.nickname.trim().firstOrNull()?.uppercase() ?: "#",
+                avatarInitial(marker.pin.nickname),
                 TextStyle(
                     fontFamily = BitchatFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = initialColor
                 )
             )
             drawText(
@@ -1124,6 +1323,7 @@ private fun RadarCanvas(
         }
         // Names on top of every marker.
         labelOrder.forEachIndexed { order, index ->
+            backLabel(placements[order].second)
             drawText(nameTexts[index], topLeft = placements[order].second.topLeft)
         }
     }
@@ -1142,7 +1342,7 @@ private val RADAR_SCALES_METERS = listOf(
 // Members
 
 /** Where the names in the crew list start: past the padding, the avatar and its gutter. */
-private val MemberTextInset = 66.dp
+private val CrewMemberDividerInset = PaperSpacing.Card + 44.dp + 12.dp
 
 @Composable
 private fun CrewRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
@@ -1150,7 +1350,7 @@ private fun CrewRow(modifier: Modifier = Modifier, content: @Composable RowScope
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
-            .padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            .padding(horizontal = PaperSpacing.Card, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content
     )
@@ -1165,27 +1365,23 @@ private fun RowScope.CrewRowText(
     icon: ImageVector?,
     isUrgent: Boolean
 ) {
-    val colors = MaterialTheme.colorScheme
-    val detailColor = if (isUrgent) colors.error else colors.onSurfaceVariant
+    val palette = LocalPaperPalette.current
+    val detailColor = if (isUrgent) palette.accentRed else palette.inkMuted
     val detailText: @Composable (String) -> Unit = { text ->
         Text(
             text = text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = detailColor,
-            fontWeight = if (isUrgent) FontWeight.SemiBold else FontWeight.Normal
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontWeight = if (isUrgent) FontWeight.SemiBold else FontWeight.Normal
+            ),
+            color = detailColor
         )
     }
     Spacer(modifier = Modifier.width(12.dp))
     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = name,
-            fontFamily = BitchatFontFamily,
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Medium,
-            color = colors.onSurface,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            color = palette.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1252,10 +1448,12 @@ private fun InlineOrStacked(
 /** Our own status and, right beneath it, the buttons that change it. */
 @Composable
 private fun OwnRow(
+    nickname: String,
     pin: CrewMemberPin?,
     lastCheckIn: CrewCheckInOutcome?,
     nowMs: Long,
-    onCheckIn: (CrewCheckInStatus) -> Unit
+    onCheckIn: (CrewCheckInStatus) -> Unit,
+    onSosHeld: () -> Unit
 ) {
     val hasFailed = lastCheckIn?.isSent == false
     val checkIn = pin?.checkIn
@@ -1274,8 +1472,8 @@ private fun OwnRow(
         }
     ) {
         PeerAvatar(
-            name = name,
-            color = LocalBitchatPalette.current.accentOrange,
+            name = nickname.ifBlank { name },
+            color = LocalPaperPalette.current.accentOrange,
             modifier = Modifier.clearAndSetSemantics { }
         )
         CrewRowText(
@@ -1286,10 +1484,14 @@ private fun OwnRow(
             isUrgent = hasFailed || status?.isUrgent == true
         )
         pin?.location?.value?.accuracyMeters?.takeIf { it in 1 until 0xFFFF }?.let {
-            TertiaryText(stringResource(R.string.crew_accuracy, formatDistance(it.toDouble())))
+            Text(
+                text = stringResource(R.string.crew_accuracy, formatDistance(it.toDouble())),
+                style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
+                color = LocalPaperPalette.current.inkFaint
+            )
         }
     }
-    CheckInButtons(status, onCheckIn)
+    CheckInButtons(status, onCheckIn, onSosHeld)
 }
 
 @Composable
@@ -1299,8 +1501,7 @@ private fun MemberRow(
     nowMs: Long,
     heading: () -> Float?
 ) {
-    val colors = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val checkIn = pin.checkIn
     val status = checkIn?.value?.status
     val isUrgent = status?.isUrgent == true
@@ -1346,7 +1547,10 @@ private fun MemberRow(
 
     CrewRow(
         modifier = Modifier
-            .background(if (isUrgent) colors.error.copy(alpha = 0.06f) else Color.Transparent)
+            .background(
+                if (isUrgent) palette.accentRed.copy(alpha = if (palette.isDark) 0.10f else 0.06f)
+                else Color.Transparent
+            )
             .clearAndSetSemantics { contentDescription = description }
     ) {
         MemberAvatar(pin)
@@ -1359,7 +1563,7 @@ private fun MemberRow(
                 if (vector != null && fromName == null) {
                     BearingArrow(
                         vector,
-                        if (isUrgent) colors.error else memberColor(pin, isSelf = false),
+                        if (isUrgent) palette.accentRed else memberColor(pin, isSelf = false),
                         15.dp,
                         heading
                     )
@@ -1367,23 +1571,12 @@ private fun MemberRow(
                 }
                 Text(
                     text = trailing,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = if (vector != null) 14.sp else 12.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = if (vector != null) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (vector != null) colors.onSurface else palette.textTertiary
-                )
-            }
-            if (vector != null && fromName != null) {
-                Text(
-                    text = stringResource(R.string.crew_member_from, fromName),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    color = palette.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 96.dp)
+                    style = if (vector != null) {
+                        PaperType.monoValue.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        PaperType.monoValue
+                    },
+                    color = if (vector != null) palette.ink else palette.inkFaint
                 )
             }
             pin.batteryPercent?.let { BatteryLevel(it) }
@@ -1393,14 +1586,8 @@ private fun MemberRow(
 
 @Composable
 private fun BatteryLevel(percent: Int) {
-    val palette = LocalBitchatPalette.current
-    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val tint = when {
-        percent > LOW_BATTERY_PERCENT -> palette.textTertiary
-        // The accent alone is too faint for text this small on a light background.
-        isLight -> lerp(palette.accentOrange, Color.Black, 0.4f)
-        else -> palette.accentOrange
-    }
+    val palette = LocalPaperPalette.current
+    val tint = if (percent > LOW_BATTERY_PERCENT) palette.inkFaint else palette.accentOrange
     Row(verticalAlignment = Alignment.CenterVertically) {
         Canvas(modifier = Modifier.size(width = 17.dp, height = 9.dp)) {
             val line = 1.dp.toPx()
@@ -1428,9 +1615,7 @@ private fun BatteryLevel(percent: Int) {
         Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = stringResource(R.string.crew_battery, percent),
-            fontFamily = BitchatFontFamily,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
+            style = PaperType.monoValue.copy(fontSize = 11.sp, lineHeight = 15.sp),
             color = tint
         )
     }
@@ -1447,27 +1632,26 @@ private const val LOW_BATTERY_PERCENT = 20
 @Composable
 private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
     val share = state.share
-    Column(
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .animateContentSize()
-    ) {
-        if (share != null && state.blocker == CrewLocationBlocker.NONE) {
-            LiveShareCard(share, state, actions)
-        } else {
-            CrewCard { ShareCard(state, actions) }
+    if (share != null && state.blocker == CrewLocationBlocker.NONE) {
+        LiveShareCard(share, state, actions)
+    } else {
+        // Inside the card, so the card itself grows and shrinks with what it holds.
+        PaperCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.animateContentSize()) {
+                ShareCard(state, actions)
+            }
         }
     }
 }
 
 /** What sharing is doing right now, and whether that is a problem the user should see. */
 @Composable
-private fun shareStatus(state: CrewRadarState): Pair<String, Boolean> = when {
-    state.share == null -> stringResource(
+private fun shareStatus(share: CrewShare?, health: CrewShareHealth): Pair<String, Boolean> = when {
+    share == null -> stringResource(
         R.string.crew_share_off_hint,
         seconds(CrewPinSharer.UPDATE_INTERVAL_MS)
     ) to false
-    else -> when (state.shareHealth) {
+    else -> when (health) {
         CrewShareHealth.IDLE, CrewShareHealth.LOCATING ->
             stringResource(R.string.crew_share_locating) to false
         CrewShareHealth.LIVE -> stringResource(R.string.crew_share_live) to false
@@ -1492,7 +1676,7 @@ private fun ShareRow(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .defaultMinSize(minHeight = 64.dp)
-            .padding(end = 14.dp),
+            .padding(end = PaperSpacing.Card),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -1516,7 +1700,7 @@ private fun SwitchRow(
     onChange: (Boolean) -> Unit,
     isProblem: Boolean = false
 ) {
-    val colors = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     ShareRow(
         modifier = Modifier.toggleable(value = isOn, role = Role.Switch, onValueChange = onChange),
         text = {
@@ -1526,54 +1710,29 @@ private fun SwitchRow(
             ) {
                 Text(
                     text = title,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.onSurface
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = palette.ink
                 )
                 Text(
                     text = subtitle,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = if (isProblem) colors.error else colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isProblem) palette.accentRed else palette.inkMuted,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
         },
-        switch = { ShareSwitch(isOn = isOn, onChange = null) }
+        switch = { PaperSwitch(checked = isOn, onCheckedChange = null) }
     )
 }
 
-private val ShareTextPadding = PaddingValues(start = SheetRowHorizontal, top = 10.dp, bottom = 10.dp)
-
-/** As the app's settings switches; Material's own colors barely show the one that is off. */
-@Composable
-private fun ShareSwitch(
-    isOn: Boolean,
-    onChange: ((Boolean) -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    Switch(
-        checked = isOn,
-        onCheckedChange = onChange,
-        modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = MaterialTheme.colorScheme.primary,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    )
-}
+private val ShareTextPadding = PaddingValues(start = PaperSpacing.Card, top = 10.dp, bottom = 10.dp)
 
 /** The time left opens the durations beneath it; picking one starts the share again from now. */
 @Composable
 private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: CrewRadarActions) {
-    val colors = MaterialTheme.colorScheme
-    val (status, isProblem) = shareStatus(state)
-    val tint = if (isProblem) colors.error else colors.primary
+    val palette = LocalPaperPalette.current
+    val (status, isProblem) = shareStatus(state.share, state.shareHealth)
+    val tint = if (isProblem) palette.accentRed else palette.accentGreen
     val switchDescription = stringResource(R.string.crew_share_title)
     val left = timeLeft(share, state.nowMs)
     val leftDescription = stringResource(R.string.cd_crew_share_duration, left)
@@ -1583,11 +1742,13 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "crewShareDurations"
     )
+    val press = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
-            .padding(horizontal = SheetHorizontalPadding)
-            .clip(AboutCardShape)
-            .background(tint.copy(alpha = 0.10f))
+            .tintedCard(tint)
+            // The whole card answers a press, not just the part beside the switch.
+            .indication(press, LocalIndication.current)
+            .animateContentSize()
     ) {
         ShareRow(
             text = {
@@ -1596,7 +1757,11 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .clickable(role = Role.Button) { isChoosing = !isChoosing }
+                        .clickable(
+                            interactionSource = press,
+                            indication = null,
+                            role = Role.Button
+                        ) { isChoosing = !isChoosing }
                         .semantics {
                             contentDescription = leftDescription
                             if (isChoosing) {
@@ -1612,15 +1777,12 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (state.shareHealth == CrewShareHealth.LIVE) {
-                            LiveDot(tint)
+                            PaperDot(color = tint, size = 7.dp)
                             Spacer(modifier = Modifier.width(8.dp))
                         }
                         Text(
                             text = status,
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = tint,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
@@ -1631,39 +1793,49 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                     ) {
                         Text(
                             text = left,
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            color = colors.onSurfaceVariant
+                            style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
+                            color = palette.inkMuted
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Icon(
-                            Icons.Filled.KeyboardArrowDown,
+                            PaperIcons.ChevronDown,
                             contentDescription = null,
-                            tint = colors.onSurfaceVariant,
+                            tint = palette.inkMuted,
                             modifier = Modifier
-                                .size(17.dp)
+                                .size(16.dp)
                                 .graphicsLayer { rotationZ = arrowTurn }
                         )
                     }
                 }
             },
             switch = {
-                ShareSwitch(
-                    isOn = true,
-                    onChange = actions.onSharingChange,
-                    modifier = Modifier.semantics { contentDescription = switchDescription }
+                PaperSwitch(
+                    checked = true,
+                    onCheckedChange = actions.onSharingChange,
+                    modifier = Modifier.semantics { contentDescription = switchDescription },
+                    // Green, like the card it sits in.
+                    checkedColor = palette.accentGreen,
+                    onCheckedColor = palette.onAccentGreen
                 )
             }
         )
         if (isChoosing) {
-            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp)) {
+            Box(
+                modifier = Modifier.padding(
+                    start = PaperSpacing.Card,
+                    end = PaperSpacing.Card,
+                    top = 2.dp,
+                    bottom = 14.dp
+                )
+            ) {
                 DurationPicker(
                     selected = share.duration,
                     onSelect = {
                         isChoosing = false
                         actions.onDurationChange(it)
-                    }
+                    },
+                    // The usual track would disappear into the tinted card.
+                    trackColor = palette.ink.copy(alpha = 0.08f)
                 )
             }
         }
@@ -1672,8 +1844,7 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
 
 @Composable
 private fun ShareCard(state: CrewRadarState, actions: CrewRadarActions) {
-    val colors = MaterialTheme.colorScheme
-    val (status, isProblem) = shareStatus(state)
+    val (status, isProblem) = shareStatus(state.share, state.shareHealth)
     SwitchRow(
         title = stringResource(R.string.crew_share_title),
         subtitle = status,
@@ -1682,32 +1853,21 @@ private fun ShareCard(state: CrewRadarState, actions: CrewRadarActions) {
         isProblem = isProblem
     )
     if (state.blocker != CrewLocationBlocker.NONE) {
-        HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+        PaperDivider()
         BlockerRow(state.blocker, actions.onResolveShareBlocker)
     }
     Column(
-        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 14.dp),
+        modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = 2.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         DurationPicker(state.duration, actions.onDurationChange)
-        TertiaryText(
+        NoteText(
             stringResource(
                 R.string.crew_share_note,
                 minutes(CrewPinSharer.PIN_TTL_SECONDS * 1000L)
-            ),
-            modifier = Modifier.padding(horizontal = SheetRowHorizontal - 12.dp)
+            )
         )
     }
-}
-
-@Composable
-private fun LiveDot(color: Color) {
-    Box(
-        modifier = Modifier
-            .size(7.dp)
-            .clip(RoundedCornerShape(50))
-            .background(color)
-    )
 }
 
 @Composable
@@ -1731,10 +1891,15 @@ private fun timeLeft(share: CrewShare, nowMs: Long): String {
  * side, as in very large type, the last one takes a line of its own.
  */
 @Composable
-private fun DurationPicker(selected: CrewShareDuration, onSelect: (CrewShareDuration) -> Unit) {
+private fun DurationPicker(
+    selected: CrewShareDuration,
+    onSelect: (CrewShareDuration) -> Unit,
+    trackColor: Color = LocalPaperPalette.current.segmentedTrack
+) {
     Layout(
         modifier = Modifier
-            .segmentTrack()
+            .fillMaxWidth()
+            .segmentTrack(trackColor)
             .selectableGroup(),
         content = {
             CrewShareDuration.entries.forEach { duration ->
@@ -1775,8 +1940,7 @@ private fun DurationSegment(duration: CrewShareDuration, isSelected: Boolean, on
     val spoken = duration.spokenLabel()
     Box(
         modifier = Modifier
-            .clip(SegmentShape)
-            .background(segmentBackground(isSelected))
+            .segment(isSelected)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = spoken }
             .defaultMinSize(minWidth = 44.dp, minHeight = 48.dp)
@@ -1785,9 +1949,7 @@ private fun DurationSegment(duration: CrewShareDuration, isSelected: Boolean, on
     ) {
         Text(
             text = stringResource(duration.label()),
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             color = segmentTint(isSelected),
             textAlign = TextAlign.Center,
@@ -1814,6 +1976,7 @@ private fun CrewShareDuration.spokenLabel(): String {
 
 @Composable
 private fun BlockerRow(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
+    val palette = LocalPaperPalette.current
     val (message, action) = when (blocker) {
         CrewLocationBlocker.NEEDS_PERMISSION -> R.string.crew_location_needed to R.string.crew_allow
         CrewLocationBlocker.PERMISSION_BLOCKED ->
@@ -1827,87 +1990,106 @@ private fun BlockerRow(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = SheetRowHorizontal, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = PaperSpacing.Card, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = stringResource(message),
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.accentRed,
             modifier = Modifier
                 .weight(1f)
                 .semantics { liveRegion = LiveRegionMode.Polite }
         )
-        TextButton(onClick = onResolve, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-            Text(stringResource(action), fontFamily = BitchatFontFamily)
-        }
+        PaperButton(
+            text = stringResource(action),
+            onClick = onResolve,
+            style = PaperButtonStyle.Tonal,
+            compact = true
+        )
     }
 }
 
 // Check-ins
 
-/** The track that segments to choose from sit in, and the segments' own shape within it. */
+/**
+ * The track that segments to choose from sit in, drawn as `PaperSegmented`. Not a pill, because
+ * its segments can take two lines.
+ */
 @Composable
-private fun Modifier.segmentTrack(): Modifier = this
-    .fillMaxWidth()
-    .clip(RoundedCornerShape(14.dp))
-    .background(MaterialTheme.colorScheme.background)
-    .padding(4.dp)
+private fun Modifier.segmentTrack(color: Color = LocalPaperPalette.current.segmentedTrack): Modifier {
+    val palette = LocalPaperPalette.current
+    return this
+        .background(color, SegmentTrackShape)
+        .then(
+            if (palette.useCardHairline) Modifier.border(1.dp, palette.hairline, SegmentTrackShape) else Modifier
+        )
+        .padding(4.dp)
+}
 
-private val SegmentShape = RoundedCornerShape(10.dp)
+private val SegmentShape = RoundedCornerShape(24.dp)
+private val SegmentTrackShape = RoundedCornerShape(28.dp)
+
+/** One choice in the track; the selected one is lifted as a card. */
+@Composable
+private fun Modifier.segment(isSelected: Boolean): Modifier {
+    val palette = LocalPaperPalette.current
+    return if (isSelected) {
+        paperSurface(palette, SegmentShape, palette.segmentedThumb, PaperElevation.Raised)
+    } else {
+        clip(SegmentShape)
+    }
+}
 
 @Composable
-private fun segmentBackground(isSelected: Boolean): Color =
-    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent
+private fun segmentTint(isSelected: Boolean): Color {
+    val palette = LocalPaperPalette.current
+    val tint by animatePaperColorAsState(
+        targetValue = if (isSelected) palette.onSegmentedThumb else palette.inkMuted,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "crewSegment"
+    )
+    return tint
+}
 
+/** The statuses in one track, and beneath it SOS, which takes a hold. */
 @Composable
-private fun segmentTint(isSelected: Boolean): Color =
-    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-
-/** Everyday statuses in one track, and the two that alert the crew set apart beneath it. */
-@Composable
-private fun CheckInButtons(current: CrewCheckInStatus?, onCheckIn: (CrewCheckInStatus) -> Unit) {
-    val colors = MaterialTheme.colorScheme
+private fun CheckInButtons(
+    current: CrewCheckInStatus?,
+    onCheckIn: (CrewCheckInStatus) -> Unit,
+    onSosHeld: () -> Unit
+) {
     Column(
-        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = PaperSpacing.Card),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
+        // Two by two in large type, where four side by side would break words apart.
+        val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
+        Column(
             modifier = Modifier
-                .segmentTrack()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .fillMaxWidth()
+                .segmentTrack(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            listOf(CrewCheckInStatus.SAFE, CrewCheckInStatus.MOVING, CrewCheckInStatus.AT_MEETUP).forEach {
-                val isCurrent = it == current
-                CheckInButton(
-                    status = it,
-                    isCurrent = isCurrent,
-                    background = segmentBackground(isCurrent),
-                    tint = segmentTint(isCurrent),
-                    shape = SegmentShape,
-                    onClick = { onCheckIn(it) }
-                )
+            CrewCheckInStatus.entries.filter { it != CrewCheckInStatus.SOS }.chunked(perRow).forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    row.forEach {
+                        CheckInButton(status = it, isCurrent = it == current, onClick = { onCheckIn(it) })
+                    }
+                }
             }
         }
-        Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(CrewCheckInStatus.NEED_HELP, CrewCheckInStatus.SOS).forEach {
-                val isCurrent = it == current
-                CheckInButton(
-                    status = it,
-                    isCurrent = isCurrent,
-                    background = if (isCurrent) colors.error else colors.error.copy(alpha = 0.10f),
-                    tint = if (isCurrent) colors.onError else colors.error,
-                    shape = RoundedCornerShape(14.dp),
-                    onClick = { onCheckIn(it) }
-                )
-            }
-        }
+        SosButton(
+            onHeld = onSosHeld,
+            // Holding is out of reach with a screen reader, so there SOS asks first.
+            onAccessibilityClick = { onCheckIn(CrewCheckInStatus.SOS) }
+        )
     }
 }
 
@@ -1915,64 +2097,120 @@ private fun CheckInButtons(current: CrewCheckInStatus?, onCheckIn: (CrewCheckInS
 private fun RowScope.CheckInButton(
     status: CrewCheckInStatus,
     isCurrent: Boolean,
-    background: Color,
-    tint: Color,
-    shape: Shape,
     onClick: () -> Unit
 ) {
-    // Beside the icon, a label in large type would not fit a third of a phone.
-    val isStacked = LocalDensity.current.fontScale > 1.15f
     val description = stringResource(statusLabel(status))
-    val label = stringResource(shortStatusLabel(status))
-    val content: @Composable () -> Unit = {
-        Icon(statusIcon(status), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    val tint = segmentTint(isCurrent)
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .segment(isCurrent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                selected = isCurrent
+                onClick { onClick(); true }
+            }
+            .defaultMinSize(minHeight = 56.dp)
+            .padding(horizontal = 2.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+    ) {
+        Icon(statusIcon(status), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
-            text = label,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = if (isCurrent || status.isUrgent) FontWeight.SemiBold else FontWeight.Medium,
+            text = stringResource(shortStatusLabel(status)),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
             color = tint,
             textAlign = TextAlign.Center
         )
     }
-    Box(
+}
+
+internal const val SOS_HOLD_MS = 1_500
+
+/** Sends SOS once held long enough. It fills up meanwhile, and empties when let go too early. */
+@Composable
+internal fun SosButton(onHeld: () -> Unit, onAccessibilityClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val fill = remember { Animatable(0f) }
+    val currentOnHeld by rememberUpdatedState(onHeld)
+    val label = stringResource(R.string.crew_sos_hold)
+    Row(
         modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .clip(shape)
-            .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics {
-                contentDescription = description
-                selected = isCurrent
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .clip(PaperShapes.Pill)
+            .background(palette.accentRed)
+            .drawBehind {
+                val width = size.width * fill.value
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                drawRect(
+                    color = palette.sosHoldFill,
+                    topLeft = Offset(left, 0f),
+                    size = Size(width, size.height)
+                )
             }
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val hold = scope.launch {
+                            // Timed by the frame clock. An animation would follow the system's
+                            // animation speed, and with animations off a touch would send SOS.
+                            val start = withFrameMillis { it }
+                            var held = 0L
+                            while (held < SOS_HOLD_MS) {
+                                fill.snapTo(held / SOS_HOLD_MS.toFloat())
+                                held = withFrameMillis { it - start }
+                            }
+                            fill.snapTo(1f)
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            currentOnHeld()
+                        }
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            hold.cancel()
+                            scope.launch { fill.animateTo(0f, tween(BitchatMotion.STANDARD_MS)) }
+                        }
+                    }
+                )
+            }
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+                onClick { onAccessibilityClick(); true }
+            }
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
     ) {
-        if (isStacked) {
-            Column(
-                modifier = Modifier.clearAndSetSemantics { },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) { content() }
-        } else {
-            Row(
-                modifier = Modifier.clearAndSetSemantics { },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) { content() }
-        }
+        Icon(
+            statusIcon(CrewCheckInStatus.SOS),
+            contentDescription = null,
+            tint = palette.onAccentRed,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onAccentRed
+        )
     }
 }
 
+/** The glyph for a status in our own interface; the message a check-in posts keeps its emoji. */
 private fun statusIcon(status: CrewCheckInStatus): ImageVector = when (status) {
-    CrewCheckInStatus.SAFE -> Icons.Outlined.CheckCircle
-    CrewCheckInStatus.MOVING -> Icons.AutoMirrored.Outlined.DirectionsWalk
-    CrewCheckInStatus.AT_MEETUP -> Icons.Outlined.Flag
-    CrewCheckInStatus.NEED_HELP -> Icons.Outlined.Support
-    CrewCheckInStatus.SOS -> Icons.Outlined.Sensors
+    CrewCheckInStatus.SAFE -> PaperIcons.CircleCheck
+    CrewCheckInStatus.MOVING -> PaperIcons.Footprints
+    CrewCheckInStatus.AT_MEETUP -> PaperIcons.Flag
+    CrewCheckInStatus.NEED_HELP -> PaperIcons.LifeBuoy
+    CrewCheckInStatus.SOS -> PaperIcons.Siren
 }
 
 /** For places that a small phone leaves little room for. */
@@ -1991,48 +2229,40 @@ internal fun statusLabel(status: CrewCheckInStatus): Int = when (status) {
 
 @Composable
 private fun PrivacyFooter() {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            Icons.Outlined.Lock,
+            PaperIcons.Lock,
             contentDescription = null,
-            tint = palette.textTertiary,
+            tint = palette.inkFaint,
             modifier = Modifier.size(13.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
-        TertiaryText(stringResource(R.string.crew_privacy_footer))
+        Text(
+            text = stringResource(R.string.crew_privacy_footer),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkFaint
+        )
     }
 }
 
 // Formatting
 
 @Composable
-private fun TertiaryText(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        modifier = modifier,
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        color = LocalBitchatPalette.current.textTertiary
-    )
-}
-
-@Composable
 private fun formatDistance(meters: Double): String =
     if (meters < 1000) {
-        stringResource(R.string.crew_distance_meters, meters.roundToInt())
+        RtlBidiHelper.isolate(stringResource(R.string.crew_distance_meters, meters.roundToInt()))
     } else {
         val kilometers = NumberFormat.getNumberInstance().apply {
             maximumFractionDigits = if (meters < 10_000) 1 else 0
         }.format(meters / 1000)
-        stringResource(R.string.crew_distance_kilometers, kilometers)
+        RtlBidiHelper.isolate(stringResource(R.string.crew_distance_kilometers, kilometers))
     }
 
 @Composable

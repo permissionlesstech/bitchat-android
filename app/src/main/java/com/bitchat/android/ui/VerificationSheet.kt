@@ -1,7 +1,15 @@
 package com.bitchat.android.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -22,7 +30,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,15 +39,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -62,20 +61,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.graphics.set
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.set
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperSegmented
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.services.VerificationService
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -87,6 +95,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+/** QR codes always print dark-on-white, whatever the theme, so scanners can read them. */
+private val QrPaper = Color.White
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VerificationSheet(
@@ -94,19 +105,14 @@ fun VerificationSheet(
     onDismiss: () -> Unit,
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
-    targetPeerID: String? = null
+    targetPeerID: String? = null,
+    startsScanning: Boolean = false
 ) {
     if (!isPresented) return
 
-    val accent = MaterialTheme.colorScheme.primary
-    
-    var selectedTab by remember { mutableStateOf(0) } // 0 = My Code, 1 = Scan
+    var selectedTab by rememberSaveable { mutableStateOf(if (startsScanning) 1 else 0) } // 0 = My Code, 1 = Scan
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
-    val npub = remember { viewModel.getCurrentNpub() }
-
-    val qrString = remember(nickname, npub) {
-        viewModel.buildMyQRString(nickname, npub)
-    }
+    val qrString = rememberMyQrString(viewModel, nickname)
 
     BitchatScreenContainer(
         modifier = modifier
@@ -117,65 +123,35 @@ fun VerificationSheet(
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.Top
         ) {
-            // Header
-            VerificationHeader(
-                accent = accent,
+            BitchatSheetTopBar(
                 onClose = onDismiss,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                title = { BitchatSheetTitle(text = stringResource(R.string.verify_title)) },
+                modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            // Tabs
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = Color.Transparent,
-                contentColor = accent,
-                indicator = { tabPositions ->
-                    TabRowDefaults.Indicator(
-                        Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = accent
-                    )
-                }
-            ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = {
-                        Text(
-                            text = "My QR",
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 14.sp
-                        )
-                    }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = {
-                        Text(
-                            text = "Scan",
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 14.sp
-                        )
-                    }
-                )
-            }
+            // Tabs: one sunken track, the selected side lifted as a card.
+            PaperSegmented(
+                options = listOf(0, 1),
+                selected = selectedTab,
+                onSelect = { selectedTab = it },
+                label = { tab -> stringResource(if (tab == 0) R.string.verify_tab_my_qr else R.string.verify_tab_scan) },
+                modifier = Modifier.padding(horizontal = PaperSpacing.Screen)
+            )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(PaperSpacing.Group))
 
             // Content
             Crossfade(
-                targetState = selectedTab, 
+                targetState = selectedTab,
                 label = "VerificationTabCrossfade",
                 modifier = Modifier.weight(1f)
             ) { tab ->
                 when (tab) {
                     0 -> MyQrTabContent(
                         qrString = qrString,
-                        nickname = nickname,
-                        accent = accent
+                        nickname = nickname
                     )
                     1 -> ScanTabContent(
-                        accent = accent,
                         onScan = { code ->
                             val qr = VerificationService.verifyScannedQR(code)
                             if (qr != null && viewModel.beginQRVerification(qr)) {
@@ -185,220 +161,172 @@ fun VerificationSheet(
                     )
                 }
             }
-            
+
             // Unverify Action
             val peerID = targetPeerID
             val fingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
-            
+
             if (peerID != null) {
                 val fingerprint = viewModel.getMeshPeerFingerprint(peerID)
                 if (fingerprint != null && fingerprints.contains(fingerprint)) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(
+                    PaperButton(
+                        text = stringResource(R.string.verify_remove),
                         onClick = { viewModel.unverifyFingerprint(peerID) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        ),
+                        style = PaperButtonStyle.Destructive,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.verify_remove),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 12.sp
-                        )
-                    }
+                            .padding(horizontal = PaperSpacing.Screen)
+                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun VerificationHeader(
-    accent: Color,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.verify_title).uppercase(),
-            fontSize = 14.sp,
-            fontFamily = BitchatFontFamily,
-            color = accent
-        )
-        val dismiss = LocalSheetDismiss.current
-        CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
     }
 }
 
 @Composable
 private fun MyQrTabContent(
     qrString: String,
-    nickname: String,
-    accent: Color
+    nickname: String
 ) {
+    val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = PaperSpacing.Screen),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Text(
-            text = stringResource(R.string.verify_my_qr_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontFamily = BitchatFontFamily,
-            color = accent
-        )
-        
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         if (qrString.isNotBlank()) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White)
-                    .padding(20.dp) // Quiet zone
-            ) {
-                QRCodeImage(data = qrString, size = 260.dp)
-            }
+            QrCard(data = qrString, size = 240.dp)
         } else {
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(260.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center
+                    .size(280.dp)
+                    .background(palette.sunken, PaperShapes.Card),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                PaperHeroIcon(
+                    icon = PaperIcons.QrCode,
+                    tint = palette.inkFaint,
+                    size = PaperEmptyIconSize
+                )
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = stringResource(R.string.verify_qr_unavailable),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    color = Color.Black.copy(alpha = 0.6f)
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.inkMuted
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.verify_my_qr_title),
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.inkMuted,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
 
         // User Nickname
         Text(
             text = nickname,
             style = MaterialTheme.typography.headlineSmall,
-            fontFamily = BitchatFontFamily,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.ink,
             textAlign = TextAlign.Center
         )
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        // Helper text
-        Text(
-            text = stringResource(R.string.app_name).lowercase(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = BitchatFontFamily,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-            textAlign = TextAlign.Center
-        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        MonoLabel(text = stringResource(R.string.app_name))
+
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
 @Composable
 private fun ScanTabContent(
-    accent: Color,
     onScan: (String) -> Unit
 ) {
+    val palette = LocalPaperPalette.current
     val permissionState = rememberPermissionRequester(CameraPermission)
-    
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = PaperSpacing.Screen),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (permissionState.isGranted) {
+            // Camera feed: a dark window cut into the paper.
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(PaperShapes.Card)
                     .background(Color.Black),
                 contentAlignment = Alignment.Center
             ) {
                 ScannerView(onScan = onScan)
-                
-                // Overlay border
+
+                // Viewfinder frame, drawn over the camera image.
                 Box(
                     modifier = Modifier
-                        .size(280.dp)
-                        .border(2.dp, accent.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
+                        .size(260.dp)
+                        .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(22.dp))
                 )
-                
-                // Corner accents for the overlay
-                Box(modifier = Modifier.size(260.dp)) {
-                    // This could be drawn with Canvas for cooler effect, but simple border is cleaner for now
-                }
-                
+
                 Text(
                     text = stringResource(R.string.verify_scan_prompt_friend),
-                    color = Color.White,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.ink,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 32.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(bottom = 24.dp)
+                        .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Floating)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 )
             }
         } else {
-            Column(
+            PaperCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        RoundedCornerShape(24.dp)
-                    )
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.QrCodeScanner,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = accent
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = stringResource(R.string.verify_camera_permission),
-                    fontFamily = BitchatFontFamily,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(32.dp))
-                Button(
-                    onClick = permissionState::request,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent)
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = stringResource(
-                            if (permissionState.isBlocked) R.string.open_settings else R.string.verify_request_camera
-                        ),
-                        fontFamily = BitchatFontFamily
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PaperHeroIcon(icon = PaperIcons.ScanQrCode)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.verify_camera_permission),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.inkMuted,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PaperButton(
+                            text = stringResource(
+                                if (permissionState.isBlocked) R.string.open_settings else R.string.verify_request_camera
+                            ),
+                            onClick = permissionState::request,
+                            style = PaperButtonStyle.Primary
+                        )
+                    }
                 }
             }
         }
@@ -476,16 +404,57 @@ private fun ScannerView(
     }
 }
 
+/** A code is refused five minutes after it was made, so an open screen keeps showing a new one. */
+private const val QR_REFRESH_MS = 60_000L
+
+@Composable
+internal fun rememberMyQrString(viewModel: ChatViewModel, nickname: String): String {
+    val npub = remember { viewModel.getCurrentNpub() }
+    var qrString by remember(nickname, npub) {
+        mutableStateOf(viewModel.buildMyQRString(nickname, npub))
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(nickname, npub, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                qrString = viewModel.buildMyQRString(nickname, npub)
+                delay(QR_REFRESH_MS)
+            }
+        }
+    }
+    return qrString
+}
+
+/** The code is printed on white even at night: it is an image, not a surface. */
+@Composable
+internal fun QrCard(data: String, size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .paperSurface(LocalPaperPalette.current, PaperShapes.Card, QrPaper, PaperElevation.Floating)
+            .padding(20.dp) // Quiet zone
+    ) {
+        QRCodeImage(data = data, size = size)
+    }
+}
+
+private class QrCodeImage(val data: String, val sizePx: Int, val image: ImageBitmap)
+
+/** The last code drawn: ours, which every page shows. Main thread only. */
+private var lastQrCode: QrCodeImage? = null
+
 @Composable
 private fun QRCodeImage(data: String, size: Dp) {
     val sizePx = with(LocalDensity.current) { size.toPx().toInt() }
-    val bitmap = remember(data, sizePx) { generateQrBitmap(data, sizePx) }
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = null,
-            modifier = Modifier.size(size)
-        )
+    // Keeps the last code on screen while the next one is drawn.
+    // Remembered beyond the page too, so coming back to it does not flash an empty card.
+    val bitmap by produceState(lastQrCode?.takeIf { it.data == data && it.sizePx == sizePx }?.image, data, sizePx) {
+        if (value != null && lastQrCode?.image === value) return@produceState
+        val image = withContext(Dispatchers.Default) { generateQrBitmap(data, sizePx)?.asImageBitmap() }
+        value = image
+        lastQrCode = image?.let { QrCodeImage(data, sizePx, it) }
+    }
+    Box(modifier = Modifier.size(size)) {
+        bitmap?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.matchParentSize()) }
     }
 }
 

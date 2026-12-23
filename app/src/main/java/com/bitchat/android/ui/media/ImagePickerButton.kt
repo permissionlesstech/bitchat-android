@@ -1,9 +1,6 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Camera
-import androidx.compose.material.icons.filled.Photo
-import androidx.compose.material.icons.filled.PhotoCamera
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,47 +11,93 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ComposerActionSurface
 import com.bitchat.android.ui.ComposerIconSize
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/**
+ * Process-scoped IO executor for image downscaling after picker/camera return. Keeping this work
+ * off the button's transient composition scope ensures typing, recording, or leaving the composer
+ * mid-downscale never silently drops the selected photo or leaks raw camera JPEGs.
+ */
+private val ImageProcessingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+/**
+ * Picks a photo with a tap, or takes one with a long press. [onImageReady] gets the conversation
+ * the button was pressed in, whatever is on screen by the time the photo is ready.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ImagePickerButton(
+    peerID: String?,
+    channel: String?,
     modifier: Modifier = Modifier,
-    onImageReady: (String) -> Unit
+    prepareImage: (Context, Uri) -> String? = { context, uri ->
+        ImageUtils.downscaleAndSaveToAppFiles(context, uri)
+    },
+    onImageReady: (peerID: String?, channel: String?, path: String) -> Unit
 ) {
     val context = LocalContext.current
-    var capturedImagePath by remember { mutableStateOf<String?>(null) }
-    
+    val appContext = context.applicationContext
+    var capturedImagePath by rememberSaveable { mutableStateOf<String?>(null) }
+    // Saved, because the camera or picker may outlive this activity.
+    var forPeerID by rememberSaveable { mutableStateOf<String?>(null) }
+    var forChannel by rememberSaveable { mutableStateOf<String?>(null) }
+    fun rememberDestination() {
+        forPeerID = peerID
+        forChannel = channel
+    }
+    val latestOnImageReady by rememberUpdatedState(onImageReady)
+
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
-    ) { uri: android.net.Uri? ->
+    ) { uri: Uri? ->
         if (uri != null) {
-            val outPath = ImageUtils.downscaleAndSaveToAppFiles(context, uri)
-            if (!outPath.isNullOrBlank()) onImageReady(outPath)
+            val callback = latestOnImageReady
+            val toPeerID = forPeerID
+            val toChannel = forChannel
+            ImageProcessingScope.launch {
+                val outPath = prepareImage(appContext, uri)
+                if (!outPath.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) { callback(toPeerID, toChannel, outPath) }
+                }
+            }
         }
     }
-    
+
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         val path = capturedImagePath
         if (success && !path.isNullOrBlank()) {
-            // Downscale + correct orientation, then send; delete original
-            val outPath = com.bitchat.android.features.media.ImageUtils.downscalePathAndSaveToAppFiles(context, path)
-            if (!outPath.isNullOrBlank()) {
-                onImageReady(outPath)
+            val callback = latestOnImageReady
+            val toPeerID = forPeerID
+            val toChannel = forChannel
+            ImageProcessingScope.launch {
+                val outPath = try {
+                    ImageUtils.downscalePathAndSaveToAppFiles(appContext, path)
+                } finally {
+                    runCatching { File(path).delete() }
+                }
+                if (!outPath.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) { callback(toPeerID, toChannel, outPath) }
+                }
             }
-            runCatching { File(path).delete() }
         } else {
             // Cleanup on cancel/failure
             path?.let { runCatching { File(it).delete() } }
@@ -92,14 +135,18 @@ fun ImagePickerButton(
         modifier = modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,
-            onClick = { imagePicker.launch("image/*") },
+            onClick = {
+                rememberDestination()
+                imagePicker.launch("image/*")
+            },
             onLongClick = {
+                rememberDestination()
                 if (cameraPermission.isGranted) startCameraCapture() else cameraPermission.request()
             }
         )
     ) { tint ->
         Icon(
-            imageVector = Icons.Filled.PhotoCamera,
+            imageVector = PaperIcons.Camera,
             contentDescription = stringResource(com.bitchat.android.R.string.pick_image),
             tint = tint,
             modifier = Modifier.size(ComposerIconSize)

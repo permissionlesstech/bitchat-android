@@ -4,12 +4,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Article
-import androidx.compose.material.icons.automirrored.filled.CallMade
-import androidx.compose.material.icons.automirrored.filled.CallReceived
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -20,6 +14,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.diagnostics.ConnectedDevice
 import com.bitchat.android.diagnostics.ConnectionType
 import com.bitchat.android.diagnostics.DebugMessage
@@ -28,9 +27,6 @@ import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.sync.GCSFilter
-import com.bitchat.android.ui.SettingsToggleRow
-import com.bitchat.android.ui.SheetCardDivider
-import com.bitchat.android.ui.SheetRowHorizontal
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -67,16 +63,16 @@ private fun TransportsCard(manager: DebugSettingsManager) {
     val enableWifiAware = rememberEnableWifiAware(manager)
 
     DebugCard {
-        SettingsToggleRow(
-            icon = Icons.Filled.Bluetooth,
+        PaperToggleRow(
+            icon = PaperIcons.Bluetooth,
             title = "Bluetooth",
             subtitle = stringResource(R.string.debug_transport_ble_desc),
             checked = bleEnabled,
             onCheckedChange = manager::setBleEnabled
         )
-        SheetCardDivider()
-        SettingsToggleRow(
-            icon = Icons.Filled.Wifi,
+        PaperDivider(startInset = PaperRowIconInset)
+        PaperToggleRow(
+            icon = PaperIcons.Wifi,
             title = "Wi‑Fi Aware",
             subtitle = stringResource(
                 when {
@@ -113,19 +109,19 @@ private fun WifiAwareSection(manager: DebugSettingsManager) {
         onAction = { WifiAwareController.getService()?.sendBroadcastAnnounce() }
     )
     DebugCard {
-        SettingsToggleRow(
-            icon = Icons.AutoMirrored.Filled.Article,
+        PaperToggleRow(
+            icon = PaperIcons.Terminal,
             title = stringResource(R.string.debug_wifi_aware_verbose),
             subtitle = null,
             checked = verbose,
             onCheckedChange = manager::setWifiAwareVerbose
         )
-        SheetCardDivider(startInset = SheetRowHorizontal)
+        PaperDivider(startInset = PaperSpacing.Card)
         DebugValueRow(stringResource(R.string.debug_wifi_aware_discovered), discovered.size.toString())
         discovered.entries.take(MAX_WIFI_AWARE_ROWS).forEach { (peerID, nickname) ->
             WifiAwarePeer(if (nickname.isBlank()) peerID else "$nickname ${peerID.take(8)}")
         }
-        SheetCardDivider(startInset = SheetRowHorizontal)
+        PaperDivider(startInset = PaperSpacing.Card)
         DebugValueRow(stringResource(R.string.debug_wifi_aware_connected), connected.size.toString())
         connected.entries.take(MAX_WIFI_AWARE_ROWS).forEach { (peerID, address) ->
             WifiAwarePeer("${peerID.take(8)} $address")
@@ -137,7 +133,7 @@ private const val MAX_WIFI_AWARE_ROWS = 50
 
 @Composable
 private fun WifiAwarePeer(text: String) {
-    DebugCaption(text, Modifier.padding(start = SheetRowHorizontal, end = SheetRowHorizontal, bottom = 8.dp))
+    DebugMono(text, Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = 8.dp))
 }
 
 /**
@@ -188,8 +184,8 @@ private fun BluetoothCard(
     val connections = meshService.connectionManager
 
     DebugCard {
-        SettingsToggleRow(
-            icon = Icons.AutoMirrored.Filled.CallReceived,
+        PaperToggleRow(
+            icon = PaperIcons.ArrowDown,
             title = stringResource(R.string.debug_gatt_server),
             subtitle = stringResource(R.string.debug_connections_fmt, serverCount, maxServer),
             checked = serverEnabled,
@@ -198,9 +194,9 @@ private fun BluetoothCard(
                 scope.launch { if (on) connections.startServer() else connections.stopServer() }
             }
         )
-        SheetCardDivider()
-        SettingsToggleRow(
-            icon = Icons.AutoMirrored.Filled.CallMade,
+        PaperDivider(startInset = PaperRowIconInset)
+        PaperToggleRow(
+            icon = PaperIcons.ArrowUp,
             title = stringResource(R.string.debug_gatt_client),
             subtitle = stringResource(
                 R.string.debug_connections_fmt, connectedDevices.size - serverCount, maxClient
@@ -211,7 +207,7 @@ private fun BluetoothCard(
                 scope.launch { if (on) connections.startClient() else connections.stopClient() }
             }
         )
-        SheetCardDivider()
+        PaperDivider(startInset = PaperRowIconInset)
         ConnectionLimit(R.string.debug_max_server, maxServer, manager::setMaxServerConnections)
         ConnectionLimit(R.string.debug_max_client, maxClient, manager::setMaxClientConnections)
         ConnectionLimit(R.string.debug_max_overall, maxOverall, manager::setMaxConnectionsOverall)
@@ -260,9 +256,9 @@ private fun SyncCard(manager: DebugSettingsManager) {
             range = 1..50,
             onCommit = { manager.setGcsFprPercent(it / 10.0) }
         )
-        DebugCaption(
+        DebugMono(
             text = stringResource(R.string.debug_derived_p_fmt, p.toString(), maxElements.toString()),
-            modifier = Modifier.padding(horizontal = SheetRowHorizontal, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = PaperSpacing.Card, vertical = 12.dp)
         )
     }
 }

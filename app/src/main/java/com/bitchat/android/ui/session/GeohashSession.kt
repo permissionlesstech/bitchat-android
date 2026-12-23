@@ -322,25 +322,43 @@ class GeohashSession @Inject constructor(
 
     fun getNostrKeyMapping(): Map<String, String> = repo.getNostrKeyMapping()
 
+    /** Hides everything this Nostr key posts, here and later, without a notice in any chat. */
+    fun blockPubkey(pubkeyHex: String) {
+        val pubkey = pubkeyHex.trim().lowercase()
+        if (pubkey.isEmpty()) return
+        dataManager.addGeohashBlockedUser(pubkey)
+        runCatching {
+            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                router.cancelOutboxFor(pubkey)
+                router.cancelOutboxFor("nostr_${pubkey.take(16)}")
+            }
+        }
+        messageManager.removeGeohashMessagesFromSender(pubkey)
+        messageManager.removeBridgedMessagesFromSender(pubkey)
+        com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()?.onSenderBlocked(pubkey)
+        refreshPeople()
+    }
+
+    fun unblockPubkey(pubkeyHex: String) {
+        val pubkey = pubkeyHex.trim().lowercase()
+        if (pubkey.isEmpty()) return
+        dataManager.removeGeohashBlockedUser(pubkey)
+        refreshPeople()
+    }
+
+    /** People lists and counts leave blocked keys out, so they change with every block. */
+    private fun refreshPeople() {
+        repo.refreshGeohashPeople()
+        repo.updateReactiveParticipantCounts()
+    }
+
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {
         val selected = state.selectedLocationChannel.value as? com.bitchat.android.geohash.ChannelID.Location
         val geohash = selected?.channel?.geohash
         val pubkey = pubkeyHex?.takeIf { it.isNotBlank() }?.lowercase()
             ?: geohash?.let { repo.findPubkeyForGeohashBlock(it, targetNickname) }
         val feedback = if (pubkey != null) {
-            dataManager.addGeohashBlockedUser(pubkey)
-            runCatching {
-                com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
-                    router.cancelOutboxFor(pubkey)
-                    router.cancelOutboxFor("nostr_${pubkey.take(16)}")
-                }
-            }
-            messageManager.removeGeohashMessagesFromSender(pubkey)
-            messageManager.removeBridgedMessagesFromSender(pubkey)
-            com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()?.onSenderBlocked(pubkey)
-            // Refresh people list and counts to remove blocked entry immediately
-            repo.refreshGeohashPeople()
-            repo.updateReactiveParticipantCounts()
+            blockPubkey(pubkey)
             "blocked $targetNickname in geohash channels"
         } else {
             "peer '$targetNickname' not found or ambiguous in this geohash"

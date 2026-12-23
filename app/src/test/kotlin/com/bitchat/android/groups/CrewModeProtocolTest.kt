@@ -105,6 +105,12 @@ class CrewModeProtocolTest {
         assertEquals("📍 At meetup", CrewCheckInStatus.AT_MEETUP.fallbackText(null))
         assertEquals("⚠️ Need help", CrewCheckInStatus.NEED_HELP.fallbackText(null))
         assertEquals("🆘 SOS — Need immediate assistance", CrewCheckInStatus.SOS.fallbackText(null))
+        for (status in CrewCheckInStatus.entries) {
+            assertEquals(status, CrewCheckInStatus.ofFallbackText(status.fallbackText(null)))
+            assertEquals(status, CrewCheckInStatus.ofFallbackText(status.fallbackText(100)))
+        }
+        assertNull(CrewCheckInStatus.ofFallbackText("✅ Safe here"))
+        assertNull(CrewCheckInStatus.ofFallbackText("Safe"))
         assertTrue(CrewCheckInStatus.SOS.isUrgent && CrewCheckInStatus.NEED_HELP.isUrgent)
         assertFalse(CrewCheckInStatus.SAFE.isUrgent)
     }

@@ -1,12 +1,19 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import androidx.compose.ui.focus.onFocusChanged
+import com.bitchat.android.ui.ComposerTextStyle
+import com.bitchat.android.ui.composerOutline
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -15,12 +22,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,16 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,30 +50,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
 import com.bitchat.android.nostr.placefeed.PostExpiry
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
-import com.bitchat.android.ui.ComposerActionSurface
-import com.bitchat.android.ui.ComposerIconSize
 import com.bitchat.android.ui.pressScaleClickable
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -157,18 +156,17 @@ internal fun rememberPlaceFeedDrafts(placeGeohash: String?): PlaceFeedDrafts = r
 }
 
 /**
- * Docked composer for posts and replies, built like the chat composer: a capsule field with its
- * actions (photo, send) inside, on the untinted input surface.
+ * Docked composer for posts and replies, built like the Soft Paper chat composer: a white capsule
+ * floating on the paper with its actions inside (a sunken photo disc, an ink send disc).
  *
  * Two quiet chips above the field carry the per-post choices: identity (unlinkable per-place
  * persona vs the public key) and lifetime. The send disc turns into a spinner while proof of
- * work is mined, so a slow send never looks like a dead tap.
+ * work is mined, and a whispered label says so, so a slow send never looks like a dead tap.
  */
 @Composable
 internal fun PlaceFeedComposer(
     draft: PlaceFeedDraft,
     placeholder: String,
-    personaSuffix: String?,
     isSending: Boolean,
     isMining: Boolean,
     onSend: () -> Unit,
@@ -176,8 +174,7 @@ internal fun PlaceFeedComposer(
     replyingTo: String? = null,
     onCancelReply: (() -> Unit)? = null
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -194,9 +191,9 @@ internal fun PlaceFeedComposer(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colorScheme.background)
+            .background(palette.paper)
     ) {
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+        PaperDivider()
 
         AnimatedVisibility(
             visible = replyingTo != null,
@@ -208,30 +205,29 @@ internal fun PlaceFeedComposer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 32.dp)
-                    .padding(start = PlaceFeedHorizontalPadding + 4.dp, end = 8.dp, top = 6.dp),
+                    .heightIn(min = 40.dp)
+                    .padding(start = PlaceFeedHorizontalPadding + 4.dp, end = 4.dp, top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 2.dp, height = 14.dp)
-                        .background(colorScheme.primary, RoundedCornerShape(1.dp))
+                        .size(width = 2.dp, height = 16.dp)
+                        .background(palette.ink, RoundedCornerShape(1.dp))
                 )
                 Text(
                     text = stringResource(R.string.place_feed_replying_to, replyingTo.orEmpty()),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    color = colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 8.dp)
+                        .padding(start = 10.dp)
                 )
                 if (onCancelReply != null) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .pressScaleClickable(
                                 onClick = onCancelReply,
@@ -240,9 +236,9 @@ internal fun PlaceFeedComposer(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = PaperIcons.Close,
                             contentDescription = stringResource(R.string.place_feed_cancel_reply),
-                            tint = palette.textTertiary,
+                            tint = palette.inkMuted,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -250,25 +246,26 @@ internal fun PlaceFeedComposer(
             }
         }
 
-        // Per-post choices on the left, the byte counter (only near the limit) on the right.
+        // Per-post choices on the left; on the right, the mining state or the byte counter
+        // (only near the limit), as whispered mono labels.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 8.dp),
+                .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IdentityChip(draft = draft, personaSuffix = personaSuffix)
-            ExpiryChip(draft = draft)
-            Spacer(Modifier.weight(1f))
-            val remaining = PlaceFeedValidation.MAX_COMPOSER_BYTES - draft.text.toByteArray(Charsets.UTF_8).size
-            if (remaining < 80) {
-                Text(
-                    text = remaining.toString(),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 11.sp,
-                    color = if (remaining < 20) colorScheme.error else palette.textTertiary
-                )
+            IdentityChip(draft)
+            ExpiryChip(draft)
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                val remaining = PlaceFeedValidation.MAX_COMPOSER_BYTES - draft.text.toByteArray(Charsets.UTF_8).size
+                when {
+                    isMining -> MonoLabel(text = stringResource(R.string.place_feed_mining))
+                    remaining < 80 -> MonoLabel(
+                        text = remaining.toString(),
+                        color = if (remaining < 20) palette.accentRed else palette.inkFaint
+                    )
+                }
             }
         }
 
@@ -284,7 +281,7 @@ internal fun PlaceFeedComposer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 draft.attachments.forEachIndexed { index, attachment ->
@@ -301,38 +298,26 @@ internal fun PlaceFeedComposer(
                     CircularProgressIndicator(
                         modifier = Modifier.size(14.dp),
                         strokeWidth = 1.5.dp,
-                        color = colorScheme.primary
+                        color = palette.ink,
+                        trackColor = Color.Transparent
                     )
                     Text(
                         text = stringResource(R.string.place_feed_photo_uploading),
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 11.sp,
-                        color = colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkMuted
                     )
                 }
                 draft.uploadError?.let { error ->
                     Text(
                         text = error,
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 11.sp,
-                        color = colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.accentRed,
                         maxLines = 2
                     )
                 }
             }
         }
 
-        var focused by remember { mutableStateOf(false) }
-        val borderColor by animateColorAsState(
-            targetValue = if (focused) palette.inputOutlineFocused else palette.inputOutline,
-            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-            label = "placeFeedComposerBorder"
-        )
-        val fieldColor by animateColorAsState(
-            targetValue = if (focused) palette.inputSurfaceFocused else palette.inputSurface,
-            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-            label = "placeFeedComposerFill"
-        )
         // Attachments are frozen while sending: the send captured them, and draft.clear() on
         // success would drop a photo added mid-send without it ever being posted. Likewise
         // draft.canSend refuses while an upload is in flight, so the two never overlap.
@@ -340,14 +325,21 @@ internal fun PlaceFeedComposer(
             draft.attachments.size < NostrProtocol.MAX_ATTACHMENTS_PER_NOTE
         val canSend = draft.canSend && !isSending
 
+        var fieldFocused by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
                 .heightIn(min = ComposerFieldMinHeight)
-                .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
-                .background(fieldColor, ComposerFieldShape)
-                .border(1.dp, borderColor, ComposerFieldShape),
+                // The surface and its shadow sit outside the size animation, which clips to its
+                // bounds and would cut the shadow off.
+                .paperCard(
+                    shape = ComposerFieldShape,
+                    color = palette.composerSurface,
+                    elevation = PaperElevation.Floating
+                )
+                .composerOutline(isFocused = fieldFocused, shape = ComposerFieldShape)
+                .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)),
             verticalAlignment = Alignment.Bottom
         ) {
             BasicTextField(
@@ -360,23 +352,25 @@ internal fun PlaceFeedComposer(
                     }
                 },
                 enabled = !isSending,
-                textStyle = ChatVisualTokens.MessageBodyStyle.copy(color = colorScheme.onSurface),
-                cursorBrush = SolidColor(colorScheme.onSurface),
+                textStyle = ComposerTextStyle.copy(color = palette.ink),
+                cursorBrush = SolidColor(palette.action),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 maxLines = 6,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 18.dp, end = 4.dp, top = 15.dp, bottom = 15.dp)
-                    .onFocusChanged { focused = it.isFocused },
+                    .onFocusChanged { fieldFocused = it.isFocused }
+                    .padding(start = 20.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (draft.text.isEmpty()) {
                             Text(
                                 text = placeholder,
-                                style = ChatVisualTokens.MessageBodyStyle,
-                                color = palette.textTertiary,
+                                style = ComposerTextStyle,
+                                color = palette.inkFaint,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                // Clear of the cursor, which sits on the first letter's edge.
+                                modifier = Modifier.padding(start = 2.dp)
                             )
                         }
                         inner()
@@ -385,10 +379,11 @@ internal fun PlaceFeedComposer(
             )
             Row(
                 modifier = Modifier.padding(end = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                ComposerActionSurface(
-                    isActive = draft.attachments.isNotEmpty(),
+                ComposerDisc(
+                    container = Color.Transparent,
                     contentDescription = stringResource(R.string.place_feed_photo),
                     modifier = Modifier.pressScaleClickable(
                         onClick = {
@@ -399,11 +394,11 @@ internal fun PlaceFeedComposer(
                         enabled = canAttach,
                         onClickLabel = stringResource(R.string.place_feed_photo)
                     )
-                ) { tint ->
+                ) {
                     Icon(
-                        imageVector = Icons.Outlined.AddPhotoAlternate,
+                        imageVector = PaperIcons.ImagePlus,
                         contentDescription = null,
-                        tint = if (canAttach) tint else palette.textTertiary,
+                        tint = if (canAttach) palette.inkMuted else palette.inkFaint,
                         modifier = Modifier.size(ComposerIconSize)
                     )
                 }
@@ -421,77 +416,109 @@ internal fun PlaceFeedComposer(
 /** Same geometry as the chat composer pill. */
 private val ComposerFieldMinHeight = 52.dp
 private val ComposerFieldShape = RoundedCornerShape(ComposerFieldMinHeight / 2)
+private val ComposerIconSize = 22.dp
 
+/** A 40.dp touch target around a 36.dp disc, the composer's action geometry; bare when transparent. */
 @Composable
-private fun IdentityChip(draft: PlaceFeedDraft, personaSuffix: String?) {
-    val isPersona = draft.identityMode == PostingIdentityMode.PLACE_PERSONA
-    PlaceFeedChip(
-        text = if (isPersona) {
-            personaSuffix?.let { stringResource(R.string.place_feed_identity_persona_suffix, it) }
-                ?: stringResource(R.string.place_feed_identity_persona_short)
-        } else {
-            stringResource(R.string.place_feed_identity_public_short)
-        },
-        selected = !isPersona,
-        iconRes = if (isPersona) R.drawable.ic_spec_shuffle else R.drawable.ic_spec_person,
-        restingColor = LocalBitchatPalette.current.inputButton,
-        role = Role.Switch,
-        onClick = {
-            draft.identityMode = if (isPersona) {
-                PostingIdentityMode.PUBLIC_IDENTITY
-            } else {
-                PostingIdentityMode.PLACE_PERSONA
-            }
+private fun ComposerDisc(
+    container: Color,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier.size(40.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(container, CircleShape)
+                .semantics { contentDescription?.let { this.contentDescription = it } },
+            contentAlignment = Alignment.Center
+        ) {
+            content()
         }
+    }
+}
+
+/** Who the post is from. Both choices say what they mean, so the public one is never a stray tap. */
+@Composable
+private fun IdentityChip(draft: PlaceFeedDraft) {
+    val isPublic = draft.identityMode == PostingIdentityMode.PUBLIC_IDENTITY
+    ChoiceChip(
+        text = stringResource(
+            if (isPublic) R.string.place_feed_identity_public_short else R.string.place_feed_identity_persona_short
+        ),
+        selected = isPublic,
+        menuTitle = stringResource(R.string.place_feed_settings_identity),
+        options = PostingIdentityMode.entries,
+        chosen = draft.identityMode,
+        optionLabel = { it.menuLabel() },
+        onChoose = { draft.identityMode = it },
+        iconRes = if (isPublic) R.drawable.ic_spec_person else R.drawable.ic_spec_shuffle
     )
 }
 
 @Composable
+private fun PostingIdentityMode.menuLabel(): String = stringResource(
+    when (this) {
+        PostingIdentityMode.PLACE_PERSONA -> R.string.place_feed_identity_persona
+        PostingIdentityMode.PUBLIC_IDENTITY -> R.string.place_feed_identity_public
+    }
+)
+
+@Composable
 private fun ExpiryChip(draft: PlaceFeedDraft) {
+    ChoiceChip(
+        text = draft.expiry.label(),
+        selected = !draft.expiry.isPermanent,
+        menuTitle = stringResource(R.string.place_feed_expiry_title),
+        options = PlaceFeedExpiryOrder,
+        chosen = draft.expiry,
+        optionLabel = { expiryMenuLabel(it) },
+        onChoose = { draft.expiry = it },
+        icon = PaperIcons.Timer
+    )
+}
+
+/** A composer chip that opens a small menu of its options, the chosen one ticked. */
+@Composable
+private fun <T> ChoiceChip(
+    text: String,
+    selected: Boolean,
+    menuTitle: String,
+    options: List<T>,
+    chosen: T,
+    optionLabel: @Composable (T) -> String,
+    onChoose: (T) -> Unit,
+    @DrawableRes iconRes: Int? = null,
+    icon: ImageVector? = null
+) {
+    val palette = LocalPaperPalette.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         PlaceFeedChip(
-            text = draft.expiry.label(),
-            selected = !draft.expiry.isPermanent,
-            icon = Icons.Outlined.Timer,
-            restingColor = LocalBitchatPalette.current.inputButton,
+            text = text,
+            selected = selected,
+            iconRes = iconRes,
+            icon = icon,
+            restingColor = palette.sunken,
             role = Role.DropdownList,
-            onClickLabel = stringResource(R.string.place_feed_expiry_title),
+            onClickLabel = menuTitle,
             onClick = { expanded = true }
         )
-        DropdownMenu(
+        PaperDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            PlaceFeedExpiryOrder.forEach { option ->
-                val selected = option == draft.expiry
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = expiryMenuLabel(option),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    trailingIcon = {
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    },
-                    onClick = {
-                        draft.expiry = option
-                        expanded = false
-                    }
+            actions = options.map { option ->
+                PaperMenuAction(
+                    title = optionLabel(option),
+                    isSelected = option == chosen,
+                    onClick = { onChoose(option) }
                 )
             }
-        }
+        )
     }
 }
 
@@ -507,9 +534,10 @@ internal val PlaceFeedExpiryOrder = listOf(
 @Composable
 internal fun expiryMenuLabel(option: PostExpiry): String = when (option) {
     PostExpiry.PERMANENT -> stringResource(R.string.place_feed_expiry_permanent_long)
-    else -> stringResource(R.string.place_feed_expiry_fades_after, option.shortLabel)
+    else -> stringResource(R.string.place_feed_expiry_fades_after, option.label())
 }
 
+/** A picked photo waiting to be posted: a sunken pill with its caption as a mono label. */
 @Composable
 private fun PendingAttachmentPill(
     label: String,
@@ -517,30 +545,28 @@ private fun PendingAttachmentPill(
     removeEnabled: Boolean,
     onRemove: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .height(PlaceFeedChipHeight)
-            .background(colorScheme.primary.copy(alpha = 0.16f), PlaceFeedControlShape)
-            .padding(start = 10.dp, end = 2.dp),
+            .background(palette.sunken, PlaceFeedControlShape)
+            .padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Icons.Outlined.AddPhotoAlternate,
+            imageVector = PaperIcons.ImagePlus,
             contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(13.dp)
+            tint = palette.ink,
+            modifier = Modifier.size(14.dp)
         )
-        Text(
-            text = if (sizeKb != null) "$label · ${sizeKb}KB" else label,
-            fontFamily = BitchatFontFamily,
-            fontSize = 11.sp,
-            color = colorScheme.primary,
-            modifier = Modifier.padding(start = 5.dp)
+        MonoLabel(
+            text = if (sizeKb != null) "$label · ${sizeKb} KB" else label,
+            color = palette.inkMuted,
+            modifier = Modifier.padding(start = 6.dp)
         )
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(PlaceFeedChipHeight)
                 .clip(CircleShape)
                 .pressScaleClickable(
                     onClick = onRemove,
@@ -550,15 +576,16 @@ private fun PendingAttachmentPill(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.Close,
+                imageVector = PaperIcons.Close,
                 contentDescription = stringResource(R.string.place_feed_photo_remove),
-                tint = if (removeEnabled) colorScheme.primary else LocalBitchatPalette.current.textTertiary,
-                modifier = Modifier.size(12.dp)
+                tint = if (removeEnabled) palette.ink else palette.inkFaint,
+                modifier = Modifier.size(13.dp)
             )
         }
     }
 }
 
+/** Send: a bare arrow while there is nothing to send, on an ink disc once armed or sending. */
 @Composable
 private fun SendButton(
     enabled: Boolean,
@@ -566,27 +593,34 @@ private fun SendButton(
     isMining: Boolean,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val label = when {
         isMining -> stringResource(R.string.place_feed_mining)
         isSending -> stringResource(R.string.place_feed_sending)
         else -> stringResource(R.string.place_feed_send)
     }
-    ComposerActionSurface(
-        isActive = enabled || isSending,
-        activeColor = if (isMining) palette.accentOrange else Color.Unspecified,
+    val armed = enabled || isSending
+    val container by animatePaperColorAsState(
+        targetValue = if (armed) palette.action else palette.action.copy(alpha = 0f),
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "placeFeedSendFill"
+    )
+    val tint = if (armed) palette.onAction else palette.inkFaint
+    ComposerDisc(
+        container = container,
         contentDescription = label,
         modifier = Modifier.pressScaleClickable(onClick = onClick, enabled = enabled, onClickLabel = label)
-    ) { tint ->
+    ) {
         if (isSending) {
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
                 strokeWidth = 2.dp,
-                color = tint
+                color = tint,
+                trackColor = Color.Transparent
             )
         } else {
             Icon(
-                imageVector = Icons.Filled.ArrowUpward,
+                imageVector = PaperIcons.ArrowUp,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(ComposerIconSize)
@@ -612,4 +646,3 @@ private suspend fun uploadPhoto(context: Context, uri: Uri, draft: PlaceFeedDraf
         draft.isUploading = false
     }
 }
-

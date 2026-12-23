@@ -171,13 +171,16 @@ object ReactionHistory {
      */
     fun latestForPreview(
         messages: List<BitchatMessage>,
-        isOwn: (BitchatMessage) -> Boolean
+        isOwn: (BitchatMessage) -> Boolean,
+        isGroup: Boolean = false
     ): BitchatMessage? {
         val last = messages.lastOrNull() ?: return null
         if (!MessageReactionCodec.isReaction(last)) return last
         return messages.lastOrNull { candidate ->
             val reaction = MessageReactionCodec.parse(candidate) ?: return@lastOrNull true
-            standsAfter(messages, reaction, Reactor.of(candidate, isOwn), isOwn)
+            standsAfter(
+                messages, reaction, Reactor.of(candidate, isOwn, isGroup), isOwn, isGroup
+            )
         } ?: last
     }
 

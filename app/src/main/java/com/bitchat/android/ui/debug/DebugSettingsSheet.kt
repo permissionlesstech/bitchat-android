@@ -1,8 +1,14 @@
 package com.bitchat.android.ui.debug
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,6 +29,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperSegmented
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.diagnostics.ConnectedDevice
@@ -31,7 +39,6 @@ import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.ui.BitchatScreenContainer
-import com.bitchat.android.ui.SheetTabBar
 import com.bitchat.android.util.DistributionInfoProvider
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.Dispatchers
@@ -95,17 +102,20 @@ fun DebugSettingsSheet(
         rememberSaveable(it, saver = LazyListState.Saver) { LazyListState() }
     }
 
-    BitchatScreenContainer {
+    BitchatScreenContainer(extendsBehindNavigationBar = true) {
         Column(modifier = Modifier.fillMaxSize()) {
             BitchatSheetTopBar(
                 onClose = onDismiss,
                 title = { BitchatSheetTitle(text = stringResource(R.string.debug_tools)) }
             )
-            SheetTabBar(
-                tabs = DebugTab.entries,
+            PaperSegmented(
+                options = DebugTab.entries,
                 selected = tab,
+                onSelect = { tab = it },
                 label = { stringResource(it.titleRes) },
-                onSelect = { tab = it }
+                modifier = Modifier
+                    .padding(horizontal = PaperSpacing.Screen)
+                    .padding(top = 8.dp, bottom = 10.dp)
             )
             val listState = listStates.getValue(tab)
             when (tab) {
@@ -113,7 +123,7 @@ fun DebugSettingsSheet(
                     listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
                 )
                 DebugTab.RADIO -> RadioTab(listState, manager, meshService)
-                DebugTab.LOGS -> LogsTab(manager)
+                DebugTab.LOGS -> Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { LogsTab(manager) }
                 DebugTab.APP -> AppTab(listState)
             }
         }
@@ -125,7 +135,9 @@ private fun TabList(state: LazyListState, content: LazyListScope.() -> Unit) {
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        contentPadding = PaddingValues(
+            bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        ),
         content = content
     )
 }

@@ -109,6 +109,7 @@ class GroupRuntime private constructor(private val context: Context) {
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
     val unseenGroupIDs: StateFlow<Set<String>> get() = store.unseenGroupIDs
+    val groupAddedAtMs: StateFlow<Map<String, Long>> get() = store.groupAddedAtMs
 
     /** Crew Mode pins and check-ins by conversation ID. Memory only. */
     val crewPins: StateFlow<Map<String, CrewGroupPins>> get() = crewRadar.pins
@@ -162,6 +163,11 @@ class GroupRuntime private constructor(private val context: Context) {
     suspend fun leave(conversationID: String?) = command { leave(conversationID) }
 
     suspend fun list() = command { list() }
+
+    /** Stops pointing out a group we were added to, without opening it. */
+    suspend fun markSeen(conversationID: String) = withContext(dispatcher) {
+        if (!isSuspended) coordinator.markSeen(conversationID)
+    }
 
     /** Returns whether the message was accepted, so that a refused draft can be kept. */
     suspend fun send(content: String, conversationID: String): Boolean =
@@ -261,6 +267,38 @@ class GroupRuntime private constructor(private val context: Context) {
     fun liveListenerCount(conversationID: String): Int =
         currentGroup(conversationID)?.let(::liveListeners)?.size ?: 0
 
+    /** How many other members can be reached over Nostr right now. */
+    fun internetListenerCount(conversationID: String): Int {
+        if (!environment.isNostrConnected) return 0
+        val group = currentGroup(conversationID) ?: return 0
+        return GroupVoice.internetListenerCount(
+            group,
+            environment.myFingerprint(),
+            environment.isNostrConnected,
+            environment::nostrPubkeyHex
+        )
+    }
+
+    /** How many other members are reachable only over Nostr (not on the mesh) right now. */
+    fun internetOnlyListenerCount(conversationID: String): Int {
+        if (!environment.isNostrConnected) return 0
+        val group = currentGroup(conversationID) ?: return 0
+        return GroupVoice.internetOnlyListenerCount(
+            group,
+            environment.myFingerprint(),
+            environment.isNostrConnected,
+            environment::nostrPubkeyHex,
+            environment::connectedPeerID
+        )
+    }
+
+    /** Whether at least one other member can be reached over Nostr right now. */
+    fun canReachWalkieOverInternet(conversationID: String): Boolean =
+        internetListenerCount(conversationID) > 0
+
+    /** Whether Nostr direct-message relays are currently connected. */
+    fun isNostrConnected(): Boolean = environment.isNostrConnected
+
     /** Speaks live to the members in range, or null if there are none. */
     fun liveVoiceTarget(conversationID: String): LiveVoiceTarget? {
         val group = currentGroup(conversationID) ?: return null
@@ -288,9 +326,10 @@ class GroupRuntime private constructor(private val context: Context) {
     suspend fun sendPrepared(
         messageID: String,
         content: String,
-        conversationID: String
+        conversationID: String,
+        walkiePtt: WalkiePttPayload? = null
     ): Boolean = withContext(dispatcher) {
-        !isSuspended && coordinator.sendPrepared(messageID, content, conversationID)
+        !isSuspended && coordinator.sendPrepared(messageID, content, conversationID, walkiePtt)
     }
 
     private fun currentGroup(conversationID: String): BitchatGroup? =

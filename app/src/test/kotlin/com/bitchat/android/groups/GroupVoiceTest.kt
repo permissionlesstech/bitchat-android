@@ -35,6 +35,51 @@ class GroupVoiceTest {
     }
 
     @Test
+    fun `internet listener counts respect relay state, routes and mesh presence`() {
+        val routedGroup = BitchatGroup(
+            groupID = ByteArray(16) { 7 },
+            name = "Trip",
+            epoch = 1,
+            members = listOf(
+                alice.member(withRoute = true),
+                bob.member(withRoute = true),
+                carol.member(withRoute = false),
+                dave.member(withRoute = true)
+            ),
+            creatorFingerprint = alice.fingerprint
+        )
+        val inRange = mapOf(bob.fingerprint to "b")
+        val nostrPubkey: (GroupMember) -> String? = { it.nostrPubkeyHex }
+
+        assertEquals(
+            0,
+            GroupVoice.internetListenerCount(
+                routedGroup, alice.fingerprint, isNostrConnected = false, nostrPubkey
+            )
+        )
+        assertEquals(
+            0,
+            GroupVoice.internetOnlyListenerCount(
+                routedGroup, alice.fingerprint, isNostrConnected = false, nostrPubkey, inRange::get
+            )
+        )
+        // Bob and Dave have Nostr routes; Alice (self) and Carol (no route) are excluded.
+        assertEquals(
+            2,
+            GroupVoice.internetListenerCount(
+                routedGroup, alice.fingerprint, isNostrConnected = true, nostrPubkey
+            )
+        )
+        // Bob is on mesh, so only Dave is internet-only.
+        assertEquals(
+            1,
+            GroupVoice.internetOnlyListenerCount(
+                routedGroup, alice.fingerprint, isNostrConnected = true, nostrPubkey, inRange::get
+            )
+        )
+    }
+
+    @Test
     fun `a hold reaches each listener until they are removed or we leave`() {
         var current: BitchatGroup? = group
         val sent = mutableListOf<Pair<String, ByteArray>>()

@@ -8,7 +8,6 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -18,23 +17,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,11 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -61,6 +50,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.R
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
@@ -71,7 +71,6 @@ import com.bitchat.android.onboarding.PermissionRequester
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.placefeed.openLocationSourceSettings
 import com.bitchat.android.ui.placefeed.startSettings
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.delay
 
@@ -127,14 +126,12 @@ internal fun NearbyCard(
     onNotNow: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
+    val palette = LocalPaperPalette.current
+    PaperCard(
         modifier = modifier
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = PaperSpacing.Screen)
             .widthIn(max = 400.dp)
-            .fillMaxWidth(),
-        shape = AboutCardShape,
-        color = colorScheme.surface
+            .fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
@@ -142,19 +139,7 @@ internal fun NearbyCard(
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .background(colorScheme.primary.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_spec_range),
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
+            PaperHeroIcon(icon = status.icon())
             Text(
                 text = stringResource(
                     when (status) {
@@ -167,9 +152,7 @@ internal fun NearbyCard(
                     .padding(top = 16.dp)
                     .semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
+                color = palette.ink,
                 textAlign = TextAlign.Center
             )
             val body = stringResource(R.string.nearby_card_body)
@@ -181,16 +164,20 @@ internal fun NearbyCard(
                 },
                 modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.onSurfaceVariant,
+                color = palette.inkMuted,
                 textAlign = TextAlign.Center
             )
-            TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) {
-                PromptButtonLabel(stringResource(R.string.not_now))
-            }
-            Button(onClick = nearbySwitch.turnOn, modifier = Modifier.fillMaxWidth()) {
-                PromptButtonLabel(nearbySwitch.label(), bold = true)
-            }
+            PaperButton(
+                text = stringResource(R.string.not_now),
+                onClick = onNotNow,
+                style = PaperButtonStyle.Text,
+                modifier = Modifier.fillMaxWidth()
+            )
+            PaperButton(
+                text = nearbySwitch.label(),
+                onClick = nearbySwitch.turnOn,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -202,16 +189,16 @@ internal fun NearbyBanner(
     nearbySwitch: NearbySwitch,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().background(colorScheme.background.copy(alpha = 0.95f))) {
+    val palette = LocalPaperPalette.current
+    Column(modifier.fillMaxWidth().background(palette.paper.copy(alpha = 0.95f))) {
         NearbyRow(status, nearbySwitch)
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+        PaperDivider()
     }
 }
 
 @Composable
 private fun NearbyRow(status: NearbyStatus, nearbySwitch: NearbySwitch) = AccessRow(
-    iconRes = R.drawable.ic_spec_range,
+    icon = status.icon(),
     text = stringResource(
         when (status) {
             NearbyStatus.BLUETOOTH_OFF -> R.string.nearby_bluetooth_off
@@ -223,35 +210,43 @@ private fun NearbyRow(status: NearbyStatus, nearbySwitch: NearbySwitch) = Access
     onAction = nearbySwitch.turnOn
 )
 
+private fun NearbyStatus.icon(): ImageVector = when (this) {
+    NearbyStatus.BLUETOOTH_OFF -> PaperIcons.BluetoothOff
+    NearbyStatus.LOCATION_OFF -> PaperIcons.MapPinOff
+    else -> PaperIcons.Bluetooth
+}
+
 /**
  * Something that is off, and the one tap that turns it on. The button moves below the text when
  * large type or a long translation would otherwise break a word.
  */
 @Composable
-internal fun AccessRow(@DrawableRes iconRes: Int, text: String, action: String, onAction: () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
+internal fun AccessRow(icon: ImageVector, text: String, action: String, onAction: () -> Unit) {
+    val palette = LocalPaperPalette.current
     Layout(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = PaperSpacing.Card, end = 8.dp, top = 6.dp, bottom = 6.dp),
         content = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+                PaperRowIcon(icon = icon, tint = palette.inkMuted)
                 Text(
                     text = text,
                     modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = BitchatFontFamily,
-                    color = colorScheme.onSurface
+                    color = palette.ink
                 )
             }
-            TextButton(onClick = onAction) { PromptButtonLabel(action, bold = true) }
+            PaperButton(
+                text = action,
+                onClick = onAction,
+                style = PaperButtonStyle.Tonal,
+                compact = true,
+                modifier = Modifier.padding(start = 8.dp)
+            )
         }
     ) { (label, button), constraints ->
         val width = constraints.maxWidth
@@ -273,7 +268,9 @@ internal fun NearbyOffCard(viewModel: AccessPromptsViewModel, modifier: Modifier
     val nearbySwitch = rememberNearbySwitch(viewModel, state.nearby)
     RefreshOnResume(viewModel)
     if (state.nearby == NearbyStatus.READY) return
-    AccessCard(modifier) { NearbyRow(state.nearby, nearbySwitch) }
+    PaperCard(modifier.padding(horizontal = PaperSpacing.Screen).fillMaxWidth()) {
+        NearbyRow(state.nearby, nearbySwitch)
+    }
 }
 
 /**
@@ -294,7 +291,7 @@ internal fun MissingAccessSection(viewModel: AccessPromptsViewModel, modifier: M
         if (state.nearby != NearbyStatus.READY) add { NearbyRow(state.nearby, nearbySwitch) }
         if (state.notificationsOff) add {
             AccessRow(
-                iconRes = R.drawable.ic_spec_envelope,
+                icon = PaperIcons.BellOff,
                 text = stringResource(R.string.notifications_off),
                 action = notifications.label(),
                 onAction = notifications::request
@@ -302,7 +299,7 @@ internal fun MissingAccessSection(viewModel: AccessPromptsViewModel, modifier: M
         }
         if (state.backgroundRestricted) add {
             AccessRow(
-                iconRes = R.drawable.ic_spec_range,
+                icon = PaperIcons.Battery,
                 text = stringResource(R.string.background_restricted),
                 action = stringResource(R.string.turn_on),
                 onAction = allowBackgroundActivity
@@ -310,31 +307,18 @@ internal fun MissingAccessSection(viewModel: AccessPromptsViewModel, modifier: M
         }
     }
     if (rows.isEmpty()) return
-    Column(modifier) {
-        AboutSectionLabel(text = stringResource(R.string.permissions_title))
-        AccessCard {
-            Column {
-                rows.forEachIndexed { index, row ->
-                    if (index > 0) HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    row()
-                }
-            }
+    PaperGroup(
+        modifier = modifier
+            .padding(horizontal = AboutHorizontalPadding)
+            .padding(top = PaperSpacing.Group),
+        title = stringResource(R.string.permissions_title)
+    ) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) PaperDivider(startInset = PaperRowDividerInset)
+            row()
         }
     }
 }
-
-@Composable
-private fun AccessCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Surface(
-    modifier = modifier
-        .fillMaxWidth()
-        .padding(horizontal = AboutHorizontalPadding),
-    shape = AboutCardShape,
-    color = MaterialTheme.colorScheme.surface,
-    content = content
-)
 
 /** What the user changed in a dialog or in settings shows as soon as they are back. */
 @Composable
@@ -349,7 +333,7 @@ internal fun BackgroundActivityPrompt(viewModel: AccessPromptsViewModel, modifie
     val state by viewModel.state.collectAsStateWithLifecycle()
     ComposerPrompt(
         visible = state.askBackgroundActivity,
-        iconRes = R.drawable.ic_spec_range,
+        icon = PaperIcons.Battery,
         text = stringResource(R.string.prompt_background_activity),
         onNotNow = { viewModel.onDeclined(AccessPrompt.BACKGROUND_ACTIVITY) },
         onTurnOn = rememberBackgroundActivityRequest(viewModel),
@@ -400,7 +384,7 @@ internal fun NotificationPrompt(
     }
     ComposerPrompt(
         visible = wanted && offered,
-        iconRes = R.drawable.ic_spec_envelope,
+        icon = PaperIcons.Bell,
         text = text,
         onNotNow = { viewModel.onDeclined(moment) },
         onTurnOn = requester::request,
@@ -447,14 +431,14 @@ private const val FOLLOWING_AFTER_MS = 60_000L
 @Composable
 private fun ComposerPrompt(
     visible: Boolean,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     text: String,
     onNotNow: () -> Unit,
     onTurnOn: () -> Unit,
     modifier: Modifier = Modifier,
     turnOnLabel: String = stringResource(R.string.turn_on)
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -467,38 +451,37 @@ private fun ComposerPrompt(
             shrinkTowards = Alignment.Bottom
         )
     ) {
-        Surface(
+        PaperCard(
             modifier = Modifier
                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                .fillMaxWidth(),
-            shape = AboutCardShape,
-            color = colorScheme.surface
+                .fillMaxWidth()
         ) {
-            Column(Modifier.padding(start = 16.dp, top = 14.dp, end = 8.dp, bottom = 6.dp)) {
+            Column(Modifier.padding(start = PaperSpacing.Card, top = 14.dp, end = 10.dp, bottom = 10.dp)) {
                 Row(
-                    modifier = Modifier.padding(end = 8.dp),
+                    modifier = Modifier.padding(end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(iconRes),
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    PaperRowIcon(icon = icon)
                     Text(
                         text = text,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = BitchatFontFamily,
-                        color = colorScheme.onSurface
+                        color = palette.ink
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
-                    TextButton(onClick = onNotNow) { PromptButtonLabel(stringResource(R.string.not_now)) }
-                    TextButton(onClick = onTurnOn) { PromptButtonLabel(turnOnLabel, bold = true) }
+                    PaperButton(
+                        text = stringResource(R.string.not_now),
+                        onClick = onNotNow,
+                        style = PaperButtonStyle.Text,
+                        compact = true
+                    )
+                    PaperButton(text = turnOnLabel, onClick = onTurnOn, compact = true)
                 }
             }
         }
@@ -512,14 +495,3 @@ private fun NearbySwitch.label(): String =
 @Composable
 private fun PermissionRequester.label(): String =
     stringResource(if (isBlocked) R.string.open_settings else R.string.turn_on)
-
-@Composable
-private fun PromptButtonLabel(text: String, bold: Boolean = false) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        fontFamily = BitchatFontFamily,
-        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-        textAlign = TextAlign.Center
-    )
-}

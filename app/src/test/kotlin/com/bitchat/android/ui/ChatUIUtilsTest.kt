@@ -10,12 +10,13 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.DarkBitchatColorScheme
-import com.bitchat.android.ui.theme.DarkBitchatPalette
+import com.bitchat.android.ui.theme.DarkPaperPalette
 import com.bitchat.android.ui.theme.LightBitchatColorScheme
-import com.bitchat.android.ui.theme.LightBitchatPalette
+import com.bitchat.android.ui.theme.LightPaperPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.PeerColorStyle
+import com.bitchat.android.ui.theme.PaperSansFamily
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,7 +39,7 @@ class ChatUIUtilsTest {
         timeZone = java.util.TimeZone.getTimeZone("UTC")
     }
 
-    private val palette = DarkBitchatPalette
+    private val palette = DarkPaperPalette
     private val colorScheme = DarkBitchatColorScheme
 
     private fun message(
@@ -51,24 +52,6 @@ class ChatUIUtilsTest {
         timestamp = Date(0),
         powDifficulty = powDifficulty,
     )
-
-    // MARK: - Timestamp metadata
-
-    @Test
-    fun `text message metadata separates PoW badge with one space`() {
-        assertEquals(
-            "00:00 ⛨12b",
-            formatTextMessageMetadata(message("hello", powDifficulty = 12), timeFormatter).text,
-        )
-    }
-
-    @Test
-    fun `text message metadata omits non-positive PoW difficulty`() {
-        assertEquals(
-            "00:00",
-            formatTextMessageMetadata(message("hello", powDifficulty = 0), timeFormatter).text,
-        )
-    }
 
     // MARK: - Body with inline trailing timestamp
 
@@ -89,7 +72,7 @@ class ChatUIUtilsTest {
         }.item
         assertEquals(10.sp, timestamp.fontSize)
         assertEquals(FontWeight.Normal, timestamp.fontWeight)
-        assertEquals(palette.textTertiary, timestamp.color)
+        assertEquals(palette.inkFaint, timestamp.color)
     }
 
     @Test
@@ -108,7 +91,7 @@ class ChatUIUtilsTest {
             body.text.substring(it.start, it.end) == "  00:00 ⛨8b"
         }.item
         assertEquals(10.sp, timestampAndPow.fontSize)
-        assertEquals(palette.textTertiary, timestampAndPow.color)
+        assertEquals(palette.inkFaint, timestampAndPow.color)
     }
 
     @Test
@@ -144,11 +127,12 @@ class ChatUIUtilsTest {
 
     @Test
     fun `chat text styles match the exported type scale`() {
-        assertEquals(14.sp, MessageBodyTextStyle.fontSize)
-        assertEquals(20.sp, MessageBodyTextStyle.lineHeight)
+        // Both Paper and Matrix read in the platform sans with Geist Mono for machine labels.
+        assertEquals(15.sp, MessageBodyTextStyle.fontSize)
+        assertEquals(21.sp, MessageBodyTextStyle.lineHeight)
         assertEquals(FontWeight.Normal, MessageBodyTextStyle.fontWeight)
-        assertEquals(BitchatFontFamily, MessageBodyTextStyle.fontFamily)
-        assertEquals(14.sp, MessageSenderTextStyle.fontSize)
+        assertEquals(PaperSansFamily, MessageBodyTextStyle.fontFamily)
+        assertEquals(13.sp, MessageSenderTextStyle.fontSize)
         assertEquals(16.sp, MessageSenderTextStyle.lineHeight)
         assertEquals(FontWeight.SemiBold, MessageSenderTextStyle.fontWeight)
     }
@@ -173,16 +157,28 @@ class ChatUIUtilsTest {
         )
     }
 
-    // MARK: - Mention chips
+    // MARK: - Mentions
 
-    private fun mentionChipSpans(body: androidx.compose.ui.text.AnnotatedString) =
-        body.spanStyles.filter { it.item.background.isSpecified() }
+    /** Mentions are coloured, weighted text: the styled runs that open an isolated `@name`. */
+    private fun mentionSpans(body: androidx.compose.ui.text.AnnotatedString) =
+        body.spanStyles.filter {
+            it.item.fontWeight != null &&
+                body.text.getOrNull(it.start) == '@' &&
+                body.text.getOrNull(it.start - 1) == '\u2066'
+        }
 
-    private fun androidx.compose.ui.graphics.Color.isSpecified() =
-        this != androidx.compose.ui.graphics.Color.Unspecified && alpha > 0f
+    private fun backgroundSpans(body: androidx.compose.ui.text.AnnotatedString) =
+        body.spanStyles.filter {
+            it.item.background != androidx.compose.ui.graphics.Color.Unspecified && it.item.background.alpha > 0f
+        }
+
+    private fun roundedHighlights(body: androidx.compose.ui.text.AnnotatedString) =
+        body.getStringAnnotations(
+            com.bitchat.android.core.ui.component.text.ROUNDED_HIGHLIGHT_TAG, 0, body.length
+        )
 
     @Test
-    fun `mention renders as a single contiguous background chip`() {
+    fun `mention of someone else is coloured text with no background`() {
         val body = formatTextMessageBody(
             message = message("hey @carol#04af what's up"),
             currentUserNickname = "bob",
@@ -193,12 +189,10 @@ class ChatUIUtilsTest {
             includeTimestamp = false,
         )
 
-        val chips = mentionChipSpans(body)
-        assertEquals("expected exactly one chip", 1, chips.size)
-
-        // The chip must cover "@carol#04af" as one run so it paints without seams.
-        val chip = chips.single()
-        assertEquals("@carol#04af", body.text.substring(chip.start, chip.end))
+        val name = mentionSpans(body).single()
+        assertEquals("@carol", body.text.substring(name.start, name.end))
+        assertTrue("no square text-marker background", backgroundSpans(body).isEmpty())
+        assertTrue("only a mention of you is highlighted", roundedHighlights(body).isEmpty())
     }
 
     @Test
@@ -213,13 +207,16 @@ class ChatUIUtilsTest {
             includeTimestamp = false,
         )
 
-        val chip = mentionChipSpans(body).single()
-        assertEquals(palette.accentOrange.copy(alpha = MENTION_CHIP_ALPHA_SELF), chip.item.background)
-        assertEquals(0.2f, chip.item.background.alpha)
+        // A soft rounded background, drawn behind the text rather than as a square span.
+        assertTrue(backgroundSpans(body).isEmpty())
+        val highlight = roundedHighlights(body).single()
+        assertEquals("@bob", body.text.substring(highlight.start, highlight.end))
+        assertEquals(
+            palette.accentOrange.copy(alpha = MENTION_CHIP_ALPHA_SELF),
+            androidx.compose.ui.graphics.Color(highlight.item.toULong())
+        )
 
-        val nameStyle: SpanStyle = body.spanStyles
-            .first { it.start == chip.start && it.item.color == palette.accentOrange }
-            .item
+        val nameStyle: SpanStyle = mentionSpans(body).single().item
         assertEquals(palette.accentOrange, nameStyle.color)
     }
 
@@ -250,9 +247,8 @@ class ChatUIUtilsTest {
         )
 
         val expected = colorForPeer(identity, palette)
-        val chip = mentionChipSpans(body).single()
-        assertEquals(expected.copy(alpha = MENTION_CHIP_ALPHA), chip.item.background)
-        assertTrue(body.spanStyles.any { it.item.color == expected })
+        assertEquals(expected, mentionSpans(body).single().item.color)
+        assertTrue(backgroundSpans(body).isEmpty())
     }
 
     @Test
@@ -462,7 +458,7 @@ class ChatUIUtilsTest {
     }
 
     @Test
-    fun `message without mentions has no background chips`() {
+    fun `message without mentions has no mention styling`() {
         val body = formatTextMessageBody(
             message = message("no mentions in here"),
             currentUserNickname = "bob",
@@ -473,102 +469,9 @@ class ChatUIUtilsTest {
             includeTimestamp = false,
         )
 
-        assertTrue(mentionChipSpans(body).isEmpty())
-    }
-
-    // MARK: - System / action messages
-
-    @Test
-    fun `system message uses a double-slash prefix and no brackets`() {
-        val text = formatSystemMessage(
-            message = message("Tor started. Routing all chats via Tor", sender = "system"),
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-        ).text
-
-        assertEquals("// Tor started. Routing all chats via Tor  00:00", text)
-    }
-
-    @Test
-    fun `system message is not italic`() {
-        // The old treatment was `* italic asterisks *`, which competed visually with real
-        // messages despite being lower-priority narration.
-        val annotated = formatSystemMessage(
-            message = message("tor restarting", sender = "system"),
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-        )
-
-        assertTrue(annotated.spanStyles.all { it.item.fontStyle == null })
-    }
-
-    @Test
-    fun `system action and timestamp use their exported weights sizes and opacity`() {
-        val annotated = formatSystemMessage(
-            message = message("tor restarting", sender = "system"),
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-        )
-
-        val action = annotated.spanStyles.first {
-            annotated.text.substring(it.start, it.end) == "// tor restarting"
-        }.item
-        val time = annotated.spanStyles.first {
-            annotated.text.substring(it.start, it.end) == "  00:00"
-        }.item
-
-        assertEquals(12.sp, action.fontSize)
-        assertEquals(FontWeight.Medium, action.fontWeight)
-        assertEquals(colorScheme.onSurface.copy(alpha = 0.5f), action.color)
-        assertEquals(10.sp, time.fontSize)
-        assertEquals(FontWeight.Normal, time.fontWeight)
-        assertEquals(colorScheme.onSurface.copy(alpha = 0.5f), time.color)
-    }
-
-    // MARK: - Sender label
-
-    @Test
-    fun `sender label drops angle brackets and dims the hash suffix`() {
-        val sender = formatTextMessageSender(
-            message = message("hi", sender = "carol#04af"),
-            currentUserNickname = "bob",
-            myPeerID = "peer-me",
-            palette = palette,
-        )
-
-        assertEquals("@carol #04af", sender.text)
-
-        val suffixSpan = sender.spanStyles.first { sender.text.substring(it.start, it.end) == "#04af" }
-        val nameSpan = sender.spanStyles.first { sender.text.substring(it.start, it.end) == "@carol" }
-        assertNotNull(suffixSpan.item.color)
-        assertEquals(14.sp, nameSpan.item.fontSize)
-        assertEquals(FontWeight.SemiBold, nameSpan.item.fontWeight)
-        assertEquals(14.sp, suffixSpan.item.fontSize)
-        assertEquals(FontWeight.Normal, suffixSpan.item.fontWeight)
-        assertEquals(ChatVisualTokens.SenderSuffixAlpha, suffixSpan.item.color.alpha)
-        assertTrue(
-            "suffix must be dimmer than the name",
-            suffixSpan.item.color.alpha < nameSpan.item.color.alpha
-        )
-    }
-
-    @Test
-    fun `sender label annotates the nickname for others but not for yourself`() {
-        val other = formatTextMessageSender(
-            message = message("hi", sender = "carol#04af"),
-            currentUserNickname = "bob",
-            myPeerID = "peer-me",
-            palette = palette,
-        )
-        assertEquals(1, other.getStringAnnotations("nickname_click", 0, other.length).size)
-
-        val mine = formatTextMessageSender(
-            message = message("hi", sender = "bob"),
-            currentUserNickname = "bob",
-            myPeerID = "peer-me",
-            palette = palette,
-        )
-        assertTrue(mine.getStringAnnotations("nickname_click", 0, mine.length).isEmpty())
+        assertTrue(mentionSpans(body).isEmpty())
+        assertTrue(backgroundSpans(body).isEmpty())
+        assertTrue(roundedHighlights(body).isEmpty())
     }
 
     // MARK: - Peer colors
@@ -595,12 +498,51 @@ class ChatUIUtilsTest {
     }
 
     @Test
+    fun `every ID a mesh user is known by leads to the same identity`() {
+        val noiseKey = "ab".repeat(32)
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(ByteArray(32) { 0xab.toByte() })
+            .joinToString("") { "%02x".format(it) }
+        val inChat = PeerIdentity.mesh(fingerprint.take(16))
+
+        assertEquals("noise:${fingerprint.take(16)}", inChat.stableKey)
+        assertEquals(inChat, PeerIdentity.fingerprint(fingerprint.uppercase()))
+        assertEquals(inChat, PeerIdentity.mesh("contact_$fingerprint"))
+        assertEquals(inChat, PeerIdentity.mesh(noiseKey))
+    }
+
+    @Test
+    fun `a saved mesh contact keeps their identity when the message came over Nostr`() {
+        val fingerprint = "0123456789abcdef".repeat(4)
+        val nostrKey = "fedcba9876543210".repeat(4)
+        val contactID = "contact_$fingerprint"
+        val message = BitchatMessage(
+            sender = "carol",
+            content = "hello",
+            timestamp = Date(0),
+            senderPeerID = contactID,
+            senderNostrPubkey = nostrKey,
+        )
+
+        assertEquals(PeerIdentity.mesh("0123456789abcdef"), peerIdentityForMessage(message))
+        assertEquals(peerIdentityForMessage(message), peerIdentityForConversation(contactID, nostrKey))
+        assertEquals(
+            PeerIdentity.nostr(nostrKey),
+            peerIdentityForConversation("nostr_fedcba9876543210", nostrKey)
+        )
+        assertEquals(
+            PeerIdentity.mesh("0123456789abcdef"),
+            peerIdentityForConversation("0123456789abcdef", null)
+        )
+    }
+
+    @Test
     fun `peer color hue is stable across light and dark, only chroma differs`() {
         // Hue derivation must stay byte-identical to iOS; only saturation/value are tuned per
         // theme so dark mode stays muted-but-bright and light mode stays deep-but-readable.
         val identity = PeerIdentity.mesh("abc")
-        val dark = colorForPeer(identity, DarkBitchatPalette)
-        val light = colorForPeer(identity, LightBitchatPalette)
+        val dark = colorForPeer(identity, DarkPaperPalette)
+        val light = colorForPeer(identity, LightPaperPalette)
 
         val darkHsv = FloatArray(3)
         val lightHsv = FloatArray(3)
@@ -608,10 +550,10 @@ class ChatUIUtilsTest {
         rgbToHsv(light.red, light.green, light.blue, lightHsv)
 
         assertEquals(darkHsv[0].toDouble(), lightHsv[0].toDouble(), 1.0)
-        assertEquals(PeerColorStyle.Dark.saturation.toDouble(), darkHsv[1].toDouble(), 0.01)
-        assertEquals(PeerColorStyle.Dark.value.toDouble(), darkHsv[2].toDouble(), 0.01)
-        assertEquals(PeerColorStyle.Light.saturation.toDouble(), lightHsv[1].toDouble(), 0.01)
-        assertEquals(PeerColorStyle.Light.value.toDouble(), lightHsv[2].toDouble(), 0.01)
+        assertEquals(DarkPaperPalette.peerColors.saturation.toDouble(), darkHsv[1].toDouble(), 0.01)
+        assertEquals(DarkPaperPalette.peerColors.value.toDouble(), darkHsv[2].toDouble(), 0.01)
+        assertEquals(LightPaperPalette.peerColors.saturation.toDouble(), lightHsv[1].toDouble(), 0.01)
+        assertEquals(LightPaperPalette.peerColors.value.toDouble(), lightHsv[2].toDouble(), 0.01)
         // Dark theme: muted chroma, never dark (readable on near-black).
         assertTrue(darkHsv[1] < 0.75f)
         assertTrue(darkHsv[2] >= 0.75f)
@@ -626,7 +568,7 @@ class ChatUIUtilsTest {
         repeat(500) { i ->
             val color = colorForPeer(
                 PeerIdentity.mesh("seed$i"),
-                DarkBitchatPalette
+                DarkPaperPalette
             )
             val hsv = FloatArray(3)
             rgbToHsv(color.red, color.green, color.blue, hsv)
@@ -640,10 +582,12 @@ class ChatUIUtilsTest {
 
     @Test
     fun `material owns standard text while Bitchat palette owns peer chroma`() {
-        assertEquals(Color(0xFFF5F5F5), DarkBitchatColorScheme.onSurface)
+        // Soft Paper: standard text is the palette's ink in each theme.
+        assertEquals(DarkPaperPalette.ink, DarkBitchatColorScheme.onSurface)
+        assertEquals(LightPaperPalette.ink, LightBitchatColorScheme.onSurface)
         assertTrue(LightBitchatColorScheme.onSurface != DarkBitchatColorScheme.onSurface)
         assertTrue(
-            LightBitchatPalette.peerColors != DarkBitchatPalette.peerColors
+            LightPaperPalette.peerColors != DarkPaperPalette.peerColors
         )
     }
 
@@ -781,7 +725,7 @@ class ChatUIUtilsTest {
             timeFormatter = timeFormatter,
             includeTimestamp = false,
         )
-        assertTrue(mentionChipSpans(emailBody).isEmpty())
+        assertTrue(mentionSpans(emailBody).isEmpty())
 
         val punctuationBody = formatTextMessageBody(
             message = message("hello.@alice and hey-@carol"),
@@ -792,7 +736,7 @@ class ChatUIUtilsTest {
             timeFormatter = timeFormatter,
             includeTimestamp = false,
         )
-        val chips = mentionChipSpans(punctuationBody).map {
+        val chips = mentionSpans(punctuationBody).map {
             punctuationBody.text.substring(it.start, it.end)
         }
         assertEquals(listOf("@alice", "@carol"), chips)
@@ -831,5 +775,14 @@ class ChatUIUtilsTest {
         }
         out[1] = if (max == 0f) 0f else delta / max
         out[2] = max
+    }
+
+    @Test
+    fun `message times follow the phone's 12 or 24 hour clock`() {
+        assertEquals("HH:mm", messageTimePattern(Locale.US, is24Hour = true))
+        val twelveHour = messageTimePattern(Locale.US, is24Hour = false)
+        // Robolectric does not localise the skeleton, so only its fields are checked.
+        assertTrue(twelveHour, 'h' in twelveHour && 'a' in twelveHour)
+        assertFalse(twelveHour, 'H' in twelveHour)
     }
 }

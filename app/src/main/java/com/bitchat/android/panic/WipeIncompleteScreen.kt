@@ -1,24 +1,16 @@
 package com.bitchat.android.panic
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.onboarding.OnboardingButton
+import com.bitchat.android.onboarding.OnboardingPrompt
 import com.bitchat.android.ui.BitchatScreenContainer
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Fail-closed recovery screen shown when a pending panic wipe could not be verified on startup.
@@ -32,34 +24,20 @@ fun WipeIncompleteScreen(
     modifier: Modifier = Modifier
 ) {
     BitchatScreenContainer(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.system_panic_incomplete),
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = BitchatFontFamily,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            Button(
+        OnboardingPrompt(
+            modifier = Modifier.fillMaxSize(),
+            icon = PaperIcons.CircleAlert,
+            title = stringResource(R.string.wipe_incomplete_title),
+            body = stringResource(R.string.wipe_incomplete_body),
+            primary = OnboardingButton(
+                label = stringResource(
+                    if (isRetrying) R.string.wipe_incomplete_retrying else R.string.wipe_incomplete_retry
+                ),
                 onClick = onRetryWipe,
-                enabled = !isRetrying,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.panic_confirm_action),
-                    fontFamily = BitchatFontFamily
-                )
-            }
-        }
+                style = PaperButtonStyle.Destructive
+            ),
+            isLoading = isRetrying,
+            accent = LocalPaperPalette.current.accentRed
+        )
     }
 }

@@ -30,13 +30,14 @@ private const val SWEEP_TAIL = 70f
  * The screen while no one is in range: a slow radar sweep around you (the dot in the middle),
  * with faint echoes that flare as it passes and fade again, so an empty channel still looks like
  * it is listening. Drawn behind the waveform at [alpha]; [center] is the dot's height as a share
- * of the space.
+ * of the space. [isFlat] draws it as ink on paper, without any glow.
  */
 @Composable
 internal fun WalkieRadar(
     alpha: () -> Float,
     beam: Color,
     you: Color,
+    isFlat: Boolean,
     modifier: Modifier = Modifier,
     center: Float = 0.4f
 ) {
@@ -86,7 +87,7 @@ internal fun WalkieRadar(
                 brush = Brush.sweepGradient(
                     0f to Color.Transparent,
                     (1f - SWEEP_TAIL / 360f) to Color.Transparent,
-                    0.999f to beam.copy(alpha = 0.34f * shown),
+                    0.999f to beam.copy(alpha = (if (isFlat) 0.12f else 0.34f) * shown),
                     1f to Color.Transparent,
                     center = middle
                 ),
@@ -111,12 +112,12 @@ internal fun WalkieRadar(
                 middle.x + cos(radians).toFloat() * range * distance,
                 middle.y + sin(radians).toFloat() * range * distance
             )
-            drawCircle(beam.copy(alpha = 0.25f * glow * shown), radius = 5.dp.toPx(), center = point)
+            if (!isFlat) drawCircle(beam.copy(alpha = 0.25f * glow * shown), radius = 5.dp.toPx(), center = point)
             drawCircle(beam.copy(alpha = 0.8f * glow * shown), radius = 2.dp.toPx(), center = point)
         }
 
         // You, in the middle of it all.
-        drawCircle(
+        if (!isFlat) drawCircle(
             brush = Brush.radialGradient(
                 listOf(you.copy(alpha = (0.35f + 0.2f * breath) * shown), Color.Transparent),
                 center = middle,

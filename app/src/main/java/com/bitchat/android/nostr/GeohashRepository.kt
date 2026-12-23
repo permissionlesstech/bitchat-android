@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import android.app.Application
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.GeoPerson
 import kotlinx.coroutines.CoroutineScope
@@ -141,8 +142,10 @@ class GeohashRepository(
         currentGeohash = null
     }
 
+    /** Remembers the name someone gave in a channel. One with nothing to see counts as none. */
     @Synchronized
-    fun cacheNickname(pubkeyHex: String, nickname: String) {
+    fun cacheNickname(pubkeyHex: String, rawNickname: String) {
+        val nickname = PeerNickname.clean(rawNickname) ?: return
         val lower = pubkeyHex.lowercase()
         val previous = geoNicknames[lower]
         participantStore.cacheNickname(lower, nickname)

@@ -1,9 +1,13 @@
 package com.bitchat.android.ui.walkie
 
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -37,7 +41,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,9 +88,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
@@ -96,11 +97,10 @@ import com.bitchat.android.onboarding.MicrophonePermission
 import com.bitchat.android.onboarding.NearbyStatus
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.NearbyOffCard
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -129,7 +129,6 @@ private const val RELEASE_MS = 140f
 /** Each of your takes is its own voice on the tape, so a discarded one can fade on its own. */
 private const val TAKE_VOICE_PREFIX = "self:"
 
-private const val MESH_LABEL = "#mesh"
 
 /**
  * The phone's walkie-talkie, styled as a piece of radio hardware.
@@ -169,7 +168,7 @@ fun WalkieTalkieContent(
     val context = LocalContext.current
     val view = LocalView.current
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val deck = walkieDeckColors()
     val haptics = rememberWalkieHaptics()
 
@@ -178,6 +177,7 @@ fun WalkieTalkieContent(
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
     val sessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
     val nicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
+    val isNostrConnected by viewModel.isNostrConnected.collectAsStateWithLifecycle()
     val liveVoiceEnabled = remember(context) { LiveVoicePreferences.isEnabled(context) }
 
     // The tuned channel. It starts on the conversation the screen was opened from, and survives
@@ -196,15 +196,16 @@ fun WalkieTalkieContent(
     val selectedIndex = channels.indexOfFirst { it.channelKey == target.channelKey }.coerceAtLeast(0)
     val channel = channels.getOrElse(selectedIndex) { target }
 
+    val nearbyLabel = stringResource(R.string.section_nearby)
     fun labelOf(c: WalkieTarget): String = when (c) {
-        WalkieTarget.PublicMesh -> MESH_LABEL
+        WalkieTarget.PublicMesh -> nearbyLabel
         is WalkieTarget.Direct -> c.displayName
-        is WalkieTarget.Group -> "#" + c.name
+        is WalkieTarget.Group -> c.name
     }
     fun colorOf(c: WalkieTarget): Color = when (c) {
-        WalkieTarget.PublicMesh -> colorScheme.primary
+        WalkieTarget.PublicMesh -> palette.action
         is WalkieTarget.Direct -> colorForPeer(PeerIdentity.mesh(c.meshPeerID), palette)
-        is WalkieTarget.Group -> colorScheme.primary
+        is WalkieTarget.Group -> palette.action
     }
     val stations = channels.map { c ->
         TunerStation(
@@ -238,7 +239,10 @@ fun WalkieTalkieContent(
     val canStreamLive = remember(channel.channelKey, connectedPeers, sessionStates, groups) {
         viewModel.canStreamLiveVoice(channel.peerIDOrNull)
     }
-    val readiness = WalkieTalkieRules.readiness(liveVoiceEnabled, canStreamLive)
+    val canReachInternet = remember(channel.channelKey, connectedPeers, sessionStates, groups, isNostrConnected) {
+        (channel as? WalkieTarget.Group)?.let { viewModel.canReachWalkieOverInternet(it.conversationID) } == true
+    }
+    val readiness = WalkieTalkieRules.readiness(liveVoiceEnabled, canStreamLive, canReachInternet)
     val nearbyCount = connectedPeers.count { it != viewModel.myPeerID }
     val alone = nearbyCount == 0 && channel is WalkieTarget.PublicMesh
     val channelColor = colorOf(channel)
@@ -265,7 +269,7 @@ fun WalkieTalkieContent(
         WalkieTransmitter(
             scope = scope,
             recorderFactory = { viewModel.createVoiceRecorder(sendTo, null).asWalkieRecorder() },
-            onSend = { path -> viewModel.sendVoiceNote(sendTo, null, path) }
+            onSendClip = { clip -> viewModel.sendWalkieVoiceClip(sendTo, null, clip) }
         )
     }
     val transmitState by transmitter.state.collectAsStateWithLifecycle()
@@ -402,6 +406,8 @@ fun WalkieTalkieContent(
     val nearLimit = keyMode == KeyMode.ON_AIR && pastWarning
     val accent = when {
         keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
+        // In Paper the key records in red, like the message field; in Matrix it is the channel.
+        deck.isFlat -> palette.accentRed
         nearLimit -> palette.accentOrange
         else -> channelColor
     }
@@ -475,7 +481,7 @@ fun WalkieTalkieContent(
             if (!riverActive && river.isQuiet(now, RIVER_DRAIN_MS)) break
         }
     }
-    val nowColor by animateColorAsState(
+    val nowColor by animatePaperColorAsState(
         targetValue = when {
             keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
             isTransmitting -> palette.accentOrange
@@ -511,10 +517,10 @@ fun WalkieTalkieContent(
         // The 300 ms tail after release: too short to read, so the screen stays quiet.
         keyMode == KeyMode.SENDING -> null
         keyMode == KeyMode.ON_AIR -> stringResource(
-            if (isLive) R.string.walkie_on_air else R.string.walkie_recording
+            if (isLive || readiness == WalkieReadiness.INTERNET) R.string.walkie_on_air else R.string.walkie_recording
         ) to colorScheme.onSurface
-        outcome != null -> outcomeText(outcome!!, colorScheme.primary, colorScheme.error)
-        talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: colorScheme.primary)
+        outcome != null -> outcomeText(outcome!!, palette.accentGreen, colorScheme.error)
+        talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: palette.accentGreen)
         alone -> null
         // Streaming live is the normal case and needs no words; only say so when it will not.
         readiness == WalkieReadiness.VOICE_NOTE ->
@@ -550,18 +556,19 @@ fun WalkieTalkieContent(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ConversationHeader(
-            leadingIconRes = R.drawable.ic_spec_walkie_talkie,
-            leadingIconTint = colorScheme.primary,
-            title = stringResource(R.string.walkie_title)
-        ) {
-            val dismiss = LocalSheetDismiss.current
-            CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
-        }
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-
-        Spacer(Modifier.height(8.dp))
-        NearbyOffCard(accessPrompts, Modifier.padding(bottom = 8.dp))
+        BitchatSheetTopBar(
+            onClose = onDismiss,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PaperRowIcon(iconRes = R.drawable.ic_spec_walkie_talkie, tint = palette.action)
+                    BitchatSheetTitle(text = stringResource(R.string.walkie_title))
+                }
+            }
+        )
+        NearbyOffCard(accessPrompts, Modifier.padding(vertical = 8.dp))
         WalkieTuner(
             stations = stations,
             selectedIndex = selectedIndex,
@@ -587,18 +594,38 @@ fun WalkieTalkieContent(
             isPrivate = focus != WalkieTarget.PublicMesh,
             detail = when (focus) {
                 is WalkieTarget.Direct -> ""
-                is WalkieTarget.Group -> stringResource(
-                    R.string.walkie_nearby_count,
-                    remember(focus.conversationID, connectedPeers, sessionStates, groups) {
+                is WalkieTarget.Group -> {
+                    val meshCount = remember(focus.conversationID, connectedPeers, sessionStates, groups) {
                         viewModel.groupLiveListenerCount(focus.conversationID)
                     }
-                )
+                    val internetOnlyCount = remember(
+                        focus.conversationID,
+                        connectedPeers,
+                        sessionStates,
+                        groups,
+                        isNostrConnected
+                    ) {
+                        viewModel.groupInternetOnlyListenerCount(focus.conversationID)
+                    }
+                    when {
+                        meshCount > 0 && internetOnlyCount > 0 -> stringResource(
+                            R.string.walkie_nearby_and_online_count,
+                            meshCount,
+                            internetOnlyCount
+                        )
+                        meshCount == 0 && internetOnlyCount > 0 -> stringResource(
+                            R.string.walkie_online_count,
+                            internetOnlyCount
+                        )
+                        else -> stringResource(R.string.walkie_nearby_count, meshCount)
+                    }
+                }
                 WalkieTarget.PublicMesh ->
                     if (alone) "" else stringResource(R.string.walkie_nearby_count, nearbyCount)
             },
             lamp = when {
                 alone -> LinkLamp.SEARCHING
-                readiness == WalkieReadiness.LIVE -> LinkLamp.LIVE
+                readiness == WalkieReadiness.LIVE || readiness == WalkieReadiness.INTERNET -> LinkLamp.LIVE
                 else -> LinkLamp.NOTE
             },
             // The chip already names the tuned channel; the name only appears while dragging,
@@ -612,13 +639,14 @@ fun WalkieTalkieContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = PaperSpacing.Screen)
         ) {
             if (radarAlpha > 0.01f) {
                 WalkieRadar(
                     alpha = { radarAlpha },
-                    beam = colorScheme.primary,
+                    beam = palette.instrument,
                     you = palette.accentOrange,
+                    isFlat = deck.isFlat,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -718,7 +746,7 @@ private fun AloneCopy() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = stringResource(R.string.walkie_alone_title),
-            fontFamily = BitchatFontFamily,
+            fontFamily = walkieDeckColors().nameFont,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             color = colorScheme.onSurface,
@@ -730,7 +758,8 @@ private fun AloneCopy() {
 /**
  * "● detail" under the rail: a link lamp and, for #mesh, how many people are nearby. While the rail
  * is dragged the name of the chip under the centre appears, so you can read where you will land
- * before letting go. While no one is around only the amber lamp shows.
+ * before letting go. A lamp with no words beside it would say nothing, so while no one is around
+ * the line stays empty and the screen above does the telling.
  */
 @Composable
 private fun ChannelLine(
@@ -742,11 +771,11 @@ private fun ChannelLine(
     showName: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    val tertiary = palette.textTertiary
-    val dotColor by animateColorAsState(
+    val palette = LocalPaperPalette.current
+    val tertiary = palette.inkFaint
+    val dotColor by animatePaperColorAsState(
         targetValue = when (lamp) {
-            LinkLamp.LIVE -> colorScheme.primary
+            LinkLamp.LIVE -> palette.accentGreen
             LinkLamp.SEARCHING -> palette.accentOrange
             LinkLamp.NOTE -> tertiary
         },
@@ -769,14 +798,16 @@ private fun ChannelLine(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .graphicsLayer { alpha = dotAlpha }
-                .clip(CircleShape)
-                .background(dotColor)
-        )
-        Spacer(Modifier.width(8.dp))
+        if (showName || detail.isNotEmpty()) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { alpha = dotAlpha }
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         if (showName) {
             AnimatedContent(
                 targetState = Triple(name, color, isPrivate),
@@ -791,7 +822,7 @@ private fun ChannelLine(
                     Text(
                         text = label,
                         style = style,
-                        fontFamily = BitchatFontFamily,
+                        fontFamily = walkieDeckColors().nameFont,
                         fontWeight = FontWeight.SemiBold,
                         color = tint,
                         maxLines = 1,
@@ -846,6 +877,10 @@ private fun WalkieScreen(
                     brush = Brush.verticalGradient(listOf(colors.screenTop, colors.screenBottom)),
                     cornerRadius = radius
                 )
+                if (colors.isFlat) {
+                    drawRoundRect(color = colors.screenRim, cornerRadius = radius, style = Stroke(width = 1.dp.toPx()))
+                    return@drawBehind
+                }
                 // A soft pool of light off-centre, as if the panel were lit from behind.
                 drawRect(
                     brush = Brush.radialGradient(
@@ -906,7 +941,7 @@ private fun ScreenStatus(headline: Pair<String, Color>?, lamp: Color?, end: Stri
                     }
                     Text(
                         text = line.first,
-                        fontFamily = BitchatFontFamily,
+                        fontFamily = walkieDeckColors().nameFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                         color = line.second,

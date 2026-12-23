@@ -1,5 +1,17 @@
 package com.bitchat.android.ui
 
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
+import com.bitchat.android.R
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import com.bitchat.android.util.RtlBidiHelper
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -21,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -152,6 +166,109 @@ class MessageAccessibilityTest {
                 "raw checkmark text should be cleared from semantics",
                 SemanticsProperties.Text in semantics,
             )
+        }
+    }
+
+    @Test
+    fun `a private file on its way out shows its progress, not a delivery count`() {
+        val message = BitchatMessage(
+            sender = "alex",
+            content = "synthetic.m4a",
+            timestamp = Date(1_000L),
+            isPrivate = true,
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(reached = 3, total = 4),
+        )
+        compose.setContent {
+            PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
+        }
+        compose.onNodeWithText("${RtlBidiHelper.isolate("TIME")} · 75%").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a channel message that could not be sent says so`() {
+        val message = BitchatMessage(
+            sender = "alex",
+            content = "synthetic.jpg",
+            timestamp = Date(1_000L),
+            deliveryStatus = DeliveryStatus.Failed("transfer could not be sent"),
+        )
+        val base = RuntimeEnvironment.getApplication().resources
+        @Suppress("DEPRECATION")
+        val resources = object : Resources(base.assets, base.displayMetrics, base.configuration) {
+            override fun getText(id: Int): CharSequence =
+                if (id == R.string.group_message_not_delivered) "Not delivered" else super.getText(id)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides resources) {
+                PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
+            }
+        }
+        compose.onNodeWithText("NOT DELIVERED").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a channel message that was sent shows only its time`() {
+        val message = BitchatMessage(
+            sender = "alex",
+            content = "synthetic.jpg",
+            timestamp = Date(1_000L),
+            deliveryStatus = DeliveryStatus.Delivered("mesh", Date(1_000L)),
+        )
+        compose.setContent {
+            PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
+        }
+        compose.onNodeWithText("TIME", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Message delivered").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a message offers its menu to a screen reader but no tap that does nothing`() {
+        val opened = mutableListOf<String>()
+        showMessage("hello there") { opened += it.content }
+
+        val node = compose.onNodeWithText("hello there").fetchSemanticsNode().config
+        assertFalse("a tap does nothing here", SemanticsActions.OnClick in node)
+        compose.onNodeWithText("hello there").performSemanticsAction(SemanticsActions.OnLongClick)
+        assertEquals(listOf("hello there"), opened)
+    }
+
+    @Test
+    fun `holding the words of a message buzzes once and opens its menu`() {
+        val opened = mutableListOf<String>()
+        val haptics = mutableListOf<HapticFeedbackType>()
+        showMessage("hello there", haptics) { opened += it.content }
+
+        compose.onNodeWithText("hello there").performTouchInput { longClick() }
+
+        assertEquals(listOf("hello there"), opened)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+    }
+
+    private fun showMessage(
+        text: String,
+        haptics: MutableList<HapticFeedbackType> = mutableListOf(),
+        onLongPress: (BitchatMessage) -> Unit,
+    ) {
+        val mesh = mock<MeshService> { on { myPeerID } doReturn "peer-self-0001" }
+        val feedback = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                MessageItem(
+                    message = BitchatMessage(
+                        sender = "sam",
+                        content = text,
+                        timestamp = Date(1_000L),
+                        senderPeerID = "peer-other-0002",
+                    ),
+                    currentUserNickname = "alex",
+                    meshService = mesh,
+                    onMessageLongPress = onLongPress,
+                )
+            }
         }
     }
 
