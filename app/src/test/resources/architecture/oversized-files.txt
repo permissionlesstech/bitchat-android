@@ -21,7 +21,6 @@
 994 core/mesh/src/main/java/com/bitchat/android/mesh/PeerManager.kt
 983 core/mesh/src/main/java/com/bitchat/android/mesh/MessageHandler.kt
 964 app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt
-875 app/src/main/java/com/bitchat/android/hotspot/HotspotManager.kt
 873 wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt
 870 app/src/main/java/com/bitchat/android/ui/ChatScreen.kt
 861 app/src/main/java/com/bitchat/android/ui/media/MediaCaptureSheet.kt
