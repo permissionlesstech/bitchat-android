@@ -375,7 +375,7 @@ Files:
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt`
+- `app/src/main/java/com/bitchat/android/ui/MessageItem.kt`
 - `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/Waveform.kt`
 
@@ -398,7 +398,7 @@ Files:
 - `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt`
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt`
 - `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt`
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt`
+- `app/src/main/java/com/bitchat/android/ui/MessageItem.kt`
 
 ### 5.5 Image receiving UX
 
@@ -436,7 +436,7 @@ VoiceNotePlayer Seeking:
 - Updates progress state immediately for UI responsiveness even before playback reaches the new position.
 
 Files:
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` — VoiceNotePlayer with seekTo function
+- `app/src/main/java/com/bitchat/android/ui/media/VoiceNotePlayer.kt` — VoiceNotePlayer with seekTo function
 - `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt` — Interactive WaveformCanvas with tap handling
 
 ---
@@ -485,7 +485,7 @@ Recording overlay:
 UI composition and view model coordination:
 
 - `app/src/main/java/com/bitchat/android/ui/InputComponents.kt` — input field, overlays (recording), picker button, mic.
-- `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` — message rendering for text/audio/images including progress UIs and cancel overlays.
+- `app/src/main/java/com/bitchat/android/ui/MessageItem.kt` — message rendering for text/audio/images including progress UIs and cancel overlays.
 - `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` — sendVoiceNote/sendImageNote, progress mapping, cancelMediaSend.
 - `app/src/main/java/com/bitchat/android/chat/MessageManager.kt` — add/remove/update messages across main, private, and channels.
 

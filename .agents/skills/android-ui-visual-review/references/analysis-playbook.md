@@ -62,7 +62,7 @@ revision:
 |---|---|
 | App launch/navigation/permissions | `MainActivity.kt`, `ui/ChatScreen.kt` |
 | Top bar, nickname, peer/channel/location controls | `ui/ChatHeader.kt` |
-| Message rows, bubbles, timestamps, media | `ui/MessageComponents.kt` |
+| Message rows, bubbles, timestamps, media | `ui/MessagesList.kt`, `ui/MessageItem.kt` |
 | App state consumed by Compose | `services/AppStateStore.kt`, ViewModels |
 | Default nickname/preferences | `ui/DataManager.kt` |
 | About and Settings | `ui/AboutSheet.kt` |
