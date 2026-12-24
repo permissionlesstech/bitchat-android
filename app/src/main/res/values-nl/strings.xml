@@ -96,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s heeft een SOS gestuurd</string>
     <string name="crew_alert_need_help">%1$s heeft hulp nodig</string>
-    <string name="crew_alert_share_to_see">Deel je locatie om de weg te zien.</string>
+    <string name="crew_alert_show_position">Mijn positie tonen om de weg te zien</string>
+    <string name="crew_show_position">Mijn positie tonen</string>
+    <string name="crew_show_position_note">Alleen op deze telefoon. Niet gedeeld.</string>
+    <string name="crew_offer_share_title">Je locatie delen?</string>
+    <string name="crew_offer_share_text">Zodat #%1$s je kan vinden. Je kunt op elk moment stoppen.</string>
+    <string name="crew_offer_share_confirm">Delen</string>
+    <string name="crew_location_needs_precise">Precieze locatie nodig.</string>
     <string name="crew_alert_battery">batterij %1$d%%</string>
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, draait de radar mee met je telefoon</string>
-    <string name="crew_radar_one_pin">Alleen %1$s deelt een locatie. Deel de jouwe om afstanden te zien.</string>
+    <string name="crew_radar_one_pin">Alleen %1$s deelt een locatie.</string>
     <string name="crew_radar_center_local">Jij in het midden · niet gedeeld</string>
     <string name="crew_radar_center_member">Afstanden vanaf %1$s</string>
     <string name="crew_radar_center_middle">Crew in het midden</string>
@@ -240,7 +246,6 @@
     <string name="channels_nearby_wifi">Bluetooth en Wi-Fi</string>
     <string name="channels_teleport_subtitle">Kies een plek op de kaart of typ een geohash</string>
 
-    <string name="skip">Overslaan</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d berichten van %2$d mensen</string>
@@ -609,14 +614,12 @@
     <string name="section_on_location">Ter plaatse</string>
     <string name="section_teleported_in">Hierheen geteleporteerd</string>
 
-    <string name="location_permission_denied">Locatietoestemming geweigerd. Schakel deze in bij de instellingen om locatiekanalen te gebruiken.</string>
 
     <string name="finding_nearby_channels">Kanalen in de buurt zoeken…</string>
     <string name="bookmarked">Met bladwijzer</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleporteren</string>
     <string name="disable_location_services">Locatietoegang intrekken</string>
-    <string name="enable_location_services">Locatieservices inschakelen</string>
     <string name="location_level_block">Huizenblok</string>
     <string name="location_level_neighborhood">Buurt</string>
     <string name="location_level_city">Stad</string>
@@ -855,18 +858,10 @@
     <string name="debug_role_client">Als client (wij verbinden)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Locatieservices vereist</string>
-    <string name="background_location_settings_tip">Kies ‘Altijd toestaan’ op het volgende scherm.</string>
     <string name="open_location_settings">Locatie-instellingen openen</string>
-    <string name="location_services_unavailable">Locatieservices niet beschikbaar</string>
-    <string name="enable_bluetooth">Bluetooth inschakelen</string>
-    <string name="bluetooth_not_supported">Bluetooth niet ondersteund</string>
-    <string name="continue_btn">Doorgaan</string>
-    <string name="initializing_mesh_network">Meshnetwerk starten</string>
     <string name="setup_not_complete">Instellen niet voltooid</string>
     <string name="try_again">Opnieuw proberen</string>
     <string name="open_settings">Instellingen openen</string>
-    <string name="grant_permissions">Toestemming geven</string>
     <string name="you_suffix">" (jij)"</string>
     <string name="type_a_message_placeholder">Typ een bericht…</string>
     <string name="mention">Vermelden</string>
@@ -898,20 +893,6 @@
     <string name="cd_pause_voice">Pauzeren</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Geen tracking. Bluetooth-chats blijven offline; geohashchats gebruiken internet.</string>
-    <string name="location_privacy_note">bitchat volgt je locatie nooit.</string>
-    <string name="perm_granted">Toegestaan</string>
-    <string name="perm_nearby_devices_desc">Chat met mensen in de buurt via Bluetooth.</string>
-    <string name="perm_location_desc">Android vereist dit om naar Bluetooth-apparaten te zoeken.</string>
-    <string name="perm_wifi_aware_desc">Chat met mensen in de buurt via Wi-Fi.</string>
-    <string name="perm_background_location_desc">Vind mensen terwijl de app gesloten is.</string>
-    <string name="perm_notifications_desc">Weet wanneer je een privébericht krijgt.</string>
-    <string name="perm_background_activity_desc">Houd meshverbindingen actief terwijl de app gesloten is.</string>
-    <string name="perm_type_nearby_devices">Apparaten in de buurt</string>
-    <string name="perm_type_precise_location">Precieze locatie</string>
-    <string name="perm_type_background_location">Locatie op de achtergrond</string>
-    <string name="perm_type_notifications">Meldingen</string>
-    <string name="perm_type_background_activity">Achtergrondactiviteit</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Kanaalwachtwoord invoeren</string>
@@ -930,7 +911,6 @@
         <item quantity="other">%d mensen</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth aanbevolen</string>
     <string name="about_language">Taal</string>
     <string name="about_app_language">App-taal</string>
     <string name="about_system_default">Systeemstandaard</string>
@@ -971,6 +951,27 @@
     <string name="walkie_a11y_next_channel">Volgend kanaal</string>
     <string name="walkie_a11y_previous_channel">Vorig kanaal</string>
     <string name="walkie_alone_title">Nog niemand binnen bereik</string>
+    <string name="nearby_card_title">Chat in de buurt aanzetten</string>
+    <string name="nearby_card_body">Stuur berichten naar mensen om je heen via Bluetooth. Zonder internet.</string>
+    <string name="nearby_card_location_note">Android heeft ook locatietoegang nodig om Bluetooth-apparaten te vinden. bitchat volgt je nooit.</string>
+    <string name="nearby_off">Chat in de buurt staat uit</string>
+    <string name="nearby_bluetooth_off">Bluetooth staat uit</string>
+    <string name="nearby_location_off">Locatie staat uit</string>
+    <string name="turn_on">Aanzetten</string>
+    <string name="location_use_precise">Exacte locatie gebruiken</string>
+    <string name="location_approximate_desc">De locatie is bij benadering, dus kleine kanalen kunnen ernaast zitten.</string>
+    <string name="not_now">Niet nu</string>
+    <string name="prompt_notifications">Wil je weten wanneer %1$s antwoordt?</string>
+    <string name="prompt_notifications_group">Wil je weten wanneer iemand schrijft in %1$s?</string>
+    <string name="prompt_notifications_messages">Wil je weten wanneer %1$s je een bericht stuurt?</string>
+    <string name="prompt_notifications_mentions">Wil je weten wanneer iemand je noemt?</string>
+    <string name="prompt_notifications_crew">Wil je weten wanneer iemand in %1$s hulp nodig heeft?</string>
+    <string name="prompt_background_activity">Bereikbaar blijven als bitchat gesloten is?</string>
+    <string name="location_find_chats_desc">Vind chats om je heen</string>
+    <string name="permissions_title">Rechten</string>
+    <string name="permission_settings_hint">Tik op Rechten en dan op %1$s</string>
+    <string name="notifications_off">Meldingen staan uit</string>
+    <string name="background_restricted">Android kan bitchat stoppen als het gesloten is</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Meshbrug</string>
     <string name="about_mesh_bridge_desc">Verbindt mesheilanden in de buurt via internet en geeft mensen die offline zijn internet voor locatiekanalen</string>

@@ -147,14 +147,19 @@ read as a second family.
   play and pause, and the bearing arrow in Crew Radar.
 - **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
 
-## Onboarding and recovery
+## Permissions, startup and recovery
 
-- Each step asks for one thing: `OnboardingPrompt` puts a `PaperHeroIcon`, a headline and one short
-  explanation below the bitchat wordmark. The glyph starts at the same height on every step. The permission list is the only step made of rows, with a
-  green check on what is already granted.
-- The primary pill is always last, so it sits in the same place on every step; **Skip** is a text
-  button above it. While a request is in flight the pill keeps its place and shows a spinner.
-- The wipe recovery screen is the same prompt with a red glyph and a destructive pill.
+- There are no onboarding steps: each permission is asked for where it is used. Nearby chat is a
+  `card` in the empty timeline with a hero glyph, then a slim row under the header. The other
+  prompts are cards above the composer, with **Not now** as a text button before the ink pill.
+- A row for something that is off (people list, walkie-talkie, groups, the Permissions group in
+  settings) has a muted line glyph and a compact tonal pill, which moves below the text when it
+  would not fit beside it.
+- `OnboardingPrompt` remains for full-screen states: a `PaperHeroIcon`, a headline and one short
+  explanation below the bitchat wordmark, with the primary pill last. While a request is in flight
+  the pill keeps its place and shows a spinner.
+- The startup error and wipe recovery screens are that prompt with a red glyph; the wipe one has a
+  destructive pill.
 
 ## Crew Radar
 

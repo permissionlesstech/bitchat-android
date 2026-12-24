@@ -183,9 +183,6 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
     
-    // Permissions
-    implementation(libs.accompanist.permissions)
-
     // QR
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)

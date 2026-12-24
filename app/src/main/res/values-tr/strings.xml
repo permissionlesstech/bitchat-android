@@ -96,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s SOS gönderdi</string>
     <string name="crew_alert_need_help">%1$s yardım istiyor</string>
-    <string name="crew_alert_share_to_see">Yolu görmek için konumunu paylaş.</string>
+    <string name="crew_alert_show_position">Yolu görmek için konumumu göster</string>
+    <string name="crew_show_position">Konumumu göster</string>
+    <string name="crew_show_position_note">Yalnızca bu telefonda. Paylaşılmaz.</string>
+    <string name="crew_offer_share_title">Konumun paylaşılsın mı?</string>
+    <string name="crew_offer_share_text">Böylece #%1$s seni bulabilir. İstediğin zaman durdurabilirsin.</string>
+    <string name="crew_offer_share_confirm">Paylaş</string>
+    <string name="crew_location_needs_precise">Tam konum gerekiyor.</string>
     <string name="crew_alert_battery">pil %%%1$d</string>
     <string name="crew_compass">Pusula</string>
     <string name="cd_crew_compass">Pusula, radarı telefonunla birlikte döndürür</string>
-    <string name="crew_radar_one_pin">Yalnızca %1$s paylaşıyor. Mesafeleri görmek için sen de konumunu paylaş.</string>
+    <string name="crew_radar_one_pin">Yalnızca %1$s paylaşıyor.</string>
     <string name="crew_radar_center_local">Merkezde sen varsın · paylaşılmıyor</string>
     <string name="crew_radar_center_member">Mesafelerin merkezi: %1$s</string>
     <string name="crew_radar_center_middle">Merkezde ekip var</string>
@@ -240,7 +246,6 @@
     <string name="channels_nearby_wifi">Bluetooth ve Wi-Fi</string>
     <string name="channels_teleport_subtitle">Haritadan bir yer seç veya geohash yaz</string>
 
-    <string name="skip">Atla</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d kişiden %1$d mesaj</string>
@@ -609,14 +614,12 @@
     <string name="section_on_location">Konumda olanlar</string>
     <string name="section_teleported_in">Işınlananlar</string>
 
-    <string name="location_permission_denied">Konum izni reddedildi. Konum kanallarını kullanmak için ayarlardan izin ver.</string>
 
     <string name="finding_nearby_channels">Yakındaki kanallar aranıyor…</string>
     <string name="bookmarked">Yer imleri</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Işınlan</string>
     <string name="disable_location_services">Konum erişimini kaldır</string>
-    <string name="enable_location_services">Konum servislerini aç</string>
     <string name="location_level_block">Sokak</string>
     <string name="location_level_neighborhood">Mahalle</string>
     <string name="location_level_city">Şehir</string>
@@ -855,18 +858,10 @@
     <string name="debug_role_client">İstemci olarak (biz bağlanıyoruz)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Konum servisleri gerekli</string>
-    <string name="background_location_settings_tip">Sonraki ekranda “Her zaman izin ver” seçeneğini belirle.</string>
     <string name="open_location_settings">Konum ayarlarını aç</string>
-    <string name="location_services_unavailable">Konum servisleri kullanılamıyor</string>
-    <string name="enable_bluetooth">Bluetooth\'u aç</string>
-    <string name="bluetooth_not_supported">Bluetooth desteklenmiyor</string>
-    <string name="continue_btn">Devam</string>
-    <string name="initializing_mesh_network">Mesh ağı başlatılıyor</string>
     <string name="setup_not_complete">Kurulum tamamlanmadı</string>
     <string name="try_again">Tekrar dene</string>
     <string name="open_settings">Ayarları aç</string>
-    <string name="grant_permissions">İzinleri ver</string>
     <string name="you_suffix">" (sen)"</string>
     <string name="type_a_message_placeholder">Mesaj yaz…</string>
     <string name="mention">Bahset</string>
@@ -898,20 +893,6 @@
     <string name="cd_pause_voice">Duraklat</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Takip yok. Bluetooth sohbetleri çevrimdışı kalır; geohash sohbetleri interneti kullanır.</string>
-    <string name="location_privacy_note">bitchat konumunu asla takip etmez.</string>
-    <string name="perm_granted">İzin verildi</string>
-    <string name="perm_nearby_devices_desc">Yakındaki insanlarla Bluetooth üzerinden sohbet et.</string>
-    <string name="perm_location_desc">Android, Bluetooth cihazlarını taramak için bunu zorunlu kılar.</string>
-    <string name="perm_wifi_aware_desc">Yakındaki insanlarla Wi‑Fi üzerinden sohbet et.</string>
-    <string name="perm_background_location_desc">Uygulama kapalıyken insanları bul.</string>
-    <string name="perm_notifications_desc">Özel mesaj aldığında haberin olsun.</string>
-    <string name="perm_background_activity_desc">Uygulama kapalıyken mesh bağlantılarını koru.</string>
-    <string name="perm_type_nearby_devices">Yakındaki cihazlar</string>
-    <string name="perm_type_precise_location">Kesin konum</string>
-    <string name="perm_type_background_location">Arka planda konum</string>
-    <string name="perm_type_notifications">Bildirimler</string>
-    <string name="perm_type_background_activity">Arka plan etkinliği</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Kanal parolasını gir</string>
@@ -930,7 +911,6 @@
         <item quantity="other">%d kişi</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth önerilir</string>
     <string name="about_language">Dil</string>
     <string name="about_app_language">Uygulama dili</string>
     <string name="about_system_default">Sistem varsayılanı</string>
@@ -971,6 +951,27 @@
     <string name="walkie_a11y_next_channel">Sonraki kanal</string>
     <string name="walkie_a11y_previous_channel">Önceki kanal</string>
     <string name="walkie_alone_title">Henüz menzilde kimse yok</string>
+    <string name="nearby_card_title">Yakındaki sohbeti aç</string>
+    <string name="nearby_card_body">Çevrendeki insanlara Bluetooth ile mesaj gönder. İnternet gerekmez.</string>
+    <string name="nearby_card_location_note">Android, Bluetooth cihazlarını bulmak için konum erişimine de ihtiyaç duyar. bitchat seni asla takip etmez.</string>
+    <string name="nearby_off">Yakındaki sohbet kapalı</string>
+    <string name="nearby_bluetooth_off">Bluetooth kapalı</string>
+    <string name="nearby_location_off">Konum kapalı</string>
+    <string name="turn_on">Aç</string>
+    <string name="location_use_precise">Kesin konumu kullan</string>
+    <string name="location_approximate_desc">Konum yaklaşık olduğundan küçük kanallar yanlış olabilir.</string>
+    <string name="not_now">Şimdi değil</string>
+    <string name="prompt_notifications">%1$s yanıt verdiğinde bilmek ister misin?</string>
+    <string name="prompt_notifications_group">%1$s grubunda biri yazdığında bilmek ister misin?</string>
+    <string name="prompt_notifications_messages">%1$s sana mesaj attığında bilmek ister misin?</string>
+    <string name="prompt_notifications_mentions">Biri senden bahsettiğinde bilmek ister misin?</string>
+    <string name="prompt_notifications_crew">%1$s grubunda birinin yardıma ihtiyacı olduğunda bilmek ister misin?</string>
+    <string name="prompt_background_activity">bitchat kapalıyken ulaşılabilir kalmak ister misin?</string>
+    <string name="location_find_chats_desc">Çevrendeki sohbetleri bul</string>
+    <string name="permissions_title">İzinler</string>
+    <string name="permission_settings_hint">İzinler\'e, ardından %1$s seçeneğine dokunun</string>
+    <string name="notifications_off">Bildirimler kapalı</string>
+    <string name="background_restricted">Android, bitchat kapalıyken onu durdurabilir</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh köprüsü</string>
     <string name="about_mesh_bridge_desc">Yakındaki mesh adalarını internet üzerinden birleştirir ve konum kanalları için interneti çevrimdışı cihazlarla paylaşır</string>

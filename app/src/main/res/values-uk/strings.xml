@@ -100,11 +100,17 @@
     </plurals>
     <string name="crew_alert_sos">SOS від %1$s</string>
     <string name="crew_alert_need_help">%1$s: потрібна допомога</string>
-    <string name="crew_alert_share_to_see">Поділіться геопозицією, щоб побачити напрямок.</string>
+    <string name="crew_alert_show_position">Показати моє місцезнаходження, щоб побачити напрямок</string>
+    <string name="crew_show_position">Показувати моє місцезнаходження</string>
+    <string name="crew_show_position_note">Лише на цьому телефоні. Нікому не видно.</string>
+    <string name="crew_offer_share_title">Поділитися геопозицією?</string>
+    <string name="crew_offer_share_text">Щоб #%1$s могли вас знайти. Зупинити можна будь-коли.</string>
+    <string name="crew_offer_share_confirm">Поділитися</string>
+    <string name="crew_location_needs_precise">Потрібна точна геопозиція.</string>
     <string name="crew_alert_battery">заряд %1$d%%</string>
     <string name="crew_compass">Компас</string>
     <string name="cd_crew_compass">Компас: повертає радар разом із телефоном</string>
-    <string name="crew_radar_one_pin">Геопозицією ділиться лише %1$s. Поділіться своєю, щоб бачити відстані.</string>
+    <string name="crew_radar_one_pin">Геопозицією ділиться лише %1$s.</string>
     <string name="crew_radar_center_local">У центрі ви · іншим не видно</string>
     <string name="crew_radar_center_member">У центрі %1$s</string>
     <string name="crew_radar_center_middle">У центрі вся група</string>
@@ -256,7 +262,6 @@
     <string name="channels_nearby_wifi">Bluetooth і Wi-Fi</string>
     <string name="channels_teleport_subtitle">Виберіть місце на карті або введіть геохеш</string>
 
-    <string name="skip">Пропустити</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Повідомлень: %1$d, відправників: %2$d</string>
@@ -627,14 +632,12 @@
     <string name="section_on_location">На місці</string>
     <string name="section_teleported_in">Через телепорт</string>
 
-    <string name="location_permission_denied">Доступ до геопозиції заборонено. Дозвольте його в налаштуваннях, щоб користуватися геоканалами.</string>
 
     <string name="finding_nearby_channels">Шукаємо канали поруч…</string>
     <string name="bookmarked">У закладках</string>
     <string name="geohash_placeholder">геохеш</string>
     <string name="teleport">Телепорт</string>
     <string name="disable_location_services">Скасувати доступ до геопозиції</string>
-    <string name="enable_location_services">Увімкнути служби геолокації</string>
     <string name="location_level_block">Квартал</string>
     <string name="location_level_neighborhood">Район</string>
     <string name="location_level_city">Місто</string>
@@ -875,18 +878,10 @@
     <string name="debug_role_client">Як клієнт (підключаємося ми)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Потрібні служби геолокації</string>
-    <string name="background_location_settings_tip">На наступному екрані виберіть «Дозволити завжди».</string>
     <string name="open_location_settings">Відкрити налаштування геолокації</string>
-    <string name="location_services_unavailable">Служби геолокації недоступні</string>
-    <string name="enable_bluetooth">Увімкнути Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth не підтримується</string>
-    <string name="continue_btn">Продовжити</string>
-    <string name="initializing_mesh_network">Запускаємо mesh-мережу</string>
     <string name="setup_not_complete">Налаштування не завершено</string>
     <string name="try_again">Спробувати ще раз</string>
     <string name="open_settings">Відкрити налаштування</string>
-    <string name="grant_permissions">Надати дозволи</string>
     <string name="you_suffix">" (ви)"</string>
     <string name="type_a_message_placeholder">Введіть повідомлення…</string>
     <string name="mention">Згадати</string>
@@ -918,20 +913,6 @@
     <string name="cd_pause_voice">Пауза</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Без стеження. Чати через Bluetooth працюють без інтернету; чати за геохешем використовують інтернет.</string>
-    <string name="location_privacy_note">bitchat ніколи не відстежує ваше місцезнаходження.</string>
-    <string name="perm_granted">Дозволено</string>
-    <string name="perm_nearby_devices_desc">Спілкування з людьми поруч через Bluetooth.</string>
-    <string name="perm_location_desc">Android вимагає його для пошуку пристроїв Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Спілкування з людьми поруч через Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Пошук людей, коли застосунок закрито.</string>
-    <string name="perm_notifications_desc">Сповіщення про приватні повідомлення.</string>
-    <string name="perm_background_activity_desc">Зберігає з’єднання mesh, коли застосунок закрито.</string>
-    <string name="perm_type_nearby_devices">Пристрої поблизу</string>
-    <string name="perm_type_precise_location">Точна геопозиція</string>
-    <string name="perm_type_background_location">Геопозиція у фоні</string>
-    <string name="perm_type_notifications">Сповіщення</string>
-    <string name="perm_type_background_activity">Робота у фоні</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Введіть пароль каналу</string>
@@ -952,7 +933,6 @@
         <item quantity="other">%d людини</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Радимо ввімкнути Bluetooth</string>
     <string name="about_language">Мова</string>
     <string name="about_app_language">Мова застосунку</string>
     <string name="about_system_default">Як у системі</string>
@@ -993,6 +973,27 @@
     <string name="walkie_a11y_next_channel">Наступний канал</string>
     <string name="walkie_a11y_previous_channel">Попередній канал</string>
     <string name="walkie_alone_title">Поблизу поки що нікого</string>
+    <string name="nearby_card_title">Увімкнути чат поблизу</string>
+    <string name="nearby_card_body">Пишіть людям поруч через Bluetooth. Інтернет не потрібен.</string>
+    <string name="nearby_card_location_note">Щоб знаходити пристрої Bluetooth, Android також потребує доступу до місцезнаходження. bitchat ніколи вас не відстежує.</string>
+    <string name="nearby_off">Чат поблизу вимкнено</string>
+    <string name="nearby_bluetooth_off">Bluetooth вимкнено</string>
+    <string name="nearby_location_off">Геолокацію вимкнено</string>
+    <string name="turn_on">Увімкнути</string>
+    <string name="location_use_precise">Використовувати точне місцезнаходження</string>
+    <string name="location_approximate_desc">Місцезнаходження приблизне, тому малі канали можуть бути неточними.</string>
+    <string name="not_now">Не зараз</string>
+    <string name="prompt_notifications">Повідомити, коли %1$s відповість?</string>
+    <string name="prompt_notifications_group">Повідомити, коли хтось напише у %1$s?</string>
+    <string name="prompt_notifications_messages">Повідомити, коли %1$s вам напише?</string>
+    <string name="prompt_notifications_mentions">Повідомити, коли вас хтось згадає?</string>
+    <string name="prompt_notifications_crew">Повідомити, коли комусь у %1$s знадобиться допомога?</string>
+    <string name="prompt_background_activity">Залишатися на зв’язку, коли bitchat закрито?</string>
+    <string name="location_find_chats_desc">Знайти чати навколо вас</string>
+    <string name="permissions_title">Дозволи</string>
+    <string name="permission_settings_hint">Натисніть «Дозволи», потім «%1$s»</string>
+    <string name="notifications_off">Сповіщення вимкнено</string>
+    <string name="background_restricted">Android може зупинити bitchat, коли застосунок закрито</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Міст mesh</string>
     <string name="about_mesh_bridge_desc">З’єднує сусідні острівці mesh через інтернет і ділиться інтернетом з офлайн-пристроями для геоканалів</string>

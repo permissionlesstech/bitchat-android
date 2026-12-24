@@ -96,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s erabiltzaileak SOS bidali du</string>
     <string name="crew_alert_need_help">%1$s erabiltzaileak laguntza behar du</string>
-    <string name="crew_alert_share_to_see">Partekatu zure kokapena bidea ikusteko.</string>
+    <string name="crew_alert_show_position">Erakutsi nire kokapena bidea ikusteko</string>
+    <string name="crew_show_position">Erakutsi nire kokapena</string>
+    <string name="crew_show_position_note">Telefono honetan bakarrik. Ez da partekatzen.</string>
+    <string name="crew_offer_share_title">Zure kokapena partekatu?</string>
+    <string name="crew_offer_share_text">#%1$s taldeak aurki zaitzan. Edonoiz utz diezaiokezu.</string>
+    <string name="crew_offer_share_confirm">Partekatu</string>
+    <string name="crew_location_needs_precise">Kokapen zehatza behar da.</string>
     <string name="crew_alert_battery">bateria %%%1$d</string>
     <string name="crew_compass">Norabidea</string>
     <string name="cd_crew_compass">Norabidea, iparrorratzak radarra telefonoarekin batera biratzen du</string>
-    <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen. Partekatu zurea distantziak ikusteko.</string>
+    <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen.</string>
     <string name="crew_radar_center_local">Zu zaude erdian · partekatu gabe</string>
     <string name="crew_radar_center_member">Distantziak %1$s erabiltzailearengandik</string>
     <string name="crew_radar_center_middle">Koadrila erdian</string>
@@ -240,7 +246,6 @@
     <string name="channels_nearby_wifi">Bluetooth eta Wi-Fi</string>
     <string name="channels_teleport_subtitle">Aukeratu leku bat mapan edo idatzi geohash bat</string>
 
-    <string name="skip">Saltatu</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mezu %2$d pertsonarengandik</string>
@@ -609,14 +614,12 @@
     <string name="section_on_location">Bertan</string>
     <string name="section_teleported_in">Teleportatuta</string>
 
-    <string name="location_permission_denied">Kokapen-baimena ukatu da. Gaitu ezarpenetan kokapen-kanalak erabiltzeko.</string>
 
     <string name="finding_nearby_channels">Inguruko kanalak bilatzen…</string>
     <string name="bookmarked">Laster-markak</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleportatu</string>
     <string name="disable_location_services">Kendu kokapenerako sarbidea</string>
-    <string name="enable_location_services">Gaitu kokapen-zerbitzuak</string>
     <string name="location_level_block">Etxadia</string>
     <string name="location_level_neighborhood">Auzoa</string>
     <string name="location_level_city">Hiria</string>
@@ -855,18 +858,10 @@
     <string name="debug_role_client">Bezero gisa (gu konektatzen gara)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Kokapen-zerbitzuak behar dira</string>
-    <string name="background_location_settings_tip">Aukeratu “Baimendu beti” hurrengo pantailan.</string>
     <string name="open_location_settings">Ireki kokapen-ezarpenak</string>
-    <string name="location_services_unavailable">Kokapen-zerbitzuak ez daude erabilgarri</string>
-    <string name="enable_bluetooth">Gaitu Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth ez da onartzen</string>
-    <string name="continue_btn">Jarraitu</string>
-    <string name="initializing_mesh_network">Mesh sarea abiarazten</string>
     <string name="setup_not_complete">Konfigurazioa ez da osatu</string>
     <string name="try_again">Saiatu berriro</string>
     <string name="open_settings">Ireki ezarpenak</string>
-    <string name="grant_permissions">Eman baimenak</string>
     <string name="you_suffix">" (zu)"</string>
     <string name="type_a_message_placeholder">Idatzi mezu bat…</string>
     <string name="mention">Aipatu</string>
@@ -898,20 +893,6 @@
     <string name="cd_pause_voice">Pausatu</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Jarraipenik gabe. Bluetooth txatak lineaz kanpo dabiltza; geohash txatek internet erabiltzen dute.</string>
-    <string name="location_privacy_note">bitchat-ek ez du inoiz zure kokapena jarraitzen.</string>
-    <string name="perm_granted">Emanda</string>
-    <string name="perm_nearby_devices_desc">Txateatu inguruko jendearekin Bluetooth bidez.</string>
-    <string name="perm_location_desc">Androidek eskatzen du Bluetooth gailuak bilatzeko.</string>
-    <string name="perm_wifi_aware_desc">Txateatu inguruko jendearekin Wi‑Fi bidez.</string>
-    <string name="perm_background_location_desc">Aurkitu jendea aplikazioa itxita dagoenean.</string>
-    <string name="perm_notifications_desc">Jakin mezu pribatu bat jasotzen duzunean.</string>
-    <string name="perm_background_activity_desc">Mantendu mesh konexioak aplikazioa itxita dagoenean.</string>
-    <string name="perm_type_nearby_devices">Inguruko gailuak</string>
-    <string name="perm_type_precise_location">Kokapen zehatza</string>
-    <string name="perm_type_background_location">Atzeko planoko kokapena</string>
-    <string name="perm_type_notifications">Jakinarazpenak</string>
-    <string name="perm_type_background_activity">Atzeko planoko jarduera</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Idatzi kanalaren pasahitza</string>
@@ -930,7 +911,6 @@
         <item quantity="other">%d pertsona</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth gomendatzen da</string>
     <string name="about_language">Hizkuntza</string>
     <string name="about_app_language">Aplikazio-hizkuntza</string>
     <string name="about_system_default">Sistemaren lehenetsia</string>
@@ -971,6 +951,27 @@
     <string name="walkie_a11y_next_channel">Hurrengo kanala</string>
     <string name="walkie_a11y_previous_channel">Aurreko kanala</string>
     <string name="walkie_alone_title">Oraindik ez dago inor irismenean</string>
+    <string name="nearby_card_title">Aktibatu inguruko txata</string>
+    <string name="nearby_card_body">Idatzi inguruko jendeari Bluetooth bidez. Internetik gabe.</string>
+    <string name="nearby_card_location_note">Androidek kokapena ere behar du Bluetooth gailuak aurkitzeko. bitchatek ez zaitu inoiz jarraitzen.</string>
+    <string name="nearby_off">Inguruko txata desaktibatuta dago</string>
+    <string name="nearby_bluetooth_off">Bluetootha desaktibatuta dago</string>
+    <string name="nearby_location_off">Kokapena desaktibatuta dago</string>
+    <string name="turn_on">Aktibatu</string>
+    <string name="location_use_precise">Erabili kokapen zehatza</string>
+    <string name="location_approximate_desc">Kokapena gutxi gorabeherakoa da; kanal txikiak okerrak izan daitezke.</string>
+    <string name="not_now">Orain ez</string>
+    <string name="prompt_notifications">%1$s erantzuten duenean jakin nahi duzu?</string>
+    <string name="prompt_notifications_group">%1$s taldean norbaitek idazten duenean jakin nahi duzu?</string>
+    <string name="prompt_notifications_messages">%1$s erabiltzaileak idazten dizunean jakin nahi duzu?</string>
+    <string name="prompt_notifications_mentions">Norbaitek aipatzen zaituenean jakin nahi duzu?</string>
+    <string name="prompt_notifications_crew">%1$s taldean norbaitek laguntza behar duenean jakin nahi duzu?</string>
+    <string name="prompt_background_activity">bitchat itxita dagoenean eskuragarri jarraitu?</string>
+    <string name="location_find_chats_desc">Aurkitu inguruko txatak</string>
+    <string name="permissions_title">Baimenak</string>
+    <string name="permission_settings_hint">Sakatu Baimenak, eta gero %1$s</string>
+    <string name="notifications_off">Jakinarazpenak desaktibatuta daude</string>
+    <string name="background_restricted">Baliteke Android-ek bitchat gelditzea itxita dagoenean</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh zubia</string>
     <string name="about_mesh_bridge_desc">Inguruko mesh uharteak internet bidez lotzen ditu, eta interneta partekatzen du lineaz kanpoko kideekin kokapen-kanaletarako</string>

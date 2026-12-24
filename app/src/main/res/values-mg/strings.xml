@@ -96,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">Nandefa SOS i %1$s</string>
     <string name="crew_alert_need_help">Mila vonjy i %1$s</string>
-    <string name="crew_alert_share_to_see">Zarao ny toerana misy anao raha hijery ny lalana.</string>
+    <string name="crew_alert_show_position">Asehoy ny toerana misy ahy hijerena ny lalana</string>
+    <string name="crew_show_position">Asehoy ny toerana misy ahy</string>
+    <string name="crew_show_position_note">Amin\'ity finday ity ihany. Tsy zaraina.</string>
+    <string name="crew_offer_share_title">Hizara ny toerana misy anao?</string>
+    <string name="crew_offer_share_text">Mba hahitan\'i #%1$s anao. Azonao ajanona amin\'ny fotoana rehetra.</string>
+    <string name="crew_offer_share_confirm">Hizara</string>
+    <string name="crew_location_needs_precise">Mila toerana marina.</string>
     <string name="crew_alert_battery">batery %1$d%%</string>
     <string name="crew_compass">Boussole</string>
     <string name="cd_crew_compass">Boussole, mampihodina ny radar arakaraka ny findainao</string>
-    <string name="crew_radar_one_pin">I %1$s ihany no mizara. Zarao koa ny anao raha hijery ny elanelana.</string>
+    <string name="crew_radar_one_pin">I %1$s ihany no mizara.</string>
     <string name="crew_radar_center_local">Ianao no afovoany · tsy zaraina</string>
     <string name="crew_radar_center_member">Elanelana avy amin\'i %1$s</string>
     <string name="crew_radar_center_middle">Ny ekipa no afovoany</string>
@@ -240,7 +246,6 @@
     <string name="channels_nearby_wifi">Bluetooth sy Wi-Fi</string>
     <string name="channels_teleport_subtitle">Misafidiana toerana eo amin\'ny sarintany na manorata geohash</string>
 
-    <string name="skip">Handingana</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Hafatra %1$d avy amin\'ny olona %2$d</string>
@@ -609,14 +614,12 @@
     <string name="section_on_location">Eny an-toerana</string>
     <string name="section_teleported_in">Tonga tamin\'ny teleport</string>
 
-    <string name="location_permission_denied">Nolavina ny alalana momba ny toerana. Alefaso ao amin\'ny fikirana raha hampiasa fantsona toerana.</string>
 
     <string name="finding_nearby_channels">Mitady fantsona eo akaiky…</string>
     <string name="bookmarked">Misy bookmark</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleport</string>
     <string name="disable_location_services">Hanala ny alalana momba ny toerana</string>
-    <string name="enable_location_services">Hampandeha ny serivisy toerana</string>
     <string name="location_level_block">Andian-trano</string>
     <string name="location_level_neighborhood">Fokontany</string>
     <string name="location_level_city">Tanàna</string>
@@ -855,18 +858,10 @@
     <string name="debug_role_client">Mpanjifa (isika no mifandray)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Ilaina ny serivisy toerana</string>
-    <string name="background_location_settings_tip">Safidio ny “Avela foana” eo amin\'ny efijery manaraka.</string>
     <string name="open_location_settings">Hanokatra ny fikirana toerana</string>
-    <string name="location_services_unavailable">Tsy misy ny serivisy toerana</string>
-    <string name="enable_bluetooth">Hampandeha ny Bluetooth</string>
-    <string name="bluetooth_not_supported">Tsy misy Bluetooth ity fitaovana ity</string>
-    <string name="continue_btn">Hanohy</string>
-    <string name="initializing_mesh_network">Manomboka ny tambajotra mesh</string>
     <string name="setup_not_complete">Tsy vita ny fanomanana</string>
     <string name="try_again">Andramo indray</string>
     <string name="open_settings">Hanokatra fikirana</string>
-    <string name="grant_permissions">Hanome alalana</string>
     <string name="you_suffix">" (ianao)"</string>
     <string name="type_a_message_placeholder">Manorata hafatra…</string>
     <string name="mention">Hanonona</string>
@@ -898,20 +893,6 @@
     <string name="cd_pause_voice">Hampiato</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Tsy misy fanarahana. Tsy mila aterineto ny resaka Bluetooth; mampiasa aterineto ny resaka geohash.</string>
-    <string name="location_privacy_note">Tsy manaraka mihitsy ny toerana misy anao ny bitchat.</string>
-    <string name="perm_granted">Nekena</string>
-    <string name="perm_nearby_devices_desc">Miresaha amin\'ny olona eo akaiky amin\'ny Bluetooth.</string>
-    <string name="perm_location_desc">Takian\'ny Android hitadiavana fitaovana Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Miresaha amin\'ny olona eo akaiky amin\'ny Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Mahita olona na dia mihidy aza ny app.</string>
-    <string name="perm_notifications_desc">Fantaro rehefa mahazo hafatra manokana ianao.</string>
-    <string name="perm_background_activity_desc">Tazomy ny fifandraisana mesh na dia mihidy aza ny app.</string>
-    <string name="perm_type_nearby_devices">Fitaovana eo akaiky</string>
-    <string name="perm_type_precise_location">Toerana marina</string>
-    <string name="perm_type_background_location">Toerana ao ambadika</string>
-    <string name="perm_type_notifications">Fampandrenesana</string>
-    <string name="perm_type_background_activity">Asa ao ambadika</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Ampidiro ny teny miafin\'ny fantsona</string>
@@ -930,7 +911,6 @@
         <item quantity="other">Olona %d</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Tsara raha misy Bluetooth</string>
     <string name="about_language">Fiteny</string>
     <string name="about_app_language">Fitenin\'ny app</string>
     <string name="about_system_default">Araka ny rafitra</string>
@@ -971,6 +951,27 @@
     <string name="walkie_a11y_next_channel">Fantsona manaraka</string>
     <string name="walkie_a11y_previous_channel">Fantsona teo aloha</string>
     <string name="walkie_alone_title">Mbola tsy misy olona azo ifandraisana</string>
+    <string name="nearby_card_title">Alefaso ny resaka akaiky</string>
+    <string name="nearby_card_body">Mandefasa hafatra amin’ny olona manodidina anao amin’ny Bluetooth. Tsy mila internet.</string>
+    <string name="nearby_card_location_note">Mila fahazoana toerana koa ny Android mba hahitana fitaovana Bluetooth. Tsy manara-dia anao mihitsy ny bitchat.</string>
+    <string name="nearby_off">Maty ny resaka akaiky</string>
+    <string name="nearby_bluetooth_off">Maty ny Bluetooth</string>
+    <string name="nearby_location_off">Maty ny toerana</string>
+    <string name="turn_on">Alefaso</string>
+    <string name="location_use_precise">Ampiasao ny toerana marina</string>
+    <string name="location_approximate_desc">Tombantombana ny toerana, ka mety ho diso ny fantsona kely.</string>
+    <string name="not_now">Tsy izao</string>
+    <string name="prompt_notifications">Tianao ho fantatra ve rehefa mamaly i %1$s?</string>
+    <string name="prompt_notifications_group">Tianao ho fantatra ve rehefa misy manoratra ao amin’ny %1$s?</string>
+    <string name="prompt_notifications_messages">Tianao ho fantatra ve rehefa mandefa hafatra aminao i %1$s?</string>
+    <string name="prompt_notifications_mentions">Tianao ho fantatra ve rehefa misy manonona anao?</string>
+    <string name="prompt_notifications_crew">Tianao ho fantatra ve rehefa misy mila fanampiana ao amin’ny %1$s?</string>
+    <string name="prompt_background_activity">Mbola ho azo ifandraisana ve rehefa mihidy ny bitchat?</string>
+    <string name="location_find_chats_desc">Mitadiava resaka manodidina anao</string>
+    <string name="permissions_title">Alalana</string>
+    <string name="permission_settings_hint">Tsindrio ny Alalana, avy eo %1$s</string>
+    <string name="notifications_off">Tapaka ny fampandrenesana</string>
+    <string name="background_restricted">Mety hampijanona ny bitchat ny Android rehefa mihidy izy</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Tetezana mesh</string>
     <string name="about_mesh_bridge_desc">Mampitohy amin\'ny aterineto ireo mesh misaraka eo akaiky ary mizara aterineto amin\'ny fitaovana tsy an-tserasera ho an\'ny fantsona toerana</string>

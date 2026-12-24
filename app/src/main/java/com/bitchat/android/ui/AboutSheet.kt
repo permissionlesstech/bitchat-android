@@ -118,6 +118,10 @@ import com.bitchat.android.ui.theme.ThemePreferenceManager
 import com.bitchat.android.util.ShareableApkVariant
 import com.bitchat.android.util.UniversalApkManager
 import com.bitchat.android.util.downloadPhaseLabel
+import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
+import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import kotlin.math.roundToInt
 
 /** Detail block revealed under a row inside a group, aligned with the row's text column. */
@@ -179,6 +183,7 @@ private fun <T> AppearanceChoiceRow(
 @Composable
 internal fun AboutSheet(
     isPresented: Boolean,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowDebug: (() -> Unit)? = null,
     onEraseEverything: () -> Unit = {},
@@ -272,6 +277,8 @@ internal fun AboutSheet(
                     }
 
                     if (selectedTab == AboutTab.Settings) {
+                        item(key = "missing_access") { MissingAccessSection(accessPrompts) }
+
                         item(key = "appearance") {
                             AppearanceGroup()
                         }
@@ -281,7 +288,7 @@ internal fun AboutSheet(
                         }
 
                         item(key = "settings") {
-                            GeneralSettingsGroup()
+                            GeneralSettingsGroup(onBackgroundModeChanged = accessPrompts::refresh)
                         }
 
                         item(key = "network") {
@@ -540,7 +547,7 @@ private fun LanguagePage(onBack: () -> Unit) {
 
 /** Background mode, push-to-talk, proof of work (with its difficulty) and the spam filter. */
 @Composable
-private fun GeneralSettingsGroup() {
+private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
 
@@ -568,6 +575,8 @@ private fun GeneralSettingsGroup() {
             onCheckedChange = { enabled ->
                 backgroundEnabled = enabled
                 com.bitchat.android.service.MeshServicePreferences.setBackgroundEnabled(enabled)
+                // What is worth asking for, and what Settings lists as missing, depends on it.
+                onBackgroundModeChanged()
                 if (!enabled) {
                     com.bitchat.android.service.MeshForegroundService.stop(context)
                 } else {
@@ -747,7 +756,28 @@ private fun NetworkGroup() {
                 color = palette.inkMuted
             )
         }
+        if (bridgeState.enabled && bridgeState.activeCell == null) BridgeLocationRow()
     }
+}
+
+/** The bridge finds its cell by location, so the way to turn that on belongs next to it. */
+@Composable
+private fun BridgeLocationRow() {
+    val context = LocalContext.current
+    val locationManager = remember(context) { LocationChannelManager.getInstance(context) }
+    val access = rememberPlaceFeedLocationAccess(locationManager)
+    val permission by locationManager.permissionState.collectAsStateWithLifecycle()
+    val isLocationOn by locationManager.effectiveLocationEnabled.collectAsStateWithLifecycle()
+    if (isLocationOn && permission == LocationChannelManager.PermissionState.AUTHORIZED) return
+    PaperDivider(startInset = PaperRowDividerInset)
+    PaperRow(
+        title = stringResource(R.string.place_feed_enable_location),
+        subtitle = if (access.blocker == PlaceFeedLocationBlocker.NONE) null
+            else stringResource(access.blocker.description),
+        leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
+        trailing = { RowChevron() },
+        onClick = access.request
+    )
 }
 
 /** Preparing the APK for offline sharing, and the two ways to hand it over. */

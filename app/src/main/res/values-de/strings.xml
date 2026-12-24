@@ -96,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s hat SOS gesendet</string>
     <string name="crew_alert_need_help">%1$s braucht Hilfe</string>
-    <string name="crew_alert_share_to_see">Teile deinen Standort, um den Weg zu sehen.</string>
+    <string name="crew_alert_show_position">Meine Position zeigen, um den Weg zu sehen</string>
+    <string name="crew_show_position">Meine Position zeigen</string>
+    <string name="crew_show_position_note">Nur auf diesem Telefon. Wird nicht geteilt.</string>
+    <string name="crew_offer_share_title">Standort teilen?</string>
+    <string name="crew_offer_share_text">Damit #%1$s dich finden kann. Du kannst jederzeit aufhören.</string>
+    <string name="crew_offer_share_confirm">Teilen</string>
+    <string name="crew_location_needs_precise">Genauer Standort nötig.</string>
     <string name="crew_alert_battery">Akku %1$d %%</string>
     <string name="crew_compass">Kompass</string>
     <string name="cd_crew_compass">Kompass, dreht das Radar mit deinem Handy</string>
-    <string name="crew_radar_one_pin">Nur %1$s teilt den Standort. Teile deinen, um Entfernungen zu sehen.</string>
+    <string name="crew_radar_one_pin">Nur %1$s teilt den Standort.</string>
     <string name="crew_radar_center_local">Du in der Mitte · nicht geteilt</string>
     <string name="crew_radar_center_member">Entfernungen von %1$s</string>
     <string name="crew_radar_center_middle">Crew in der Mitte</string>
@@ -240,7 +246,6 @@
     <string name="channels_nearby_wifi">Bluetooth und Wi-Fi</string>
     <string name="channels_teleport_subtitle">Wähle einen Ort auf der Karte oder gib einen Geohash ein</string>
 
-    <string name="skip">Überspringen</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d Nachrichten von %2$d Personen</string>
@@ -609,14 +614,12 @@
     <string name="section_on_location">Vor Ort</string>
     <string name="section_teleported_in">Hierher teleportiert</string>
 
-    <string name="location_permission_denied">Standortberechtigung verweigert. Aktiviere sie in den Einstellungen, um Standort-Kanäle zu nutzen.</string>
 
     <string name="finding_nearby_channels">Kanäle in der Nähe werden gesucht…</string>
     <string name="bookmarked">Mit Lesezeichen</string>
     <string name="geohash_placeholder">Geohash</string>
     <string name="teleport">Teleportieren</string>
     <string name="disable_location_services">Standortzugriff entfernen</string>
-    <string name="enable_location_services">Standortdienste aktivieren</string>
     <string name="location_level_block">Häuserblock</string>
     <string name="location_level_neighborhood">Viertel</string>
     <string name="location_level_city">Stadt</string>
@@ -855,18 +858,10 @@
     <string name="debug_role_client">Als Client (wir verbinden uns)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Standortdienste erforderlich</string>
-    <string name="background_location_settings_tip">Wähle auf dem nächsten Bildschirm „Immer zulassen“.</string>
     <string name="open_location_settings">Standorteinstellungen öffnen</string>
-    <string name="location_services_unavailable">Standortdienste nicht verfügbar</string>
-    <string name="enable_bluetooth">Bluetooth aktivieren</string>
-    <string name="bluetooth_not_supported">Bluetooth nicht unterstützt</string>
-    <string name="continue_btn">Weiter</string>
-    <string name="initializing_mesh_network">Mesh-Netzwerk wird gestartet</string>
     <string name="setup_not_complete">Einrichtung nicht abgeschlossen</string>
     <string name="try_again">Erneut versuchen</string>
     <string name="open_settings">Einstellungen öffnen</string>
-    <string name="grant_permissions">Berechtigungen erteilen</string>
     <string name="you_suffix">" (du)"</string>
     <string name="type_a_message_placeholder">Nachricht schreiben…</string>
     <string name="mention">Erwähnen</string>
@@ -898,20 +893,6 @@
     <string name="cd_pause_voice">Pause</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Kein Tracking. Bluetooth-Chats bleiben offline; Geohash-Chats nutzen das Internet.</string>
-    <string name="location_privacy_note">bitchat verfolgt niemals deinen Standort.</string>
-    <string name="perm_granted">Erteilt</string>
-    <string name="perm_nearby_devices_desc">Mit Leuten in der Nähe über Bluetooth chatten.</string>
-    <string name="perm_location_desc">Android verlangt das für die Suche nach Bluetooth-Geräten.</string>
-    <string name="perm_wifi_aware_desc">Mit Leuten in der Nähe über Wi-Fi chatten.</string>
-    <string name="perm_background_location_desc">Leute finden, während die App geschlossen ist.</string>
-    <string name="perm_notifications_desc">Erfahren, wenn du eine private Nachricht bekommst.</string>
-    <string name="perm_background_activity_desc">Mesh-Verbindungen halten, während die App geschlossen ist.</string>
-    <string name="perm_type_nearby_devices">Geräte in der Nähe</string>
-    <string name="perm_type_precise_location">Genauer Standort</string>
-    <string name="perm_type_background_location">Standort im Hintergrund</string>
-    <string name="perm_type_notifications">Benachrichtigungen</string>
-    <string name="perm_type_background_activity">Hintergrundaktivität</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Kanalpasswort eingeben</string>
@@ -930,7 +911,6 @@
         <item quantity="other">%d Personen</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth empfohlen</string>
     <string name="about_language">Sprache</string>
     <string name="about_app_language">App-Sprache</string>
     <string name="about_system_default">Systemstandard</string>
@@ -971,6 +951,27 @@
     <string name="walkie_a11y_next_channel">Nächster Kanal</string>
     <string name="walkie_a11y_previous_channel">Vorheriger Kanal</string>
     <string name="walkie_alone_title">Noch niemand in Reichweite</string>
+    <string name="nearby_card_title">Chat in der Nähe einschalten</string>
+    <string name="nearby_card_body">Schreib Leuten in deiner Umgebung über Bluetooth. Ganz ohne Internet.</string>
+    <string name="nearby_card_location_note">Android braucht auch Standortzugriff, um Bluetooth-Geräte zu finden. bitchat verfolgt dich nie.</string>
+    <string name="nearby_off">Chat in der Nähe ist aus</string>
+    <string name="nearby_bluetooth_off">Bluetooth ist aus</string>
+    <string name="nearby_location_off">Standort ist aus</string>
+    <string name="turn_on">Einschalten</string>
+    <string name="location_use_precise">Genauen Standort verwenden</string>
+    <string name="location_approximate_desc">Der Standort ist ungefähr, kleine Kanäle können daher danebenliegen.</string>
+    <string name="not_now">Nicht jetzt</string>
+    <string name="prompt_notifications">Möchtest du wissen, wenn %1$s antwortet?</string>
+    <string name="prompt_notifications_group">Möchtest du wissen, wenn jemand in %1$s schreibt?</string>
+    <string name="prompt_notifications_messages">Möchtest du wissen, wenn %1$s dir schreibt?</string>
+    <string name="prompt_notifications_mentions">Möchtest du wissen, wenn dich jemand erwähnt?</string>
+    <string name="prompt_notifications_crew">Möchtest du wissen, wenn jemand in %1$s Hilfe braucht?</string>
+    <string name="prompt_background_activity">Erreichbar bleiben, wenn bitchat geschlossen ist?</string>
+    <string name="location_find_chats_desc">Chats in deiner Umgebung finden</string>
+    <string name="permissions_title">Berechtigungen</string>
+    <string name="permission_settings_hint">Auf „Berechtigungen“ tippen, dann auf „%1$s“</string>
+    <string name="notifications_off">Benachrichtigungen sind aus</string>
+    <string name="background_restricted">Android kann bitchat beenden, wenn es geschlossen ist</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh-Brücke</string>
     <string name="about_mesh_bridge_desc">Verbindet Mesh-Inseln in der Nähe über das Internet und gibt Leuten, die offline sind, Internet für Standort-Kanäle</string>

@@ -1,6 +1,5 @@
 package com.bitchat.android.ui
 
-import android.Manifest
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,9 +24,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.VoiceRecorder
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
+import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -60,7 +58,6 @@ private const val ReleaseTailMs = 500L
  * user's touch-and-hold accessibility setting. Anything shorter is a tap, so an unhurried tap
  * never sends a stray voice note.
  */
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun VoiceRecordButton(
     modifier: Modifier = Modifier,
@@ -97,7 +94,7 @@ fun VoiceRecordButton(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
-    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+    val micPermission = rememberPermissionRequester(MicrophonePermission)
 
     var isCapturing by remember { mutableStateOf(false) }
     var isPressed by remember { mutableStateOf(false) }
@@ -203,8 +200,8 @@ fun VoiceRecordButton(
                         openWalkieTalkie()
                         return@awaitEachGesture
                     }
-                    if (micPermission.status !is PermissionStatus.Granted) {
-                        micPermission.launchPermissionRequest()
+                    if (!micPermission.isGranted) {
+                        micPermission.request()
                         return@awaitEachGesture
                     }
                     if (releasedEarly != null) return@awaitEachGesture

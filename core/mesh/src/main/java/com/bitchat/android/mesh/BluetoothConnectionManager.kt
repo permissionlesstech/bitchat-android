@@ -2,6 +2,7 @@ package com.bitchat.android.mesh
 
 import android.bluetooth.*
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import java.util.concurrent.atomic.AtomicLong
 import com.bitchat.android.diagnostics.DebugSettingsManager
@@ -38,7 +39,7 @@ class BluetoothConnectionManager internal constructor(
         context: Context,
         myPeerID: String,
         fragmentManager: FragmentManager? = null,
-        requireLocationPermission: Boolean = true,
+        requireLocationPermission: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
     ) : this(
         context,
         myPeerID,

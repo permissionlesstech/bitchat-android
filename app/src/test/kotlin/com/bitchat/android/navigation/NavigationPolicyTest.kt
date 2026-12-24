@@ -10,19 +10,10 @@ import org.junit.Test
 class NavigationPolicyTest {
 
     @Test
-    fun `rootRouteFor keeps returning users on ChatRoute while checking or initializing`() {
-        assertEquals(ChatRoute, rootRouteFor(AppPhase.CHECKING, firstLaunch = false, retrying = false))
-        assertEquals(ChatRoute, rootRouteFor(AppPhase.INITIALIZING, firstLaunch = false, retrying = false))
-        assertEquals(ChatRoute, rootRouteFor(AppPhase.READY, firstLaunch = false, retrying = false))
-    }
-
-    @Test
-    fun `rootRouteFor sends first-time, onboarding, retrying, and init-failed users to OnboardingRoute`() {
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.CHECKING, firstLaunch = true, retrying = false))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.INITIALIZING, firstLaunch = true, retrying = false))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.INITIALIZING, firstLaunch = false, retrying = true))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.ONBOARDING, firstLaunch = false, retrying = false))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.INIT_FAILED, firstLaunch = false, retrying = false))
+    fun `everyone starts in chat and only a failed start leaves it`() {
+        assertEquals(ChatRoute, rootRouteFor(AppPhase.STARTING))
+        assertEquals(ChatRoute, rootRouteFor(AppPhase.READY))
+        assertEquals(StartupErrorRoute, rootRouteFor(AppPhase.INIT_FAILED))
     }
 
     @Test

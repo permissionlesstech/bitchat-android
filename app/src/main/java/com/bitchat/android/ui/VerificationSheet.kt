@@ -80,11 +80,10 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.onboarding.CameraPermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -252,13 +251,12 @@ private fun MyQrTabContent(
     }
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun ScanTabContent(
     onScan: (String) -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    val permissionState = rememberPermissionState(android.Manifest.permission.CAMERA)
+    val permissionState = rememberPermissionRequester(CameraPermission)
 
     Column(
         modifier = Modifier
@@ -267,7 +265,7 @@ private fun ScanTabContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (permissionState.status.isGranted) {
+        if (permissionState.isGranted) {
             // Camera feed: a dark window cut into the paper.
             Box(
                 modifier = Modifier
@@ -322,8 +320,10 @@ private fun ScanTabContent(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         PaperButton(
-                            text = stringResource(R.string.verify_request_camera),
-                            onClick = { permissionState.launchPermissionRequest() },
+                            text = stringResource(
+                                if (permissionState.isBlocked) R.string.open_settings else R.string.verify_request_camera
+                            ),
+                            onClick = permissionState::request,
                             style = PaperButtonStyle.Primary
                         )
                     }

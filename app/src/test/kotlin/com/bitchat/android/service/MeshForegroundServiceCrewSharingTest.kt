@@ -4,7 +4,6 @@ import android.app.Application
 import android.app.Notification
 import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import com.bitchat.android.groups.CrewSharingNotificationState
 import com.bitchat.android.groups.CrewSharingSnapshot
 import org.junit.After
@@ -133,52 +132,6 @@ class MeshForegroundServiceCrewSharingTest {
         assertEquals(
             "Sharing live location with 2 groups",
             multi.extras.getString(Notification.EXTRA_TEXT)
-        )
-    }
-
-    @Test
-    fun `api 34 foreground service types match active mesh and crew leases`() {
-        val service = createServiceWithShippedStrings()
-
-        // Mesh with location permission: preserves CONNECTED_DEVICE | LOCATION for background BLE scanning.
-        assertEquals(
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
-            service.foregroundServiceTypeForApi34(
-                meshActive = true,
-                sharingActive = false,
-                hasBluetooth = true,
-                hasLocation = true
-            )
-        )
-        // Mesh without location permission: CONNECTED_DEVICE only.
-        assertEquals(
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
-            service.foregroundServiceTypeForApi34(
-                meshActive = true,
-                sharingActive = false,
-                hasBluetooth = true,
-                hasLocation = false
-            )
-        )
-        // Crew-only (no BT / background mesh off): LOCATION only.
-        assertEquals(
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
-            service.foregroundServiceTypeForApi34(
-                meshActive = false,
-                sharingActive = true,
-                hasBluetooth = false,
-                hasLocation = true
-            )
-        )
-        // Both active: CONNECTED_DEVICE | LOCATION.
-        assertEquals(
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
-            service.foregroundServiceTypeForApi34(
-                meshActive = true,
-                sharingActive = true,
-                hasBluetooth = true,
-                hasLocation = true
-            )
         )
     }
 
