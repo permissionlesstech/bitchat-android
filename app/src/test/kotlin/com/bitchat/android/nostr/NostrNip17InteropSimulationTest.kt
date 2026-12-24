@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.EnglishStrings
 import android.os.Build
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -162,7 +163,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -327,7 +329,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -443,7 +446,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -500,7 +504,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -606,7 +611,8 @@ class NostrNip17InteropSimulationTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate> {
                     on { getMyPeerID() } doReturn "1122334455667788"
-                }
+                },
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -680,7 +686,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -910,7 +917,8 @@ class NostrNip17InteropSimulationTest {
                     state = state,
                     messageManager = MessageManager(state),
                     dataManager = dataManager,
-                    noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                    noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                    strings = EnglishStrings
                 ),
                 updateDeliveryStatus = { _, _ -> },
                 scope = scope,

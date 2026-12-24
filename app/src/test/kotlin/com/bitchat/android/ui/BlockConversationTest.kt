@@ -46,7 +46,7 @@ import org.robolectric.annotation.Config
 
 /** Blocking from a person's profile. All people, keys and places are synthetic. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
+@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE, application = EnglishApplication::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class BlockConversationTest {
     private val geohash = "s00000"
@@ -153,7 +153,7 @@ class BlockConversationTest {
         viewModel.sendMessage("/unblock fixture-friend")
         assertFalse(viewModel.isGeohashPubkeyBlocked(nostr.publicKeyHex))
         assertFalse(viewModel.privateChatManager.isPeerBlocked(contactID))
-        assertEquals("unblocked user fixture-friend", viewModel.messages.value.last().content)
+        assertEquals("unblocked fixture-friend", viewModel.messages.value.last().content)
 
         // Blocked in a location channel only, so there is no mesh block to find.
         viewModel.blockPlaceFeedAuthor(nostr.publicKeyHex)
@@ -202,7 +202,7 @@ class BlockConversationTest {
         viewModel.blockMeshUser("fixture-friend", contactID)
 
         assertTrue(viewModel.privateChatManager.isPeerBlocked(contactID))
-        assertEquals("blocked user fixture-friend", viewModel.messages.value.last().content)
+        assertEquals("blocked fixture-friend", viewModel.messages.value.last().content)
     }
 
     @Test

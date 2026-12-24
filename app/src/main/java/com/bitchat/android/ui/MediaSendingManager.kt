@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.mesh.PrivateMediaRejection
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.model.DeliveryStatus
 import android.util.Log
@@ -399,7 +400,7 @@ class MediaSendingManager(
         if (recipient == null) {
             addPrivateMediaSystemMessage(
                 toPeerID,
-                "Private media was not sent because this contact is neither nearby nor reachable over the internet."
+                getString(R.string.media_error_unreachable)
             )
             returnToComposer(toPeerID, filePath, messageType)
             return
@@ -431,7 +432,7 @@ class MediaSendingManager(
         if (!reserveAutomaticPending(pending)) {
             addPrivateMediaSystemMessage(
                 recipient.conversationID,
-                "Private media was not sent because another secure media send is still pending."
+                getString(R.string.media_error_busy)
             )
             returnToComposer(recipient.conversationID, filePath, messageType)
             return
@@ -467,7 +468,7 @@ class MediaSendingManager(
         if (!internetMedia.canReach(peerID)) return false
         val rejectionReason = internetMedia.rejectionReason(filePacket)
         if (rejectionReason != null) {
-            addPrivateMediaSystemMessage(peerID, "Private media was not sent: $rejectionReason")
+            addPrivateMediaSystemMessage(peerID, getString(R.string.remote_media_not_sent).format(rejectionReason))
             return true
         }
         val recipientNickname = runCatching { ContactDirectory.resolve(peerID).displayName }.getOrNull()
@@ -528,7 +529,7 @@ class MediaSendingManager(
         if (!reserveAutomaticPending(automatic)) {
             addPrivateMediaSystemMessage(
                 pending.conversationID,
-                "Private media was not sent because another secure media send is still pending."
+                getString(R.string.media_error_busy)
             )
             return
         }
@@ -638,7 +639,7 @@ class MediaSendingManager(
                     Log.w(TAG, "Legacy consent was consumed but policy still requested consent; send aborted")
                     addPrivateMediaSystemMessage(
                         pending.conversationID,
-                        "Private media was not sent because its security policy changed."
+                        getString(R.string.media_not_sent)
                     )
                     return
                 }
@@ -651,7 +652,7 @@ class MediaSendingManager(
                     requestId = UUID.randomUUID().toString(),
                     recipientNickname = nickname,
                     fileName = pending.filePacket.fileName,
-                    warning = preparation.warning
+                    warning = getString(R.string.private_media_legacy_warning)
                 )
                 synchronized(pendingConsentLock) {
                     if (pendingPrivateMedia != null) {
@@ -692,7 +693,13 @@ class MediaSendingManager(
                 Log.w(TAG, "Private media not sent: ${preparation.reason}")
                 addPrivateMediaSystemMessage(
                     pending.conversationID,
-                    "Private media was not sent: ${preparation.reason}"
+                    getString(
+                        when (preparation.cause) {
+                            PrivateMediaRejection.TOO_LARGE -> R.string.media_error_too_large_nearby
+                            PrivateMediaRejection.NOT_ENCRYPTABLE -> R.string.media_error_not_encrypted
+                            PrivateMediaRejection.OTHER -> R.string.media_not_sent
+                        }
+                    )
                 )
             }
         }
@@ -820,7 +827,7 @@ class MediaSendingManager(
             Log.w(TAG, "Prepared private-media commit failed; local echo marked failed")
             addPrivateMediaSystemMessage(
                 conversationID,
-                "Private media was not sent because the prepared transfer could not be committed."
+                getString(R.string.media_not_sent)
             )
             return
         }
@@ -869,7 +876,7 @@ class MediaSendingManager(
             Log.e(TAG, "Private-media message could not be persisted; send aborted")
             addPrivateMediaSystemMessage(
                 conversationID,
-                "Private media was not sent because the conversation could not be saved."
+                getString(R.string.media_not_sent)
             )
             return null
         }

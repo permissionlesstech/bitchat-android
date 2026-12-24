@@ -1,5 +1,6 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.R
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.model.BitchatMessage
@@ -246,7 +247,7 @@ internal class GroupInbox(
         val isOwn = OwnMessages.matcher(environment.myPeerID, nickname = null)
         val conversation = environment.conversation(conversationID)
         if (ReactionHistory.isRemoval(message, conversation, isOwn, isGroup = true)) return null
-        return NotificationTextUtils.buildPrivateMessagePreview(message)
+        return NotificationTextUtils.buildPrivateMessagePreview(message, messagePreviewLabels(environment::text))
     }
 
     private fun learnRoute(

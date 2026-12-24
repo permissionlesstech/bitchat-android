@@ -50,12 +50,13 @@ class PasswordProtectedChannelRobolectricTest {
     fun setUp() {
         AppStateStore.clear()
         val context = ApplicationProvider.getApplicationContext<Application>()
-        channels = ChannelManager(state, messages, DataManager(context), scope)
+        channels = ChannelManager(state, messages, DataManager(context), scope, strings = EnglishStrings)
         commands = CommandProcessor(
             state,
             messages,
             channels,
-            PrivateChatManager(state, messages, DataManager(context), mock<NoiseSessionDelegate>())
+            PrivateChatManager(state, messages, DataManager(context), mock<NoiseSessionDelegate>(), strings = EnglishStrings),
+            strings = EnglishStrings
         )
         state.setNickname("synthetic-nick")
     }

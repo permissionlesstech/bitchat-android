@@ -1,5 +1,6 @@
 package com.bitchat.android.onboarding
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.EnterExitState
@@ -207,7 +208,7 @@ fun OnboardingRouteContent(
                 is OnboardingUiState.Error -> {
                     InitializationErrorScreen(
                         modifier = contentModifier,
-                        errorMessage = state.message,
+                        errorMessage = stringResource(state.message),
                         onRetry = { viewModel.onAction(OnboardingAction.RetryFromError) },
                         onOpenSettings = { viewModel.onAction(OnboardingAction.OpenAppSettings) }
                     )

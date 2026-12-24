@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.favorites.FavoriteControlMessage
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
@@ -59,7 +60,9 @@ class MeshCore(
         val onReadReceiptSent: ((String) -> Unit)? = null,
         val announcementNicknameProvider: (() -> String?)? = null,
         val leavePayloadProvider: (() -> ByteArray)? = null,
-        val onPeerFavoritedUs: ((conversationID: String, senderNickname: String, isMutual: Boolean) -> Unit)? = null
+        val onPeerFavoritedUs: ((conversationID: String, senderNickname: String, isMutual: Boolean) -> Unit)? = null,
+        /** The chat line about a favorite in the user's language; English without it. */
+        val favoriteNotice: ((FavoriteControlMessage, peerName: String, weFavoriteThem: Boolean) -> String)? = null
     )
 
     private val peerManager = PeerManager()
@@ -552,6 +555,13 @@ class MeshCore(
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
 
+            override fun favoriteNotice(
+                control: FavoriteControlMessage,
+                peerName: String,
+                weFavoriteThem: Boolean
+            ): String = hooks.favoriteNotice?.invoke(control, peerName, weFavoriteThem)
+                ?: control.notice(peerName, weFavoriteThem)
+
             override fun onPeerFavoritedUs(
                 conversationID: String,
                 senderNickname: String,
@@ -841,7 +851,7 @@ class MeshCore(
             PrivateMediaBuildOutcome.AwaitingPeerState ->
                 PrivateMediaPreparation.AwaitingPeerState
             is PrivateMediaBuildOutcome.Rejected ->
-                PrivateMediaPreparation.Rejected(outcome.reason)
+                PrivateMediaPreparation.Rejected(outcome.reason, outcome.cause)
             is PrivateMediaBuildOutcome.Ready -> {
                 val built = outcome.built
                 val routed = RoutedPacket(

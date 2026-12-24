@@ -1,5 +1,6 @@
 package com.bitchat.android.onboarding
 
+import com.bitchat.android.R
 import android.app.Application
 import android.util.Log
 import com.bitchat.android.geohash.LocationChannelManager
@@ -86,8 +87,9 @@ class AppStartupGate internal constructor(
     private val _phase = MutableStateFlow(AppPhase.CHECKING)
     val phase: StateFlow<AppPhase> = _phase.asStateFlow()
 
-    private val _initError = MutableStateFlow<String?>(null)
-    val initError: StateFlow<String?> = _initError.asStateFlow()
+    private val _initError = MutableStateFlow<Int?>(null)
+    /** String resource saying why the app did not start. */
+    val initError: StateFlow<Int?> = _initError.asStateFlow()
 
     private val _retrying = MutableStateFlow(false)
     val retrying: StateFlow<Boolean> = _retrying.asStateFlow()
@@ -200,8 +202,7 @@ class AppStartupGate internal constructor(
             try {
                 if (!readiness.areRequiredPermissionsGranted()) {
                     Log.w(TAG, "Required permissions missing during initialization")
-                    _initError.value =
-                        "Some required permissions were revoked. Please grant all required permissions to continue."
+                    _initError.value = R.string.startup_error_permissions_revoked
                     _phase.value = AppPhase.INIT_FAILED
                     return@launch
                 }
@@ -230,7 +231,7 @@ class AppStartupGate internal constructor(
                 Log.i(TAG, "App initialization complete")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to initialize app", e)
-                _initError.value = "Failed to initialize the app: ${e.message}"
+                _initError.value = R.string.startup_error_failed
                 _phase.value = AppPhase.INIT_FAILED
             }
         }

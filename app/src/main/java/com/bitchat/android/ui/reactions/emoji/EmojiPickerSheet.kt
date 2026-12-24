@@ -323,9 +323,9 @@ private fun CategoryTabs(
         Modifier
             .fillMaxWidth()
             .padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = 12.dp, bottom = 8.dp)
-            .height(42.dp)
+            .height(48.dp)
             .background(palette.sunken, PaperShapes.Pill)
-            .padding(4.dp)
+            .padding(horizontal = 4.dp)
     ) {
         val tabWidth = maxWidth / content.categories.size
         val pillX by animateDpAsState(
@@ -338,6 +338,8 @@ private fun CategoryTabs(
                 .offset { IntOffset(pillX.roundToPx(), 0) }
                 .size(tabWidth, maxHeight)
                 .align(Alignment.CenterStart)
+                // A tab answers across the whole track; only its card keeps clear of the edge.
+                .padding(vertical = 4.dp)
                 .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Raised)
         )
         Row(Modifier.fillMaxSize()) {

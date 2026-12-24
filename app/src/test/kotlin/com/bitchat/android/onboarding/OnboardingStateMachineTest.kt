@@ -1,5 +1,6 @@
 package com.bitchat.android.onboarding
 
+import com.bitchat.android.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -143,7 +144,7 @@ class AppStartupGateTest {
         runCurrent()
 
         assertEquals(AppPhase.INIT_FAILED, gate.phase.value)
-        assertTrue(gate.initError.value?.contains("revoked") == true)
+        assertEquals(R.string.startup_error_permissions_revoked, gate.initError.value)
 
         readiness.current = readiness.current.copy(requiredPermissionsGranted = true)
         gate.retry()
@@ -249,7 +250,7 @@ class OnboardingViewModelTest {
         assertEquals(AppPhase.INIT_FAILED, gate.phase.value)
         val state = vm.uiState.value
         assertTrue("Expected Error state, got $state", state is OnboardingUiState.Error)
-        assertTrue((state as OnboardingUiState.Error).message.contains("simulated init boom"))
+        assertEquals(R.string.startup_error_failed, (state as OnboardingUiState.Error).message)
     }
 
     @Test

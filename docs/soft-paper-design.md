@@ -23,7 +23,8 @@ uppercase labels for times, states, and identifiers.
    `useCardHairline` is enabled (all dark palettes, plus `LightMatrixPalette` so `#F2F6F2` cards
    detach crisply from `#FFFFFF`).
 5. **Calm, generous targets.** Primary actions are 48dp pills, icon buttons are 40dp circles
-   centered in a 48dp touch target, rows are at least 56dp tall.
+   centered in a 48dp touch target, rows are at least 56dp tall. Emoji tabs are the exception: they
+   are 48dp tall but share the width of the screen.
 6. **Sans to read, mono to label.** Both Paper and Matrix use the platform sans for readable prose
    and Geist Mono for labels and machine values.
 7. **Glyphs are flat.** An icon sits directly on its page or card, never on a tile or disc of its
@@ -344,7 +345,11 @@ read as a second family.
   set like every `PaperEmptyState`. Reactions whose message is gone do not count as messages.
 - Typing `/` lists one plain line per command. A chosen command shows its next step. Commands that
   also have a button still work but are not listed.
-- Voice notes: a round play button, a bar waveform, and a mono duration.
+- Voice notes: a round play button, a bar waveform, and a mono duration. One plays at a time in the
+  whole app (`VoiceNotePlayback`). It plays on while the chat scrolls, and stops when the reader
+  leaves the chat, records, or opens the walkie-talkie. A paused one goes on where it stopped.
+- Links, names and channels inside a text are links for TalkBack too (`AnnotatedClickableText`
+  marks them). Tapping a sender's name says "Mention …" there.
 - Ecash is a perforated ticket. Internet media is a dashed placeholder that never loads on its own.
 - Chrome floats: the header is solid `paper` with a short fade under it, and the composer is its
   own `composerSurface` pill with the transcript fading out above it. Neither bar draws a rule.
@@ -376,6 +381,9 @@ read as a second family.
 - Every text exists in every language. A new or changed English text is translated in the same
   change, and one that is no longer used is removed from all files. `TranslationSyncTest` checks
   names and placeholders; lint reports what is missing.
+- No English in the code. What has no composable, such as `CommandProcessor`, takes an `AppStrings`;
+  a state that can fail carries a `@StringRes`, never a finished sentence or an exception's message.
+  Replies to commands are lowercase, like the commands.
 - Titles, labels and buttons are in sentence case. Only names keep their capitals: Place Feed, Tor,
   Nostr, Wi-Fi Aware.
 - Settings say what something does for the reader, without "APK", "ARM64" or "mesh islands". A state

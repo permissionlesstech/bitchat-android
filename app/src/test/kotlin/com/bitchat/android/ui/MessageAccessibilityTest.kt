@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 import com.bitchat.android.R
@@ -242,6 +245,54 @@ class MessageAccessibilityTest {
 
         assertEquals(listOf("hello there"), opened)
         assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+    }
+
+    @Test
+    fun `a screen reader finds the links in a message and can open them`() {
+        val text = buildAnnotatedString {
+            append("see ")
+            pushStringAnnotation("url_click", "https://example.org")
+            append("example.org")
+            pop()
+        }
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            AnnotatedClickableText(
+                text = text,
+                annotationTags = listOf("url_click"),
+                onAnnotationClick = { _, item -> opened.add(item) },
+            )
+        }
+
+        val spoken = compose.onNodeWithText("see example.org").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single()
+        val range = spoken.getLinkAnnotations(0, spoken.length).single()
+        assertEquals("example.org", spoken.text.substring(range.start, range.end))
+        val link = range.item as LinkAnnotation.Clickable
+        compose.runOnUiThread { link.linkInteractionListener?.onClick(link) }
+        assertEquals(listOf("https://example.org"), opened)
+    }
+
+    @Test
+    fun `a name is a button for a screen reader`() {
+        val mentioned = mutableListOf<String>()
+        compose.setContent {
+            AnnotatedClickableText(
+                text = buildAnnotatedString {
+                    pushStringAnnotation("nickname_click", "sam#1234")
+                    append("sam")
+                    pop()
+                },
+                annotationTags = listOf("nickname_click"),
+                onAnnotationClick = { _, item -> mentioned.add(item) },
+                clickLabel = "Mention sam",
+            )
+        }
+
+        val action = compose.onNodeWithText("sam").fetchSemanticsNode().config[SemanticsActions.OnClick]
+        assertEquals("Mention sam", action.label)
+        compose.onNodeWithText("sam").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("sam#1234"), mentioned)
     }
 
     private fun showMessage(

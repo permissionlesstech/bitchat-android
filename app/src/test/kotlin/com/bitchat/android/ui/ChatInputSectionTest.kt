@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -58,6 +60,7 @@ class ChatInputSectionTest {
         .around(compose)
 
     private var text by mutableStateOf(TextFieldValue(""))
+    private var showMediaButtons = false
 
     /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */
     private fun labelResources(): Resources {
@@ -84,7 +87,7 @@ class ChatInputSectionTest {
                     currentChannel = null,
                     nickname = "me",
                     colorScheme = MaterialTheme.colorScheme,
-                    showMediaButtons = false
+                    showMediaButtons = showMediaButtons
                 )
             }
         }
@@ -138,5 +141,24 @@ class ChatInputSectionTest {
 
         compose.runOnIdle { assertEquals("", text.text) }
         compose.onNodeWithText("@alice").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the composer buttons are large enough to hit and share no edge`() {
+        showMediaButtons = true
+        setContent()
+        fun buttons() = compose.onAllNodes(hasClickAction() and !hasSetTextAction())
+            .fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.left }
+        val minimum = with(compose.density) { 48.dp.toPx() }
+
+        type("hi")
+        compose.waitForIdle()
+
+        val found = buttons()
+        assertEquals(2, found.size)
+        found.forEach {
+            assertTrue("$it", it.width >= minimum - 1 && it.height >= minimum - 1)
+        }
+        assertTrue(found[0].right <= found[1].left + 1)
     }
 }

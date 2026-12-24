@@ -1,5 +1,7 @@
 package com.bitchat.android.onboarding
 
+import com.bitchat.android.R
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,7 +24,7 @@ sealed interface OnboardingUiState {
     data class PermissionExplanation(val categories: List<PermissionCategory>) : OnboardingUiState
     data class PermissionRequesting(val categories: List<PermissionCategory>) : OnboardingUiState
     data object BackgroundLocation : OnboardingUiState
-    data class Error(val message: String) : OnboardingUiState
+    data class Error(@param:StringRes val message: Int) : OnboardingUiState
 }
 
 sealed interface OnboardingAction {
@@ -98,7 +100,7 @@ class OnboardingViewModel @Inject constructor(
                     AppPhase.INIT_FAILED -> {
                         awaitingPermissionResult = false
                         _uiState.value = OnboardingUiState.Error(
-                            error ?: "Initialization failed. Please try again."
+                            error ?: R.string.startup_error_failed
                         )
                     }
                     AppPhase.ONBOARDING -> {
@@ -131,7 +133,7 @@ class OnboardingViewModel @Inject constructor(
                 val status = readiness.checkBluetoothStatus()
                 if (status == BluetoothStatus.NOT_SUPPORTED) {
                     _uiState.value = OnboardingUiState.Error(
-                        "Bluetooth is not supported on this device."
+                        R.string.bluetooth_not_supported
                     )
                 } else {
                     _uiState.value = OnboardingUiState.BluetoothCheck(status, isLoading = true)
@@ -148,7 +150,7 @@ class OnboardingViewModel @Inject constructor(
                     evaluateReadiness()
                 } else if (status == BluetoothStatus.NOT_SUPPORTED) {
                     _uiState.value = OnboardingUiState.Error(
-                        "Bluetooth is not supported on this device."
+                        R.string.bluetooth_not_supported
                     )
                 } else {
                     _uiState.value = OnboardingUiState.BluetoothCheck(status, isLoading = false)
@@ -159,7 +161,7 @@ class OnboardingViewModel @Inject constructor(
                 val status = readiness.checkLocationStatus()
                 if (status == LocationStatus.NOT_AVAILABLE) {
                     _uiState.value = OnboardingUiState.Error(
-                        "Location services are not available on this device."
+                        R.string.location_services_unavailable
                     )
                 } else {
                     _uiState.value = OnboardingUiState.LocationCheck(status, isLoading = true)
@@ -299,7 +301,7 @@ class OnboardingViewModel @Inject constructor(
             evaluateReadiness()
         } else {
             _uiState.value = OnboardingUiState.Error(
-                "bitchat needs Bluetooth and Location permissions. Allow them in Settings."
+                R.string.startup_error_permissions_needed
             )
         }
     }

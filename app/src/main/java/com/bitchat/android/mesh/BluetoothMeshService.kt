@@ -1,5 +1,8 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.ui.notice
+import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
@@ -602,7 +605,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                             val senderPeerID = message.senderPeerID
                             if (senderPeerID != null) {
                                 val nick = try { peerManager.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                                val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
+                                val preview = com.bitchat.android.service.notifications.NotificationTextUtils
+                                    .buildPrivateMessagePreview(message, context.messagePreviewLabels())
                                 serviceNotificationManager.setAppBackgroundState(true)
                                 serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
                             }
@@ -686,6 +690,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             override fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
+
+            override fun favoriteNotice(
+                control: FavoriteControlMessage,
+                peerName: String,
+                weFavoriteThem: Boolean
+            ): String = control.notice(peerName, weFavoriteThem, context::getString)
 
             override fun onPeerFavoritedUs(
                 conversationID: String,
@@ -1279,7 +1289,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             PrivateMediaBuildOutcome.AwaitingPeerState ->
                 PrivateMediaPreparation.AwaitingPeerState
             is PrivateMediaBuildOutcome.Rejected ->
-                PrivateMediaPreparation.Rejected(outcome.reason)
+                PrivateMediaPreparation.Rejected(outcome.reason, outcome.cause)
             is PrivateMediaBuildOutcome.Ready -> {
                 val built = outcome.built
                 val routed = RoutedPacket(

@@ -750,4 +750,38 @@ class NotificationManagerTest {
         manager.clearNotificationsForSender(dmPeerID)
         assertNull(shadowOf(systemManager).getNotification(id))
     }
+
+    @Test
+    fun `the summary of several places says in full what happened in each`() {
+        fun show(geohash: String, isMention: Boolean = false, isReply: Boolean = false) =
+            manager.showGeohashNotification(
+                geohash = geohash,
+                senderNickname = "alice",
+                messageContent = "synthetic",
+                isMention = isMention,
+                isReply = isReply,
+                isFirstMessage = false
+            )
+        show("s0000", isMention = true)
+        show("s0000")
+        show("s0001", isReply = true)
+        show("s0002")
+
+        val lines = systemManager.activeNotifications.map { it.notification }
+            .single {
+                it.extras.getString(Notification.EXTRA_TITLE_BIG) ==
+                    resolveShippedString(R.string.notification_new_location_messages)
+            }
+            .extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            .orEmpty().map(CharSequence::toString)
+
+        assertEquals(
+            setOf(
+                resolveShippedString(R.string.notification_mentions_in, "#s0000") + " (+1)",
+                resolveShippedString(R.string.notification_geohash_reply_in, "#s0001"),
+                resolveShippedString(R.string.notification_messages_in, "#s0002") + " (1)"
+            ),
+            lines.toSet()
+        )
+    }
 }

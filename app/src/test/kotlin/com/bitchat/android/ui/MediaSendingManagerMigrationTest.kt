@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
+import com.bitchat.android.mesh.PrivateMediaRejection
 import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
@@ -77,10 +79,7 @@ class MediaSendingManagerMigrationTest {
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
-            // Unit tests run without the app's resources.
-            getString = { id ->
-                if (id == com.bitchat.android.R.string.file_too_large_to_send) "%s is too large: %s of %s" else "text $id"
-            },
+            getString = { id -> EnglishStrings.get(id) },
             getMeshService = { mesh }
         )
         file = kotlin.io.path.createTempFile("private-media", ".jpg").toFile().apply {
@@ -101,13 +100,13 @@ class MediaSendingManagerMigrationTest {
     @Test
     fun `preflight rejection creates only a visible failure and no file echo or send`() {
         whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
-            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments"))
+            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments", PrivateMediaRejection.TOO_LARGE))
 
         manager.sendImageNote(peerID, null, file.absolutePath)
 
         val messages = state.privateChats.value[peerID].orEmpty()
         assertEquals(1, messages.size)
-        assertTrue(messages.single().content.contains("too many fragments"))
+        assertEquals(text(R.string.media_error_too_large_nearby), messages.single().content)
         assertTrue(messages.none { it.type == com.bitchat.android.model.BitchatMessageType.Image })
         assertEquals(null, manager.legacyPrivateMediaConsent.value)
         verify(mesh, never()).sendFilePrivate(any(), any())
@@ -135,7 +134,7 @@ class MediaSendingManagerMigrationTest {
                 CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
                 internetMedia = mock(),
                 mediaWorkDispatcher = dispatcher,
-                getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
+                getString = { id -> EnglishStrings.get(id) },
                 getMeshService = { mesh }
             )
 
@@ -153,16 +152,14 @@ class MediaSendingManagerMigrationTest {
     fun `pinned downgrade rejection is visible without a file echo or send`() {
         whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
             .thenReturn(
-                PrivateMediaPreparation.Rejected(
-                    "Encrypted private media was previously pinned, but this session proved no support; send blocked"
-                )
+                PrivateMediaPreparation.Rejected("pinned", PrivateMediaRejection.NOT_ENCRYPTABLE)
             )
 
         manager.sendImageNote(peerID, null, file.absolutePath)
 
         val messages = state.privateChats.value[peerID].orEmpty()
         assertEquals(1, messages.size)
-        assertTrue(messages.single().content.contains("previously pinned"))
+        assertTrue(messages.single().content == text(R.string.media_error_not_encrypted))
         assertTrue(messages.none { it.type == com.bitchat.android.model.BitchatMessageType.Image })
         verify(mesh, never()).sendFilePrivate(any(), any())
     }
@@ -447,10 +444,7 @@ class MediaSendingManagerMigrationTest {
         assertEquals(2, messages.size)
         val fileEcho = messages.single { it.type == BitchatMessageType.Image }
         assertTrue(fileEcho.deliveryStatus is DeliveryStatus.Failed)
-        assertTrue(
-            messages.single { it.sender == "system" }
-                .content.contains("could not be committed")
-        )
+        assertEquals(text(R.string.media_not_sent), messages.single { it.sender == "system" }.content)
     }
 
     @Test
@@ -558,7 +552,7 @@ class MediaSendingManagerMigrationTest {
         whenever(internetMedia.canReach(peerID)).thenReturn(true)
         peerIsConnected(true)
         whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
-            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments"))
+            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments", PrivateMediaRejection.TOO_LARGE))
 
         manager.sendImageNote(peerID, null, file.absolutePath)
 
@@ -616,7 +610,7 @@ class MediaSendingManagerMigrationTest {
 
         val notice = state.privateChats.value[peerID].orEmpty().single()
         assertEquals("system", notice.sender)
-        assertEquals("text ${com.bitchat.android.R.string.media_not_sent}", notice.content)
+        assertEquals(text(R.string.media_not_sent), notice.content)
         verify(internetMedia, never()).send(any(), any(), any(), any())
     }
 
@@ -829,7 +823,7 @@ class MediaSendingManagerMigrationTest {
 
         verify(mesh, times(1)).sendFileBroadcast(any())
         assertEquals(
-            listOf(failed.content, "text ${com.bitchat.android.R.string.media_retry_file_gone}"),
+            listOf(failed.content, text(R.string.media_retry_file_gone)),
             state.messages.value.map { it.content }
         )
         // The notice did not make the photo look sent.
@@ -937,6 +931,8 @@ class MediaSendingManagerMigrationTest {
     }
 
     /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */
+    private fun text(id: Int): String = EnglishStrings.get(id)
+
     private fun managerWithVirtualTime(scheduler: TestCoroutineScheduler): MediaSendingManager {
         val dispatcher = UnconfinedTestDispatcher(scheduler)
         return MediaSendingManager(
@@ -946,7 +942,7 @@ class MediaSendingManagerMigrationTest {
             CoroutineScope(SupervisorJob() + dispatcher),
             internetMedia = internetMedia,
             mediaWorkDispatcher = dispatcher,
-            getString = { id -> "text $id" },
+            getString = { id -> EnglishStrings.get(id) },
             getMeshService = { mesh }
         )
     }

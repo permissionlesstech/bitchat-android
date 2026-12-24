@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.activity.compose.LocalActivity
+import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.replies.SwipeToReply
 import androidx.compose.runtime.snapshots.Snapshot
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
@@ -273,6 +275,28 @@ internal fun buildImageGalleryPaths(messages: List<BitchatMessage>): List<String
         }
     }
 
+/** Silences a voice note once its conversation is left, or the message itself is gone. */
+@Composable
+private fun VoiceNotesStayInConversation(conversationKey: Any?, messages: List<BitchatMessage>) {
+    val context = LocalContext.current
+    val playback = remember(context) { VoiceNotePlayback.getInstance(context) }
+    val activity = LocalActivity.current
+    // Two conversations can be on screen, one below a sheet, so only the note's own may stop it.
+    val playing = playback.playing
+    var ownNote by remember(conversationKey) { mutableStateOf<String?>(null) }
+    DisposableEffect(playback, conversationKey) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true && playback.playing == ownNote) playback.pause()
+        }
+    }
+    LaunchedEffect(conversationKey, messages, playing) {
+        val isHere = playing != null &&
+            messages.any { it.type == BitchatMessageType.Audio && it.content.trim() == playing }
+        if (isHere) ownNote = playing
+        else if (playing != null && playing == ownNote) playback.forget(playing)
+    }
+}
+
 @Composable
 fun MessagesList(
     /** The conversation as stored, reaction messages included. */
@@ -343,6 +367,8 @@ fun MessagesList(
             onDispose { reactionPicker.dismiss() }
         }
     }
+
+    VoiceNotesStayInConversation(conversationKey, messages)
 
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)

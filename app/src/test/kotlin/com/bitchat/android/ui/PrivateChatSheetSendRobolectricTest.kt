@@ -66,7 +66,7 @@ import com.bitchat.android.service.notifications.NotificationManager
  * peer or be refused, whatever the selected private chat happens to be at that moment.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
+@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE, application = EnglishApplication::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrivateChatSheetSendRobolectricTest {
     private val dispatcher = StandardTestDispatcher()

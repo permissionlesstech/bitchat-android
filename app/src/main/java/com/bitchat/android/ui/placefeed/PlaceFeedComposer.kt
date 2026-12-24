@@ -145,8 +145,7 @@ internal fun PlaceFeedComposer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 40.dp)
-                    .padding(start = PlaceFeedHorizontalPadding + 4.dp, end = 4.dp, top = 6.dp),
+                    .padding(start = PlaceFeedHorizontalPadding + 4.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -167,7 +166,7 @@ internal fun PlaceFeedComposer(
                 if (onCancelReply != null) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .pressScaleClickable(
                                 onClick = onCancelReply,
@@ -318,9 +317,8 @@ internal fun PlaceFeedComposer(
                 }
             )
             Row(
-                modifier = Modifier.padding(end = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                modifier = Modifier.padding(end = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 ComposerDisc(
                     container = Color.Transparent,
@@ -412,7 +410,7 @@ private val ComposerFieldMinHeight = 52.dp
 private val ComposerFieldShape = RoundedCornerShape(ComposerFieldMinHeight / 2)
 private val ComposerIconSize = 22.dp
 
-/** A 40.dp touch target around a 36.dp disc, the composer's action geometry; bare when transparent. */
+/** A 48.dp touch target around a 36.dp disc, the composer's action geometry; bare when transparent. */
 @Composable
 private fun ComposerDisc(
     container: Color,
@@ -421,7 +419,7 @@ private fun ComposerDisc(
     content: @Composable () -> Unit
 ) {
     Box(
-        modifier = modifier.size(40.dp),
+        modifier = modifier.size(48.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(

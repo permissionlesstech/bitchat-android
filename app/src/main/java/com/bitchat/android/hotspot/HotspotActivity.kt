@@ -1,5 +1,6 @@
 package com.bitchat.android.hotspot
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.ExperimentalAnimationApi
 import com.bitchat.android.ui.placefeed.openAppDetailsSettings
 import com.bitchat.android.ui.media.isPermissionBlocked
@@ -651,7 +652,7 @@ private fun CredentialRow(
 
 @Composable
 fun ErrorScreen(
-    message: String,
+    @StringRes message: Int,
     onRetry: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -676,7 +677,7 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = message,
+            text = stringResource(message),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = palette.inkMuted

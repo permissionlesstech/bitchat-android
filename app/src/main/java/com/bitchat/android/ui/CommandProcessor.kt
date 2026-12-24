@@ -1,9 +1,11 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.util.RtlBidiHelper.isolateLtr
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -32,6 +34,7 @@ class CommandProcessor(
     private val messageManager: MessageManager,
     private val channelManager: ChannelManager,
     private val privateChatManager: PrivateChatManager,
+    private val strings: AppStrings,
     private val coroutineScope: CoroutineScope? = null
 ) {
     // MARK: - Command Processing
@@ -71,7 +74,7 @@ class CommandProcessor(
 
     private fun handleGroupCommand(parts: List<String>, host: CommandHost?) {
         if (host == null) {
-            addCommandOutput("private groups are unavailable")
+            addCommandOutput(strings.get(R.string.group_still_loading))
             return
         }
         val selectedPeer = state.getSelectedPrivateChatPeerValue()
@@ -112,22 +115,10 @@ class CommandProcessor(
             val password = if (parts.size > 2) parts[2] else null
             val success = channelManager.joinChannel(channel, password, myPeerID)
             if (success) {
-                val systemMessage = BitchatMessage(
-                    sender = "system",
-                    content = "joined channel $channel",
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addCommandReply(systemMessage)
+                reply(strings.get(R.string.cmd_joined_channel, isolateLtr(channel)))
             }
         } else {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "usage: /join <channel> [password]",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(usage("/join <channel> [password]"))
         }
     }
     
@@ -158,63 +149,36 @@ class CommandProcessor(
                                 host
                             )
                         } else {
-                            val systemMessage = BitchatMessage(
-                                sender = "system",
-                                content = "started private chat with $targetName",
-                                timestamp = Date(),
-                                isRelay = false
-                            )
-                            messageManager.addCommandReply(systemMessage)
+                            reply(strings.get(R.string.cmd_chat_started, targetName))
                         }
                     }
                 }
                 NicknameResolution.Ambiguous -> {
-                    val systemMessage = BitchatMessage(
-                        sender = "system",
-                        content = "nickname '$targetName' is used by more than one peer; use the #xxxx suffix from the people list.",
-                        timestamp = Date(),
-                        isRelay = false
-                    )
-                    messageManager.addCommandReply(systemMessage)
+                    reply(strings.get(R.string.cmd_name_ambiguous, targetName))
                 }
                 NicknameResolution.None -> {
-                    val systemMessage = BitchatMessage(
-                        sender = "system",
-                        content = "user '$targetName' not found. they may be offline or using a different nickname.",
-                        timestamp = Date(),
-                        isRelay = false
-                    )
-                    messageManager.addCommandReply(systemMessage)
+                    reply(strings.get(R.string.group_user_not_found, targetName))
                 }
             }
         } else {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "usage: /msg <nickname> [message]",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(usage("/msg <nickname> [message]"))
         }
     }
 
     private fun handleWhoCommand(meshService: MeshService) {
         // Channel-aware who command (matches iOS behavior)
-        val (peerList, contextDescription) = when (val selectedChannel = state.selectedLocationChannel.value) {
+        val peerList = when (state.selectedLocationChannel.value) {
             is com.bitchat.android.geohash.ChannelID.Mesh,
             null -> {
                 val connectedPeers = state.getConnectedPeersValue()
-                val peerList = connectedPeers.joinToString(", ") { peerID ->
-                    getPeerNickname(peerID, meshService)
-                }
-                Pair(peerList, "online users")
+                connectedPeers.joinToString(", ") { peerID -> getPeerNickname(peerID, meshService) }
             }
 
             is com.bitchat.android.geohash.ChannelID.Location -> {
                 val geohashPeople = state.geohashPeople.value
                 val currentNickname = state.getNicknameValue()
 
-                val participantList = geohashPeople.mapNotNull { person ->
+                geohashPeople.mapNotNull { person ->
                     val displayName = person.displayName
                     if (displayName.startsWith("${currentNickname}#")) {
                         null
@@ -222,22 +186,12 @@ class CommandProcessor(
                         displayName
                     }
                 }.joinToString(", ")
-
-                Pair(participantList, "participants in ${selectedChannel.channel.geohash}")
             }
         }
 
-        val systemMessage = BitchatMessage(
-            sender = "system",
-            content = if (peerList.isEmpty()) {
-                "no one else is around right now."
-            } else {
-                "$contextDescription: $peerList"
-            },
-            timestamp = Date(),
-            isRelay = false
+        reply(
+            if (peerList.isEmpty()) strings.get(R.string.cmd_who_nobody) else strings.get(R.string.cmd_who, peerList)
         )
-        messageManager.addCommandReply(systemMessage)
     }
     
     private fun handleClearCommand() {
@@ -272,45 +226,21 @@ class CommandProcessor(
         val currentChannel = state.getCurrentChannelValue()
 
         if (currentChannel == null) {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "you must be in a channel to set a password.",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(strings.get(R.string.cmd_pass_no_channel))
             return
         }
 
         if (parts.size == 2){
             if(!channelManager.isChannelCreator(channel = currentChannel, peerID = peerID)){
-                val systemMessage = BitchatMessage(
-                    sender = "system",
-                    content = "you must be the channel creator to set a password.",
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addCommandReply(systemMessage)
+                reply(strings.get(R.string.cmd_pass_not_creator))
                 return
             }
             val newPassword = parts[1]
             channelManager.setChannelPassword(currentChannel, newPassword)
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "password changed for channel $currentChannel",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(strings.get(R.string.cmd_pass_changed, isolateLtr(currentChannel)))
         }
         else{
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "usage: /pass <password>",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(usage("/pass <password>"))
         }
     }
     
@@ -330,13 +260,7 @@ class CommandProcessor(
         } else {
             // List blocked users
             val blockedInfo = privateChatManager.listBlockedUsers()
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = blockedInfo,
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(blockedInfo)
         }
     }
     
@@ -347,13 +271,7 @@ class CommandProcessor(
                 privateChatManager.unblockPeerByNickname(targetName, meshService, host::unblockPerson)
             }
         } else {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "usage: /unblock <nickname>",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(usage("/unblock <nickname>"))
         }
     }
     
@@ -411,31 +329,19 @@ class CommandProcessor(
                 }
             }
         } else {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "usage: /${parts[0].removePrefix("/")} <nickname>",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            reply(usage("/${parts[0].removePrefix("/")} <nickname>"))
         }
     }
     
     private fun handleChannelsCommand() {
         val allChannels = channelManager.getJoinedChannelsList()
         val channelList = if (allChannels.isEmpty()) {
-            "no channels joined"
+            strings.get(R.string.cmd_no_channels)
         } else {
-            "joined channels: ${allChannels.joinToString(", ")}"
+            strings.get(R.string.cmd_channels, allChannels.joinToString(", ", transform = ::isolateLtr))
         }
         
-        val systemMessage = BitchatMessage(
-            sender = "system",
-            content = channelList,
-            timestamp = Date(),
-            isRelay = false
-        )
-        messageManager.addCommandReply(systemMessage)
+        reply(channelList)
     }
 
     private fun handlePayCommand(
@@ -447,7 +353,7 @@ class CommandProcessor(
     ) {
         val args = command.trim().split(Regex("\\s+")).drop(1)
         if (args.isEmpty()) {
-            addSystemMessage("usage: /pay <cashu token> [public] — Cashu tokens are bearer instruments")
+            reply(usage("/pay <cashu token> [public]"))
             return
         }
 
@@ -456,7 +362,7 @@ class CommandProcessor(
         val token = CashuTokenDecoder.bareToken(rawToken)
         val info = token?.let { CashuTokenDecoder.decode(it, strict = true) }
         if (token == null || info == null) {
-            addSystemMessage("invalid cashu token — not sending it")
+            reply(strings.get(R.string.cmd_pay_invalid))
             return
         }
 
@@ -478,10 +384,7 @@ class CommandProcessor(
             }
         } else {
             if (!publicConfirmed) {
-                addSystemMessage(
-                    "Cashu tokens are bearer instruments. Anyone here can redeem this token. " +
-                        "Confirm with: /pay <token> public"
-                )
+                reply(strings.get(R.string.cmd_pay_confirm, isolateLtr("/pay <token> public")))
                 return
             }
             val sentAt = Date()
@@ -511,23 +414,17 @@ class CommandProcessor(
     }
 
     private fun addCashuSentMessage(info: CashuTokenDecoder.TokenInfo) {
-        addSystemMessage(
-            "sent ${info.displayAmount ?: "Cashu token"} — bearer token; first redeemer wins"
-        )
+        val amount = info.displayAmount ?: strings.get(R.string.cashu_payment_description)
+        reply(strings.get(R.string.cmd_pay_sent, amount))
     }
 
-    private fun addSystemMessage(content: String) {
-        messageManager.addSystemMessageToActiveTimeline(content)
-    }
+    private fun reply(text: String) = messageManager.addSystemMessageToActiveTimeline(text)
+
+    /** What to type stays as it is in every language; only the word before it changes. */
+    private fun usage(syntax: String): String = strings.get(R.string.cmd_usage, isolateLtr(syntax))
     
     private fun handleUnknownCommand(cmd: String) {
-        val systemMessage = BitchatMessage(
-            sender = "system",
-            content = "unknown command: $cmd. type / to see available commands.",
-            timestamp = Date(),
-            isRelay = false
-        )
-        messageManager.addCommandReply(systemMessage)
+        reply(strings.get(R.string.cmd_unknown, isolateLtr(cmd)))
     }
     
     // MARK: - Utility Functions

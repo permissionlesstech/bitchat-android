@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.notice
 import android.app.Application
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
@@ -678,7 +679,11 @@ class NostrDirectMessageHandler(
                 ?: senderNickname
             val systemMessage = BitchatMessage(
                 sender = "system",
-                content = control.notice(displayName, weFavoriteThem = relationship?.isFavorite == true),
+                content = control.notice(
+                    displayName,
+                    weFavoriteThem = relationship?.isFavorite == true,
+                    strings = application::getString
+                ),
                 timestamp = timestamp,
                 isRelay = false,
                 isPrivate = true,

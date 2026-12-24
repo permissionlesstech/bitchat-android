@@ -222,6 +222,11 @@ fun PaperSenderLine(
         AnnotatedClickableText(
             text = nameText,
             annotationTags = listOf("nickname_click"),
+            clickLabel = if (onNicknameClick != null) {
+                stringResource(R.string.cd_mention_person, splitSuffix(message.sender).first)
+            } else {
+                null
+            },
             onAnnotationClick = { tag, item ->
                 if (tag == "nickname_click" && onNicknameClick != null) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -264,7 +269,7 @@ fun PaperMessageMeta(
             modifier
                 .clip(PaperShapes.Chip)
                 .clickable(role = Role.Button, onClick = { onRetry?.invoke() })
-                .heightIn(min = 40.dp)
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 8.dp)
         } else {
             // A failure keeps some air below it, so it reads as belonging to the card above.

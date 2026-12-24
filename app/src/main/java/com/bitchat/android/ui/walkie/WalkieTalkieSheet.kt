@@ -97,6 +97,7 @@ import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
@@ -173,6 +174,7 @@ fun WalkieTalkieContent(
     val haptics = rememberWalkieHaptics()
 
     val liveVoice = remember(context) { LiveVoiceManager.getInstance(context) }
+    LaunchedEffect(Unit) { VoiceNotePlayback.getInstance(context).pause() }
     val talkers by liveVoice.activeTalkers.collectAsStateWithLifecycle()
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
     val sessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
