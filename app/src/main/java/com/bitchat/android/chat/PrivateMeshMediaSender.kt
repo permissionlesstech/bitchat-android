@@ -195,36 +195,7 @@ internal class PrivateMeshMediaSender(
 
             is PrivateMediaPreparation.RequiresLegacyConsent -> {
                 pendingState.clearAutomaticPending(pending.requestId)
-                if (pending.allowLegacyFallback) {
-                    Log.w(TAG, "Legacy consent was consumed but policy still requested consent; send aborted")
-                    messages.addPrivateMediaSystemMessage(
-                        pending.conversationID,
-                        getString(R.string.media_not_sent)
-                    )
-                    return
-                }
-                val nickname = try {
-                    meshService.getPeerNicknames()[pending.recipientMeshPeerID]
-                } catch (_: Exception) {
-                    null
-                } ?: getString(R.string.unknown)
-                val request = LegacyPrivateMediaConsentRequest(
-                    requestId = UUID.randomUUID().toString(),
-                    recipientNickname = nickname,
-                    fileName = pending.filePacket.fileName,
-                    warning = getString(R.string.private_media_legacy_warning)
-                )
-                pendingState.requestConsent(
-                    PendingPrivateMedia(
-                        request,
-                        pending.conversationID,
-                        pending.recipientMeshPeerID,
-                        pending.filePacket,
-                        pending.filePath,
-                        pending.messageType,
-                        pending.transferId
-                    )
-                )
+                askForLegacyConsent(pending)
             }
 
             PrivateMediaPreparation.NeedsHandshake -> {
@@ -244,21 +215,62 @@ internal class PrivateMeshMediaSender(
 
             is PrivateMediaPreparation.Rejected -> {
                 pendingState.clearAutomaticPending(pending.requestId)
-                if (fallBackToInternet(pending)) return
-                Log.w(TAG, "Private media not sent: ${preparation.reason}")
-                messages.addPrivateMediaSystemMessage(
-                    pending.conversationID,
-                    getString(
-                        when (preparation.cause) {
-                            PrivateMediaRejection.TOO_LARGE -> R.string.media_error_too_large_nearby
-                            PrivateMediaRejection.NOT_ENCRYPTABLE -> R.string.media_error_not_encrypted
-                            PrivateMediaRejection.OTHER -> R.string.media_not_sent
-                        }
-                    )
-                )
-                returnToComposer(pending.conversationID, pending.filePath, pending.messageType)
+                handleRejection(preparation, pending)
             }
         }
+    }
+
+    /** Holds the file back until the person agrees that this one goes out unencrypted. */
+    private fun askForLegacyConsent(pending: PendingAutomaticPrivateMedia) {
+        if (pending.allowLegacyFallback) {
+            Log.w(TAG, "Legacy consent was consumed but policy still requested consent; send aborted")
+            messages.addPrivateMediaSystemMessage(
+                pending.conversationID,
+                getString(R.string.media_not_sent)
+            )
+            return
+        }
+        val nickname = try {
+            meshService.getPeerNicknames()[pending.recipientMeshPeerID]
+        } catch (_: Exception) {
+            null
+        } ?: getString(R.string.unknown)
+        val request = LegacyPrivateMediaConsentRequest(
+            requestId = UUID.randomUUID().toString(),
+            recipientNickname = nickname,
+            fileName = pending.filePacket.fileName,
+            warning = getString(R.string.private_media_legacy_warning)
+        )
+        pendingState.requestConsent(
+            PendingPrivateMedia(
+                request,
+                pending.conversationID,
+                pending.recipientMeshPeerID,
+                pending.filePacket,
+                pending.filePath,
+                pending.messageType,
+                pending.transferId
+            )
+        )
+    }
+
+    private suspend fun handleRejection(
+        rejection: PrivateMediaPreparation.Rejected,
+        pending: PendingAutomaticPrivateMedia
+    ) {
+        if (fallBackToInternet(pending)) return
+        Log.w(TAG, "Private media not sent: ${rejection.reason}")
+        messages.addPrivateMediaSystemMessage(
+            pending.conversationID,
+            getString(
+                when (rejection.cause) {
+                    PrivateMediaRejection.TOO_LARGE -> R.string.media_error_too_large_nearby
+                    PrivateMediaRejection.NOT_ENCRYPTABLE -> R.string.media_error_not_encrypted
+                    PrivateMediaRejection.OTHER -> R.string.media_not_sent
+                }
+            )
+        )
+        returnToComposer(pending.conversationID, pending.filePath, pending.messageType)
     }
 
     private fun ensureAutomaticPendingTimeout(pending: PendingAutomaticPrivateMedia) {
