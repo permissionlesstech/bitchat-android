@@ -21,6 +21,7 @@ import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewRelativeVector
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
+import com.bitchat.android.model.PeerIdentity
 
 /** Something under way or wrong, in [tint]: an outlined wash rather than a white card. */
 @Composable

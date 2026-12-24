@@ -17,6 +17,7 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.nostr.placefeed.PostExpiry
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 
 /** Who the post is from. Both choices say what they mean, so the public one is never a stray tap. */
 @Composable

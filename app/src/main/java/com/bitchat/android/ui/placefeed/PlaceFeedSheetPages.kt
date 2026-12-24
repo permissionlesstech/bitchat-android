@@ -24,6 +24,8 @@ import com.bitchat.android.core.ui.component.sheet.pageTop
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
+import com.bitchat.android.nostr.placefeed.PlaceFeedDrafts
 
 /** Shows the [navigator]'s current page, sliding the way the last move went. */
 @Composable

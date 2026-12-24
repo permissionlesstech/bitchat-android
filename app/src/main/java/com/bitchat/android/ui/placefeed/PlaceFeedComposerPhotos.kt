@@ -24,6 +24,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CancellationException
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 
 /** A picked photo waiting to be posted: a sunken pill with its caption as a mono label. */
 @Composable

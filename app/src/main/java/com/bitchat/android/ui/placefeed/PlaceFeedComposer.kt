@@ -63,6 +63,7 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 
 /**
  * Docked composer for posts and replies, built like the Soft Paper chat composer: a white capsule

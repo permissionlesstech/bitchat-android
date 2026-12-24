@@ -20,6 +20,9 @@ import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.rememberIsOnline
 import kotlinx.coroutines.flow.drop
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraftStore
+import com.bitchat.android.nostr.placefeed.PlaceFeedDrafts
 
 /**
  * The Place Feed, end to end. Opened only from the Place Feed button in the top bar.

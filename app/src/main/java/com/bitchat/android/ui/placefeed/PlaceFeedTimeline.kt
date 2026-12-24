@@ -37,6 +37,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PlaceFeedState
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 
 /**
  * Per-render bundle of the things every post row needs. Built once by the sheet so the sub-views
