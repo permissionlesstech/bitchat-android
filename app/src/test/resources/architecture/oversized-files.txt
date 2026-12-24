@@ -39,7 +39,6 @@
 716 app/src/main/java/com/bitchat/android/ui/placefeed/PlaceFeedPostCard.kt
 710 core/mesh/src/main/java/com/bitchat/android/diagnostics/DebugSettingsManager.kt
 692 app/src/main/java/com/bitchat/android/geohash/LocationChannelManager.kt
-688 app/src/main/java/com/bitchat/android/hotspot/HotspotActivity.kt
 687 app/src/main/java/com/bitchat/android/chat/PrivateChatManager.kt
 685 app/src/main/java/com/bitchat/android/ui/LocationChannelsSheet.kt
 684 app/src/main/java/com/bitchat/android/ui/placefeed/PlaceFeedSheetPresenter.kt
