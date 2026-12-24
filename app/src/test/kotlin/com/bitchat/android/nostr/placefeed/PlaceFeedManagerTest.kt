@@ -25,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaceFeedManagerTest {
@@ -47,16 +48,17 @@ class PlaceFeedManagerTest {
         var liveTokenValid: Boolean = true
     ) {
         val relayConnectedFlow = MutableStateFlow(relaysConnected)
-        val sentEvents = mutableListOf<Pair<NostrEvent, List<String>>>()
-        val defaultRelayEvents = mutableListOf<NostrEvent>()
+        // Appended to by the manager's thread while a test looks through them.
+        val sentEvents = CopyOnWriteArrayList<Pair<NostrEvent, List<String>>>()
+        val defaultRelayEvents = CopyOnWriteArrayList<NostrEvent>()
         val meshUplinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
         val gatewayDownlinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
         val ownPostEngagements = mutableListOf<PlaceFeedEngagementEvent>()
         val blockedPubkeys = mutableSetOf<String>()
         /** Cells whose relays were connected before publishing, with the live token used. */
-        val connectedCells = mutableListOf<Pair<String, Long?>>()
+        val connectedCells = CopyOnWriteArrayList<Pair<String, Long?>>()
         val subscribedFilters = mutableListOf<NostrFilter>()
-        val unsubscribedIds = mutableListOf<String>()
+        val unsubscribedIds = CopyOnWriteArrayList<String>()
         var lastEventHandler: ((NostrEvent) -> Unit)? = null
         /** When set, identity lookups block on it (on [ioOverride]) to hold a publish mid-flight. */
         var identityGate: java.util.concurrent.CountDownLatch? = null
