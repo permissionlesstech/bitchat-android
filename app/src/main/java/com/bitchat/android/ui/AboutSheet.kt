@@ -495,7 +495,7 @@ private fun LanguagePage(onBack: () -> Unit) {
         // Back first: changing the language recreates the screen, which should then show the
         // settings rather than this page.
         onBack()
-        if (tag != currentTag) LanguagePreferenceManager.setLanguage(tag)
+        if (tag != currentTag) LanguagePreferenceManager.setLanguage(context, tag)
     }
     val options = remember(languages) {
         listOf<Pair<String, String?>>("" to null) + languages.map { it.languageTag to it.endonym }
