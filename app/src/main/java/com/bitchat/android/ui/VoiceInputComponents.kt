@@ -1,6 +1,5 @@
 package com.bitchat.android.ui
 
-import android.Manifest
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,11 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.VoiceRecorder
-import com.bitchat.android.ui.media.isPermissionBlocked
+import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.PermissionRequester
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -73,7 +71,6 @@ private const val ReleaseTailMs = 500L
  * user's touch-and-hold accessibility setting. Anything shorter is a tap, so an unhurried tap
  * never sends a stray voice note.
  */
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun VoiceRecordButton(
     modifier: Modifier = Modifier,
@@ -117,10 +114,11 @@ fun VoiceRecordButton(
     val view = LocalView.current
     val latestOnHoldNeeded = rememberUpdatedState(onHoldNeeded)
     val latestOnProblem = rememberUpdatedState(onProblem)
-    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO) { isGranted ->
-        if (isGranted) {
+    lateinit var micPermission: PermissionRequester
+    micPermission = rememberPermissionRequester(MicrophonePermission) { granted ->
+        if (granted) {
             latestOnHoldNeeded.value()
-        } else if (context.isPermissionBlocked(Manifest.permission.RECORD_AUDIO)) {
+        } else if (micPermission.isBlocked) {
             latestOnProblem.value(ComposerProblem.MicrophoneBlocked)
         }
     }
@@ -244,8 +242,8 @@ fun VoiceRecordButton(
                         openWalkieTalkie()
                         return@awaitEachGesture
                     }
-                    if (micPermission.status !is PermissionStatus.Granted) {
-                        micPermission.launchPermissionRequest()
+                    if (!micPermission.isGranted) {
+                        micPermission.request()
                         return@awaitEachGesture
                     }
                     if (releasedEarly != null) {

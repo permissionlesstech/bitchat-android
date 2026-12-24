@@ -51,6 +51,9 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.model.OwnMessages
+import com.bitchat.android.onboarding.AccessPrompt
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
 import kotlinx.coroutines.launch
 import com.bitchat.android.services.ConversationStoreState
@@ -63,6 +66,7 @@ import com.bitchat.android.services.ConversationStoreState
 fun MeshPeerListSheet(
     isPresented: Boolean,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
     modifier: Modifier = Modifier
@@ -186,6 +190,15 @@ fun MeshPeerListSheet(
             if (entryCount > 0 || isSearching) {
                 item(key = "search", contentType = "search") {
                     NetworkSearchField(query = query, onQueryChange = { query = it })
+                }
+            }
+
+            if (!isLocationChannel && !isSearching) {
+                item(key = "nearby_off") {
+                    NearbyOffCard(
+                        accessPrompts,
+                        Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 12.dp)
+                    )
                 }
             }
 
@@ -400,6 +413,7 @@ fun MeshPeerListSheet(
     if (showsNewGroup) {
         NewGroupSheet(
             viewModel = viewModel,
+            accessPrompts = accessPrompts,
             // A created group opens its own chat on top of this page.
             onDismiss = { showsNewGroup = false }
         )
@@ -565,6 +579,7 @@ fun PrivateChatSheet(
     isPresented: Boolean,
     peerID: String,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     /** Called once this page has gone, whichever way. */
     onLeft: () -> Unit,
@@ -593,6 +608,7 @@ fun PrivateChatSheet(
         CrewRadarSheet(
             group = group,
             myFingerprint = myFingerprint,
+            accessPrompts = accessPrompts,
             onDismiss = { showCrewRadar = false }
         )
     }
@@ -761,63 +777,98 @@ fun PrivateChatSheet(
                     topContentPadding = headerHeight + ConversationHeaderFadeHeight,
                     modifier = Modifier.fillMaxSize(),
                     composer = {
-                        ChatInputSection(
-                            messageText = messageText,
-                            onMessageTextChange = ::setDraft,
-                            onSend = {
-                                if (attachment == null) sendText() else sendAttachmentAndText()
-                            },
-                            onSendVoiceNote = { peer, channel, path ->
-                                viewModel.sendVoiceNote(peer, channel, path) {
-                                    forceScrollToBottom = !forceScrollToBottom
+                        Column {
+                            val myPeerID = viewModel.meshServiceFacade.myPeerID
+                            val isOwnMessage = remember(myPeerID, nickname) {
+                                OwnMessages.matcher(myPeerID, nickname)
+                            }
+                            key(peerID) {
+                                val busy = messageText.text.isNotBlank() || attachment != null
+                                if (isGroupConversation) {
+                                    // Groups are joined by being added, so opening one is the first moment.
+                                    NotificationPrompt(
+                                        viewModel = accessPrompts,
+                                        moment = AccessPrompt.GROUP_MESSAGES,
+                                        text = stringResource(R.string.prompt_notifications_group, group?.name.orEmpty()),
+                                        relevant = group != null,
+                                        busy = busy
+                                    )
+                                } else {
+                                    val awaitingReply = remember(messages, isOwnMessage) { messages.any(isOwnMessage) }
+                                    val wroteToUs = remember(messages, isOwnMessage) {
+                                        messages.any { it.isFromSomeoneElse(isOwnMessage) }
+                                    }
+                                    NotificationPrompt(
+                                        viewModel = accessPrompts,
+                                        moment = AccessPrompt.PRIVATE_MESSAGES,
+                                        text = stringResource(
+                                            if (awaitingReply) R.string.prompt_notifications
+                                            else R.string.prompt_notifications_messages,
+                                            person.name
+                                        ),
+                                        relevant = awaitingReply || wroteToUs,
+                                        busy = busy
+                                    )
                                 }
-                            },
-                            attachment = attachment,
-                            onAttach = viewModel::attach,
-                            onRemoveAttachment = { viewModel.removeAttachment(peerID, null) },
-                            recipientName = group?.name ?: person.name,
-                            // Groups and people out of range get media from a server, which takes
-                            // photos and voice notes only.
-                            canSendFiles = group == null && person.isConnected,
-                            isMediaWaiting = waitingMediaID
-                                ?.let { viewModel.isSameConversation(it, peerID) } == true,
-                            recorderFactory = viewModel::createVoiceRecorder,
-                            commandContext = CommandContext(
-                                isPrivate = true,
-                                isLocation = person.isNostrPeer
-                            ),
-                            mentionCandidates = {
-                                viewModel.privateMentionCandidates(
-                                    peerID = peerID,
-                                    partnerName = splitSuffix(person.name).first,
-                                    isLocationContact = person.isLocationContact
-                                )
-                            },
-                            mentionPeerIdentities = mentionPeerIdentities,
-                            selectedPrivatePeer = peerID,
-                            currentChannel = null,
-                            nickname = nickname,
-                            colorScheme = colorScheme,
-                            showMediaButtons = acceptsMedia,
-                            onOpenWalkieTalkie = walkieTarget?.let { target ->
-                                {
-                                    focusManager.clearFocus()
-                                    onOpenWalkieTalkie(target)
-                                }
-                            },
-                            isPrivatePeerTalking = walkieTarget != null &&
-                                com.bitchat.android.ui.walkie.WalkieTalkieRules
-                                    .talkerFor(walkieTarget, liveTalkers) != null,
-                            replyTarget = replyTarget,
-                            replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
-                                quotedSender = replyTarget?.sender.orEmpty(),
-                                quoted = replyTarget?.let { target ->
-                                    messages.lastOrNull { it.id == target.messageID }
+                            }
+                            ChatInputSection(
+                                messageText = messageText,
+                                onMessageTextChange = ::setDraft,
+                                onSend = {
+                                    if (attachment == null) sendText() else sendAttachmentAndText()
                                 },
-                                isOwnName = replyTarget?.sender == nickname
-                            ),
-                            onCancelReply = { viewModel.cancelReply(composerKey) }
-                        )
+                                onSendVoiceNote = { peer, channel, path ->
+                                    viewModel.sendVoiceNote(peer, channel, path) {
+                                        forceScrollToBottom = !forceScrollToBottom
+                                    }
+                                },
+                                attachment = attachment,
+                                onAttach = viewModel::attach,
+                                onRemoveAttachment = { viewModel.removeAttachment(peerID, null) },
+                                recipientName = group?.name ?: person.name,
+                                // Groups and people out of range get media from a server, which takes
+                                // photos and voice notes only.
+                                canSendFiles = group == null && person.isConnected,
+                                isMediaWaiting = waitingMediaID
+                                    ?.let { viewModel.isSameConversation(it, peerID) } == true,
+                                recorderFactory = viewModel::createVoiceRecorder,
+                                commandContext = CommandContext(
+                                    isPrivate = true,
+                                    isLocation = person.isNostrPeer
+                                ),
+                                mentionCandidates = {
+                                    viewModel.privateMentionCandidates(
+                                        peerID = peerID,
+                                        partnerName = splitSuffix(person.name).first,
+                                        isLocationContact = person.isLocationContact
+                                    )
+                                },
+                                mentionPeerIdentities = mentionPeerIdentities,
+                                selectedPrivatePeer = peerID,
+                                currentChannel = null,
+                                nickname = nickname,
+                                colorScheme = colorScheme,
+                                showMediaButtons = acceptsMedia,
+                                onOpenWalkieTalkie = walkieTarget?.let { target ->
+                                    {
+                                        focusManager.clearFocus()
+                                        onOpenWalkieTalkie(target)
+                                    }
+                                },
+                                isPrivatePeerTalking = walkieTarget != null &&
+                                    com.bitchat.android.ui.walkie.WalkieTalkieRules
+                                        .talkerFor(walkieTarget, liveTalkers) != null,
+                                replyTarget = replyTarget,
+                                replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
+                                    quotedSender = replyTarget?.sender.orEmpty(),
+                                    quoted = replyTarget?.let { target ->
+                                        messages.lastOrNull { it.id == target.messageID }
+                                    },
+                                    isOwnName = replyTarget?.sender == nickname
+                                ),
+                                onCancelReply = { viewModel.cancelReply(composerKey) }
+                            )
+                        }
                     },
                     messages = { listPadding ->
                         if (timeline != null && !timeline.hasVisibleMessages()) {

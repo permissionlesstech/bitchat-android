@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">دفعة Cashu</string>
     <string name="cashu_copy_token">نسخ الرمز</string>
     <string name="cashu_redeem_wallet">استرداد في المحفظة</string>
-    <string name="cashu_redeem_web">استرداد على الويب</string>
+    <string name="cashu_no_wallet_title">لم يتم العثور على محفظة Cashu</string>
+    <string name="cashu_no_wallet_message">ثبّت تطبيق محفظة يدعم Cashu، أو انسخ الرمز واسترده في مكان آخر. يمكن لأي شخص لديه الرمز أن ينفقه.</string>
     <string name="cashu_ticket_label">نقد إلكتروني</string>
     <string name="nickname_hint">الاسم المستعار</string>
     <string name="channel_password_hint">كلمة المرور</string>
@@ -103,11 +104,17 @@
     </plurals>
     <string name="crew_alert_sos">أرسل %1$s نداء SOS</string>
     <string name="crew_alert_need_help">يحتاج %1$s إلى مساعدة</string>
-    <string name="crew_alert_share_to_see">شارك موقعك لمعرفة الطريق.</string>
+    <string name="crew_alert_show_position">اعرض موقعي لمعرفة الطريق</string>
+    <string name="crew_show_position">اعرض موقعي</string>
+    <string name="crew_show_position_note">على هذا الهاتف فقط. لا تتم مشاركته.</string>
+    <string name="crew_offer_share_title">مشاركة موقعك؟</string>
+    <string name="crew_offer_share_text">ليتمكن #%1$s من العثور عليك. يمكنك الإيقاف في أي وقت.</string>
+    <string name="crew_offer_share_confirm">مشاركة</string>
+    <string name="crew_location_needs_precise">يلزم الموقع الدقيق.</string>
     <string name="crew_alert_battery">البطارية %1$d%%</string>
     <string name="crew_compass">البوصلة</string>
     <string name="cd_crew_compass">البوصلة، تدير الرادار مع حركة هاتفك</string>
-    <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s. شارك موقعك لمعرفة المسافات.</string>
+    <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s.</string>
     <string name="crew_radar_center_local">أنت في المركز · موقعك غير مُشارَك</string>
     <string name="crew_radar_center_member">المسافات من %1$s</string>
     <string name="crew_radar_center_middle">المركز وسط الرفاق</string>
@@ -272,6 +279,24 @@
     <string name="channels_teleport_subtitle">اختر مكانًا على الخريطة أو اكتب geohash</string>
 
     <string name="skip">تخطٍّ</string>
+    <string name="first_hop_no_signal">لا توجد إشارة</string>
+    <string name="first_hop_hi">مرحبًا</string>
+    <string name="first_hop_reply">أهلًا!</string>
+    <string name="first_hop_hops">4 قفزات ✓✓</string>
+    <string name="first_hop_send_title">لا توجد إشارة؟\nقل مرحبًا على أي حال.</string>
+    <string name="first_hop_send_body">هناك هواتف في كل مكان حولك.</string>
+    <string name="first_hop_send_keep_holding">استمر في الضغط حتى يمتلئ الزر.</string>
+    <string name="first_hop_sending">تنتقل من هاتف إلى هاتف.</string>
+    <string name="first_hop_send_action">اضغط مطولًا للإرسال</string>
+    <string name="first_hop_delivered_title">وصلت\nبلا إنترنت.</string>
+    <string name="first_hop_delivered_body">الهواتف من حولك أوصلتها.</string>
+    <string name="first_hop_next">التالي</string>
+    <string name="first_hop_name_title">بماذا يناديك الناس؟</string>
+    <string name="first_hop_name_body">بلا رقم هاتف وبلا حساب.</string>
+    <string name="first_hop_name_action">هذا أنا</string>
+    <string name="first_hop_live_title">والآن جرّبها فعلًا</string>
+    <string name="first_hop_live_body">يستخدم bitchat تقنية Bluetooth للعثور على الهواتف من حولك.</string>
+    <string name="first_hop_live_action">تشغيل الدردشة القريبة</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">الرسائل: %1$d · الأشخاص: %2$d</string>
@@ -635,14 +660,12 @@
     <string name="section_on_location">في المكان</string>
     <string name="section_teleported_in">وصلوا بالانتقال الآني</string>
 
-    <string name="location_permission_denied">تم رفض إذن الموقع. فعّله في الإعدادات لاستخدام قنوات الموقع.</string>
 
     <string name="finding_nearby_channels">جارٍ البحث عن قنوات قريبة…</string>
     <string name="bookmarked">الإشارات المرجعية</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">انتقال آني</string>
     <string name="disable_location_services">إلغاء إذن الموقع</string>
-    <string name="enable_location_services">تفعيل خدمات الموقع</string>
     <string name="location_level_block">مربّع سكني</string>
     <string name="location_level_neighborhood">حيّ</string>
     <string name="location_level_city">مدينة</string>
@@ -885,17 +908,10 @@
     <string name="debug_role_client">كعميل (نحن نتصل)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">اختر «السماح طوال الوقت» في الشاشة التالية.</string>
     <string name="open_location_settings">فتح إعدادات الموقع</string>
-    <string name="location_services_unavailable">خدمات الموقع غير متاحة</string>
-    <string name="enable_bluetooth">تفعيل Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth غير مدعوم</string>
-    <string name="continue_btn">متابعة</string>
-    <string name="initializing_mesh_network">جارٍ تهيئة شبكة mesh</string>
     <string name="setup_not_complete">لم يكتمل الإعداد</string>
     <string name="try_again">حاول مرة أخرى</string>
     <string name="open_settings">فتح الإعدادات</string>
-    <string name="grant_permissions">منح الأذونات</string>
     <string name="you_suffix">" (أنت)"</string>
     <string name="type_a_message_placeholder">اكتب رسالة…</string>
     <string name="mention">إشارة</string>
@@ -925,20 +941,6 @@
     <string name="cd_pause_voice">إيقاف مؤقت</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">بلا تتبّع. محادثات Bluetooth تبقى بدون إنترنت، ومحادثات geohash تستخدم الإنترنت.</string>
-    <string name="location_privacy_note">لا يتتبّع bitchat موقعك أبدًا.</string>
-    <string name="perm_granted">تم منحه</string>
-    <string name="perm_nearby_devices_desc">تواصل مع القريبين منك عبر Bluetooth.</string>
-    <string name="perm_location_desc">يشترطه Android للبحث عن أجهزة Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">تواصل مع القريبين منك عبر Wi-Fi.</string>
-    <string name="perm_background_location_desc">العثور على الأشخاص والتطبيق مغلق.</string>
-    <string name="perm_notifications_desc">لتعرف عندما تصلك رسالة خاصة.</string>
-    <string name="perm_background_activity_desc">إبقاء اتصالات mesh نشطة والتطبيق مغلق.</string>
-    <string name="perm_type_nearby_devices">الأجهزة القريبة</string>
-    <string name="perm_type_precise_location">الموقع الدقيق</string>
-    <string name="perm_type_background_location">الموقع في الخلفية</string>
-    <string name="perm_type_notifications">الإشعارات</string>
-    <string name="perm_type_background_activity">النشاط في الخلفية</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">إدخال كلمة مرور القناة</string>
@@ -961,7 +963,6 @@
         <item quantity="other">%d شخص</item>
     </plurals>
 
-    <string name="bluetooth_recommended">يُنصح بتفعيل Bluetooth</string>
     <string name="about_language">اللغة</string>
     <string name="about_app_language">لغة التطبيق</string>
     <string name="about_system_default">إعداد النظام الافتراضي</string>
@@ -1002,6 +1003,27 @@
     <string name="walkie_a11y_next_channel">القناة التالية</string>
     <string name="walkie_a11y_previous_channel">القناة السابقة</string>
     <string name="walkie_alone_title">لا أحد في النطاق بعد</string>
+    <string name="nearby_card_title">تشغيل الدردشة القريبة</string>
+    <string name="nearby_card_body">راسِل من حولك عبر البلوتوث دون الحاجة إلى إنترنت.</string>
+    <string name="nearby_card_location_note">يحتاج Android أيضًا إلى الوصول إلى الموقع للعثور على أجهزة البلوتوث. لا يتتبّعك bitchat أبدًا.</string>
+    <string name="nearby_off">الدردشة القريبة متوقفة</string>
+    <string name="nearby_bluetooth_off">البلوتوث متوقف</string>
+    <string name="nearby_location_off">الموقع متوقف</string>
+    <string name="turn_on">تشغيل</string>
+    <string name="location_use_precise">استخدام الموقع الدقيق</string>
+    <string name="location_approximate_desc">الموقع تقريبي، لذا قد لا تكون القنوات الصغيرة صحيحة.</string>
+    <string name="not_now">ليس الآن</string>
+    <string name="prompt_notifications">هل تريد معرفة متى يرد %1$s؟</string>
+    <string name="prompt_notifications_group">هل تريد معرفة متى يكتب أحد في %1$s؟</string>
+    <string name="prompt_notifications_messages">هل تريد معرفة متى يراسلك %1$s؟</string>
+    <string name="prompt_notifications_mentions">هل تريد معرفة متى يذكرك أحد؟</string>
+    <string name="prompt_notifications_crew">هل تريد معرفة متى يحتاج أحد في %1$s إلى المساعدة؟</string>
+    <string name="prompt_background_activity">هل تريد أن تبقى متاحًا عند إغلاق bitchat؟</string>
+    <string name="location_find_chats_desc">اعثر على دردشات من حولك</string>
+    <string name="permissions_title">الأذونات</string>
+    <string name="permission_settings_hint">انقر على \"الأذونات\" ثم %1$s</string>
+    <string name="notifications_off">الإشعارات متوقفة</string>
+    <string name="background_restricted">قد يوقف Android تطبيق bitchat عند إغلاقه</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">جسر mesh</string>
     <string name="about_mesh_bridge_desc">يربط شبكات mesh القريبة المنفصلة عبر الإنترنت، ويشارك الإنترنت مع الأقران غير المتصلين من أجل قنوات الموقع</string>
@@ -1074,9 +1096,6 @@
     <string name="composer_recording_failed">لم ينجح التسجيل. حاول مرة أخرى.</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">الموقع متوقف</string>
-    <string name="location_off_text">لا يمكن العثور على أشخاص جدد بالقرب.</string>
-    <string name="location_turn_on">تشغيل</string>
     <string name="channel_leave_title">مغادرة %1$s؟</string>
     <string name="channel_leave_text">ستُحذف رسائلها من هذا الجهاز. يمكنك الانضمام مجددًا لاحقًا.</string>
     <string name="verify_remove_title">إزالة التحقق؟</string>

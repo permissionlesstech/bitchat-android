@@ -1,7 +1,5 @@
 package com.bitchat.android.ui
 
-import com.bitchat.android.ui.placefeed.openAppDetailsSettings
-import com.bitchat.android.ui.media.isPermissionBlocked
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -89,10 +87,9 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.onboarding.CameraPermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -317,19 +314,14 @@ private fun QrScanCard(scan: QrScan, modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun ScanTabContent(
     scan: QrScan?,
     onScan: (String) -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    val context = LocalContext.current
-    var isBlocked by rememberSaveable { mutableStateOf(false) }
     var isCameraBroken by remember { mutableStateOf(false) }
-    val permissionState = rememberPermissionState(android.Manifest.permission.CAMERA) { isGranted ->
-        isBlocked = !isGranted && context.isPermissionBlocked(android.Manifest.permission.CAMERA)
-    }
+    val permissionState = rememberPermissionRequester(CameraPermission)
 
     Column(
         modifier = Modifier
@@ -338,7 +330,7 @@ private fun ScanTabContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (permissionState.status.isGranted && !isCameraBroken) {
+        if (permissionState.isGranted && !isCameraBroken) {
             // Camera feed: a dark window cut into the paper.
             Box(
                 modifier = Modifier
@@ -399,7 +391,7 @@ private fun ScanTabContent(
                             text = stringResource(
                                 when {
                                     isCameraBroken -> R.string.composer_camera_unavailable
-                                    isBlocked -> R.string.composer_camera_blocked
+                                    permissionState.isBlocked -> R.string.composer_camera_blocked
                                     else -> R.string.verify_camera_permission
                                 }
                             ),
@@ -412,17 +404,12 @@ private fun ScanTabContent(
                             text = stringResource(
                                 when {
                                     isCameraBroken -> R.string.try_again
-                                    isBlocked -> R.string.open_settings
+                                    permissionState.isBlocked -> R.string.open_settings
                                     else -> R.string.verify_request_camera
                                 }
                             ),
                             onClick = {
-                                when {
-                                    isCameraBroken -> isCameraBroken = false
-                                    // Android no longer asks: only its settings can turn it on.
-                                    isBlocked -> openAppDetailsSettings(context)
-                                    else -> permissionState.launchPermissionRequest()
-                                }
+                                if (isCameraBroken) isCameraBroken = false else permissionState.request()
                             },
                             style = PaperButtonStyle.Primary
                         )

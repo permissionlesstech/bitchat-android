@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class CrewLocationConsentTest {
     private val provider = FakeLocationProvider()
-    private var appLocationOn = false
+    private var showsPosition = false
     private var isSharing = false
     private var isSuspended = false
     private var canUseDeviceLocation = true
@@ -41,7 +41,7 @@ class CrewLocationConsentTest {
         return CrewLocationConsent(
             locator = { locator },
             isSharing = { isSharing },
-            appLocationOn = { appLocationOn },
+            showsPosition = { showsPosition },
             isSuspended = { isSuspended },
             canUseDeviceLocation = { canUseDeviceLocation }
         )
@@ -55,7 +55,7 @@ class CrewLocationConsentTest {
     }
 
     @Test
-    fun `with the app's location setting off, viewing the radar reads nothing`() = runTest {
+    fun `without showing our position, viewing the radar reads nothing`() = runTest {
         advanceTimeBy(1_000_000)
         val consent = consent()
         val seen = mutableListOf<CrewFix?>()
@@ -72,7 +72,7 @@ class CrewLocationConsentTest {
     @Test
     fun `with it on, the radar gets our position and forgets it once closed`() = runTest {
         advanceTimeBy(1_000_000)
-        appLocationOn = true
+        showsPosition = true
         val consent = consent()
         val seen = mutableListOf<CrewFix?>()
         val viewing = launch { consent.ownPosition { locator!! }.toList(seen) }
@@ -92,17 +92,17 @@ class CrewLocationConsentTest {
     }
 
     @Test
-    fun `turning the app's location setting off forgets the position at once`() = runTest {
+    fun `turning it off forgets the position at once`() = runTest {
         advanceTimeBy(1_000_000)
-        appLocationOn = true
+        showsPosition = true
         val consent = consent()
         val viewing = launch { consent.ownPosition { locator!! }.collect { } }
         runCurrent()
         provider.update(fix())
         assertTrue(locator!!.recentFix() != null)
 
-        appLocationOn = false
-        consent.onAppLocationChanged()
+        showsPosition = false
+        consent.sync()
         assertFalse(locator!!.isAllowed)
         assertNull(locator!!.recentFix())
         // A late update is refused.
@@ -112,9 +112,9 @@ class CrewLocationConsentTest {
     }
 
     @Test
-    fun `losing the permission or device location revokes reading even while app setting stays on`() = runTest {
+    fun `losing the permission or device location revokes reading even while it stays on`() = runTest {
         advanceTimeBy(1_000_000)
-        appLocationOn = true
+        showsPosition = true
         val consent = consent()
         val viewing = launch { consent.ownPosition { locator!! }.collect { } }
         runCurrent()
@@ -122,9 +122,9 @@ class CrewLocationConsentTest {
         assertTrue(locator!!.recentFix() != null)
         val requestsBefore = provider.updateRequests
 
-        // The app setting stays on, but permission or system location was turned off.
+        // The switch stays on, but permission or system location was turned off.
         canUseDeviceLocation = false
-        consent.onAppLocationChanged()
+        consent.sync()
         assertFalse(consent.allowsReading)
         assertFalse(locator!!.isAllowed)
         assertNull(locator!!.recentFix())
@@ -153,7 +153,7 @@ class CrewLocationConsentTest {
         assertTrue(locator!!.recentFix() != null)
 
         canUseDeviceLocation = false
-        consent.onAppLocationChanged()
+        consent.sync()
         assertFalse(locator!!.isAllowed)
         assertNull(locator!!.recentFix())
     }
@@ -168,7 +168,7 @@ class CrewLocationConsentTest {
         locator!!.startUpdates(10_000)
         provider.update(fix())
 
-        consent.onAppLocationChanged()
+        consent.sync()
         assertTrue(locator!!.isAllowed)
         assertTrue(locator!!.recentFix() != null)
     }
@@ -177,7 +177,7 @@ class CrewLocationConsentTest {
     fun `nothing is read after a panic wipe`() = runTest {
         advanceTimeBy(1_000_000)
         isSharing = true
-        appLocationOn = true
+        showsPosition = true
         val consent = consent()
         consent.sync()
         provider.update(fix())
