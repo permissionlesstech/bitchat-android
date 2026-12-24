@@ -1,8 +1,10 @@
 package com.bitchat.android.mesh.peer
 
 import android.util.Log
+import com.bitchat.android.identity.PeerFingerprintManager
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PeerInfo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

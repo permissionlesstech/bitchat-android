@@ -1,11 +1,11 @@
 package com.bitchat.android.services.routing
 
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.nostr.dm.AccountNostrConversations
 import com.bitchat.android.nostr.dm.NostrPeerInteropStore
 import com.bitchat.android.nostr.dm.NostrPeerWireMode
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 
 /** How a private message reaches a peer over Nostr. */
 internal sealed interface NostrRoute {

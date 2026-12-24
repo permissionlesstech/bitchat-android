@@ -9,9 +9,9 @@ import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.command.CommandProcessor
 import com.bitchat.android.chat.media.MediaSendingManager
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.services.AppStateStore
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import kotlinx.coroutines.CoroutineScope

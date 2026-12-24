@@ -3,15 +3,15 @@ package com.bitchat.android.mesh
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.chat.notice
+import com.bitchat.android.conversations.NotificationTextUtils
+import com.bitchat.android.conversations.ReactionNotificationPolicy
 import com.bitchat.android.language.appStrings
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.services.IncomingMessageAdmission
 import com.bitchat.android.services.NicknameProvider
-import com.bitchat.android.services.ReactionNotificationPolicy
 import com.bitchat.android.services.routing.MessageRouter
 
 /**

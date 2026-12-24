@@ -8,6 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.crew.CrewCheckInPayload
 import com.bitchat.android.groups.crew.CrewCheckInStatus
@@ -19,7 +20,6 @@ import com.bitchat.android.service.notifications.NotificationContract.EXTRA_PEER
 import com.bitchat.android.service.notifications.NotificationContract.EXTRA_SENDER_NICKNAME
 import com.bitchat.android.service.notifications.NotificationContract.crewCheckInNotificationId
 import com.bitchat.android.service.notifications.NotificationContract.crewCheckInNotificationTag
-import com.bitchat.android.services.ContactDirectory
 
 /** Notifies of the check-ins that members of a private group send. */
 internal class CrewCheckInNotifier(

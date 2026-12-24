@@ -157,6 +157,10 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:tor"))
+    implementation(project(":core:protocol"))
+    implementation(project(":core:identity"))
+    implementation(project(":core:conversations"))
+    implementation(project(":core:voice"))
     implementation(project(":core:mesh"))
 
     // Core Android dependencies
@@ -229,7 +233,8 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     
     // Testing
-    testImplementation(testFixtures(project(":core:mesh")))
+    testImplementation(testFixtures(project(":core:domain")))
+    testImplementation(testFixtures(project(":core:conversations")))
     testImplementation(libs.androidx.lifecycle.runtime.testing)
     testImplementation(libs.bundles.testing)
     testImplementation(platform(libs.androidx.compose.bom))

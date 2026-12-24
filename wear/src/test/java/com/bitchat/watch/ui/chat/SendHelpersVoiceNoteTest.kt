@@ -1,8 +1,8 @@
 package com.bitchat.watch.ui.chat
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
 import org.junit.After
 import org.junit.Assert.assertEquals

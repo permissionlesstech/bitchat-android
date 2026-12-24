@@ -42,7 +42,7 @@ class GeohashMessageHandlerSignatureTest {
 
     @Before
     fun setup() {
-        com.bitchat.android.services.AppStateStore.clear()
+        com.bitchat.android.conversations.AppStateStore.clear()
         chatState = ChatState(scope = testScope)
         dataManager = DataManager(context = application)
         messageManager = MessageManager(state = chatState)
@@ -59,7 +59,7 @@ class GeohashMessageHandlerSignatureTest {
 
     @After
     fun tearDown() {
-        com.bitchat.android.services.AppStateStore.clear()
+        com.bitchat.android.conversations.AppStateStore.clear()
     }
 
     private fun buildSignedEvent(identity: NostrIdentity, content: String): NostrEvent {

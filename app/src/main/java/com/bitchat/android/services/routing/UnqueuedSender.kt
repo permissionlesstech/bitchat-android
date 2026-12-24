@@ -2,15 +2,15 @@ package com.bitchat.android.services.routing
 
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.GeohashAliasRegistry
 import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.ReadReceipt
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.dm.NostrTransport
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
 import com.bitchat.android.nostr.protocol.NostrIdentityBridge
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 
 /**
  * Sends what never enters the outbox: receipts, favorite notifications, and messages that are to go

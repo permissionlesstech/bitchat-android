@@ -1,9 +1,12 @@
 package com.bitchat.android.chat
 
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.GeohashAliasRegistry
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.identity.VerificationService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactDirectory
 import android.content.Context
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -11,9 +14,6 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.noise.NoiseSession
-import com.bitchat.android.nostr.GeohashAliasRegistry
-import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.VerificationService
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.CoroutineScope

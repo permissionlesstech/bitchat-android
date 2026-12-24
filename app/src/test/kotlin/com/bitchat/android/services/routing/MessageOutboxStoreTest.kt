@@ -1,9 +1,9 @@
 package com.bitchat.android.services.routing
 
 import android.os.Build
-import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.ConversationStorageCipher
-import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.conversations.ConversationStorageCipher
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
+import com.bitchat.android.identity.ContactIdentityResolver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

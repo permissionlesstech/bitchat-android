@@ -1,8 +1,8 @@
 package com.bitchat.android.groups
 
 import android.content.Context
-import com.bitchat.android.services.AndroidConversationStorageCipher
-import com.bitchat.android.services.ConversationStorageCipher
+import com.bitchat.android.conversations.AndroidConversationStorageCipher
+import com.bitchat.android.conversations.ConversationStorageCipher
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException

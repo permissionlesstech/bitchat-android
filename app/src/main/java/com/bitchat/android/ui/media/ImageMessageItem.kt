@@ -9,8 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.features.media.ImageBounds
-import com.bitchat.android.features.media.ImageBoundsCache
+import com.bitchat.android.features.file.ImageBounds
+import com.bitchat.android.features.file.ImageBoundsCache
 import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import kotlinx.coroutines.Dispatchers

@@ -5,10 +5,10 @@ import android.util.Log
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.uniquePeerIDForNickname
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.routing.MessageRouter
 import dagger.hilt.android.scopes.ActivityRetainedScoped

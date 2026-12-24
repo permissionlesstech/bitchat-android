@@ -1,5 +1,7 @@
 package com.bitchat.android.mesh.peer
 
+import com.bitchat.android.model.PeerInfo
+
 /** Human-readable dump of the peers [PeerManager] currently tracks. */
 internal class PeerDebugReport(
     private val peers: Map<String, PeerInfo>,

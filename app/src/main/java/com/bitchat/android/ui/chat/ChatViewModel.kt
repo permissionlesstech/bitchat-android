@@ -22,9 +22,11 @@ import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.session.PrivateChatSession
 import com.bitchat.android.chat.session.PublicTimeline
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.walkie.WalkieRecordedClip
-import com.bitchat.android.mesh.peer.PeerInfo
+import com.bitchat.android.identity.VerificationService
 import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.nostr.protocol.NostrIdentityBridge
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.ui.people.BlockedPerson
@@ -48,8 +50,6 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.panic.PanicClear
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.VerificationService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

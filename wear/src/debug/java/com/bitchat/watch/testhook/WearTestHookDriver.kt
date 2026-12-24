@@ -3,6 +3,8 @@ package com.bitchat.watch.testhook
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.features.voice.LiveVoiceEvent
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -13,8 +15,6 @@ import com.bitchat.android.features.voice.LiveVoiceCapture
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.service.TransportBridgeService
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.service.WearMeshForegroundService
 import com.bitchat.watch.ui.people.WearPeerIdentityState

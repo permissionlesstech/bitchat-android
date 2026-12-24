@@ -2,10 +2,10 @@ package com.bitchat.android.nostr.dm
 
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.conversations.AndroidConversationStorageCipher
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.ConversationStorageCipher
 import com.bitchat.android.nostr.protocol.NostrProtocol
-import com.bitchat.android.services.AndroidConversationStorageCipher
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ConversationStorageCipher
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser

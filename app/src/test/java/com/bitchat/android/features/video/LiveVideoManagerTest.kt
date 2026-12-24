@@ -2,7 +2,7 @@ package com.bitchat.android.features.video
 
 import android.os.Build
 import android.view.Surface
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.conversations.AppStateStore
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

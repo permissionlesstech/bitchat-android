@@ -1,6 +1,9 @@
 package com.bitchat.android.services
 
 import com.bitchat.android.chat.ChatState
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 
 object ConversationAliasResolver {
 

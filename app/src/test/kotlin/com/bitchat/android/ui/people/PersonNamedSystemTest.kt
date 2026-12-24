@@ -4,9 +4,9 @@ import com.bitchat.android.chat.PublicChatInterest
 import com.bitchat.android.chat.buildConversationSummaries
 import com.bitchat.android.chat.command.actionLineOf
 import com.bitchat.android.chat.publicChatInterest
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.message.MessageGrouping
 import com.bitchat.android.ui.message.countUnseenBelow
 import com.bitchat.android.ui.replies.QuotedReplies

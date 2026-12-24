@@ -10,10 +10,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.chat.canonicalNicknameBase
 import com.bitchat.android.chat.meshIdentitySuffix
 import com.bitchat.android.chat.unknownPersonLabel
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.Dispatchers

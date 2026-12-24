@@ -10,14 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.GeohashAliasRegistry
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.model.PeerIdentity
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.dm.AccountNostrConversations
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer

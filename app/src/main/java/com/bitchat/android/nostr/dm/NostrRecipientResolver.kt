@@ -1,8 +1,8 @@
 package com.bitchat.android.nostr.dm
 
 import android.util.Log
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 
 /** Finds the Nostr key of a peer among account DMs, contacts and favorites. */
 internal class NostrRecipientResolver(private val peerInteropStore: NostrPeerInteropStore) {

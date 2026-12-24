@@ -2,6 +2,7 @@ package com.bitchat.android.mesh.engine
 
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.mesh.MeshBridgeTraffic
@@ -17,7 +18,6 @@ import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.services.SeenMessageStore
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

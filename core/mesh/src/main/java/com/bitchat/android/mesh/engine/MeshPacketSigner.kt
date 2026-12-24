@@ -3,9 +3,9 @@ package com.bitchat.android.mesh.engine
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.MeshPacketUtils
+import com.bitchat.android.mesh.graph.RoutePlanner
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.SpecialRecipients
-import com.bitchat.android.services.meshgraph.RoutePlanner
 import com.bitchat.android.util.toHexString
 
 /** Attaches a source route to addressed packets and signs them with this peer's Ed25519 key. */

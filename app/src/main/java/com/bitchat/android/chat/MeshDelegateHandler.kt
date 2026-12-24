@@ -1,14 +1,16 @@
 package com.bitchat.android.chat
 
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.NotificationTextUtils
+import com.bitchat.android.conversations.PeerConversationReconciler
+import com.bitchat.android.conversations.ReactionNotificationPolicy
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.mesh.BluetoothMeshDelegate
-import com.bitchat.android.services.ReactionNotificationPolicy
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
-import com.bitchat.android.services.ContactDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -16,12 +18,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import com.bitchat.android.services.PeerConversationReconciler
 import java.util.Date
 import com.bitchat.android.service.notifications.ChannelAttention
 import com.bitchat.android.service.notifications.ChannelNotificationMatcher
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.service.notifications.NotificationTextUtils
 
 /**
  * Handles all BluetoothMeshDelegate callbacks and routes them to appropriate managers
@@ -42,7 +42,7 @@ class MeshDelegateHandler(
 ) : BluetoothMeshDelegate {
     private val peerUpdates = Channel<List<String>>(Channel.CONFLATED)
     private val peerConversations = PeerConversationReconciler(
-        com.bitchat.android.services.AppStateStore::reconcilePeerConversations
+        com.bitchat.android.conversations.AppStateStore::reconcilePeerConversations
     )
 
     init {
@@ -290,7 +290,7 @@ class MeshDelegateHandler(
             try {
                 val meshPeerID = ContactDirectory.resolve(senderConversationID).meshPeerID
                     ?: senderPeerID.takeIf {
-                        com.bitchat.android.services.ContactIdentityResolver.isMeshPeerId(it)
+                        com.bitchat.android.identity.ContactIdentityResolver.isMeshPeerId(it)
                     }
                 if (meshPeerID != null &&
                     mesh.getPeerInfo(meshPeerID)?.isConnected == true &&
@@ -316,7 +316,7 @@ class MeshDelegateHandler(
     /**
      * Expose mesh peer info for components that need to resolve identities (e.g., Nostr mapping)
      */
-    fun getPeerInfo(peerID: String): com.bitchat.android.mesh.peer.PeerInfo? {
+    fun getPeerInfo(peerID: String): com.bitchat.android.model.PeerInfo? {
         return getMeshService().getPeerInfo(peerID)
     }
 

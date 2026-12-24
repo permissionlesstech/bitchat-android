@@ -4,10 +4,10 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.bluetooth.PowerManager
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.mesh.peer.mergeTransportPeerInfo
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.CoroutineScope
@@ -546,7 +546,7 @@ class UnifiedMeshService(
 
     private fun mergedPeerIDs(): List<String> {
         val ids = linkedSetOf<String>()
-        try { ids.addAll(com.bitchat.android.services.AppStateStore.peers.value) } catch (_: Exception) { }
+        try { ids.addAll(com.bitchat.android.conversations.AppStateStore.peers.value) } catch (_: Exception) { }
         try { ids.addAll(bluetooth.getPeerNicknames().keys) } catch (_: Exception) { }
         try { ids.addAll(wifiService()?.getPeerNicknames()?.keys.orEmpty()) } catch (_: Exception) { }
         return ids.toList()

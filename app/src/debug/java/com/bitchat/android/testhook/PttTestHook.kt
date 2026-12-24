@@ -3,6 +3,7 @@ package com.bitchat.android.testhook
 import android.content.Context
 import android.content.Intent
 import com.bitchat.android.chat.media.PrivateMediaRecipientResolver
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.features.voice.LiveVoiceCapture
@@ -20,7 +21,6 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
-import com.bitchat.android.services.AppStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope

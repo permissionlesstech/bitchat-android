@@ -1,11 +1,11 @@
 package com.bitchat.android.chat
 
 import android.util.Log
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
-import com.bitchat.android.services.ContactDirectory
 
 enum class PrivateMessageOrigin {
     MESH,

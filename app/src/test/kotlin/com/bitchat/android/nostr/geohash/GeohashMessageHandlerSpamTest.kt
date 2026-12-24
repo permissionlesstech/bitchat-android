@@ -34,7 +34,7 @@ class GeohashMessageHandlerSpamTest {
 
     @Before
     fun setup() {
-        com.bitchat.android.services.AppStateStore.clear()
+        com.bitchat.android.conversations.AppStateStore.clear()
         SpamFilter.shared.reset()
         chatState = ChatState(scope = testScope)
         val dataManager = DataManager(context = application)
@@ -52,7 +52,7 @@ class GeohashMessageHandlerSpamTest {
     @After
     fun tearDown() {
         SpamFilter.shared.reset()
-        com.bitchat.android.services.AppStateStore.clear()
+        com.bitchat.android.conversations.AppStateStore.clear()
     }
 
     private fun event(identity: NostrIdentity, content: String) = NostrEvent(

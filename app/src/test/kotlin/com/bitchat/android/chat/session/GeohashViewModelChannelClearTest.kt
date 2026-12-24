@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -13,7 +14,6 @@ import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.relay.NostrRelayManager
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.message.navigateToGeohash
 import com.google.android.gms.common.GoogleApiAvailability
 import dagger.Lazy

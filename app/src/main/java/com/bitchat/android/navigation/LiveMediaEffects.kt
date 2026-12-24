@@ -9,11 +9,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.navigation3.runtime.NavKey
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.services.ContactDirectory
 
 /** Tells live voice and video whether the app is in front. */
 @Composable

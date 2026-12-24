@@ -2,6 +2,7 @@ package com.bitchat.android.mesh.peer
 
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PeerInfo
 
 /** Identity and capabilities to apply to a live peer. */
 internal class PeerIdentityUpdate(

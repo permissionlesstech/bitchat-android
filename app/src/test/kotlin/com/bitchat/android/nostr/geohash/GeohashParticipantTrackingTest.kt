@@ -4,11 +4,11 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.sectionGeohashPeople
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.nostr.NostrBackgroundEventProcessor
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrKind
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.services.DataManager
 import java.util.Date

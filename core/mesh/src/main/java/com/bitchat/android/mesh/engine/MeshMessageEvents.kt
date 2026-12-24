@@ -1,27 +1,27 @@
 package com.bitchat.android.mesh.engine
 
 import android.util.Log
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.MeshDelegate
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshHooks
 import com.bitchat.android.mesh.SecurityManager
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.mesh.incoming.MessageHandlerDelegate
 import com.bitchat.android.mesh.peer.AuthenticatedPeerStateCoordinator
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.SpecialRecipients
-import com.bitchat.android.service.TransportBridgeService
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.sync.GossipSyncManager
 import java.util.Date
 

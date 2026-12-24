@@ -7,6 +7,10 @@ import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.attachmentChat
 import com.bitchat.android.chat.notice
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ConversationRepository
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.PrivateMediaRejection
 import com.bitchat.android.features.media.remote.InternetMediaSender
@@ -18,14 +22,10 @@ import com.bitchat.android.mesh.PreparedPrivateMediaTransfer
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.PrivateMediaWireMode
 import com.bitchat.android.mesh.TransferProgressEvent
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.ConversationRepository
-import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.model.PeerInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

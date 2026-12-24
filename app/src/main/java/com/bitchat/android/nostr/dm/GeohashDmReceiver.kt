@@ -1,12 +1,12 @@
 package com.bitchat.android.nostr.dm
 
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.GeohashAliasRegistry
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
 import com.bitchat.android.nostr.geohash.GeohashRepository
 import com.bitchat.android.nostr.protocol.NostrIdentity
-import com.bitchat.android.services.ContactDirectory
 import java.util.Date
 
 /** Takes in decrypted DMs that were sent to a per-geohash identity. */

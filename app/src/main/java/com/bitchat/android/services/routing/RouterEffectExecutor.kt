@@ -1,9 +1,9 @@
 package com.bitchat.android.services.routing
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.nostr.dm.NostrTransport
-import com.bitchat.android.services.AppStateStore
 
 /**
  * Carries out [RouterSideEffect]s in order, skipping those whose peer was cancelled or blocked

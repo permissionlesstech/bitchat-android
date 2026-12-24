@@ -2,9 +2,9 @@ package com.bitchat.android.services.routing
 
 import android.content.Context
 import android.util.Log
-import com.bitchat.android.services.AndroidConversationStorageCipher
-import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.ConversationStorageCipher
+import com.bitchat.android.conversations.AndroidConversationStorageCipher
+import com.bitchat.android.conversations.ConversationStorageCipher
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser

@@ -2,9 +2,9 @@ package com.bitchat.android.chat
 
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.PeerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -42,7 +42,7 @@ class MeshDelegateHandlerStateContractTest {
     @Before
     fun setUp() {
         scope = TestScope(UnconfinedTestDispatcher())
-        com.bitchat.android.services.AppStateStore.clear()
+        com.bitchat.android.conversations.AppStateStore.clear()
         state = ChatState(scope)
         state.setNickname("Résumé")
         messages = MessageManager(state)
@@ -71,7 +71,7 @@ class MeshDelegateHandlerStateContractTest {
     @After
     fun tearDown() {
         scope.cancel()
-        com.bitchat.android.services.AppStateStore.clear()
+        com.bitchat.android.conversations.AppStateStore.clear()
     }
 
     @Test

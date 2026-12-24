@@ -4,13 +4,13 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.ProcessRestarter
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.routing.MessageOutboxStore
 import com.bitchat.android.services.routing.MessageRouter
 import com.bitchat.android.sync.GossipSyncManager

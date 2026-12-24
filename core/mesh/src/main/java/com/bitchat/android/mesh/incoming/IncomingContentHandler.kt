@@ -8,7 +8,7 @@ import com.bitchat.android.mesh.MeshBridgeTraffic
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.sync.PacketIdUtil
+import com.bitchat.android.protocol.sync.PacketIdUtil
 import com.bitchat.android.util.toHexString
 import java.util.Date
 

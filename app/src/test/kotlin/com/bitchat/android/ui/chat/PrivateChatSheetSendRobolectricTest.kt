@@ -4,10 +4,14 @@ import com.bitchat.android.chat.session.ConversationDeletionNotice
 import com.bitchat.android.chat.session.ConversationDirectory
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.session.PublicTimeline
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ConversationRepository
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.identity.PeerFingerprintManager
 import com.bitchat.android.language.EnglishApplication
 import com.bitchat.android.language.EnglishStrings
-import com.bitchat.android.mesh.peer.PeerFingerprintManager
 import com.bitchat.android.services.routing.MessageOutboxStore
 import com.bitchat.android.services.routing.MessageRouter
 import kotlinx.coroutines.test.advanceTimeBy
@@ -32,10 +36,6 @@ import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ConversationRepository
-import com.bitchat.android.services.InMemoryConversationStorageCipher
-import com.bitchat.android.services.SeenMessageStore
 import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull

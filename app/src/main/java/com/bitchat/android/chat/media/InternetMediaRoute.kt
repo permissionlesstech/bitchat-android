@@ -1,11 +1,11 @@
 package com.bitchat.android.chat.media
 
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.services.ContactDirectory
 
 /** Sends private media over the internet, to a contact away from the mesh or to a group. */
 internal class InternetMediaRoute(

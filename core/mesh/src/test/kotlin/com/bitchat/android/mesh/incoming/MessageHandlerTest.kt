@@ -5,7 +5,7 @@ import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.MeshBridgeTraffic
 import com.bitchat.android.mesh.MeshBridgeTrafficHandler
-import com.bitchat.android.mesh.peer.PeerInfo
+import com.bitchat.android.mesh.graph.MeshGraphService
 import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.AuthenticatedPeerState
@@ -13,6 +13,7 @@ import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.noise.AuthenticatedNoiseSession
@@ -20,7 +21,6 @@ import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
-import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.runBlocking
 import org.junit.After

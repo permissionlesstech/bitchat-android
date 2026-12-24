@@ -1,10 +1,10 @@
 package com.bitchat.android.services.routing
 
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.GeohashAliasRegistry
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.dm.AccountNostrConversations
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 
 /**
  * Finds every ID a peer is known by, so that a message queued under one ID can be found under

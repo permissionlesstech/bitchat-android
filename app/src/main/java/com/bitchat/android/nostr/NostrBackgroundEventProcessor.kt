@@ -4,6 +4,8 @@ import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.NotificationTextUtils
 import com.bitchat.android.language.appStrings
 import com.bitchat.android.nostr.dm.NostrDirectMessageHandler
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
@@ -24,8 +26,6 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.service.notifications.ChannelAttention
 import com.bitchat.android.service.notifications.ChannelNotificationMatcher
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.service.notifications.NotificationTextUtils
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

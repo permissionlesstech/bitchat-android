@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
@@ -18,7 +19,6 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.nostr.relay.RelayDirectory
-import com.bitchat.android.services.AppStateStore
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

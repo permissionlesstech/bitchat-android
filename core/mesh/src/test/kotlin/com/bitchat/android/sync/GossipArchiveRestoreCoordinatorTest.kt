@@ -1,5 +1,7 @@
 package com.bitchat.android.sync
 
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.IdentityAnnouncement
@@ -7,8 +9,6 @@ import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.spam.SpamFilter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher

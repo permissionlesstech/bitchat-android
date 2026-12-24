@@ -1,14 +1,14 @@
 package com.bitchat.android.mesh.engine
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.MeshDelegate
 import com.bitchat.android.mesh.MeshHooks
 import com.bitchat.android.mesh.SecurityManagerDelegate
 import com.bitchat.android.mesh.peer.AuthenticatedPeerStateCoordinator
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.mesh.peer.PeerManagerDelegate
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.sync.GossipSyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay

@@ -81,6 +81,10 @@ tasks.register("clientRewriteContractTest") {
     dependsOn(
         ":app:testDebugUnitTest",
         ":core:domain:testDebugUnitTest",
+        ":core:protocol:testDebugUnitTest",
+        ":core:identity:testDebugUnitTest",
+        ":core:conversations:testDebugUnitTest",
+        ":core:voice:testDebugUnitTest",
         ":core:mesh:testDebugUnitTest",
     )
 }

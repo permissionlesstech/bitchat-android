@@ -6,13 +6,13 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.service.notifications.NotificationContract.DM_CHANNEL_ID
 import com.bitchat.android.service.notifications.NotificationContract.EXTRA_OPEN_PRIVATE_CHAT
 import com.bitchat.android.service.notifications.NotificationContract.EXTRA_PEER_ID
 import com.bitchat.android.service.notifications.NotificationContract.EXTRA_SENDER_NICKNAME
 import com.bitchat.android.service.notifications.NotificationContract.FAVORITE_NOTIFICATION_REQUEST_CODE
 import com.bitchat.android.service.notifications.NotificationContract.favoriteNotificationId
-import com.bitchat.android.services.ContactDirectory
 
 /** Notifies of what a contact did: adding the user as a favorite, or verifying them. */
 internal class ContactNotifier(

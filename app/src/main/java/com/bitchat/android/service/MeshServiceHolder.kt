@@ -3,6 +3,7 @@ package com.bitchat.android.service
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket

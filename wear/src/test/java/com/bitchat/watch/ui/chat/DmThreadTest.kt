@@ -1,7 +1,7 @@
 package com.bitchat.watch.ui.chat
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.services.AppStateStore
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Test

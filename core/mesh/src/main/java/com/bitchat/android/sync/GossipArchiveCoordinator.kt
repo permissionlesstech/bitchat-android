@@ -2,6 +2,7 @@ package com.bitchat.android.sync
 
 import android.util.Log
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.sync.PacketIdUtil
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher

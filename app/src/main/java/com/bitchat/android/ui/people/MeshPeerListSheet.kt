@@ -2,6 +2,7 @@ package com.bitchat.android.ui.people
 
 import com.bitchat.android.chat.ConversationSummary
 import com.bitchat.android.chat.session.ConversationDeletionNotice
+import com.bitchat.android.conversations.ConversationStoreState
 import com.bitchat.android.core.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.ConfirmationDialog
 import com.bitchat.android.core.ui.SearchField
@@ -38,7 +39,6 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import kotlinx.coroutines.launch
-import com.bitchat.android.services.ConversationStoreState
 
 /**
  * Everyone we can talk to: conversations and favorites in one list, then the rest of the mesh or

@@ -461,7 +461,7 @@ class BluetoothPacketBroadcasterLinkGenerationTest {
             true
         }
 
-        val graph = com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+        val graph = com.bitchat.android.mesh.graph.MeshGraphService.getInstance()
         try {
             // Simulate a stale mesh graph showing origin and viewer as mutual direct neighbors
             // even though their direct link has dropped and this relay is the only working path.
@@ -503,7 +503,7 @@ class BluetoothPacketBroadcasterLinkGenerationTest {
             assertTrue("relay must fall back when pruning leaves no forwarding path", accepted)
             assertEquals(1, writes.get())
         } finally {
-            com.bitchat.android.services.meshgraph.MeshGraphService.resetForTesting()
+            com.bitchat.android.mesh.graph.MeshGraphService.resetForTesting()
             broadcaster.shutdown()
             tracker.stop()
         }

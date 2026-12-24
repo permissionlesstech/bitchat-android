@@ -3,12 +3,12 @@ package com.bitchat.android.chat.session
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.matchingUnreadAliases
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import com.bitchat.android.groups.GroupRuntime
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.service.notifications.NotificationManager
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.Dispatchers

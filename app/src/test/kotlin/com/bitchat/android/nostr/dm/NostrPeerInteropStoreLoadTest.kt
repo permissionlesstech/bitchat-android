@@ -1,6 +1,6 @@
 package com.bitchat.android.nostr.dm
 
-import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

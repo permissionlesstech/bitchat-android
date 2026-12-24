@@ -1,6 +1,7 @@
 package com.bitchat.android.chat.media
 
 import com.bitchat.android.R
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.groups.GroupIds
@@ -8,7 +9,6 @@ import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.services.AppStateStore
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

@@ -1,7 +1,7 @@
 package com.bitchat.android.chat
 
 import androidx.compose.runtime.Immutable
-import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.conversations.ContactDirectory
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

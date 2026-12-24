@@ -1,8 +1,8 @@
 package com.bitchat.android.features.video
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.services.AppStateStore
 import java.io.File
 import java.util.Date
 

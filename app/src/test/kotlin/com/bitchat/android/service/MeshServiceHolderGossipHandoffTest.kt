@@ -5,9 +5,9 @@ import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.protocol.sync.SyncTypeFlags
 import com.bitchat.android.sync.GossipMessageArchive
 import com.bitchat.android.sync.GossipSyncManager
-import com.bitchat.android.sync.SyncTypeFlags
 import java.io.File
 import java.util.Collections
 import java.util.concurrent.CountDownLatch

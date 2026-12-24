@@ -1,8 +1,8 @@
 package com.bitchat.android.bridge
 
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.mesh.peer.mergeTransportPeerInfo
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PeerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

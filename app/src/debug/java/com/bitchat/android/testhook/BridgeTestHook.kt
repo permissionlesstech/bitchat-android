@@ -5,6 +5,7 @@ import android.content.Intent
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.bridge.GeohashValidation
 import com.bitchat.android.bridge.fromNostrEvent
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -14,7 +15,6 @@ import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull

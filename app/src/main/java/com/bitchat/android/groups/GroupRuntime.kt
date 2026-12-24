@@ -2,6 +2,7 @@ package com.bitchat.android.groups
 
 import android.content.Context
 import com.bitchat.android.R
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
@@ -22,13 +23,12 @@ import com.bitchat.android.groups.crew.CrewSharingNotificationState
 import com.bitchat.android.groups.crew.CrewSharingSnapshot
 import com.bitchat.android.groups.crew.hasPreciseLocationPermission
 import com.bitchat.android.groups.crew.isSystemLocationEnabled
-import com.bitchat.android.mesh.GroupVoiceRoute
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.features.voice.GroupVoiceRoute
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.nostr.relay.NostrRelayManager
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.CoroutineScope

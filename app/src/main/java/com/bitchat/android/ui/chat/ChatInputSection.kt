@@ -131,7 +131,7 @@ fun ChatInputSection(
                 commandContext = commandContext,
                 mentionCandidates = mentionCandidates,
                 mentionPeerIdentities = mentionPeerIdentities,
-                onComplete = ::type
+                onComplete = { type(it) }
             )
             // In here too, so on a short screen the photo shrinks and the field does not.
             ComposerPanel(

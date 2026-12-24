@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh.peer
 
+import com.bitchat.android.model.PeerInfo
 import java.util.concurrent.ConcurrentHashMap
 
 /**

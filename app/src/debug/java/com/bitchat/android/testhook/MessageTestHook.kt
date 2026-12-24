@@ -2,11 +2,11 @@ package com.bitchat.android.testhook
 
 import android.content.Context
 import android.content.Intent
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.service.TransportBridgeService
-import com.bitchat.android.services.AppStateStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull

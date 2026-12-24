@@ -2,6 +2,7 @@ package com.bitchat.android.service.notifications
 
 import android.content.Context
 import com.bitchat.android.R
+import com.bitchat.android.conversations.NotificationTextUtils
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.language.appStrings
 

@@ -1,9 +1,9 @@
 package com.bitchat.android.nostr.dm
 
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.nostr.Bech32
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 
 /**
  * Classifies `nostr_<16hex>` conversations that belong to the account Nostr identity, as opposed

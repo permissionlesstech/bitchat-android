@@ -308,8 +308,8 @@ Core files:
 - `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt` (sendVoiceNote)
 - `core/domain/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt`
 - `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/Waveform.kt` (cache + extractor)
+- `core/voice/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/Waveform.kt` (cache + extractor)
 
 ### 4.2 Images
 
@@ -377,7 +377,7 @@ Files:
 
 - `app/src/main/java/com/bitchat/android/ui/message/MessageItem.kt`
 - `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/Waveform.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/Waveform.kt`
 
 ### 5.4 Image sending UX
 
@@ -467,8 +467,8 @@ Core protocol and transport:
 
 Audio capture and waveform:
 
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt` — MediaRecorder wrapper.
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/Waveform.kt` — cache + extractor + resampler.
+- `core/voice/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt` — MediaRecorder wrapper.
+- `core/voice/src/main/java/com/bitchat/android/features/voice/Waveform.kt` — cache + extractor + resampler.
 - `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt` — Compose waveform preview components.
 
 Image pipeline:

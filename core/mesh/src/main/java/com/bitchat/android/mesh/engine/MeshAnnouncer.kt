@@ -1,17 +1,17 @@
 package com.bitchat.android.mesh.engine
 
 import android.util.Log
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.MeshBridgeTraffic
+import com.bitchat.android.mesh.graph.GossipTLV
+import com.bitchat.android.mesh.graph.MeshGraphService
 import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.meshgraph.GossipTLV
-import com.bitchat.android.services.meshgraph.MeshGraphService
 
 /** Tells other peers who this one is, which peers it reaches directly, and when it leaves. */
 internal class MeshAnnouncer(

@@ -35,7 +35,7 @@ import com.bitchat.android.diagnostics.ConnectionType
 import com.bitchat.android.diagnostics.DebugScanResult
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.services.meshgraph.MeshGraphService
+import com.bitchat.android.mesh.graph.MeshGraphService
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.wifiaware.WifiAwareController
 

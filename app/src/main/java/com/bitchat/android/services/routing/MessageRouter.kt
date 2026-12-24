@@ -2,12 +2,12 @@ package com.bitchat.android.services.routing
 
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.nostr.dm.NostrTransport
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.services.BlockedPeerChecker
-import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

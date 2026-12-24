@@ -1,6 +1,7 @@
 package com.bitchat.android.chat.session
 
 import com.bitchat.android.R
+import com.bitchat.android.conversations.GeohashAliasRegistry
 import com.bitchat.android.language.appStrings
 import android.app.Application
 import androidx.annotation.StringRes
@@ -13,7 +14,6 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.NostrBackgroundRuntime
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
 import com.bitchat.android.nostr.geohash.GeohashMessageHandler

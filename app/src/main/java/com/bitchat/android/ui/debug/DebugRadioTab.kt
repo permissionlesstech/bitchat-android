@@ -24,7 +24,7 @@ import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.onboarding.rememberPermissionRequester
-import com.bitchat.android.sync.GCSFilter
+import com.bitchat.android.protocol.sync.GCSFilter
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlin.math.roundToInt
 

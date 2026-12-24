@@ -13,8 +13,7 @@ import org.junit.Test
  */
 class FileSizeTest {
 
-    private val root = generateSequence(File("").absoluteFile) { it.parentFile }
-        .first { File(it, "settings.gradle.kts").isFile }
+    private val root = ProjectFiles.root
 
     private val allowed: Map<String, Int> =
         File(root, "app/src/test/resources/architecture/oversized-files.txt").readLines()
@@ -22,7 +21,7 @@ class FileSizeTest {
             .associate { line -> line.substringAfter(' ') to line.substringBefore(' ').toInt() }
 
     private val oversized: Map<String, Int> =
-        listOf("app", "wear", "core/domain", "core/designsystem", "core/tor", "core/mesh")
+        ProjectFiles.modules
             .flatMap { module -> listOf("main", "debug").map { File(root, "$module/src/$it") } }
             .flatMap { sources ->
                 sources.walk().filter { it.extension == "kt" || it.extension == "java" }

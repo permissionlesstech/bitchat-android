@@ -3,6 +3,7 @@ package com.bitchat.watch.mesh
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.MeshCore
@@ -14,7 +15,6 @@ import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManagerDelegate
 import com.bitchat.android.mesh.peer.DirectLinkAnnouncementPolicy
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.sync.GossipSyncManager

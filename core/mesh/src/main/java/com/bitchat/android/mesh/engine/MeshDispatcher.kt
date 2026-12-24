@@ -1,9 +1,9 @@
 package com.bitchat.android.mesh.engine
 
 import com.bitchat.android.mesh.MeshTransport
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.service.TransportBridgeService
 
 /** Puts packets on this engine's transport and hands them to the other transports. */
 internal class MeshDispatcher(private val transport: MeshTransport) {

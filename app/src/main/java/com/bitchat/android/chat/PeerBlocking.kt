@@ -1,13 +1,13 @@
 package com.bitchat.android.chat
 
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.GeohashAliasRegistry
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.identity.PeerFingerprintManager
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.peer.PeerFingerprintManager
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.dm.AccountNostrConversations
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
 
 /**

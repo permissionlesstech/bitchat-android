@@ -23,6 +23,7 @@ import com.bitchat.android.chat.session.GroupChatSession
 import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.session.PrivateChatSession
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
@@ -42,7 +43,6 @@ import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.services.SeenMessageStore
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope
 

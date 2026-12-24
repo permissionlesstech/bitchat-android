@@ -3,9 +3,9 @@ package com.bitchat.android.mesh.bluetooth
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattServer
 import com.bitchat.android.mesh.bluetooth.BluetoothConnectionTracker.DeviceConnection
+import com.bitchat.android.mesh.graph.MeshGraphService
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.toHexString
 
 /** Sends a packet to every peer in reach, except the one who wrote it and the one it came from. */

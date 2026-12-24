@@ -7,8 +7,7 @@ import org.junit.Test
 /** Keeps the app's packages in layers: screens use the code below them, never the other way round. */
 class PackageDependencyTest {
 
-    private val root = generateSequence(File("").absoluteFile) { it.parentFile }
-        .first { File(it, "settings.gradle.kts").isFile }
+    private val root = ProjectFiles.root
     private val sources = File(root, "app/src/main/java/com/bitchat/android")
 
     @Test
@@ -34,7 +33,7 @@ class PackageDependencyTest {
     /** Otherwise a file could use a package's declarations without an import that shows it. */
     @Test
     fun `every file is in the folder of its package`() {
-        val misplaced = MODULES.map { File(root, "$it/src/main/java") }.flatMap { folder ->
+        val misplaced = ProjectFiles.modules.map { File(root, "$it/src/main/java") }.flatMap { folder ->
             folder.kotlinFiles().filterNot { file ->
                 val path = file.parentFile!!.relativeTo(folder).invariantSeparatorsPath
                 file.useLines { lines -> "package ${path.replace('/', '.')}" in lines.map(String::trim) }
@@ -50,6 +49,5 @@ class PackageDependencyTest {
         val WITH_SCREENS = setOf("core", "di", "hotspot", "navigation", "onboarding", "ui")
         val SCREEN_REFERENCE = Regex("""com\.bitchat\.android\.(ui|core\.ui)\.""")
         val FEATURE_REFERENCE = Regex("""com\.bitchat\.android\.ui\.(?!theme\.)""")
-        val MODULES = listOf("app", "wear", "core/domain", "core/designsystem", "core/tor", "core/mesh")
     }
 }

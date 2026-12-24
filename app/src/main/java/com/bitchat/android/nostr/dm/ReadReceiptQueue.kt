@@ -1,11 +1,11 @@
 package com.bitchat.android.nostr.dm
 
 import android.util.Log
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrProtocol
-import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay

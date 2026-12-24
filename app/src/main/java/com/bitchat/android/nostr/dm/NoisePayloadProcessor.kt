@@ -2,9 +2,12 @@ package com.bitchat.android.nostr.dm
 
 import android.app.Application
 import android.util.Log
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -14,9 +17,6 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.nostr.protocol.NostrIdentity
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.PrivateMessageOrigin
@@ -154,7 +154,7 @@ internal class NoisePayloadProcessor(
                 } else if (
                     !suppressUnread &&
                     isRecentForNotification(timestamp) &&
-                    com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(
+                    com.bitchat.android.conversations.ReactionNotificationPolicy.shouldNotify(
                         message,
                         myPeerIDProvider()
                     )

@@ -55,8 +55,7 @@ internal class AnnounceHandler(
             cached.peerID == peerID &&
             cached.payloadRef === packet.payload &&
             cached.signatureRef === packet.signature &&
-            cached.senderIDRef === packet.senderID &&
-            cached.announcement is com.bitchat.android.model.IdentityAnnouncement
+            cached.senderIDRef === packet.senderID
         ) {
             cached.announcement
         } else {
@@ -152,8 +151,8 @@ internal class AnnounceHandler(
 
         // Update mesh graph from gossip neighbors (only if TLV present)
         try {
-            val neighborsOrNull = com.bitchat.android.services.meshgraph.GossipTLV.decodeNeighborsFromAnnouncementPayload(packet.payload)
-            com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+            val neighborsOrNull = com.bitchat.android.mesh.graph.GossipTLV.decodeNeighborsFromAnnouncementPayload(packet.payload)
+            com.bitchat.android.mesh.graph.MeshGraphService.getInstance()
                 .updateFromAnnouncement(peerID, nickname, neighborsOrNull, packet.timestamp)
         } catch (_: Exception) { }
 

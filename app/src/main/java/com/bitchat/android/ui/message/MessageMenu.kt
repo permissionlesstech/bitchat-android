@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.message
 
 import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.model.remoteMedia
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
@@ -15,7 +16,6 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
-import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.media.canSaveToDownloads
 import com.bitchat.android.ui.media.isLiveVideo

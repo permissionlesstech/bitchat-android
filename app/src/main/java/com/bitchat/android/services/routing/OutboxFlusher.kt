@@ -1,10 +1,10 @@
 package com.bitchat.android.services.routing
 
 import android.util.Log
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.nostr.protocol.NostrProtocol
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.channels.SendChannel
 
 /**

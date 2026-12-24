@@ -3,14 +3,14 @@ package com.bitchat.android.testhook
 import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactDirectory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

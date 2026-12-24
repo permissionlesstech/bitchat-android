@@ -5,6 +5,8 @@ import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.sync.GCSFilter
+import com.bitchat.android.protocol.sync.SyncTypeFlags
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CoroutineScope

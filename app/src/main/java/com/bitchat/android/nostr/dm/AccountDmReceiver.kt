@@ -1,5 +1,7 @@
 package com.bitchat.android.nostr.dm
 
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -12,8 +14,6 @@ import com.bitchat.android.nostr.geohash.GeohashRepository
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.nostr.protocol.toHexString
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.PrivateMessageOrigin
@@ -165,7 +165,7 @@ internal class AccountDmReceiver(
             if (admitted &&
                 !suppressUnread &&
                 isRecentForNotification(messageTimestamp) &&
-                com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(
+                com.bitchat.android.conversations.ReactionNotificationPolicy.shouldNotify(
                     message,
                     myPeerIDProvider()
                 )

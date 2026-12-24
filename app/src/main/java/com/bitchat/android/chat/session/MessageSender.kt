@@ -11,6 +11,8 @@ import com.bitchat.android.chat.command.CommandHost
 import com.bitchat.android.chat.command.CommandProcessor
 import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.chat.privateComposerKey
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.GeohashAliasRegistry
 import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.language.appStrings
 import com.bitchat.android.model.BitchatMessageType
@@ -26,10 +28,8 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.model.ReplyTarget
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.dm.AccountNostrConversations
 import com.bitchat.android.nostr.dm.NostrPeerInteropStore
-import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ConversationAliasResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.routing.MessageRouter

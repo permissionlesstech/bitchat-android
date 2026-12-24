@@ -8,10 +8,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ConversationRepository
+import com.bitchat.android.conversations.ConversationStoreState
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ConversationRepository
-import com.bitchat.android.services.ConversationStoreState
 import com.bitchat.android.ui.chat.ChatViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import java.util.concurrent.CopyOnWriteArrayList

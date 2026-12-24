@@ -1,8 +1,8 @@
 package com.bitchat.android.chat.media
 
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 
 internal data class PrivateMediaRecipient(
     val conversationID: String,

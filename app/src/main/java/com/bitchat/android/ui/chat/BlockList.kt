@@ -7,8 +7,8 @@ import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.VerificationHandler
 import com.bitchat.android.chat.session.GeohashSession
 import com.bitchat.android.chat.session.PrivateChatSession
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.language.appStrings
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.people.BlockedPerson
 import com.bitchat.android.ui.people.blockedPeopleFrom

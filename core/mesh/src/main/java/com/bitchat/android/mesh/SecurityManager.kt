@@ -5,11 +5,11 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.incoming.VideoFrameDeduplicator
 import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.sync.PacketIdUtil
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
+import com.bitchat.android.protocol.sync.PacketIdUtil
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -191,9 +191,10 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             }
             cleanupWakeup.trySend(Unit)
             
-            if (result.response != null) {
+            val response = result.response
+            if (response != null) {
                 // Send handshake response through delegate
-                delegate?.sendHandshakeResponse(peerID, result.response)
+                delegate?.sendHandshakeResponse(peerID, response)
             }
             if (result.establishedNow) {
                 val authenticatedRemoteStaticKey = result.authenticatedRemoteStaticKey

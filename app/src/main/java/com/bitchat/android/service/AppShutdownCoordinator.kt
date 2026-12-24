@@ -3,12 +3,12 @@ package com.bitchat.android.service
 import android.app.Application
 import android.os.Process
 import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.ProcessRestarter
-import com.bitchat.android.services.AppStateStore
 import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton

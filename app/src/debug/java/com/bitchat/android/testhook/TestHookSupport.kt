@@ -2,9 +2,9 @@ package com.bitchat.android.testhook
 
 import android.content.Context
 import android.content.Intent
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest

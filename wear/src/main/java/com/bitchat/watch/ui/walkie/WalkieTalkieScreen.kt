@@ -15,13 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.walkie.WalkieReadiness
 import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.features.walkie.WalkieTransmitter
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer

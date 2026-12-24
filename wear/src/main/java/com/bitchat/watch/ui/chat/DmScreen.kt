@@ -22,8 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.PeerIdentity
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator

@@ -2,10 +2,10 @@ package com.bitchat.android.chat
 
 import android.content.Context
 import android.os.Build
+import com.bitchat.android.conversations.GeohashAliasRegistry
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.nostr.GeohashAliasRegistry
-import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

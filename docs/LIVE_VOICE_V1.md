@@ -308,15 +308,15 @@ The corresponding executable Android vectors live in
 
 ## Implementation references
 
-- `core/mesh/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt`
-- `core/mesh/src/main/java/com/bitchat/android/model/NoiseEncrypted.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/VoiceBurstPacket.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/LiveVoiceReceiver.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/InternetBurstPlayer.kt`
-- `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt`
+- `core/protocol/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt`
+- `core/protocol/src/main/java/com/bitchat/android/model/NoiseEncrypted.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/VoiceBurstPacket.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/LiveVoiceReceiver.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/InternetBurstPlayer.kt`
+- `core/voice/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt`
 - `app/src/main/java/com/bitchat/android/groups/GroupVoice.kt`
 - `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt`
-- `core/mesh/src/test/kotlin/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
+- `core/voice/src/test/kotlin/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/GroupLiveVoiceTest.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/InternetWalkiePlaybackTest.kt`

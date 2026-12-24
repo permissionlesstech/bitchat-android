@@ -15,13 +15,13 @@ import com.bitchat.android.chat.command.CommandProcessor
 import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.chat.session.ChatSessionScope
 import com.bitchat.android.chat.session.MeshAccess
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.language.appStrings
-import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
 import dagger.Lazy

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.verification
 
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.core.ui.ConfirmationDialog
 import com.bitchat.android.core.ui.component.paper.onHold
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
@@ -53,7 +54,6 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
-import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.people.conversationSecurityLabel
 import com.bitchat.android.ui.people.isFailedSession

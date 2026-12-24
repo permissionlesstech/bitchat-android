@@ -33,8 +33,8 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.voice.LiveVoicePreferences
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 

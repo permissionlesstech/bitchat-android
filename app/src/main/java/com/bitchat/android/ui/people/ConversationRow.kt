@@ -47,9 +47,9 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.PeerIdentity
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.chat.truncateNickname
 import com.bitchat.android.ui.crew.crewAlertText

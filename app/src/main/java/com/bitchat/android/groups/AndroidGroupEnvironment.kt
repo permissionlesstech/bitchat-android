@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
@@ -25,8 +27,6 @@ import com.bitchat.android.nostr.protocol.NostrIdentityBridge
 import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager

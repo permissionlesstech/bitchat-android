@@ -2,7 +2,9 @@ package com.bitchat.android.mesh
 
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
+import com.bitchat.android.identity.VerificationService
 import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.mesh.engine.DirectPeers
 import com.bitchat.android.mesh.engine.LiveFrameSender
@@ -21,18 +23,16 @@ import com.bitchat.android.mesh.engine.PrivateMediaSender
 import com.bitchat.android.mesh.engine.ReportedDirectPeers
 import com.bitchat.android.mesh.incoming.MessageHandler
 import com.bitchat.android.mesh.peer.AuthenticatedPeerStateCoordinator
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.mesh.peer.SecureAuthenticatedPeerStateStore
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.VerificationService
 import com.bitchat.android.sync.GossipSyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged

@@ -5,8 +5,8 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.groups.crew.CrewCheckInPayload
-import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ConversationListPreferences
 import java.util.Collections
 import java.util.WeakHashMap

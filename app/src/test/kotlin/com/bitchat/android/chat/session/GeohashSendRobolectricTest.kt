@@ -4,6 +4,7 @@ import android.app.Application
 import com.bitchat.android.R
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -14,7 +15,6 @@ import com.bitchat.android.language.EnglishApplication
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.nostr.relay.NostrRelayManager
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.DataManager
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred

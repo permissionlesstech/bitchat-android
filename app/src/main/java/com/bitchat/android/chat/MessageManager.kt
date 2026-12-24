@@ -1,11 +1,11 @@
 package com.bitchat.android.chat
 
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
-import com.bitchat.android.services.ContactDirectory
 import java.util.*
 import java.util.Collections
 
@@ -21,8 +21,8 @@ class MessageManager(private val state: ChatState) {
     // MARK: - Public Message Management
     
     fun addMessage(message: BitchatMessage) {
-        com.bitchat.android.services.AppStateStore.addPublicMessage(message)
-        state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
+        com.bitchat.android.conversations.AppStateStore.addPublicMessage(message)
+        state.setMessages(com.bitchat.android.conversations.AppStateStore.publicMessages.value)
     }
 
     // Log a system message into the main chat (visible to user)
@@ -51,22 +51,22 @@ class MessageManager(private val state: ChatState) {
     }
 
     fun clearMessages() {
-        com.bitchat.android.services.AppStateStore.clearPublicTimelines()
+        com.bitchat.android.conversations.AppStateStore.clearPublicTimelines()
         state.setMessages(emptyList())
         state.setChannelMessages(emptyMap())
     }
 
     /** `/clear` on mesh. Does not drop joined channel timelines. */
     fun clearMeshTimeline() {
-        com.bitchat.android.services.AppStateStore.clearPublicMessages()
+        com.bitchat.android.conversations.AppStateStore.clearPublicMessages()
         state.setMessages(emptyList())
     }
     
     // MARK: - Channel Message Management
     
     fun addChannelMessage(channel: String, message: BitchatMessage) {
-        com.bitchat.android.services.AppStateStore.addChannelMessage(channel, message)
-        state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+        com.bitchat.android.conversations.AppStateStore.addChannelMessage(channel, message)
+        state.setChannelMessages(com.bitchat.android.conversations.AppStateStore.channelMessages.value)
         
         // Update unread count if not currently viewing this channel
         // Consider both classic channels (state.currentChannel) and geohash location channel selection
@@ -87,20 +87,20 @@ class MessageManager(private val state: ChatState) {
     }
     
     fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
-        com.bitchat.android.services.AppStateStore
+        com.bitchat.android.conversations.AppStateStore
             .setChannelMessageWireID(channel, messageID, wireMessageID)
-        state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+        state.setChannelMessages(com.bitchat.android.conversations.AppStateStore.channelMessages.value)
     }
 
     fun clearChannelMessages(channel: String) {
-        com.bitchat.android.services.AppStateStore.clearChannelMessages(channel)
-        state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+        com.bitchat.android.conversations.AppStateStore.clearChannelMessages(channel)
+        state.setChannelMessages(com.bitchat.android.conversations.AppStateStore.channelMessages.value)
         clearChannelUnreadCount(channel)
     }
     
     fun removeChannelMessages(channel: String) {
-        com.bitchat.android.services.AppStateStore.clearChannelMessages(channel, remove = true)
-        state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+        com.bitchat.android.conversations.AppStateStore.clearChannelMessages(channel, remove = true)
+        state.setChannelMessages(com.bitchat.android.conversations.AppStateStore.channelMessages.value)
         
         val updatedUnread = state.getUnreadChannelMessagesValue().toMutableMap()
         updatedUnread.remove(channel)
@@ -118,7 +118,7 @@ class MessageManager(private val state: ChatState) {
     fun addPrivateMessage(peerID: String, message: BitchatMessage) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
-            com.bitchat.android.services.AppStateStore.addPrivateMessage(
+            com.bitchat.android.conversations.AppStateStore.addPrivateMessage(
                 conversationID,
                 message
             )
@@ -142,7 +142,7 @@ class MessageManager(private val state: ChatState) {
     ): Boolean {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
-            com.bitchat.android.services.AppStateStore.addPrivateMessageDurably(
+            com.bitchat.android.conversations.AppStateStore.addPrivateMessageDurably(
                 peerID = conversationID,
                 msg = message,
                 forceRead = forceRead
@@ -189,7 +189,7 @@ class MessageManager(private val state: ChatState) {
     fun addPrivateMessageNoUnread(peerID: String, message: BitchatMessage) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
-            com.bitchat.android.services.AppStateStore.addPrivateMessage(
+            com.bitchat.android.conversations.AppStateStore.addPrivateMessage(
                 peerID = conversationID,
                 msg = message,
                 forceRead = true
@@ -203,7 +203,7 @@ class MessageManager(private val state: ChatState) {
     
     fun clearPrivateMessages(peerID: String) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
-        com.bitchat.android.services.AppStateStore.deletePrivateConversation(conversationID)
+        com.bitchat.android.conversations.AppStateStore.deletePrivateConversation(conversationID)
         val updatedChats = state.getPrivateChatsValue().toMutableMap()
         updatedChats.keys.removeAll { key ->
             ContactDirectory.canonicalConversationId(key)
@@ -287,14 +287,14 @@ class MessageManager(private val state: ChatState) {
         }
     }
 
-    /** Like [com.bitchat.android.services.AppStateStore.claimFailedPrivateMessage], and shows it. */
+    /** Like [com.bitchat.android.conversations.AppStateStore.claimFailedPrivateMessage], and shows it. */
     fun claimFailedPrivateMessage(messageID: String): Boolean {
-        if (!com.bitchat.android.services.AppStateStore.claimFailedPrivateMessage(messageID)) return false
+        if (!com.bitchat.android.conversations.AppStateStore.claimFailedPrivateMessage(messageID)) return false
         // Taken from the store as a whole: later updates are only stored if they change what the
         // screen has, so it must not lag behind.
         state.setPrivateChats(
             ContactDirectory.canonicalizePrivateChats(
-                com.bitchat.android.services.AppStateStore.privateMessages.value
+                com.bitchat.android.conversations.AppStateStore.privateMessages.value
             )
         )
         return true
@@ -323,7 +323,7 @@ class MessageManager(private val state: ChatState) {
         if (updated) {
             state.setPrivateChats(updatedPrivateChats)
             // Keep process-wide store in sync to prevent snapshot overwrites resetting status
-            try { com.bitchat.android.services.AppStateStore.updatePrivateMessageStatus(messageID, status) } catch (_: Exception) { }
+            try { com.bitchat.android.conversations.AppStateStore.updatePrivateMessageStatus(messageID, status) } catch (_: Exception) { }
         }
         
         // Update in main messages
@@ -336,7 +336,7 @@ class MessageManager(private val state: ChatState) {
                 updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                 state.setMessages(updatedMessages)
                 // The store too, or the next message to arrive would bring the old status back.
-                com.bitchat.android.services.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
+                com.bitchat.android.conversations.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
             }
         }
 
@@ -353,7 +353,7 @@ class MessageManager(private val state: ChatState) {
                     channelMessagesList[channelMessageIndex] = channelMessagesList[channelMessageIndex].copy(deliveryStatus = finalStatus)
                     updatedChannelMessages[channel] = channelMessagesList
                     channelUpdated = true
-                    com.bitchat.android.services.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
+                    com.bitchat.android.conversations.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
                 }
             }
         }
@@ -364,14 +364,14 @@ class MessageManager(private val state: ChatState) {
 
     // Drop a blocked sender's messages from every geohash timeline
     fun removeGeohashMessagesFromSender(pubkeyHex: String) {
-        com.bitchat.android.services.AppStateStore.removeGeohashMessagesFromSender(pubkeyHex)
-        state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+        com.bitchat.android.conversations.AppStateStore.removeGeohashMessagesFromSender(pubkeyHex)
+        state.setChannelMessages(com.bitchat.android.conversations.AppStateStore.channelMessages.value)
     }
 
     // Drop a blocked sender's bridged messages from the public #mesh timeline
     fun removeBridgedMessagesFromSender(pubkeyHex: String) {
-        com.bitchat.android.services.AppStateStore.removeBridgedMessagesFromSender(pubkeyHex)
-        state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
+        com.bitchat.android.conversations.AppStateStore.removeBridgedMessagesFromSender(pubkeyHex)
+        state.setMessages(com.bitchat.android.conversations.AppStateStore.publicMessages.value)
     }
 
     // Remove a message from all locations (main timeline, private chats, channels)
@@ -383,7 +383,7 @@ class MessageManager(private val state: ChatState) {
             if (idx >= 0) {
                 list.removeAt(idx)
                 state.setMessages(list)
-                com.bitchat.android.services.AppStateStore.removePublicMessage(messageID)
+                com.bitchat.android.conversations.AppStateStore.removePublicMessage(messageID)
             }
         }
         // Private chats
@@ -401,7 +401,7 @@ class MessageManager(private val state: ChatState) {
             }
             if (changed) {
                 state.setPrivateChats(chats.filterValues { it.isNotEmpty() })
-                com.bitchat.android.services.AppStateStore.removePrivateMessage(messageID)
+                com.bitchat.android.conversations.AppStateStore.removePrivateMessage(messageID)
             }
         }
         // Channels
@@ -419,7 +419,7 @@ class MessageManager(private val state: ChatState) {
             }
             if (changed) {
                 state.setChannelMessages(chans)
-                com.bitchat.android.services.AppStateStore.removeChannelMessage(messageID)
+                com.bitchat.android.conversations.AppStateStore.removeChannelMessage(messageID)
             }
         }
     }

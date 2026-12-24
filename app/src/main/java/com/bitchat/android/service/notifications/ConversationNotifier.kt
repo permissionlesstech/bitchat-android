@@ -10,7 +10,9 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.LocusIdCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.service.ConversationNotificationReceiver
 import com.bitchat.android.service.notifications.NotificationContract.ACTION_MARK_CONVERSATION_READ
@@ -23,8 +25,6 @@ import com.bitchat.android.service.notifications.NotificationContract.GROUP_KEY_
 import com.bitchat.android.service.notifications.NotificationContract.KEY_TEXT_REPLY
 import com.bitchat.android.service.notifications.NotificationContract.NOTIFICATION_REQUEST_CODE
 import com.bitchat.android.service.notifications.NotificationContract.REPLY_NOT_SENT_NOTIFICATION_REQUEST_CODE
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.ContactIdentityResolver
 
 /** Notifies of the messages of direct and private group chats, one notification for each chat. */
 internal class ConversationNotifier(

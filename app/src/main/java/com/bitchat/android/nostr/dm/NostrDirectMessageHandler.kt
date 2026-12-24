@@ -2,6 +2,8 @@ package com.bitchat.android.nostr.dm
 
 import android.app.Application
 import android.util.Log
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayloadType
@@ -12,8 +14,6 @@ import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.nostr.protocol.NostrTimestampPolicy
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.notifications.NotificationFocusState
-import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.PrivateChatManager
 import kotlinx.coroutines.CoroutineDispatcher

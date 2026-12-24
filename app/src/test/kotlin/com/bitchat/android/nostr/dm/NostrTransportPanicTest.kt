@@ -1,11 +1,11 @@
 package com.bitchat.android.nostr.dm
 
 import android.os.Build
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrProtocol
-import com.bitchat.android.services.InMemoryConversationStorageCipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher

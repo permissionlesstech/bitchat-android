@@ -1,6 +1,7 @@
 package com.bitchat.android.bridge
 
 import android.content.Context
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.mesh.BridgeOutboundPolicy
@@ -9,7 +10,6 @@ import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrIdentityBridge
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import java.util.Date
 import java.util.concurrent.atomic.AtomicReference

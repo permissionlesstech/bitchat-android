@@ -2,6 +2,7 @@ package com.bitchat.android.di
 
 import android.content.Context
 import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -26,7 +27,6 @@ import com.bitchat.android.panic.ProcessRestarter
 import dagger.multibindings.IntoSet
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.diagnostics.TransportToggles
 import com.bitchat.android.wifiaware.WifiAwareController

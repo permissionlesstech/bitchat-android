@@ -1,9 +1,9 @@
 package com.bitchat.android.mesh.incoming
 
 import com.bitchat.android.favorites.FavoriteControlMessage
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 

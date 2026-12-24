@@ -1,13 +1,12 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.mesh.graph.MeshGraphService
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
-import com.bitchat.android.service.TransportBridgeService
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.sync.GossipSyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

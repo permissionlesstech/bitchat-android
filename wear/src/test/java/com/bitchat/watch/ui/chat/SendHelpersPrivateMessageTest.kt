@@ -1,7 +1,7 @@
 package com.bitchat.watch.ui.chat
 
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi

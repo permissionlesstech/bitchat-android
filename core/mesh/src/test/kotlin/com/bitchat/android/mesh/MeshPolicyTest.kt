@@ -1,9 +1,9 @@
 package com.bitchat.android.mesh
 
 import android.app.Application
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.sync.GossipSyncManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle

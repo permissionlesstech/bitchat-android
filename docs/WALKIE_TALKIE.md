@@ -180,19 +180,19 @@ gesture.
 | Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt`, `WalkieKeyDrawing.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
-| Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/features/walkie/WalkieTransmitter.kt` |
-| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/features/walkie/WalkieTalkieModel.kt` |
-| Internet walkie file playback (speaker routing, PCM loudness meter) | `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
+| Hold lifecycle (start, meter, tail, cap, cancel) | `core/voice/src/main/java/com/bitchat/android/features/walkie/WalkieTransmitter.kt` |
+| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/voice/src/main/java/com/bitchat/android/features/walkie/WalkieTalkieModel.kt` |
+| Internet walkie file playback (speaker routing, PCM loudness meter) | `core/voice/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
 | Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
 | Active talkers, playback loudness, tuning, BLE/internet dedup | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 
-Unit tests live in `core/mesh/src/test/kotlin/com/bitchat/android/ui/walkie/` (shared rules) and
+Unit tests live in `core/voice/src/test/kotlin/com/bitchat/android/features/walkie/` (shared rules) and
 `app/src/test/kotlin/com/bitchat/android/ui/walkie/` (phone deck).
 
 ## Wear OS
 
 The watch has the same walkie-talkie, built on the same shared code. It uses
-`WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from the `:core:mesh` module,
+`WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from the `:core:voice` module,
 so hold, tail, minimum length,
 60 s cap and cancel distance match the phone exactly. Only the screen is
 watch-specific.

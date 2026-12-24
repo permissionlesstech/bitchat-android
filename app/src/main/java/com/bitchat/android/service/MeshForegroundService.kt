@@ -191,7 +191,7 @@ class MeshForegroundService : LocalizedService() {
         if (!::peerAvailabilityNotifier.isInitialized) return
         if (updateJob?.isActive != true) {
             updateJob = scope.launch {
-                com.bitchat.android.services.AppStateStore.peers
+                com.bitchat.android.conversations.AppStateStore.peers
                     .map { peers -> peers.distinct().size }
                     .distinctUntilChanged()
                     .collect { peerCount ->
@@ -387,7 +387,7 @@ class MeshForegroundService : LocalizedService() {
             val service = MeshServiceHolder.getUnifiedOrCreate(applicationContext)
             service.startServices()
             try {
-                com.bitchat.android.services.ContactDirectory.initialize(applicationContext) { service }
+                com.bitchat.android.conversations.ContactDirectory.initialize(applicationContext) { service }
                 com.bitchat.android.services.routing.MessageRouter.getInstance(applicationContext, service)
             } catch (e: Exception) {
                 android.util.Log.e("MeshForegroundService", "Failed to initialize message router: ${e.message}")

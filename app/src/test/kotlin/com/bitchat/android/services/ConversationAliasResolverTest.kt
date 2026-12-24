@@ -1,6 +1,7 @@
 package com.bitchat.android.services
 
 import com.bitchat.android.chat.ChatState
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob

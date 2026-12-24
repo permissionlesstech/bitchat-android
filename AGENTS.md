@@ -57,9 +57,11 @@ with a specific destination.
 Navigation 3, Hilt DI, services, BLE/Wi-Fi mesh, Nostr, geohash, private groups,
 and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
 `:core:domain` (models & message identities), `:core:designsystem` (palette,
-peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and `:core:mesh`
-(shared protocol, Noise/crypto, identity, sync, favorites, spam, BLE mesh core,
-panic sandbox wipe, and conversation persistence). Shared Gradle conventions
+peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and five layers, each
+built only on the one before it: `:core:protocol` (wire format), `:core:identity`
+(keys, Noise, favorites, panic wipe), `:core:conversations` (message state and
+storage, received files, spam), `:core:voice` (live voice, walkie-talkie), and
+`:core:mesh` (mesh engine, BLE, peers, gossip sync). Shared Gradle conventions
 live in `build-logic/`. Module resources live in `src/main/` and JVM tests in
 `src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
 
@@ -69,8 +71,8 @@ example in `chat/`, `services/routing/`, `nostr/<layer>/`, or `features/<feature
 not import from `ui/`. `PackageDependencyTest`, `ModuleDependencyRulesTest`, and
 `FileSizeTest` enforce these layers and keep source files under 600 lines.
 
-Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,
-and `:core:mesh`; never copy shared Kotlin into `wear/src/`.
+Both `:app` and `:wear` use these modules directly, except that only `:app` uses
+`:core:tor`; never copy shared Kotlin into `wear/src/`.
 
 ## Build, Test & Development Commands
 

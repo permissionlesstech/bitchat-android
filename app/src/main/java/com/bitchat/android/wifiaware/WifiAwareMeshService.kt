@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.wifi.aware.WifiAwareManager
 import android.util.Log
 import androidx.annotation.RequiresPermission
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
@@ -15,14 +16,13 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.NoiseBridgePolicy
 import com.bitchat.android.mesh.PhoneMeshHooks
 import com.bitchat.android.mesh.PrivateMediaPreparation
+import com.bitchat.android.mesh.TransportBridgeService
 import com.bitchat.android.mesh.bluetooth.PowerManager
-import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.service.TransportBridgeService
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.sync.GossipSyncManager
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope

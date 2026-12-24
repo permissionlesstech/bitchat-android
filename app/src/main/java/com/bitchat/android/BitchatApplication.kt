@@ -89,7 +89,7 @@ class BitchatApplication : LocalizedApplication() {
         // AppStateStore merges any in-flight arrivals by message ID, so startup cannot replace
         // newer transport state with an older database snapshot.
         try {
-            com.bitchat.android.services.AppStateStore.initializeConversationPersistence(this)
+            com.bitchat.android.conversations.AppStateStore.initializeConversationPersistence(this)
         } catch (_: Exception) { }
 
         // Warm up Nostr identity to ensure npub is available for favorite notifications
@@ -117,7 +117,7 @@ class BitchatApplication : LocalizedApplication() {
 
         // Initialize Geohash Registries and encrypted Nostr peer interop store for persistence
         try {
-            com.bitchat.android.nostr.GeohashAliasRegistry.initialize(this)
+            com.bitchat.android.conversations.GeohashAliasRegistry.initialize(this)
             com.bitchat.android.nostr.geohash.GeohashConversationRegistry.initialize(this)
             com.bitchat.android.nostr.dm.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }

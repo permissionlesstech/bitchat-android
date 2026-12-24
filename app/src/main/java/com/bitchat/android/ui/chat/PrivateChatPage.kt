@@ -23,6 +23,7 @@ import com.bitchat.android.chat.attachmentChat
 import com.bitchat.android.chat.privateComposerKey
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.features.walkie.WalkieTarget
@@ -32,7 +33,6 @@ import com.bitchat.android.groups.crew.CrewMemberPin
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.onboarding.AccessPromptsViewModel
-import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.composer.appendMention
 import com.bitchat.android.ui.crew.CrewAlertBarHeight
 import com.bitchat.android.ui.media.FullScreenPhotoViewer

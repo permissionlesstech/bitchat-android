@@ -11,13 +11,13 @@ import org.junit.Test
  * - :core:domain is a leaf (no project dependencies)
  * - :core:tor is a leaf (no project dependencies)
  * - :core:designsystem depends only on :core:domain and never on Material3 (shared with Wear)
- * - :core:mesh depends only on :core:domain (shared with Wear)
- * - :wear depends on :core:{domain,designsystem,mesh} and never copies :app sources
+ * - :core:protocol, :core:identity, :core:conversations, :core:voice and :core:mesh are layers in
+ *   this order: each depends only on the one before it (all shared with Wear)
+ * - :wear depends on all of them and :core:designsystem, and never copies :app sources
  */
 class ModuleDependencyRulesTest {
 
-    private val root = generateSequence(File("").absoluteFile) { it.parentFile }
-        .first { File(it, "settings.gradle.kts").isFile }
+    private val root = ProjectFiles.root
 
     private val projectRef = Regex("""project\(\s*"(:[^"]+)"\s*\)""")
 
@@ -28,8 +28,10 @@ class ModuleDependencyRulesTest {
             .map { it.substringBefore("//") }
             .joinToString("\n")
 
-    private fun projectDependencies(relativePath: String): List<String> =
-        projectRef.findAll(stripComments(File(root, relativePath))).map { it.groupValues[1] }.toList()
+    private fun projectDependencies(relativePath: String, ignoreTests: Boolean = false): List<String> =
+        stripComments(File(root, relativePath)).lines()
+            .filterNot { ignoreTests && it.trim().startsWith("testImplementation") }
+            .flatMap { line -> projectRef.findAll(line).map { it.groupValues[1] } }
 
     @Test
     fun domainIsALeaf() {
@@ -52,17 +54,22 @@ class ModuleDependencyRulesTest {
     }
 
     @Test
-    fun meshDependsOnlyOnDomain() {
-        assertEquals(listOf(":core:domain"), projectDependencies("core/mesh/build.gradle.kts"))
+    fun meshLayersDependOnlyOnTheLayerBelow() {
+        listOf("domain", "protocol", "identity", "conversations", "voice", "mesh").zipWithNext { below, module ->
+            // Test fixtures of a lower layer are fine; they never reach the apps.
+            val dependencies = projectDependencies("core/$module/build.gradle.kts", ignoreTests = true)
+            assertEquals(":core:$module", listOf(":core:$below"), dependencies)
+        }
     }
 
     @Test
     fun wearConsumesCoreModulesWithoutSourceCopyTask() {
         val deps = projectDependencies("wear/build.gradle.kts").toSet()
-        assertEquals(setOf(":core:domain", ":core:designsystem", ":core:mesh"), deps)
+        val shared = listOf("domain", "designsystem", "protocol", "identity", "conversations", "voice", "mesh")
+        assertEquals(shared.map { ":core:$it" }.toSet(), deps)
         val wearBuild = stripComments(File(root, "wear/build.gradle.kts"))
         assertTrue(
-            "wear must consume :core:mesh directly rather than mirroring :app sources",
+            "wear must consume the :core modules directly rather than mirroring :app sources",
             !wearBuild.contains("syncSharedAppSources")
         )
     }

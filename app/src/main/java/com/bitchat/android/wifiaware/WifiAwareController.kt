@@ -393,7 +393,7 @@ object WifiAwareController {
             current
         }
         try { stopped?.stopServices() } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+        try { com.bitchat.android.conversations.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
         try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
     }
@@ -417,8 +417,8 @@ object WifiAwareController {
             current
         }
         try { stopped?.stopForPanic() } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
+        try { com.bitchat.android.conversations.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+        try { com.bitchat.android.conversations.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
     }
 
@@ -437,7 +437,7 @@ object WifiAwareController {
             if (service !== stoppedService) return
             service = null
             _running.value = false
-            try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+            try { com.bitchat.android.conversations.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
             clearDebugSnapshot()
         }
     }

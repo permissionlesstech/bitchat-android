@@ -1,6 +1,7 @@
 package com.bitchat.android.mesh.peer
 
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.PeerInfo
 
 /**
  * Reconciles peer state across BLE and Wi-Fi Aware when both transports know the same peer.

@@ -3,9 +3,9 @@ package com.bitchat.android.ui.debug
 import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.DebugScanResult
 import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
+import com.bitchat.android.mesh.graph.MeshGraphService.GraphEdge
+import com.bitchat.android.mesh.graph.MeshGraphService.GraphNode
 import com.bitchat.android.net.TorLogLine
-import com.bitchat.android.services.meshgraph.MeshGraphService.GraphEdge
-import com.bitchat.android.services.meshgraph.MeshGraphService.GraphNode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

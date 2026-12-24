@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.service.notifications.NotificationContract.DM_CHANNEL_ID
 import com.bitchat.android.service.notifications.NotificationContract.EXTRA_OPEN_PRIVATE_CHAT
 import com.bitchat.android.service.notifications.NotificationContract.EXTRA_PEER_ID
@@ -16,7 +17,6 @@ import com.bitchat.android.service.notifications.NotificationContract.GROUP_INVI
 import com.bitchat.android.service.notifications.NotificationContract.groupAdminNotificationId
 import com.bitchat.android.service.notifications.NotificationContract.groupInviteNotificationId
 import com.bitchat.android.service.notifications.NotificationContract.groupRemovedNotificationId
-import com.bitchat.android.services.ContactDirectory
 
 /** Notifies of changes to the user's own place in a private group. */
 internal class GroupNotifier(

@@ -6,6 +6,10 @@ import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ConversationRepository
+import com.bitchat.android.conversations.ConversationStorageCipher
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus

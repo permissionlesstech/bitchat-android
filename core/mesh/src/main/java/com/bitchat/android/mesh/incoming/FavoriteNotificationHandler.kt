@@ -20,9 +20,10 @@ internal class FavoriteNotificationHandler(
             val noiseKey = peerInfo?.noisePublicKey
             if (noiseKey != null) {
                 val changed = com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
-                if (control.npub != null) {
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, control.npub)
-                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(fromPeerID, control.npub)
+                val npub = control.npub
+                if (npub != null) {
+                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, npub)
+                    com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(fromPeerID, npub)
                 }
                 // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
                 if (!changed) return
@@ -35,7 +36,7 @@ internal class FavoriteNotificationHandler(
 
                 // Mirror the notice into the private conversation so it's visible while chatting
                 try {
-                    val conversationID = com.bitchat.android.services.ContactDirectory
+                    val conversationID = com.bitchat.android.conversations.ContactDirectory
                         .canonicalConversationId(fromPeerID)
                     val sysPrivate = com.bitchat.android.model.BitchatMessage.appNotice(
                         content = notice,

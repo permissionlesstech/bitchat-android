@@ -1,6 +1,7 @@
 package com.bitchat.android.sync
 
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.sync.PacketIdUtil
 import com.bitchat.android.util.toHexString
 
 /** One archive file operation, valid only while the archive is still at [generation]. */

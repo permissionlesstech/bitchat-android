@@ -2,13 +2,13 @@ package com.bitchat.android.nostr.dm
 
 import android.util.Base64
 import android.util.Log
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.services.ContactIdentityResolver
 import java.security.SecureRandom
 import java.util.*
 

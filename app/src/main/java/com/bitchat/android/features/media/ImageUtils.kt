@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.collection.LruCache
 import androidx.exifinterface.media.ExifInterface
+import com.bitchat.android.features.file.ImageBoundsCache
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream

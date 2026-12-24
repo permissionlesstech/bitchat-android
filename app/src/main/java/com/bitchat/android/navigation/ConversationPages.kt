@@ -3,7 +3,7 @@ package com.bitchat.android.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.bitchat.android.groups.GroupMember
-import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.ui.chat.ChatViewModel
 
 /**

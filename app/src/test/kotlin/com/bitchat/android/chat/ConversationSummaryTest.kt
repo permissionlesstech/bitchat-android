@@ -1,5 +1,6 @@
 package com.bitchat.android.chat
 
+import com.bitchat.android.conversations.PrivateMessageArrivalOrder
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.crew.CrewCheckInPayload
@@ -10,7 +11,6 @@ import com.bitchat.android.groups.crew.CrewTimed
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageAuthor
-import com.bitchat.android.services.PrivateMessageArrivalOrder
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

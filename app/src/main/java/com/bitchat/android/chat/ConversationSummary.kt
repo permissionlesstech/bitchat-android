@@ -1,6 +1,7 @@
 package com.bitchat.android.chat
 
 import com.bitchat.android.chat.command.actionLineOf
+import com.bitchat.android.conversations.PrivateMessageArrivalOrder
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.crew.CrewGroupPins
 import com.bitchat.android.groups.crew.CrewMemberPin
@@ -11,7 +12,6 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionHistory
 import com.bitchat.android.model.mediaFileName
-import com.bitchat.android.services.PrivateMessageArrivalOrder
 
 /**
  * Presence-independent presentation state for every retained private conversation, whether with

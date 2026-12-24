@@ -14,10 +14,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ReactionNotificationPolicy
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
-import com.bitchat.android.services.ReactionNotificationPolicy
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.MainActivity
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
