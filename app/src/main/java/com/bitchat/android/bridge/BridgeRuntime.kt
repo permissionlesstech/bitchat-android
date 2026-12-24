@@ -349,8 +349,7 @@ class BridgeRuntime internal constructor(
                 if (SpamFilter.shared.shouldHide(chatMessage, SpamFilter.nostrSenderKey(message.senderPubkey))) {
                     return false
                 }
-                AppStateStore.addPublicMessage(chatMessage)
-                return true
+                return AppStateStore.addPublicMessage(chatMessage)
             }
 
             override fun removeInjectedBridgeMessage(eventId: String) {

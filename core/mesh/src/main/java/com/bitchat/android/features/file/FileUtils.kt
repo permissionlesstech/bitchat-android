@@ -223,7 +223,11 @@ object FileUtils {
         val ext = extFromMime(lowerMime)
         var safeName = if (baseName.contains('.')) baseName else baseName + ext
         var idx = 1
-        while (java.io.File(dir, safeName).exists() && idx < 1000) {
+        // The system may have deleted the file of a message that is still shown.
+        fun isTaken(name: String) = java.io.File(dir, name).let {
+            it.exists() || com.bitchat.android.services.AppStateStore.isPublicMediaPath(it.absolutePath)
+        }
+        while (isTaken(safeName) && idx < 1000) {
             val dot = safeName.lastIndexOf('.')
             safeName = if (dot > 0) {
                 val b = safeName.substring(0, dot)

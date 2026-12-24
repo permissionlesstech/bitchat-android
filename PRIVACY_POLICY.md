@@ -38,7 +38,13 @@ bitchat is designed with privacy as its foundation. We believe private communica
    - Stored encrypted on your device
    - You can delete this at any time
 
-4. **Favorite Peers**
+4. **Nearby Chat History**
+   - Messages, photos, voice notes, videos and files of the public Nearby chat, sent and received
+   - Kept on your device for up to 6 hours after they were sent, so they are still there when you reopen the app, and deleted the next time the app runs after that
+   - Message contents are stored encrypted; media files are stored in the app's private storage
+   - You can delete it at any time with `/clear`
+
+5. **Favorite Peers**
    - Public keys of peers you mark as favorites
    - Stored only on your device
    - Allows you to recognize these peers in future sessions
@@ -137,6 +143,7 @@ bitchat does not knowingly collect information from children. The app has no age
 ## Data Retention
 
 - **Messages**: Deleted from memory when app closes (unless room retention is enabled)
+- **Nearby Chat**: Kept on your device for up to 6 hours (see above)
 - **Identity Key**: Persists until you delete the app
 - **Favorites**: Persist until you remove them or delete the app
 - **Everything Else**: Exists only during active sessions

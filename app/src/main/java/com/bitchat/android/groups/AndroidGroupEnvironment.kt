@@ -407,9 +407,9 @@ internal class AndroidGroupEnvironment(
         notifications.removeConversationShortcut(conversationID)
     }
 
-    override fun addSystemMessage(text: String) = AppStateStore.addPublicMessage(
-        BitchatMessage.appNotice(text)
-    )
+    override fun addSystemMessage(text: String) {
+        AppStateStore.addPublicMessage(BitchatMessage.appNotice(text))
+    }
 
     override fun isViewing(conversationID: String): Boolean =
         isInForeground() && AppStateStore.selectedPrivateChatPeer.value == conversationID

@@ -14,8 +14,10 @@ import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,12 +31,33 @@ import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Messages whose content is the path of a file. */
+internal val MEDIA_MESSAGE_TYPES = setOf(
+    BitchatMessageType.Audio,
+    BitchatMessageType.Image,
+    BitchatMessageType.File,
+    BitchatMessageType.Video
+)
+
+internal class AttachmentCandidate(val pathHash: ByteArray, val canonicalPath: String)
+
+internal inline fun <T> SQLiteDatabase.inTransaction(block: SQLiteDatabase.() -> T): T {
+    beginTransaction()
+    return try {
+        val result = block()
+        setTransactionSuccessful()
+        result
+    } finally {
+        endTransaction()
+    }
+}
+
 /** What the overview of a chat lists as shared. Voice notes are speech, not something to look up. */
 internal val SHARED_MEDIA_TYPES =
     setOf(BitchatMessageType.Image, BitchatMessageType.Video, BitchatMessageType.File)
 
 /**
- * Process-wide, serialized persistence for private conversations.
+ * Process-wide, serialized persistence for private conversations and the public mesh chat.
  *
  * Android's SQLite database is deliberately kept behind this small repository instead of leaking
  * cursors or database threading into the mesh and UI layers. Every mutation is queued on one
@@ -49,10 +72,12 @@ class ConversationRepository constructor(
         }
         .asCoroutineDispatcher(),
     databaseName: String = ConversationDatabase.DEFAULT_DATABASE_NAME,
-    storageCipher: ConversationStorageCipher = AndroidConversationStorageCipher()
+    storageCipher: ConversationStorageCipher = AndroidConversationStorageCipher(),
+    private val now: () -> Long = System::currentTimeMillis
 ) {
     companion object {
         private const val TAG = "ConversationRepository"
+        private const val NEARBY_EXPIRY_CHECK_MS = 15 * 60 * 1000L
 
         @Volatile
         private var instance: ConversationRepository? = null
@@ -75,6 +100,7 @@ class ConversationRepository constructor(
     )
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val initialized = AtomicBoolean(false)
+    private var nearbyRetentionJob: Job? = null
     private val _storeState =
         MutableStateFlow<ConversationStoreState>(ConversationStoreState.Loading)
     val storeState: StateFlow<ConversationStoreState> = _storeState.asStateFlow()
@@ -415,6 +441,78 @@ class ConversationRepository constructor(
         }
     }
 
+    // MARK: - Public mesh chat
+
+    /** Reads the stored public chat. Always calls [onLoaded], with nothing if it cannot be read. */
+    fun loadNearby(onLoaded: (NearbySnapshot) -> Unit) {
+        scope.launch {
+            var snapshot = NearbySnapshot(emptyList(), emptySet())
+            changeNearby("load") {
+                val (loaded, change) = load(now())
+                snapshot = loaded
+                change
+            }
+            onLoaded(snapshot)
+            keepNearbyRetention()
+        }
+    }
+
+    /** [onEvicted] names messages whose files had to go to make room for this one. */
+    fun recordNearby(message: BitchatMessage, onEvicted: (Set<String>) -> Unit) {
+        scope.launch {
+            val change = changeNearby("save") { record(message, now()) }
+            change?.evictedMessageIDs?.takeIf { it.isNotEmpty() }?.let(onEvicted)
+        }
+    }
+
+    /** Removes messages and their files. [forgottenKeys] stay hidden if a peer sends them again. */
+    fun forgetNearby(messageIDs: Set<String>, forgottenKeys: Set<String> = emptySet()) {
+        scope.launch { changeNearby("remove") { forget(messageIDs, forgottenKeys, now()) } }
+    }
+
+    fun clearNearby(forgottenKeys: Set<String>) {
+        scope.launch { changeNearby("clear") { clear(forgottenKeys, now()) } }
+    }
+
+    fun importNearby(messages: List<BitchatMessage>, onImported: (List<BitchatMessage>) -> Unit) {
+        scope.launch {
+            var imported = emptyList<BitchatMessage>()
+            changeNearby("import") {
+                imported = importArchived(messages, now())
+                NearbyChange()
+            }
+            if (imported.isNotEmpty()) onImported(imported)
+        }
+    }
+
+    /** Deletes the file of a message that was not let in, unless a stored one uses it as well. */
+    fun deleteUnusedMedia(message: BitchatMessage) {
+        scope.launch { changeNearby("clean up") { unusedMedia(message) } }
+    }
+
+    private inline fun changeNearby(
+        action: String,
+        change: NearbyHistory.() -> NearbyChange
+    ): NearbyChange? = try {
+        database.nearby.change().also { deleteStoredMedia(it.orphanedMediaPaths) }
+    } catch (error: Exception) {
+        Log.e(TAG, "Unable to $action public messages: ${error.message}")
+        null
+    }
+
+    private fun keepNearbyRetention() {
+        if (nearbyRetentionJob?.isActive == true) return
+        nearbyRetentionJob = scope.launch {
+            while (true) {
+                delay(NEARBY_EXPIRY_CHECK_MS)
+                changeNearby("expire") {
+                    expire(now())
+                    NearbyChange()
+                }
+            }
+        }
+    }
+
     private fun deleteStoredMedia(paths: Collection<String>) {
         if (paths.isEmpty()) return
         com.bitchat.android.features.file.FileUtils.deleteStoredMediaPaths(
@@ -424,6 +522,7 @@ class ConversationRepository constructor(
     }
 
     fun closeForTest() {
+        nearbyRetentionJob?.cancel()
         database.close()
     }
 }
@@ -486,7 +585,7 @@ internal class ConversationDatabase(
         const val MAX_MEDIA_BYTES = 256L * 1024L * 1024L
 
         internal const val DEFAULT_DATABASE_NAME = "private_conversations.db"
-        internal const val DATABASE_VERSION = 5
+        internal const val DATABASE_VERSION = 6
         private const val PRUNE_INTERVAL = 64
         private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
@@ -494,6 +593,9 @@ internal class ConversationDatabase(
 
     private val applicationContext = context.applicationContext
     private var writesSinceGlobalPrune = 0
+
+    /** The public chat keeps its own tables, so what strangers send cannot push out a private message. */
+    val nearby = NearbyHistory(this, storageCipher, maxMediaBytes)
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -604,6 +706,7 @@ internal class ConversationDatabase(
                 "ON deleted_private_messages(deleted_at)"
         )
         createPendingMediaDeletionsTable(db)
+        nearby.createTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -642,6 +745,11 @@ internal class ConversationDatabase(
         if (version == 4) {
             createPendingMediaDeletionsTable(db)
             version = 5
+        }
+        if (version == 5) {
+            nearby.createTables(db)
+            nearby.rememberUpgrade(db, System.currentTimeMillis())
+            version = 6
         }
         check(version == newVersion) {
             "Missing conversation database migration from $version to $newVersion"
@@ -1261,7 +1369,7 @@ internal class ConversationDatabase(
         )
     }
 
-    private fun rememberPendingMediaDeletionLocked(
+    internal fun rememberPendingMediaDeletionLocked(
         db: SQLiteDatabase,
         deletionID: String,
         path: String
@@ -1407,6 +1515,7 @@ internal class ConversationDatabase(
             delete("private_messages", null, null)
             delete("conversations", null, null)
             delete("deleted_private_messages", null, null)
+            nearby.deleteAllLocked(this)
             execSQL("DELETE FROM sqlite_sequence WHERE name = 'private_messages'")
         }
         writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { }
@@ -1817,7 +1926,7 @@ internal class ConversationDatabase(
      * The candidates no message uses. A file an undo may still need is left out as well:
      * [pendingMediaDeletions] returns it later. What [ignoredDeletionID] kept does not count.
      */
-    private fun unreferencedAttachmentPathsLocked(
+    internal fun unreferencedAttachmentPathsLocked(
         db: SQLiteDatabase,
         candidates: Collection<AttachmentCandidate>,
         ignoredDeletionID: String? = null
@@ -1834,9 +1943,10 @@ internal class ConversationDatabase(
         ignoredDeletionID: String? = null
     ): Boolean {
         val hash = pathHash.toHex().uppercase()
-        val args = mutableListOf(hash)
+        val args = mutableListOf(hash, hash)
         val sql = StringBuilder(
-            "SELECT (SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?)"
+            "SELECT (SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?)" +
+                " + (SELECT COUNT(*) FROM nearby_messages WHERE hex(path_hash) = ?)"
         )
         if (countPending) {
             sql.append(" + (SELECT COUNT(*) FROM pending_media_deletions WHERE hex(path_hash) = ?")
@@ -1853,7 +1963,7 @@ internal class ConversationDatabase(
         }
     }
 
-    private fun appOwnedCanonicalPath(value: String): String? {
+    internal fun appOwnedCanonicalPath(value: String): String? {
         val file = runCatching { File(value.trim()).canonicalFile }.getOrNull() ?: return null
         val roots = listOf(applicationContext.filesDir, applicationContext.cacheDir)
             .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
@@ -1876,18 +1986,6 @@ internal class ConversationDatabase(
         val messageCount: Long,
         val payloadBytes: Long,
         val mediaBytes: Long
-    )
-
-    private data class AttachmentCandidate(
-        val pathHash: ByteArray,
-        val canonicalPath: String
-    )
-
-    private val MEDIA_MESSAGE_TYPES = setOf(
-        BitchatMessageType.Audio,
-        BitchatMessageType.Image,
-        BitchatMessageType.File,
-        BitchatMessageType.Video
     )
 
     private fun pruneCandidatesLocked(
@@ -1980,17 +2078,6 @@ internal class ConversationDatabase(
             cursor.moveToFirst()
             cursor.getLong(0)
         }
-
-    private inline fun <T> SQLiteDatabase.inTransaction(block: SQLiteDatabase.() -> T): T {
-        beginTransaction()
-        return try {
-            val result = block()
-            setTransactionSuccessful()
-            result
-        } finally {
-            endTransaction()
-        }
-    }
 
     private fun BitchatMessage.toContentValues(
         conversationID: String,

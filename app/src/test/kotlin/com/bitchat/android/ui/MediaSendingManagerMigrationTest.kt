@@ -846,6 +846,23 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
+    fun `sending a failed public photo again keeps the one file both messages show`() {
+        val photo = java.io.File(
+            org.robolectric.RuntimeEnvironment.getApplication().filesDir, "images/outgoing/photo.jpg"
+        )
+        photo.parentFile!!.mkdirs()
+        file.copyTo(photo, overwrite = true)
+        manager.sendImageNote(null, null, photo.absolutePath)
+        val first = state.messages.value.single()
+        MessageManager(state).updateMessageDeliveryStatus(first.id, DeliveryStatus.Failed("synthetic"))
+
+        manager.retryFailedPublic(state.messages.value.single())
+
+        assertTrue(state.messages.value.single().id != first.id)
+        assertTrue(photo.isFile)
+    }
+
+    @Test
     fun `a failed public photo whose file is gone stays and says why`() {
         manager.sendImageNote(null, null, file.absolutePath)
         val messages = MessageManager(state)
