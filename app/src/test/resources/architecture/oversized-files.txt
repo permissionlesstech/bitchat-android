@@ -3,13 +3,11 @@
 2484 app/src/main/java/com/bitchat/android/nostr/NostrRelayManager.kt
 2346 app/src/main/java/com/bitchat/android/nostr/placefeed/PlaceFeedManager.kt
 2330 app/src/main/java/com/bitchat/android/ui/CrewRadarSheet.kt
-2300 core/mesh/src/main/java/com/bitchat/android/services/ConversationRepository.kt
 1973 app/src/main/java/com/bitchat/android/services/MessageRouter.kt
 1791 app/src/main/java/com/bitchat/android/wifiaware/WifiAwareMeshService.kt
 1784 core/mesh/src/main/java/com/bitchat/android/sync/GossipSyncManager.kt
 1689 app/src/main/java/com/bitchat/android/ui/MessageComponents.kt
 1626 app/src/main/java/com/bitchat/android/service/notifications/NotificationManager.kt
-1510 core/mesh/src/main/java/com/bitchat/android/services/AppStateStore.kt
 1473 app/src/debug/java/com/bitchat/android/testhook/TestHookDriver.kt
 1287 app/src/main/java/com/bitchat/android/ui/InputComponents.kt
 1267 app/src/main/java/com/bitchat/android/ui/AboutSheet.kt
