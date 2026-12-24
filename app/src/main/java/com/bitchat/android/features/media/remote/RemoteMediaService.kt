@@ -8,7 +8,6 @@ import androidx.annotation.StringRes
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
-import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.media.remote.RemoteMediaException.Reason
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.groups.GroupIds
@@ -367,7 +366,7 @@ class RemoteMediaService internal constructor(
             maxBytes = reference.sizeBytes + RemoteMediaCipher.OVERHEAD_BYTES
         )
         val content = RemoteMediaCipher.open(blob, reference)
-        val imageBounds = if (reference.messageType == BitchatMessageType.Image) requireSafeImage(content) else null
+        if (reference.messageType == BitchatMessageType.Image) requireSafeImage(content)
 
         // A saved file must end up either owned by its message or deleted, even during a panic wipe.
         withContext(NonCancellable) {
@@ -384,9 +383,6 @@ class RemoteMediaService internal constructor(
             } catch (error: Exception) {
                 throw RemoteMediaException(Reason.STORAGE, error)
             }
-            // Known before the message switches to the photo, so its card is laid out at the
-            // photo's shape from its first frame instead of resizing once the header is read.
-            imageBounds?.let { (width, height) -> ImageUtils.rememberImageBounds(path, width, height) }
             if (!AppStateStore.replacePrivateMessageContent(messageID, path)) {
                 FileUtils.deleteStoredMediaPaths(context, listOf(path))
                 throw RemoteMediaException(Reason.STORAGE)
@@ -394,11 +390,8 @@ class RemoteMediaService internal constructor(
         }
     }
 
-    /**
-     * A small file can still decode to a bitmap that exhausts memory, so check before showing it.
-     * Returns the image's width and height.
-     */
-    private fun requireSafeImage(content: ByteArray): Pair<Int, Int> {
+    /** A small file can still decode to a bitmap that exhausts memory, so check before showing it. */
+    private fun requireSafeImage(content: ByteArray) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(content, 0, content.size, bounds)
         if (bounds.outWidth !in 1..MAX_IMAGE_SIDE_PIXELS ||
@@ -406,7 +399,6 @@ class RemoteMediaService internal constructor(
         ) {
             throw RemoteMediaException(Reason.FAILED_SAFETY_CHECK)
         }
-        return bounds.outWidth to bounds.outHeight
     }
 
     // Lifecycle

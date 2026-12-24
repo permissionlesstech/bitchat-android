@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.features.media.ImageBounds
+import com.bitchat.android.features.media.ImageBoundsCache
 import com.bitchat.android.features.media.ImageUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,6 +19,9 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -25,29 +30,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.LocalPaperBubbleStyle
-import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.model.remoteMedia
 import androidx.compose.ui.platform.LocalDensity
-import java.text.SimpleDateFormat
 
 private val CHAT_IMAGE_CARD_WIDTH = 300.dp
 
+/** The mat around a photo inside its card. */
+private val PhotoMat = 5.dp
+
+/** A photo in its card. */
 @Composable
-fun ImageMessageItem(
+internal fun ImageMessageContent(
     message: BitchatMessage,
-    messages: List<BitchatMessage>,
-    currentUserNickname: String,
-    meshService: MeshService,
-    timeFormatter: SimpleDateFormat,
-    onNicknameClick: ((String) -> Unit)?,
-    onMessageLongPress: ((BitchatMessage) -> Unit)?,
-    onCancelTransfer: ((BitchatMessage) -> Unit)?,
+    galleryPaths: List<String>,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
-    galleryPaths: List<String>? = null,
-    modifier: Modifier = Modifier,
-    showSender: Boolean = true,
+    onCancelSend: (() -> Unit)?,
+    onLongPress: (() -> Unit)?,
 ) {
     val path = message.content.trim()
     // The photo sits on a thin mat inside its card, its corners following the card's.
@@ -58,12 +56,12 @@ fun ImageMessageItem(
     }
     var bmp by remember(path, cardWidthPx) { mutableStateOf(cachedBmp) }
     var decodeSettled by remember(path, cardWidthPx) { mutableStateOf(cachedBmp != null) }
-    // The photo's real dimensions, known before its pixels are: a photo we just sent has them
+    // The photo's real dimensions, known before its pixels are: one just sent or received has them
     // cached at save time, so its bubble takes its final shape on the first frame.
-    var bounds by remember(path) { mutableStateOf(ImageUtils.cachedImageBounds(path)) }
+    var bounds by remember(path) { mutableStateOf(ImageBoundsCache.get(path)) }
     LaunchedEffect(path, cardWidthPx) {
         if (bounds == null) {
-            bounds = withContext(Dispatchers.IO) { ImageUtils.readImageBounds(path) }
+            bounds = withContext(Dispatchers.IO) { ImageBoundsCache.read(path) }
         }
         if (bmp != null) {
             decodeSettled = true
@@ -77,41 +75,19 @@ fun ImageMessageItem(
         decodeSettled = true
     }
 
-    val imagePaths = galleryPaths ?: remember(messages) {
-        messages.mapNotNull { candidate ->
-            if (candidate.type == BitchatMessageType.Image && candidate.remoteMedia == null) {
-                candidate.content.trim().takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
-        }
-    }
-
-    MediaBubbleShell(
-        message = message,
-        currentUserNickname = currentUserNickname,
-        myPeerID = meshService.myPeerID,
-        showSender = showSender,
-        timeFormatter = timeFormatter,
-        onNicknameClick = onNicknameClick,
-        onLongPress = { onMessageLongPress?.invoke(message) },
-        modifier = modifier,
-        contentPadding = PaddingValues(5.dp),
-    ) {
-        ImageMessageCard(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            path = path,
-            bmp = bmp,
-            bounds = bounds,
-            decodeSettled = decodeSettled,
-            imagePaths = imagePaths,
-            imageShape = imageShape,
-            onImageClick = onImageClick,
-            onCancelTransfer = onCancelTransfer,
-            onLongPress = { onMessageLongPress?.invoke(message) },
-        )
-    }
+    ImageMessageCard(
+        path = path,
+        bmp = bmp,
+        bounds = bounds,
+        decodeSettled = decodeSettled,
+        imagePaths = galleryPaths,
+        imageShape = imageShape,
+        sendProgress = message.sendProgress,
+        onImageClick = onImageClick,
+        onCancelSend = onCancelSend,
+        onLongPress = onLongPress,
+        modifier = Modifier.padding(PhotoMat),
+    )
 }
 
 /** Proportions assumed for a photo whose dimensions are not known yet (a photo-like 4:3). */
@@ -120,17 +96,17 @@ private const val PLACEHOLDER_ASPECT = 4f / 3f
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ImageMessageCard(
-    message: BitchatMessage,
-    currentUserNickname: String,
     path: String,
     bmp: android.graphics.Bitmap?,
-    bounds: ImageUtils.ImageBounds?,
+    bounds: ImageBounds?,
     decodeSettled: Boolean,
     imagePaths: List<String>,
     imageShape: androidx.compose.foundation.shape.RoundedCornerShape,
+    sendProgress: Float?,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
-    onCancelTransfer: ((BitchatMessage) -> Unit)?,
+    onCancelSend: (() -> Unit)?,
     onLongPress: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalPaperPalette.current
     if (bmp == null && decodeSettled) {
@@ -138,20 +114,14 @@ private fun ImageMessageCard(
             text = stringResource(com.bitchat.android.R.string.image_unavailable),
             style = MaterialTheme.typography.bodyMedium,
             color = LocalPaperBubbleStyle.current?.muted ?: palette.inkMuted,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = modifier.padding(horizontal = 10.dp, vertical = 6.dp),
         )
         return
     }
     val aspect = (bounds?.aspectRatio ?: bmp?.let { it.width.toFloat() / it.height.toFloat() })
         ?.takeIf { it.isFinite() && it > 0f }
         ?: PLACEHOLDER_ASPECT
-    val progressFraction: Float? = when (val st = message.deliveryStatus) {
-        is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered -> if (st.total > 0) st.reached.toFloat() / st.total.toFloat() else 0f
-        else -> null
-    }
-    val sending = progressFraction != null && progressFraction < 1f && message.sender == currentUserNickname
-    val showCancel = message.sender == currentUserNickname &&
-        message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered
+    val sending = rememberSendProgress(sendProgress)
     // A photo decoded after the bubble appeared fades up out of its well instead of popping in.
     val reveal = remember(path) { Animatable(if (bmp != null) 1f else 0f) }
     LaunchedEffect(bmp != null) {
@@ -163,7 +133,7 @@ private fun ImageMessageCard(
     // occupy exactly the same box. Overlays (cancel, progress) live inside it and can
     // never widen the bubble.
     Box(
-        modifier = Modifier
+        modifier = modifier
             .widthIn(max = 264.dp)
             .heightIn(max = 360.dp)
             .aspectRatio(aspect)
@@ -172,40 +142,44 @@ private fun ImageMessageCard(
     ) {
         if (bmp != null) {
             val img = remember(bmp) { bmp.asImageBitmap() }
-            val imageModifier = Modifier
-                .matchParentSize()
-                .graphicsLayer { alpha = reveal.value }
-                .combinedClickable(
-                    onClick = {
-                        val currentIndex = imagePaths.indexOf(path)
-                        onImageClick?.invoke(path, imagePaths, currentIndex)
-                    },
-                    onLongClick = { onLongPress?.invoke() },
-                )
-            if (sending) {
-                // Tiles develop into the photo as fragments reach the mesh.
+            // Tiles develop into the photo as fragments reach the mesh. Once sent, the whole photo
+            // comes up under them, so the tiles still missing fade in together.
+            if (sending.isShown) {
                 BlockRevealImage(
                     bitmap = img,
-                    progress = progressFraction,
+                    progress = { sending.fraction },
                     blocksX = 12,
                     blocksY = 8,
-                    modifier = imageModifier
-                )
-            } else {
-                Image(
-                    bitmap = img,
-                    contentDescription = stringResource(com.bitchat.android.R.string.cd_image),
-                    modifier = imageModifier,
-                    contentScale = ContentScale.Fit
+                    modifier = Modifier.matchParentSize().graphicsLayer { alpha = reveal.value },
                 )
             }
+            Image(
+                bitmap = img,
+                contentDescription = stringResource(com.bitchat.android.R.string.cd_image),
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = reveal.value * (1f - sending.presence) }
+                    .combinedClickable(
+                        onClick = {
+                            val currentIndex = imagePaths.indexOf(path)
+                            onImageClick?.invoke(path, imagePaths, currentIndex)
+                        },
+                        onLongClick = { onLongPress?.invoke() },
+                    ),
+                contentScale = ContentScale.Fit
+            )
         }
-        if (showCancel) {
+        AnimatedVisibility(
+            visible = onCancelSend != null,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.STANDARD_MS)),
+            modifier = Modifier.align(Alignment.TopEnd),
+        ) {
             com.bitchat.android.core.ui.component.paper.PaperIconButton(
                 icon = PaperIcons.Close,
                 contentDescription = stringResource(com.bitchat.android.R.string.cd_cancel),
-                onClick = { onCancelTransfer?.invoke(message) },
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                onClick = { onCancelSend?.invoke() },
+                modifier = Modifier.padding(8.dp),
                 size = 30.dp,
                 iconSize = 15.dp,
                 filled = true,
@@ -213,12 +187,13 @@ private fun ImageMessageCard(
                 tint = palette.onInk,
             )
         }
-        if (sending) {
+        if (sending.isShown) {
             com.bitchat.android.core.ui.component.paper.PaperProgressBar(
-                fraction = progressFraction,
+                fraction = sending.fraction,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(10.dp),
+                    .padding(10.dp)
+                    .graphicsLayer { alpha = sending.presence },
                 color = palette.action,
             )
         }

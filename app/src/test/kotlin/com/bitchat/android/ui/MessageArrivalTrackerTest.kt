@@ -202,4 +202,16 @@ class MessageArrivalTrackerTest {
 
         assertEquals(setOf("x", "y"), tracker.known)
     }
+
+    @Test
+    fun `a live voice note that takes the ID of its recording does not arrive again`() {
+        val tracker = MessageArrivalTracker()
+        val before = msg("a")
+        val live = msg("live").copy(senderPeerID = "0000000000000001", timestamp = Date(5))
+        tracker.arrivals(listOf(before, live))
+
+        val recorded = live.copy(id = "recorded")
+        assertTrue(tracker.arrivals(listOf(before, recorded)).isEmpty())
+        assertEquals(setOf("c"), tracker.arrivals(listOf(before, recorded, msg("c"))))
+    }
 }

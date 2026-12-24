@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
@@ -47,6 +48,12 @@ fun resampleWave(values: FloatArray, target: Int): FloatArray {
 
 object AudioWaveformExtractor {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    /** The waveform of the note at [path], kept in [VoiceWaveformCache]; null if it cannot be read. */
+    suspend fun load(path: String, sampleCount: Int = 120): FloatArray? =
+        VoiceWaveformCache.get(path) ?: withContext(Dispatchers.IO) {
+            runCatching { extract(path, sampleCount) }.getOrNull()?.also { VoiceWaveformCache.put(path, it) }
+        }
 
     fun extractAsync(path: String, sampleCount: Int = 120, onComplete: (FloatArray?) -> Unit) {
         scope.launch {
