@@ -195,7 +195,7 @@ private fun Topology(
             modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = 12.dp)
         )
         // The gaps between the chips are theirs, so that they come and go with them.
-        Box(Modifier.easedTextHeight().padding(start = PaperSpacing.Card, top = 8.dp, bottom = 8.dp)) {
+        Box(Modifier.padding(start = PaperSpacing.Card, top = 8.dp, bottom = 8.dp)) {
             PaperRevealEach(
                 items = snapshot.nodes,
                 itemKey = { it.peerID },

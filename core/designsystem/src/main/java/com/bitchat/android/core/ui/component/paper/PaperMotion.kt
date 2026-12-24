@@ -28,10 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.easedHeight
 import com.bitchat.android.ui.theme.BitchatMotion
 
@@ -65,6 +72,8 @@ enum class PaperRevealStyle(private val enter: EnterTransition, private val exit
     ),
     ;
 
+    internal val clip: Modifier get() = if (this == Row) ClipBelow else Modifier
+
     // Compose does not mirror these for scripts written from the right.
     internal fun enter(direction: LayoutDirection) =
         if (this == Inline && direction == LayoutDirection.Rtl) InlineRtlEnter else enter
@@ -77,6 +86,19 @@ private val InlineRtlEnter =
     fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandIn(room(), AbsoluteAlignment.CenterRight, clip = false)
 private val InlineRtlExit =
     fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkOut(room(), AbsoluteAlignment.CenterRight, clip = false)
+
+/**
+ * Keeps what is still on its way in or out from lying over what is below it, which has yet to make
+ * room. Not over the shadow of a card, which reaches past it.
+ */
+private val ClipBelow = Modifier.clip(object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rectangle(
+        Rect(-FAR_OUT, -FAR_OUT, FAR_OUT, size.height + with(density) { ShadowRoom.toPx() })
+    )
+})
+
+private val ShadowRoom = 12.dp
+private const val FAR_OUT = 1e5f
 
 private fun <T> room(): FiniteAnimationSpec<T> = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
 
@@ -97,7 +119,7 @@ fun <T : Any> PaperReveal(
     val held = remember { Held<T>() }
     if (value != null) held.value = value
     val direction = LocalLayoutDirection.current
-    AnimatedVisibility(value != null, modifier, style.enter(direction), style.exit(direction)) {
+    AnimatedVisibility(value != null, modifier.then(style.clip), style.enter(direction), style.exit(direction)) {
         (value ?: held.value)?.let { content(it) }
     }
 }
@@ -133,7 +155,7 @@ fun <S> PaperSwap(
     }
     AnimatedContent(
         targetState = state,
-        modifier = modifier,
+        modifier = modifier.then(ClipBelow),
         contentAlignment = placement,
         contentKey = contentKey,
         transitionSpec = {
@@ -167,7 +189,7 @@ fun <T : Any> PaperRevealEach(
         container {
             shown.forEach { row ->
                 key(row.key) {
-                    AnimatedVisibility(row.visibility, enter = style.enter(direction), exit = style.exit(direction)) {
+                    AnimatedVisibility(row.visibility, style.clip, style.enter(direction), style.exit(direction)) {
                         // Inside, as it would give an arriving row its full room at once.
                         Box(Modifier.animateBounds(this@LookaheadScope, boundsTransform = Gliding)) {
                             content(row.value)
@@ -214,8 +236,9 @@ private class HeldRows<T> {
             // Read here, so that the end of its exit asks for the update that lets go of it.
             val hasLeft = row.visibility.isIdle && !row.visibility.currentState
             if (!hasLeft) {
-                val previous = before.orEmpty().getOrNull(index - 1)
-                next.add(next.indexOf(previous) + 1, row)
+                // After the nearest one before it that is still here; that itself may just have left.
+                val previous = (index - 1 downTo 0).map { next.indexOf(before.orEmpty()[it]) }.firstOrNull { it >= 0 }
+                next.add((previous ?: -1) + 1, row)
             }
         }
         rows = next

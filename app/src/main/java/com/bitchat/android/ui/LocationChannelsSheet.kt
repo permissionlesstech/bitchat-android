@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.draw.clipToBounds
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.res.pluralStringResource
 import com.bitchat.android.util.RtlBidiHelper
@@ -176,17 +177,15 @@ fun LocationChannelsSheet(
     val showNearbyLoading = nearbyChannels.isEmpty() &&
         permissionState == LocationChannelManager.PermissionState.AUTHORIZED &&
         locationServicesEnabled
-    // A nearby channel from the last time is only outside the list until the first fix fills it.
-    val teleportedChannel = selectedChannelOutsideNearby?.takeUnless {
-        showNearbyLoading && locationManager.isSelectedChannelLiveDerived(it)
-    }
     val locationBlock = when {
         !locationServicesEnabled ||
             permissionState != LocationChannelManager.PermissionState.AUTHORIZED -> LocationBlock.ASK
         showNearbyLoading -> LocationBlock.SEARCHING
         else -> LocationBlock.CHANNELS
     }
-    val shownChannels = lastShown(nearbyChannels.takeIf { it.isNotEmpty() }).orEmpty()
+    // Together, so that names from before location was switched off never end up on other places.
+    val (shownChannels, shownNames) = lastShown((nearbyChannels to locationNames).takeIf { it.first.isNotEmpty() })
+        ?: (nearbyChannels to locationNames)
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -224,7 +223,7 @@ fun LocationChannelsSheet(
                     }
 
                     item(key = "teleported_card") {
-                        PaperReveal(teleportedChannel) { channel ->
+                        PaperReveal(selectedChannelOutsideNearby) { channel ->
                             val isBookmarked = channel.geohash.lowercase() in bookmarks
 
                             PaperGroup(
@@ -236,7 +235,7 @@ fun LocationChannelsSheet(
                                     titleIsGeohash = true,
                                     subtitle = bookmarkNames[channel.geohash]
                                         ?: levelName(channel.level),
-                                    isSelected = channel == teleportedChannel,
+                                    isSelected = channel == selectedChannelOutsideNearby,
                                     participantCount = geohashParticipantCounts[channel.geohash] ?: 0,
                                     trailingContent = {
                                         ChannelBookmarkButton(
@@ -282,8 +281,8 @@ fun LocationChannelsSheet(
                                         else -> locationAccess.blocker.description
                                     }
                                 )
-                                val shownNames = lastShown(locationNames.takeIf { it.isNotEmpty() }).orEmpty()
-                                PaperSwap(locationBlock) { block ->
+                                // Clipped: its rows would otherwise lie over the one below until it made room.
+                                PaperSwap(locationBlock, modifier = Modifier.clipToBounds()) { block ->
                                     Column {
                                         when (block) {
                                             // Location is asked for here, by the feature that needs it.

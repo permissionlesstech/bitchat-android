@@ -180,6 +180,8 @@ fun MeshPeerListSheet(
     )
 
     var showsNewGroup by rememberSaveable { mutableStateOf(false) }
+    // Not saved: this page may be gone, under the chat of the new group, before the sheet is.
+    var isNewGroupClosing by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf<ConversationSummary?>(null) }
     var leavingChannel by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -497,12 +499,19 @@ fun MeshPeerListSheet(
         }
     }
 
-    if (showsNewGroup) {
+    if (showsNewGroup || isNewGroupClosing) {
         NewGroupSheet(
             viewModel = viewModel,
             accessPrompts = accessPrompts,
             // A created group opens its own chat on top of this page.
-            onDismiss = { showsNewGroup = false }
+            onCreated = {
+                isNewGroupClosing = true
+                showsNewGroup = false
+            },
+            onDismiss = {
+                isNewGroupClosing = false
+                showsNewGroup = false
+            }
         )
     }
     unblocking?.let { (conversationID, name) ->

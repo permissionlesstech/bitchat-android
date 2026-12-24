@@ -1010,9 +1010,9 @@ private fun ClusterList(
     onDismiss: () -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    // Stays in the order it opened in, so that no row moves away from under a finger.
-    val order = remember(geohashes) { geohashes.sortedByDescending { snapshot.channel(it)?.people ?: 0 } }
-    val channels = remember(order, snapshot) { order.mapNotNull(snapshot::channel) }
+    val channels = remember(geohashes, snapshot) {
+        geohashes.mapNotNull(snapshot::channel).sortedByDescending { it.people }
+    }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatValue(

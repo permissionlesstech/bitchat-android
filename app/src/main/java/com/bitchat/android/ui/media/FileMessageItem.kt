@@ -67,7 +67,13 @@ internal fun FileMessageContent(
             StoredFile(isThere = file.isFile, sizeBytes = file.length())
         }
     }
-    PaperSwap(stored?.isThere == false) { isGone ->
+    val file = stored
+    if (file == null) {
+        // Every row that scrolls in passes through here, and must not then fade into what it is.
+        FileCard(message, path, sizeBytes = null, onCancelSend, onLongPress)
+        return
+    }
+    PaperSwap(!file.isThere) { isGone ->
         if (isGone) {
             Text(
                 text = stringResource(R.string.file_unavailable),
@@ -77,7 +83,7 @@ internal fun FileMessageContent(
             )
         } else {
             // A file that is gone has no size to tell while its card fades out.
-            FileCard(message, path, stored?.takeIf { it.isThere }?.sizeBytes, onCancelSend, onLongPress)
+            FileCard(message, path, file.takeIf { it.isThere }?.sizeBytes, onCancelSend, onLongPress)
         }
     }
 }

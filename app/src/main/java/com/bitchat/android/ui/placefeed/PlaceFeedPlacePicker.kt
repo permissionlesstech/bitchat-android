@@ -13,7 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -51,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -203,8 +201,10 @@ internal fun PlaceFeedPlacePicker(
                         else -> NearbyBlock.PLACES
                     }
                     val shownBlocker = lastShown(locationBlocker.takeIf { block == NearbyBlock.ASK })
-                    val shownPlaces = lastShown(nearby.takeIf { it.isNotEmpty() }).orEmpty()
-                    val shownNames = lastShown(locationNames.takeIf { it.isNotEmpty() }).orEmpty()
+                    // Together, so that names from before location was switched off never end up on
+                    // other places.
+                    val (shownPlaces, shownNames) = lastShown((nearby to locationNames).takeIf { nearby.isNotEmpty() })
+                        ?: (nearby to locationNames)
                     PaperSwap(block) { shown ->
                         Column {
                             when (shown) {
@@ -360,19 +360,15 @@ private fun PlaceRow(
                 }
             }
         }
-        val checkAlpha by animateFloatAsState(
-            targetValue = if (selected) 1f else 0f,
-            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-            label = "placeCheck"
-        )
-        Icon(
-            imageVector = PaperIcons.Check,
-            contentDescription = null,
-            tint = palette.ink,
-            modifier = Modifier
-                .size(20.dp)
-                .graphicsLayer { alpha = checkAlpha }
-        )
+        // Every place but one is without it, and has its room for the name.
+        if (selected) {
+            Icon(
+                imageVector = PaperIcons.Check,
+                contentDescription = null,
+                tint = palette.ink,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

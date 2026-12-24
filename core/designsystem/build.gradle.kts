@@ -11,7 +11,8 @@ android {
 dependencies {
     api(project(":core:domain"))
     api(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.animation)
+    // Part of the motion helpers' own signatures.
+    api(libs.androidx.compose.animation)
 
     testImplementation(libs.junit)
 }

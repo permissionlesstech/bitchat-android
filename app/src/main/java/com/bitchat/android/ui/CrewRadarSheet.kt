@@ -1017,8 +1017,12 @@ private fun Radar(
         is CrewRadarCenter.Member -> null
         is CrewRadarCenter.Middle -> RadarMark.MIDDLE
     }
-    val motion = remember { CrewRadarMotion() }
+    val motion = remember { CrewRadarMotion().apply { isOpening = true } }
     LaunchedEffect(motion) { motion.run() }
+    LaunchedEffect(motion) {
+        delay(RADAR_OPENING_MS)
+        motion.isOpening = false
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1413,6 +1417,9 @@ internal fun radarScaleMeters(farthestMeters: Double): Double =
         ?: RADAR_RING_STEPS_METERS.last())
 
 private const val RADAR_RINGS = 3
+
+/** What reaches the radar while its sheet comes up is simply there. */
+private const val RADAR_OPENING_MS = 300L
 
 private val RADAR_RING_STEPS_METERS = listOf(
     20.0, 50.0, 100.0, 200.0, 500.0, 1_000.0, 2_000.0, 5_000.0, 10_000.0, 20_000.0, 50_000.0,

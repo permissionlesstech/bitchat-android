@@ -5,6 +5,8 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -21,6 +23,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -315,5 +318,49 @@ class ChatMotionTest {
         advance(30)
         assertFalse("still there", isShown("👍🏽"))
         assertEquals(listOf("👍🏽"), picked)
+    }
+
+    @Test
+    fun anUnreadCountComesInWithinItsRowInEitherDirection() {
+        var count by mutableStateOf(0)
+        var direction by mutableStateOf(LayoutDirection.Rtl)
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                Row(Modifier.width(200.dp)) {
+                    Box(Modifier.weight(1f).height(20.dp))
+                    PeerUnreadBadge(count = count, gap = 8.dp)
+                }
+            }
+        }
+        listOf(LayoutDirection.Rtl, LayoutDirection.Ltr).forEach { next ->
+            compose.runOnUiThread { count = 0; direction = next }
+            advance(40)
+            compose.runOnUiThread { count = 3 }
+            repeat(20) {
+                advance(1)
+                val shown = compose.onAllNodesWithText("3").fetchSemanticsNodes()
+                if (shown.isNotEmpty()) {
+                    val bounds = compose.onNodeWithText("3").getUnclippedBoundsInRoot()
+                    assertTrue("$next frame $it: $bounds", bounds.left.value >= 0f && bounds.right.value <= 200f)
+                }
+            }
+            compose.onNodeWithText("3").assertExists()
+        }
+    }
+
+    @Test
+    fun aTimelineThatIsReturnedToStillTellsHowFarItIsScrolledUp() {
+        val reports = TimelineReports()
+        reports.onScrolledUp("a", true)
+        reports.onUnseen("a", 2)
+        reports.onScrolledUp("b", false)
+        reports.onUnseen("b", 0)
+        assertFalse(reports.isScrolledUp("b"))
+        assertTrue(reports.isScrolledUp("a"))
+        assertEquals(2, reports.unseenCount("a"))
+
+        reports.forget("a")
+        assertFalse(reports.isScrolledUp("a"))
+        assertEquals(0, reports.unseenCount("a"))
     }
 }

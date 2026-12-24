@@ -17,6 +17,20 @@ class WalkieMotionTest {
     private fun TunerRail.at(name: String) = centerOf(name) - offset
 
     @Test
+    fun aTapFindsTheChipThatIsDrawnThere() {
+        val rail = TunerRail(start = 50f)
+        rail.show(chip("mesh", 40f), chip("bob", 40f), chip("carol", 40f))
+        val drawnAt = rail.centerOf("bob")
+        rail.show(chip("mesh", 40f), chip("carol", 40f))
+        // On the way out, and still what a finger there touches.
+        assertEquals("bob", rail.keyAt(rail.offset + drawnAt - 50f))
+        rail.forget("bob")
+
+        rail.show(chip("mesh", 40f), chip("alice", 40f), chip("carol", 40f))
+        assertEquals("mesh", rail.keyAt(rail.centerOf("mesh")))
+    }
+
+    @Test
     fun aNewcomerBeforeTheTunedChipMovesOnlyWhatIsBeforeIt() {
         val rail = TunerRail(start = 50f)
         rail.show(chip("mesh", 40f), chip("carol", 40f))

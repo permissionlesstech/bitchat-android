@@ -143,21 +143,33 @@ internal class CrewRadarMotion {
     var nowNanos by mutableLongStateOf(0L)
         private set
 
-    /** Takes in what the radar should show. What is there the first time does not come in. */
+    /**
+     * Whether the radar has only just opened. Our own position reaches it a moment after the pins
+     * and moves its middle; gliding there would show everyone where they are not.
+     */
+    var isOpening = false
+
+    /** Goes up with everything [show] takes in. */
+    private var version = 0
+    private var targets: Targets? = null
+
+    /** Takes in what the radar should show. What is there while it opens does not come in. */
     fun show(members: List<RadarMember>, scaleMeters: Double, mark: RadarMark?) {
         val now = nowNanos
-        val isFirst = logScale == null
+        val isAtOnce = isOpening || logScale == null
+        val moveMs = if (isAtOnce) 0 else MOVE_MS
+        version++
         val scale = logScale ?: RadarEase(ln(scaleMeters).toFloat()).also { logScale = it }
-        scale.easeTo(ln(scaleMeters).toFloat(), now, MOVE_MS)
-        marks.show(mark, now, isAtOnce = isFirst)
+        scale.easeTo(ln(scaleMeters).toFloat(), now, moveMs)
+        marks.show(mark, now, isAtOnce = isAtOnce)
 
         tracks.values.removeAll { it.presence.target == 0f && it.presence.isAtRest(now) }
         val present = members.mapTo(HashSet()) { it.id }
         members.forEach { member ->
-            val track = tracks.getOrPut(member.id) { Track(member, isThere = isFirst) }
+            val track = tracks.getOrPut(member.id) { Track(member, isThere = isAtOnce) }
             track.member = member
-            track.east.easeTo(member.east, now, MOVE_MS)
-            track.north.easeTo(member.north, now, MOVE_MS)
+            track.east.easeTo(member.east, now, moveMs)
+            track.north.easeTo(member.north, now, moveMs)
             track.urgency.easeTo(if (member.isUrgent) 1f else 0f, now, BitchatMotion.STANDARD_MS)
         }
         tracks.forEach { (id, track) -> track.presence.fadeTo(id in present, now) }
@@ -176,14 +188,23 @@ internal class CrewRadarMotion {
         }.sortedBy { it.member.isCenter }
     }
 
-    /** Whom the beam passes, where they are now. */
-    fun targets(urgentColor: Color): List<RadarTarget> = dots().filterNot { it.member.isCenter }.map { dot ->
-        RadarTarget(
-            id = dot.member.id,
-            bearing = Math.toDegrees(atan2(dot.offset.x, -dot.offset.y).toDouble()).toFloat(),
-            fraction = hypot(dot.offset.x, dot.offset.y),
-            color = lerp(dot.member.color, urgentColor, dot.urgency).copy(alpha = dot.presence)
-        )
+    private class Targets(val nowNanos: Long, val version: Int, val urgentColor: Color, val list: List<RadarTarget>)
+
+    /** Whom the beam passes, where they are now. Asked every frame, so kept until something moves. */
+    fun targets(urgentColor: Color): List<RadarTarget> {
+        val now = nowNanos
+        targets?.takeIf { it.nowNanos == now && it.version == version && it.urgentColor == urgentColor }
+            ?.let { return it.list }
+        val list = dots().filterNot { it.member.isCenter }.map { dot ->
+            RadarTarget(
+                id = dot.member.id,
+                bearing = Math.toDegrees(atan2(dot.offset.x, -dot.offset.y).toDouble()).toFloat(),
+                fraction = hypot(dot.offset.x, dot.offset.y),
+                color = lerp(dot.member.color, urgentColor, dot.urgency).copy(alpha = dot.presence)
+            )
+        }
+        targets = Targets(now, version, urgentColor, list)
+        return list
     }
 
     /** On which side of the member's marker the name went last time. */

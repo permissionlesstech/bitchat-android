@@ -189,6 +189,9 @@ internal class TunerRail(start: Float = 0f) {
 
     fun centerOf(key: String): Float = places[key]?.let { it.center + it.centerAhead * (1f - arrival) } ?: 0f
 
+    /** The chip drawn nearest to [position], which may be one on its way out. */
+    fun keyAt(position: Float): String? = places.keys.minByOrNull { abs(centerOf(it) - position) }
+
     fun widthOf(key: String): Float = places[key]?.let { it.chip.width + it.widthAhead * (1f - arrival) } ?: 0f
 }
 
@@ -455,8 +458,10 @@ internal fun WalkieTuner(
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures { position ->
-                    val tapped = rail.offset + (position.x - size.width / 2f)
-                    settle(TunerStops.nearest(tapped, latestStops), 0f)
+                    val key = rail.keyAt(rail.offset + (position.x - size.width / 2f))
+                    val index = latestStations.indexOfFirst { it.key == key }
+                    // Someone on their way out can no longer be tuned to.
+                    if (index >= 0) settle(index, 0f)
                 }
             }
             // The rail fades out at both edges, like a dial disappearing behind a bezel.

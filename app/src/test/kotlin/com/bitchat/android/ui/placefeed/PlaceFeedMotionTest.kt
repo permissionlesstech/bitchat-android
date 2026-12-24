@@ -254,6 +254,48 @@ class PlaceFeedMotionTest {
     }
 
     @Test
+    fun namesFromBeforeLocationWasSwitchedOffDoNotEndUpOnOtherPlaces() {
+        fun places(vararg geohashes: String) = geohashes.toList().zip(
+            listOf(GeohashChannelLevel.REGION, GeohashChannelLevel.CITY)
+        ) { geohash, level -> GeohashChannel(level, geohash) }
+        var nearby by mutableStateOf(places("e0", "e0000"))
+        var names by mutableStateOf(mapOf(GeohashChannelLevel.CITY to "Synthetic Town"))
+        var isAvailable by mutableStateOf(true)
+        setContent {
+            PlaceFeedPlacePicker(
+                current = null,
+                activeChannel = null,
+                locationAvailable = isAvailable,
+                nearby = nearby,
+                locationNames = names,
+                bookmarks = emptyList(),
+                bookmarkNames = emptyMap(),
+                locationBlocker = PlaceFeedLocationBlocker.NONE,
+                onEnableLocation = {},
+                onRetryLocation = {},
+                onPick = {},
+                onBack = null,
+                onClose = {},
+                embedded = true
+            )
+        }
+        compose.onNodeWithText("Synthetic Town").assertExists()
+
+        compose.runOnUiThread {
+            isAvailable = false
+            nearby = emptyList()
+            names = emptyMap()
+        }
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            isAvailable = true
+            nearby = places("k0", "k0000")
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Synthetic Town").assertDoesNotExist()
+    }
+
+    @Test
     fun givingUpOnALocationMakesRoomForTheButton() {
         var isTooLong by mutableStateOf(false)
         setContent {

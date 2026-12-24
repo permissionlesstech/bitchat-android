@@ -100,8 +100,7 @@ fun ChatScreen(
     var viewerPhotos by remember { mutableStateOf(emptyList<ViewerPhoto>()) }
     var initialViewerIndex by remember { mutableStateOf(0) }
     var forceScrollToBottom by remember { mutableStateOf(false) }
-    var isScrolledUp by remember { mutableStateOf(false) }
-    var unseenCount by remember { mutableIntStateOf(0) }
+    val timelineReports = remember { TimelineReports() }
     val reactionPicker = rememberReactionPickerState()
     var blocking by remember { mutableStateOf<MessageUserActions?>(null) }
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
@@ -388,11 +387,14 @@ fun ChatScreen(
                 )
                 // One conversation gives way to another like their headers do.
                 PaperSwap(conversationKey) { shownKey ->
-                    // The one on its way out keeps its messages, and no longer reports or answers.
+                    // The one on its way out keeps its messages, and no longer answers.
                     val isCurrent = shownKey == conversationKey
                     val held = remember { arrayOf(displayMessages to mentionPeerIdentities) }
                     if (isCurrent) held[0] = displayMessages to mentionPeerIdentities
                     val (timeline, identities) = held[0]
+                    // A finger that was already down stays with the list it touched.
+                    val isOpen = { shownKey == latestConversationKey }
+                    DisposableEffect(shownKey) { onDispose { timelineReports.forget(shownKey) } }
                     MessagesList(
                         timeline = timeline,
                         currentUserNickname = nickname,
@@ -403,9 +405,10 @@ fun ChatScreen(
                         replyLabels = replyLabels,
                         contentPadding = listPadding,
                         forceScrollToBottom = forceScrollToBottom,
-                        onScrolledUpChanged = { isUp -> if (shownKey == latestConversationKey) isScrolledUp = isUp },
-                        onUnseenCountChanged = { if (shownKey == latestConversationKey) unseenCount = it },
-                        onNicknameClick = { fullSenderName ->
+                        onScrolledUpChanged = { timelineReports.onScrolledUp(shownKey, it) },
+                        onUnseenCountChanged = { timelineReports.onUnseen(shownKey, it) },
+                        onNicknameClick = nickname@{ fullSenderName ->
+                            if (!isOpen()) return@nickname
                             // The suffix tells people of the same name apart only in a location channel.
                             val isLocation = viewModel.selectedLocationChannel.value is ChannelID.Location
                             val (baseName, suffix) = splitSuffix(fullSenderName)
@@ -414,9 +417,9 @@ fun ChatScreen(
                                 if (isLocation) baseName + suffix else baseName
                             )
                         },
-                        onReply = ::reply,
+                        onReply = { if (isOpen()) reply(it) },
                         reactionPicker = reactionPicker.takeIf { isCurrent },
-                        onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
+                        onToggleReaction = { message, emoji -> if (isOpen()) viewModel.toggleReaction(message, emoji) },
                         onCancelTransfer = { msg ->
                             viewModel.cancelMediaSend(msg.id)
                         },
@@ -449,8 +452,8 @@ fun ChatScreen(
             },
             scrollToBottom = {
                 ScrollToLatestButton(
-                    isVisible = isScrolledUp,
-                    unseenCount = unseenCount,
+                    isVisible = timelineReports.isScrolledUp(conversationKey),
+                    unseenCount = timelineReports.unseenCount(conversationKey),
                     onClick = { forceScrollToBottom = !forceScrollToBottom }
                 )
             },
@@ -522,6 +525,33 @@ fun ChatScreen(
             initialIndex = initialViewerIndex,
             onClose = { showFullScreenImageViewer = false }
         )
+    }
+}
+
+/**
+ * What each timeline on screen tells the button that leads to its newest message. Kept apart, since
+ * two are there while one conversation gives way to another, and either may be the one that stays.
+ */
+@Stable
+internal class TimelineReports {
+    private val scrolledUp = mutableStateMapOf<String, Boolean>()
+    private val unseen = mutableStateMapOf<String, Int>()
+
+    fun isScrolledUp(conversation: String): Boolean = scrolledUp[conversation] == true
+
+    fun unseenCount(conversation: String): Int = unseen[conversation] ?: 0
+
+    fun onScrolledUp(conversation: String, isUp: Boolean) {
+        scrolledUp[conversation] = isUp
+    }
+
+    fun onUnseen(conversation: String, count: Int) {
+        unseen[conversation] = count
+    }
+
+    fun forget(conversation: String) {
+        scrolledUp.remove(conversation)
+        unseen.remove(conversation)
     }
 }
 

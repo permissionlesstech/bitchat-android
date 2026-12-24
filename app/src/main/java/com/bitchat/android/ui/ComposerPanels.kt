@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.height
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSwap
@@ -166,7 +167,8 @@ internal fun ComposerAttachmentCard(
         }
         PaperReveal(
             visible = attachment != null,
-            modifier = Modifier.align(Alignment.Top),
+            // Its height from the start, or it would come down into the corner.
+            modifier = Modifier.align(Alignment.Top).height(34.dp),
             style = PaperRevealStyle.Inline
         ) {
             PaperIconButton(

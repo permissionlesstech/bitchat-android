@@ -233,7 +233,7 @@ internal fun PlaceFeedComposer(
                     items = photos,
                     itemKey = { it.attachment.sha256Hex },
                     style = PaperRevealStyle.Inline,
-                    container = { pills -> Row { pills() } }
+                    container = { pills -> Row(verticalAlignment = Alignment.CenterVertically) { pills() } }
                 ) { photo ->
                     PendingAttachmentPill(
                         label = stringResource(R.string.place_feed_photo_n, photo.number),

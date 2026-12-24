@@ -361,7 +361,10 @@ private fun MetaLabel(
                 " · " + NumberFormat.getPercentInstance(locale).format(it.reached.toDouble() / it.total)
             }
             // One text to a screen reader.
-            Row(Modifier.clearAndSetSemantics { this.text = AnnotatedString(time + progress.orEmpty()) }) {
+            Row(
+                modifier = Modifier.clearAndSetSemantics { this.text = AnnotatedString(time + progress.orEmpty()) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(text = time, style = PaperType.monoLabel, color = color, maxLines = 1)
                 // Apart from the time, which glides aside for it and for each digit it gains.
                 PaperReveal(progress, style = PaperRevealStyle.Inline) {

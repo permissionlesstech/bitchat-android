@@ -1,12 +1,14 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -46,6 +48,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
@@ -350,6 +354,8 @@ internal fun PeerUnreadBadge(
     val held = remember { intArrayOf(count) }
     if (count > 0) held[0] = count
     val shown = if (count > 0) count else held[0]
+    // The outer edge of the row; these animations do not mirror a relative one.
+    val edge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight
     AnimatedVisibility(
         visible = count > 0,
         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
@@ -357,21 +363,21 @@ internal fun PeerUnreadBadge(
                 initialScale = 0.5f,
                 animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
             ) +
-            if (gap == null) EnterTransition.None else expandHorizontally(
+            if (gap == null) EnterTransition.None else expandIn(
                 tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                expandFrom = Alignment.End,
+                expandFrom = edge,
                 clip = false
-            ),
+            ) { IntSize(0, it.height) },
         exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
             scaleOut(
                 targetScale = 0.5f,
                 animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)
             ) +
-            if (gap == null) ExitTransition.None else shrinkHorizontally(
+            if (gap == null) ExitTransition.None else shrinkOut(
                 tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                shrinkTowards = Alignment.End,
+                shrinkTowards = edge,
                 clip = false
-            ),
+            ) { IntSize(0, it.height) },
         modifier = modifier
     ) {
         Box(

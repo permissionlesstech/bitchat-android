@@ -5,6 +5,7 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,6 +36,7 @@ import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.ui.reactions.ReactionChips
 import org.junit.Assert.assertEquals
@@ -258,5 +262,94 @@ class PaperMotionTest {
         }
         assertTrue("widens: $frames", frames.last() - frames.first() > 5f)
         assertGlides(frames, frames.first(), frames.last())
+    }
+
+    @Test
+    fun rowInAGroupShowsItsNewLineWhileItGrows() {
+        var subtitle by mutableStateOf<String?>(null)
+        compose.setContent {
+            Column(Modifier.width(200.dp)) {
+                PaperRevealRows(listOf("alice", "bob"), itemKey = { it }) { name ->
+                    PaperRow(title = name, subtitle = subtitle.takeIf { name == "alice" })
+                }
+                Box(Modifier.size(10.dp).testTag("below"))
+            }
+        }
+        compose.waitForIdle()
+        val heights = mutableListOf<Float>()
+        framesOf {
+            subtitle = "one\ntwo"
+        }.also { frames ->
+            assertTrue("grows once: $frames", frames.zipWithNext { a, b -> b - a }.all { it >= -0.5f })
+            assertEquals("at rest after a standard move: $frames", frames.last(), frames[15], 1f)
+        }
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { subtitle = null }
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
+        compose.runOnUiThread { subtitle = "one\ntwo" }
+        repeat(16) {
+            compose.mainClock.advanceTimeByFrame()
+            val node = compose.onAllNodesWithText("one\ntwo").fetchSemanticsNodes().firstOrNull()
+            heights += node?.boundsInRoot?.height ?: 0f
+        }
+        assertTrue("shown bit by bit: $heights", heights.zipWithNext { a, b -> b - a }.all { it >= -1f })
+        assertTrue("there with its room: $heights", heights[8] > heights.last() * 0.3f)
+        assertTrue("there in the end: $heights", heights.last() > 30f)
+    }
+
+    @Test
+    fun easedTextGivesItsOwnSizeWhenOnlyAsked() {
+        var text by mutableStateOf("one")
+        val frames = framesOf({
+            Column(Modifier.width(IntrinsicSize.Max)) { Text(text, Modifier.easedTextHeight()) }
+        }) { text = "one\ntwo" }
+        assertGlides(frames, frames.first(), frames.first() * 2)
+    }
+
+    @Test
+    fun whatComesInDoesNotLieOverWhatIsBelowIt() {
+        var visible by mutableStateOf(false)
+        compose.setContent {
+            Column(Modifier.width(200.dp)) {
+                PaperReveal(visible) { Box(Modifier.size(100.dp).testTag("block")) }
+                Box(Modifier.size(10.dp).testTag("below"))
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        listOf(true, false).forEach { isIn ->
+            compose.runOnUiThread { visible = isIn }
+            repeat(20) {
+                compose.mainClock.advanceTimeByFrame()
+                val block = compose.onAllNodesWithTag("block").fetchSemanticsNodes().firstOrNull() ?: return@repeat
+                val over = with(block.layoutInfo.density) { block.boundsInRoot.bottom.toDp().value } - below()
+                assertTrue("$over dp over what is below", block.boundsInRoot.isEmpty || over <= 12.5f)
+            }
+        }
+    }
+
+    @Test
+    fun rowsThatLeaveOneAfterTheOtherKeepTheirPlaces() {
+        var names by mutableStateOf(listOf("alice", "bob", "carol"))
+        compose.setContent {
+            Column(Modifier.width(200.dp)) {
+                PaperRevealEach(names, itemKey = { it }, container = { rows -> Column { rows() } }) {
+                    Box(Modifier.size(100.dp).testTag(it))
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { names = listOf("alice", "carol") }
+        repeat(11) { compose.mainClock.advanceTimeByFrame() }
+        compose.runOnUiThread { names = listOf("alice") }
+        repeat(30) {
+            compose.mainClock.advanceTimeByFrame()
+            val carol = compose.onAllNodesWithTag("carol").fetchSemanticsNodes()
+            if (carol.isNotEmpty()) {
+                val top = compose.onNodeWithTag("carol").getUnclippedBoundsInRoot().top.value
+                assertTrue("frame $it: carol at $top, over alice", top >= 99f)
+            }
+        }
     }
 }

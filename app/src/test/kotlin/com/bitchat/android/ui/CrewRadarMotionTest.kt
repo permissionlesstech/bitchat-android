@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -134,6 +135,30 @@ class CrewRadarMotionTest {
         assertEquals(1f, alphaOf(old), 0f)
         assertGlides(framesOf { alphaOf(new) }, 0f, 1f)
         assertEquals(0f, alphaOf(old), 0f)
+    }
+
+    @Test
+    fun `while the radar opens nobody glides through places where they are not`() {
+        motion.isOpening = true
+        motion.show(listOf(member("a", 50f)), 100.0, RadarMark.MIDDLE)
+        motion.show(listOf(member("a", -40f), member("b", 20f)), 200.0, RadarMark.SELF)
+        assertEquals(-0.2f, dot("a")!!.offset.x, 0.001f)
+        assertEquals(1f, dot("b")!!.presence, 0.001f)
+
+        motion.isOpening = false
+        motion.show(listOf(member("a", 60f), member("b", 20f)), 200.0, RadarMark.SELF)
+        assertEquals(-0.2f, dot("a")!!.offset.x, 0.001f)
+    }
+
+    @Test
+    fun `whom the beam passes is worked out again only when it changed`() {
+        motion.show(listOf(member("a", 50f)), 100.0, RadarMark.SELF)
+        val resting = motion.targets(Color.Red)
+        assertSame(resting, motion.targets(Color.Red))
+
+        motion.show(listOf(member("a", 100f)), 100.0, RadarMark.SELF)
+        motion.advance(1_000_000_000L)
+        assertEquals(1f, motion.targets(Color.Red).single().fraction, 0.001f)
     }
 
     @Test
