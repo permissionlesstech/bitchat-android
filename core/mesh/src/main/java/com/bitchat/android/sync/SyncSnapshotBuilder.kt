@@ -1,0 +1,216 @@
+package com.bitchat.android.sync
+
+import com.bitchat.android.mesh.BroadcastPacketPolicy
+import com.bitchat.android.model.RequestSyncPacket
+import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.util.AppConstants
+import com.bitchat.android.util.toHexString
+
+/**
+ * Encodes the filter that tells peers which stored packets this node already has. Results are
+ * cached per [SyncTypeFlags] until a packet, an expiry or a setting changes them.
+ */
+internal class SyncSnapshotBuilder(
+    private val store: GossipPacketStore,
+    private val archive: GossipArchiveCoordinator,
+    private val configProvider: GossipSyncManager.ConfigProvider,
+    private val wallClockMs: () -> Long
+) {
+    private data class SyncSnapshot(
+        val packets: List<Pair<String, BitchatPacket>>,
+        val filter: GCSFilter.Params,
+        val sinceTimestamp: ULong?
+    )
+
+    private data class CachedSnapshot(
+        val version: Long,
+        val expiresAtWallMs: Long,
+        val cap: Int,
+        val maxBytes: Int,
+        val fpr: Double,
+        val snapshot: SyncSnapshot,
+        var gcsPayload: ByteArray? = null
+    )
+
+    // Defaults (configurable constants)
+    private val defaultMaxBytes = SyncDefaults.DEFAULT_FILTER_BYTES
+    private val defaultFpr = SyncDefaults.DEFAULT_FPR_PERCENT
+
+    private val snapshotCacheLock = Any()
+    private val snapshotCache = HashMap<SyncTypeFlags, CachedSnapshot>()
+
+    /** Releases the packets held by cached snapshots. */
+    fun clearCache() {
+        synchronized(snapshotCacheLock) {
+            snapshotCache.clear()
+        }
+    }
+
+    fun buildGcsPayload(types: SyncTypeFlags): ByteArray {
+        val snapshot = buildSyncSnapshot(types)
+        synchronized(snapshotCacheLock) {
+            val cached = snapshotCache[types]
+            if (cached != null && cached.snapshot === snapshot) {
+                cached.gcsPayload?.let { return it }
+            }
+        }
+        val params = snapshot.filter
+        val encoded = RequestSyncPacket(
+            p = params.p,
+            m = params.m.coerceAtLeast(1),
+            data = params.data,
+            types = types,
+            sinceTimestamp = snapshot.sinceTimestamp
+        ).encode()
+        synchronized(snapshotCacheLock) {
+            val cached = snapshotCache[types]
+            if (cached != null && cached.snapshot === snapshot) {
+                cached.gcsPayload = encoded
+            }
+        }
+        return encoded
+    }
+
+    private fun buildSyncSnapshot(types: SyncTypeFlags): SyncSnapshot {
+        val maxBytes = try { configProvider.gcsMaxBytes() } catch (_: Exception) { defaultMaxBytes }
+        val fpr = try { configProvider.gcsTargetFpr() } catch (_: Exception) { defaultFpr }
+        val configuredCap = configProvider.seenCapacity().coerceAtLeast(1)
+        val cap = if (types == GossipSyncManager.MEDIA_SYNC_TYPES) {
+            maxOf(configuredCap, GossipSyncManager.FRAGMENT_CAPACITY + GossipSyncManager.FILE_TRANSFER_CAPACITY)
+        } else {
+            configuredCap
+        }
+        val now = wallClockMs()
+        val version = store.version
+
+        synchronized(snapshotCacheLock) {
+            val existing = snapshotCache[types]
+            if (existing != null &&
+                existing.version == version &&
+                now <= existing.expiresAtWallMs &&
+                existing.cap == cap &&
+                existing.maxBytes == maxBytes &&
+                existing.fpr == fpr
+            ) {
+                return existing.snapshot
+            }
+        }
+
+        val maxAnnouncementAgeMs = AppConstants.Mesh.STALE_PEER_TIMEOUT_MS
+        var earliestExpiryWallMs = Long.MAX_VALUE
+        val announcements = HashMap<String, Pair<String, BitchatPacket>>()
+        val storedAnnouncements =
+            if (types.contains(MessageType.ANNOUNCE)) store.latestAnnouncementByPeer else emptyMap()
+        for ((peer, pair) in storedAnnouncements.entries) {
+            val ts = pair.second.timestamp.toLong()
+            if (now - ts <= maxAnnouncementAgeMs) {
+                announcements[peer] = pair
+                val expiresAt = ts + maxAnnouncementAgeMs
+                if (expiresAt < earliestExpiryWallMs) {
+                    earliestExpiryWallMs = expiresAt
+                }
+            }
+        }
+
+        val candidates = announcements.values.toMutableList()
+        if (types.contains(MessageType.MESSAGE)) {
+            synchronized(store.messages) {
+                if (store.removeExpiredMessagesLocked(now)) {
+                    archive.markMessagesExpiredLocked()
+                }
+                for ((id, packet) in store.messages) {
+                    candidates.add(id to packet)
+                }
+            }
+        }
+        if (types.contains(MessageType.GROUP_MESSAGE)) {
+            store.groupMessages.collectFresh(now, candidates)
+        }
+        if (types.contains(MessageType.FRAGMENT)) {
+            store.fragments.collectFresh(now, candidates)
+        }
+        if (types.contains(MessageType.FILE_TRANSFER)) {
+            store.fileTransfers.collectFresh(now, candidates)
+        }
+        // Null for the announcements, whose expiry is already counted above.
+        for ((_, packet) in candidates) {
+            BroadcastPacketPolicy.expiresAtMs(packet)?.let {
+                earliestExpiryWallMs = minOf(earliestExpiryWallMs, it)
+            }
+        }
+
+        // Stable tie-breaking makes equal caches advertise the same window on different nodes.
+        // Clamp future-dated ANNOUNCE sort timestamps to the broadcast future-skew ceiling so +10m
+        // announces cannot starve legitimate +2m messages out of the primary GCS filter.
+        val maxFutureTimestamp = (
+            if (now > Long.MAX_VALUE - BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS) {
+                Long.MAX_VALUE
+            } else {
+                now + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS
+            }
+            ).coerceAtLeast(0L).toULong()
+        candidates.sortWith(
+            compareByDescending<Pair<String, BitchatPacket>> { (_, packet) ->
+                if (packet.type == MessageType.ANNOUNCE.value) {
+                    minOf(packet.timestamp, maxFutureTimestamp)
+                } else {
+                    packet.timestamp
+                }
+            }
+                .thenBy { if (it.second.type == MessageType.ANNOUNCE.value) 1 else 0 }
+                .thenBy { it.first }
+        )
+        val limit = minOf(cap, GCSFilter.estimateMaxElementsForSize(maxBytes, GCSFilter.deriveP(fpr)))
+        val selectedById = linkedMapOf<String, BitchatPacket>()
+        for ((id, packet) in candidates) {
+            if (id in selectedById) continue
+            val announcement = if (packet.type == MessageType.MESSAGE.value && types.contains(MessageType.ANNOUNCE)) {
+                val sender = packet.senderID.toHexString()
+                announcements[sender]?.takeUnless { it.first in selectedById }
+            } else null
+            val required = if (announcement == null) 1 else 2
+            if (selectedById.size + required > limit) {
+                if (selectedById.isEmpty() && required > limit && limit >= 1) {
+                    // When limit == 1 cannot fit both a message and its sender announce, admit
+                    // the candidate packet itself rather than emitting an empty GCS filter.
+                    selectedById[id] = packet
+                }
+                break
+            }
+            // Keep every prefix dependency-closed: filter encoding may trim its tail.
+            if (announcement != null) selectedById[announcement.first] = announcement.second
+            selectedById[id] = packet
+        }
+
+        val selected = selectedById.entries.map { it.key to it.value }
+        val filter = GCSFilter.buildFilter(selected.map { packetIdToBytes(it.first) }, maxBytes, fpr)
+        // buildFilter can trim further to meet its byte budget. Offer exactly what it encoded.
+        val encodedCount = filter.includedCount.coerceIn(0, selected.size)
+        val included = selected.take(encodedCount)
+
+        val totalNonAnnounce = candidates.count { it.second.type != MessageType.ANNOUNCE.value }
+        val includedNonAnnounce = included.filter { it.second.type != MessageType.ANNOUNCE.value }
+        val sinceTimestamp = if (includedNonAnnounce.size < totalNonAnnounce) {
+            includedNonAnnounce.minOfOrNull { it.second.timestamp }
+        } else {
+            null
+        }
+
+        val snapshot = SyncSnapshot(included, filter, sinceTimestamp)
+
+        synchronized(snapshotCacheLock) {
+            if (store.version == version) {
+                snapshotCache[types] = CachedSnapshot(
+                    version = version,
+                    expiresAtWallMs = earliestExpiryWallMs,
+                    cap = cap,
+                    maxBytes = maxBytes,
+                    fpr = fpr,
+                    snapshot = snapshot
+                )
+            }
+        }
+        return snapshot
+    }
+}
