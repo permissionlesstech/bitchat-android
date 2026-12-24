@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">Pilih tempat pada peta atau taip geohash</string>
 
     <string name="skip">Langkau</string>
-    <string name="first_hop_no_signal">Tiada isyarat</string>
     <string name="first_hop_hi">hai</string>
     <string name="first_hop_reply">hei!</string>
     <string name="first_hop_hops">4 lompatan ✓✓</string>
     <string name="first_hop_send_title">Tiada isyarat?\nTegur sahaja.</string>
-    <string name="first_hop_send_body">Ada telefon di sekeliling anda.</string>
+    <string name="first_hop_send_body">bitchat juga berfungsi tanpa internet.</string>
     <string name="first_hop_send_keep_holding">Terus tahan sehingga butang penuh.</string>
     <string name="first_hop_sending">Dihantar dari telefon ke telefon.</string>
     <string name="first_hop_send_action">Tahan untuk hantar</string>
@@ -595,6 +594,7 @@
     <string name="reply_preview_photo">Foto</string>
     <string name="reply_preview_voice">Mesej suara</string>
     <string name="reply_preview_file">Fail</string>
+    <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">Simpan foto</string>
     <string name="action_save_file_title">Simpan fail</string>
     <string name="action_view_profile">Lihat profil</string>
@@ -1129,4 +1129,55 @@
     <plurals name="notices_from_others">
         <item quantity="other">%d daripada orang berdekatan</item>
     </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Video</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Menyertai siaran langsung…</string>
+    <string name="video_weak_signal">Isyarat lemah</string>
+    <string name="video_weak_signal_reconnecting">Isyarat lemah · sedang mengejar</string>
+    <string name="video_reconnecting">Menyambung semula…</string>
+    <string name="video_live_ended">Video langsung tamat</string>
+    <string name="video_live_ended_by">%1$s menamatkan strim</string>
+    <string name="video_watch_replay">Tonton rakaman</string>
+    <string name="video_live_rate">%1$.1f kbps melalui mesh</string>
+    <string name="video_unavailable">Video tidak tersedia</string>
+    <string name="video_too_short">Video terlalu pendek</string>
+    <string name="video_prepare_failed">Tidak dapat menyediakan video ini untuk mesh</string>
+    <string name="video_camera_failed">Kamera atau pengekod video tidak tersedia</string>
+    <string name="video_trimmed">Video panjang dipotong kepada minit pertamanya</string>
+    <string name="video_camera_permission">Akses kamera diperlukan untuk mengambil foto dan video</string>
+    <string name="video_grant_camera">Benarkan kamera</string>
+    <string name="video_preparing">Menyediakan video…</string>
+    <string name="video_finishing">Menyelesaikan…</string>
+    <string name="video_mode_clip">VIDEO</string>
+    <string name="video_live_nobody_nearby">Tiada sesiapa berdekatan untuk menonton secara langsung. Klip akan dirakam sebagai ganti.</string>
+    <string name="video_live_not_in_chat">Siaran langsung belum boleh dibuat dalam sembang ini. Klip akan dirakam sebagai ganti.</string>
+    <string name="video_live_busy">%1$s sudah bersiaran langsung di mesh</string>
+    <string name="video_quality_low">Rendah</string>
+    <string name="video_quality_medium">Sederhana</string>
+    <string name="video_quality_high">Tinggi</string>
+    <string name="video_quality_low_hint">Terbaik untuk Bluetooth dan banyak hop</string>
+    <string name="video_quality_medium_hint">Satu atau dua hop Bluetooth</string>
+    <string name="video_quality_high_hint">Peer Wi-Fi Aware sahaja</string>
+    <string name="cd_video">Video</string>
+    <string name="cd_save_video">Simpan video</string>
+    <string name="cd_share_video">Kongsi video</string>
+    <string name="cd_play_video">Main video</string>
+    <string name="cd_pause_video">Jeda video</string>
+    <string name="cd_mute">Senyapkan</string>
+    <string name="cd_unmute">Nyahsenyap</string>
+    <string name="cd_switch_camera">Tukar kamera</string>
+    <string name="camera_mode_photo">FOTO</string>
+    <string name="camera_hint_hold">Ketik untuk foto · tahan untuk video</string>
+    <string name="camera_hint_lock">Leret ke kanan untuk terus merakam</string>
+    <string name="media_tray_gallery">Galeri</string>
+    <string name="media_tray_gallery_hint">Foto &amp; video</string>
+    <string name="media_tray_go_live">Siaran langsung</string>
+    <string name="media_tray_live_hint">Strim ke sembang ini</string>
+    <string name="media_tray_clip_hint">Rakam klip pendek</string>
+    <string name="cd_retake_photo">Ambil semula</string>
+    <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
+    <string name="cd_shutter">Ambil foto atau rakam video</string>
+    <string name="cd_stop_recording">Hentikan rakaman</string>
 </resources>

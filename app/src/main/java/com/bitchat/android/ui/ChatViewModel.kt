@@ -16,6 +16,7 @@ import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
+import com.bitchat.android.features.video.LiveVideoTarget
 import com.bitchat.android.features.voice.VoiceBurstPacket
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.geohash.ChannelID
@@ -304,6 +305,7 @@ class ChatViewModel @Inject constructor(
                 mediaSendingManager = mediaSendingManager,
                 remoteMediaService = remoteMediaService,
                 liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),
+                liveVideoManager = com.bitchat.android.features.video.LiveVideoManager.getInstance(application),
                 geohashSession = geohashSession,
                 meshAccess = meshAccess,
                 messageManager = messageManager,
@@ -560,6 +562,46 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Live video uses the same routes as live voice: an established Noise session for a DM,
+     * or the public mesh with at least one peer. Returns null when the conversation cannot
+     * carry a live stream (location channels, or no route), in which case only clips apply.
+     */
+    fun createLiveVideoTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVideoTarget? {
+        val mesh = meshAccess.unified
+        val recipientPeerID = toPeerIDOrNull?.let {
+            PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
+        }
+        return when {
+            toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
+                LiveVideoTarget.of(
+                    send = { payload -> mesh.sendVideoFrame(recipientPeerID, payload) },
+                    backlog = { mesh.liveSendBacklog(recipientPeerID) },
+                    packetBudget = { mesh.liveSendPacketBudget(recipientPeerID) }
+                )
+            toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
+                LiveVideoTarget.of(
+                    send = { payload -> mesh.sendVideoFrame(null, payload) },
+                    backlog = { mesh.liveSendBacklog(null) },
+                    packetBudget = { mesh.liveSendPacketBudget(null) }
+                )
+            else -> null
+        }
+    }
+
+    /** Sends the recording of a live stream that has ended to the conversation it was shown in. */
+    internal fun sendStreamRecording(
+        toPeerIDOrNull: String?,
+        channelOrNull: String?,
+        path: String,
+        onDone: () -> Unit = {}
+    ) = mediaSendingManager.sendStreamRecording(toPeerIDOrNull, channelOrNull, path, onDone)
+
+    internal val videoComposerActions = com.bitchat.android.ui.media.VideoComposerActions(
+        canSendVideo = { peer, _ -> mediaSendingManager.canSendVideo(peer) },
+        createLiveTarget = ::createLiveVideoTarget
+    )
+
     fun cancelMediaSend(messageId: String) = mediaSendingManager.cancelMediaSend(messageId)
     fun approveLegacyPrivateMedia(requestId: String) = mediaSendingManager.approveLegacyPrivateMedia(requestId)
     fun cancelLegacyPrivateMedia(requestId: String) = mediaSendingManager.cancelLegacyPrivateMedia(requestId)
@@ -794,7 +836,7 @@ class ChatViewModel @Inject constructor(
     internal fun isOwnMessage(message: BitchatMessage): Boolean =
         message.isFromSelf(myPeerID)
 
-    /** The photos and files of a private chat that are on this phone, the latest first. */
+    /** The photos, videos and files of a private chat that are on this phone, the latest first. */
     internal suspend fun sharedMedia(conversationID: String): List<SharedMediaItem> =
         withContext(Dispatchers.IO) {
             sharedMediaIn(AppStateStore.privatePhotosAndFiles(conversationID), ::isOwnMessage).mapNotNull { item ->

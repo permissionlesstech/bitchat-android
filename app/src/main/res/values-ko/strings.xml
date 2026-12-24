@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">지도에서 장소를 고르거나 geohash를 입력하세요</string>
 
     <string name="skip">건너뛰기</string>
-    <string name="first_hop_no_signal">신호 없음</string>
     <string name="first_hop_hi">안녕</string>
     <string name="first_hop_reply">안녕!</string>
     <string name="first_hop_hops">4홉 ✓✓</string>
     <string name="first_hop_send_title">신호가 없나요?\n그래도 인사해 보세요.</string>
-    <string name="first_hop_send_body">주변에 휴대폰이 많이 있어요.</string>
+    <string name="first_hop_send_body">bitchat은 인터넷 없이도 쓸 수 있어요.</string>
     <string name="first_hop_send_keep_holding">버튼이 다 찰 때까지 길게 누르세요.</string>
     <string name="first_hop_sending">휴대폰에서 휴대폰으로 전달하는 중이에요.</string>
     <string name="first_hop_send_action">길게 눌러 보내기</string>
@@ -595,6 +594,7 @@
     <string name="reply_preview_photo">사진</string>
     <string name="reply_preview_voice">음성 메시지</string>
     <string name="reply_preview_file">파일</string>
+    <string name="reply_preview_video">동영상</string>
     <string name="action_save_photo_title">사진 저장</string>
     <string name="action_save_file_title">파일 저장</string>
     <string name="action_view_profile">프로필 보기</string>
@@ -1129,4 +1129,55 @@
     <plurals name="notices_from_others">
         <item quantity="other">근처 사람들의 공지 %d개</item>
     </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">동영상</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">라이브 참여 중…</string>
+    <string name="video_weak_signal">신호 약함</string>
+    <string name="video_weak_signal_reconnecting">신호 약함 · 따라잡는 중</string>
+    <string name="video_reconnecting">다시 연결 중…</string>
+    <string name="video_live_ended">라이브 영상이 종료됨</string>
+    <string name="video_live_ended_by">%1$s님이 방송을 종료했습니다</string>
+    <string name="video_watch_replay">다시 보기</string>
+    <string name="video_live_rate">mesh를 통해 %1$.1f kbps</string>
+    <string name="video_unavailable">동영상을 사용할 수 없음</string>
+    <string name="video_too_short">동영상이 너무 짧음</string>
+    <string name="video_prepare_failed">이 동영상을 mesh용으로 준비할 수 없습니다</string>
+    <string name="video_camera_failed">카메라 또는 동영상 인코더를 사용할 수 없음</string>
+    <string name="video_trimmed">긴 동영상을 처음 1분으로 잘랐습니다</string>
+    <string name="video_camera_permission">사진과 동영상을 찍으려면 카메라 접근 권한이 필요합니다</string>
+    <string name="video_grant_camera">카메라 허용</string>
+    <string name="video_preparing">동영상 준비 중…</string>
+    <string name="video_finishing">마무리 중…</string>
+    <string name="video_mode_clip">동영상</string>
+    <string name="video_live_nobody_nearby">라이브를 볼 사람이 주변에 없습니다. 대신 클립을 녹화합니다.</string>
+    <string name="video_live_not_in_chat">이 채팅에서는 아직 라이브를 할 수 없습니다. 대신 클립을 녹화합니다.</string>
+    <string name="video_live_busy">%1$s님이 이미 mesh에서 라이브 중입니다</string>
+    <string name="video_quality_low">낮음</string>
+    <string name="video_quality_medium">보통</string>
+    <string name="video_quality_high">높음</string>
+    <string name="video_quality_low_hint">Bluetooth 및 다중 홉에 적합</string>
+    <string name="video_quality_medium_hint">Bluetooth 1~2홉</string>
+    <string name="video_quality_high_hint">Wi-Fi Aware 피어 전용</string>
+    <string name="cd_video">동영상</string>
+    <string name="cd_save_video">동영상 저장</string>
+    <string name="cd_share_video">동영상 공유</string>
+    <string name="cd_play_video">동영상 재생</string>
+    <string name="cd_pause_video">동영상 일시정지</string>
+    <string name="cd_mute">음소거</string>
+    <string name="cd_unmute">음소거 해제</string>
+    <string name="cd_switch_camera">카메라 전환</string>
+    <string name="camera_mode_photo">사진</string>
+    <string name="camera_hint_hold">탭하여 사진 · 길게 눌러 동영상</string>
+    <string name="camera_hint_lock">오른쪽으로 밀어 계속 녹화</string>
+    <string name="media_tray_gallery">갤러리</string>
+    <string name="media_tray_gallery_hint">사진 및 동영상</string>
+    <string name="media_tray_go_live">라이브 시작</string>
+    <string name="media_tray_live_hint">이 채팅으로 스트리밍</string>
+    <string name="media_tray_clip_hint">짧은 클립 녹화</string>
+    <string name="cd_retake_photo">다시 찍기</string>
+    <string name="photo_capture_failed">사진을 찍을 수 없습니다</string>
+    <string name="cd_shutter">사진 찍기 또는 동영상 녹화</string>
+    <string name="cd_stop_recording">녹화 중지</string>
 </resources>

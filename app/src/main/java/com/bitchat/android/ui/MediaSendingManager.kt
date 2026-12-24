@@ -16,6 +16,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.OutgoingMediaFileName
+import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.nostr.AccountNostrConversations
@@ -127,20 +128,40 @@ class MediaSendingManager(
     /** Sends what waits in this chat. [onDone] runs once it is on screen, or cannot be sent. */
     fun sendAttachment(peerID: String?, channel: String?, onDone: () -> Unit) {
         val attachment = composerAttachments.take(attachmentChat(peerID, channel))
-        when (attachment?.kind) {
-            AttachmentKind.Photo -> sendImageNote(peerID, channel, attachment.path, onDone)
-            AttachmentKind.File -> sendFileNote(peerID, channel, attachment.path, onDone)
-            null -> onDone()
-        }
+        if (attachment == null) onDone() else send(peerID, channel, attachment, onDone)
     }
 
     /**
-     * Puts a photo or file that did not reach the chat back above the field, so that one tap sends
+     * Sends the recording of a live stream that has ended, which its viewers have seen already. It
+     * can be too large to send again; then only this phone gets it, as its viewers keep the copy
+     * they put together from the stream.
+     */
+    fun sendStreamRecording(
+        peerID: String?, channel: String?, path: String, onDone: () -> Unit = {}
+    ) {
+        if (java.io.File(path).length() > LiveVideoLimits.MAX_VIDEO_FILE_BYTES) {
+            addLocalVideoMessage(peerID, channel, path)
+            onDone()
+        } else {
+            sendVideoNote(peerID, channel, path, onDone)
+        }
+    }
+
+    private fun send(peerID: String?, channel: String?, attachment: ComposerAttachment, onDone: () -> Unit) =
+        when (attachment.kind) {
+            AttachmentKind.Photo -> sendImageNote(peerID, channel, attachment.path, onDone)
+            AttachmentKind.Video -> sendVideoNote(peerID, channel, attachment.path, onDone)
+            AttachmentKind.File -> sendFileNote(peerID, channel, attachment.path, onDone)
+        }
+
+    /**
+     * Puts a photo, video or file that did not reach the chat back above the field, so that one tap sends
      * it again. A message being retried still has its own place in the chat.
      */
     private fun returnToComposer(peerID: String, filePath: String, type: BitchatMessageType) {
         val kind = when (type) {
             BitchatMessageType.Image -> AttachmentKind.Photo
+            BitchatMessageType.Video -> AttachmentKind.Video
             BitchatMessageType.File -> AttachmentKind.File
             else -> return
         }
@@ -182,7 +203,7 @@ class MediaSendingManager(
         }
     }
 
-    // In all three, onDone runs once the message is on screen, or it is clear that it will not be
+    // In all of these, onDone runs once the message is on screen, or it is clear that it will not be
     // for now.
 
     fun sendVoiceNote(
@@ -199,6 +220,21 @@ class MediaSendingManager(
         toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
     ) = sendFile(toPeerIDOrNull, channelOrNull, filePath, ::imageNameAndType, onDone)
 
+    /** Sends an MP4 already sized to [LiveVideoLimits]. */
+    fun sendVideoNote(
+        toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
+    ) = sendFile(toPeerIDOrNull, channelOrNull, filePath, ::videoNameAndType, onDone)
+
+    /**
+     * Whether a video can reach this conversation. Only the mesh carries video: a group's media and
+     * that of a contact out of range go over the internet, which takes photos and voice notes only.
+     */
+    fun canSendVideo(toPeerIDOrNull: String?): Boolean = when {
+        toPeerIDOrNull == null -> true
+        GroupIds.isGroup(toPeerIDOrNull) -> false
+        else -> isOnMesh(PrivateMediaRecipientResolver.resolve(toPeerIDOrNull, meshService)?.meshPeerID)
+    }
+
     fun sendFileNote(
         toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
     ) = sendFile(toPeerIDOrNull, channelOrNull, filePath, ::fileNameAndType, onDone)
@@ -208,6 +244,9 @@ class MediaSendingManager(
 
     @Suppress("UNUSED_PARAMETER")
     private fun imageNameAndType(file: java.io.File) = OutgoingMediaFileName.image() to "image/jpeg"
+
+    // A live stream's final keeps the name that ties it to the stream its viewers already have.
+    private fun videoNameAndType(file: java.io.File) = file.name to "video/mp4"
 
     // The file picker stores its copy as send_<timestamp>_<original name>.
     private fun fileNameAndType(file: java.io.File) =
@@ -293,19 +332,49 @@ class MediaSendingManager(
     }
 
     private fun isFailedPublicMessage(messageID: String): Boolean =
-        (state.getChannelMessagesValue().values + listOf(state.getMessagesValue())).any { messages ->
-            messages.any { it.id == messageID && it.deliveryStatus is DeliveryStatus.Failed }
-        }
+        publicMessage(messageID)?.deliveryStatus is DeliveryStatus.Failed
+
+    private fun publicMessage(messageID: String): BitchatMessage? =
+        (state.getChannelMessagesValue().values + listOf(state.getMessagesValue()))
+            .firstNotNullOfOrNull { messages -> messages.find { it.id == messageID } }
 
     private fun nameAndTypeFor(type: BitchatMessageType): (java.io.File) -> Pair<String, String> =
         when (type) {
             BitchatMessageType.Image -> ::imageNameAndType
             BitchatMessageType.Audio -> ::voiceNoteNameAndType
+            BitchatMessageType.Video -> ::videoNameAndType
             else -> ::fileNameAndType
         }
 
     private fun isWaitingToBeSent(filePath: String): Boolean = synchronized(pendingConsentLock) {
         pendingAutomaticPrivateMedia?.filePath == filePath || pendingPrivateMedia?.filePath == filePath
+    }
+
+    /**
+     * Shows the sender's own recording of a live stream that is too large to resend reliably;
+     * viewers keep the copy they reconstructed from the live packets.
+     */
+    private fun addLocalVideoMessage(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
+        val message = BitchatMessage(
+            id = UUID.randomUUID().toString().uppercase(),
+            sender = state.getNicknameValue() ?: meshService.myPeerID,
+            content = filePath,
+            type = BitchatMessageType.Video,
+            timestamp = Date(),
+            isRelay = false,
+            isPrivate = toPeerIDOrNull != null,
+            recipientNickname = toPeerIDOrNull?.let { peer ->
+                runCatching { meshService.getPeerNicknames()[peer] }.getOrNull()
+            },
+            senderPeerID = meshService.myPeerID,
+            channel = channelOrNull,
+            author = MessageAuthor.Me
+        )
+        when {
+            toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, message)
+            !channelOrNull.isNullOrBlank() -> channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
+            else -> messageManager.addMessage(message)
+        }
     }
 
     private fun sendFile(
@@ -1020,6 +1089,14 @@ class MediaSendingManager(
                 synchronized(transferMessageMap) {
                     val msgIdRemoved = transferMessageMap.remove(evt.transferId)
                     if (msgIdRemoved != null) messageTransferMap.remove(msgIdRemoved)
+                }
+            } else if (evt.unsent) {
+                // The mesh keeps what is public for whoever comes near, as it does with text. The
+                // transfer stays known, as another transport may still be sending it.
+                if (publicMessage(msgId) != null) {
+                    messageManager.updateMessageDeliveryStatus(
+                        msgId, com.bitchat.android.model.DeliveryStatus.Sent
+                    )
                 }
             } else {
                 messageManager.updateMessageDeliveryStatus(

@@ -430,7 +430,9 @@ open class EncryptionService(private val context: Context) {
             verifier.init(false, publicKey)
             verifier.update(data, 0, data.size)
             val isValid = verifier.verifySignature(signature)
-            Log.d(TAG, "✅ Ed25519 signature verification: $isValid")
+            if (!isValid) {
+                Log.d(TAG, "❌ Ed25519 signature verification failed")
+            }
             isValid
         } catch (e: Exception) {
             Log.e(TAG, "❌ Failed to verify Ed25519 signature: ${e.message}")

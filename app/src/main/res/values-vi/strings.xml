@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">Chọn một nơi trên bản đồ hoặc nhập geohash</string>
 
     <string name="skip">Bỏ qua</string>
-    <string name="first_hop_no_signal">Không có sóng</string>
     <string name="first_hop_hi">chào</string>
     <string name="first_hop_reply">chào nhé!</string>
     <string name="first_hop_hops">4 chặng ✓✓</string>
     <string name="first_hop_send_title">Không có sóng?\nCứ chào một tiếng.</string>
-    <string name="first_hop_send_body">Có nhiều điện thoại quanh bạn.</string>
+    <string name="first_hop_send_body">bitchat cũng hoạt động khi không có internet.</string>
     <string name="first_hop_send_keep_holding">Giữ cho đến khi nút đầy.</string>
     <string name="first_hop_sending">Đang chuyển từ máy này sang máy khác.</string>
     <string name="first_hop_send_action">Giữ để gửi</string>
@@ -595,6 +594,7 @@
     <string name="reply_preview_photo">Ảnh</string>
     <string name="reply_preview_voice">Tin nhắn thoại</string>
     <string name="reply_preview_file">Tệp</string>
+    <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">Lưu ảnh</string>
     <string name="action_save_file_title">Lưu tệp</string>
     <string name="action_view_profile">Xem hồ sơ</string>
@@ -1129,4 +1129,55 @@
     <plurals name="notices_from_others">
         <item quantity="other">%d tin từ những người ở gần</item>
     </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Video</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Đang tham gia phát trực tiếp…</string>
+    <string name="video_weak_signal">Tín hiệu yếu</string>
+    <string name="video_weak_signal_reconnecting">Tín hiệu yếu · đang bắt kịp</string>
+    <string name="video_reconnecting">Đang kết nối lại…</string>
+    <string name="video_live_ended">Video trực tiếp đã kết thúc</string>
+    <string name="video_live_ended_by">%1$s đã kết thúc phát trực tiếp</string>
+    <string name="video_watch_replay">Xem lại</string>
+    <string name="video_live_rate">%1$.1f kbps qua mesh</string>
+    <string name="video_unavailable">Video không khả dụng</string>
+    <string name="video_too_short">Video quá ngắn</string>
+    <string name="video_prepare_failed">Không thể chuẩn bị video này cho mesh</string>
+    <string name="video_camera_failed">Camera hoặc bộ mã hóa video không khả dụng</string>
+    <string name="video_trimmed">Video dài đã được cắt còn phút đầu tiên</string>
+    <string name="video_camera_permission">Cần quyền truy cập camera để chụp ảnh và quay video</string>
+    <string name="video_grant_camera">Cho phép camera</string>
+    <string name="video_preparing">Đang chuẩn bị video…</string>
+    <string name="video_finishing">Đang hoàn tất…</string>
+    <string name="video_mode_clip">VIDEO</string>
+    <string name="video_live_nobody_nearby">Không có ai ở gần để xem trực tiếp. Thay vào đó sẽ quay một clip.</string>
+    <string name="video_live_not_in_chat">Chưa thể phát trực tiếp trong cuộc trò chuyện này. Thay vào đó sẽ quay một clip.</string>
+    <string name="video_live_busy">%1$s đang phát trực tiếp trên mesh rồi</string>
+    <string name="video_quality_low">Thấp</string>
+    <string name="video_quality_medium">Trung bình</string>
+    <string name="video_quality_high">Cao</string>
+    <string name="video_quality_low_hint">Tốt nhất cho Bluetooth và nhiều hop</string>
+    <string name="video_quality_medium_hint">Một hoặc hai hop Bluetooth</string>
+    <string name="video_quality_high_hint">Chỉ peer Wi-Fi Aware</string>
+    <string name="cd_video">Video</string>
+    <string name="cd_save_video">Lưu video</string>
+    <string name="cd_share_video">Chia sẻ video</string>
+    <string name="cd_play_video">Phát video</string>
+    <string name="cd_pause_video">Tạm dừng video</string>
+    <string name="cd_mute">Tắt tiếng</string>
+    <string name="cd_unmute">Bật tiếng</string>
+    <string name="cd_switch_camera">Đổi camera</string>
+    <string name="camera_mode_photo">ẢNH</string>
+    <string name="camera_hint_hold">Chạm để chụp ảnh · giữ để quay video</string>
+    <string name="camera_hint_lock">Trượt sang phải để tiếp tục quay</string>
+    <string name="media_tray_gallery">Thư viện</string>
+    <string name="media_tray_gallery_hint">Ảnh và video</string>
+    <string name="media_tray_go_live">Phát trực tiếp</string>
+    <string name="media_tray_live_hint">Phát tới cuộc trò chuyện này</string>
+    <string name="media_tray_clip_hint">Quay một đoạn ngắn</string>
+    <string name="cd_retake_photo">Chụp lại</string>
+    <string name="photo_capture_failed">Không thể chụp ảnh</string>
+    <string name="cd_shutter">Chụp ảnh hoặc quay video</string>
+    <string name="cd_stop_recording">Dừng quay</string>
 </resources>

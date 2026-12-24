@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">ম্যাপে একটি জায়গা বেছে নিন বা জিওহ্যাশ লিখুন</string>
 
     <string name="skip">এড়িয়ে যান</string>
-    <string name="first_hop_no_signal">সিগন্যাল নেই</string>
     <string name="first_hop_hi">হাই</string>
     <string name="first_hop_reply">হেই!</string>
     <string name="first_hop_hops">৪ হপ ✓✓</string>
     <string name="first_hop_send_title">সিগন্যাল নেই?\nতবু হাই বলুন।</string>
-    <string name="first_hop_send_body">আপনার চারপাশে অনেক ফোন আছে।</string>
+    <string name="first_hop_send_body">ইন্টারনেট ছাড়াও bitchat কাজ করে।</string>
     <string name="first_hop_send_keep_holding">বোতামটি পূর্ণ না হওয়া পর্যন্ত চেপে ধরে রাখুন।</string>
     <string name="first_hop_sending">এক ফোন থেকে আরেক ফোনে যাচ্ছে।</string>
     <string name="first_hop_send_action">পাঠাতে চেপে ধরুন</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">ছবি</string>
     <string name="reply_preview_voice">ভয়েস বার্তা</string>
     <string name="reply_preview_file">ফাইল</string>
+    <string name="reply_preview_video">ভিডিও</string>
     <string name="action_save_photo_title">ছবি সেভ করুন</string>
     <string name="action_save_file_title">ফাইল সেভ করুন</string>
     <string name="action_view_profile">প্রোফাইল দেখুন</string>
@@ -1141,4 +1141,55 @@
         <item quantity="one">কাছাকাছি মানুষের %dটি নোটিশ</item>
         <item quantity="other">কাছাকাছি মানুষের %dটি নোটিশ</item>
     </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">ভিডিও</string>
+    <string name="video_live_badge">লাইভ</string>
+    <string name="video_joining_live">লাইভে যোগ দেওয়া হচ্ছে…</string>
+    <string name="video_weak_signal">দুর্বল সিগন্যাল</string>
+    <string name="video_weak_signal_reconnecting">দুর্বল সিগন্যাল · পিছিয়ে পড়া পূরণ হচ্ছে</string>
+    <string name="video_reconnecting">আবার সংযোগ করা হচ্ছে…</string>
+    <string name="video_live_ended">লাইভ ভিডিও শেষ হয়েছে</string>
+    <string name="video_live_ended_by">%1$s স্ট্রিম শেষ করেছে</string>
+    <string name="video_watch_replay">রেকর্ডিং দেখুন</string>
+    <string name="video_live_rate">mesh-এর মাধ্যমে %1$.1f kbps</string>
+    <string name="video_unavailable">ভিডিও উপলভ্য নয়</string>
+    <string name="video_too_short">ভিডিও খুব ছোট</string>
+    <string name="video_prepare_failed">এই ভিডিওটি mesh-এর জন্য প্রস্তুত করা যায়নি</string>
+    <string name="video_camera_failed">ক্যামেরা বা ভিডিও এনকোডার উপলভ্য নয়</string>
+    <string name="video_trimmed">দীর্ঘ ভিডিওটি প্রথম মিনিটে ছাঁটা হয়েছে</string>
+    <string name="video_camera_permission">ছবি ও ভিডিও তুলতে ক্যামেরার অনুমতি প্রয়োজন</string>
+    <string name="video_grant_camera">ক্যামেরার অনুমতি দিন</string>
+    <string name="video_preparing">ভিডিও প্রস্তুত করা হচ্ছে…</string>
+    <string name="video_finishing">শেষ করা হচ্ছে…</string>
+    <string name="video_mode_clip">ভিডিও</string>
+    <string name="video_live_nobody_nearby">লাইভ দেখার মতো কাছাকাছি কেউ নেই। এর বদলে একটি ক্লিপ রেকর্ড হবে।</string>
+    <string name="video_live_not_in_chat">এই চ্যাটে এখনও লাইভ সম্ভব নয়। এর বদলে একটি ক্লিপ রেকর্ড হবে।</string>
+    <string name="video_live_busy">%1$s ইতিমধ্যে mesh-এ লাইভ আছেন</string>
+    <string name="video_quality_low">নিম্ন</string>
+    <string name="video_quality_medium">মাঝারি</string>
+    <string name="video_quality_high">উচ্চ</string>
+    <string name="video_quality_low_hint">Bluetooth এবং অনেক হপের জন্য সেরা</string>
+    <string name="video_quality_medium_hint">এক বা দুটি Bluetooth হপ</string>
+    <string name="video_quality_high_hint">শুধুমাত্র Wi-Fi Aware পিয়ার</string>
+    <string name="cd_video">ভিডিও</string>
+    <string name="cd_save_video">ভিডিও সেভ করুন</string>
+    <string name="cd_share_video">ভিডিও শেয়ার করুন</string>
+    <string name="cd_play_video">ভিডিও চালান</string>
+    <string name="cd_pause_video">ভিডিও থামান</string>
+    <string name="cd_mute">মিউট করুন</string>
+    <string name="cd_unmute">আনমিউট করুন</string>
+    <string name="cd_switch_camera">ক্যামেরা পরিবর্তন করুন</string>
+    <string name="camera_mode_photo">ছবি</string>
+    <string name="camera_hint_hold">ছবির জন্য ট্যাপ · ভিডিওর জন্য ধরে রাখুন</string>
+    <string name="camera_hint_lock">রেকর্ডিং চালু রাখতে ডানে সরান</string>
+    <string name="media_tray_gallery">গ্যালারি</string>
+    <string name="media_tray_gallery_hint">ছবি ও ভিডিও</string>
+    <string name="media_tray_go_live">লাইভে যান</string>
+    <string name="media_tray_live_hint">এই চ্যাটে স্ট্রিম করুন</string>
+    <string name="media_tray_clip_hint">একটি ছোট ক্লিপ রেকর্ড করুন</string>
+    <string name="cd_retake_photo">আবার তুলুন</string>
+    <string name="photo_capture_failed">ছবি তোলা যায়নি</string>
+    <string name="cd_shutter">ছবি তুলুন বা ভিডিও রেকর্ড করুন</string>
+    <string name="cd_stop_recording">রেকর্ডিং বন্ধ করুন</string>
 </resources>

@@ -84,7 +84,7 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun `photos and files are read without the rest of the conversation`() {
+    fun `photos, videos and files are read without the rest of the conversation`() {
         repository = ConversationRepository(
             context = context,
             dispatcher = dispatcher,
@@ -108,12 +108,13 @@ class ConversationRepositoryTest {
         store("peer-alice", "photo", BitchatMessageType.Image)
         store("peer-alice", "text", BitchatMessageType.Message)
         store("peer-alice", "voice", BitchatMessageType.Audio)
+        store("peer-alice", "video", BitchatMessageType.Video)
         store("peer-alice", "file", BitchatMessageType.File)
         store("peer-bob", "other photo", BitchatMessageType.Image)
 
         val media = runBlocking { repository.loadPhotosAndFiles("PEER-alice") }
 
-        assertEquals(listOf("photo", "file"), media.map { it.id })
+        assertEquals(listOf("photo", "video", "file"), media.map { it.id })
         assertEquals("/media/photo", media.first().content)
     }
 

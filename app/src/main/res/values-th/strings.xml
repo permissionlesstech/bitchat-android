@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">เลือกสถานที่บนแผนที่หรือพิมพ์ geohash</string>
 
     <string name="skip">ข้าม</string>
-    <string name="first_hop_no_signal">ไม่มีสัญญาณ</string>
     <string name="first_hop_hi">หวัดดี</string>
     <string name="first_hop_reply">ว่าไง!</string>
     <string name="first_hop_hops">4 ฮอป ✓✓</string>
     <string name="first_hop_send_title">ไม่มีสัญญาณเหรอ\nทักทายได้อยู่ดี</string>
-    <string name="first_hop_send_body">มีโทรศัพท์อยู่รอบตัวคุณ</string>
+    <string name="first_hop_send_body">bitchat ใช้ได้แม้ไม่มีอินเทอร์เน็ต</string>
     <string name="first_hop_send_keep_holding">กดค้างไว้จนปุ่มเต็ม</string>
     <string name="first_hop_sending">กำลังส่งต่อจากเครื่องหนึ่งไปอีกเครื่อง</string>
     <string name="first_hop_send_action">กดค้างเพื่อส่ง</string>
@@ -595,6 +594,7 @@
     <string name="reply_preview_photo">รูปภาพ</string>
     <string name="reply_preview_voice">ข้อความเสียง</string>
     <string name="reply_preview_file">ไฟล์</string>
+    <string name="reply_preview_video">วิดีโอ</string>
     <string name="action_save_photo_title">บันทึกรูปภาพ</string>
     <string name="action_save_file_title">บันทึกไฟล์</string>
     <string name="action_view_profile">ดูโปรไฟล์</string>
@@ -1129,4 +1129,55 @@
     <plurals name="notices_from_others">
         <item quantity="other">%d รายการจากคนที่อยู่ใกล้</item>
     </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">วิดีโอ</string>
+    <string name="video_live_badge">สด</string>
+    <string name="video_joining_live">กำลังเข้าร่วมไลฟ์…</string>
+    <string name="video_weak_signal">สัญญาณอ่อน</string>
+    <string name="video_weak_signal_reconnecting">สัญญาณอ่อน · กำลังตามให้ทัน</string>
+    <string name="video_reconnecting">กำลังเชื่อมต่อใหม่…</string>
+    <string name="video_live_ended">ไลฟ์วิดีโอสิ้นสุดแล้ว</string>
+    <string name="video_live_ended_by">%1$s สิ้นสุดการสตรีมแล้ว</string>
+    <string name="video_watch_replay">ดูย้อนหลัง</string>
+    <string name="video_live_rate">%1$.1f kbps ผ่าน mesh</string>
+    <string name="video_unavailable">วิดีโอไม่พร้อมใช้งาน</string>
+    <string name="video_too_short">วิดีโอสั้นเกินไป</string>
+    <string name="video_prepare_failed">ไม่สามารถเตรียมวิดีโอนี้สำหรับ mesh ได้</string>
+    <string name="video_camera_failed">กล้องหรือตัวเข้ารหัสวิดีโอไม่พร้อมใช้งาน</string>
+    <string name="video_trimmed">ตัดวิดีโอยาวให้เหลือนาทีแรก</string>
+    <string name="video_camera_permission">ต้องใช้สิทธิ์เข้าถึงกล้องเพื่อถ่ายรูปและวิดีโอ</string>
+    <string name="video_grant_camera">อนุญาตกล้อง</string>
+    <string name="video_preparing">กำลังเตรียมวิดีโอ…</string>
+    <string name="video_finishing">กำลังเสร็จสิ้น…</string>
+    <string name="video_mode_clip">วิดีโอ</string>
+    <string name="video_live_nobody_nearby">ไม่มีใครอยู่ใกล้ที่จะดูไลฟ์ได้ จะบันทึกเป็นคลิปแทน</string>
+    <string name="video_live_not_in_chat">ยังไลฟ์ในแชทนี้ไม่ได้ จะบันทึกเป็นคลิปแทน</string>
+    <string name="video_live_busy">%1$s กำลังไลฟ์บน mesh อยู่แล้ว</string>
+    <string name="video_quality_low">ต่ำ</string>
+    <string name="video_quality_medium">กลาง</string>
+    <string name="video_quality_high">สูง</string>
+    <string name="video_quality_low_hint">ดีที่สุดสำหรับ Bluetooth และหลายฮอป</string>
+    <string name="video_quality_medium_hint">Bluetooth หนึ่งหรือสองฮอป</string>
+    <string name="video_quality_high_hint">เฉพาะเพียร์ Wi-Fi Aware</string>
+    <string name="cd_video">วิดีโอ</string>
+    <string name="cd_save_video">บันทึกวิดีโอ</string>
+    <string name="cd_share_video">แชร์วิดีโอ</string>
+    <string name="cd_play_video">เล่นวิดีโอ</string>
+    <string name="cd_pause_video">หยุดวิดีโอชั่วคราว</string>
+    <string name="cd_mute">ปิดเสียง</string>
+    <string name="cd_unmute">เปิดเสียง</string>
+    <string name="cd_switch_camera">สลับกล้อง</string>
+    <string name="camera_mode_photo">รูปภาพ</string>
+    <string name="camera_hint_hold">แตะเพื่อถ่ายรูป · กดค้างเพื่อถ่ายวิดีโอ</string>
+    <string name="camera_hint_lock">เลื่อนไปทางขวาเพื่อบันทึกต่อ</string>
+    <string name="media_tray_gallery">แกลเลอรี</string>
+    <string name="media_tray_gallery_hint">รูปภาพและวิดีโอ</string>
+    <string name="media_tray_go_live">ไลฟ์สด</string>
+    <string name="media_tray_live_hint">สตรีมไปยังแชทนี้</string>
+    <string name="media_tray_clip_hint">บันทึกคลิปสั้น</string>
+    <string name="cd_retake_photo">ถ่ายใหม่</string>
+    <string name="photo_capture_failed">ไม่สามารถถ่ายรูปได้</string>
+    <string name="cd_shutter">ถ่ายรูปหรือบันทึกวิดีโอ</string>
+    <string name="cd_stop_recording">หยุดบันทึกวิดีโอ</string>
 </resources>

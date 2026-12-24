@@ -3,9 +3,13 @@ package com.bitchat.android.ui.media
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -16,12 +20,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.FileProvider
+import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.ImageUtils
-import com.bitchat.android.onboarding.CameraPermission
-import com.bitchat.android.onboarding.PermissionRequester
-import com.bitchat.android.onboarding.rememberPermissionRequester
+import com.bitchat.android.features.video.VideoTranscoder
 import com.bitchat.android.ui.AttachmentKind
 import com.bitchat.android.ui.ComposerAttachment
 import com.bitchat.android.ui.ComposerProblem
@@ -36,28 +38,31 @@ import kotlinx.coroutines.withContext
 private const val TAG = "AttachmentPicker"
 
 /**
- * Outlives the composer, so leaving the chat while a photo is scaled down neither loses the photo
- * nor leaves the camera's original behind.
+ * Outlives the composer, so leaving the chat while a photo is scaled down or a video is
+ * re-encoded does not lose it.
  */
 private val PreparationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /** The app's copy of what was chosen, or why there is none. Exactly one of them is set. */
 internal data class PreparedAttachment(
-    val path: String? = null,
+    val attachment: ComposerAttachment? = null,
     val problem: ComposerProblem? = null
 )
 
-/** Opens the camera, the photos or the files. What was chosen comes back through its callbacks. */
+/** Opens the gallery or the files. What was chosen comes back through its callbacks. */
 @Stable
 class AttachmentPicker internal constructor(
-    val takePhoto: () -> Unit,
-    val pickPhoto: () -> Unit,
+    val pickFromGallery: (withVideos: Boolean) -> Unit,
     val pickFile: () -> Unit
 ) {
     internal var preparations by mutableIntStateOf(0)
 
     /** Something was chosen and is being copied or scaled down. */
     val isPreparing: Boolean get() = preparations > 0
+
+    /** What is being prepared, once that is known. A video takes long enough to say so. */
+    var preparing by mutableStateOf<AttachmentKind?>(null)
+        internal set
 }
 
 /**
@@ -68,14 +73,13 @@ class AttachmentPicker internal constructor(
 internal fun rememberAttachmentPicker(
     peerID: String?,
     channel: String?,
-    preparePhoto: (Context, Uri) -> PreparedAttachment = ::preparePickedPhoto,
+    prepareMedia: suspend (Context, Uri) -> PreparedAttachment = ::preparePickedMedia,
     onProblem: (ComposerProblem) -> Unit,
     onReady: (peerID: String?, channel: String?, ComposerAttachment) -> Unit
 ): AttachmentPicker {
     val context = LocalContext.current
     val appContext = context.applicationContext
-    // Saved, because the camera or picker may outlive this activity.
-    var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    // Saved, because the picker may outlive this activity.
     var forPeerID by rememberSaveable { mutableStateOf<String?>(null) }
     var forChannel by rememberSaveable { mutableStateOf<String?>(null) }
     val latestPeerID by rememberUpdatedState(peerID)
@@ -84,62 +88,35 @@ internal fun rememberAttachmentPicker(
     val latestOnProblem by rememberUpdatedState(onProblem)
     val pickerRef = remember { arrayOfNulls<AttachmentPicker>(1) }
 
-    fun prepare(kind: AttachmentKind, work: () -> PreparedAttachment) {
+    fun prepare(uri: Uri, work: suspend () -> PreparedAttachment) {
         val picker = pickerRef[0]
         val ready = latestOnReady
         val toPeerID = forPeerID
         val toChannel = forChannel
-        if (picker != null) picker.preparations++
+        if (picker != null) {
+            picker.preparations++
+            picker.preparing = null
+        }
         PreparationScope.launch {
+            if (picker != null && isVideo(appContext, uri)) {
+                withContext(Dispatchers.Main) { picker.preparing = AttachmentKind.Video }
+            }
             val prepared = work()
             withContext(Dispatchers.Main) {
                 if (picker != null) picker.preparations--
-                prepared.path?.let { ready(toPeerID, toChannel, ComposerAttachment(it, kind)) }
+                prepared.attachment?.let { ready(toPeerID, toChannel, it) }
                 prepared.problem?.let { latestOnProblem(it) }
             }
         }
     }
 
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) prepare(AttachmentKind.Photo) { preparePhoto(appContext, uri) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) prepare(uri) { prepareMedia(appContext, uri) }
     }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // The picker's temporary grant covers the copy; a persisted one would outlive a panic wipe.
-        if (uri != null) prepare(AttachmentKind.File) { preparePickedFile(appContext, uri) }
+        if (uri != null) prepare(uri) { preparePickedFile(appContext, uri) }
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { isTaken ->
-        cameraPath?.let { path ->
-            if (isTaken) {
-                prepare(AttachmentKind.Photo) { prepareTakenPhoto(appContext, path) }
-            } else {
-                runCatching { File(path).delete() }
-            }
-        }
-        cameraPath = null
-    }
-
-    fun openCamera() {
-        try {
-            val folder = File(context.filesDir, "images/outgoing").apply { mkdirs() }
-            val file = File(folder, "camera_${System.currentTimeMillis()}.jpg")
-            cameraPath = file.absolutePath
-            camera.launch(
-                FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Could not open the camera", e)
-            cameraPath = null
-            latestOnProblem(ComposerProblem.CameraUnavailable)
-        }
-    }
-    lateinit var cameraPermission: PermissionRequester
-    cameraPermission = rememberPermissionRequester(CameraPermission) { isGranted ->
-        when {
-            isGranted -> openCamera()
-            cameraPermission.isBlocked -> latestOnProblem(ComposerProblem.CameraBlocked)
-        }
-    }
-    val latestCameraPermission by rememberUpdatedState(cameraPermission)
 
     fun <I> open(launcher: ActivityResultLauncher<I>, input: I, problem: ComposerProblem) {
         forPeerID = latestPeerID
@@ -154,30 +131,44 @@ internal fun rememberAttachmentPicker(
 
     return remember {
         AttachmentPicker(
-            takePhoto = {
-                forPeerID = latestPeerID
-                forChannel = latestChannel
-                val permission = latestCameraPermission
-                if (permission.isGranted) openCamera() else permission.request()
+            pickFromGallery = { withVideos ->
+                open(
+                    gallery,
+                    PickVisualMediaRequest(if (withVideos) ImageAndVideo else ImageOnly),
+                    ComposerProblem.PhotoUnreadable
+                )
             },
-            pickPhoto = { open(photos, "image/*", ComposerProblem.PhotoUnreadable) },
             pickFile = { open(files, arrayOf("*/*"), ComposerProblem.FileUnreadable) }
         ).also { pickerRef[0] = it }
     }
 }
 
-private fun preparePickedPhoto(context: Context, uri: Uri): PreparedAttachment =
-    photoOrProblem(ImageUtils.downscaleAndSaveToAppFiles(context, uri))
+private fun isVideo(context: Context, uri: Uri): Boolean =
+    runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty().startsWith("video/")
 
-private fun prepareTakenPhoto(context: Context, path: String): PreparedAttachment = try {
-    photoOrProblem(ImageUtils.downscalePathAndSaveToAppFiles(context, path))
-} finally {
-    runCatching { File(path).delete() }
+private suspend fun preparePickedMedia(context: Context, uri: Uri): PreparedAttachment {
+    if (isVideo(context, uri)) return preparePickedVideo(context, uri)
+    val path = ImageUtils.downscaleAndSaveToAppFiles(context, uri)
+    return if (path.isNullOrBlank()) PreparedAttachment(problem = ComposerProblem.PhotoUnreadable)
+    else PreparedAttachment(ComposerAttachment(path, AttachmentKind.Photo))
 }
 
-private fun photoOrProblem(path: String?): PreparedAttachment =
-    if (path.isNullOrBlank()) PreparedAttachment(problem = ComposerProblem.PhotoUnreadable)
-    else PreparedAttachment(path)
+/** One transfer over the mesh is small, so a film of any size becomes a clip that fits. */
+private suspend fun preparePickedVideo(context: Context, uri: Uri): PreparedAttachment {
+    // Not `video_…`, which receivers take for the recording of a live stream.
+    val clip = File(videoOutgoingDirectory(context), "clip_${System.currentTimeMillis()}.mp4")
+    val result = VideoTranscoder.transcode(context, uri, clip)
+        ?: return PreparedAttachment(problem = ComposerProblem.VideoUnreadable)
+    if (result.trimmed) {
+        withContext(Dispatchers.Main) {
+            Toast.makeText(context, R.string.video_trimmed, Toast.LENGTH_SHORT).show()
+        }
+    }
+    return PreparedAttachment(ComposerAttachment(result.file.absolutePath, AttachmentKind.Video))
+}
+
+internal fun videoOutgoingDirectory(context: Context): File =
+    File(context.filesDir, "videos/outgoing").apply { mkdirs() }
 
 /** Asks for the size first, so that a film of several gigabytes is not copied for nothing. */
 private fun preparePickedFile(context: Context, uri: Uri): PreparedAttachment {
@@ -193,5 +184,5 @@ private fun preparePickedFile(context: Context, uri: Uri): PreparedAttachment {
         file.delete()
         return PreparedAttachment(problem = ComposerProblem.FileTooLarge)
     }
-    return PreparedAttachment(path)
+    return PreparedAttachment(ComposerAttachment(path, AttachmentKind.File))
 }

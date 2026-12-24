@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">在地圖上選個地點，或輸入 geohash</string>
 
     <string name="skip">略過</string>
-    <string name="first_hop_no_signal">沒有訊號</string>
     <string name="first_hop_hi">嗨</string>
     <string name="first_hop_reply">嘿！</string>
     <string name="first_hop_hops">4 跳 ✓✓</string>
     <string name="first_hop_send_title">沒有訊號？\n照樣打個招呼。</string>
-    <string name="first_hop_send_body">你身邊到處都是手機。</string>
+    <string name="first_hop_send_body">沒有網路，bitchat 也能用。</string>
     <string name="first_hop_send_keep_holding">請按住，直到按鈕填滿。</string>
     <string name="first_hop_sending">正在從一支手機傳到另一支手機。</string>
     <string name="first_hop_send_action">按住傳送</string>
@@ -595,6 +594,7 @@
     <string name="reply_preview_photo">照片</string>
     <string name="reply_preview_voice">語音訊息</string>
     <string name="reply_preview_file">檔案</string>
+    <string name="reply_preview_video">影片</string>
     <string name="action_save_photo_title">儲存照片</string>
     <string name="action_save_file_title">儲存檔案</string>
     <string name="action_view_profile">查看個人檔案</string>
@@ -1129,4 +1129,55 @@
     <plurals name="notices_from_others">
         <item quantity="other">附近的人發的 %d 則公告</item>
     </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">影片</string>
+    <string name="video_live_badge">直播</string>
+    <string name="video_joining_live">正在加入直播…</string>
+    <string name="video_weak_signal">訊號微弱</string>
+    <string name="video_weak_signal_reconnecting">訊號微弱 · 正在追上</string>
+    <string name="video_reconnecting">正在重新連線…</string>
+    <string name="video_live_ended">直播已結束</string>
+    <string name="video_live_ended_by">%1$s 結束了直播</string>
+    <string name="video_watch_replay">觀看重播</string>
+    <string name="video_live_rate">透過 mesh 傳輸 %1$.1f kbps</string>
+    <string name="video_unavailable">影片無法使用</string>
+    <string name="video_too_short">影片太短</string>
+    <string name="video_prepare_failed">無法為 mesh 準備此影片</string>
+    <string name="video_camera_failed">相機或影片編碼器無法使用</string>
+    <string name="video_trimmed">長影片已裁剪為第一分鐘</string>
+    <string name="video_camera_permission">拍攝相片和影片需要相機權限</string>
+    <string name="video_grant_camera">允許使用相機</string>
+    <string name="video_preparing">正在準備影片…</string>
+    <string name="video_finishing">正在完成…</string>
+    <string name="video_mode_clip">影片</string>
+    <string name="video_live_nobody_nearby">附近沒有人可以觀看直播，將改為錄製短片。</string>
+    <string name="video_live_not_in_chat">此聊天室暫時無法直播，將改為錄製短片。</string>
+    <string name="video_live_busy">%1$s 已在 mesh 上直播</string>
+    <string name="video_quality_low">低</string>
+    <string name="video_quality_medium">中</string>
+    <string name="video_quality_high">高</string>
+    <string name="video_quality_low_hint">最適合 Bluetooth 與多跳</string>
+    <string name="video_quality_medium_hint">一到兩跳 Bluetooth</string>
+    <string name="video_quality_high_hint">僅限 Wi-Fi Aware 節點</string>
+    <string name="cd_video">影片</string>
+    <string name="cd_save_video">儲存影片</string>
+    <string name="cd_share_video">分享影片</string>
+    <string name="cd_play_video">播放影片</string>
+    <string name="cd_pause_video">暫停影片</string>
+    <string name="cd_mute">靜音</string>
+    <string name="cd_unmute">取消靜音</string>
+    <string name="cd_switch_camera">切換相機</string>
+    <string name="camera_mode_photo">照片</string>
+    <string name="camera_hint_hold">輕觸拍照 · 按住錄影</string>
+    <string name="camera_hint_lock">向右滑動以繼續錄製</string>
+    <string name="media_tray_gallery">相簿</string>
+    <string name="media_tray_gallery_hint">照片和影片</string>
+    <string name="media_tray_go_live">開始直播</string>
+    <string name="media_tray_live_hint">直播到此聊天</string>
+    <string name="media_tray_clip_hint">錄製一段短片</string>
+    <string name="cd_retake_photo">重拍</string>
+    <string name="photo_capture_failed">無法拍攝照片</string>
+    <string name="cd_shutter">拍照或錄影</string>
+    <string name="cd_stop_recording">停止錄影</string>
 </resources>

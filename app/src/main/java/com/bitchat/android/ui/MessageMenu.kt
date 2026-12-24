@@ -17,6 +17,7 @@ import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.media.canSaveToDownloads
+import com.bitchat.android.ui.media.isLiveVideo
 import com.bitchat.android.ui.media.saveToDownloads
 import com.bitchat.android.ui.replies.QuotedReplies
 
@@ -182,10 +183,19 @@ internal fun messageMenuActions(
     ) else null
     val context = LocalContext.current
     val isFile = message.type == BitchatMessageType.File
-    val canSave = (isFile || message.type == BitchatMessageType.Image) && message.remoteMedia == null &&
-        canSaveToDownloads
+    val isVideo = message.type == BitchatMessageType.Video
+    // While a video is live there is no more than a part of it to save.
+    val isLive = isVideo && isLiveVideo(message.id)
+    val canSave = (isFile || isVideo || message.type == BitchatMessageType.Image) &&
+        message.remoteMedia == null && !isLive && canSaveToDownloads
     val save = if (canSave) PaperMenuAction(
-        title = stringResource(if (isFile) R.string.action_save_file_title else R.string.action_save_photo_title),
+        title = stringResource(
+            when {
+                isFile -> R.string.action_save_file_title
+                isVideo -> R.string.cd_save_video
+                else -> R.string.action_save_photo_title
+            }
+        ),
         onClick = { saveToDownloads(context, message.content.trim()) },
         icon = PaperIcons.Download
     ) else null

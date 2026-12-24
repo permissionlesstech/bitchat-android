@@ -205,6 +205,22 @@ class BluetoothGattClientManager(
         Log.i(TAG, "GATT client manager stopped")
     }
 
+    /** Live media has the radio to itself while there is a link that it can flow over. */
+    private val isPausedForLiveMedia: Boolean
+        get() = LiveMediaLinkBoost.isActive && connectionTracker.getConnectedDeviceCount() > 0
+
+    /**
+     * Pause active BLE scanning while live media is flowing over existing links so the radio
+     * does not preempt GATT writes/notifications; resume scanning as soon as live media ends.
+     */
+    fun setLiveMediaBoost(active: Boolean): Unit = synchronized(scanLock) {
+        if (active) {
+            if (isPausedForLiveMedia) stopScanning()
+        } else {
+            startScanning()
+        }
+    }
+
     /**
      * Handle scan state changes from power manager
      */
@@ -220,7 +236,7 @@ class BluetoothGattClientManager(
      */
     private fun startScanning(): Unit = synchronized(scanLock) {
         val run = run ?: return@synchronized
-        if (!scanningDesired) return@synchronized
+        if (!scanningDesired || isPausedForLiveMedia) return@synchronized
         val scanner = bleScanner
             ?: return@synchronized scheduleScanRestart("no-scanner", SCAN_RETRY_BASE_MS)
         if (!permissionManager.hasBluetoothPermissions()) return@synchronized
@@ -353,6 +369,7 @@ class BluetoothGattClientManager(
     private suspend fun watchScanner() {
         while (true) {
             delay(SCAN_WATCHDOG_INTERVAL_MS)
+            if (isPausedForLiveMedia) continue
             val now = System.currentTimeMillis()
             if (!isCurrentlyScanning) {
                 Log.w(TAG, "Watchdog: scan desired but not running -> restarting scan")
@@ -439,6 +456,9 @@ class BluetoothGattClientManager(
         if (isConnecting(deviceAddress, peerID)) {
             return
         }
+
+        // Avoid initiating new GATT connections while live media is saturating existing links.
+        if (isPausedForLiveMedia) return
 
         // Check if already connected via a usable link (client or subscribed server)
         if (connectionTracker.hasUsableConnection(deviceAddress)) {
@@ -535,6 +555,12 @@ class BluetoothGattClientManager(
                                 try { gatt.disconnect() } catch (_: Exception) { }
                             }
                         }
+                        if (LiveMediaLinkBoost.isActive && !disconnected.get()) {
+                            delay(300)
+                            if (!disconnected.get()) {
+                                runCatching { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
+                            }
+                        }
                     }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     disconnected.set(true)
@@ -581,6 +607,17 @@ class BluetoothGattClientManager(
                     }
                     // Keep pendingConnections armed until onServicesDiscovered succeeds so
                     // immediate service-discovery failures still honor retry backoff.
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                        runCatching { bluetoothAdapter?.isLe2MPhySupported == true }.getOrDefault(false)
+                    ) {
+                        runCatching {
+                            gatt.setPreferredPhy(
+                                BluetoothDevice.PHY_LE_2M_MASK,
+                                BluetoothDevice.PHY_LE_2M_MASK,
+                                BluetoothDevice.PHY_OPTION_NO_PREFERRED
+                            )
+                        }
+                    }
                     // Start service discovery only AFTER MTU is set.
                     openLink(gatt)
                 } else {

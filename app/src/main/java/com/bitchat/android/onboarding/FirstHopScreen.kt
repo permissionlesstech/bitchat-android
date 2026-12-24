@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -112,7 +113,7 @@ internal fun FirstHopScreen(
     val scene = remember { FirstHopSceneState(step) }
     val haptics = LocalHapticFeedback.current
 
-    LaunchedEffect(Unit) { scene.loseSignal() }
+    LaunchedEffect(Unit) { scene.showMark() }
     LaunchedEffect(sending) {
         // Only from the first step: a restored later step has its "hi" delivered already.
         if (!sending || step != FirstHopStep.SEND) return@LaunchedEffect
@@ -131,6 +132,12 @@ internal fun FirstHopScreen(
         modifier = modifier
             .imePadding()
             .padding(horizontal = PaperSpacing.Screen),
+        header = {
+            Row(modifier = Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                FirstHopMark(state = scene)
+                OnboardingWordmark()
+            }
+        },
         scene = { FirstHopScene(state = scene, name = name) },
         copy = {
             AnimatedContent(
@@ -207,6 +214,7 @@ internal fun FirstHopScreen(
  */
 @Composable
 private fun FirstHopLayout(
+    header: @Composable () -> Unit,
     scene: @Composable () -> Unit,
     copy: @Composable () -> Unit,
     actions: @Composable () -> Unit,
@@ -214,16 +222,16 @@ private fun FirstHopLayout(
 ) {
     Layout(
         contents = listOf(
-            { OnboardingWordmark(modifier = Modifier.padding(top = 20.dp)) },
+            header,
             scene,
             { Box(Modifier.verticalScroll(rememberScrollState())) { copy() } },
             actions,
         ),
         modifier = modifier,
-    ) { (wordmark, sceneArea, copyArea, actionArea), constraints ->
+    ) { (headerArea, sceneArea, copyArea, actionArea), constraints ->
         val width = constraints.maxWidth
         val loose = Constraints(maxWidth = width)
-        val top = wordmark.first().measure(loose)
+        val top = headerArea.first().measure(loose)
         val bottom = actionArea.first().measure(Constraints.fixedWidth(width))
         val room = (constraints.maxHeight - top.height - bottom.height).coerceAtLeast(0)
         // The scene keeps a fifth of the room, unless that would squeeze the copy, as with the keyboard up.

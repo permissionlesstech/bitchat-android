@@ -152,8 +152,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             broadcastNoiseHandshake(peerID, handshakeData)
         }
     )
-    private data class VoiceFrameRequest(val recipientPeerID: String?, val payload: ByteArray)
-    private val voiceFrameQueue = Channel<VoiceFrameRequest>(capacity = 128)
+    /** Live voice and live video share one best-effort, drop-when-full send queue. */
+    private data class LiveFrameRequest(val recipientPeerID: String?, val payload: ByteArray, val isVideo: Boolean)
+    private val liveFrameQueue = Channel<LiveFrameRequest>(capacity = 512)
+    private val liveFrameQueueDepth = java.util.concurrent.atomic.AtomicInteger(0)
     private lateinit var gossipSyncManager: GossipSyncManager
     // Service-level notification manager for background (no-UI) DMs
     private val serviceNotificationManager = com.bitchat.android.service.notifications.NotificationManager(
@@ -188,9 +190,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     
     init {
         serviceScope.launch {
-            for (request in voiceFrameQueue) dispatchVoiceFrame(request)
+            for (request in liveFrameQueue) {
+                liveFrameQueueDepth.decrementAndGet()
+                dispatchLiveFrame(request)
+            }
         }
         Log.i(TAG, "Initializing BluetoothMeshService for peer=$myPeerID")
+        LiveMediaLinkBoost.applier = { high -> connectionManager.setLinkPriority(high) }
         VerificationService.configure(encryptionService)
         setupDelegates()
         messageHandler.packetProcessor = packetProcessor
@@ -287,6 +293,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     override fun send(packet: RoutedPacket) {
         if (!isBleTransportEnabled()) return
         if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet.packet, myPeerID, ::isDirectBlePeer)) return
+        val isLiveVideo = packet.liveMedia || packet.packet.type == MessageType.VIDEO_FRAME.value
+        if (isLiveVideo && connectionManager.deepestLinkBacklog() >= 12) {
+            // Never let a high-rate Wi-Fi Aware stream overflow BLE's GATT send queue.
+            return
+        }
         connectionManager.broadcastPacket(packet)
     }
 
@@ -408,7 +419,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 )
                 // Sign the handshake response
                 val signedPacket = signPacketBeforeBroadcast(responsePacket)
-                broadcastRoutedPacket(RoutedPacket(signedPacket))
+                if (isDirectBlePeer(peerID)) {
+                    if (isBleTransportEnabled()) connectionManager.broadcastPacket(RoutedPacket(signedPacket))
+                } else {
+                    broadcastRoutedPacket(RoutedPacket(signedPacket))
+                }
             }
             
             override fun getPeerInfo(peerID: String): PeerInfo? {
@@ -825,6 +840,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)
+
+            override fun handleVideoFrame(routed: RoutedPacket): Boolean =
+                messageHandler.handlePublicVideoFrame(routed)
             
             override suspend fun handleLeave(routed: RoutedPacket) {
                 messageHandler.handleLeave(routed)
@@ -1246,39 +1264,62 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
         if (payload.isEmpty()) return
-        voiceFrameQueue.trySend(VoiceFrameRequest(recipientPeerID, payload.copyOf()))
+        if (liveFrameQueue.trySend(LiveFrameRequest(recipientPeerID, payload.copyOf(), isVideo = false)).isSuccess) {
+            liveFrameQueueDepth.incrementAndGet()
+        }
     }
 
-    private fun dispatchVoiceFrame(request: VoiceFrameRequest) {
+    fun liveSendBacklog(): Int = connectionManager.deepestLinkBacklog() + liveFrameQueueDepth.get().coerceAtLeast(0)
+
+    fun liveSendPacketBudget(recipientPeerID: String?): Int =
+        connectionManager.bleLivePacketBudget(isBroadcast = recipientPeerID == null)
+
+    fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {
+        if (payload.isEmpty()) return
+        if (liveFrameQueue.trySend(LiveFrameRequest(recipientPeerID, payload.copyOf(), isVideo = true)).isSuccess) {
+            liveFrameQueueDepth.incrementAndGet()
+        }
+    }
+
+    private fun dispatchLiveFrame(request: LiveFrameRequest) {
         try {
             val recipientPeerID = request.recipientPeerID
-            val packet = if (recipientPeerID == null) {
-                BitchatPacket(
+            if (recipientPeerID == null) {
+                val packet = BitchatPacket(
                     version = 1u,
-                    type = MessageType.VOICE_FRAME.value,
+                    type = if (request.isVideo) MessageType.VIDEO_FRAME.value else MessageType.VOICE_FRAME.value,
                     senderID = hexStringToByteArray(myPeerID),
                     recipientID = SpecialRecipients.BROADCAST,
                     timestamp = System.currentTimeMillis().toULong(),
                     payload = request.payload,
-                    ttl = MAX_TTL
+                    ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else MAX_TTL
                 )
+                broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet), liveMedia = true))
             } else {
                 if (!encryptionService.hasEstablishedSession(recipientPeerID)) return
-                val plaintext = NoisePayload(NoisePayloadType.VOICE_FRAME, request.payload).encode()
+                val innerType = if (request.isVideo) NoisePayloadType.VIDEO_FRAME else NoisePayloadType.VOICE_FRAME
+                val plaintext = NoisePayload(innerType, request.payload).encode()
                 val ciphertext = encryptionService.encrypt(plaintext, recipientPeerID)
-                BitchatPacket(
+                // Noise AEAD already authenticates DM live media; skip redundant outer Ed25519 signature.
+                val packet = BitchatPacket(
                     version = 1u,
                     type = MessageType.NOISE_ENCRYPTED.value,
                     senderID = hexStringToByteArray(myPeerID),
                     recipientID = hexStringToByteArray(recipientPeerID),
                     timestamp = System.currentTimeMillis().toULong(),
                     payload = ciphertext,
-                    ttl = MAX_TTL
+                    ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else MAX_TTL
                 )
+                val routed = RoutedPacket(packet, liveMedia = true)
+                // Never bridge direct BLE Noise live media to another transport's Noise session.
+                if (isDirectBlePeer(recipientPeerID)) {
+                    if (isBleTransportEnabled()) connectionManager.broadcastPacket(routed)
+                } else {
+                    broadcastRoutedPacket(routed)
+                }
             }
-            broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet)))
         } catch (e: Exception) {
-            Log.w(TAG, "Live voice frame send failed: ${e.message}")
+            Log.w(TAG, "Live frame send failed: ${e.message}")
         }
     }
 

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,13 +61,19 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.ui.media.FullScreenPhotoViewer
+import com.bitchat.android.ui.media.FullScreenVideoPlayer
 import com.bitchat.android.ui.media.PhotoCaption
+import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.media.fileTypeLabel
+import com.bitchat.android.ui.media.formatVideoDuration
+import com.bitchat.android.ui.media.rememberVideoPreview
 import com.bitchat.android.ui.media.openStoredFile
 import com.bitchat.android.ui.media.photoCaption
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -74,7 +82,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A photo or file of a private chat that is on this phone. */
+/** A photo, video or file of a private chat that is on this phone. */
 @Immutable
 internal data class SharedMediaItem(
     val messageID: String,
@@ -83,14 +91,17 @@ internal data class SharedMediaItem(
     /** Who sent it and when. */
     val caption: PhotoCaption,
     /** Null until read from the disk. */
-    val size: Long? = null
+    val size: Long? = null,
+    val isVideo: Boolean = false
 ) {
+    /** Shown as a tile among the pictures rather than by name among the files. */
+    val isPicture: Boolean get() = isPhoto || isVideo
     val name: String get() = File(path).name
 }
 
 /**
- * The photos and files among [messages], the latest first. Leaves out those that were not
- * downloaded yet, whose message holds only a reference.
+ * The photos, videos and files among [messages], the latest first. Leaves out those that were not
+ * downloaded yet, whose message holds only a reference, and videos still being streamed to us.
  */
 internal fun sharedMediaIn(
     messages: List<BitchatMessage>,
@@ -98,17 +109,19 @@ internal fun sharedMediaIn(
 ): List<SharedMediaItem> =
     messages.asReversed().mapNotNull { message ->
         val isPhoto = message.type == BitchatMessageType.Image
+        val isVideo = message.type == BitchatMessageType.Video
         val path = message.content.trim()
-        if ((!isPhoto && message.type != BitchatMessageType.File) ||
-            message.remoteMedia != null || path.isEmpty()
+        if ((!isPhoto && !isVideo && message.type != BitchatMessageType.File) ||
+            message.remoteMedia != null || path.isEmpty() ||
+            (isVideo && LiveVideoManager.isPartialRecording(File(path).name))
         ) {
             return@mapNotNull null
         }
-        SharedMediaItem(message.id, path, isPhoto, message.photoCaption(isOwn))
+        SharedMediaItem(message.id, path, isPhoto, message.photoCaption(isOwn), isVideo = isVideo)
     }
 
 /**
- * The photos and files of a private chat, the latest first, or null until they are read. Those of
+ * The photos, videos and files of a private chat, the latest first, or null until they are read. Those of
  * an open chat are there from the first frame, so that the page does not move while it slides in.
  */
 @Composable
@@ -124,13 +137,13 @@ internal fun rememberSharedMedia(conversationID: String, viewModel: ChatViewMode
     return media
 }
 
-/** Opens a photo in the viewer and a file in another app. */
+/** Opens a photo or video in its viewer and a file in another app. */
 @Stable
 internal class SharedMediaOpener(private val context: Context) {
-    var openedPhoto by mutableStateOf<SharedMediaItem?>(null)
+    var openedPicture by mutableStateOf<SharedMediaItem?>(null)
 
     fun open(item: SharedMediaItem) {
-        if (item.isPhoto) openedPhoto = item else openStoredFile(context, item.path)
+        if (item.isPicture) openedPicture = item else openStoredFile(context, item.path)
     }
 }
 
@@ -139,18 +152,22 @@ internal class SharedMediaOpener(private val context: Context) {
 internal fun rememberSharedMediaOpener(media: List<SharedMediaItem>): SharedMediaOpener {
     val context = LocalContext.current
     val opener = remember(context) { SharedMediaOpener(context) }
-    val item = opener.openedPhoto ?: return opener
+    val item = opener.openedPicture ?: return opener
+    if (item.isVideo) {
+        FullScreenVideoPlayer(path = item.path, caption = item.caption, onClose = { opener.openedPicture = null })
+        return opener
+    }
     // As they were when it was opened: one that arrives or is deleted must not turn the page.
     val photos = remember(item) { media.filter { it.isPhoto } }
     FullScreenPhotoViewer(
         photos = remember(photos) { photos.map { ViewerPhoto(it.path, it.caption) } },
         initialIndex = photos.indexOfFirst { it.messageID == item.messageID },
-        onClose = { opener.openedPhoto = null }
+        onClose = { opener.openedPicture = null }
     )
     return opener
 }
 
-/** One line of the latest photos and files under its label, which leads to the rest if there is more. */
+/** One line of the latest photos, videos and files under its label, which leads to the rest if there is more. */
 @Composable
 internal fun SharedMediaStrip(
     media: List<SharedMediaItem>,
@@ -182,7 +199,7 @@ internal fun SharedMediaStrip(
     }
 }
 
-/** Every photo and file of a private chat: the photos as a grid, the files as a list. */
+/** Everything shared in a private chat: photos and videos as a grid, files as a list. */
 @Composable
 internal fun SharedMediaScreen(
     conversationID: String,
@@ -196,13 +213,13 @@ internal fun SharedMediaScreen(
 
     val media = rememberSharedMedia(conversationID, viewModel).orEmpty()
     val opener = rememberSharedMediaOpener(media)
-    val photos = remember(media) { media.filter { it.isPhoto } }
-    val files = remember(media) { media.filterNot { it.isPhoto } }
+    val pictures = remember(media) { media.filter { it.isPicture } }
+    val files = remember(media) { media.filterNot { it.isPicture } }
 
     BitchatScreenContainer(extendsBehindNavigationBar = true) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val columns = mediaColumns(maxWidth - PaperSpacing.Screen * 2, minimum = 3)
-            val rows = remember(photos, columns) { photos.chunked(columns) }
+            val rows = remember(pictures, columns) { pictures.chunked(columns) }
             TitledList(
                 title = R.string.shared_media_title,
                 onDismiss = onDismiss,
@@ -210,8 +227,13 @@ internal fun SharedMediaScreen(
                 horizontalPadding = 0.dp,
                 itemSpacing = 0.dp
             ) {
-                if (photos.isNotEmpty()) {
-                    item(key = "photos") { MediaSectionHeader(R.string.shared_media_photos, photos.size) }
+                if (pictures.isNotEmpty()) {
+                    val title = if (pictures.any { it.isVideo }) {
+                        R.string.media_tray_gallery_hint
+                    } else {
+                        R.string.shared_media_photos
+                    }
+                    item(key = "photos") { MediaSectionHeader(title, pictures.size) }
                 }
                 itemsIndexed(rows, key = { _, row -> row.first().messageID }) { _, row ->
                     MediaTiles(
@@ -229,7 +251,7 @@ internal fun SharedMediaScreen(
                         MediaSectionHeader(
                             R.string.shared_media_files,
                             files.size,
-                            topPadding = if (photos.isEmpty()) 0.dp else 14.dp
+                            topPadding = if (pictures.isEmpty()) 0.dp else 14.dp
                         )
                     }
                 }
@@ -289,10 +311,13 @@ private fun MediaTiles(
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
         items.forEach { item ->
             val tile = Modifier.weight(1f).aspectRatio(1f)
-            if (item.isPhoto) {
-                PhotoTile(item, onClick = { onOpen(item) }, modifier = tile)
-            } else {
-                FileTile(item, onClick = { onOpen(item) }, modifier = tile)
+            when {
+                item.isPhoto -> PhotoTile(item, onClick = { onOpen(item) }, modifier = tile)
+                // Keyed, so that a tile never keeps the picture of the video that was here before.
+                item.isVideo -> key(item.path) {
+                    VideoTile(item, onClick = { onOpen(item) }, modifier = tile)
+                }
+                else -> FileTile(item, onClick = { onOpen(item) }, modifier = tile)
             }
         }
         repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
@@ -337,6 +362,40 @@ private fun PhotoTile(photo: SharedMediaItem, onClick: () -> Unit, modifier: Mod
                 tint = palette.inkMuted,
                 modifier = Modifier.size(20.dp)
             )
+        }
+    }
+}
+
+/** The video's picture with its length, which is what tells it from a photo. */
+@Composable
+private fun VideoTile(video: SharedMediaItem, onClick: () -> Unit, modifier: Modifier) {
+    val preview = rememberVideoPreview(video.path)
+    val description = stringResource(R.string.cd_video)
+    Box(
+        modifier = modifier
+            .clip(PaperShapes.CardSmall)
+            .background(LocalPaperPalette.current.sunken)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+    ) {
+        preview?.thumbnail?.let { thumbnail ->
+            Image(
+                bitmap = remember(thumbnail) { thumbnail.asImageBitmap() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        PicturePill(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = ViewerContent,
+                modifier = Modifier.size(12.dp)
+            )
+            preview?.durationMs?.takeIf { it > 0 }?.let {
+                Text(text = formatVideoDuration(it), style = PaperType.monoLabel, color = ViewerContent)
+            }
         }
     }
 }

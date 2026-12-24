@@ -14,11 +14,12 @@ object NotificationTextUtils {
     class Labels(
         val photo: String,
         val voice: String,
+        val video: String,
         val file: String,
         val reaction: (emoji: String) -> String
     ) {
         companion object {
-            val ENGLISH = Labels("Sent an image", "Sent a voice message", "Sent a file") { "reacted $it" }
+            val ENGLISH = Labels("Sent an image", "Sent a voice message", "Sent a video", "Sent a file") { "reacted $it" }
         }
     }
 
@@ -27,6 +28,7 @@ object NotificationTextUtils {
      * Examples:
      * - Image: "Sent an image"
      * - Audio: "Sent a voice message"
+     * - Video: "Sent a video"
      * - File: "file.pdf" or "Sent a file"
      * - Reaction: "reacted 👍"
      * - Reply: what its author wrote, without the quote
@@ -37,6 +39,7 @@ object NotificationTextUtils {
             when (message.type) {
                 BitchatMessageType.Image -> labels.photo
                 BitchatMessageType.Audio -> labels.voice
+                BitchatMessageType.Video -> labels.video
                 BitchatMessageType.File -> {
                     // Show just the filename (not the full path)
                     val name = message.mediaFileName

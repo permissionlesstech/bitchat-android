@@ -27,6 +27,7 @@ class PacketPayloadLimitsTest {
         MessageType.NOISE_HANDSHAKE.value,
         MessageType.REQUEST_SYNC.value,
         MessageType.VOICE_FRAME.value,
+        MessageType.VIDEO_FRAME.value,
         0x04u, // courier envelope (iOS only)
         MessageType.BOARD_POST.value,
         0x25u, // group message (iOS only)

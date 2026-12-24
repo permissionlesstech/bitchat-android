@@ -41,6 +41,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
@@ -222,6 +223,7 @@ class MainActivity : OrientationAwareActivity() {
         val privateChatSession = activeSession.privateChatSession
         val chatSessionStartup = activeSession.chatSessionStartup
         val liveVoiceManager = activeSession.liveVoiceManager
+        val liveVideoManager = activeSession.liveVideoManager
         val welcomeHistory = activeSession.welcomeHistory
 
         val staleSavedScreens = StartupWipe.takeStaleSavedScreens(this)
@@ -301,7 +303,8 @@ class MainActivity : OrientationAwareActivity() {
                 }
 
                 AppForegroundEffect(
-                    liveVoiceManager = liveVoiceManager
+                    liveVoiceManager = liveVoiceManager,
+                    liveVideoManager = liveVideoManager
                 )
 
                 val currentChannel by chatViewModel.currentChannel.collectAsState()
@@ -327,6 +330,7 @@ class MainActivity : OrientationAwareActivity() {
                             val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
                                 ?: topRoute.conversationID
                             liveVoiceManager.showDirectMessage(meshPeerID)
+                            liveVideoManager.showDirectMessage(meshPeerID)
                         }
                         topRoute is WalkieTalkieRoute -> {
                             if (topRoute.peerID != null && GroupIds.isGroup(topRoute.peerID)) {
@@ -336,16 +340,22 @@ class MainActivity : OrientationAwareActivity() {
                                     ?: ContactDirectory.resolve(topRoute.peerID).meshPeerID
                                     ?: topRoute.peerID
                                 liveVoiceManager.showDirectMessage(meshPeerID)
+                                liveVideoManager.showDirectMessage(meshPeerID)
                             } else {
                                 liveVoiceManager.showPublicMesh()
+                                liveVideoManager.showPublicMesh()
                             }
                         }
                         topRoute == ChatRoute &&
                             currentChannel == null &&
-                            selectedLocationChannel is ChannelID.Mesh ->
+                            selectedLocationChannel is ChannelID.Mesh -> {
                             liveVoiceManager.showPublicMesh()
-                        else ->
+                            liveVideoManager.showPublicMesh()
+                        }
+                        else -> {
                             liveVoiceManager.clearVisibleConversation()
+                            liveVideoManager.clearVisibleConversation()
+                        }
                     }
                 }
 
@@ -830,23 +840,27 @@ private fun WalkieTalkieRoute.toWalkieTarget(): WalkieTarget = when {
 
 @Composable
 private fun AppForegroundEffect(
-    liveVoiceManager: LiveVoiceManager
+    liveVoiceManager: LiveVoiceManager,
+    liveVideoManager: LiveVideoManager
 ) {
     val processLifecycleOwner = remember { ProcessLifecycleOwner.get() }
-    DisposableEffect(processLifecycleOwner, liveVoiceManager) {
+    DisposableEffect(processLifecycleOwner, liveVoiceManager, liveVideoManager) {
         val lifecycle = processLifecycleOwner.lifecycle
         val observer = object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 liveVoiceManager.setAppForeground(true)
+                liveVideoManager.setAppForeground(true)
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 liveVoiceManager.setAppForeground(false)
+                liveVideoManager.setAppForeground(false)
             }
         }
         lifecycle.addObserver(observer)
         val started = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         liveVoiceManager.setAppForeground(started)
+        liveVideoManager.setAppForeground(started)
         onDispose {
             lifecycle.removeObserver(observer)
         }
