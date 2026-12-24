@@ -374,6 +374,9 @@ class BluetoothConnectionManager internal constructor(
     /** Deepest per-link GATT send queue, in packets. */
     fun deepestLinkBacklog(): Int = packetBroadcaster.deepestLinkBacklog()
 
+    /** Diagnostics: completed sends, their bytes, and live sends dropped as stale, since start. */
+    fun sendCounters(): LongArray = packetBroadcaster.sendCounters()
+
     /**
      * Broadcast packet to connected devices with connection limit enforcement
      * Automatically fragments large packets to fit within BLE MTU limits

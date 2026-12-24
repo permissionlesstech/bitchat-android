@@ -26,7 +26,9 @@ internal class LiveVideoDecoder(
     private val onFrame: (Bitmap?) -> Unit,
     private val onLumaSample: ((Double) -> Unit)? = null,
     private val needsBitmap: () -> Boolean = { true },
-    private val jitterMs: Long = 350L
+    private val jitterMs: Long = 350L,
+    /** Diagnostics: (ptsMs, nanoTime the frame was handed on, render timestamp asked for or 0). */
+    private val onPresented: ((Long, Long, Long) -> Unit)? = null
 ) {
     companion object {
         private const val TAG = "LiveVideoDecoder"
@@ -188,6 +190,7 @@ internal class LiveVideoDecoder(
                     runCatching { decoder.releaseOutputBuffer(index, false) }
                 }
                 decodedFrames.incrementAndGet()
+                onPresented?.invoke(ptsMs, System.nanoTime(), renderNs)
                 onFrame(null)
                 return
             }
@@ -201,6 +204,7 @@ internal class LiveVideoDecoder(
                     }
                     image.close()
                     decoder.releaseOutputBuffer(index, false)
+                    onPresented?.invoke(ptsMs, System.nanoTime(), 0L)
                     onFrame(null)
                     return
                 }
@@ -216,6 +220,7 @@ internal class LiveVideoDecoder(
                 if (frameNum % 8 == 1) {
                     onLumaSample?.invoke(runCatching { YuvToBitmap.meanLuma(bitmap) }.getOrDefault(0.0))
                 }
+                onPresented?.invoke(ptsMs, System.nanoTime(), 0L)
                 onFrame(bitmap)
             } else {
                 decoder.releaseOutputBuffer(index, false)

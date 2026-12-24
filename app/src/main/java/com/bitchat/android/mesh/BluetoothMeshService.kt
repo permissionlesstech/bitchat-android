@@ -1269,6 +1269,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
     fun liveSendBacklog(): Int = connectionManager.deepestLinkBacklog() + liveFrameQueueDepth.get().coerceAtLeast(0)
 
+    /** Diagnostics: completed BLE sends, their bytes, and live sends dropped as stale. */
+    fun bleSendCounters(): LongArray = connectionManager.sendCounters()
+
     fun liveSendPacketBudget(recipientPeerID: String?): Int =
         connectionManager.bleLivePacketBudget(isBroadcast = recipientPeerID == null)
 

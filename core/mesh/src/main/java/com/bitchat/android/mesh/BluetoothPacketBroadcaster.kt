@@ -195,6 +195,11 @@ class BluetoothPacketBroadcaster(
     @Volatile var expiredLiveSends: Int = 0
         private set
     private val pendingActorRequests = java.util.concurrent.atomic.AtomicInteger(0)
+    private val completedSends = java.util.concurrent.atomic.AtomicLong()
+    private val completedBytes = java.util.concurrent.atomic.AtomicLong()
+
+    /** Diagnostics: sends the platform has completed, their bytes, and live sends dropped as stale. */
+    fun sendCounters(): LongArray = longArrayOf(completedSends.get(), completedBytes.get(), expiredLiveSends.toLong())
     private val sendStates = mutableMapOf<SendKey, LinkSendState>()
 
     /** Drops a link's queue. Call with [sendLock] held. */
@@ -973,6 +978,10 @@ class BluetoothPacketBroadcaster(
                 state.pending.removeFirst()
                 state.pendingBytes -= head.data.size
                 if (head.isLive) state.pendingLiveSends--
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    completedSends.incrementAndGet()
+                    completedBytes.addAndGet(head.data.size.toLong())
+                }
                 state.backlog.value = state.pending.size
                 if (state.pending.isEmpty()) {
                     dropSendState(key)

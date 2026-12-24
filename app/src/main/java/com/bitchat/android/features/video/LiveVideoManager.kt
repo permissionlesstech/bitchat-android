@@ -50,6 +50,32 @@ data class LiveVideoStreamInfo(
 /** A decoded picture; [index] changes with every frame so Compose redraws a reused Bitmap. */
 class LiveVideoFrame(val bitmap: Bitmap, val index: Int)
 
+/**
+ * Diagnostics for Mesh Lab: when each unit of a stream was released, shown and heard.
+ * Every entry starts with the unit's stream time in ms; the other values are `System.nanoTime()`.
+ */
+class LiveVideoPlayoutTrace {
+    /** `[ptsMs, released by the assembler]` */
+    val videoUnits = ArrayList<LongArray>()
+    val audioUnits = ArrayList<LongArray>()
+    /** `[ptsMs, handed to the display, render timestamp asked for or 0]` */
+    val videoFrames = ArrayList<LongArray>()
+    /** `[ptsMs, reaches the speaker]` */
+    val audioPlayed = ArrayList<LongArray>()
+
+    @Synchronized
+    fun add(list: ArrayList<LongArray>, vararg values: Long) {
+        if (list.size < MAX_ENTRIES) list.add(values)
+    }
+
+    @Synchronized
+    fun copy(list: ArrayList<LongArray>): List<LongArray> = list.toList()
+
+    private companion object {
+        const val MAX_ENTRIES = 20_000
+    }
+}
+
 sealed interface LiveVideoEvent {
     val peerID: String
     val streamID: String
@@ -152,6 +178,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         /** Recordings of earlier sessions of this stream, joined in on finalize. */
         val earlierSegments: List<RecordedSegment> = emptyList()
     ) {
+        val trace: LiveVideoPlayoutTrace? = traceFor(key.streamID)
         var reconnecting = false
         var linkBoostHeld = false
         var firstVideoPtsUs: Long? = null
@@ -240,6 +267,17 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     )
 
     private class RecordedSegment(val file: File, val firstVideoPtsUs: Long)
+
+    /** Mesh Lab turns this on to record playout timing; see [playoutTrace]. */
+    @Volatile var traceEnabled = false
+    private val traces = object : LinkedHashMap<String, LiveVideoPlayoutTrace>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LiveVideoPlayoutTrace>?) = size > 4
+    }
+
+    private fun traceFor(streamID: String): LiveVideoPlayoutTrace? =
+        if (!traceEnabled) null else synchronized(traces) { traces.getOrPut(streamID, ::LiveVideoPlayoutTrace) }
+
+    fun playoutTrace(streamID: String): LiveVideoPlayoutTrace? = synchronized(traces) { traces[streamID] }
 
     /** Debug hooks shorten this to exercise reopening a closed stream. */
     @Volatile var reconnectWindowMs: Long = DEFAULT_RECONNECT_WINDOW_MS
@@ -485,7 +523,11 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 is LiveVideoOutput.Video -> onVideo(stream, output)
                 is LiveVideoOutput.Audio -> {
                     stream.writer?.writeAudio(output.data, output.ptsMs * 1_000L)
-                    synchronized(stream.audioLock) { stream.audio?.enqueue(listOf(output.data)) }
+                    stream.trace?.let { it.add(it.audioUnits, output.ptsMs, System.nanoTime()) }
+                    synchronized(stream.audioLock) {
+                        if (stream.trace != null) stream.audio?.enqueueTimed(output.ptsMs, output.data)
+                        else stream.audio?.enqueue(listOf(output.data))
+                    }
                 }
                 is LiveVideoOutput.VideoSkipped -> Unit
                 is LiveVideoOutput.Ended -> {
@@ -512,7 +554,10 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             val decoder = LiveVideoDecoder(
                 onFrame = { bitmap -> onDecodedFrame(stream, bitmap) },
                 onLumaSample = { luma -> stream.meanLuma = luma },
-                needsBitmap = { stream.frames.subscriptionCount.value > 0 }
+                needsBitmap = { stream.frames.subscriptionCount.value > 0 },
+                onPresented = stream.trace?.let { trace ->
+                    { ptsMs, handedOnNs, renderNs -> trace.add(trace.videoFrames, ptsMs, handedOnNs, renderNs) }
+                }
             ).also {
                 it.configure(config)
             }
@@ -530,6 +575,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
 
     private fun onVideo(stream: Stream, unit: LiveVideoOutput.Video) {
         val config = stream.config ?: return
+        stream.trace?.let { it.add(it.videoUnits, unit.ptsMs, System.nanoTime()) }
         if (unit.keyframe && stream.writer == null) {
             val csd = H264NalUnits.parameterSets(unit.data)
             if (csd != null) {
@@ -574,7 +620,12 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 isVisible(stream.key.isPrivate, stream.key.peerID) &&
                 stream.message.id !in _mutedStreams.value
             if (wanted && stream.audio == null) {
-                stream.audio = PttAudioPlayer()
+                stream.audio = PttAudioPlayer(
+                    onPlayed = stream.trace?.let { trace ->
+                        { ptsMs, heardNs -> trace.add(trace.audioPlayed, ptsMs, heardNs) }
+                    },
+                    silent = stream.trace != null
+                )
             } else if (!wanted && stream.audio != null) {
                 stream.audio?.stop()
                 stream.audio = null
