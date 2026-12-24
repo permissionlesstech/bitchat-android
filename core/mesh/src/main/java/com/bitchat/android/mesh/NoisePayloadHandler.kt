@@ -3,13 +3,23 @@ package com.bitchat.android.mesh
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.model.AuthenticatedPeerState
+import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.NoisePayload
+import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.model.PrivateMessagePacket
+import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.model.RoutedPacket
+import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.util.toHexString
+import java.util.Date
+import java.util.UUID
 
 /** Decrypts NOISE_ENCRYPTED packets addressed to us and dispatches the payload inside. */
 internal class NoisePayloadHandler(
@@ -58,174 +68,153 @@ internal class NoisePayloadHandler(
                 return true
             }
 
-            val noisePayload = com.bitchat.android.model.NoisePayload.decode(decryptedData)
+            val noisePayload = NoisePayload.decode(decryptedData)
             if (noisePayload == null) {
                 Log.w(TAG, "Failed to parse NoisePayload from $peerID")
                 return true
             }
-            
-            when (noisePayload.type) {
-                com.bitchat.android.model.NoisePayloadType.PRIVATE_MESSAGE -> {
-                    // Decode TLV private message exactly like iOS
-                    val privateMessage = com.bitchat.android.model.PrivateMessagePacket.decode(noisePayload.data)
-                    if (privateMessage != null) {
-                        // Handle favorite/unfavorite notifications embedded as PMs
-                        val pmContent = privateMessage.content
-                        if (FavoriteControlMessage.parse(pmContent) != null) {
-                            favoriteNotifications.handle(pmContent, peerID)
-                            // Acknowledge delivery for UX parity
-                            sendDeliveryAck(privateMessage.messageID, peerID)
-                            return true
-                        }
-                        
-                        // Create BitchatMessage - preserve source packet timestamp
-                        val type = com.bitchat.android.model.RemoteMediaReference
-                            .messageTypeOf(privateMessage.content)
-                        val message = BitchatMessage(
-                            id = privateMessage.messageID,
-                            sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
-                            content = privateMessage.content,
-                            type = type,
-                            timestamp = java.util.Date(packet.timestamp.toLong()),
-                            isRelay = false,
-                            originalSender = null,
-                            isPrivate = true,
-                            recipientNickname = delegate?.getMyNickname(),
-                            senderPeerID = peerID,
-                            mentions = null,
-                            // A reference keeps its shared ID once the content becomes a local path.
-                            wireMessageID = privateMessage.messageID
-                                .takeIf { type != com.bitchat.android.model.BitchatMessageType.Message }
-                        )
-                        
-                        // Notify delegate
-                        delegate?.onMessageReceived(message)
-                        
-                        // Send delivery ACK exactly like iOS
-                        sendDeliveryAck(privateMessage.messageID, peerID)
-                    }
-                }
-                
-                com.bitchat.android.model.NoisePayloadType.FILE_TRANSFER -> {
-                    // Handle encrypted file transfer. Photos and voice notes get the ID the sender
-                    // derives too (as on iOS); anything else a unique one.
-                    val file = com.bitchat.android.model.BitchatFilePacket.decode(noisePayload.data)
-                    if (file != null) {
-                        Log.d(TAG, "Encrypted file from $peerID: ${file.fileSize} bytes")
-                        val sharedId = privateMediaMessageID(
-                            wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
-                            senderPeerID = peerID,
-                            recipientPeerID = myPeerID,
-                            fileName = file.fileName
-                        )
-                        if (sharedId != null && delegate?.hasMessage(sharedId) == true) {
-                            // A resend of something already here: confirm it again, keep one copy.
-                            sendDeliveryAck(sharedId, peerID)
-                            return true
-                        }
-                        val uniqueMsgId = sharedId ?: java.util.UUID.randomUUID().toString().uppercase()
-                        val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
-                        val message = BitchatMessage(
-                            id = uniqueMsgId,
-                            sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
-                            content = savedPath,
-                            type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
-                            timestamp = java.util.Date(packet.timestamp.toLong()),
-                            isRelay = false,
-                            isPrivate = true,
-                            recipientNickname = delegate?.getMyNickname(),
-                            senderPeerID = peerID
-                        )
 
-                        if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message) &&
-                            LiveVideoIngress.sink?.absorbFinalizedVideo(message) != true
-                        ) {
-                            delegate?.onMessageReceived(message)
-                        }
-
-                        // Send delivery ACK with generated message ID
-                        sendDeliveryAck(uniqueMsgId, peerID)
-                    } else {
-                        Log.w(TAG, "Failed to decode encrypted file transfer from $peerID")
-                    }
-                }
-
-                com.bitchat.android.model.NoisePayloadType.VOICE_FRAME -> {
-                    return liveMedia.handlePrivateVoiceFrame(
-                        peerID = peerID,
-                        remoteStaticKey = decryption.authenticatedSession.remoteStaticKey,
-                        payload = noisePayload.data,
-                        timestampMs = packet.timestamp.toLong()
-                    )
-                }
-
-                com.bitchat.android.model.NoisePayloadType.VIDEO_FRAME -> {
-                    // Without a registered player (Wear OS) the frame is accepted and dropped.
-                    return LiveVideoIngress.sink?.handleFrame(
-                        peerID = peerID,
-                        nickname = delegate?.getPeerNickname(peerID) ?: peerID,
-                        isPrivate = true,
-                        payload = noisePayload.data,
-                        timestampMs = packet.timestamp.toLong()
-                    ) ?: true
-                }
-
-                com.bitchat.android.model.NoisePayloadType.PEER_STATE -> {
-                    val authenticatedState = AuthenticatedPeerState.decode(noisePayload.data)
-                    if (authenticatedState == null) {
-                        Log.w(TAG, "Dropping malformed authenticated peer state from ${peerID.take(8)}")
-                    } else {
-                        delegate?.onAuthenticatedPeerStateReceived(
-                            peerID,
-                            authenticatedState,
-                            decryption.authenticatedSession
-                        )
-                    }
-                }
-                
-                com.bitchat.android.model.NoisePayloadType.DELIVERED -> {
-                    // Handle delivery ACK exactly like iOS
-                    val messageID = String(noisePayload.data, Charsets.UTF_8)
-                    Log.d(TAG, "Delivery ACK from $peerID for $messageID")
-                    
-                    // Simplified: Call delegate with messageID and peerID directly
-                    delegate?.onDeliveryAckReceived(messageID, peerID)
-                }
-                
-                com.bitchat.android.model.NoisePayloadType.READ_RECEIPT -> {
-                    // Handle read receipt exactly like iOS
-                    val messageID = String(noisePayload.data, Charsets.UTF_8)
-                    Log.d(TAG, "Read receipt from $peerID for $messageID")
-                    
-                    // Simplified: Call delegate with messageID and peerID directly
-                    delegate?.onReadReceiptReceived(messageID, peerID)
-                }
-                com.bitchat.android.model.NoisePayloadType.VERIFY_CHALLENGE -> {
-                    delegate?.onVerifyChallengeReceived(peerID, noisePayload.data, packet.timestamp.toLong())
-                }
-                com.bitchat.android.model.NoisePayloadType.VERIFY_RESPONSE -> {
-                    delegate?.onVerifyResponseReceived(peerID, noisePayload.data, packet.timestamp.toLong())
-                }
-                com.bitchat.android.model.NoisePayloadType.GROUP_INVITE -> {
-                    delegate?.onGroupInviteReceived(
-                        peerID,
-                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
-                        noisePayload.data
-                    )
-                }
-                com.bitchat.android.model.NoisePayloadType.GROUP_KEY_UPDATE -> {
-                    delegate?.onGroupKeyUpdateReceived(
-                        peerID,
-                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
-                        noisePayload.data
-                    )
-                }
-            }
-            
+            return dispatch(noisePayload, peerID, packet.timestamp.toLong(), decryption.authenticatedSession)
         } catch (e: Exception) {
             Log.e(TAG, "Error processing Noise encrypted message from $peerID: ${e.message}")
         }
         return true
+    }
+
+    private fun dispatch(
+        payload: NoisePayload,
+        peerID: String,
+        timestampMs: Long,
+        session: AuthenticatedNoiseSession
+    ): Boolean {
+        when (payload.type) {
+            NoisePayloadType.PRIVATE_MESSAGE -> handlePrivateMessage(payload.data, peerID, timestampMs)
+            NoisePayloadType.FILE_TRANSFER -> handleFileTransfer(payload.data, peerID, timestampMs)
+            NoisePayloadType.VOICE_FRAME -> {
+                return liveMedia.handlePrivateVoiceFrame(
+                    peerID = peerID,
+                    remoteStaticKey = session.remoteStaticKey,
+                    payload = payload.data,
+                    timestampMs = timestampMs
+                )
+            }
+            NoisePayloadType.VIDEO_FRAME -> {
+                // Without a registered player (Wear OS) the frame is accepted and dropped.
+                return LiveVideoIngress.sink?.handleFrame(
+                    peerID = peerID,
+                    nickname = delegate?.getPeerNickname(peerID) ?: peerID,
+                    isPrivate = true,
+                    payload = payload.data,
+                    timestampMs = timestampMs
+                ) ?: true
+            }
+            NoisePayloadType.PEER_STATE -> handlePeerState(payload.data, peerID, session)
+            NoisePayloadType.DELIVERED -> {
+                val messageID = String(payload.data, Charsets.UTF_8)
+                Log.d(TAG, "Delivery ACK from $peerID for $messageID")
+                delegate?.onDeliveryAckReceived(messageID, peerID)
+            }
+            NoisePayloadType.READ_RECEIPT -> {
+                val messageID = String(payload.data, Charsets.UTF_8)
+                Log.d(TAG, "Read receipt from $peerID for $messageID")
+                delegate?.onReadReceiptReceived(messageID, peerID)
+            }
+            NoisePayloadType.VERIFY_CHALLENGE ->
+                delegate?.onVerifyChallengeReceived(peerID, payload.data, timestampMs)
+            NoisePayloadType.VERIFY_RESPONSE ->
+                delegate?.onVerifyResponseReceived(peerID, payload.data, timestampMs)
+            NoisePayloadType.GROUP_INVITE ->
+                delegate?.onGroupInviteReceived(peerID, session.remoteStaticKey.copyOf(), payload.data)
+            NoisePayloadType.GROUP_KEY_UPDATE ->
+                delegate?.onGroupKeyUpdateReceived(peerID, session.remoteStaticKey.copyOf(), payload.data)
+        }
+        return true
+    }
+
+    private fun handlePrivateMessage(data: ByteArray, peerID: String, timestampMs: Long) {
+        // Decode TLV private message exactly like iOS
+        val privateMessage = PrivateMessagePacket.decode(data) ?: return
+
+        // Handle favorite/unfavorite notifications embedded as PMs
+        val content = privateMessage.content
+        if (FavoriteControlMessage.parse(content) != null) {
+            favoriteNotifications.handle(content, peerID)
+            // Acknowledge delivery for UX parity
+            sendDeliveryAck(privateMessage.messageID, peerID)
+            return
+        }
+
+        val type = RemoteMediaReference.messageTypeOf(content)
+        val message = BitchatMessage(
+            id = privateMessage.messageID,
+            sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
+            content = content,
+            type = type,
+            timestamp = Date(timestampMs),
+            isRelay = false,
+            originalSender = null,
+            isPrivate = true,
+            recipientNickname = delegate?.getMyNickname(),
+            senderPeerID = peerID,
+            mentions = null,
+            // A reference keeps its shared ID once the content becomes a local path.
+            wireMessageID = privateMessage.messageID.takeIf { type != BitchatMessageType.Message }
+        )
+        delegate?.onMessageReceived(message)
+        sendDeliveryAck(privateMessage.messageID, peerID)
+    }
+
+    /**
+     * Photos and voice notes get the ID the sender derives too (as on iOS); anything else a
+     * unique one.
+     */
+    private fun handleFileTransfer(data: ByteArray, peerID: String, timestampMs: Long) {
+        val file = BitchatFilePacket.decode(data)
+        if (file == null) {
+            Log.w(TAG, "Failed to decode encrypted file transfer from $peerID")
+            return
+        }
+        Log.d(TAG, "Encrypted file from $peerID: ${file.fileSize} bytes")
+        val sharedId = privateMediaMessageID(
+            wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+            senderPeerID = peerID,
+            recipientPeerID = myPeerID,
+            fileName = file.fileName
+        )
+        if (sharedId != null && delegate?.hasMessage(sharedId) == true) {
+            // A resend of something already here: confirm it again, keep one copy.
+            sendDeliveryAck(sharedId, peerID)
+            return
+        }
+        val messageID = sharedId ?: UUID.randomUUID().toString().uppercase()
+        val savedPath = FileUtils.saveIncomingFile(appContext, file)
+        val message = BitchatMessage(
+            id = messageID,
+            sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
+            content = savedPath,
+            type = FileUtils.messageTypeForMime(file.mimeType),
+            timestamp = Date(timestampMs),
+            isRelay = false,
+            isPrivate = true,
+            recipientNickname = delegate?.getMyNickname(),
+            senderPeerID = peerID
+        )
+
+        if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message) &&
+            LiveVideoIngress.sink?.absorbFinalizedVideo(message) != true
+        ) {
+            delegate?.onMessageReceived(message)
+        }
+        sendDeliveryAck(messageID, peerID)
+    }
+
+    private fun handlePeerState(data: ByteArray, peerID: String, session: AuthenticatedNoiseSession) {
+        val state = AuthenticatedPeerState.decode(data)
+        if (state == null) {
+            Log.w(TAG, "Dropping malformed authenticated peer state from ${peerID.take(8)}")
+        } else {
+            delegate?.onAuthenticatedPeerStateReceived(peerID, state, session)
+        }
     }
 
     /**
@@ -234,8 +223,8 @@ internal class NoisePayloadHandler(
     private fun sendDeliveryAck(messageID: String, senderPeerID: String) {
         try {
             // Create ACK payload: [type byte] + [message ID] - exactly like iOS
-            val ackPayload = com.bitchat.android.model.NoisePayload(
-                type = com.bitchat.android.model.NoisePayloadType.DELIVERED,
+            val ackPayload = NoisePayload(
+                type = NoisePayloadType.DELIVERED,
                 data = messageID.toByteArray(Charsets.UTF_8)
             )
             
