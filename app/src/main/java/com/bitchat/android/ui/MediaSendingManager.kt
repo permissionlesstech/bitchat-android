@@ -867,6 +867,8 @@ class MediaSendingManager(
             isPrivate = true,
             recipientNickname = recipientNickname,
             senderPeerID = meshService.myPeerID,
+            // Under way from the start, so its card first appears the way it looks while sending.
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
             wireMessageID = wireMessageID,
             author = MessageAuthor.Me
         )
@@ -882,10 +884,6 @@ class MediaSendingManager(
             return null
         }
         retried?.let { messageManager.removeMessageById(it.id) }
-        messageManager.updateMessageDeliveryStatus(
-            message.id,
-            com.bitchat.android.model.DeliveryStatus.PartiallyDelivered(0, 100)
-        )
         return message.id
     }
 
@@ -928,6 +926,8 @@ class MediaSendingManager(
             isRelay = false,
             senderPeerID = meshService.myPeerID,
             channel = channelOrNull,
+            // Under way from the start, so its card first appears the way it looks while sending.
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
             author = MessageAuthor.Me
         )
         
@@ -942,12 +942,6 @@ class MediaSendingManager(
             transferMessageMap[transferId] = message.id
             messageTransferMap[message.id] = transferId
         }
-        
-        // Seed progress so animations start immediately
-        messageManager.updateMessageDeliveryStatus(
-            message.id,
-            com.bitchat.android.model.DeliveryStatus.PartiallyDelivered(0, 100)
-        )
         
         withContext(mediaWorkDispatcher) {
             meshService.sendFileBroadcast(filePacket)

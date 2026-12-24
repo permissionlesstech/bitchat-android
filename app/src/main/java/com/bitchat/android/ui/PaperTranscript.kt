@@ -408,6 +408,8 @@ fun PaperMessageFrame(
                         message = message,
                         isSelf = isSelf,
                         timeFormatter = timeFormatter,
+                        // A send that fails gets a taller label, which can be pressed.
+                        modifier = Modifier.easedHeight(LabelHeightSpec),
                         onRetry = row.onRetryFailed,
                     )
                 }
@@ -420,6 +422,8 @@ fun PaperMessageFrame(
 }
 
 private val RunChangeSpec = tween<Dp>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+
+private val LabelHeightSpec = tween<Float>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
 
 private class HeldSlot { var content: (@Composable () -> Unit)? = null }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.util.Log
+import com.bitchat.android.features.media.ImageBoundsCache
 import androidx.core.content.FileProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -233,7 +234,7 @@ object FileUtils {
             idx++
         }
 
-        return try {
+        val path = try {
             val out = java.io.File(dir, safeName)
             out.outputStream().use { it.write(file.content) }
             out.absolutePath
@@ -262,6 +263,9 @@ object FileUtils {
                 tmp.absolutePath
             }
         }
+        // Its chat card is laid out at the photo's shape from the first frame on.
+        if (isImage) ImageBoundsCache.putFrom(path, file.content)
+        return path
     }
 
     /**
@@ -283,6 +287,7 @@ object FileUtils {
     /** Returns true only when every media directory and the cache directory are gone. */
     fun clearAllMedia(context: Context): Boolean {
         var cleared = true
+        ImageBoundsCache.clear()
         try {
             // Clear files dir subdirectories (legacy storage and outgoing)
             val filesDir = context.filesDir

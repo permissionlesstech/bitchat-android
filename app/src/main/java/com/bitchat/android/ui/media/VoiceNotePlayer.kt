@@ -1,11 +1,17 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -18,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -26,15 +31,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun VoiceNotePlayer(
     path: String,
     modifier: Modifier = Modifier,
-    progressOverride: Float? = null,
-    progressColor: Color? = null,
+    /** How much of the note has gone out while it is being sent; it cannot be played meanwhile. */
+    sendProgress: Float? = null,
+    /** While the note is being sent, the play button is the one that stops the send. */
+    onCancelSend: (() -> Unit)? = null,
     /** Holding the button or the waveform; both take their own taps from the card around them. */
     onLongPress: (() -> Unit)? = null
 ) {
@@ -60,46 +66,60 @@ fun VoiceNotePlayer(
     val paper = LocalPaperBubbleStyle.current
     val palette = LocalPaperPalette.current
     val content = paper?.content ?: palette.ink
-    val buttonFill = content
-    val buttonIcon = paper?.container ?: palette.paper
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Playback is disabled while the note is still going out.
-        val controlsEnabled = !isError && progressOverride == null
-        val playLabel = stringResource(if (isPlaying) R.string.cd_pause_voice else R.string.cd_play_voice)
+        val canPlay = !isError && sendProgress == null
+        val icon = when {
+            onCancelSend != null -> PaperIcons.Close
+            isPlaying -> Icons.Filled.Pause
+            else -> Icons.Filled.PlayArrow
+        }
+        val label = stringResource(
+            when {
+                onCancelSend != null -> R.string.cd_cancel
+                isPlaying -> R.string.cd_pause_voice
+                else -> R.string.cd_play_voice
+            }
+        )
+        val isEnabled = canPlay || onCancelSend != null
+        val strength by animateFloatAsState(
+            if (isEnabled) 1f else 0.35f, tween(BitchatMotion.STANDARD_MS), label = "playStrength"
+        )
         Box(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(buttonFill.copy(alpha = if (isError || progressOverride != null) 0.35f else 1f))
+                .drawBehind { drawRect(content, alpha = strength) }
                 .combinedClickable(
-                    enabled = controlsEnabled,
+                    enabled = isEnabled,
                     role = Role.Button,
-                    onClickLabel = playLabel,
+                    onClickLabel = label,
                     onLongClick = onLongPress,
-                ) { playback.toggle(path) }
-                .semantics { contentDescription = playLabel },
+                ) { if (onCancelSend != null) onCancelSend() else playback.toggle(path) }
+                .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = null,
-                tint = buttonIcon,
-                modifier = Modifier.size(20.dp),
-            )
+            Crossfade(icon, animationSpec = tween(BitchatMotion.QUICK_MS), label = "playIcon") { shown ->
+                Icon(
+                    imageVector = shown,
+                    contentDescription = null,
+                    tint = paper?.container ?: palette.paper,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
-        com.bitchat.android.ui.media.WaveformPreview(
+        WaveformPreview(
             modifier = Modifier
                 .height(28.dp)
                 .weight(1f),
             path = path,
-            sendProgress = progressOverride,
-            playbackProgress = if (progressOverride == null) progress else null,
-            sendingColor = progressColor ?: paper?.content ?: palette.action,
-            onSeek = { if (controlsEnabled && durationMs > 0) playback.seek(path, it) },
+            sendProgress = sendProgress,
+            playbackProgress = if (sendProgress == null) progress else 0f,
+            onSeek = { if (canPlay && durationMs > 0) playback.seek(path, it) },
             onLongPress = onLongPress
         )
         val shownMs = if (isPlaying || progress in 0.001f..0.999f) (durationMs * progress).toInt() else durationMs

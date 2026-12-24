@@ -70,6 +70,19 @@ class LiveNoteWaveformTest {
     }
 
     @Test
+    fun `the start of a live note stays until the finished waveform is read`() {
+        val finished = CompletableDeferred<FloatArray>()
+        showNote { if (it == "finished") finished.await() else waveform(0.1f) }
+        assertShows(0.1f)
+
+        path = "finished"
+        assertShows(0.1f)
+
+        finished.complete(waveform(0.5f))
+        assertShows(0.5f)
+    }
+
+    @Test
     fun `a live waveform that is read late does not replace the finished one`() {
         val live = CompletableDeferred<FloatArray>()
         showNote { if (it == "finished") waveform(0.5f) else live.await() }

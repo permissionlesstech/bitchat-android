@@ -1,11 +1,11 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,96 +16,122 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.widthIn
-import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperProgressBar
-import com.bitchat.android.core.ui.component.paper.PaperShapes
-import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.PaperPalette
+import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.features.file.FileUtils
-import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.model.BitchatMessage
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Text and progress stay clear of the card's round corners. */
+private val FileCardPadding = 12.dp
+
+private val LeadingSlotSize = 30.dp
 
 /**
- * Modern chat-style file message display
+ * A document in its message card: its type, name and size. While it is going out, the button that
+ * stops it takes the place of the type's icon and a thin progress rule lies along the lower edge.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FileMessageItem(
-    packet: BitchatFilePacket,
-    contentPath: String,
-    modifier: Modifier = Modifier,
-    /** Fraction sent so far while the file is going out; null once it is delivered. */
-    sendProgress: Float? = null,
-    /** False when drawn inside a message card that already provides the paper. */
-    framed: Boolean = true,
-    /** Forwarded long-press so file cards inside bubbles still open the reaction/action menu. */
-    onLongClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
+internal fun FileMessageContent(
+    message: BitchatMessage,
+    onCancelSend: (() -> Unit)?,
+    onLongPress: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    val fileName = packet.fileName
-    val fileSize = packet.fileSize
-    val mimeType = packet.mimeType
-
+    val path = message.content.trim()
+    // Looked up off the main thread; null until then.
+    val stored by produceState<StoredFile?>(initialValue = null, key1 = path) {
+        value = withContext(Dispatchers.IO) {
+            val file = File(path)
+            StoredFile(isThere = file.isFile, sizeBytes = file.length())
+        }
+    }
     val palette = LocalPaperPalette.current
     val bubble = LocalPaperBubbleStyle.current
     val content = bubble?.content ?: palette.ink
     val muted = bubble?.muted ?: palette.inkMuted
-    val ext = remember(fileName, mimeType) { fileTypeLabel(fileName, mimeType) }
-    val openLabel = stringResource(com.bitchat.android.R.string.action_open)
-
-    Column(
-        modifier = (
-            if (framed) {
-                modifier
-                    .widthIn(min = 220.dp, max = 300.dp)
-                    .paperSurface(palette, PaperShapes.CardSmall, elevation = PaperElevation.Raised)
-            } else {
-                modifier.widthIn(min = 200.dp, max = 280.dp)
-            }
-            )
-            // Inside the surface, so its shadow is not clipped. Eases the card shorter when
-            // sending ends: the progress bar leaves, and the name gets back the cancel button's room.
-            .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
-    ) {
+    if (stored?.isThere == false) {
+        Text(
+            text = stringResource(R.string.file_unavailable),
+            style = MaterialTheme.typography.bodyMedium,
+            color = muted,
+            modifier = Modifier.padding(10.dp),
+        )
+        return
+    }
+    val name = remember(path) { File(path).name.ifBlank { path } }
+    val type = remember(name) { fileTypeLabel(name, FileUtils.getMimeTypeFromExtension(name)) }
+    val sendProgress = message.sendProgress
+    val sending = rememberSendProgress(sendProgress)
+    Box(Modifier.widthIn(min = 224.dp, max = 304.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    enabled = sendProgress == null || onLongClick != null,
-                    onClickLabel = if (sendProgress == null) openLabel else null,
-                    onClick = { if (sendProgress == null) openStoredFile(context, contentPath) },
-                    onLongClick = onLongClick,
+                    enabled = sendProgress == null || onLongPress != null,
+                    onClickLabel = if (sendProgress == null) stringResource(R.string.action_open) else null,
+                    onClick = { if (sendProgress == null) openStoredFile(context, path) },
+                    onLongClick = onLongPress,
                 )
-                .padding(if (framed) 12.dp else 2.dp),
+                .padding(FileCardPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            PaperHeroIcon(
-                icon = PaperIcons.File,
-                tint = fileTypeColor(ext, palette, onInk = bubble?.isInk == true, fallback = muted),
-                size = 30.dp,
-            )
+            Crossfade(
+                targetState = onCancelSend != null,
+                animationSpec = tween(BitchatMotion.STANDARD_MS),
+                modifier = Modifier.size(LeadingSlotSize),
+                label = "fileLeading",
+            ) { showsCancel ->
+                if (showsCancel) {
+                    PaperIconButton(
+                        icon = PaperIcons.Close,
+                        contentDescription = stringResource(R.string.cd_cancel),
+                        onClick = { onCancelSend?.invoke() },
+                        size = LeadingSlotSize,
+                        iconSize = 15.dp,
+                        filled = true,
+                        container = bubble?.well ?: palette.sunken,
+                        tint = content,
+                        // Presses just outside still count; asking for that room would grow the card.
+                        enforceMinTouchTarget = false,
+                    )
+                } else {
+                    PaperHeroIcon(
+                        icon = PaperIcons.File,
+                        tint = fileTypeColor(type, palette, onInk = bubble?.isInk == true, fallback = muted),
+                        size = LeadingSlotSize,
+                    )
+                }
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = packet.fileName,
+                    text = name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = content,
@@ -113,28 +139,35 @@ fun FileMessageItem(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (sendProgress != null) {
-                        "${FileUtils.formatFileSize((fileSize * sendProgress).toLong())} / ${FileUtils.formatFileSize(fileSize)}"
-                    } else {
-                        "$ext · ${FileUtils.formatFileSize(fileSize)}"
-                    },
+                    text = fileDetails(type, stored?.sizeBytes, sendProgress),
                     style = PaperType.monoValue,
                     color = muted,
                     maxLines = 1,
                 )
             }
-            trailing?.invoke()
         }
-        if (sendProgress != null) {
+        if (sending.isShown) {
             PaperProgressBar(
-                fraction = sendProgress,
+                fraction = sending.fraction,
                 // On your own solid bubble the track has to come from the bubble, or the bar looks full.
-                color = bubble?.content ?: palette.action,
+                color = content,
                 trackColor = bubble?.faint?.copy(alpha = 0.35f),
-                modifier = Modifier.padding(start = if (framed) 12.dp else 2.dp, end = if (framed) 12.dp else 2.dp, bottom = if (framed) 12.dp else 4.dp, top = 2.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = FileCardPadding + 2.dp, vertical = 5.dp)
+                    .graphicsLayer { alpha = sending.presence },
             )
         }
     }
+}
+
+private data class StoredFile(val isThere: Boolean, val sizeBytes: Long)
+
+private fun fileDetails(type: String, sizeBytes: Long?, sendProgress: Float?): String = when {
+    sizeBytes == null -> type
+    sendProgress != null ->
+        "${FileUtils.formatFileSize((sizeBytes * sendProgress).toLong())} / ${FileUtils.formatFileSize(sizeBytes)}"
+    else -> "$type · ${FileUtils.formatFileSize(sizeBytes)}"
 }
 
 /** Short uppercase type stamp: the extension when it is short, else a MIME family. */

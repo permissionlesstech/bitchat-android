@@ -126,10 +126,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.MotionDurationScale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.bitchat.android.features.media.ImageBoundsCache
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ColumnScope
@@ -179,6 +183,9 @@ private const val ArrivalOpaqueAt = 0.4f
 /** Further from the newest message than this, following jumps there rather than scrolling past all. */
 private const val MaxAnimatedFollowDistance = 12
 
+/** Fewer than [ImageBoundsCache] holds, so that measuring them never pushes out one another. */
+private const val PremeasuredPhotos = 256
+
 /** Removals are not worth dwelling on. */
 private val MessageFadeOutSpec: FiniteAnimationSpec<Float> = tween(BitchatMotion.QUICK_MS)
 
@@ -213,6 +220,7 @@ internal class MessageArrivalTracker {
     var previousSize = 0
     var previousFirstID: String? = null
     var previousLastID: String? = null
+    var previous: List<BitchatMessage> = emptyList()
 }
 
 /**
@@ -224,6 +232,8 @@ internal class MessageArrivalTracker {
  */
 internal fun MessageArrivalTracker.arrivals(messages: List<BitchatMessage>): Set<String> {
     val oldSize = previousSize
+    val before = previous
+    previous = messages
     // Ordinary arrivals append to an unchanged timeline. Only inspect the new suffix in that case.
     // Replacements, clears, and retention trimming use the full reconciliation path below.
     val appended = seeded && oldSize > 0 && messages.size > oldSize &&
@@ -254,7 +264,13 @@ internal fun MessageArrivalTracker.arrivals(messages: List<BitchatMessage>): Set
         messages.isNotEmpty() && known.isNotEmpty() && messages.none { it.id in known }
 
     // `HashSet.add` reports whether the id was new, so this both diffs and updates in one pass.
-    val added = messages.filter { known.add(it.id) }
+    val unseen = messages.filter { known.add(it.id) }
+    // A live voice note takes another ID once its recording is here. It is on screen already.
+    val gone = if (unseen.isEmpty()) emptySet() else {
+        val ids = messages.mapTo(HashSet(messages.size)) { it.id }
+        before.filter { it.id !in ids }.mapTo(HashSet()) { it.senderPeerID to it.timestamp }
+    }
+    val added = unseen.filter { it.senderPeerID == null || (it.senderPeerID to it.timestamp) !in gone }
 
     if (known.size > messages.size) {
         // Messages disappeared (/clear, channel switch). Drop the stale ids so the set cannot
@@ -569,6 +585,15 @@ fun MessagesList(
     val imageGallery = remember(messages) {
         buildImageGalleryPaths(messages)
     }
+    // Photos further up take their final shape before they are scrolled to, newest first.
+    LaunchedEffect(imageGallery) {
+        withContext(Dispatchers.IO) {
+            imageGallery.asReversed().take(PremeasuredPhotos).forEach { path ->
+                ensureActive()
+                ImageBoundsCache.read(path)
+            }
+        }
+    }
     // Resolved when the list measures, so a change in the caller's padding (the composer above
     // the main chat growing) re-measures the list without recomposing it.
     val transcriptPadding = remember(contentPadding) { transcriptPadding(contentPadding) }
@@ -723,7 +748,6 @@ fun MessagesList(
             ) {
                 MessageItem(
                     message = message,
-                    messages = messages,
                     endsRun = endsRun,
                     handsOnTime = handsOnTime,
                     namesSpeaker = isGroupConversation || !message.isPrivate,
@@ -824,7 +848,6 @@ fun MessageItem(
     message: BitchatMessage,
     currentUserNickname: String,
     meshService: MeshService,
-    messages: List<BitchatMessage> = emptyList(),
     /** Whether this is the last message of its author's run (meta label sits under it). */
     endsRun: Boolean = true,
     /** See [PaperRowContext.handsOnTime]. */
@@ -884,7 +907,6 @@ fun MessageItem(
         CompositionLocalProvider(LocalPaperRowContext provides rowContext) {
             MessageTextWithClickableNicknames(
                 message = message,
-                messages = messages,
                 shownQuote = shownQuote,
                 onQuoteClick = onQuoteClick,
                 currentUserNickname = currentUserNickname,
@@ -929,7 +951,6 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
 @Composable
 private fun MessageTextWithClickableNicknames(
     message: BitchatMessage,
-    messages: List<BitchatMessage>,
     shownQuote: ShownQuote?,
     onQuoteClick: () -> Unit,
     currentUserNickname: String,
@@ -944,26 +965,10 @@ private fun MessageTextWithClickableNicknames(
     imageGallery: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
-    // Received media that has not been downloaded yet
-    if (message.remoteMedia != null) {
-        com.bitchat.android.ui.media.RemoteMediaMessageItem(
+    if (message.type != BitchatMessageType.Message) {
+        com.bitchat.android.ui.media.MediaMessageItem(
             message = message,
             myPeerID = meshService.myPeerID,
-            timeFormatter = timeFormatter,
-            showSender = showSender,
-            onNicknameClick = onNicknameClick,
-            onMessageLongPress = onMessageLongPress,
-            modifier = modifier
-        )
-        return
-    }
-
-    // Image special rendering
-    if (message.type == BitchatMessageType.Image) {
-        com.bitchat.android.ui.media.ImageMessageItem(
-            message = message,
-            messages = messages,
-            meshService = meshService,
             timeFormatter = timeFormatter,
             showSender = showSender,
             onNicknameClick = onNicknameClick,
@@ -972,36 +977,6 @@ private fun MessageTextWithClickableNicknames(
             onImageClick = onImageClick,
             galleryPaths = imageGallery,
             modifier = modifier
-        )
-        return
-    }
-
-    // Voice note special rendering
-    if (message.type == BitchatMessageType.Audio) {
-        com.bitchat.android.ui.media.AudioMessageItem(
-            message = message,
-            meshService = meshService,
-            timeFormatter = timeFormatter,
-            showSender = showSender,
-            onNicknameClick = onNicknameClick,
-            onMessageLongPress = onMessageLongPress,
-            onCancelTransfer = onCancelTransfer,
-            modifier = modifier
-        )
-        return
-    }
-
-    // File special rendering
-    if (message.type == BitchatMessageType.File) {
-        com.bitchat.android.ui.media.PaperFileMessage(
-            message = message,
-            myPeerID = meshService.myPeerID,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            onMessageLongPress = onMessageLongPress,
-            onCancelTransfer = onCancelTransfer,
-            modifier = modifier,
         )
         return
     }
