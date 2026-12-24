@@ -8,7 +8,6 @@ import okhttp3.Callback
 import okhttp3.Request
 import okhttp3.Response
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -17,12 +16,14 @@ import java.io.IOException
  */
 internal class ApkHttpDownloader(
     private val resumeStore: ApkResumeStore,
-    private val cacheStore: ApkCacheStore,
+    cacheStore: ApkCacheStore,
     private val rateLimits: ApkRateLimitStore
 ) {
     private companion object {
         const val TAG = "UniversalApk"
     }
+
+    private val receiver = ApkResponseReceiver(resumeStore, cacheStore, rateLimits)
 
     suspend fun downloadFromSource(
         source: ApkDownloadSource,
@@ -130,14 +131,16 @@ internal class ApkHttpDownloader(
 
         downloadToTempFile(
             call = routedClient.client.newCall(request),
-            source = source,
-            rateLimitScope = rateLimitScope,
-            route = routedClient.route,
-            endpointUrl = endpointUrl,
-            tempFile = tempFile,
-            existingBytes = existingBytes,
-            previousResume = resume,
-            progressCallback = progressCallback
+            transfer = ApkTransfer(
+                source = source,
+                rateLimitScope = rateLimitScope,
+                route = routedClient.route,
+                endpointUrl = endpointUrl,
+                tempFile = tempFile,
+                existingBytes = existingBytes,
+                previousResume = resume,
+                progressCallback = progressCallback
+            )
         )
     }
 
@@ -153,20 +156,10 @@ internal class ApkHttpDownloader(
         )
     }
 
-    /**
-     * Streams an HTTP response into [tempFile]. Cancellation cancels the OkHttp
-     * call, and resume metadata is committed before bytes are appended.
-     */
+    /** Streams an HTTP response into the temporary file. Cancellation cancels the OkHttp call. */
     private suspend fun downloadToTempFile(
         call: Call,
-        source: ApkDownloadSource,
-        rateLimitScope: String,
-        route: OkHttpProvider.Route,
-        endpointUrl: String,
-        tempFile: File,
-        existingBytes: Long,
-        previousResume: ApkResumeInfo?,
-        progressCallback: ((Int) -> Unit)?
+        transfer: ApkTransfer
     ) = suspendCancellableCoroutine { continuation ->
         fun completeSuccessfully() {
             if (continuation.isActive) continuation.resumeWith(Result.success(Unit))
@@ -181,171 +174,19 @@ internal class ApkHttpDownloader(
         try {
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    completeWithError(
-                        ApkDownloadException(
-                            message = "${source.id} could not be reached" +
-                                (e.message?.let { ": $it" } ?: "."),
-                            reason = ApkDownloadFailureReason.Unreachable,
-                            messageArgs = listOf(source.displayName),
-                            retryable = true,
-                            sourceId = source.id,
-                            cause = e
-                        )
-                    )
+                    completeWithError(unreachable(transfer.source, e))
                 }
 
                 override fun onResponse(call: Call, response: Response) {
                     try {
                         response.use {
-                            if (!response.request.url.isHttps) {
-                                throw ApkDownloadException(
-                                    message = "${source.id} redirected to an insecure URL.",
-                                    reason = ApkDownloadFailureReason.InsecureRedirect,
-                                    messageArgs = listOf(source.displayName),
-                                    retryable = false,
-                                    sourceId = source.id
-                                )
-                            }
+                            receiver.requireHttps(transfer, response)
                             if (response.code == 416) {
-                                val total = parseUnsatisfiedContentRangeTotal(
-                                    response.header("Content-Range")
-                                )
-                                if (total != null && total == existingBytes && tempFile.length() == total) {
-                                    completeSuccessfully()
-                                    return
-                                }
-                                resumeStore.clear()
-                                throw ApkDownloadException(
-                                    message = "${source.id} rejected the saved download position.",
-                                    reason = ApkDownloadFailureReason.ResumeRejected,
-                                    messageArgs = listOf(source.displayName),
-                                    retryable = true,
-                                    sourceId = source.id,
-                                    httpCode = response.code
-                                )
+                                receiver.requireAlreadyComplete(transfer, response)
+                                completeSuccessfully()
+                                return
                             }
-                            if (!response.isSuccessful) {
-                                val failure = ApkDownloadHttpErrors.fromResponse(
-                                    source = source,
-                                    code = response.code,
-                                    responseMessage = response.message,
-                                    retryAfter = response.header("Retry-After"),
-                                    rateLimitRemaining = response.header("X-RateLimit-Remaining"),
-                                    rateLimitResetEpochSeconds =
-                                        response.header("X-RateLimit-Reset")
-                                )
-                                if (failure.reason == ApkDownloadFailureReason.RateLimited) {
-                                    val now = System.currentTimeMillis()
-                                    val deadline = rateLimits.recordRateLimit(
-                                        rateLimitScope,
-                                        route,
-                                        failure.retryAtMillis,
-                                        now
-                                    )
-                                    throw rateLimits.blockedException(source, deadline)
-                                }
-                                throw failure
-                            }
-
-                            rateLimits.clear(rateLimitScope, route)
-
-                            val body = response.body
-                            val range = if (response.code == 206) {
-                                parseContentRange(response.header("Content-Range"))
-                                    ?: throw invalidResumeResponse(source, tempFile)
-                            } else {
-                                null
-                            }
-                            if (range != null && range.start != existingBytes) {
-                                throw invalidResumeResponse(source, tempFile)
-                            }
-
-                            val append = range != null
-                            val resumedBytes = if (append) existingBytes else 0L
-                            val responseSize = apkResponseSize(
-                                range = range,
-                                contentLength = body.contentLength(),
-                                resumedBytes = resumedBytes,
-                                previousSize = previousResume?.expectedSize
-                            ) ?: throw invalidResumeResponse(source, tempFile)
-                            val expectedSize = responseSize.fileSize
-                            val byteBudget = ApkResponseByteBudget(responseSize.responseBytes)
-                            if (expectedSize > 0L) {
-                                cacheStore.checkDiskSpace((expectedSize - resumedBytes).coerceAtLeast(0L))
-                            }
-
-                            val validator = response.header("ETag")
-                                ?: response.header("Last-Modified")
-                                ?: previousResume?.validator?.takeIf { append }
-
-                            // A server may ignore Range and return a replacement 200 response.
-                            // Remove the old bytes before recording the new validator. If the
-                            // process dies at any later point, old and new release bytes cannot be
-                            // combined on the next resume.
-                            prepareApkTempFileForResponse(tempFile, append)
-                            if (validator != null) {
-                                resumeStore.save(
-                                    ApkResumeInfo(
-                                        sourceId = source.id,
-                                        endpointUrl = endpointUrl,
-                                        expectedSize = expectedSize,
-                                        validator = validator
-                                    )
-                                )
-                            } else {
-                                resumeStore.forgetProgress()
-                            }
-
-                            if (resumedBytes > 0L && expectedSize > 0L) {
-                                progressCallback?.invoke(
-                                    ((resumedBytes * 100L) / expectedSize).toInt()
-                                )
-                            }
-
-                            body.byteStream().use { input ->
-                                // Non-resume responses were already truncated above; always append
-                                // after resume metadata is safely committed.
-                                FileOutputStream(tempFile, true).use { output ->
-                                    val buffer = ByteArray(APK_BUFFER_SIZE)
-                                    var bytesRead: Int
-                                    var totalBytesRead = resumedBytes
-                                    var lastProgress = if (expectedSize > 0L) {
-                                        ((resumedBytes * 100L) / expectedSize).toInt()
-                                    } else {
-                                        0
-                                    }
-
-                                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                                        if (!byteBudget.accept(bytesRead)) {
-                                            throw invalidResumeResponse(source, tempFile)
-                                        }
-                                        output.write(buffer, 0, bytesRead)
-                                        totalBytesRead += bytesRead
-                                        if (expectedSize > 0L) {
-                                            val progress = (
-                                                (totalBytesRead * 100L) / expectedSize
-                                                ).toInt().coerceIn(0, 100)
-                                            if (progress != lastProgress) {
-                                                lastProgress = progress
-                                                progressCallback?.invoke(progress)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (!byteBudget.isComplete() ||
-                                (expectedSize > 0L && tempFile.length() != expectedSize)
-                            ) {
-                                if (expectedSize > 0L && tempFile.length() > expectedSize) resumeStore.clear()
-                                throw ApkDownloadException(
-                                    message = "${source.id} download ended before all bytes arrived.",
-                                    reason = ApkDownloadFailureReason.Incomplete,
-                                    messageArgs = listOf(source.displayName),
-                                    retryable = true,
-                                    sourceId = source.id
-                                )
-                            }
+                            receiver.receive(transfer, response)
                         }
                         completeSuccessfully()
                     } catch (e: Exception) {
@@ -358,18 +199,13 @@ internal class ApkHttpDownloader(
         }
     }
 
-    private fun invalidResumeResponse(
-        source: ApkDownloadSource,
-        tempFile: File
-    ): ApkDownloadException {
-        tempFile.delete()
-        resumeStore.forgetProgress()
-        return ApkDownloadException(
-            message = "${source.id} returned an invalid resume response.",
-            reason = ApkDownloadFailureReason.InvalidResume,
-            messageArgs = listOf(source.displayName),
-            retryable = true,
-            sourceId = source.id
-        )
-    }
+    private fun unreachable(source: ApkDownloadSource, cause: IOException) = ApkDownloadException(
+        message = "${source.id} could not be reached" +
+            (cause.message?.let { ": $it" } ?: "."),
+        reason = ApkDownloadFailureReason.Unreachable,
+        messageArgs = listOf(source.displayName),
+        retryable = true,
+        sourceId = source.id,
+        cause = cause
+    )
 }
