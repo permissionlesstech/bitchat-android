@@ -249,10 +249,12 @@ class RemoteMediaService internal constructor(
      *
      * Allowed when [allowGroupMemberWithoutFavorite] is true (explicitly tuned to the group in
      * walkie-talkie) or when [isTrustedSender] approves the sender. Joins any in-flight download
-     * for [message] or returns the already-saved local file without double-downloading.
+     * for [message] or returns the already-saved local file without double-downloading. Only a file
+     * of the same sender in [conversationID] counts.
      */
     fun loadForWalkie(
         message: BitchatMessage,
+        conversationID: String,
         allowGroupMemberWithoutFavorite: Boolean,
         onReady: (File?) -> Unit
     ) {
@@ -262,7 +264,7 @@ class RemoteMediaService internal constructor(
         }
         val reference = message.remoteMedia
         if (reference == null) {
-            val existing = findLocalMediaFile(message.id)
+            val existing = findLocalMediaFile(message, conversationID)
                 ?: File(message.content).takeIf { it.isFile }
             onReady(existing)
             return
@@ -274,7 +276,7 @@ class RemoteMediaService internal constructor(
         scope.launch {
             var delivered = false
             try {
-                findLocalMediaFile(message.id)?.let { local ->
+                findLocalMediaFile(message, conversationID)?.let { local ->
                     delivered = true
                     onReady(local)
                     return@launch
@@ -293,14 +295,14 @@ class RemoteMediaService internal constructor(
                     onReady(null)
                     return@launch
                 }
-                findLocalMediaFile(message.id)?.let { local ->
+                findLocalMediaFile(message, conversationID)?.let { local ->
                     delivered = true
                     onReady(local)
                     return@launch
                 }
-                val job = ensureDownloadJob(message.id, reference)
+                val job = ensureDownloadJob(message, reference, conversationID)
                 job.join()
-                val file = findLocalMediaFile(message.id)
+                val file = findLocalMediaFile(message, conversationID)
                 delivered = true
                 onReady(file)
             } finally {
@@ -313,15 +315,20 @@ class RemoteMediaService internal constructor(
 
     fun load(message: BitchatMessage) {
         val reference = message.remoteMedia ?: return
-        ensureDownloadJob(message.id, reference)
+        ensureDownloadJob(message, reference, AppStateStore.conversationIdForPrivateMessage(message))
     }
 
-    private fun ensureDownloadJob(messageID: String, reference: RemoteMediaReference): Job {
+    private fun ensureDownloadJob(
+        message: BitchatMessage,
+        reference: RemoteMediaReference,
+        conversationID: String?
+    ): Job {
+        val messageID = message.id
         lateinit var job: Job
         job = scope.launch(start = CoroutineStart.LAZY) {
             _loads.update { it + (messageID to RemoteMediaLoad.Loading) }
             val failure = try {
-                download(reference, messageID)
+                download(reference, message, conversationID)
                 null
             } catch (error: RemoteMediaException) {
                 error.reason
@@ -347,17 +354,25 @@ class RemoteMediaService internal constructor(
         return job
     }
 
-    private fun findLocalMediaFile(messageID: String): File? {
-        val stored = AppStateStore.privateMessages.value.values
-            .asSequence()
-            .flatten()
-            .firstOrNull { it.id == messageID }
+    /** The saved file of [message]. An ID alone does not say which: other chats may reuse it. */
+    private fun findLocalMediaFile(message: BitchatMessage, conversationID: String): File? {
+        val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+        val stored = AppStateStore.privateMessages.value.asSequence()
+            .filter { (key, _) ->
+                ContactDirectory.canonicalConversationId(key).equals(canonicalID, ignoreCase = true)
+            }
+            .flatMap { (_, messages) -> messages }
+            .firstOrNull { it.id == message.id && it.senderPeerID == message.senderPeerID }
             ?: return null
         if (stored.remoteMedia != null) return null
         return File(stored.content).takeIf { it.isFile }
     }
 
-    private suspend fun download(reference: RemoteMediaReference, messageID: String) {
+    private suspend fun download(
+        reference: RemoteMediaReference,
+        message: BitchatMessage,
+        conversationID: String?
+    ) {
         // Same scope as sending: other files are not fetched, even from trusted contacts.
         if (reference.messageType == BitchatMessageType.File) {
             throw RemoteMediaException(Reason.UNSUPPORTED_TYPE)
@@ -387,7 +402,7 @@ class RemoteMediaService internal constructor(
             // Known before the message switches to the photo, so its card is laid out at the
             // photo's shape from its first frame instead of resizing once the header is read.
             imageBounds?.let { (width, height) -> ImageUtils.rememberImageBounds(path, width, height) }
-            if (!AppStateStore.replacePrivateMessageContent(messageID, path)) {
+            if (!AppStateStore.replacePrivateMessageContent(message, path, conversationID)) {
                 FileUtils.deleteStoredMediaPaths(context, listOf(path))
                 throw RemoteMediaException(Reason.STORAGE)
             }

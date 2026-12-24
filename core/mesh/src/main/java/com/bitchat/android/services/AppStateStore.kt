@@ -420,6 +420,7 @@ object AppStateStore {
             if (index >= 0) {
                 messages[index] = msg
             } else {
+                if (msg.id in seenMessageIds) return
                 messages += msg
                 seenMessageIds.add(msg.id)
             }
@@ -457,7 +458,11 @@ object AppStateStore {
             val matchingKey = map.keys.firstOrNull {
                 ContactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
             } ?: canonicalID
-            val messages = map[matchingKey].orEmpty()
+            val existingMessages = map[matchingKey].orEmpty()
+            if (existingMessages.none { it.id == replacement.id } && replacement.id in seenMessageIds) {
+                return
+            }
+            val messages = existingMessages
                 .filterNot { it.id == replacement.id }
                 .toMutableList()
             val index = messages.indexOfFirst { it.id == oldID }
@@ -658,24 +663,57 @@ object AppStateStore {
         }
     }
 
+    fun conversationIdForPrivateMessage(message: BitchatMessage): String? = synchronized(this) {
+        _privateMessages.value.entries.firstOrNull { (_, messages) ->
+            messages.any { it.matchesContentReplacementTarget(message, allowLiveVoiceFallback = false) }
+        }?.key?.let(ContactDirectory::canonicalConversationId)
+    }
+
     /**
      * Points a received media message at its downloaded file. Returns false if the change could not
      * be stored or the message no longer exists; the caller then still owns the file. Once stored,
      * the file belongs to the message even if this process's view of it was cleared meanwhile.
      */
-    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean {
+    suspend fun replacePrivateMessageContent(
+        expected: BitchatMessage,
+        content: String,
+        conversationID: String? = null
+    ): Boolean {
+        val canonicalID = conversationID?.let(ContactDirectory::canonicalConversationId)
+        val aliases = if (conversationID != null && canonicalID != null) {
+            privateConversationAliases(conversationID, canonicalID)
+        } else {
+            emptySet()
+        }
         val (repository, generation) = synchronized(this) {
             if (privateConversationWritesSuspended) return false
             conversationRepository to privateConversationGeneration
         }
-        if (repository?.replaceMessageContentAndWait(messageID, content) != true) return false
+        if (repository?.replaceMessageContentAndWait(expected, content, canonicalID, aliases) != true) {
+            return false
+        }
         synchronized(this) {
             if (generation != privateConversationGeneration) return true
-            _privateMessages.value = _privateMessages.value.mapValues { (_, messages) ->
-                if (messages.none { it.id == messageID }) {
+            _privateMessages.value = _privateMessages.value.mapValues { (key, messages) ->
+                val sameConversation = canonicalID == null ||
+                    ContactDirectory.canonicalConversationId(key).equals(canonicalID, ignoreCase = true)
+                if (!sameConversation || messages.none {
+                        it.matchesContentReplacementTarget(
+                            expected,
+                            allowLiveVoiceFallback = canonicalID != null
+                        )
+                    }
+                ) {
                     messages
                 } else {
-                    messages.map { if (it.id == messageID) it.copy(content = content) else it }
+                    messages.map {
+                        if (it.matchesContentReplacementTarget(
+                                expected,
+                                allowLiveVoiceFallback = canonicalID != null
+                            )
+                        ) it.copy(content = content)
+                        else it
+                    }
                 }
             }
         }
@@ -1285,6 +1323,7 @@ object AppStateStore {
             }
 
             merged.values.flatten().forEach { seenMessageIds.add(it.id) }
+            seenMessageIds.addAll(snapshot.storedMessageIDs)
             seenMessageIds.addAll(snapshot.deletedMessageIDs)
             _readPrivateMessageIDs.value =
                 (snapshot.readMessageIDs + _readPrivateMessageIDs.value) -

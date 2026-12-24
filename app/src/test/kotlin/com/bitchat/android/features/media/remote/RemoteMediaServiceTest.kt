@@ -392,6 +392,108 @@ class RemoteMediaServiceTest {
     }
 
     @Test
+    fun `colliding remote media download cannot overwrite another message`(): Unit = runBlocking {
+        val victim = BitchatMessage(
+            id = "victim-msg",
+            sender = "alice",
+            content = "Meet at 5pm",
+            type = BitchatMessageType.Message,
+            timestamp = Date(1),
+            isPrivate = true,
+            senderPeerID = contact
+        )
+        storeMessage(victim, contact)
+        val (marker, blob) = markerFor(jpeg(8, 8))
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+        val spoofed = received("victim-msg", marker).copy(
+            sender = "mallory",
+            senderPeerID = "1122334455667788"
+        )
+
+        service.load(spoofed)
+
+        awaitFailure("victim-msg")
+        assertTrue(incomingFiles().isEmpty())
+        assertEquals("Meet at 5pm", message("victim-msg").content)
+        val stored = repository.loadConversationAndWait(contact)!!.chats.values.flatten()
+        assertEquals("Meet at 5pm", stored.single { it.id == "victim-msg" }.content)
+    }
+
+    @Test
+    fun `live voice group note that falls back to remote reference still downloads`(): Unit = runBlocking {
+        val audio = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        val sealed = RemoteMediaCipher.seal(audio)
+        val marker = sealed
+            .referenceAt(server.url("/stored").toString(), "audio/mp4", "voice_0102030405060708.m4a")
+            .encode()
+        val liveAbsorbed = BitchatMessage(
+            id = "group-voice-1",
+            sender = "alice",
+            content = "/cache/voice_live_0102030405060708_peer_1.aac",
+            type = BitchatMessageType.Audio,
+            timestamp = Date(1),
+            isPrivate = true,
+            senderPeerID = contact,
+            wireMessageID = "group-voice-1"
+        )
+        storeMessage(liveAbsorbed, group)
+        val fallbackNote = liveAbsorbed.copy(content = marker)
+        AppStateStore.upsertPrivateMessage(group, fallbackNote)
+        server.enqueue(MockResponse.Builder().body(Buffer().write(sealed.blob)).build())
+
+        service.load(fallbackNote)
+
+        val loaded = awaitMessage("group-voice-1") { it.content != marker }
+        try {
+            assertArrayEquals(audio, File(loaded.content).readBytes())
+            val stored = repository.loadConversationAndWait(group)!!.chats.values.flatten()
+            assertEquals(loaded.content, stored.single { it.id == "group-voice-1" }.content)
+        } finally {
+            File(loaded.content).delete()
+        }
+    }
+
+    @Test
+    fun `same sender reusing a live voice ID in another group cannot overwrite first group recording`(): Unit =
+        runBlocking {
+            val audio = byteArrayOf(9, 8, 7, 6, 5, 4, 3, 2)
+            val sealed = RemoteMediaCipher.seal(audio)
+            val marker = sealed
+                .referenceAt(server.url("/stored").toString(), "audio/mp4", "voice_0102030405060708.m4a")
+                .encode()
+            val livePath = "/cache/voice_live_0102030405060708_peer_1.aac"
+            val groupARow = BitchatMessage(
+                id = "group-voice-shared",
+                sender = "alice",
+                content = livePath,
+                type = BitchatMessageType.Audio,
+                timestamp = Date(1),
+                isPrivate = true,
+                senderPeerID = contact,
+                wireMessageID = "group-voice-shared"
+            )
+            storeMessage(groupARow, group)
+            val otherGroup = GroupIds.peerID(ByteArray(16) { 8 })
+            val spoofedInOtherGroup = groupARow.copy(content = marker)
+            AppStateStore.clear()
+            AppStateStore.restorePrivateConversations(
+                com.bitchat.android.services.PersistedConversationSnapshot(
+                    chats = mapOf(otherGroup to listOf(spoofedInOtherGroup)),
+                    readMessageIDs = emptySet(),
+                    arrivalOrder = listOf(spoofedInOtherGroup.id),
+                    deletedMessageIDs = emptySet()
+                )
+            )
+            server.enqueue(MockResponse.Builder().body(Buffer().write(sealed.blob)).build())
+
+            service.load(spoofedInOtherGroup)
+
+            awaitFailure("group-voice-shared")
+            val stored = repository.loadConversationAndWait(group)!!.chats.values.flatten()
+            assertEquals(livePath, stored.single { it.id == "group-voice-shared" }.content)
+        }
+
+    @Test
     fun `loadForWalkie downloads and decrypts audio for tuned group member without favorite`(): Unit =
         runBlocking {
             isTrusted = false
@@ -403,6 +505,7 @@ class RemoteMediaServiceTest {
             val ready = CompletableDeferred<File?>()
             service.loadForWalkie(
                 message("walkie-tuned"),
+                group,
                 allowGroupMemberWithoutFavorite = true
             ) { ready.complete(it) }
 
@@ -423,6 +526,7 @@ class RemoteMediaServiceTest {
         val ready = CompletableDeferred<File?>()
         service.loadForWalkie(
             message("walkie-untrusted"),
+            group,
             allowGroupMemberWithoutFavorite = false
         ) { ready.complete(it) }
 
@@ -442,6 +546,7 @@ class RemoteMediaServiceTest {
         val ready = CompletableDeferred<File?>()
         service.loadForWalkie(
             message("walkie-trusted"),
+            group,
             allowGroupMemberWithoutFavorite = false
         ) { ready.complete(it) }
 
@@ -460,6 +565,7 @@ class RemoteMediaServiceTest {
         val ready = CompletableDeferred<File?>()
         service.loadForWalkie(
             message("walkie-fail"),
+            group,
             allowGroupMemberWithoutFavorite = true
         ) { ready.complete(it) }
 
@@ -480,6 +586,7 @@ class RemoteMediaServiceTest {
             val ready = CompletableDeferred<File?>()
             service.loadForWalkie(
                 message("walkie-local"),
+                group,
                 allowGroupMemberWithoutFavorite = false
             ) { ready.complete(it) }
 
@@ -504,6 +611,7 @@ class RemoteMediaServiceTest {
         val ready = CompletableDeferred<File?>()
         service.loadForWalkie(
             message("walkie-shared"),
+            group,
             allowGroupMemberWithoutFavorite = true
         ) { ready.complete(it) }
 
@@ -515,6 +623,35 @@ class RemoteMediaServiceTest {
     }
 
     @Test
+    fun `loadForWalkie never plays a recording of another chat or sender with the same ID`(): Unit =
+        runBlocking {
+            val recording = File(context.cacheDir, "files/incoming/private_note.m4a").apply {
+                parentFile?.mkdirs()
+                writeBytes("private".toByteArray())
+            }
+            val (marker, _) = audioMarkerFor("synthetic".toByteArray(), "voice_0102030405060708.m4a")
+            suspend fun fileFor(message: BitchatMessage): File? {
+                server.enqueue(MockResponse.Builder().code(503).build())
+                val ready = CompletableDeferred<File?>()
+                service.loadForWalkie(message, group, allowGroupMemberWithoutFavorite = true) {
+                    ready.complete(it)
+                }
+                return withTimeout(TIMEOUT_MS) { ready.await() }
+            }
+
+            // The recording belongs to a private chat, the clip arrives in a group.
+            storeMessage(receivedAudio("shared-id", recording.absolutePath), contact)
+            assertNull(fileFor(receivedAudio("shared-id", marker)))
+
+            // The recording belongs to somebody else in the same group.
+            storeMessage(receivedAudio("group-id", recording.absolutePath), group)
+            assertNull(
+                fileFor(receivedAudio("group-id", marker).copy(senderPeerID = "1122334455667788"))
+            )
+            assertEquals("private", recording.readText())
+        }
+
+    @Test
     fun `loadForWalkie ignores non-audio messages`(): Unit = runBlocking {
         val (marker, _) = markerFor(jpeg(8, 8))
         storeMessage(received("not-audio", marker), group)
@@ -522,6 +659,7 @@ class RemoteMediaServiceTest {
         val ready = CompletableDeferred<File?>()
         service.loadForWalkie(
             message("not-audio"),
+            group,
             allowGroupMemberWithoutFavorite = true
         ) { ready.complete(it) }
 

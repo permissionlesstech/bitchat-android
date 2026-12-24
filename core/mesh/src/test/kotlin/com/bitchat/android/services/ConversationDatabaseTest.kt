@@ -410,21 +410,26 @@ class ConversationDatabaseTest {
             .apply { writeBytes(byteArrayOf(5, 6, 7, 8)) }
         try {
             // Not-yet-downloaded media references take no media bytes.
-            listOf("remote-1" to 1L, "remote-2" to 2L).forEach { (id, time) ->
+            val firstMessage = message("remote-1", "alice", 1L).copy(
+                type = BitchatMessageType.Image,
+                content = "[bitchat-media:v1:reference]"
+            )
+            val secondMessage = message("remote-2", "alice", 2L).copy(
+                type = BitchatMessageType.Image,
+                content = "[bitchat-media:v1:reference]"
+            )
+            listOf(firstMessage, secondMessage).forEach { msg ->
                 database.upsertMessage(
                     "contact_alice",
                     setOf("contact_alice"),
                     "alice",
-                    message(id, "alice", time).copy(
-                        type = BitchatMessageType.Image,
-                        content = "[bitchat-media:v1:reference]"
-                    ),
+                    msg,
                     true
                 )
             }
 
-            val firstDownload = database.replaceMessageContent("remote-1", first.absolutePath)
-            val secondDownload = database.replaceMessageContent("remote-2", second.absolutePath)
+            val firstDownload = database.replaceMessageContent(firstMessage, first.absolutePath)
+            val secondDownload = database.replaceMessageContent(secondMessage, second.absolutePath)
 
             assertTrue(firstDownload.replaced)
             assertTrue(firstDownload.orphanedMediaPaths.isEmpty())
@@ -663,6 +668,49 @@ class ConversationDatabaseTest {
             )
             db.version = 1
         }
+    }
+
+    @Test
+    fun `cross conversation message ID collision in upsert does not merge aliases or mark read`() {
+        database.upsertMessage("group_victim", setOf("group_victim"), "Team", message("victim-1", "alice", 100L), isRead = false)
+        database.upsertMessage("group_victim", setOf("group_victim"), "Team", message("victim-2", "alice", 101L), isRead = false)
+
+        val collision = database.upsertMessage(
+            conversationID = "nostr_mallory",
+            aliases = setOf("nostr_mallory"),
+            displayName = "mallory",
+            message = message("victim-1", "mallory", 200L),
+            isRead = true
+        )
+        database.deleteConversation("nostr_mallory", setOf("nostr_mallory"))
+
+        val snapshot = database.loadSnapshot()
+        assertFalse(collision.inserted)
+        assertEquals(setOf("group_victim"), snapshot.chats.keys)
+        assertEquals(listOf("victim-1", "victim-2"), snapshot.chats.getValue("group_victim").map { it.id })
+        assertFalse("victim-1" in snapshot.readMessageIDs)
+    }
+
+    @Test
+    fun `replaceMessage with message ID from another conversation does not merge or drop live row`() {
+        database.upsertMessage("group_victim", setOf("group_victim"), "Team", message("victim-1", "alice", 100L), isRead = false)
+        database.upsertMessage("group_mallory", setOf("group_mallory"), "Mallory", message("live-1", "mallory", 150L), isRead = false)
+
+        val result = database.replaceMessage(
+            oldMessageID = "live-1",
+            conversationID = "group_mallory",
+            aliases = setOf("group_mallory"),
+            displayName = "Mallory",
+            message = message("victim-1", "mallory", 200L),
+            isRead = true
+        )
+
+        val snapshot = database.loadSnapshot()
+        assertFalse(result.inserted)
+        assertEquals(setOf("group_victim", "group_mallory"), snapshot.chats.keys)
+        assertEquals(listOf("victim-1"), snapshot.chats.getValue("group_victim").map { it.id })
+        assertEquals(listOf("live-1"), snapshot.chats.getValue("group_mallory").map { it.id })
+        assertFalse("victim-1" in snapshot.readMessageIDs)
     }
 
     private fun message(id: String, sender: String, timestamp: Long) = BitchatMessage(
