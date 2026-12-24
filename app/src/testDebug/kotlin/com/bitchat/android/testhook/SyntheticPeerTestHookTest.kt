@@ -103,7 +103,7 @@ class SyntheticPeerTestHookTest {
         AppStateStore.setPeers(listOf(otherPeerID))
         AppStateStore.addPublicMessage(unrelatedPublic)
 
-        val injectResult = TestHookDriver.executeInjectSyntheticPeer(
+        val injectResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -123,7 +123,7 @@ class SyntheticPeerTestHookTest {
                 .any { it.id == "testhook-synthetic-dm-$peerID" }
         )
 
-        val clearResult = TestHookDriver.executeInjectSyntheticPeer(
+        val clearResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -149,7 +149,7 @@ class SyntheticPeerTestHookTest {
     fun `empty name clears synthetic peer and injected messages`() {
         val peerID = "synthetic-peer-empty-name"
 
-        TestHookDriver.executeInjectSyntheticPeer(
+        SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -159,7 +159,7 @@ class SyntheticPeerTestHookTest {
             }
         )
 
-        val clearResult = TestHookDriver.executeInjectSyntheticPeer(
+        val clearResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", peerID)
@@ -181,7 +181,7 @@ class SyntheticPeerTestHookTest {
 
     @Test
     fun `clearing absent synthetic peer is idempotent and reports false flags`() {
-        val clearResult = TestHookDriver.executeInjectSyntheticPeer(
+        val clearResult = SyntheticPeerHook.executeInjectSyntheticPeer(
             mesh,
             Intent().apply {
                 putExtra("peer", "missing-synthetic-peer")

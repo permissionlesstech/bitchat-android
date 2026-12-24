@@ -22,8 +22,9 @@ Before choosing commands or changing a scenario:
 4. Inspect the selected scenario function in `tools/release_gate/mesh_lab.py`;
    its current CLI and assertions are authoritative if documentation has drifted.
 5. Inspect
-   `app/src/debug/java/com/bitchat/android/testhook/TestHookDriver.kt` before
-   using an ad-hoc command, diagnosing hook behavior, or extending coverage.
+   `app/src/debug/java/com/bitchat/android/testhook/TestHookDriver.kt` and the
+   `*Hook.kt` files next to it before using an ad-hoc command, diagnosing hook
+   behavior, or extending coverage.
 
 Do not infer a physical pass from unit tests, compilation, old evidence, or a
 successful local send call.
