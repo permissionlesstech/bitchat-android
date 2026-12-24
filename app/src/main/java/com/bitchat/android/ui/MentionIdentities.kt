@@ -21,6 +21,9 @@ import com.bitchat.android.model.peerIdentityForMessage
 /** Background opacity for a mention chip referring to somebody else. */
 internal const val MENTION_CHIP_ALPHA = ChatVisualTokens.HighlightAlpha
 
+/** Opacity applied to the `#abcd` disambiguation suffix so the readable name dominates. */
+internal const val SUFFIX_ALPHA = ChatVisualTokens.SenderSuffixAlpha
+
 /** Background opacity for a mention chip referring to you. Slightly stronger to catch the eye. */
 internal const val MENTION_CHIP_ALPHA_SELF = ChatVisualTokens.HighlightAlpha
 
