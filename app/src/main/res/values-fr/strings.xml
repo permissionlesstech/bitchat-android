@@ -484,7 +484,6 @@
     <string name="about_debug_settings">Paramètres de débogage</string>
     <string name="about_footer">Open source • Vie privée d\'abord • Décentralisé</string>
     <string name="close_plain">Fermer</string>
-    <string name="cancel_lower">Annuler</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Partager bitchat</string>
@@ -606,8 +605,6 @@
     <string name="unknown">Inconnu</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Choisis une action pour ce message ou cet utilisateur</string>
-    <string name="choose_action_user">Choisis une action pour cet utilisateur</string>
     <string name="action_reply_title">Répondre</string>
     <string name="reply_banner_title">Réponse à @%1$s</string>
     <string name="cd_cancel_reply">Annuler la réponse</string>
@@ -620,11 +617,8 @@
     <string name="reply_preview_file">Fichier</string>
     <string name="action_save_photo_title">Enregistrer la photo</string>
     <string name="action_copy_message_title">Copier le message</string>
-    <string name="action_copy_message_subtitle">Copier ce message dans le presse-papiers</string>
     <string name="action_block_title">Bloquer %1$s</string>
-    <string name="action_block_subtitle">Bloquer tous les messages de cet utilisateur</string>
     <string name="action_private_message_title">Écrire à %1$s</string>
-    <string name="action_private_message_subtitle">Envoyer un message privé</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Canaux</string>
@@ -1067,4 +1061,12 @@
     <string name="composer_file_too_large">Ce fichier est trop volumineux. La limite est de %1$d Mo.</string>
     <string name="composer_microphone_blocked">L’accès au micro est désactivé.</string>
     <string name="composer_recording_failed">L’enregistrement a échoué. Réessayez.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Quitter %1$s ?</string>
+    <string name="channel_leave_text">Ses messages seront supprimés de cet appareil. Tu pourras le rejoindre plus tard.</string>
+    <string name="verify_remove_title">Retirer la vérification ?</string>
+    <string name="verify_remove_text">%1$s n’apparaîtra plus comme vérifié. Pour revenir en arrière, il faudra refaire la vérification.</string>
+    <string name="cd_messages_alert">Messages, quelqu’un a besoin d’aide</string>
+    <string name="notification_reply_not_sent_title">Réponse à %1$s non envoyée</string>
 </resources>

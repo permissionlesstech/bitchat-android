@@ -214,7 +214,8 @@ class CrewRadarStore(
         expiryJob?.cancel()
         expiryAtMs = nextMs
         expiryJob = scope.launch {
-            delay((nextMs - clock()).coerceAtLeast(0))
+            // In steps, because a delay stands still while the phone sleeps and the clock does not.
+            delay((nextMs - clock()).coerceIn(0, MAX_EXPIRY_WAIT_MS))
             synchronized(lock) {
                 if (expiryAtMs == nextMs) {
                     expiryJob = null
@@ -229,9 +230,18 @@ class CrewRadarStore(
         /** How long a check-in is shown, as on iOS. */
         const val CHECK_IN_TTL_MS = 30 * 60 * 1000L
 
+        private const val MAX_EXPIRY_WAIT_MS = 30_000L
+
         /** The pins of a group, the most recently updated first. */
         fun byRecency(group: CrewGroupPins?): List<CrewMemberPin> =
             group.orEmpty().values.sortedByDescending { it.updatedAtMs }
+
+        /** Everyone of [pins] but us who asked for help and still does, the latest first. */
+        fun urgent(pins: Collection<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
+            pins.filter {
+                !it.fingerprint.equals(myFingerprint, ignoreCase = true) &&
+                    it.checkIn?.value?.status?.isUrgent == true
+            }.sortedByDescending { it.checkIn?.sentAtMs }
     }
 }
 

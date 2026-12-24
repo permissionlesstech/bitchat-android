@@ -14,6 +14,7 @@ import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -124,6 +125,7 @@ fun MeshPeerListSheet(
 
     var showsNewGroup by rememberSaveable { mutableStateOf(false) }
     var leaving by remember { mutableStateOf<ConversationSummary?>(null) }
+    var leavingChannel by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -144,7 +146,7 @@ fun MeshPeerListSheet(
         onSetRead = { conversation, isRead ->
             scope.launch { viewModel.setConversationRead(conversation.conversationID, isRead) }
         },
-        // A chat can be brought back, so it goes at once. Leaving a group cannot be undone.
+        // A chat can be brought back, so it goes at once. Leaving a group or channel cannot be undone.
         onRemove = { conversation ->
             if (conversation.group != null) {
                 leaving = conversation
@@ -303,7 +305,7 @@ fun MeshPeerListSheet(
                                     onDismiss()
                                 }
                             },
-                            onLeave = { viewModel.leaveChannel(channel) }
+                            onLeave = { leavingChannel = channel }
                         )
                     }
                 }
@@ -442,6 +444,15 @@ fun MeshPeerListSheet(
                 }
             },
             onDismiss = { leaving = null }
+        )
+    }
+    leavingChannel?.let { channel ->
+        ConfirmationDialog(
+            title = stringResource(R.string.channel_leave_title, RtlBidiHelper.isolateLtr(channel)),
+            text = stringResource(R.string.channel_leave_text),
+            confirm = R.string.cd_leave_channel,
+            onConfirm = { viewModel.leaveChannel(channel) },
+            onDismiss = { leavingChannel = null }
         )
     }
 }
@@ -716,6 +727,10 @@ fun PrivateChatSheet(
                     trackedDraftPeerID = peerID
                     if (resolved != messageText) {
                         messageText = resolved
+                    }
+                    viewModel.conversationDrafts.collect {
+                        draftWithAddedText(messageText, viewModel.conversationDraft(peerID))
+                            ?.let { messageText = it }
                     }
                 }
 
@@ -1004,7 +1019,7 @@ fun PrivateChatSheet(
                         messageMenuActions(
                             message,
                             viewModel,
-                            aboutAuthor = false,
+                            onBlock = null,
                             onReply = ::reply
                         )
                     },

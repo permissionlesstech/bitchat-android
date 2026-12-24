@@ -466,7 +466,6 @@
     <string name="about_debug_settings">除錯設定</string>
     <string name="about_footer">開放原始碼 • 隱私優先 • 去中心化</string>
     <string name="close_plain">關閉</string>
-    <string name="cancel_lower">取消</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">分享 bitchat</string>
@@ -588,8 +587,6 @@
     <string name="unknown">不明</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">選擇要對這則訊息或使用者執行的動作</string>
-    <string name="choose_action_user">選擇要對這位使用者執行的動作</string>
     <string name="action_reply_title">回覆</string>
     <string name="reply_banner_title">正在回覆 @%1$s</string>
     <string name="cd_cancel_reply">取消回覆</string>
@@ -602,11 +599,8 @@
     <string name="reply_preview_file">檔案</string>
     <string name="action_save_photo_title">儲存照片</string>
     <string name="action_copy_message_title">複製訊息</string>
-    <string name="action_copy_message_subtitle">將這則訊息複製到剪貼簿</string>
     <string name="action_block_title">封鎖 %1$s</string>
-    <string name="action_block_subtitle">封鎖這位使用者的所有訊息</string>
     <string name="action_private_message_title">傳訊息給 %1$s</string>
-    <string name="action_private_message_subtitle">傳送私訊</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">頻道</string>
@@ -1045,4 +1039,12 @@
     <string name="composer_file_too_large">檔案太大。上限為 %1$d MB。</string>
     <string name="composer_microphone_blocked">麥克風權限已關閉。</string>
     <string name="composer_recording_failed">錄音失敗。請再試一次。</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">要離開 %1$s 嗎？</string>
+    <string name="channel_leave_text">頻道訊息會從此裝置刪除。之後可以重新加入。</string>
+    <string name="verify_remove_title">要移除驗證嗎？</string>
+    <string name="verify_remove_text">%1$s 將不再標示為已驗證。若要復原，必須重新驗證。</string>
+    <string name="cd_messages_alert">訊息，有人需要幫忙</string>
+    <string name="notification_reply_not_sent_title">給 %1$s 的回覆未送出</string>
 </resources>

@@ -475,7 +475,6 @@
     <string name="about_debug_settings">ڈی بگ سیٹنگاں</string>
     <string name="about_footer">اوپن سورس • پرائیویسی پہلاں • غیر مرکزی</string>
     <string name="close_plain">بند کرو</string>
-    <string name="cancel_lower">منسوخ کرو</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat شیئر کرو</string>
@@ -597,8 +596,6 @@
     <string name="unknown">نامعلوم</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">ایس سنیہے یا یوزر لئی عمل چُنو</string>
-    <string name="choose_action_user">ایس یوزر لئی عمل چُنو</string>
     <string name="action_reply_title">جواب دیو</string>
     <string name="reply_banner_title">\@%1$s نوں جواب</string>
     <string name="cd_cancel_reply">جواب منسوخ کرو</string>
@@ -611,11 +608,8 @@
     <string name="reply_preview_file">فائل</string>
     <string name="action_save_photo_title">تصویر سیو کرو</string>
     <string name="action_copy_message_title">سنیہا کاپی کرو</string>
-    <string name="action_copy_message_subtitle">ایہہ سنیہا کلپ بورڈ تے کاپی کرو</string>
     <string name="action_block_title">%1$s نوں بلاک کرو</string>
-    <string name="action_block_subtitle">ایس یوزر دے سارے سنیہے بلاک کرو</string>
     <string name="action_private_message_title">%1$s نوں سنیہا بھیجو</string>
-    <string name="action_private_message_subtitle">نجی سنیہا بھیجو</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">چینل</string>
@@ -1056,4 +1050,12 @@
     <string name="composer_file_too_large">ایہہ فائل بہت وڈی اے۔ حد %1$d MB اے۔</string>
     <string name="composer_microphone_blocked">مائیکروفون دی اجازت بند اے۔</string>
     <string name="composer_recording_failed">ریکارڈنگ نہیں ہو سکی۔ فیر کوشش کرو۔</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s چھڈنا اے؟</string>
+    <string name="channel_leave_text">ایہدے سنیہے ایس ڈیوائس توں مٹ جان گے۔ تسیں بعد وچ فیر شامل ہو سکدے او۔</string>
+    <string name="verify_remove_title">تصدیق ہٹانی اے؟</string>
+    <string name="verify_remove_text">%1$s ہن تصدیق شدہ نہیں دسے گا۔ واپس کرن لئی فیر تصدیق کرنی پوے گی۔</string>
+    <string name="cd_messages_alert">سنیہے، کسے نوں مدد چاہیدی اے</string>
+    <string name="notification_reply_not_sent_title">%1$s نوں جواب نہیں گھلیا گیا</string>
 </resources>

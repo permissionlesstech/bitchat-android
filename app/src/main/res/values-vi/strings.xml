@@ -466,7 +466,6 @@
     <string name="about_debug_settings">Cài đặt gỡ lỗi</string>
     <string name="about_footer">Mã nguồn mở • Ưu tiên riêng tư • Phi tập trung</string>
     <string name="close_plain">Đóng</string>
-    <string name="cancel_lower">Hủy</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Chia sẻ bitchat</string>
@@ -588,8 +587,6 @@
     <string name="unknown">Không rõ</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Chọn thao tác cho tin nhắn hoặc người dùng này</string>
-    <string name="choose_action_user">Chọn thao tác cho người dùng này</string>
     <string name="action_reply_title">Trả lời</string>
     <string name="reply_banner_title">Đang trả lời @%1$s</string>
     <string name="cd_cancel_reply">Hủy trả lời</string>
@@ -602,11 +599,8 @@
     <string name="reply_preview_file">Tệp</string>
     <string name="action_save_photo_title">Lưu ảnh</string>
     <string name="action_copy_message_title">Sao chép tin nhắn</string>
-    <string name="action_copy_message_subtitle">Sao chép tin nhắn này vào bảng nhớ tạm</string>
     <string name="action_block_title">Chặn %1$s</string>
-    <string name="action_block_subtitle">Chặn mọi tin nhắn từ người dùng này</string>
     <string name="action_private_message_title">Nhắn tin cho %1$s</string>
-    <string name="action_private_message_subtitle">Gửi tin nhắn riêng tư</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kênh</string>
@@ -1045,4 +1039,12 @@
     <string name="composer_file_too_large">Tệp này quá lớn. Giới hạn là %1$d MB.</string>
     <string name="composer_microphone_blocked">Quyền truy cập micrô đang tắt.</string>
     <string name="composer_recording_failed">Ghi âm không thành công. Hãy thử lại.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Rời %1$s?</string>
+    <string name="channel_leave_text">Tin nhắn của kênh sẽ bị xóa khỏi thiết bị này. Bạn có thể tham gia lại sau.</string>
+    <string name="verify_remove_title">Gỡ xác minh?</string>
+    <string name="verify_remove_text">%1$s sẽ không còn được đánh dấu là đã xác minh. Để hoàn tác, bạn phải xác minh lại.</string>
+    <string name="cd_messages_alert">Tin nhắn, có người cần giúp đỡ</string>
+    <string name="notification_reply_not_sent_title">Chưa gửi được câu trả lời cho %1$s</string>
 </resources>

@@ -466,7 +466,6 @@
     <string name="about_debug_settings">디버그 설정</string>
     <string name="about_footer">오픈소스 • 프라이버시 우선 • 탈중앙화</string>
     <string name="close_plain">닫기</string>
-    <string name="cancel_lower">취소</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat 공유</string>
@@ -588,8 +587,6 @@
     <string name="unknown">알 수 없음</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">이 메시지 또는 사용자에 대한 작업 선택</string>
-    <string name="choose_action_user">이 사용자에 대한 작업 선택</string>
     <string name="action_reply_title">답장</string>
     <string name="reply_banner_title">\@%1$s님에게 답장</string>
     <string name="cd_cancel_reply">답장 취소</string>
@@ -602,11 +599,8 @@
     <string name="reply_preview_file">파일</string>
     <string name="action_save_photo_title">사진 저장</string>
     <string name="action_copy_message_title">메시지 복사</string>
-    <string name="action_copy_message_subtitle">이 메시지를 클립보드에 복사</string>
     <string name="action_block_title">%1$s님 차단</string>
-    <string name="action_block_subtitle">이 사용자의 모든 메시지 차단</string>
     <string name="action_private_message_title">%1$s님에게 메시지 보내기</string>
-    <string name="action_private_message_subtitle">비공개 메시지 보내기</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">채널</string>
@@ -1045,4 +1039,12 @@
     <string name="composer_file_too_large">파일이 너무 큽니다. 최대 %1$d MB입니다.</string>
     <string name="composer_microphone_blocked">마이크 접근이 꺼져 있습니다.</string>
     <string name="composer_recording_failed">녹음하지 못했습니다. 다시 시도하세요.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s에서 나갈까요?</string>
+    <string name="channel_leave_text">메시지가 이 기기에서 삭제됩니다. 나중에 다시 참여할 수 있습니다.</string>
+    <string name="verify_remove_title">확인을 취소할까요?</string>
+    <string name="verify_remove_text">%1$s님이 더 이상 확인됨으로 표시되지 않습니다. 되돌리려면 다시 확인해야 합니다.</string>
+    <string name="cd_messages_alert">메시지, 도움이 필요한 사람이 있음</string>
+    <string name="notification_reply_not_sent_title">%1$s님에게 답장을 보내지 못함</string>
 </resources>

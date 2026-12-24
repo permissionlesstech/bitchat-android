@@ -466,7 +466,6 @@
     <string name="about_debug_settings">Tetapan nyahpepijat</string>
     <string name="about_footer">Sumber terbuka • Privasi diutamakan • Tidak berpusat</string>
     <string name="close_plain">Tutup</string>
-    <string name="cancel_lower">Batal</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Kongsi bitchat</string>
@@ -588,8 +587,6 @@
     <string name="unknown">Tidak diketahui</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Pilih tindakan untuk mesej atau pengguna ini</string>
-    <string name="choose_action_user">Pilih tindakan untuk pengguna ini</string>
     <string name="action_reply_title">Balas</string>
     <string name="reply_banner_title">Membalas kepada @%1$s</string>
     <string name="cd_cancel_reply">Batalkan balasan</string>
@@ -602,11 +599,8 @@
     <string name="reply_preview_file">Fail</string>
     <string name="action_save_photo_title">Simpan foto</string>
     <string name="action_copy_message_title">Salin mesej</string>
-    <string name="action_copy_message_subtitle">Salin mesej ini ke papan keratan</string>
     <string name="action_block_title">Sekat %1$s</string>
-    <string name="action_block_subtitle">Sekat semua mesej daripada pengguna ini</string>
     <string name="action_private_message_title">Mesej %1$s</string>
-    <string name="action_private_message_subtitle">Hantar mesej peribadi</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Saluran</string>
@@ -1045,4 +1039,12 @@
     <string name="composer_file_too_large">Fail ini terlalu besar. Hadnya %1$d MB.</string>
     <string name="composer_microphone_blocked">Akses mikrofon dimatikan.</string>
     <string name="composer_recording_failed">Rakaman tidak berjaya. Cuba lagi.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Keluar daripada %1$s?</string>
+    <string name="channel_leave_text">Mesejnya dipadamkan daripada peranti ini. Anda boleh menyertainya semula kemudian.</string>
+    <string name="verify_remove_title">Alih keluar pengesahan?</string>
+    <string name="verify_remove_text">%1$s tidak lagi ditanda sebagai disahkan. Untuk membatalkannya, anda perlu mengesahkan semula.</string>
+    <string name="cd_messages_alert">Mesej, seseorang memerlukan bantuan</string>
+    <string name="notification_reply_not_sent_title">Balasan kepada %1$s tidak dihantar</string>
 </resources>

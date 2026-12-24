@@ -1,6 +1,11 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.CrewCheckInPayload
+import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.CrewGroupPins
+import com.bitchat.android.groups.CrewMemberPin
+import com.bitchat.android.groups.CrewTimed
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -431,6 +436,55 @@ class ConversationSummaryTest {
         assertEquals("hello", withdrawn.latestMessagePreview)
     }
 
+    @Test
+    fun `a group where someone asks for help comes first until it ends`() {
+        val calm = group(1, "calm")
+        val alarmed = group(2, "alarmed")
+        val pinned = summary("pinned", isConnected = true, unreadCount = 0, activity = 900L)
+            .copy(isPinned = true)
+
+        fun order(status: CrewCheckInStatus): List<String> = sortConversationSummaries(
+            groupSummaries(
+                listOf(calm, alarmed),
+                addedAtMs = mapOf(calm.peerID to 200L, alarmed.peerID to 100L),
+                crewPins = mapOf(alarmed.peerID to checkIns("ab".repeat(32) to status))
+            ) + pinned
+        ).map { it.displayName }
+
+        assertEquals(listOf("alarmed", "pinned", "calm"), order(CrewCheckInStatus.SOS))
+        assertEquals(listOf("pinned", "calm", "alarmed"), order(CrewCheckInStatus.SAFE))
+    }
+
+    @Test
+    fun `our own call for help and one of a former member raise no alert`() {
+        val mine = "ab".repeat(32)
+        val group = group(1, "crew")
+
+        val summary = groupSummaries(
+            listOf(group),
+            crewPins = mapOf(
+                group.peerID to checkIns(
+                    mine to CrewCheckInStatus.SOS,
+                    "cd".repeat(32) to CrewCheckInStatus.SOS
+                )
+            ),
+            myFingerprint = mine
+        ).single()
+
+        assertTrue(summary.crewAlerts.isEmpty())
+    }
+
+    private fun checkIns(vararg statuses: Pair<String, CrewCheckInStatus>): CrewGroupPins =
+        statuses.associate { (fingerprint, status) ->
+            fingerprint to CrewMemberPin(
+                fingerprint = fingerprint,
+                nickname = "alice",
+                location = null,
+                checkIn = CrewTimed(CrewCheckInPayload(status), sentAtMs = 1L, expiresAtMs = 2L),
+                updatedAtMs = 1L
+            )
+        }
+
     private fun group(number: Int, name: String) = BitchatGroup(
         groupID = ByteArray(16) { number.toByte() },
         name = name,
@@ -443,7 +497,9 @@ class ConversationSummaryTest {
         groups: List<BitchatGroup>,
         newGroupIDs: Set<String> = emptySet(),
         addedAtMs: Map<String, Long> = emptyMap(),
-        privateChats: Map<String, List<BitchatMessage>> = emptyMap()
+        privateChats: Map<String, List<BitchatMessage>> = emptyMap(),
+        crewPins: Map<String, CrewGroupPins> = emptyMap(),
+        myFingerprint: String = ""
     ) = buildGroupConversationSummaries(
         groups = groups,
         newGroupIDs = newGroupIDs,
@@ -451,7 +507,9 @@ class ConversationSummaryTest {
         unreadConversationIDs = emptySet(),
         privateChats = privateChats,
         myPeerID = "my-peer-id",
-        myNickname = "me"
+        myNickname = "me",
+        crewPins = crewPins,
+        myFingerprint = myFingerprint
     )
 
     private fun incoming(

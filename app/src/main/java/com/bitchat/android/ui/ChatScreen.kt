@@ -62,7 +62,6 @@ fun ChatScreen(
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
-    onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
     onRequestPanicConfirmation: () -> Unit = {},
     composerResetGeneration: Int = 0
 ) {
@@ -92,6 +91,7 @@ fun ChatScreen(
     var forceScrollToBottom by remember { mutableStateOf(false) }
     var isScrolledUp by remember { mutableStateOf(false) }
     val reactionPicker = rememberReactionPickerState()
+    var blocking by remember { mutableStateOf<MessageUserActions?>(null) }
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
     val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
@@ -380,11 +380,6 @@ fun ChatScreen(
                     onReply = ::reply,
                     reactionPicker = reactionPicker,
                     onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
-                    onMessageLongPress = { message ->
-                        // Only system lines get here; people's messages open the reaction picker.
-                        val (baseName, _) = splitSuffix(message.sender)
-                        onOpenChatUser(baseName, message.id)
-                    },
                     onCancelTransfer = { msg ->
                         viewModel.cancelMediaSend(msg.id)
                     },
@@ -483,11 +478,21 @@ fun ChatScreen(
                 messageMenuActions(
                     message,
                     viewModel,
-                    aboutAuthor = true,
+                    onBlock = { blocking = it },
                     onReply = ::reply
                 )
             },
             onReact = { message, emoji -> viewModel.toggleReaction(message, emoji) }
+        )
+    }
+
+    blocking?.let { author ->
+        ConfirmationDialog(
+            title = stringResource(R.string.person_block_title, author.nickname),
+            text = stringResource(R.string.person_block_text),
+            confirm = R.string.person_block,
+            onConfirm = author::block,
+            onDismiss = { blocking = null }
         )
     }
 

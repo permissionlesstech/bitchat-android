@@ -7,6 +7,8 @@ import com.bitchat.android.ui.unknownPersonLabel
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.CrewGroupPins
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.nostr.GeohashConversationRegistry
@@ -50,6 +52,13 @@ private data class ConversationLiveIdentityState(
     val peerNicknames: Map<String, String>,
     val persistedDisplayNames: Map<String, String>,
     val geohashNicknames: Map<String, String>
+)
+
+private data class GroupListState(
+    val groups: List<BitchatGroup>,
+    val newGroupIDs: Set<String>,
+    val addedAtMs: Map<String, Long>,
+    val crewPins: Map<String, CrewGroupPins>
 )
 
 /** What the Messages screen has to tell about a chat that was deleted. */
@@ -226,13 +235,14 @@ class ConversationDirectory @Inject constructor(
             groupRuntime.groups,
             groupRuntime.unseenGroupIDs,
             groupRuntime.groupAddedAtMs,
-            ::Triple
+            groupRuntime.crewPins,
+            ::GroupListState
         ),
         state.unreadPrivateMessages,
         state.privateChats,
         state.nickname,
         AppStateStore.unreadPrivateMessageCounts
-    ) { (groups, newGroupIDs, addedAtMs), unreadIDs, chats, nickname, unreadCounts ->
+    ) { (groups, newGroupIDs, addedAtMs, crewPins), unreadIDs, chats, nickname, unreadCounts ->
         buildGroupConversationSummaries(
             groups = groups,
             newGroupIDs = newGroupIDs,
@@ -241,7 +251,9 @@ class ConversationDirectory @Inject constructor(
             privateChats = chats,
             myPeerID = meshAccess.myPeerID,
             myNickname = nickname,
-            persistedUnreadCounts = unreadCounts
+            persistedUnreadCounts = unreadCounts,
+            crewPins = crewPins,
+            myFingerprint = if (crewPins.isEmpty()) "" else meshAccess.unified.getIdentityFingerprint()
         )
     }
 

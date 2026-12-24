@@ -475,7 +475,6 @@
     <string name="about_debug_settings">Hata ayıklama ayarları</string>
     <string name="about_footer">Açık kaynak • Önce gizlilik • Merkeziyetsiz</string>
     <string name="close_plain">Kapat</string>
-    <string name="cancel_lower">İptal</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat\'i paylaş</string>
@@ -597,8 +596,6 @@
     <string name="unknown">Bilinmiyor</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Bu mesaj veya kullanıcı için bir işlem seç</string>
-    <string name="choose_action_user">Bu kullanıcı için bir işlem seç</string>
     <string name="action_reply_title">Yanıtla</string>
     <string name="reply_banner_title">\@%1$s kişisine yanıt</string>
     <string name="cd_cancel_reply">Yanıtı iptal et</string>
@@ -611,11 +608,8 @@
     <string name="reply_preview_file">Dosya</string>
     <string name="action_save_photo_title">Fotoğrafı kaydet</string>
     <string name="action_copy_message_title">Mesajı kopyala</string>
-    <string name="action_copy_message_subtitle">Bu mesajı panoya kopyala</string>
     <string name="action_block_title">%1$s kişisini engelle</string>
-    <string name="action_block_subtitle">Bu kullanıcıdan gelen tüm mesajları engelle</string>
     <string name="action_private_message_title">%1$s kişisine yaz</string>
-    <string name="action_private_message_subtitle">Özel mesaj gönder</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanallar</string>
@@ -1056,4 +1050,12 @@
     <string name="composer_file_too_large">Bu dosya çok büyük. Sınır %1$d MB.</string>
     <string name="composer_microphone_blocked">Mikrofon erişimi kapalı.</string>
     <string name="composer_recording_failed">Kayıt yapılamadı. Tekrar dene.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s kanalından ayrılmak istiyor musun?</string>
+    <string name="channel_leave_text">Mesajları bu cihazdan silinir. Daha sonra yeniden katılabilirsin.</string>
+    <string name="verify_remove_title">Doğrulama kaldırılsın mı?</string>
+    <string name="verify_remove_text">%1$s artık doğrulanmış olarak görünmez. Geri almak için yeniden doğrulaman gerekir.</string>
+    <string name="cd_messages_alert">Mesajlar, birinin yardıma ihtiyacı var</string>
+    <string name="notification_reply_not_sent_title">%1$s için yanıt gönderilmedi</string>
 </resources>

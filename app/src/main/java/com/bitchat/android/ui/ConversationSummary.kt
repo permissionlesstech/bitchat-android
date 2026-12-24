@@ -1,6 +1,9 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.CrewGroupPins
+import com.bitchat.android.groups.CrewMemberPin
+import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
@@ -38,7 +41,9 @@ internal data class ConversationSummary(
     /** Who wrote the previewed message. Set only for groups, and not for system notices. */
     val latestSenderName: String? = null,
     /** A group we were added to and have not opened yet. */
-    val isNewGroup: Boolean = false
+    val isNewGroup: Boolean = false,
+    /** Members of the group who ask for help right now, the latest first. */
+    val crewAlerts: List<CrewMemberPin> = emptyList()
 ) {
     /** False for a group nobody has written to yet. */
     val hasMessages: Boolean get() = group == null || latestActivityOrder != NO_MESSAGES
@@ -161,7 +166,9 @@ internal fun buildGroupConversationSummaries(
     privateChats: Map<String, List<BitchatMessage>>,
     myPeerID: String,
     myNickname: String,
-    persistedUnreadCounts: Map<String, Int> = emptyMap()
+    persistedUnreadCounts: Map<String, Int> = emptyMap(),
+    crewPins: Map<String, CrewGroupPins> = emptyMap(),
+    myFingerprint: String = ""
 ): List<ConversationSummary> = groups.map { group ->
     val conversationID = group.peerID
     val messages = privateChats[conversationID].orEmpty()
@@ -194,7 +201,11 @@ internal fun buildGroupConversationSummaries(
         identityAliases = setOf(conversationID),
         group = group,
         latestSenderName = preview?.sender?.takeUnless { it.isBlank() || it == "system" },
-        isNewGroup = conversationID in newGroupIDs
+        isNewGroup = conversationID in newGroupIDs,
+        crewAlerts = crewPins[conversationID]?.let { pins ->
+            val members = group.members.mapTo(HashSet()) { it.fingerprint }
+            CrewRadarStore.urgent(pins.values.filter { it.fingerprint in members }, myFingerprint)
+        }.orEmpty()
     )
 }
 
@@ -319,11 +330,15 @@ private fun geohashNickname(
     return null
 }
 
-/** Pinned first, then by latest activity alone, so people and groups share one timeline. */
+/**
+ * A group where someone asks for help comes first, then what is pinned, then the rest by latest
+ * activity alone, so people and groups share one timeline.
+ */
 internal fun sortConversationSummaries(
     conversations: List<ConversationSummary>
 ): List<ConversationSummary> = conversations.sortedWith(
-    compareByDescending<ConversationSummary> { it.isPinned }
+    compareByDescending<ConversationSummary> { it.crewAlerts.firstOrNull()?.checkIn?.sentAtMs ?: 0L }
+        .thenByDescending { it.isPinned }
         .thenByDescending { it.latestMessageAt }
         .thenByDescending { it.latestActivityOrder }
         .thenBy { it.displayName.lowercase() }

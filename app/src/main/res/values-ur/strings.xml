@@ -475,7 +475,6 @@
     <string name="about_debug_settings">ڈیبگ سیٹنگز</string>
     <string name="about_footer">اوپن سورس • پرائیویسی پہلے • غیر مرکزی</string>
     <string name="close_plain">بند کریں</string>
-    <string name="cancel_lower">منسوخ کریں</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat شیئر کریں</string>
@@ -597,8 +596,6 @@
     <string name="unknown">نامعلوم</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">اس پیغام یا صارف کے لیے ایکشن منتخب کریں</string>
-    <string name="choose_action_user">اس صارف کے لیے ایکشن منتخب کریں</string>
     <string name="action_reply_title">جواب دیں</string>
     <string name="reply_banner_title">\@%1$s کو جواب</string>
     <string name="cd_cancel_reply">جواب منسوخ کریں</string>
@@ -611,11 +608,8 @@
     <string name="reply_preview_file">فائل</string>
     <string name="action_save_photo_title">تصویر محفوظ کریں</string>
     <string name="action_copy_message_title">پیغام کاپی کریں</string>
-    <string name="action_copy_message_subtitle">اس پیغام کو کلپ بورڈ پر کاپی کریں</string>
     <string name="action_block_title">%1$s کو بلاک کریں</string>
-    <string name="action_block_subtitle">اس صارف کے تمام پیغامات بلاک کریں</string>
     <string name="action_private_message_title">%1$s کو پیغام بھیجیں</string>
-    <string name="action_private_message_subtitle">نجی پیغام بھیجیں</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">چینلز</string>
@@ -1056,4 +1050,12 @@
     <string name="composer_file_too_large">یہ فائل بہت بڑی ہے۔ حد %1$d MB ہے۔</string>
     <string name="composer_microphone_blocked">مائیکروفون کی اجازت بند ہے۔</string>
     <string name="composer_recording_failed">ریکارڈنگ نہیں ہو سکی۔ دوبارہ کوشش کریں۔</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s چھوڑیں؟</string>
+    <string name="channel_leave_text">اس کے پیغامات اس ڈیوائس سے حذف ہو جائیں گے۔ آپ بعد میں دوبارہ شامل ہو سکتے ہیں۔</string>
+    <string name="verify_remove_title">تصدیق ہٹائیں؟</string>
+    <string name="verify_remove_text">%1$s اب تصدیق شدہ نہیں دکھے گا۔ واپس لانے کے لیے دوبارہ تصدیق کرنی ہوگی۔</string>
+    <string name="cd_messages_alert">پیغامات، کسی کو مدد چاہیے</string>
+    <string name="notification_reply_not_sent_title">%1$s کو جواب نہیں بھیجا گیا</string>
 </resources>

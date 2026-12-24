@@ -475,7 +475,6 @@
     <string name="about_debug_settings">ডিবাগ সেটিংস</string>
     <string name="about_footer">ওপেন সোর্স • গোপনীয়তা সবার আগে • বিকেন্দ্রীভূত</string>
     <string name="close_plain">বন্ধ করুন</string>
-    <string name="cancel_lower">বাতিল</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat শেয়ার করুন</string>
@@ -597,8 +596,6 @@
     <string name="unknown">অজানা</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">এই বার্তা বা ব্যবহারকারীর জন্য কী করবেন বেছে নিন</string>
-    <string name="choose_action_user">এই ব্যবহারকারীর জন্য কী করবেন বেছে নিন</string>
     <string name="action_reply_title">উত্তর দিন</string>
     <string name="reply_banner_title">\@%1$s-কে উত্তর দিচ্ছেন</string>
     <string name="cd_cancel_reply">উত্তর বাতিল করুন</string>
@@ -611,11 +608,8 @@
     <string name="reply_preview_file">ফাইল</string>
     <string name="action_save_photo_title">ছবি সেভ করুন</string>
     <string name="action_copy_message_title">বার্তা কপি করুন</string>
-    <string name="action_copy_message_subtitle">এই বার্তাটি ক্লিপবোর্ডে কপি করুন</string>
     <string name="action_block_title">%1$s-কে ব্লক করুন</string>
-    <string name="action_block_subtitle">এই ব্যবহারকারীর সব বার্তা ব্লক করুন</string>
     <string name="action_private_message_title">%1$s-কে বার্তা পাঠান</string>
-    <string name="action_private_message_subtitle">ব্যক্তিগত বার্তা পাঠান</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">চ্যানেল</string>
@@ -1056,4 +1050,12 @@
     <string name="composer_file_too_large">ফাইলটি খুব বড়। সীমা %1$d MB।</string>
     <string name="composer_microphone_blocked">মাইক্রোফোনের অনুমতি বন্ধ আছে।</string>
     <string name="composer_recording_failed">রেকর্ডিং কাজ করেনি। আবার চেষ্টা করুন।</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s ছেড়ে দেবেন?</string>
+    <string name="channel_leave_text">এর বার্তাগুলো এই ডিভাইস থেকে মুছে যাবে। পরে আবার যোগ দিতে পারবেন।</string>
+    <string name="verify_remove_title">যাচাই সরিয়ে দেবেন?</string>
+    <string name="verify_remove_text">%1$s আর যাচাই করা হিসেবে দেখাবে না। ফেরাতে হলে আবার যাচাই করতে হবে।</string>
+    <string name="cd_messages_alert">বার্তা, কারও সাহায্য দরকার</string>
+    <string name="notification_reply_not_sent_title">%1$s-কে উত্তর পাঠানো যায়নি</string>
 </resources>

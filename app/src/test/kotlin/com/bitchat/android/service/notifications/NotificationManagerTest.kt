@@ -724,4 +724,30 @@ class NotificationManagerTest {
         assertNotNull(notification)
         assertEquals("alice", notification.extras.getString(Notification.EXTRA_TITLE))
     }
+
+    @Test
+    fun `a reply that was not sent takes the place of its conversation, hidden on the lock screen`() {
+        manager.showPrivateMessageNotification(dmPeerID, "alice", "are you there?")
+        val opened = shadowOf(systemManager).size()
+        assertTrue(opened > 0)
+
+        NotificationManager.showReplyNotSent(application, dmPeerID, "alice", "on my way")
+
+        val conversationID = ContactDirectory.canonicalConversationId(dmPeerID)
+        val id = conversationID.hashCode()
+        assertEquals(1, shadowOf(systemManager).size())
+        val notification = shadowOf(systemManager).getNotification(id)
+        assertEquals("Reply to alice not sent", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("on my way", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+        val public = notification.publicVersion.extras
+        assertFalse(public.getString(Notification.EXTRA_TITLE)!!.contains("alice"))
+        assertFalse(public.getString(Notification.EXTRA_TEXT)!!.contains("on my way"))
+        val launchIntent = shadowOf(notification.contentIntent).savedIntent
+        assertTrue(launchIntent.getBooleanExtra(NotificationManager.EXTRA_OPEN_PRIVATE_CHAT, false))
+        assertEquals(conversationID, launchIntent.getStringExtra(NotificationManager.EXTRA_PEER_ID))
+
+        manager.clearNotificationsForSender(dmPeerID)
+        assertNull(shadowOf(systemManager).getNotification(id))
+    }
 }

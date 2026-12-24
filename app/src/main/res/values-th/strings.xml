@@ -466,7 +466,6 @@
     <string name="about_debug_settings">การตั้งค่าดีบัก</string>
     <string name="about_footer">โอเพนซอร์ส • ความเป็นส่วนตัวมาก่อน • กระจายศูนย์</string>
     <string name="close_plain">ปิด</string>
-    <string name="cancel_lower">ยกเลิก</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">แชร์ bitchat</string>
@@ -588,8 +587,6 @@
     <string name="unknown">ไม่ทราบ</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">เลือกสิ่งที่จะทำกับข้อความหรือผู้ใช้นี้</string>
-    <string name="choose_action_user">เลือกสิ่งที่จะทำกับผู้ใช้นี้</string>
     <string name="action_reply_title">ตอบกลับ</string>
     <string name="reply_banner_title">กำลังตอบกลับ @%1$s</string>
     <string name="cd_cancel_reply">ยกเลิกการตอบกลับ</string>
@@ -602,11 +599,8 @@
     <string name="reply_preview_file">ไฟล์</string>
     <string name="action_save_photo_title">บันทึกรูปภาพ</string>
     <string name="action_copy_message_title">คัดลอกข้อความ</string>
-    <string name="action_copy_message_subtitle">คัดลอกข้อความนี้ไปยังคลิปบอร์ด</string>
     <string name="action_block_title">บล็อก %1$s</string>
-    <string name="action_block_subtitle">บล็อกข้อความทั้งหมดจากผู้ใช้นี้</string>
     <string name="action_private_message_title">ส่งข้อความถึง %1$s</string>
-    <string name="action_private_message_subtitle">ส่งข้อความส่วนตัว</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">ช่อง</string>
@@ -1045,4 +1039,12 @@
     <string name="composer_file_too_large">ไฟล์นี้ใหญ่เกินไป ขีดจำกัดคือ %1$d MB</string>
     <string name="composer_microphone_blocked">การเข้าถึงไมโครโฟนปิดอยู่</string>
     <string name="composer_recording_failed">อัดเสียงไม่สำเร็จ ลองอีกครั้ง</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">ออกจาก %1$s ไหม</string>
+    <string name="channel_leave_text">ข้อความของช่องนี้จะถูกลบออกจากอุปกรณ์ คุณเข้าร่วมใหม่ได้ภายหลัง</string>
+    <string name="verify_remove_title">นำการยืนยันออกไหม</string>
+    <string name="verify_remove_text">%1$s จะไม่แสดงว่ายืนยันแล้วอีกต่อไป หากต้องการกลับมา ต้องยืนยันใหม่อีกครั้ง</string>
+    <string name="cd_messages_alert">ข้อความ มีคนต้องการความช่วยเหลือ</string>
+    <string name="notification_reply_not_sent_title">ส่งคำตอบถึง %1$s ไม่สำเร็จ</string>
 </resources>

@@ -475,7 +475,6 @@
     <string name="about_debug_settings">Debug-Einstellungen</string>
     <string name="about_footer">Open Source • Privatsphäre zuerst • Dezentral</string>
     <string name="close_plain">Schließen</string>
-    <string name="cancel_lower">Abbrechen</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat teilen</string>
@@ -597,8 +596,6 @@
     <string name="unknown">Unbekannt</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Aktion für diese Nachricht oder Person auswählen</string>
-    <string name="choose_action_user">Aktion für diese Person auswählen</string>
     <string name="action_reply_title">Antworten</string>
     <string name="reply_banner_title">Antwort an @%1$s</string>
     <string name="cd_cancel_reply">Antwort abbrechen</string>
@@ -611,11 +608,8 @@
     <string name="reply_preview_file">Datei</string>
     <string name="action_save_photo_title">Foto speichern</string>
     <string name="action_copy_message_title">Nachricht kopieren</string>
-    <string name="action_copy_message_subtitle">Diese Nachricht in die Zwischenablage kopieren</string>
     <string name="action_block_title">%1$s blockieren</string>
-    <string name="action_block_subtitle">Alle Nachrichten dieser Person blockieren</string>
     <string name="action_private_message_title">Nachricht an %1$s</string>
-    <string name="action_private_message_subtitle">Eine private Nachricht senden</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanäle</string>
@@ -1056,4 +1050,12 @@
     <string name="composer_file_too_large">Diese Datei ist zu groß. Möglich sind %1$d MB.</string>
     <string name="composer_microphone_blocked">Der Mikrofonzugriff ist ausgeschaltet.</string>
     <string name="composer_recording_failed">Die Aufnahme hat nicht geklappt. Versuch es noch einmal.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s verlassen?</string>
+    <string name="channel_leave_text">Die Nachrichten werden von diesem Gerät gelöscht. Du kannst später wieder beitreten.</string>
+    <string name="verify_remove_title">Verifizierung entfernen?</string>
+    <string name="verify_remove_text">%1$s gilt dann nicht mehr als verifiziert. Um das rückgängig zu machen, musst du die Person neu verifizieren.</string>
+    <string name="cd_messages_alert">Nachrichten, jemand braucht Hilfe</string>
+    <string name="notification_reply_not_sent_title">Antwort an %1$s nicht gesendet</string>
 </resources>

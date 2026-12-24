@@ -475,7 +475,6 @@
     <string name="about_debug_settings">डिबग सेटिङ</string>
     <string name="about_footer">खुला स्रोत • गोपनीयता पहिले • विकेन्द्रित</string>
     <string name="close_plain">बन्द गर्नुहोस्</string>
-    <string name="cancel_lower">रद्द गर्नुहोस्</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat सेयर गर्नुहोस्</string>
@@ -597,8 +596,6 @@
     <string name="unknown">अज्ञात</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">यो सन्देश वा प्रयोगकर्ताका लागि के गर्ने छान्नुहोस्</string>
-    <string name="choose_action_user">यो प्रयोगकर्ताका लागि के गर्ने छान्नुहोस्</string>
     <string name="action_reply_title">जवाफ दिनुहोस्</string>
     <string name="reply_banner_title">\@%1$s लाई जवाफ दिँदै</string>
     <string name="cd_cancel_reply">जवाफ रद्द गर्नुहोस्</string>
@@ -611,11 +608,8 @@
     <string name="reply_preview_file">फाइल</string>
     <string name="action_save_photo_title">फोटो सेभ गर्नुहोस्</string>
     <string name="action_copy_message_title">सन्देश कपी गर्नुहोस्</string>
-    <string name="action_copy_message_subtitle">यो सन्देश क्लिपबोर्डमा कपी गर्नुहोस्</string>
     <string name="action_block_title">%1$s लाई ब्लक गर्नुहोस्</string>
-    <string name="action_block_subtitle">यो प्रयोगकर्ताका सबै सन्देश ब्लक गर्नुहोस्</string>
     <string name="action_private_message_title">%1$s लाई सन्देश पठाउनुहोस्</string>
-    <string name="action_private_message_subtitle">निजी सन्देश पठाउनुहोस्</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">च्यानलहरू</string>
@@ -1056,4 +1050,12 @@
     <string name="composer_file_too_large">यो फाइल धेरै ठूलो छ। सीमा %1$d MB हो।</string>
     <string name="composer_microphone_blocked">माइक्रोफोनको अनुमति बन्द छ।</string>
     <string name="composer_recording_failed">रेकर्डिङ भएन। फेरि प्रयास गर्नुहोस्।</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s छोड्ने हो?</string>
+    <string name="channel_leave_text">यसका सन्देशहरू यो डिभाइसबाट मेटिनेछन्। पछि फेरि सामेल हुन सक्नुहुन्छ।</string>
+    <string name="verify_remove_title">प्रमाणीकरण हटाउने हो?</string>
+    <string name="verify_remove_text">%1$s अब प्रमाणित देखिने छैन। फिर्ता गर्न फेरि प्रमाणित गर्नुपर्छ।</string>
+    <string name="cd_messages_alert">सन्देशहरू, कसैलाई मद्दत चाहिएको छ</string>
+    <string name="notification_reply_not_sent_title">%1$s लाई जवाफ पठाइएन</string>
 </resources>

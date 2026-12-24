@@ -483,7 +483,6 @@
     <string name="about_debug_settings">Debug Settings</string>
     <string name="about_footer">Open Source • Privacy First • Decentralized</string>
     <string name="close_plain">Close</string>
-    <string name="cancel_lower">Cancel</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Share bitchat</string>
@@ -605,8 +604,6 @@
     <string name="unknown">Unknown</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Choose an action for this message or user</string>
-    <string name="choose_action_user">Choose an action for this user</string>
     <string name="action_reply_title">Reply</string>
     <string name="reply_banner_title">Replying to @%1$s</string>
     <string name="cd_cancel_reply">Cancel reply</string>
@@ -619,11 +616,8 @@
     <string name="reply_preview_file">File</string>
     <string name="action_save_photo_title">Save photo</string>
     <string name="action_copy_message_title">Copy message</string>
-    <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
     <string name="action_block_title">Block %1$s</string>
-    <string name="action_block_subtitle">Block all messages from this user</string>
     <string name="action_private_message_title">Message %1$s</string>
-    <string name="action_private_message_subtitle">Send a private message</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Channels</string>
@@ -897,7 +891,6 @@
     <string name="mention_suggestion_at" translatable="false">@%1$s</string>
     <string name="mention">Mention</string>
     <string name="image_counter" translatable="false">%1$d / %2$d</string>
-    <string name="at_nickname" translatable="false">@%1$s</string>
     <string name="version_prefix" translatable="false">v%1$s</string>
     <string name="hash_symbol" translatable="false">#</string>
 
@@ -1075,4 +1068,12 @@
     <string name="composer_file_too_large">This file is too big. The limit is %1$d MB.</string>
     <string name="composer_microphone_blocked">Microphone access is turned off.</string>
     <string name="composer_recording_failed">The recording didn’t work. Try again.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Leave %1$s?</string>
+    <string name="channel_leave_text">Its messages are deleted from this device. You can join again later.</string>
+    <string name="verify_remove_title">Remove verification?</string>
+    <string name="verify_remove_text">%1$s will no longer be marked as verified. To undo this, you have to verify them again.</string>
+    <string name="cd_messages_alert">Messages, someone needs help</string>
+    <string name="notification_reply_not_sent_title">Reply to %1$s not sent</string>
 </resources>
