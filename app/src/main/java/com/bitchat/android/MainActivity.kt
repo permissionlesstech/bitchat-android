@@ -19,6 +19,8 @@ import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.bitchat.android.ui.notices.NoticesScreen
+import com.bitchat.android.ui.notices.NoticesViewModel
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,6 +56,7 @@ import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.StartupErrorRoute
 import com.bitchat.android.navigation.WelcomeRoute
 import com.bitchat.android.navigation.LaunchIntentPolicy
+import com.bitchat.android.navigation.NoticesRoute
 import com.bitchat.android.navigation.PlaceFeedRoute
 import com.bitchat.android.navigation.PrivateChatRoute
 import com.bitchat.android.services.ContactIdentityResolver
@@ -116,6 +119,7 @@ class MainActivity : OrientationAwareActivity() {
     private var session: MainActivitySession? = null
     private val chatViewModel: ChatViewModel by viewModels()
     private val accessPrompts: AccessPromptsViewModel by viewModels()
+    private val noticesViewModel: NoticesViewModel by viewModels()
 
     private val foregroundServiceStartRetry by lazy {
         ForegroundServiceStartRetry(lifecycle) {
@@ -390,9 +394,11 @@ class MainActivity : OrientationAwareActivity() {
                             ChatScreen(
                                 viewModel = chatViewModel,
                                 accessPrompts = accessPrompts,
+                                noticesViewModel = noticesViewModel,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
+                                onOpenNotices = { navigator.goTo(NoticesRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                                 onOpenPerson = { navigator.goTo(ConversationInfoRoute(it)) },
                                 avatarTaps = avatarTaps,
@@ -496,7 +502,16 @@ class MainActivity : OrientationAwareActivity() {
                                 isPresented = true,
                                 onDismiss = { navigator.remove(LocationChannelsRoute) },
                                 onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
-                                viewModel = chatViewModel
+                                onOpenNotices = { navigator.goTo(NoticesRoute) },
+                                viewModel = chatViewModel,
+                                noticesViewModel = noticesViewModel
+                            )
+                        }
+
+                        entry<NoticesRoute> {
+                            NoticesScreen(
+                                viewModel = noticesViewModel,
+                                onDismiss = { navigator.remove(NoticesRoute) }
                             )
                         }
 

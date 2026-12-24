@@ -1116,4 +1116,17 @@
     <string name="startup_error_failed">bitchat tidak bisa dimulai. Coba lagi.</string>
     <string name="composer_talking_now">%1$s sedang berbicara</string>
     <string name="cd_mention_person">Sebut %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Pengumuman</string>
+    <string name="notices_channels_subtitle">Tinggalkan pengumuman untuk orang di sekitar</string>
+    <string name="notices_composer_placeholder">Tulis pengumuman</string>
+    <string name="notices_empty_title">Belum ada pengumuman</string>
+    <string name="notices_empty_body">Pengumuman tetap terlihat oleh semua orang di sekitar, juga setelah Anda pergi.</string>
+    <string name="notices_replaces_oldest">Ini akan menggantikan pengumuman terlama Anda.</string>
+    <string name="notices_hide">Sembunyikan di ponsel ini</string>
+    <string name="notices_delete_title">Hapus pengumuman?</string>
+    <string name="notices_delete_text">Pengumuman juga dihapus dari ponsel di sekitar. Yang lain menyusul saat kembali dalam jangkauan.</string>
+    <plurals name="notices_from_others">
+        <item quantity="other">%d dari orang di sekitar</item>
+    </plurals>
 </resources>

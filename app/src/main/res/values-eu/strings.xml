@@ -1127,4 +1127,18 @@
     <string name="startup_error_failed">Ezin izan da bitchat abiarazi. Saiatu berriro.</string>
     <string name="composer_talking_now">%1$s hizketan ari da</string>
     <string name="cd_mention_person">Aipatu %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Oharrak</string>
+    <string name="notices_channels_subtitle">Utzi ohar bat inguruko jendearentzat</string>
+    <string name="notices_composer_placeholder">Idatzi ohar bat</string>
+    <string name="notices_empty_title">Oraindik ez dago oharrik</string>
+    <string name="notices_empty_body">Oharra inguruko guztientzat geratzen da ikusgai, zu joan ondoren ere.</string>
+    <string name="notices_replaces_oldest">Zure ohar zaharrena ordezkatuko du.</string>
+    <string name="notices_hide">Ezkutatu telefono honetan</string>
+    <string name="notices_delete_title">Oharra ezabatu?</string>
+    <string name="notices_delete_text">Inguruko telefonoetatik ere kenduko da. Besteetatik, berriz irismenean daudenean.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">Inguruko jendearen ohar %d</item>
+        <item quantity="other">Inguruko jendearen %d ohar</item>
+    </plurals>
 </resources>

@@ -60,6 +60,7 @@ MessageType: `REQUEST_SYNC (0x21)`
     - bit 1 (`0x02`): `MESSAGE`
     - bit 5 (`0x20`): `FRAGMENT`
     - bit 7 (`0x80`): `FILE_TRANSFER`
+    - bit 8 (`0x0100`, LE `0x00 0x01`): `BOARD_POST` (see [MESH_NOTICES.md](MESH_NOTICES.md))
     - bit 10 (`0x0400`, LE `0x00 0x04`): `GROUP_MESSAGE`
     - Omitted by legacy peers (defaults to `ANNOUNCE | MESSAGE`). Unknown bits are ignored.
   - `0x05`: `sinceTimestamp` (optional, `uint64`, big-endian ms) — oldest non-announce packet timestamp included in the requester's filter.
@@ -71,8 +72,8 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 
 ### Sender behavior
 
-- Periodic: every 30 seconds by default in the foreground (60 s in foreground low-battery modes; 120–300 s while backgrounded), send a primary `REQUEST_SYNC` (`ANNOUNCE | MESSAGE | GROUP_MESSAGE`) when peers are connected. Send a separate `FRAGMENT | FILE_TRANSFER` `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick.
-- Initial per-peer: upon observing a direct announcement from a peer, schedule a unicast primary `REQUEST_SYNC` to that peer (`TTL = 0`).
+- Periodic: every 30 seconds by default in the foreground (60 s in foreground low-battery modes; 120–300 s while backgrounded), send a primary `REQUEST_SYNC` (`ANNOUNCE | MESSAGE | GROUP_MESSAGE`) when peers are connected. Send a separate `FRAGMENT | FILE_TRANSFER` `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick, and a separate `BOARD_POST` one every 2nd tick on devices that keep notices.
+- Initial per-peer: upon observing a direct announcement from a peer, schedule a unicast primary `REQUEST_SYNC` to that peer (`TTL = 0`), followed by one for `BOARD_POST`.
 - Include TLV `0x05` (`sinceTimestamp`) whenever the built filter trimmed away older fresh non-announce packets, preventing peers with larger caches or filter budgets from repeatedly retransmitting older packets that cannot fit in the requester's filter.
 
 ### Receiver behavior
@@ -96,7 +97,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 
 - **Broadcast ingress bounds** (`BroadcastPacketPolicy`, enforced in `PacketProcessor`, `MessageHandler`, and `GossipSyncManager`):
   - Broadcast `MESSAGE` and `GROUP_MESSAGE`: drop packets older than 6 hours or more than 2 minutes in the future.
-  - Broadcast `FRAGMENT` and `FILE_TRANSFER`: drop packets older than 15 minutes or more than 2 minutes in the future.
+  - Broadcast `FRAGMENT` and `FILE_TRANSFER`: drop packets older than 15 minutes or more than 2 minutes in the future. Fragments of a `BOARD_POST` may be up to 7 days and 1 hour old.
 - **Announcement staleness & historical key retention**:
   - Store the most recent live `ANNOUNCE` per peer ID within `STALE_PEER_TIMEOUT_MS` (3 minutes).
   - Pruning or removing a stale `ANNOUNCE` does **not** delete that peer's 6-hour public `MESSAGE` history; instead, their latest verified `ANNOUNCE` is retained as a historical key-bearing prerequisite while any fresh 6-hour `MESSAGE` from that peer remains cached, allowing peers to verify departed senders' public history without resurrecting offline peers in the online roster.

@@ -1116,4 +1116,17 @@
     <string name="startup_error_failed">無法啟動 bitchat。請再試一次。</string>
     <string name="composer_talking_now">%1$s 正在說話</string>
     <string name="cd_mention_person">提及 %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">公告</string>
+    <string name="notices_channels_subtitle">給附近的人留個公告</string>
+    <string name="notices_composer_placeholder">撰寫公告</string>
+    <string name="notices_empty_title">還沒有公告</string>
+    <string name="notices_empty_body">公告會一直讓附近的所有人看到，你離開後也一樣。</string>
+    <string name="notices_replaces_oldest">這會取代你最舊的公告。</string>
+    <string name="notices_hide">在這支手機上隱藏</string>
+    <string name="notices_delete_title">要刪除公告嗎？</string>
+    <string name="notices_delete_text">附近的手機也會移除這則公告，其他手機會在回到範圍內時移除。</string>
+    <plurals name="notices_from_others">
+        <item quantity="other">附近的人發的 %d 則公告</item>
+    </plurals>
 </resources>

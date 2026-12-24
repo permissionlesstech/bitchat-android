@@ -1171,4 +1171,22 @@
     <string name="startup_error_failed">تعذّر تشغيل bitchat. حاول مرة أخرى.</string>
     <string name="composer_talking_now">%1$s يتحدث الآن</string>
     <string name="cd_mention_person">الإشارة إلى %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">الإعلانات</string>
+    <string name="notices_channels_subtitle">اترك إعلانًا للأشخاص القريبين</string>
+    <string name="notices_composer_placeholder">اكتب إعلانًا</string>
+    <string name="notices_empty_title">لا إعلانات بعد</string>
+    <string name="notices_empty_body">يبقى الإعلان ظاهرًا لكل من هم بالقرب، حتى بعد مغادرتك.</string>
+    <string name="notices_replaces_oldest">سيحلّ هذا محل أقدم إعلان لك.</string>
+    <string name="notices_hide">إخفاء على هذا الهاتف</string>
+    <string name="notices_delete_title">حذف الإعلان؟</string>
+    <string name="notices_delete_text">سيُزال أيضًا من الهواتف القريبة، ومن البقية عند عودتها إلى النطاق.</string>
+    <plurals name="notices_from_others">
+        <item quantity="zero">لا إعلانات من القريبين</item>
+        <item quantity="one">إعلان واحد من القريبين</item>
+        <item quantity="two">إعلانان من القريبين</item>
+        <item quantity="few">%d إعلانات من القريبين</item>
+        <item quantity="many">%d إعلانًا من القريبين</item>
+        <item quantity="other">%d إعلان من القريبين</item>
+    </plurals>
 </resources>

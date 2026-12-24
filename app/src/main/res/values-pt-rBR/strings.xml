@@ -1138,4 +1138,19 @@
     <string name="startup_error_failed">Não foi possível iniciar o bitchat. Tente de novo.</string>
     <string name="composer_talking_now">%1$s está falando agora</string>
     <string name="cd_mention_person">Mencionar %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Avisos</string>
+    <string name="notices_channels_subtitle">Deixe um aviso para quem está por perto</string>
+    <string name="notices_composer_placeholder">Escreva um aviso</string>
+    <string name="notices_empty_title">Nenhum aviso ainda</string>
+    <string name="notices_empty_body">Um aviso continua visível para todos por perto, mesmo depois que você sai.</string>
+    <string name="notices_replaces_oldest">Ele vai substituir seu aviso mais antigo.</string>
+    <string name="notices_hide">Ocultar neste celular</string>
+    <string name="notices_delete_title">Apagar aviso?</string>
+    <string name="notices_delete_text">Ele também some dos celulares por perto. Os outros seguem quando voltarem ao alcance.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d de quem está por perto</item>
+        <item quantity="many">%d de quem está por perto</item>
+        <item quantity="other">%d de quem está por perto</item>
+    </plurals>
 </resources>

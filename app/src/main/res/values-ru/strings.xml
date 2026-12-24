@@ -1149,4 +1149,20 @@
     <string name="startup_error_failed">Не удалось запустить bitchat. Попробуйте ещё раз.</string>
     <string name="composer_talking_now">%1$s сейчас говорит</string>
     <string name="cd_mention_person">Упомянуть %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Объявления</string>
+    <string name="notices_channels_subtitle">Оставьте объявление для тех, кто рядом</string>
+    <string name="notices_composer_placeholder">Написать объявление</string>
+    <string name="notices_empty_title">Объявлений пока нет</string>
+    <string name="notices_empty_body">Объявление остаётся видным всем, кто рядом, даже когда вы уйдёте.</string>
+    <string name="notices_replaces_oldest">Оно заменит ваше самое старое объявление.</string>
+    <string name="notices_hide">Скрыть на этом телефоне</string>
+    <string name="notices_delete_title">Удалить объявление?</string>
+    <string name="notices_delete_text">Оно исчезнет и с телефонов рядом, а с остальных — когда они снова окажутся в зоне связи.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d от людей рядом</item>
+        <item quantity="few">%d от людей рядом</item>
+        <item quantity="many">%d от людей рядом</item>
+        <item quantity="other">%d от людей рядом</item>
+    </plurals>
 </resources>

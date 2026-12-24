@@ -1127,4 +1127,18 @@
     <string name="startup_error_failed">bitchat konnte nicht starten. Versuch es noch einmal.</string>
     <string name="composer_talking_now">%1$s spricht gerade</string>
     <string name="cd_mention_person">%1$s erwähnen</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Aushänge</string>
+    <string name="notices_channels_subtitle">Hinterlasse etwas für Leute in der Nähe</string>
+    <string name="notices_composer_placeholder">Aushang schreiben</string>
+    <string name="notices_empty_title">Noch keine Aushänge</string>
+    <string name="notices_empty_body">Ein Aushang bleibt für alle in der Nähe sichtbar, auch wenn du gehst.</string>
+    <string name="notices_replaces_oldest">Das ersetzt deinen ältesten Aushang.</string>
+    <string name="notices_hide">Auf diesem Handy ausblenden</string>
+    <string name="notices_delete_title">Aushang löschen?</string>
+    <string name="notices_delete_text">Er verschwindet auch von Handys in der Nähe. Andere folgen, sobald sie wieder in Reichweite sind.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d von Leuten in der Nähe</item>
+        <item quantity="other">%d von Leuten in der Nähe</item>
+    </plurals>
 </resources>

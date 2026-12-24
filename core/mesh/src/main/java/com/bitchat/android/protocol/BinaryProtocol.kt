@@ -19,6 +19,7 @@ enum class MessageType(val value: UByte) {
     FRAGMENT(0x20u), // Fragmentation for large packets
     REQUEST_SYNC(0x21u), // GCS-based sync request
     FILE_TRANSFER(0x22u), // New: File transfer packet (BLE voice notes, etc.)
+    BOARD_POST(0x23u), // Signed notice or its deletion; carried by gossip sync until it expires
     GROUP_MESSAGE(0x25u), // Opaque private-group ciphertext broadcast
     NOSTR_CARRIER(0x28u), // Signed Nostr event ferried across mesh for gateway/bridge
     VOICE_FRAME(0x29u); // Ephemeral live push-to-talk frame; never added to gossip sync
@@ -33,6 +34,7 @@ enum class MessageType(val value: UByte) {
             0x20u.toUByte() -> FRAGMENT
             0x21u.toUByte() -> REQUEST_SYNC
             0x22u.toUByte() -> FILE_TRANSFER
+            0x23u.toUByte() -> BOARD_POST
             0x25u.toUByte() -> GROUP_MESSAGE
             0x28u.toUByte() -> NOSTR_CARRIER
             0x29u.toUByte() -> VOICE_FRAME
@@ -77,7 +79,8 @@ class WirePayload(
  * - Type: 1 byte
  * - TTL: 1 byte
  * - Timestamp: 8 bytes (UInt64, big-endian)
- * - Flags: 1 byte (bit 0: hasRecipient, bit 1: hasSignature, bit 2: isCompressed)
+ * - Flags: 1 byte (bit 0: hasRecipient, bit 1: hasSignature, bit 2: isCompressed, bit 3: hasRoute,
+ *   bit 4: isSyncReply; sent for iOS, ignored when received)
  * - PayloadLength: 2 bytes (v1) / 4 bytes (v2) (big-endian)
  *
  * Variable sections:
@@ -99,7 +102,11 @@ data class BitchatPacket(
     var route: List<ByteArray>? = null, // Optional source route: ordered list of peerIDs (8 bytes each), not including sender and final recipient
     // Set by BinaryProtocol.decode. Not part of packet identity, so it stays out of
     // the parcel, equals and hashCode. Losing it only costs a re-compression.
-    @IgnoredOnParcel val wirePayload: WirePayload? = null
+    @IgnoredOnParcel val wirePayload: WirePayload? = null,
+    // Marks a packet sent in answer to a sync request. iOS drops packets with an old timestamp
+    // unless they are marked. Says how this copy travels, not what it is, so it is not signed and
+    // not part of packet identity.
+    @IgnoredOnParcel val isSyncReply: Boolean = false
 ) : Parcelable {
 
     // Transient per-instance verification cache to avoid redundant Ed25519 verifications
@@ -234,6 +241,7 @@ object BinaryProtocol {
         const val HAS_SIGNATURE: UByte = 0x02u
         const val IS_COMPRESSED: UByte = 0x04u
         const val HAS_ROUTE: UByte = 0x08u
+        const val IS_SYNC_REPLY: UByte = 0x10u
     }
 
     private fun getHeaderSize(version: UByte): Int {
@@ -331,6 +339,7 @@ object BinaryProtocol {
             if (signature != null) flags = flags or Flags.HAS_SIGNATURE
             if (isCompressed) flags = flags or Flags.IS_COMPRESSED
             if (routeCount > 0) flags = flags or Flags.HAS_ROUTE
+            if (packet.isSyncReply) flags = flags or Flags.IS_SYNC_REPLY
             out[pos++] = flags.toByte()
 
             // Payload length (2 or 4 bytes, big-endian) - includes original size if compressed

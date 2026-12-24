@@ -1127,4 +1127,18 @@
     <string name="startup_error_failed">bitchat शुरू नहीं हो सका। फिर कोशिश करें।</string>
     <string name="composer_talking_now">%1$s अभी बोल रहे हैं</string>
     <string name="cd_mention_person">%1$s का ज़िक्र करें</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">नोटिस</string>
+    <string name="notices_channels_subtitle">आस-पास के लोगों के लिए नोटिस छोड़ें</string>
+    <string name="notices_composer_placeholder">नोटिस लिखें</string>
+    <string name="notices_empty_title">अभी कोई नोटिस नहीं</string>
+    <string name="notices_empty_body">आपके जाने के बाद भी नोटिस आस-पास के सभी लोगों के लिए बना रहता है।</string>
+    <string name="notices_replaces_oldest">यह आपके सबसे पुराने नोटिस की जगह लेगा।</string>
+    <string name="notices_hide">इस फ़ोन पर छिपाएँ</string>
+    <string name="notices_delete_title">नोटिस मिटाएँ?</string>
+    <string name="notices_delete_text">यह आस-पास के फ़ोन से भी हट जाएगा। बाकी से तब हटेगा जब वे फिर रेंज में आएँगे।</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">आस-पास के लोगों का %d नोटिस</item>
+        <item quantity="other">आस-पास के लोगों के %d नोटिस</item>
+    </plurals>
 </resources>

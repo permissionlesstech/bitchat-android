@@ -175,6 +175,12 @@ class UnifiedMeshService(
         }
     }
 
+    override fun sendBoardPayload(payload: ByteArray): Boolean {
+        // Without a transport the notice is still kept, and spreads once there is one.
+        val wifi = if (isBleEnabled()) null else wifiService()
+        return wifi?.sendBoardPayload(payload) ?: bluetooth.sendBoardPayload(payload)
+    }
+
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean {
         if (recipientPeerID != null) {
             return when {
