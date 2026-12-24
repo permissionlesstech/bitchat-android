@@ -236,15 +236,15 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
 
         // Inject a synthetic live-location-only relay into relaysList + liveLocationRelayTokens
         val liveOnlyUrl = "wss://live-only-geo.example"
-        val liveTokensField = NostrRelayManager::class.java.getDeclaredField("liveLocationRelayTokens")
+        val liveTokensField = RelayLeaseRegistry::class.java.getDeclaredField("liveLocationRelayTokens")
             .apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
-        (liveTokensField.get(manager) as MutableMap<String, Long>)[liveOnlyUrl] = liveToken
+        (liveTokensField.get(manager.relaySession().leases) as MutableMap<String, Long>)[liveOnlyUrl] = liveToken
 
-        val relaysField = NostrRelayManager::class.java.getDeclaredField("relaysList")
+        val relaysField = RelaySession::class.java.getDeclaredField("relaysList")
             .apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
-        val relaysList = relaysField.get(manager) as MutableList<NostrRelayManager.Relay>
+        val relaysList = relaysField.get(manager.relaySession()) as MutableList<NostrRelayManager.Relay>
         synchronized(relaysList) {
             relaysList.add(NostrRelayManager.Relay(liveOnlyUrl))
         }

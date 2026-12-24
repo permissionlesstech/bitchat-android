@@ -27,12 +27,12 @@ import org.robolectric.annotation.Config
 class NostrRelayStaleRouteSocketTest {
 
     private lateinit var app: Application
-    private lateinit var manager: NostrRelayManager
+    private lateinit var sockets: RelaySockets
 
     @Before
     fun setUp() {
         app = RuntimeEnvironment.getApplication()
-        manager = NostrRelayManager.getInstance(app)
+        sockets = NostrRelayManager.getInstance(app).relaySession().sockets
     }
 
     @Test
@@ -44,20 +44,20 @@ class NostrRelayStaleRouteSocketTest {
         val currentGen = ArtiTorManager.getInstance().routeGeneration()
         val staleGen = currentGen - 1L
 
-        val connectionsField = NostrRelayManager::class.java.getDeclaredField("connections")
+        val connectionsField = RelaySockets::class.java.getDeclaredField("connections")
         connectionsField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
-        val connections = connectionsField.get(manager) as MutableMap<String, WebSocket>
+        val connections = connectionsField.get(sockets) as MutableMap<String, WebSocket>
 
-        val socketRoutesField = NostrRelayManager::class.java.getDeclaredField("socketRoutes")
+        val socketRoutesField = RelaySockets::class.java.getDeclaredField("socketRoutes")
         socketRoutesField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
-        val socketRoutes = socketRoutesField.get(manager) as MutableMap<WebSocket, Long>
+        val socketRoutes = socketRoutesField.get(sockets) as MutableMap<WebSocket, Long>
 
         connections[relayUrl] = ws
         socketRoutes[ws] = staleGen
 
-        val sendMethod = NostrRelayManager::class.java.getDeclaredMethod(
+        val sendMethod = RelaySockets::class.java.getDeclaredMethod(
             "sendOnCurrentRoute",
             String::class.java,
             WebSocket::class.java,
@@ -65,7 +65,7 @@ class NostrRelayStaleRouteSocketTest {
         )
         sendMethod.isAccessible = true
 
-        val sent = sendMethod.invoke(manager, relayUrl, ws, """["REQ","sub1",{}]""") as Boolean
+        val sent = sendMethod.invoke(sockets, relayUrl, ws, """["REQ","sub1",{}]""") as Boolean
 
         assertFalse("Stale-route socket must not transmit", sent)
         verify(ws, never()).send(any<String>())
@@ -82,20 +82,20 @@ class NostrRelayStaleRouteSocketTest {
 
         val currentGen = ArtiTorManager.getInstance().routeGeneration()
 
-        val connectionsField = NostrRelayManager::class.java.getDeclaredField("connections")
+        val connectionsField = RelaySockets::class.java.getDeclaredField("connections")
         connectionsField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
-        val connections = connectionsField.get(manager) as MutableMap<String, WebSocket>
+        val connections = connectionsField.get(sockets) as MutableMap<String, WebSocket>
 
-        val socketRoutesField = NostrRelayManager::class.java.getDeclaredField("socketRoutes")
+        val socketRoutesField = RelaySockets::class.java.getDeclaredField("socketRoutes")
         socketRoutesField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
-        val socketRoutes = socketRoutesField.get(manager) as MutableMap<WebSocket, Long>
+        val socketRoutes = socketRoutesField.get(sockets) as MutableMap<WebSocket, Long>
 
         connections[relayUrl] = ws
         socketRoutes[ws] = currentGen
 
-        val sendMethod = NostrRelayManager::class.java.getDeclaredMethod(
+        val sendMethod = RelaySockets::class.java.getDeclaredMethod(
             "sendOnCurrentRoute",
             String::class.java,
             WebSocket::class.java,
@@ -104,7 +104,7 @@ class NostrRelayStaleRouteSocketTest {
         sendMethod.isAccessible = true
 
         val payload = """["REQ","sub2",{}]"""
-        val sent = sendMethod.invoke(manager, relayUrl, ws, payload) as Boolean
+        val sent = sendMethod.invoke(sockets, relayUrl, ws, payload) as Boolean
 
         assertTrue("Current-route socket must transmit", sent)
         verify(ws).send(payload)

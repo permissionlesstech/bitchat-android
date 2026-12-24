@@ -625,10 +625,10 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         )
         assertFalse("sharedRelay must stay open", sharedWs.closed)
 
-        val liveTokensField = NostrRelayManager::class.java.getDeclaredField("liveLocationRelayTokens")
+        val liveTokensField = RelayLeaseRegistry::class.java.getDeclaredField("liveLocationRelayTokens")
         liveTokensField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
-        val liveTokens = liveTokensField.get(manager) as Map<String, Long>
+        val liveTokens = liveTokensField.get(manager.relaySession().leases) as Map<String, Long>
         assertFalse("droppedRelay must be removed from liveLocationRelayTokens", droppedRelay in liveTokens)
         assertEquals(token, liveTokens[sharedRelay])
         assertEquals(token, liveTokens[replacementRelay])

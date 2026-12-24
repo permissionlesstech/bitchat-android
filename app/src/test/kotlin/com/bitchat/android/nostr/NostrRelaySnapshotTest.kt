@@ -17,12 +17,10 @@ import org.robolectric.RobolectricTestRunner
 class NostrRelaySnapshotTest {
     @Test
     fun `subscription tolerates last relay disconnecting between size and iteration`() {
-        val manager = NostrRelayManager::class.java.getDeclaredConstructor().apply {
-            isAccessible = true
-        }.newInstance()
         val errors = mutableListOf<Throwable>()
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob() +
             CoroutineExceptionHandler { _, error -> errors.add(error) })
+        val manager = NostrRelayManager(webSocketFactory = { mock() }, scope = scope)
         val connections = object : ConcurrentHashMap<String, WebSocket>() {
             override val size: Int
                 get() {
@@ -33,14 +31,9 @@ class NostrRelaySnapshotTest {
                     return previous
                 }
         }
-        NostrRelayManager::class.java.getDeclaredField("scope").apply {
+        RelaySockets::class.java.getDeclaredField("connections").apply {
             isAccessible = true
-            (get(manager) as CoroutineScope).cancel()
-            set(manager, scope)
-        }
-        NostrRelayManager::class.java.getDeclaredField("connections").apply {
-            isAccessible = true
-            set(manager, connections)
+            set(manager.relaySession().sockets, connections)
         }
         connections["wss://relay.example"] = mock()
         try {
