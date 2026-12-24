@@ -13,6 +13,7 @@ import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.createChatViewModelForTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -151,7 +152,7 @@ class MessageRouterPanicLifecycleTest {
             constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
             SeenMessageStore.getInstance(application)
 
-            val viewModel = ChatViewModel.createForTest(
+            val viewModel = createChatViewModelForTest(
                 application = application,
                 bluetoothMeshService = oldBluetooth,
                 unifiedMeshService = oldUnified,
@@ -228,7 +229,7 @@ class MessageRouterPanicLifecycleTest {
             constructionStubs += Mockito.mockConstruction(SecureIdentityStateManager::class.java)
             constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
             SeenMessageStore.getInstance(application)
-            val chatVm = ChatViewModel.createForTest(
+            val chatVm = createChatViewModelForTest(
                 application = application,
                 bluetoothMeshService = oldBluetooth,
                 unifiedMeshService = oldUnified,

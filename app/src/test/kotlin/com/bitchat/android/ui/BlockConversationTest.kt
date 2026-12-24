@@ -79,7 +79,7 @@ class BlockConversationTest {
         constructionStubs += Mockito.mockConstruction(SecureIdentityStateManager::class.java)
         constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
         SeenMessageStore.getInstance(application)
-        viewModel = ChatViewModel.createForTest(
+        viewModel = createChatViewModelForTest(
             application = application,
             bluetoothMeshService = mock<BluetoothMeshService>(),
             unifiedMeshService = mesh,

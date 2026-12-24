@@ -109,7 +109,7 @@ class ComposerSendRobolectricTest {
         SeenMessageStore.getInstance(application)
         ConversationListPreferences.getInstance(application).clearInMemory()
         sessionScope = CoroutineScope(SupervisorJob() + session)
-        viewModel = ChatViewModel.createForTest(application, mock<BluetoothMeshService>(), mesh, sessionScope)
+        viewModel = createChatViewModelForTest(application, mock<BluetoothMeshService>(), mesh, sessionScope)
         repository = ConversationRepository(
             context = application,
             dispatcher = Dispatchers.Unconfined,

@@ -119,7 +119,7 @@ class PrivateChatSheetSendRobolectricTest {
         SeenMessageStore.getInstance(application)
         ConversationListPreferences.getInstance(application).clearInMemory()
         sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
-        viewModel = ChatViewModel.createForTest(
+        viewModel = createChatViewModelForTest(
             application = application,
             bluetoothMeshService = mock<BluetoothMeshService>(),
             unifiedMeshService = mesh,

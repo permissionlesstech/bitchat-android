@@ -9,7 +9,6 @@
 995 app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt
 994 core/mesh/src/main/java/com/bitchat/android/mesh/PeerManager.kt
 983 core/mesh/src/main/java/com/bitchat/android/mesh/MessageHandler.kt
-964 app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt
 873 wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt
 871 app/src/main/java/com/bitchat/android/ui/ChatScreen.kt
 852 app/src/main/java/com/bitchat/android/MainActivity.kt

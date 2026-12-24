@@ -1,25 +1,17 @@
 package com.bitchat.android.ui
 
-import com.bitchat.android.R
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
-import com.bitchat.android.chat.ChatViewModelUtils
-import com.bitchat.android.chat.CommandProcessor
 import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.chat.ConversationSummary
 import com.bitchat.android.chat.GeoPerson
 import com.bitchat.android.chat.LegacyPrivateMediaConsentRequest
 import com.bitchat.android.chat.MediaSendingManager
-import com.bitchat.android.chat.MeshDelegateHandler
-import com.bitchat.android.chat.MessageManager
-import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
-import com.bitchat.android.chat.PrivateMediaRecipientResolver
 import com.bitchat.android.chat.QrScan
 import com.bitchat.android.chat.TimelineDrafts
 import com.bitchat.android.chat.VerificationHandler
 import com.bitchat.android.chat.session.ChatMeshDelegate
-import com.bitchat.android.chat.session.ChatSessionScope
 import com.bitchat.android.chat.session.ChatSessionStartup
 import com.bitchat.android.chat.session.ContactFavorites
 import com.bitchat.android.chat.session.ConversationDeletionNotice
@@ -30,59 +22,37 @@ import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.session.PrivateChatSession
 import com.bitchat.android.chat.session.PublicTimeline
-import com.bitchat.android.language.appStrings
 import com.bitchat.android.model.PeerIdentity
-import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import android.app.Application
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.bridge.BridgeUiState
-import com.bitchat.android.features.media.remote.RemoteMediaService
-import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
-import com.bitchat.android.features.voice.LiveVoiceManager
-import com.bitchat.android.features.voice.LiveVoicePreferences
-import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.video.LiveVideoTarget
-import com.bitchat.android.features.voice.VoiceBurstPacket
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.geohash.ChannelID
-import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupCommandResult
-import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
-import com.bitchat.android.groups.WalkiePttPayload
-import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
-import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.ReplyTarget
-import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.panic.PanicClear
-import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.VerificationService
-import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.ui.walkie.WalkieRecordedClip
-import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.bitchat.android.services.DataManager
@@ -98,7 +68,6 @@ class ChatViewModel @Inject constructor(
     application: Application,
     private val state: ChatState,
     private val dataManager: DataManager,
-    private val messageManager: MessageManager,
     private val channelManager: ChannelManager,
     val privateChatManager: PrivateChatManager,
     private val notificationManager: NotificationManager,
@@ -114,252 +83,12 @@ class ChatViewModel @Inject constructor(
     private val chatMeshDelegate: ChatMeshDelegate,
     private val bridgeRuntime: BridgeRuntime,
     private val panicClear: PanicClear,
-    private val meshAccess: MeshAccess
+    private val meshAccess: MeshAccess,
+    private val liveMediaRoutes: LiveMediaRoutes,
+    private val voiceNoteSender: VoiceNoteSender,
+    private val mentionCandidates: MentionCandidates,
+    private val blockList: BlockList
 ) : AndroidViewModel(application) {
-
-    companion object {
-        private const val TAG = "ChatViewModel"
-
-        /**
-         * Direct test constructor avoiding Hilt test-runner overhead in fast JVM/Robolectric tests.
-         */
-        fun createForTest(
-            application: Application,
-            bluetoothMeshService: BluetoothMeshService,
-            unifiedMeshService: MeshService,
-            scope: CoroutineScope
-        ): ChatViewModel {
-            val sessionScope = ChatSessionScope.forTest(scope)
-            val meshAccess = MeshAccess.forTest(bluetoothMeshService, unifiedMeshService)
-            val state = ChatState(scope = scope)
-            val dataManager = DataManager(application.applicationContext)
-            val identityManager = SecureIdentityStateManager(application.applicationContext)
-            val seenMessageStore = SeenMessageStore.getInstance(application.applicationContext)
-            val conversationListPreferences =
-                ConversationListPreferences.getInstance(application.applicationContext)
-            val locationChannelManagerLazy = Lazy {
-                LocationChannelManager.getInstance(application.applicationContext)
-            }
-            val nostrRelayManager = NostrRelayManager.getInstance(application.applicationContext)
-            val placeFeedManager = PlaceFeedManager.getInstance()
-            val groupRuntime = GroupRuntime.getInstance(application.applicationContext)
-            val bridgeRuntime = BridgeRuntime.getInstance(application.applicationContext)
-            val remoteMediaService = RemoteMediaService.getInstance(application.applicationContext)
-            val powerManager = PowerManager.getInstance(application.applicationContext)
-            val debugSettingsManager = DebugSettingsManager.getInstance()
-
-            val messageManager = MessageManager(state)
-            val channelManager = ChannelManager(
-                state = state,
-                messageManager = messageManager,
-                dataManager = dataManager,
-                coroutineScope = scope,
-                strings = application.appStrings(),
-                onSwitchToMeshLocation = {
-                    runCatching { locationChannelManagerLazy.get().select(ChannelID.Mesh) }
-                }
-            )
-            val noiseDelegate = object : NoiseSessionDelegate {
-                override fun hasEstablishedSession(peerID: String): Boolean = try {
-                    val m = meshAccess.unified
-                    m.getPeerInfo(peerID)?.isConnected == true && m.hasEstablishedSession(peerID)
-                } catch (_: Exception) {
-                    false
-                }
-
-                override fun initiateHandshake(peerID: String) {
-                    meshAccess.unified.initiateNoiseHandshake(peerID)
-                }
-
-                override fun getMyPeerID(): String = meshAccess.myPeerID
-            }
-            val privateChatManager = PrivateChatManager(
-                state = state,
-                messageManager = messageManager,
-                dataManager = dataManager,
-                noiseSessionDelegate = noiseDelegate,
-                strings = application.appStrings(),
-                hasReadReceiptBeenSent = { seenMessageStore.hasReadReceiptBeenSent(it) },
-                markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
-            )
-            val commandProcessor = CommandProcessor(
-                state = state,
-                messageManager = messageManager,
-                channelManager = channelManager,
-                privateChatManager = privateChatManager,
-                strings = application.appStrings(),
-                coroutineScope = scope
-            )
-            val notificationManager = NotificationManager(
-                application.applicationContext,
-                NotificationManagerCompat.from(application.applicationContext)
-            )
-            val verificationHandler = VerificationHandler(
-                context = application.applicationContext,
-                scope = scope,
-                getMeshService = { meshAccess.unified },
-                identityManager = identityManager,
-                state = state,
-                notificationManager = notificationManager,
-                messageManager = messageManager
-            )
-            val mediaSendingManager = MediaSendingManager(
-                state = state,
-                messageManager = messageManager,
-                channelManager = channelManager,
-                scope = scope,
-                internetMedia = remoteMediaService,
-                getString = application.appStrings()::get,
-                getMeshService = { meshAccess.unified }
-            )
-            val meshDelegateHandler = MeshDelegateHandler(
-                state = state,
-                messageManager = messageManager,
-                channelManager = channelManager,
-                privateChatManager = privateChatManager,
-                notificationManager = notificationManager,
-                coroutineScope = scope,
-                onHapticFeedback = {
-                    ChatViewModelUtils.triggerHapticFeedback(application.applicationContext)
-                },
-                getMyPeerID = { meshAccess.myPeerID },
-                getMeshService = { meshAccess.unified },
-                strings = application.appStrings(),
-                markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
-            )
-            val geohashSession = GeohashSession(
-                application = application,
-                state = state,
-                messageManager = messageManager,
-                dataManager = dataManager,
-                notificationManager = notificationManager,
-                channelManager = channelManager,
-                locationChannelManagerLazy = locationChannelManagerLazy,
-                nostrRelayManager = nostrRelayManager,
-                placeFeedManager = placeFeedManager,
-                sessionScope = sessionScope
-            )
-            val groupChatSession = GroupChatSession(
-                application = application,
-                groupRuntime = groupRuntime,
-                state = state,
-                sessionScope = sessionScope
-            )
-            val privateChatSession = PrivateChatSession(
-                state = state,
-                privateChatManager = privateChatManager,
-                notificationManager = notificationManager,
-                geohashSession = geohashSession,
-                groupRuntime = groupRuntime,
-                meshAccess = meshAccess,
-                sessionScope = sessionScope
-            )
-            val contactFavorites = ContactFavorites(
-                application = application,
-                state = state,
-                dataManager = dataManager,
-                privateChatManager = privateChatManager,
-                identityManager = identityManager,
-                meshAccess = meshAccess
-            )
-            val conversationDirectory = ConversationDirectory(
-                application = application,
-                state = state,
-                privateChatManager = privateChatManager,
-                notificationManager = notificationManager,
-                conversationListPreferences = conversationListPreferences,
-                seenMessageStore = seenMessageStore,
-                contactFavorites = contactFavorites,
-                privateChatSession = privateChatSession,
-                groupRuntime = groupRuntime,
-                meshAccess = meshAccess,
-                sessionScope = sessionScope
-            )
-            val messageSender = MessageSender(
-                application = application,
-                state = state,
-                messageManager = messageManager,
-                channelManager = channelManager,
-                privateChatManager = privateChatManager,
-                commandProcessor = commandProcessor,
-                geohashSession = geohashSession,
-                groupChatSession = groupChatSession,
-                privateChatSession = privateChatSession,
-                contactFavorites = contactFavorites,
-                mediaSendingManager = mediaSendingManager,
-                conversationListPreferences = conversationListPreferences,
-                meshAccess = meshAccess,
-                sessionScope = sessionScope
-            )
-            val chatSessionStartup = ChatSessionStartup(
-                application = application,
-                state = state,
-                dataManager = dataManager,
-                messageManager = messageManager,
-                channelManager = channelManager,
-                privateChatManager = privateChatManager,
-                verificationHandler = verificationHandler,
-                mediaSendingManager = mediaSendingManager,
-                geohashSession = geohashSession,
-                contactFavorites = contactFavorites,
-                conversationDirectory = conversationDirectory,
-                identityManager = identityManager,
-                seenMessageStore = seenMessageStore,
-                debugSettingsManager = debugSettingsManager,
-                powerManager = powerManager,
-                meshAccess = meshAccess,
-                sessionScope = sessionScope
-            )
-            val chatMeshDelegate = ChatMeshDelegate(
-                meshDelegateHandler = meshDelegateHandler,
-                verificationHandler = verificationHandler,
-                mediaSendingManager = mediaSendingManager
-            )
-            val panicClear = PanicClear(
-                application = application,
-                locationChannelManager = locationChannelManagerLazy,
-                groupRuntime = groupRuntime,
-                bridgeRuntime = bridgeRuntime,
-                mediaSendingManager = mediaSendingManager,
-                remoteMediaService = remoteMediaService,
-                liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),
-                liveVideoManager = com.bitchat.android.features.video.LiveVideoManager.getInstance(application),
-                geohashSession = geohashSession,
-                meshAccess = meshAccess,
-                messageManager = messageManager,
-                channelManager = channelManager,
-                privateChatManager = privateChatManager,
-                messageSender = messageSender,
-                conversationDirectory = conversationDirectory,
-                chatSessionStartup = chatSessionStartup,
-                sessionScope = sessionScope,
-                cleanups = emptySet(),
-                restarter = ProcessRestarter {}
-            )
-            return ChatViewModel(
-                application = application,
-                state = state,
-                dataManager = dataManager,
-                messageManager = messageManager,
-                channelManager = channelManager,
-                privateChatManager = privateChatManager,
-                notificationManager = notificationManager,
-                verificationHandler = verificationHandler,
-                mediaSendingManager = mediaSendingManager,
-                geohashSession = geohashSession,
-                groupChatSession = groupChatSession,
-                privateChatSession = privateChatSession,
-                contactFavorites = contactFavorites,
-                conversationDirectory = conversationDirectory,
-                messageSender = messageSender,
-                chatSessionStartup = chatSessionStartup,
-                chatMeshDelegate = chatMeshDelegate,
-                bridgeRuntime = bridgeRuntime,
-                panicClear = panicClear,
-                meshAccess = meshAccess
-            )
-        }
-    }
 
     init {
         chatSessionStartup.start()
@@ -433,68 +162,17 @@ class ChatViewModel @Inject constructor(
         bridgeRuntime.setNearbyOnly(nearbyOnly)
     }
 
-    // Tracks recent group voice recorders by burst ID so composer inline mic holds preserve exact
-    // duration and whether BLE live frames were actually emitted during the hold. Bounded to 8
-    // entries; each recorder holds only applicationContext once stopped.
-    private val groupRecordersByBurstID = object : LinkedHashMap<String, VoiceRecorder>() {
-        override fun removeEldestEntry(
-            eldest: MutableMap.MutableEntry<String, VoiceRecorder>?
-        ): Boolean = size > 8
-    }
-
     // MARK: - Media & Voice
     /** [onDone] runs once the voice note is on screen, or cannot be sent. */
     fun sendVoiceNote(
         toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
-    ) {
-        val context = getApplication<Application>().applicationContext
-        val walkieOptions = if (
-            GroupIds.isGroup(toPeerIDOrNull) &&
-            LiveVoicePreferences.isEnabled(context)
-        ) {
-            LiveVoiceManager.burstIDFromVoiceFileName(File(filePath).name)?.let { burstIDHex ->
-                val recorder = synchronized(groupRecordersByBurstID) {
-                    groupRecordersByBurstID.remove(burstIDHex)
-                }
-                WalkieMediaSendOptions(
-                    walkiePtt = WalkiePttPayload.fromBurstIdHex(
-                        burstIDHex,
-                        durationMs = recorder?.lastDurationMs ?: 0L
-                    ),
-                    streamedLiveOverMesh = recorder?.streamedLiveOverMesh ?: false
-                )
-            }
-        } else {
-            null
-        }
-        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath, walkieOptions, onDone)
-    }
+    ) = voiceNoteSender.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath, onDone)
 
     fun sendWalkieVoiceClip(
         toPeerIDOrNull: String?,
         channelOrNull: String?,
         clip: WalkieRecordedClip
-    ) {
-        val context = getApplication<Application>().applicationContext
-        val burstIDHex = clip.burstIDHex
-        if (burstIDHex != null) {
-            synchronized(groupRecordersByBurstID) { groupRecordersByBurstID.remove(burstIDHex) }
-        }
-        val walkieOptions = if (
-            GroupIds.isGroup(toPeerIDOrNull) &&
-            LiveVoicePreferences.isEnabled(context) &&
-            burstIDHex != null
-        ) {
-            val ptt = WalkiePttPayload.fromBurstIdHex(burstIDHex, clip.durationMs)
-            WalkieMediaSendOptions(
-                walkiePtt = ptt,
-                streamedLiveOverMesh = clip.streamedLiveOverMesh
-            )
-        } else {
-            null
-        }
-        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, clip.filePath, walkieOptions)
-    }
+    ) = voiceNoteSender.sendWalkieVoiceClip(toPeerIDOrNull, channelOrNull, clip)
 
     /** What waits to be sent in each chat, by [attachmentChat]. */
     val attachments: StateFlow<Map<String, ComposerAttachment>> = mediaSendingManager.attachments
@@ -512,30 +190,15 @@ class ChatViewModel @Inject constructor(
     fun retryFailedPublicMedia(message: BitchatMessage) =
         mediaSendingManager.retryFailedPublic(message)
 
-    fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
-        val context = getApplication<Application>().applicationContext
-        val liveTarget = liveVoiceTarget(toPeerIDOrNull, channelOrNull)
-        val burstID = if (GroupIds.isGroup(toPeerIDOrNull) && LiveVoicePreferences.isEnabled(context)) {
-            VoiceBurstPacket.makeBurstID()
-        } else {
-            null
-        }
-        return VoiceRecorder(context, liveTarget, burstID = burstID).also { recorder ->
-            if (burstID != null) {
-                val hex = VoiceBurstPacket.burstIDHex(burstID)
-                synchronized(groupRecordersByBurstID) {
-                    groupRecordersByBurstID[hex] = recorder
-                }
-            }
-        }
-    }
+    fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder =
+        voiceNoteSender.createVoiceRecorder(toPeerIDOrNull, channelOrNull)
 
     /**
      * Whether a hold to [toPeerIDOrNull] (or the public mesh, when null) would stream live right
      * now, rather than only sending a voice note on release.
      */
     fun canStreamLiveVoice(toPeerIDOrNull: String?): Boolean =
-        liveVoiceTarget(toPeerIDOrNull, channelOrNull = null) != null
+        liveMediaRoutes.liveVoiceTarget(toPeerIDOrNull, channelOrNull = null) != null
 
     /** How many members of a private group would hear a hold live right now. */
     fun groupLiveListenerCount(conversationID: String): Int =
@@ -553,51 +216,9 @@ class ChatViewModel @Inject constructor(
     fun prepareGroupLiveVoice(conversationID: String) =
         groupChatSession.prepareLiveVoice(conversationID)
 
-    private fun liveVoiceTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVoiceTarget? {
-        val context = getApplication<Application>().applicationContext
-        if (!LiveVoicePreferences.isEnabled(context)) return null
-        if (GroupIds.isGroup(toPeerIDOrNull)) {
-            return groupChatSession.liveVoiceTarget(requireNotNull(toPeerIDOrNull))
-        }
-        val mesh = meshAccess.unified
-        val recipientPeerID = toPeerIDOrNull?.let {
-            PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
-        }
-        return when {
-            toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
-                LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipientPeerID, payload) }
-            toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
-                LiveVoiceTarget { payload -> mesh.sendVoiceFrame(null, payload) }
-            else -> null
-        }
-    }
-
-    /**
-     * Live video uses the same routes as live voice: an established Noise session for a DM,
-     * or the public mesh with at least one peer. Returns null when the conversation cannot
-     * carry a live stream (location channels, or no route), in which case only clips apply.
-     */
-    fun createLiveVideoTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVideoTarget? {
-        val mesh = meshAccess.unified
-        val recipientPeerID = toPeerIDOrNull?.let {
-            PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
-        }
-        return when {
-            toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
-                LiveVideoTarget.of(
-                    send = { payload -> mesh.sendVideoFrame(recipientPeerID, payload) },
-                    backlog = { mesh.liveSendBacklog(recipientPeerID) },
-                    packetBudget = { mesh.liveSendPacketBudget(recipientPeerID) }
-                )
-            toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
-                LiveVideoTarget.of(
-                    send = { payload -> mesh.sendVideoFrame(null, payload) },
-                    backlog = { mesh.liveSendBacklog(null) },
-                    packetBudget = { mesh.liveSendPacketBudget(null) }
-                )
-            else -> null
-        }
-    }
+    /** See [LiveMediaRoutes.createLiveVideoTarget]. */
+    fun createLiveVideoTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVideoTarget? =
+        liveMediaRoutes.createLiveVideoTarget(toPeerIDOrNull, channelOrNull)
 
     /** Sends the recording of a live stream that has ended to the conversation it was shown in. */
     internal fun sendStreamRecording(
@@ -770,39 +391,14 @@ class ChatViewModel @Inject constructor(
     ) = messageSender.sendPrivateChatSheetMessage(sheetPeerID, content, onAccepted)
 
     /** Who can be mentioned in the public chat on screen. */
-    internal fun publicMentionCandidates(): List<String> =
-        if (state.getCurrentChannelValue() == null && selectedLocationChannel.value is ChannelID.Location) {
-            geohashMentionCandidates(
-                people = geohashPeople.value,
-                myNickname = state.getNicknameValue(),
-                isPubkeyBlocked = ::isGeohashPubkeyBlocked
-            )
-        } else {
-            nearbyMentionCandidates() +
-                bridgedMentionCandidates(bridgeUiState.value, ::isGeohashPubkeyBlocked)
-        }
+    internal fun publicMentionCandidates(): List<String> = mentionCandidates.inPublicChat()
 
-    /**
-     * Who can be mentioned in a private chat: the members of a group, or [partnerName] and then
-     * whoever is nearby. Nobody else is named in a chat with someone from a location channel.
-     */
+    /** See [MentionCandidates.inPrivateChat]. */
     internal fun privateMentionCandidates(
         peerID: String,
         partnerName: String,
         isLocationContact: Boolean
-    ): List<String> = when {
-        GroupIds.isGroup(peerID) -> groups.value.firstOrNull { it.peerID == peerID }
-            ?.let { groupMentionCandidates(it, getMyFingerprint()) }
-            .orEmpty()
-        isLocationContact -> listOf(partnerName)
-        else -> listOf(partnerName) + nearbyMentionCandidates()
-    }
-
-    private fun nearbyMentionCandidates(): List<String> = meshMentionCandidates(
-        peerNicknames = meshServiceFacade.getPeerNicknames(),
-        myPeerID = meshServiceFacade.myPeerID,
-        isPeerBlocked = privateChatManager::isPeerBlocked
-    )
+    ): List<String> = mentionCandidates.inPrivateChat(peerID, partnerName, isLocationContact)
 
     // MARK: - Favorites & Peer Lookup
     fun getPeerIDForNickname(nickname: String): String? = contactFavorites.getPeerIDForNickname(nickname)
@@ -882,23 +478,13 @@ class ChatViewModel @Inject constructor(
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) =
         geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)
 
-    /**
-     * Block a bridged `#mesh` author by their authenticated Nostr pubkey so subsequent bridged and
-     * geohash events from that sender are suppressed without touching local mesh peers.
-     */
-    fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
-        if (pubkeyHex.isBlank()) return
-        geohashSession.blockPubkey(pubkeyHex)
-        messageManager.addSystemMessage(getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname))
-    }
+    /** See [BlockList.blockBridgedUser]. */
+    fun blockBridgedUser(targetNickname: String, pubkeyHex: String) =
+        blockList.blockBridgedUser(targetNickname, pubkeyHex)
 
     /** Blocks whoever wrote from [peerID], also once they are gone, and says so in the chat. */
-    internal fun blockMeshUser(targetNickname: String, peerID: String) {
-        if (!blockConversation(peerID)) return
-        messageManager.addSystemMessageToActiveTimeline(
-            getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname)
-        )
-    }
+    internal fun blockMeshUser(targetNickname: String, peerID: String) =
+        blockList.blockMeshUser(targetNickname, peerID)
 
     /**
      * Blocks the other side of a private conversation under every identity we know: the mesh
@@ -914,35 +500,11 @@ class ChatViewModel @Inject constructor(
     internal fun isConversationBlocked(peerID: String): Boolean = privateChatManager.isPeerBlocked(peerID)
 
     /** Everyone behind the block lists, whichever identity they were blocked by. */
-    internal suspend fun blockedPeople(): List<BlockedPerson> = withContext(Dispatchers.Default) {
-        fun nameOf(conversationID: String?) = conversationID?.let(verificationHandler::knownPeerName)
-        blockedPeopleFrom(
-            fingerprints = dataManager.blockedUsers,
-            pubkeys = dataManager.geohashBlockedUsers,
-            pubkeysOf = { fingerprint ->
-                ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint)
-                    ?.let(privateChatManager::nostrPubkeysOf)
-                    .orEmpty()
-            },
-            nameOfFingerprint = {
-                nameOf(ContactIdentityResolver.contactConversationIdForFingerprint(it))
-            },
-            nameOfPubkey = { pubkey ->
-                nameOf("nostr_${pubkey.take(16)}")
-                    ?: geohashSession.displayNameForNostrPubkeyUI(pubkey).takeUnless { it == "anon" }
-            }
-        )
-    }
+    internal suspend fun blockedPeople(): List<BlockedPerson> = blockList.blockedPeople()
 
-    internal fun unblock(person: BlockedPerson) {
-        person.fingerprint
-            ?.let(ContactIdentityResolver::contactConversationIdForFingerprint)
-            ?.let(::unblockConversation)
-        person.pubkey?.let(geohashSession::unblockPubkey)
-    }
+    internal fun unblock(person: BlockedPerson) = blockList.unblock(person)
 
-    fun getBlockedNostrPubkeys(): Set<String> =
-        dataManager.geohashBlockedUsers.mapTo(HashSet()) { it.lowercase() }
+    fun getBlockedNostrPubkeys(): Set<String> = blockList.nostrPubkeys()
 
     fun blockPlaceFeedAuthor(pubkeyHex: String) = geohashSession.blockPubkey(pubkeyHex)
 
