@@ -35,6 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -272,6 +274,7 @@ internal fun PlaceFeedChip(
             .heightIn(min = PlaceFeedChipHeight)
             .semantics {
                 if (role == Role.Tab) this.selected = selected
+                if (role == Role.Checkbox) this.toggleableState = ToggleableState(selected)
                 this.role = role
             }
             .pressScaleClickable(

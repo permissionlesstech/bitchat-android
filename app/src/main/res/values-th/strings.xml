@@ -1116,6 +1116,19 @@
     <string name="startup_error_failed">เปิด bitchat ไม่ได้ ลองอีกครั้ง</string>
     <string name="composer_talking_now">%1$s กำลังพูด</string>
     <string name="cd_mention_person">กล่าวถึง %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">ประกาศ</string>
+    <string name="notices_channels_subtitle">ฝากประกาศไว้ให้คนที่อยู่ใกล้</string>
+    <string name="notices_composer_placeholder">เขียนประกาศ</string>
+    <string name="notices_empty_title">ยังไม่มีประกาศ</string>
+    <string name="notices_empty_body">ประกาศจะยังอยู่ให้ทุกคนที่อยู่ใกล้เห็น แม้คุณจะไปแล้ว</string>
+    <string name="notices_replaces_oldest">ประกาศนี้จะแทนที่ประกาศที่เก่าที่สุดของคุณ</string>
+    <string name="notices_hide">ซ่อนบนโทรศัพท์นี้</string>
+    <string name="notices_delete_title">ลบประกาศไหม</string>
+    <string name="notices_delete_text">ประกาศจะถูกลบจากโทรศัพท์ที่อยู่ใกล้ด้วย ส่วนเครื่องอื่นจะลบเมื่อกลับมาอยู่ในระยะ</string>
+    <plurals name="notices_from_others">
+        <item quantity="other">%d รายการจากคนที่อยู่ใกล้</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">วิดีโอ</string>

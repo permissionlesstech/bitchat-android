@@ -277,6 +277,51 @@ private fun PlaceFeedOverflowMenu(
     actions: PlaceFeedPostActions,
     menu: MutableState<Boolean>
 ) {
+    PostMenuButton(
+        menu = menu,
+        actions = listOfNotNull(
+            actions.onReply?.let {
+                PaperMenuAction(stringResource(R.string.place_feed_action_reply), PaperIcons.Reply, onClick = it)
+            },
+            if (post.content.isNotBlank()) {
+                PaperMenuAction(
+                    title = stringResource(R.string.place_feed_copy_text),
+                    icon = PaperIcons.Copy,
+                    onClick = actions.onCopyText
+                )
+            } else {
+                null
+            },
+            PaperMenuAction(
+                title = stringResource(R.string.place_feed_view_author),
+                icon = PaperIcons.User,
+                onClick = actions.onOpenAuthor
+            ),
+            PaperMenuAction(
+                title = stringResource(R.string.place_feed_copy_npub),
+                icon = PaperIcons.Fingerprint,
+                onClick = actions.onCopyNpub
+            ),
+            if (meta.isOwn) {
+                actions.onDelete?.let {
+                    PaperMenuAction(
+                        stringResource(R.string.place_feed_action_delete), PaperIcons.Trash, true, onClick = it
+                    )
+                }
+            } else {
+                actions.onBlock?.let {
+                    PaperMenuAction(
+                        stringResource(R.string.place_feed_action_block), PaperIcons.Ban, true, onClick = it
+                    )
+                }
+            }
+        )
+    )
+}
+
+/** The "⋯" at the end of a post's first line, and its menu. Both open through [menu]. */
+@Composable
+internal fun PostMenuButton(menu: MutableState<Boolean>, actions: List<PaperMenuAction>) {
     val palette = LocalPaperPalette.current
     var expanded by menu
     Box {
@@ -300,43 +345,7 @@ private fun PlaceFeedOverflowMenu(
         PaperDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            actions = listOfNotNull(
-                actions.onReply?.let {
-                    PaperMenuAction(stringResource(R.string.place_feed_action_reply), PaperIcons.Reply, onClick = it)
-                },
-                if (post.content.isNotBlank()) {
-                    PaperMenuAction(
-                        title = stringResource(R.string.place_feed_copy_text),
-                        icon = PaperIcons.Copy,
-                        onClick = actions.onCopyText
-                    )
-                } else {
-                    null
-                },
-                PaperMenuAction(
-                    title = stringResource(R.string.place_feed_view_author),
-                    icon = PaperIcons.User,
-                    onClick = actions.onOpenAuthor
-                ),
-                PaperMenuAction(
-                    title = stringResource(R.string.place_feed_copy_npub),
-                    icon = PaperIcons.Fingerprint,
-                    onClick = actions.onCopyNpub
-                ),
-                if (meta.isOwn) {
-                    actions.onDelete?.let {
-                        PaperMenuAction(
-                            stringResource(R.string.place_feed_action_delete), PaperIcons.Trash, true, onClick = it
-                        )
-                    }
-                } else {
-                    actions.onBlock?.let {
-                        PaperMenuAction(
-                            stringResource(R.string.place_feed_action_block), PaperIcons.Ban, true, onClick = it
-                        )
-                    }
-                }
-            )
+            actions = actions
         )
     }
 }

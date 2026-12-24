@@ -29,7 +29,7 @@ class PacketPayloadLimitsTest {
         MessageType.VOICE_FRAME.value,
         MessageType.VIDEO_FRAME.value,
         0x04u, // courier envelope (iOS only)
-        0x23u, // board post (iOS only)
+        MessageType.BOARD_POST.value,
         0x25u, // group message (iOS only)
         0x28u, // Nostr carrier (iOS only)
         0x7Fu // unassigned: future types keep a v1 frame's worth

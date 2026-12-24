@@ -1127,6 +1127,20 @@
     <string name="startup_error_failed">bitchat ஐத் தொடங்க முடியவில்லை. மீண்டும் முயலவும்.</string>
     <string name="composer_talking_now">%1$s இப்போது பேசுகிறார்</string>
     <string name="cd_mention_person">%1$s ஐக் குறிப்பிடவும்</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">அறிவிப்புகள்</string>
+    <string name="notices_channels_subtitle">அருகிலுள்ளவர்களுக்கு ஓர் அறிவிப்பை விடுங்கள்</string>
+    <string name="notices_composer_placeholder">அறிவிப்பை எழுதவும்</string>
+    <string name="notices_empty_title">இன்னும் அறிவிப்புகள் இல்லை</string>
+    <string name="notices_empty_body">நீங்கள் சென்ற பிறகும் அறிவிப்பு அருகிலுள்ள அனைவருக்கும் இருக்கும்.</string>
+    <string name="notices_replaces_oldest">இது உங்கள் மிகப் பழைய அறிவிப்பை மாற்றும்.</string>
+    <string name="notices_hide">இந்த ஃபோனில் மறை</string>
+    <string name="notices_delete_title">அறிவிப்பை நீக்கவா?</string>
+    <string name="notices_delete_text">அருகிலுள்ள ஃபோன்களிலிருந்தும் இது நீக்கப்படும். மற்றவை மீண்டும் வரம்புக்குள் வரும்போது நீக்கப்படும்.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">அருகிலுள்ளவர்களிடமிருந்து %d</item>
+        <item quantity="other">அருகிலுள்ளவர்களிடமிருந்து %d</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">வீடியோ</string>
