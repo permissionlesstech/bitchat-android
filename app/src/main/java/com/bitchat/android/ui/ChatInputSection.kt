@@ -1,12 +1,5 @@
 package com.bitchat.android.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,16 +13,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.features.voice.VoiceRecorder
+import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.ui.media.VideoComposerActions
 import com.bitchat.android.ui.media.rememberAttachmentPicker
-import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.replies.ReplyComposerBanner
 import kotlinx.coroutines.delay
 import com.bitchat.android.chat.CommandSuggestion
 import com.bitchat.android.chat.ComposerAttachment
@@ -53,8 +51,8 @@ fun ChatInputSection(
     nickname: String,
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
-    recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
-    videoActions: com.bitchat.android.ui.media.VideoComposerActions? = null,
+    recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
+    videoActions: VideoComposerActions? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
     onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
@@ -72,14 +70,14 @@ fun ChatInputSection(
     /** A photo, video, voice note or file for [recipientName] waits for a secure connection. */
     isMediaWaiting: Boolean = false,
     /** The message being replied to, shown above the field until it is sent or cancelled. */
-    replyTarget: com.bitchat.android.model.ReplyTarget? = null,
-    replyAccent: androidx.compose.ui.graphics.Color = colorScheme.primary,
+    replyTarget: ReplyTarget? = null,
+    replyAccent: Color = colorScheme.primary,
     onCancelReply: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val activePublicTalker by remember(context) {
-        com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activePublicTalker
+        LiveVoiceManager.getInstance(context).activePublicTalker
     }.collectAsState()
 
     var problem by remember { mutableStateOf<ComposerProblem?>(null) }
@@ -105,119 +103,24 @@ fun ChatInputSection(
         typedText = value.text
         onMessageTextChange(value)
     }
-    val isTyping = typedText == messageText.text
-    val mentionQuery = if (isTyping) mentionQueryAt(messageText) else null
-    val currentMentionCandidates by rememberUpdatedState(mentionCandidates)
-    // Rows can still be tapped while they close, so a tap goes by the text of that moment.
-    val currentText by rememberUpdatedState(messageText)
-    val mentionSuggestions = remember(mentionQuery) {
-        mentionQuery?.let { filterMentionCandidates(currentMentionCandidates(), it.text) }.orEmpty()
-    }
-    val commandSuggestions = remember(isTyping, messageText.text, commandContext) {
-        if (isTyping) suggestCommands(messageText.text, commandContext) else emptyList()
-    }
 
     Column(
-        // Soft Paper: no rule. The composer floats on its own card and the transcript fades out
-        // under it, so the bar never reads as a separate strip.
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0f to colorScheme.background.copy(alpha = 0f),
-                    0.4f to colorScheme.background.copy(alpha = BarBackgroundAlpha),
-                    // Solid from behind the field down, so no line of an older message shows below it.
-                    0.55f to colorScheme.background,
-                    1f to colorScheme.background,
-                )
-            )
+            .background(composerBackdrop(colorScheme.background))
     ) {
 
         // Weighted, so the field below is measured first: with little room above the keyboard the
         // lists give way (they scroll) and the composer keeps its full height.
         Column(modifier = Modifier.weight(1f, fill = false)) {
-            // Command suggestions box. Opens and closes like the mention picker below, rather than
-            // popping in at full height and moving the whole conversation in one frame.
-            var retainedCommandSuggestions by remember { mutableStateOf(emptyList<CommandSuggestion>()) }
-            LaunchedEffect(commandSuggestions) {
-                if (commandSuggestions.isNotEmpty()) {
-                    retainedCommandSuggestions = commandSuggestions
-                }
-            }
-            val commandPanelVisible = commandSuggestions.isNotEmpty()
-            AnimatedVisibility(
-                visible = commandPanelVisible,
-                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-                    expandVertically(
-                        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                        expandFrom = Alignment.Bottom
-                    ),
-                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-                    shrinkVertically(
-                        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-                        shrinkTowards = Alignment.Bottom
-                    )
-            ) {
-                CommandSuggestionsBox(
-                    suggestions = commandSuggestions.ifEmpty { retainedCommandSuggestions },
-                    onSuggestionClick = { suggestion ->
-                        if (currentText.text.startsWith("/")) {
-                            val text = "${suggestion.command} "
-                            type(TextFieldValue(text, TextRange(text.length)))
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                )
-            }
-            // Retain the final populated list while the picker exits. Without this snapshot the panel
-            // would empty and snap shut before its shrink/fade animation had a frame to run.
-            var retainedMentionSuggestions by remember { mutableStateOf(emptyList<String>()) }
-            LaunchedEffect(mentionSuggestions) {
-                if (mentionSuggestions.isNotEmpty()) {
-                    retainedMentionSuggestions = mentionSuggestions
-                }
-            }
-            val mentionPickerVisible = mentionSuggestions.isNotEmpty()
-            val displayedMentionSuggestions = mentionSuggestions.ifEmpty {
-                retainedMentionSuggestions
-            }
-
-            AnimatedVisibility(
-                visible = mentionPickerVisible,
-                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-                    expandVertically(
-                        animationSpec = tween(
-                            BitchatMotion.STANDARD_MS,
-                            easing = FastOutSlowInEasing
-                        ),
-                        expandFrom = Alignment.Bottom
-                    ),
-                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-                    shrinkVertically(
-                        animationSpec = tween(
-                            BitchatMotion.QUICK_MS,
-                            easing = FastOutSlowInEasing
-                        ),
-                        shrinkTowards = Alignment.Bottom
-                    )
-            ) {
-                Column {
-                    MentionSuggestionsBox(
-                        suggestions = displayedMentionSuggestions,
-                        mentionPeerIdentities = mentionPeerIdentities,
-                        onSuggestionClick = { nickname ->
-                            mentionQueryAt(currentText)?.let {
-                                type(completeMention(currentText, it, nickname))
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                    )
-                }
-            }
+            TypingSuggestions(
+                text = messageText,
+                isTyping = typedText == messageText.text,
+                commandContext = commandContext,
+                mentionCandidates = mentionCandidates,
+                mentionPeerIdentities = mentionPeerIdentities,
+                onComplete = ::type
+            )
             // In here too, so on a short screen the photo shrinks and the field does not.
             ComposerPanel(
                 ShownAttachment(attachment, attachmentPicker.preparing).takeIf { attachment != null || attachmentPicker.isPreparing }
@@ -231,30 +134,13 @@ fun ChatInputSection(
         }
         ComposerPanel(recipientName.orEmpty().takeIf { isMediaWaiting }) { ComposerWaitingCard(it) }
         ComposerPanel(problem) { ComposerProblemCard(it) }
-        // Kept through the exit animation, which would otherwise have nothing left to show.
-        var shownReply by remember { mutableStateOf(replyTarget) }
-        if (replyTarget != null && replyTarget != shownReply) shownReply = replyTarget
-        AnimatedVisibility(
-            visible = replyTarget != null,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-                expandVertically(
-                    animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                    expandFrom = Alignment.Bottom
-                ),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-                shrinkVertically(
-                    animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-                    shrinkTowards = Alignment.Bottom
-                )
-        ) {
-            shownReply?.let { target ->
-                com.bitchat.android.ui.replies.ReplyComposerBanner(
-                    sender = target.sender,
-                    snippet = target.snippet,
-                    accent = replyAccent,
-                    onCancel = onCancelReply,
-                )
-            }
+        ComposerPanel(replyTarget) { target ->
+            ReplyComposerBanner(
+                sender = target.sender,
+                snippet = target.snippet,
+                accent = replyAccent,
+                onCancel = onCancelReply,
+            )
         }
         MessageInput(
             value = messageText,
@@ -286,6 +172,70 @@ fun ChatInputSection(
         )
     }
 }
+
+/**
+ * Completes the command or the name being typed. Both lists open above the field, and keep their
+ * last entries while they close: emptied, they would snap shut before the animation could run.
+ */
+@Composable
+private fun TypingSuggestions(
+    text: TextFieldValue,
+    isTyping: Boolean,
+    commandContext: CommandContext,
+    mentionCandidates: () -> List<String>,
+    mentionPeerIdentities: Map<String, PeerIdentity>,
+    onComplete: (TextFieldValue) -> Unit,
+) {
+    val mentionQuery = if (isTyping) mentionQueryAt(text) else null
+    val currentMentionCandidates by rememberUpdatedState(mentionCandidates)
+    // Rows can still be tapped while they close, so a tap goes by the text of that moment.
+    val currentText by rememberUpdatedState(text)
+    val mentionSuggestions = remember(mentionQuery) {
+        mentionQuery?.let { filterMentionCandidates(currentMentionCandidates(), it.text) }.orEmpty()
+    }
+    val commandSuggestions = remember(isTyping, text.text, commandContext) {
+        if (isTyping) suggestCommands(text.text, commandContext) else emptyList()
+    }
+    val listModifier = Modifier
+        .fillMaxWidth()
+        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+    ComposerPanel(commandSuggestions.ifEmpty { null }) { suggestions ->
+        CommandSuggestionsBox(
+            suggestions = suggestions,
+            onSuggestionClick = { suggestion ->
+                if (currentText.text.startsWith("/")) {
+                    val command = "${suggestion.command} "
+                    onComplete(TextFieldValue(command, TextRange(command.length)))
+                }
+            },
+            modifier = listModifier
+        )
+    }
+    ComposerPanel(mentionSuggestions.ifEmpty { null }) { suggestions ->
+        MentionSuggestionsBox(
+            suggestions = suggestions,
+            mentionPeerIdentities = mentionPeerIdentities,
+            onSuggestionClick = { nickname ->
+                mentionQueryAt(currentText)?.let {
+                    onComplete(completeMention(currentText, it, nickname))
+                }
+            },
+            modifier = listModifier
+        )
+    }
+}
+
+/**
+ * Soft Paper: no rule. The composer floats on its own card and the transcript fades out under it,
+ * so the bar never reads as a separate strip.
+ */
+private fun composerBackdrop(background: Color): Brush = Brush.verticalGradient(
+    0f to background.copy(alpha = 0f),
+    0.4f to background.copy(alpha = BarBackgroundAlpha),
+    // Solid from behind the field down, so no line of an older message shows below it.
+    0.55f to background,
+    1f to background,
+)
 
 /** Long enough to read the line and to reach for its button. */
 private const val ProblemShownMs = 8_000L
