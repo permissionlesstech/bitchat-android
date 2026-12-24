@@ -985,19 +985,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">Unduh bitchat</string>
-    <string name="hotspot_page_subtitle">Pesan aman lewat mesh</string>
-    <string name="hotspot_page_version">Versi</string>
-    <string name="hotspot_page_version_unknown">Tidak diketahui</string>
-    <string name="hotspot_page_size">Ukuran</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">Petunjuk pemasangan</string>
-    <string name="hotspot_page_step_1">Ketuk tombol unduh di atas</string>
-    <string name="hotspot_page_step_2">Tunggu hingga unduhan selesai</string>
-    <string name="hotspot_page_step_3">Buka file APK yang sudah diunduh</string>
-    <string name="hotspot_page_step_4">Jika diminta, aktifkan “Instal aplikasi tidak dikenal” untuk browser Anda</string>
-    <string name="hotspot_page_step_5">Ikuti petunjuk pemasangan</string>
-    <string name="hotspot_page_note_title">Catatan:</string>
-    <string name="hotspot_page_note_body">Jika bitchat sudah terpasang, Anda mungkin perlu mencopotnya terlebih dahulu sebelum memasang versi ini. Cadangkan data Anda jika perlu.</string>
+    <string name="hotspot_page_offline">Tanpa internet</string>
+    <string name="hotspot_page_steps_title">Setelah diunduh</string>
+    <string name="hotspot_page_step_1_title">Buka filenya</string>
+    <string name="hotspot_page_step_1_body">Ada di unduhan browser Anda.</string>
+    <string name="hotspot_page_step_2_title">Izinkan jika Android meminta</string>
+    <string name="hotspot_page_step_2_body">Aktifkan “Instal aplikasi tidak dikenal” untuk browser Anda.</string>
+    <string name="hotspot_page_step_3_title">Ketuk “Instal”</string>
+    <string name="hotspot_page_step_3_body">Lalu buka bitchat dan sapa yang lain.</string>
+    <string name="hotspot_page_note_title">Sudah punya bitchat?</string>
+    <string name="hotspot_page_note_body">Anda mungkin perlu mencopotnya dulu. Pesan di dalamnya akan terhapus.</string>
     <string name="hotspot_page_apk_missing">File APK tidak ditemukan</string>
 
     <!-- Offline app sharing over a hotspot -->

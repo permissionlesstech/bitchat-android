@@ -3,6 +3,7 @@ package com.bitchat.android.hotspot
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageInfo
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.content.res.XmlResourceParser
@@ -11,6 +12,7 @@ import android.util.Xml
 import com.bitchat.android.R
 import com.bitchat.android.ui.LanguagePreferenceManager
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Callable
@@ -19,6 +21,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +32,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.w3c.dom.Element
 
@@ -72,7 +76,7 @@ class ApkWebServerRobolectricTest {
     @Test
     fun `no language but English shows the English sentences`() {
         val english = TextFiles.pageTexts("en")
-        val sentences = english.filterKeys { "step" in it || "note_body" in it || "subtitle" in it }
+        val sentences = english.filterKeys { "step" in it || "note" in it || "offline" in it }
 
         LanguagePreferenceManager.readLanguageTags(app, R.xml.locales_config).forEach { tag ->
             val texts = TextFiles.pageTexts(tag)
@@ -117,8 +121,42 @@ class ApkWebServerRobolectricTest {
     fun `quotes in a text are escaped`() {
         start()
 
-        assertTrue(get("en").body.contains("enable &quot;Install from unknown sources&quot;"))
-        assertTrue(get("fr").body.contains("d&#39;installation"))
+        assertTrue(get("bn").body.contains("&quot;ইনস্টল করুন&quot;"))
+        assertTrue(get("fr").body.contains("Installation d&#39;applis inconnues"))
+    }
+
+    @Test
+    fun `the page asks for nothing but the app and the font`() {
+        start()
+
+        val page = get("en").body
+        val links = Regex("(?:href|src)=\"(.*?)\"|url\\(\"(.*?)\"\\)").findAll(page)
+            .map { it.groupValues[1] + it.groupValues[2] }.toSet()
+
+        assertEquals(setOf("/bitchat.apk", "/geist-mono.ttf"), links)
+        assertFalse(page.contains("//"))
+    }
+
+    @Test
+    fun `the font of the labels is served`() {
+        start()
+
+        val font = get("en", "/geist-mono.ttf")
+
+        assertEquals("font/ttf", font.contentType)
+        assertArrayEquals(TextFiles.font.readBytes(), font.bytes)
+    }
+
+    @Test
+    fun `the version is shown when the app has one`() {
+        start()
+        assertFalse(get("en").body.contains("<span class=\"label version\">"))
+        server!!.stopServer()
+
+        shadowOf(app.packageManager).setPackageArchiveInfo(apk.absolutePath, PackageInfo().apply { versionName = "1.2.3" })
+        start()
+
+        assertTrue(get("ar").body.contains("<bdi>v1.2.3</bdi>"))
     }
 
     @Test
@@ -198,7 +236,9 @@ class ApkWebServerRobolectricTest {
         server = ApkWebServer(context, apk, port = 0).apply { startServer() }
     }
 
-    private class Answer(val status: Int, val contentType: String?, val body: String)
+    private class Answer(val status: Int, val contentType: String?, val bytes: ByteArray) {
+        val body get() = bytes.toString(Charsets.UTF_8)
+    }
 
     private fun get(acceptLanguage: String?, path: String = "/"): Answer {
         val connection = URL("http://127.0.0.1:${server!!.listeningPort}$path").openConnection() as HttpURLConnection
@@ -208,7 +248,7 @@ class ApkWebServerRobolectricTest {
         return try {
             val status = connection.responseCode
             val body = (if (status < 400) connection.inputStream else connection.errorStream).use { it.readBytes() }
-            Answer(status, connection.contentType, body.toString(Charsets.UTF_8))
+            Answer(status, connection.contentType, body)
         } finally {
             connection.disconnect()
         }
@@ -231,7 +271,15 @@ private class TranslatedContext(
 
     @Suppress("DEPRECATION")
     private val translated = object : Resources(base.assets, base.resources.displayMetrics, configuration) {
-        override fun getText(id: Int): CharSequence = texts.getValue(TextFiles.names.getValue(id))
+        override fun getText(id: Int): CharSequence {
+            val name = TextFiles.names.getValue(id)
+            return texts[name] ?: TextFiles.texts("en").getValue(name)
+        }
+
+        override fun openRawResource(id: Int): InputStream {
+            assertEquals(R.font.geist_mono_medium, id)
+            return TextFiles.font.inputStream()
+        }
 
         override fun getXml(id: Int): XmlResourceParser {
             assertEquals(R.xml.locales_config, id)
@@ -253,7 +301,9 @@ private class TranslatedContext(
 
 private object TextFiles {
     val directory = listOf(File("src/main/res"), File("app/src/main/res")).first(File::isDirectory)
+    val font = File(directory, "../../../../core/designsystem/src/main/res/font/geist_mono_medium.ttf")
     val names: Map<Int, String> = R.string::class.java.fields.associate { it.getInt(null) to it.name }
+    private val elsewhere = setOf("about_tagline", "about_footer", "version_prefix", "prepare_apk_error_generic")
     private val read = ConcurrentHashMap<String, Map<String, String>>()
 
     fun file(tag: String) =
@@ -263,9 +313,10 @@ private object TextFiles {
     fun texts(tag: String): Map<String, String> = read.getOrPut(tag) {
         val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file(tag)).documentElement
         (0 until root.childNodes.length).mapNotNull { root.childNodes.item(it) as? Element }
-            .filter { it.getAttribute("name").startsWith("hotspot_page_") || it.getAttribute("name") == "prepare_apk_error_generic" }
+            .filter { it.getAttribute("name").startsWith("hotspot_page_") || it.getAttribute("name") in elsewhere }
             .associate { it.getAttribute("name") to it.textContent.replace("\\'", "'").replace("\\\"", "\"") }
     }
 
-    fun pageTexts(tag: String) = texts(tag).filterKeys { it.startsWith("hotspot_page_") }
+    fun pageTexts(tag: String) =
+        texts(tag).filterKeys { it.startsWith("hotspot_page_") || it == "about_tagline" || it == "about_footer" }
 }

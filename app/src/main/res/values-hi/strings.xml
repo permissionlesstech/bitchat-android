@@ -996,19 +996,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">bitchat डाउनलोड करें</string>
-    <string name="hotspot_page_subtitle">सुरक्षित मेश मैसेजिंग</string>
-    <string name="hotspot_page_version">वर्शन</string>
-    <string name="hotspot_page_version_unknown">अज्ञात</string>
-    <string name="hotspot_page_size">साइज़</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">इंस्टॉल करने के निर्देश</string>
-    <string name="hotspot_page_step_1">ऊपर दिए गए डाउनलोड बटन पर टैप करें</string>
-    <string name="hotspot_page_step_2">डाउनलोड पूरा होने का इंतज़ार करें</string>
-    <string name="hotspot_page_step_3">डाउनलोड की गई APK फ़ाइल खोलें</string>
-    <string name="hotspot_page_step_4">पूछे जाने पर, अपने ब्राउज़र के लिए “अनजान ऐप्लिकेशन इंस्टॉल करने की अनुमति” चालू करें</string>
-    <string name="hotspot_page_step_5">इंस्टॉल करने के निर्देशों का पालन करें</string>
-    <string name="hotspot_page_note_title">ध्यान दें:</string>
-    <string name="hotspot_page_note_body">अगर bitchat पहले से इंस्टॉल है, तो यह वर्शन इंस्टॉल करने से पहले आपको उसे अनइंस्टॉल करना पड़ सकता है। ज़रूरत हो तो अपने डेटा का बैकअप ज़रूर लें।</string>
+    <string name="hotspot_page_offline">इंटरनेट की ज़रूरत नहीं</string>
+    <string name="hotspot_page_steps_title">डाउनलोड के बाद</string>
+    <string name="hotspot_page_step_1_title">फ़ाइल खोलें</string>
+    <string name="hotspot_page_step_1_body">यह आपके ब्राउज़र के डाउनलोड में है।</string>
+    <string name="hotspot_page_step_2_title">Android पूछे, तो अनुमति दें</string>
+    <string name="hotspot_page_step_2_body">अपने ब्राउज़र के लिए “अनजान ऐप्लिकेशन इंस्टॉल करने की अनुमति” चालू करें।</string>
+    <string name="hotspot_page_step_3_title">“इंस्टॉल करें” पर टैप करें</string>
+    <string name="hotspot_page_step_3_body">फिर bitchat खोलें और हाय कहें।</string>
+    <string name="hotspot_page_note_title">bitchat पहले से है?</string>
+    <string name="hotspot_page_note_body">शायद आपको पहले उसे अनइंस्टॉल करना पड़े। इससे उसके संदेश मिट जाते हैं।</string>
     <string name="hotspot_page_apk_missing">APK फ़ाइल नहीं मिली</string>
 
     <!-- Offline app sharing over a hotspot -->

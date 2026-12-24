@@ -996,19 +996,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">bitchat\'i indir</string>
-    <string name="hotspot_page_subtitle">Güvenli mesh mesajlaşma</string>
-    <string name="hotspot_page_version">Sürüm</string>
-    <string name="hotspot_page_version_unknown">Bilinmiyor</string>
-    <string name="hotspot_page_size">Boyut</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">Yükleme yönergeleri</string>
-    <string name="hotspot_page_step_1">Yukarıdaki indirme düğmesine dokun</string>
-    <string name="hotspot_page_step_2">İndirmenin tamamlanmasını bekle</string>
-    <string name="hotspot_page_step_3">İndirilen APK dosyasını aç</string>
-    <string name="hotspot_page_step_4">İstenirse tarayıcın için “Bilinmeyen uygulamaları yükleme” seçeneğini aç</string>
-    <string name="hotspot_page_step_5">Yükleme adımlarını izle</string>
-    <string name="hotspot_page_note_title">Not:</string>
-    <string name="hotspot_page_note_body">bitchat zaten yüklüyse bu sürümü yüklemeden önce onu kaldırman gerekebilir. Gerekirse verilerini yedekle.</string>
+    <string name="hotspot_page_offline">İnternet gerekmez</string>
+    <string name="hotspot_page_steps_title">İndirdikten sonra</string>
+    <string name="hotspot_page_step_1_title">Dosyayı aç</string>
+    <string name="hotspot_page_step_1_body">Tarayıcının indirilenler bölümünde.</string>
+    <string name="hotspot_page_step_2_title">Android sorarsa izin ver</string>
+    <string name="hotspot_page_step_2_body">Tarayıcın için “Bilinmeyen uygulamaları yükleme” seçeneğini aç.</string>
+    <string name="hotspot_page_step_3_title">“Yükle” düğmesine dokun</string>
+    <string name="hotspot_page_step_3_body">Sonra bitchat\'i aç ve selam ver.</string>
+    <string name="hotspot_page_note_title">bitchat zaten var mı?</string>
+    <string name="hotspot_page_note_body">Önce onu kaldırman gerekebilir. Bu, içindeki mesajları siler.</string>
     <string name="hotspot_page_apk_missing">APK dosyası bulunamadı</string>
 
     <!-- Offline app sharing over a hotspot -->

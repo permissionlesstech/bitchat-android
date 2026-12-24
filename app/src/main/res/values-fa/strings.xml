@@ -996,19 +996,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">دانلود bitchat</string>
-    <string name="hotspot_page_subtitle">پیام‌رسانی امن مِش</string>
-    <string name="hotspot_page_version">نسخه</string>
-    <string name="hotspot_page_version_unknown">نامشخص</string>
-    <string name="hotspot_page_size">حجم</string>
     <string name="hotspot_page_size_mb">%1$d مگابایت</string>
-    <string name="hotspot_page_steps_title">راهنمای نصب</string>
-    <string name="hotspot_page_step_1">روی دکمهٔ دانلود در بالا بزنید</string>
-    <string name="hotspot_page_step_2">صبر کنید تا دانلود کامل شود</string>
-    <string name="hotspot_page_step_3">فایل APK دانلودشده را باز کنید</string>
-    <string name="hotspot_page_step_4">اگر از شما خواسته شد، «نصب برنامه‌های ناشناس» را برای مرورگر خود فعال کنید</string>
-    <string name="hotspot_page_step_5">مراحل نصب را دنبال کنید</string>
-    <string name="hotspot_page_note_title">توجه:</string>
-    <string name="hotspot_page_note_body">اگر bitchat از قبل نصب است، شاید لازم باشد پیش از نصب این نسخه ابتدا آن را حذف کنید. در صورت نیاز، از داده‌های خود پشتیبان بگیرید.</string>
+    <string name="hotspot_page_offline">بدون نیاز به اینترنت</string>
+    <string name="hotspot_page_steps_title">پس از دانلود</string>
+    <string name="hotspot_page_step_1_title">فایل را باز کنید</string>
+    <string name="hotspot_page_step_1_body">فایل در دانلودهای مرورگر شماست.</string>
+    <string name="hotspot_page_step_2_title">اگر اندروید پرسید، اجازه دهید</string>
+    <string name="hotspot_page_step_2_body">«نصب برنامه‌های ناشناس» را برای مرورگر خود فعال کنید.</string>
+    <string name="hotspot_page_step_3_title">روی «نصب» بزنید</string>
+    <string name="hotspot_page_step_3_body">سپس bitchat را باز کنید و سلام کنید.</string>
+    <string name="hotspot_page_note_title">از قبل bitchat دارید؟</string>
+    <string name="hotspot_page_note_body">شاید لازم باشد ابتدا آن را حذف کنید. با این کار پیام‌های آن پاک می‌شوند.</string>
     <string name="hotspot_page_apk_missing">فایل APK پیدا نشد</string>
 
     <!-- Offline app sharing over a hotspot -->
