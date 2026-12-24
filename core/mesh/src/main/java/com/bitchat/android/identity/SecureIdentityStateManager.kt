@@ -81,20 +81,6 @@ class SecureIdentityStateManager {
 
         private val sha256ThreadLocal = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
 
-        private fun isHex64(value: String, lowercaseOnly: Boolean = false): Boolean {
-            if (value.length != 64) return false
-            for (i in 0 until 64) {
-                val c = value[i]
-                val valid = if (lowercaseOnly) {
-                    (c in '0'..'9') || (c in 'a'..'f')
-                } else {
-                    (c in '0'..'9') || (c in 'a'..'f') || (c in 'A'..'F')
-                }
-                if (!valid) return false
-            }
-            return true
-        }
-
         /**
          * Opens an [EncryptedSharedPreferences] store backed by the shared AndroidKeyStore master
          * key, serialized against both concurrent MasterKey creation and [SandboxWipe] exclusive
@@ -311,7 +297,7 @@ class SecureIdentityStateManager {
      */
     fun isValidFingerprint(fingerprint: String): Boolean {
         // SHA-256 fingerprint should be 64 hex characters
-        return isHex64(fingerprint)
+        return IdentityKeyValidation.isHex64(fingerprint)
     }
 
     // MARK: - Verified Fingerprints
@@ -356,11 +342,11 @@ class SecureIdentityStateManager {
         val pid = peerID.lowercase()
         val entries = readCachedStringSet(KEY_CACHED_PEER_NOISE_KEYS)
         val entry = entries.firstOrNull { it.startsWith("$pid=") } ?: return null
-        return entry.substringAfter('=').takeIf { isHex64(it) }
+        return entry.substringAfter('=').takeIf { IdentityKeyValidation.isHex64(it) }
     }
 
     fun cachePeerNoiseKey(peerID: String, noiseKeyHex: String) {
-        if (!isHex64(noiseKeyHex)) return
+        if (!IdentityKeyValidation.isHex64(noiseKeyHex)) return
         updateCache(KEY_CACHED_PEER_NOISE_KEYS, '=', mapOf(peerID.lowercase() to noiseKeyHex.lowercase()))
     }
 
@@ -373,7 +359,7 @@ class SecureIdentityStateManager {
 
     fun cacheNoiseFingerprint(noiseKeyHex: String, fingerprint: String) {
         if (!isValidFingerprint(fingerprint)) return
-        if (!isHex64(noiseKeyHex)) return
+        if (!IdentityKeyValidation.isHex64(noiseKeyHex)) return
         updateCache(KEY_CACHED_NOISE_FINGERPRINTS, '=', mapOf(noiseKeyHex.lowercase() to fingerprint))
     }
 
@@ -415,7 +401,7 @@ class SecureIdentityStateManager {
         updateCache(KEY_CACHED_PEER_FINGERPRINTS, ':', valid.associate {
             it.peerID.lowercase() to it.fingerprint
         })
-        val withKeys = valid.filter { it.noiseKeyHex != null && isHex64(it.noiseKeyHex) }
+        val withKeys = valid.filter { it.noiseKeyHex != null && IdentityKeyValidation.isHex64(it.noiseKeyHex) }
         updateCache(KEY_CACHED_PEER_NOISE_KEYS, '=', withKeys.associate {
             it.peerID.lowercase() to it.noiseKeyHex!!.lowercase()
         })
@@ -510,7 +496,7 @@ class SecureIdentityStateManager {
                 PeerCapabilities(java.lang.Long.parseUnsignedLong(fields[1], 16))
             }.getOrNull() ?: return@synchronized null
             val signingKeyHex = fields[2]
-            if (!isHex64(signingKeyHex, lowercaseOnly = true)) return@synchronized null
+            if (!IdentityKeyValidation.isHex64(signingKeyHex, lowercaseOnly = true)) return@synchronized null
             val signingKey = signingKeyHex.dataFromHexString()
                 ?: return@synchronized null
             AuthenticatedPeerState(capabilities, signingKey)
@@ -529,40 +515,12 @@ class SecureIdentityStateManager {
     /**
      * Validate that a public key is valid for Curve25519
      */
-    fun validatePublicKey(publicKey: ByteArray): Boolean {
-        if (publicKey.size != 32) return false
-        
-        // Check for all-zero key (invalid point)
-        if (publicKey.all { it == 0.toByte() }) return false
-        
-        // Check for other known invalid points
-        val invalidPoints = setOf(
-            ByteArray(32) { 0x00.toByte() }, // All zeros
-            ByteArray(32) { 0xFF.toByte() }, // All ones
-            // Add other known invalid Curve25519 points if needed
-        )
-        
-        return !invalidPoints.any { it.contentEquals(publicKey) }
-    }
-    
+    fun validatePublicKey(publicKey: ByteArray): Boolean = IdentityKeyValidation.validatePublicKey(publicKey)
+
     /**
      * Validate that a private key is valid for Curve25519
      */
-    fun validatePrivateKey(privateKey: ByteArray): Boolean {
-        if (privateKey.size != 32) return false
-        
-        // Check for all-zero key
-        if (privateKey.all { it == 0.toByte() }) return false
-        
-        // Check that clamping bits are correct for Curve25519
-        val clampedKey = privateKey.clone()
-        clampedKey[0] = (clampedKey[0].toInt() and 248).toByte()
-        clampedKey[31] = (clampedKey[31].toInt() and 127).toByte()
-        clampedKey[31] = (clampedKey[31].toInt() or 64).toByte()
-        
-        // After clamping, the key should not be all zeros
-        return !clampedKey.all { it == 0.toByte() }
-    }
+    fun validatePrivateKey(privateKey: ByteArray): Boolean = IdentityKeyValidation.validatePrivateKey(privateKey)
     
     // MARK: - Debug Information
     
