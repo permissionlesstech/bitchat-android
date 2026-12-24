@@ -9,7 +9,6 @@
 1287 app/src/main/java/com/bitchat/android/ui/InputComponents.kt
 1267 app/src/main/java/com/bitchat/android/ui/AboutSheet.kt
 1186 core/mesh/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt
-1107 app/src/main/java/com/bitchat/android/chat/MediaSendingManager.kt
 1071 app/src/main/java/com/bitchat/android/bridge/BridgeRuntime.kt
 1039 app/src/main/java/com/bitchat/android/ui/GeohashPickerActivity.kt
 1036 app/src/main/java/com/bitchat/android/ui/MeshPeerListSheet.kt
