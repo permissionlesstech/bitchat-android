@@ -240,6 +240,8 @@
     <string name="command_pass_next">نواں پاس ورڈ لکھو، فیر بھیجو</string>
     <string name="erase_everything">سب کجھ مٹاؤ</string>
     <string name="chat_empty_mesh">حالے نیڑے کوئی نئیں</string>
+    <string name="chat_empty_mesh_next">نیڑے کسے نوں bitchat کھولن لئی آکھو، یا کسے چینل وچ انٹرنیٹ راہیں گل کرو۔</string>
+    <string name="chat_empty_mesh_channels">چینل کھولو</string>
     <string name="chat_empty">حالے کوئی سنیہا نئیں</string>
     <string name="chat_empty_private">سلام آکھو</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -325,8 +327,8 @@
     <string name="cd_delivery_partial">سنیہا جا رہیا اے، %2$d وچوں %1$d حصے پہنچ گئے</string>
     <string name="a11y_incoming_message">%1$s دا نواں سنیہا: %2$s</string>
     <string name="a11y_incoming_voice_message">آواز والا سنیہا</string>
-    <string name="offline_not_in_mesh">آف لائن · میش وچ نئیں</string>
-    <string name="offline_reachable_via_nostr">میش توں آف لائن · Nostr دستیاب</string>
+    <string name="offline_not_in_mesh">نیڑے نئیں</string>
+    <string name="offline_reachable_via_nostr">انٹرنیٹ راہیں</string>
     <string name="delete">مٹاؤ</string>
     <string name="clear">صاف کرو</string>
     <string name="loading_conversations">نجی گلاں باتاں لوڈ ہو رہیاں نیں…</string>
@@ -406,11 +408,11 @@
     <string name="wipe_incomplete_retrying">مٹ رہیا اے…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 کھولو / سیو کرو</string>
     <string name="cd_save_current_image">موجودہ تصویر سیو کرو</string>
+    <string name="cd_share_photo">تصویر شیئر کرو</string>
     <string name="cd_close">بند کرو</string>
-    <string name="toast_image_saved">تصویر ڈاؤن لوڈز وچ سیو ہو گئی</string>
-    <string name="toast_failed_to_save_image">تصویر سیو نئیں ہو سکی</string>
+    <string name="toast_saved_to_downloads">ڈاؤن لوڈز وچ سیو ہو گیا</string>
+    <string name="toast_not_saved">سیو نئیں ہویا۔ فیر کوشش کرو۔</string>
     <string name="cd_image_index_of">تصویر، %2$d وچوں %1$d</string>
 
     <!-- About sheet -->
@@ -492,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">شیئر لئی تیار • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% ڈاؤن لوڈ ہو گیا</string>
-    <string name="prepare_apk_source_installed">شیئر ہون والی فائل: ایہہ انسٹال ہویا APK</string>
-    <string name="prepare_apk_source_installed_arm64">شیئر ہون والی فائل: ایہہ انسٹال ہویا APK • صرف ARM64 ڈیوائساں</string>
-    <string name="prepare_apk_source_downloaded">شیئر ہون والی فائل: ڈاؤن لوڈ کیتا تصدیق شدہ یونیورسل APK</string>
-    <string name="prepare_apk_update_available">ورژن %1$s دستیاب اے۔ تُسی ایہو APK شیئر کردے رہ سکدے او یا اپ ڈیٹ ڈاؤن لوڈ کر سکدے او۔</string>
+    <string name="prepare_apk_source_installed">ایس فون دا ورژن</string>
+    <string name="prepare_apk_source_installed_arm64">ایس فون دا ورژن، صرف نویں فوناں لئی</string>
+    <string name="prepare_apk_source_downloaded">ڈاؤن لوڈ کیتا ورژن، ہر فون لئی</string>
+    <string name="prepare_apk_update_available">ورژن %1$s دستیاب اے۔ تُسی ایہو ورژن شیئر کردے رہ سکدے او یا اپ ڈیٹ ڈاؤن لوڈ کر سکدے او۔</string>
     <string name="prepare_apk_update_warning">نواں ورژن دستیاب اے</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">یونیورسل APK ڈاؤن لوڈ کرو</string>
+    <string name="prepare_apk_get_universal">ہر فون لئی ورژن ڈاؤن لوڈ کرو</string>
     <string name="prepare_apk_retry">دوبارہ ڈاؤن لوڈ کرو</string>
     <string name="prepare_apk_status_downloading">ڈاؤن لوڈ ہو رہیا اے… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -510,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">دستخط دی تصدیق ہو رہی اے…</string>
     <string name="prepare_apk_stop">ڈاؤن لوڈ روکو</string>
     <string name="prepare_apk_button_delete">مٹاؤ</string>
-    <string name="prepare_apk_dialog_title">یونیورسل APK ڈاؤن لوڈ کرنا اے؟</string>
-    <string name="prepare_apk_update_dialog_title">نواں یونیورسل APK ڈاؤن لوڈ کرنا اے؟</string>
-    <string name="prepare_apk_dialog_message_unknown_size">ایہدے نال مقرر ذریعے توں تصدیق شدہ یونیورسل APK ڈاؤن لوڈ ہووے گا۔ ایہہ صرف اک وار کرنا اے۔</string>
-    <string name="prepare_apk_update_dialog_message">ورژن %1$s GitHub تے دستیاب اے (%2$d MB)۔ ڈاؤن لوڈ دے دوران وی تُسی موجودہ APK شیئر کر سکدے او۔</string>
+    <string name="prepare_apk_dialog_title">ایپ ڈاؤن لوڈ کرنی اے؟</string>
+    <string name="prepare_apk_update_dialog_title">نواں ورژن ڈاؤن لوڈ کرنا اے؟</string>
+    <string name="prepare_apk_dialog_message_unknown_size">bitchat دا اوہ ورژن ڈاؤن لوڈ ہووے گا جیہڑا ہر فون تے چلدا اے۔ ایہہ صرف اک واری کرنا پیندا اے۔</string>
+    <string name="prepare_apk_update_dialog_message">ورژن %1$s GitHub تے دستیاب اے (%2$d MB)۔ ڈاؤن لوڈ دے دوران وی تُسی موجودہ ورژن شیئر کر سکدے او۔</string>
     <string name="prepare_apk_dialog_confirm">ڈاؤن لوڈ کرو</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -521,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s نے عارضی طور تے درخواستاں محدود کر دتیاں نیں۔ بعد وچ دوبارہ کوشش کرو۔</string>
-    <string name="prepare_apk_error_no_universal">%1$s تے حالے یونیورسل APK موجود نئیں۔</string>
+    <string name="prepare_apk_error_no_universal">%1$s اُتے ہن ایپ ڈاؤن لوڈ لئی دستیاب نئیں۔</string>
     <string name="prepare_apk_error_http">%1$s توں ڈاؤن لوڈ ناکام: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">ڈاؤن لوڈ ناکام رہیا۔ دوبارہ کوشش کرو۔</string>
     <string name="prepare_apk_error_storage_needed">سٹوریج گھٹ اے: %1$s MB چاہیدی اے، %2$s MB خالی اے۔</string>
-    <string name="prepare_apk_error_no_sources">APK ڈاؤن لوڈ دا کوئی ذریعہ مقرر نئیں۔</string>
     <string name="prepare_apk_error_tor_connecting">Tor حالے جڑ رہیا اے۔ جدوں تیار ہو جاوے، دوبارہ کوشش کرو۔</string>
-    <string name="prepare_apk_error_no_url">%1$s تے APK دا کوئی کم دا URL نئیں۔</string>
     <string name="prepare_apk_error_unreachable">%1$s نال رابطہ نئیں ہو سکیا۔</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s نے اک غیر محفوظ URL ول بھیج دتا۔</string>
     <string name="prepare_apk_error_resume_rejected">%1$s نے سیو کیتی تھاں توں ڈاؤن لوڈ جاری رکھن توں انکار کر دتا۔ اگلی کوشش وچ ڈاؤن لوڈ شروع توں ہووے گا۔</string>
     <string name="prepare_apk_error_incomplete">%1$s توں ڈاؤن لوڈ پورا ہون توں پہلاں رک گیا۔ اوتھوں ای جاری رکھیا جا سکدا اے۔</string>
     <string name="prepare_apk_error_invalid_resume">%1$s نے ڈاؤن لوڈ جاری رکھن دا غلط جواب دتا۔ اگلی کوشش وچ ڈاؤن لوڈ شروع توں ہووے گا۔</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s توں ملے APK تے bitchat دی بھروسے والی ریلیز کنجی دے دستخط نئیں نیں۔</string>
-    <string name="prepare_apk_error_not_universal">%1$s نے یونیورسل APK دی تھاں کسے خاص آرکیٹیکچر دا APK دتا۔</string>
-    <string name="prepare_apk_error_apk_unreadable">ڈاؤن لوڈ کیتا APK پڑھیا نئیں جا سکیا۔</string>
-    <string name="prepare_apk_error_not_bitchat">ڈاؤن لوڈ کیتی فائل bitchat دا APK نئیں اے۔</string>
-    <string name="prepare_apk_error_no_version">ڈاؤن لوڈ کیتے APK وچ ورژن دی جانکاری نئیں اے۔</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s دی فائل اُتے bitchat دے دستخط نئیں۔</string>
+    <string name="prepare_apk_error_unusable">ڈاؤن لوڈ کیتی فائل ورتی نئیں جا سکدی۔</string>
     <string name="prepare_apk_error_source_failed">%1$s توں ڈاؤن لوڈ ناکام رہیا۔</string>
-    <string name="prepare_apk_error_all_sources">APK دے سارے مقرر ذریعے ناکام رہے۔</string>
-    <string name="prepare_apk_delete_confirm">سیو کیتا APK مٹاؤنا اے؟</string>
+    <string name="prepare_apk_error_all_sources">ایپ ڈاؤن لوڈ نئیں ہو سکی۔ بعد وچ فیر کوشش کرو۔</string>
+    <string name="prepare_apk_delete_confirm">ڈاؤن لوڈ کیتی ایپ مٹانی اے؟</string>
     <string name="prepare_apk_delete_message">ایہدے نال تقریباً %1$d MB تھاں خالی ہووے گی۔</string>
     <string name="prepare_apk_download_interrupted">ڈاؤن لوڈ رک گیا</string>
     <string name="prepare_apk_download_cancelled">ڈاؤن لوڈ منسوخ ہو گیا</string>
-    <string name="apk_download_notification_title">یونیورسل APK ڈاؤن لوڈ ہو رہیا اے</string>
-    <string name="apk_download_channel_name">APK ڈاؤن لوڈ</string>
+    <string name="apk_download_notification_title">bitchat ڈاؤن لوڈ ہو رہی اے</string>
+    <string name="apk_download_channel_name">ایپ ڈاؤن لوڈز</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">ہاٹ سپاٹ راہیں شیئر کرو</string>
@@ -557,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">کنکشن توڑ کے شروع کرو</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">سدھا Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">سدھا Bluetooth</string>
-    <string name="cd_routed_mesh">میش راہیں</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi راہیں نیڑے</string>
+    <string name="cd_direct_bluetooth">Bluetooth راہیں نیڑے</string>
+    <string name="cd_routed_mesh">دوجے فوناں راہیں نیڑے</string>
     <string name="cd_open_map">نقشہ کھولو</string>
     <string name="cd_remove_bookmark">بُک مارک ہٹاؤ</string>
     <string name="notification_action_quit_bitchat">bitchat بند کرو</string>
@@ -607,6 +604,8 @@
     <string name="reply_preview_voice">آواز والا سنیہا</string>
     <string name="reply_preview_file">فائل</string>
     <string name="action_save_photo_title">تصویر سیو کرو</string>
+    <string name="action_save_file_title">فائل سیو کرو</string>
+    <string name="action_view_profile">پروفائل ویکھو</string>
     <string name="action_copy_message_title">سنیہا کاپی کرو</string>
     <string name="action_block_title">%1$s نوں بلاک کرو</string>
     <string name="action_private_message_title">%1$s نوں سنیہا بھیجو</string>
@@ -737,7 +736,7 @@
     <string name="place_feed_picker_bookmarks">بُک مارک کیتے</string>
     <string name="place_feed_picker_custom">کوئی وی geohash</string>
     <string name="place_feed_picker_invalid">ایہہ geohash ٹھیک نئیں</string>
-    <string name="place_feed_picker_open">کھولو</string>
+    <string name="action_open">کھولو</string>
     <string name="place_feed_enable_location">میری لوکیشن ورتو</string>
     <string name="place_feed_enable_location_desc">ایسے ڈیوائس تے رہندی اے</string>
     <string name="place_feed_settings_title">سیٹنگاں</string>
@@ -828,6 +827,7 @@
     <string name="verify_tab_my_qr">میرا QR</string>
     <string name="verify_tab_scan">سکین</string>
     <string name="verify_my_qr_title">میری تصدیق لئی سکین کرو</string>
+    <string name="qr_enlarge">وڈا کرن لئی ٹیپ کرو</string>
     <string name="verify_scan_prompt_friend">کسے ہور دا QR سکین کرو</string>
     <string name="verify_scan_someone">کسے ہور دا QR سکین کرو</string>
     <string name="verify_remove">تصدیق ہٹاؤ</string>
@@ -910,7 +910,7 @@
     <string name="cancel">منسوخ کرو</string>
     <string name="tor_not_available_in_this_build">ایپ دے ایس بلڈ وچ Tor دستیاب نئیں</string>
     <string name="checking">جانچ ہو رہی اے…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK تیار نئیں۔ پہلاں اوہنوں تیار کرو۔</string>
+    <string name="apk_not_ready_please_prepare_it_first">ایپ حالے شیئر کرن لئی تیار نئیں۔ پہلاں اوہنوں ڈاؤن لوڈ کرو۔</string>
 
     <!-- Plurals -->
 
@@ -959,6 +959,7 @@
     <string name="walkie_a11y_next_channel">اگلا چینل</string>
     <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
     <string name="walkie_alone_title">حالے کوئی رینج وچ نئیں</string>
+    <string name="walkie_alone_hint">نیڑے کسے نوں bitchat کھولن لئی آکھو۔ اوہدے نظر آندیاں ای تُسی گل کر سکدے او۔</string>
     <string name="nearby_card_title">نیڑے دی گل بات چالو کرو</string>
     <string name="nearby_card_body">بلوٹوتھ راہیں آلے دوالے دے لوکاں نوں سنیہا گھلو۔ انٹرنیٹ دی لوڑ نہیں۔</string>
     <string name="nearby_card_location_note">بلوٹوتھ آلے لبھن لئی Android نوں مقام تک رسائی وی چاہیدی اے۔ bitchat کدے وی تہاڈا پِچھا نہیں کردا۔</string>
@@ -982,7 +983,7 @@
     <string name="background_restricted">بند ہون تے Android bitchat نوں روک سکدا اے</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">میش پُل</string>
-    <string name="about_mesh_bridge_desc">نیڑے دے وکھو وکھ میش انٹرنیٹ راہیں جوڑدا اے تے آف لائن پیئراں نوں لوکیشن چینلاں لئی انٹرنیٹ دیندا اے</string>
+    <string name="about_mesh_bridge_desc">نیڑے دے فوناں دے گروپاں نوں انٹرنیٹ راہیں جوڑدا اے تے بغیر انٹرنیٹ والے فوناں نوں لوکیشن چینل ورتن دیندا اے</string>
     <string name="about_mesh_bridge_cell">ملاپ دا خانہ: %1$s</string>
     <string name="about_mesh_bridge_no_cell">حالے ملاپ دا کوئی خانہ نئیں — لوکیشن دی اجازت یا نیڑے پُل والا کوئی پیئر چاہیدا اے</string>
     <string name="bridge_people_section_title">پُل دے پار</string>
@@ -1027,7 +1028,7 @@
     <string name="hotspot_instructions_2">اپنی ڈیوائس تے ویب براؤزر کھولو</string>
     <string name="hotspot_instructions_3">اُتے دتا URL کھولو یا QR کوڈ سکین کرو</string>
     <string name="hotspot_instructions_4">“Download bitchat” تے ٹیپ کرو</string>
-    <string name="hotspot_instructions_5">ڈاؤن لوڈ کیتا APK انسٹال کرو</string>
+    <string name="hotspot_instructions_5">ڈاؤن لوڈ کیتی ایپ انسٹال کرو</string>
     <string name="hotspot_error_title">خرابی</string>
     <string name="cd_cancel_recording">ریکارڈنگ منسوخ کرو</string>
     <string name="voice_live_label">لائیو</string>

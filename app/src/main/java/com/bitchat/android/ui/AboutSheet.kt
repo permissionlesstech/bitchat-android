@@ -71,6 +71,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +107,7 @@ import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.hotspot.HotspotActivity
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
+import com.bitchat.android.net.ArtiTorManager.TorState
 import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.nostr.NostrProofOfWork
 import com.bitchat.android.nostr.PoWPreferenceManager
@@ -694,6 +698,11 @@ private fun NetworkGroup() {
     }
     val bridgeState by bridgeRuntime.uiState.collectAsStateWithLifecycle()
 
+    // The preference flips before Arti reacts, so avoid flashing "off".
+    val torDisplay = torStatusDisplay(
+        if (torStatus.mode == TorMode.OFF) torStatus.copy(mode = TorMode.ON) else torStatus
+    )
+
     PaperGroup(
         modifier = Modifier
             .padding(horizontal = AboutHorizontalPadding)
@@ -715,18 +724,17 @@ private fun NetworkGroup() {
             },
             enabled = torAvailable,
             statusIndicator = if (torMode.value == TorMode.ON) {
-                {
-                    // The preference flips before Arti reacts, so avoid flashing "off".
-                    val display = torStatusDisplay(
-                        if (torStatus.mode == TorMode.OFF) torStatus.copy(mode = TorMode.ON) else torStatus
-                    )
-                    PaperDot(
-                        color = display.color,
-                        modifier = Modifier.semantics { contentDescription = display.label }
-                    )
-                }
+                { PaperDot(color = torDisplay.color) }
             } else null
         )
+        RowDetail(visible = torMode.value == TorMode.ON) {
+            Text(
+                text = torDisplay.label.replaceFirstChar { it.titlecase(LocalConfiguration.current.locales[0]) },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (torStatus.state == TorState.ERROR) palette.accentRed else palette.inkMuted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
 
         PaperDivider(startInset = PaperRowDividerInset)
 
@@ -1093,7 +1101,6 @@ private fun ShareAppGroup() {
     if (apkUiState.showPrepareDialog) {
         PaperAlertDialog(
             onDismissRequest = { apkViewModel.onEvent(ApkUiEvent.DismissPrepareDialog) },
-            icon = PaperIcons.CloudDownload,
             title = stringResource(
                 if (availableUpdate != null) {
                     R.string.prepare_apk_update_dialog_title
@@ -1129,7 +1136,6 @@ private fun ShareAppGroup() {
         val sizeMB = (apkStatus as? ApkPreparationStatus.Ready)?.sizeMB ?: 0
         PaperAlertDialog(
             onDismissRequest = { apkViewModel.onEvent(ApkUiEvent.DismissDeleteDialog) },
-            icon = PaperIcons.Trash,
             title = stringResource(R.string.prepare_apk_delete_confirm),
             text = stringResource(R.string.prepare_apk_delete_message, sizeMB),
             confirm = PaperDialogAction(
@@ -1198,7 +1204,7 @@ fun PasswordPromptDialog(
                     placeholder = { Text(passwordLabel, style = MaterialTheme.typography.bodyLarge) },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     singleLine = true,
-                    shape = PaperShapes.Well,
+                    shape = PaperShapes.CardSmall,
                     colors = paperTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1224,7 +1230,6 @@ private fun ApkShareExplanationDialog(
 
         PaperAlertDialog(
             onDismissRequest = onDismiss,
-            icon = PaperIcons.Share,
             title = stringResource(R.string.share_apk_title),
             confirm = PaperDialogAction(
                 text = stringResource(R.string.share_apk_confirm),

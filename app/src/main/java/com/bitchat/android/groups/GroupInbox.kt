@@ -173,7 +173,7 @@ internal class GroupInbox(
             timestamp = Date(timestampMs),
             isPrivate = true,
             recipientNickname = group.name,
-            senderPeerID = member.fingerprint.take(16),
+            senderPeerID = member.fingerprint.take(BitchatGroup.SENDER_ID_LENGTH),
             // A reference keeps its shared ID once the content becomes a local path.
             wireMessageID = plaintext.messageID.takeIf { type != BitchatMessageType.Message }
         )

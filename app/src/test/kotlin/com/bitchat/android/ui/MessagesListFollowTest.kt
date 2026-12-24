@@ -69,6 +69,7 @@ class MessagesListFollowTest {
     private val meshService = mock<MeshService> { on { myPeerID } doReturn "0000000000000000" }
     private var messages by mutableStateOf(List(TimelineSize) { msg(it) })
     private var scrolledUp: Boolean? = null
+    private var unseen = 0
 
     private var forceScroll by mutableStateOf(false)
     private val replies = mutableListOf<String>()
@@ -82,6 +83,7 @@ class MessagesListFollowTest {
                 modifier = Modifier.size(360.dp, 640.dp),
                 conversationKey = "geo:test",
                 onScrolledUpChanged = { scrolledUp = it },
+                onUnseenCountChanged = { unseen = it },
                 reactionPicker = reactionPicker,
                 forceScrollToBottom = forceScroll,
                 onReply = { replies += it.id },
@@ -117,6 +119,40 @@ class MessagesListFollowTest {
         arriveAtCapacity(3)
 
         assertTrue("reader was yanked back to the latest message", scrolledUp ?: false)
+    }
+
+    @Test
+    fun `what arrives while the reader is further up is counted until they come back`() {
+        setContent()
+        arriveAtCapacity(2)
+        assertEquals("the reader saw these arrive", 0, unseen)
+
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(TimelineSize - 1)
+        compose.waitForIdle()
+        assertEquals("messages read before are not news", 0, unseen)
+
+        arriveAtCapacity(3, startIndex = TimelineSize + 2)
+        assertEquals(3, unseen)
+
+        forceScroll = !forceScroll
+        compose.waitForIdle()
+        assertEquals(0, unseen)
+    }
+
+    @Test
+    fun `nothing counts as new because the newest message was removed`() {
+        setContent()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(TimelineSize - 1)
+        compose.waitForIdle()
+
+        // As when its sender is blocked.
+        messages = messages.dropLast(2)
+        compose.waitForIdle()
+        assertEquals(0, unseen)
+
+        messages = messages + msg(TimelineSize)
+        compose.waitForIdle()
+        assertEquals(1, unseen)
     }
 
     @Test

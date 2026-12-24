@@ -240,6 +240,8 @@
     <string name="command_pass_next">नयाँ पासवर्ड लेखेर पठाउनुहोस्</string>
     <string name="erase_everything">सबै मेटाउनुहोस्</string>
     <string name="chat_empty_mesh">अझै नजिकै कोही छैन</string>
+    <string name="chat_empty_mesh_next">नजिकैको कसैलाई bitchat खोल्न भन्नुहोस्, वा कुनै च्यानलमा इन्टरनेटबाट कुराकानी गर्नुहोस्।</string>
+    <string name="chat_empty_mesh_channels">च्यानलहरू खोल्नुहोस्</string>
     <string name="chat_empty">अझै कुनै सन्देश छैन</string>
     <string name="chat_empty_private">नमस्ते भन्नुहोस्</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -325,8 +327,8 @@
     <string name="cd_delivery_partial">सन्देश पठाइँदै छ, %2$d मध्ये %1$d भाग पुग्यो</string>
     <string name="a11y_incoming_message">%1$s को नयाँ सन्देश: %2$s</string>
     <string name="a11y_incoming_voice_message">भ्वाइस सन्देश</string>
-    <string name="offline_not_in_mesh">अफलाइन · मेशमा छैन</string>
-    <string name="offline_reachable_via_nostr">मेशमा अफलाइन · Nostr उपलब्ध छ</string>
+    <string name="offline_not_in_mesh">नजिकै छैन</string>
+    <string name="offline_reachable_via_nostr">इन्टरनेटबाट</string>
     <string name="delete">मेटाउनुहोस्</string>
     <string name="clear">खाली गर्नुहोस्</string>
     <string name="loading_conversations">निजी कुराकानीहरू लोड हुँदै छन्…</string>
@@ -406,11 +408,11 @@
     <string name="wipe_incomplete_retrying">मेटाइँदै छ…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 खोल्नुहोस् / सेभ गर्नुहोस्</string>
     <string name="cd_save_current_image">यो तस्बिर सेभ गर्नुहोस्</string>
+    <string name="cd_share_photo">फोटो सेयर गर्नुहोस्</string>
     <string name="cd_close">बन्द गर्नुहोस्</string>
-    <string name="toast_image_saved">तस्बिर डाउनलोड फोल्डरमा सेभ भयो</string>
-    <string name="toast_failed_to_save_image">तस्बिर सेभ गर्न सकिएन</string>
+    <string name="toast_saved_to_downloads">डाउनलोड फोल्डरमा सेभ भयो</string>
+    <string name="toast_not_saved">सेभ भएन। फेरि प्रयास गर्नुहोस्।</string>
     <string name="cd_image_index_of">%2$d मध्ये %1$d नम्बरको तस्बिर</string>
 
     <!-- About sheet -->
@@ -492,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">सेयर गर्न तयार • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% डाउनलोड भयो</string>
-    <string name="prepare_apk_source_installed">सेयर गर्ने स्रोत: इन्स्टल भएको यही APK</string>
-    <string name="prepare_apk_source_installed_arm64">सेयर गर्ने स्रोत: इन्स्टल भएको यही APK • ARM64 डिभाइसका लागि मात्र</string>
-    <string name="prepare_apk_source_downloaded">सेयर गर्ने स्रोत: डाउनलोड गरी प्रमाणित गरिएको युनिभर्सल APK</string>
-    <string name="prepare_apk_update_available">संस्करण %1$s उपलब्ध छ। यही APK सेयर गरिरहन वा अपडेट डाउनलोड गर्न सक्नुहुन्छ।</string>
+    <string name="prepare_apk_source_installed">यस फोनको संस्करण</string>
+    <string name="prepare_apk_source_installed_arm64">यस फोनको संस्करण, नयाँ फोनका लागि मात्र</string>
+    <string name="prepare_apk_source_downloaded">डाउनलोड गरिएको संस्करण, सबै फोनका लागि</string>
+    <string name="prepare_apk_update_available">संस्करण %1$s उपलब्ध छ। तपाईं यही संस्करण सेयर गरिरहन वा अपडेट डाउनलोड गर्न सक्नुहुन्छ।</string>
     <string name="prepare_apk_update_warning">नयाँ संस्करण उपलब्ध छ</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">युनिभर्सल APK डाउनलोड गर्नुहोस्</string>
+    <string name="prepare_apk_get_universal">सबै फोनका लागि संस्करण डाउनलोड गर्नुहोस्</string>
     <string name="prepare_apk_retry">फेरि डाउनलोड गर्नुहोस्</string>
     <string name="prepare_apk_status_downloading">डाउनलोड हुँदै छ… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -510,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">हस्ताक्षर जाँचिँदै छ…</string>
     <string name="prepare_apk_stop">डाउनलोड रोक्नुहोस्</string>
     <string name="prepare_apk_button_delete">मेटाउनुहोस्</string>
-    <string name="prepare_apk_dialog_title">युनिभर्सल APK डाउनलोड गर्ने हो?</string>
-    <string name="prepare_apk_update_dialog_title">नयाँ युनिभर्सल APK डाउनलोड गर्ने हो?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">यसले तोकिएको स्रोतबाट प्रमाणित युनिभर्सल APK डाउनलोड गर्छ। यो एक पटक मात्र गरे पुग्छ।</string>
-    <string name="prepare_apk_update_dialog_message">GitHub मा संस्करण %1$s उपलब्ध छ (%2$d MB)। डाउनलोड हुँदा पनि अहिलेको APK सेयर गर्न मिल्छ।</string>
+    <string name="prepare_apk_dialog_title">एप डाउनलोड गर्ने?</string>
+    <string name="prepare_apk_update_dialog_title">नयाँ संस्करण डाउनलोड गर्ने?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">सबै फोनमा चल्ने bitchat को संस्करण डाउनलोड हुन्छ। यो एक पटक मात्र गर्नुपर्छ।</string>
+    <string name="prepare_apk_update_dialog_message">संस्करण %1$s GitHub मा उपलब्ध छ (%2$d MB)। डाउनलोड हुँदा पनि हालको संस्करण सेयर गर्न सक्नुहुन्छ।</string>
     <string name="prepare_apk_dialog_confirm">डाउनलोड गर्नुहोस्</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -521,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s ले अहिले अनुरोधहरू सीमित गरेको छ। पछि फेरि प्रयास गर्नुहोस्।</string>
-    <string name="prepare_apk_error_no_universal">%1$s मा अहिले युनिभर्सल APK छैन।</string>
+    <string name="prepare_apk_error_no_universal">%1$s मा अहिले एप डाउनलोडका लागि उपलब्ध छैन।</string>
     <string name="prepare_apk_error_http">%1$s बाट डाउनलोड हुन सकेन: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">डाउनलोड हुन सकेन। फेरि प्रयास गर्नुहोस्।</string>
     <string name="prepare_apk_error_storage_needed">भण्डारण पुगेन: %1$s MB चाहिन्छ, %2$s MB खाली छ।</string>
-    <string name="prepare_apk_error_no_sources">APK डाउनलोड गर्ने कुनै स्रोत तोकिएको छैन।</string>
     <string name="prepare_apk_error_tor_connecting">Tor अझै जोडिँदै छ। Tor तयार भएपछि फेरि प्रयास गर्नुहोस्।</string>
-    <string name="prepare_apk_error_no_url">%1$s मा काम लाग्ने APK URL छैन।</string>
     <string name="prepare_apk_error_unreachable">%1$s सँग सम्पर्क हुन सकेन।</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s ले असुरक्षित URL मा पठायो।</string>
     <string name="prepare_apk_error_resume_rejected">%1$s ले रोकिएको ठाउँबाट डाउनलोड जारी राख्न दिएन। अर्को पटक डाउनलोड सुरुदेखि हुनेछ।</string>
     <string name="prepare_apk_error_incomplete">पूरा फाइल नआउँदै %1$s बाट डाउनलोड रोकियो। यसलाई जारी राख्न सकिन्छ।</string>
     <string name="prepare_apk_error_invalid_resume">डाउनलोड जारी राख्न खोज्दा %1$s ले गलत जवाफ दियो। अर्को पटक डाउनलोड सुरुदेखि हुनेछ।</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s बाट आएको APK मा bitchat को विश्वसनीय रिलिज की को हस्ताक्षर छैन।</string>
-    <string name="prepare_apk_error_not_universal">%1$s ले चाहिएको युनिभर्सल APK को सट्टा निश्चित आर्किटेक्चरको APK दियो।</string>
-    <string name="prepare_apk_error_apk_unreadable">डाउनलोड गरिएको APK पढ्न सकिएन।</string>
-    <string name="prepare_apk_error_not_bitchat">डाउनलोड गरिएको फाइल bitchat को APK होइन।</string>
-    <string name="prepare_apk_error_no_version">डाउनलोड गरिएको APK मा संस्करणको जानकारी छैन।</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s बाट आएको फाइलमा bitchat को हस्ताक्षर छैन।</string>
+    <string name="prepare_apk_error_unusable">डाउनलोड गरिएको फाइल प्रयोग गर्न सकिँदैन।</string>
     <string name="prepare_apk_error_source_failed">%1$s बाट डाउनलोड हुन सकेन।</string>
-    <string name="prepare_apk_error_all_sources">तोकिएका कुनै पनि स्रोतबाट APK पाउन सकिएन।</string>
-    <string name="prepare_apk_delete_confirm">डाउनलोड गरिएको APK मेटाउने हो?</string>
+    <string name="prepare_apk_error_all_sources">एप डाउनलोड गर्न सकिएन। पछि फेरि प्रयास गर्नुहोस्।</string>
+    <string name="prepare_apk_delete_confirm">डाउनलोड गरिएको एप मेटाउने?</string>
     <string name="prepare_apk_delete_message">यसले लगभग %1$d MB भण्डारण खाली गर्छ।</string>
     <string name="prepare_apk_download_interrupted">डाउनलोड बीचमै रोकियो</string>
     <string name="prepare_apk_download_cancelled">डाउनलोड रद्द गरियो</string>
-    <string name="apk_download_notification_title">युनिभर्सल APK डाउनलोड हुँदै छ</string>
-    <string name="apk_download_channel_name">APK डाउनलोड</string>
+    <string name="apk_download_notification_title">bitchat डाउनलोड हुँदै छ</string>
+    <string name="apk_download_channel_name">एप डाउनलोडहरू</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">हटस्पटबाट सेयर गर्नुहोस्</string>
@@ -557,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">काटेर सुरु गर्नुहोस्</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">सिधै Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">सिधै Bluetooth</string>
-    <string name="cd_routed_mesh">मेशमा अरू डिभाइस हुँदै जोडिएको</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi बाट नजिकै</string>
+    <string name="cd_direct_bluetooth">Bluetooth बाट नजिकै</string>
+    <string name="cd_routed_mesh">अरू फोन हुँदै नजिकै</string>
     <string name="cd_open_map">नक्सा खोल्नुहोस्</string>
     <string name="cd_remove_bookmark">बुकमार्क हटाउनुहोस्</string>
     <string name="notification_action_quit_bitchat">bitchat बन्द गर्नुहोस्</string>
@@ -607,6 +604,8 @@
     <string name="reply_preview_voice">भ्वाइस सन्देश</string>
     <string name="reply_preview_file">फाइल</string>
     <string name="action_save_photo_title">फोटो सेभ गर्नुहोस्</string>
+    <string name="action_save_file_title">फाइल सेभ गर्नुहोस्</string>
+    <string name="action_view_profile">प्रोफाइल हेर्नुहोस्</string>
     <string name="action_copy_message_title">सन्देश कपी गर्नुहोस्</string>
     <string name="action_block_title">%1$s लाई ब्लक गर्नुहोस्</string>
     <string name="action_private_message_title">%1$s लाई सन्देश पठाउनुहोस्</string>
@@ -737,7 +736,7 @@
     <string name="place_feed_picker_bookmarks">बुकमार्क गरिएका</string>
     <string name="place_feed_picker_custom">जुनसुकै geohash</string>
     <string name="place_feed_picker_invalid">यो geohash मान्य छैन</string>
-    <string name="place_feed_picker_open">खोल्नुहोस्</string>
+    <string name="action_open">खोल्नुहोस्</string>
     <string name="place_feed_enable_location">मेरो लोकेसन प्रयोग गर्नुहोस्</string>
     <string name="place_feed_enable_location_desc">यही डिभाइसमा रहन्छ</string>
     <string name="place_feed_settings_title">सेटिङ</string>
@@ -828,6 +827,7 @@
     <string name="verify_tab_my_qr">मेरो QR</string>
     <string name="verify_tab_scan">स्क्यान</string>
     <string name="verify_my_qr_title">मलाई प्रमाणित गर्न स्क्यान गर्नुहोस्</string>
+    <string name="qr_enlarge">ठूलो पार्न ट्याप गर्नुहोस्</string>
     <string name="verify_scan_prompt_friend">अरू कसैको QR स्क्यान गर्नुहोस्</string>
     <string name="verify_scan_someone">अरू कसैको QR स्क्यान गर्नुहोस्</string>
     <string name="verify_remove">प्रमाणीकरण हटाउनुहोस्</string>
@@ -910,7 +910,7 @@
     <string name="cancel">रद्द गर्नुहोस्</string>
     <string name="tor_not_available_in_this_build">यो बिल्डमा Tor उपलब्ध छैन</string>
     <string name="checking">जाँचिँदै छ…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK तयार छैन। पहिले यसलाई तयार पार्नुहोस्।</string>
+    <string name="apk_not_ready_please_prepare_it_first">एप अझै सेयर गर्न तयार छैन। पहिले डाउनलोड गर्नुहोस्।</string>
 
     <!-- Plurals -->
 
@@ -959,6 +959,7 @@
     <string name="walkie_a11y_next_channel">अर्को च्यानल</string>
     <string name="walkie_a11y_previous_channel">अघिल्लो च्यानल</string>
     <string name="walkie_alone_title">अझै दायरामा कोही छैन</string>
+    <string name="walkie_alone_hint">नजिकैको कसैलाई bitchat खोल्न भन्नुहोस्। उहाँ देखिनासाथ बोल्न सक्नुहुन्छ।</string>
     <string name="nearby_card_title">नजिकको च्याट खोल्नुहोस्</string>
     <string name="nearby_card_body">ब्लुटुथमार्फत वरपरका मानिसहरूलाई सन्देश पठाउनुहोस्। इन्टरनेट चाहिँदैन।</string>
     <string name="nearby_card_location_note">ब्लुटुथ उपकरण खोज्न Android लाई स्थान पहुँच पनि चाहिन्छ। bitchat ले तपाईंलाई कहिल्यै ट्र्याक गर्दैन।</string>
@@ -982,7 +983,7 @@
     <string name="background_restricted">बन्द हुँदा Android ले bitchat रोक्न सक्छ</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">मेश ब्रिज</string>
-    <string name="about_mesh_bridge_desc">नजिकका छुट्टाछुट्टै मेशलाई इन्टरनेटबाट जोड्छ र लोकेसन च्यानलका लागि अफलाइन पियरसँग इन्टरनेट सेयर गर्छ</string>
+    <string name="about_mesh_bridge_desc">नजिकैका फोनका समूहहरूलाई इन्टरनेटबाट जोड्छ र इन्टरनेट नभएका फोनलाई लोकेसन च्यानल प्रयोग गर्न दिन्छ</string>
     <string name="about_mesh_bridge_cell">भेट्ने सेल: %1$s</string>
     <string name="about_mesh_bridge_no_cell">अझै भेट्ने सेल छैन — लोकेसनको अनुमति वा नजिकको ब्रिज पियर चाहिन्छ</string>
     <string name="bridge_people_section_title">ब्रिजपारि</string>
@@ -1027,7 +1028,7 @@
     <string name="hotspot_instructions_2">आफ्नो डिभाइसमा वेब ब्राउजर खोल्नुहोस्</string>
     <string name="hotspot_instructions_3">माथिको URL मा जानुहोस् वा QR कोड स्क्यान गर्नुहोस्</string>
     <string name="hotspot_instructions_4">\'Download bitchat\' मा ट्याप गर्नुहोस्</string>
-    <string name="hotspot_instructions_5">डाउनलोड गरिएको APK इन्स्टल गर्नुहोस्</string>
+    <string name="hotspot_instructions_5">डाउनलोड गरिएको एप इन्स्टल गर्नुहोस्</string>
     <string name="hotspot_error_title">त्रुटि</string>
     <string name="cd_cancel_recording">रेकर्डिङ रद्द गर्नुहोस्</string>
     <string name="voice_live_label">लाइभ</string>

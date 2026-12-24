@@ -256,6 +256,8 @@
     <string name="command_pass_next">Введіть новий пароль і надішліть</string>
     <string name="erase_everything">Стерти все</string>
     <string name="chat_empty_mesh">Поруч поки що нікого</string>
+    <string name="chat_empty_mesh_next">Попросіть когось поруч відкрити bitchat або спілкуйтеся через інтернет у каналі.</string>
+    <string name="chat_empty_mesh_channels">Відкрити канали</string>
     <string name="chat_empty">Повідомлень поки немає</string>
     <string name="chat_empty_private">Привітайтеся</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -343,8 +345,8 @@
     <string name="cd_delivery_partial">Повідомлення надсилається, доставлено частин: %1$d з %2$d</string>
     <string name="a11y_incoming_message">Нове повідомлення від %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Голосове повідомлення</string>
-    <string name="offline_not_in_mesh">Офлайн · немає в mesh</string>
-    <string name="offline_reachable_via_nostr">Немає в mesh · доступний Nostr</string>
+    <string name="offline_not_in_mesh">Не поруч</string>
+    <string name="offline_reachable_via_nostr">Через інтернет</string>
     <string name="delete">Видалити</string>
     <string name="clear">Очистити</string>
     <string name="loading_conversations">Завантажуємо приватні чати…</string>
@@ -424,11 +426,11 @@
     <string name="wipe_incomplete_retrying">Стираємо…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Відкрити / Зберегти</string>
     <string name="cd_save_current_image">Зберегти це зображення</string>
+    <string name="cd_share_photo">Поділитися фото</string>
     <string name="cd_close">Закрити</string>
-    <string name="toast_image_saved">Зображення збережено в папку «Завантаження»</string>
-    <string name="toast_failed_to_save_image">Не вдалося зберегти зображення</string>
+    <string name="toast_saved_to_downloads">Збережено в «Завантаження»</string>
+    <string name="toast_not_saved">Не збережено. Спробуйте ще раз.</string>
     <string name="cd_image_index_of">Зображення %1$d з %2$d</string>
 
     <!-- About sheet -->
@@ -510,13 +512,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Готово до надсилання • %1$s • %2$d МБ\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • завантажено %2$d%%</string>
-    <string name="prepare_apk_source_installed">Джерело: встановлений APK</string>
-    <string name="prepare_apk_source_installed_arm64">Джерело: встановлений APK • лише для пристроїв ARM64</string>
-    <string name="prepare_apk_source_downloaded">Джерело: завантажений і перевірений універсальний APK</string>
-    <string name="prepare_apk_update_available">Доступна версія %1$s. Можна й далі ділитися цим APK або завантажити оновлення.</string>
+    <string name="prepare_apk_source_installed">Версія на цьому телефоні</string>
+    <string name="prepare_apk_source_installed_arm64">Версія на цьому телефоні, лише для новіших телефонів</string>
+    <string name="prepare_apk_source_downloaded">Завантажена версія, для всіх телефонів</string>
+    <string name="prepare_apk_update_available">Доступна версія %1$s. Можна й далі ділитися цією або завантажити оновлення.</string>
     <string name="prepare_apk_update_warning">Доступна нова версія</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Завантажити універсальний APK</string>
+    <string name="prepare_apk_get_universal">Завантажити версію для всіх телефонів</string>
     <string name="prepare_apk_retry">Повторити завантаження</string>
     <string name="prepare_apk_status_downloading">Завантажуємо… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -528,10 +530,10 @@
     <string name="prepare_apk_phase_verifying_signature">Перевіряємо підпис…</string>
     <string name="prepare_apk_stop">Зупинити завантаження</string>
     <string name="prepare_apk_button_delete">Видалити</string>
-    <string name="prepare_apk_dialog_title">Завантажити універсальний APK?</string>
-    <string name="prepare_apk_update_dialog_title">Завантажити новішу версію універсального APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">З налаштованого джерела буде завантажено перевірений універсальний APK. Це потрібно зробити лише раз.</string>
-    <string name="prepare_apk_update_dialog_message">На GitHub доступна версія %1$s (%2$d МБ). Поки вона завантажується, можна ділитися поточним APK.</string>
+    <string name="prepare_apk_dialog_title">Завантажити застосунок?</string>
+    <string name="prepare_apk_update_dialog_title">Завантажити нову версію?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Буде завантажено версію bitchat, яка працює на всіх телефонах. Це потрібно зробити лише раз.</string>
+    <string name="prepare_apk_update_dialog_message">Версія %1$s доступна на GitHub (%2$d МБ). Під час завантаження можна й далі ділитися поточною версією.</string>
     <string name="prepare_apk_dialog_confirm">Завантажити</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -539,31 +541,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s: тимчасово перевищено ліміт запитів. Спробуйте пізніше.</string>
-    <string name="prepare_apk_error_no_universal">%1$s: універсального APK зараз немає.</string>
+    <string name="prepare_apk_error_no_universal">%1$s зараз не пропонує застосунок для завантаження.</string>
     <string name="prepare_apk_error_http">%1$s: помилка завантаження, HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Не вдалося завантажити. Спробуйте ще раз.</string>
     <string name="prepare_apk_error_storage_needed">Бракує місця: потрібно %1$s МБ, вільно %2$s МБ.</string>
-    <string name="prepare_apk_error_no_sources">Джерела для завантаження APK не налаштовано.</string>
     <string name="prepare_apk_error_tor_connecting">Tor ще підключається. Спробуйте, коли він буде готовий.</string>
-    <string name="prepare_apk_error_no_url">%1$s: немає придатного посилання на APK.</string>
     <string name="prepare_apk_error_unreachable">%1$s: не вдалося підключитися.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s: переспрямування на небезпечну адресу.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s: продовжити з місця зупинки не можна. Наступна спроба почне завантаження заново.</string>
     <string name="prepare_apk_error_incomplete">%1$s: завантаження обірвалося завчасно. Його можна продовжити.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s: хибна відповідь під час відновлення завантаження. Наступна спроба почне його заново.</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s: APK не підписано довіреним ключем bitchat.</string>
-    <string name="prepare_apk_error_not_universal">%1$s: отримано APK для однієї архітектури, а потрібен універсальний.</string>
-    <string name="prepare_apk_error_apk_unreadable">Не вдалося прочитати завантажений APK.</string>
-    <string name="prepare_apk_error_not_bitchat">Завантажений файл — не APK bitchat.</string>
-    <string name="prepare_apk_error_no_version">У завантаженому APK не вказано версію.</string>
+    <string name="prepare_apk_error_untrusted_key">Файл із %1$s не підписаний bitchat.</string>
+    <string name="prepare_apk_error_unusable">Завантажений файл не можна використати.</string>
     <string name="prepare_apk_error_source_failed">%1$s: не вдалося завантажити.</string>
-    <string name="prepare_apk_error_all_sources">Не вдалося завантажити APK з жодного джерела.</string>
-    <string name="prepare_apk_delete_confirm">Видалити збережений APK?</string>
+    <string name="prepare_apk_error_all_sources">Не вдалося завантажити застосунок. Спробуйте пізніше.</string>
+    <string name="prepare_apk_delete_confirm">Видалити завантажений застосунок?</string>
     <string name="prepare_apk_delete_message">Звільниться близько %1$d МБ.</string>
     <string name="prepare_apk_download_interrupted">Завантаження перервано</string>
     <string name="prepare_apk_download_cancelled">Завантаження скасовано</string>
-    <string name="apk_download_notification_title">Завантажується універсальний APK</string>
-    <string name="apk_download_channel_name">Завантаження APK</string>
+    <string name="apk_download_notification_title">Завантаження bitchat</string>
+    <string name="apk_download_channel_name">Завантаження застосунку</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Поділитися через точку доступу</string>
@@ -575,9 +572,9 @@
     <string name="hotspot_disconnect_confirm">Розірвати й запустити</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Напряму через Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Напряму через Bluetooth</string>
-    <string name="cd_routed_mesh">Через інші пристрої mesh</string>
+    <string name="cd_direct_wifi_aware">Поруч через Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Поруч через Bluetooth</string>
+    <string name="cd_routed_mesh">Поруч через інші телефони</string>
     <string name="cd_open_map">Відкрити карту</string>
     <string name="cd_remove_bookmark">Прибрати закладку</string>
     <string name="notification_action_quit_bitchat">Закрити bitchat</string>
@@ -625,6 +622,8 @@
     <string name="reply_preview_voice">Голосове повідомлення</string>
     <string name="reply_preview_file">Файл</string>
     <string name="action_save_photo_title">Зберегти фото</string>
+    <string name="action_save_file_title">Зберегти файл</string>
+    <string name="action_view_profile">Переглянути профіль</string>
     <string name="action_copy_message_title">Скопіювати повідомлення</string>
     <string name="action_block_title">Заблокувати %1$s</string>
     <string name="action_private_message_title">Написати %1$s</string>
@@ -757,7 +756,7 @@
     <string name="place_feed_picker_bookmarks">У закладках</string>
     <string name="place_feed_picker_custom">Будь-який геохеш</string>
     <string name="place_feed_picker_invalid">Неправильний геохеш</string>
-    <string name="place_feed_picker_open">Відкрити</string>
+    <string name="action_open">Відкрити</string>
     <string name="place_feed_enable_location">Використати мою геопозицію</string>
     <string name="place_feed_enable_location_desc">Залишається на цьому пристрої</string>
     <string name="place_feed_settings_title">Налаштування</string>
@@ -848,6 +847,7 @@
     <string name="verify_tab_my_qr">Мій QR</string>
     <string name="verify_tab_scan">Сканувати</string>
     <string name="verify_my_qr_title">Відскануйте, щоб перевірити мене</string>
+    <string name="qr_enlarge">Натисніть, щоб збільшити</string>
     <string name="verify_scan_prompt_friend">Відскануйте QR співрозмовника</string>
     <string name="verify_scan_someone">Відсканувати QR співрозмовника</string>
     <string name="verify_remove">Скасувати перевірку</string>
@@ -930,7 +930,7 @@
     <string name="cancel">Скасувати</string>
     <string name="tor_not_available_in_this_build">У цій збірці немає Tor</string>
     <string name="checking">Перевіряємо…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK не готовий. Спочатку підготуйте його.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Застосунком ще не можна поділитися. Спочатку завантажте його.</string>
 
     <!-- Plurals -->
 
@@ -981,6 +981,7 @@
     <string name="walkie_a11y_next_channel">Наступний канал</string>
     <string name="walkie_a11y_previous_channel">Попередній канал</string>
     <string name="walkie_alone_title">Поблизу поки що нікого</string>
+    <string name="walkie_alone_hint">Попросіть когось поруч відкрити bitchat. Говорити можна буде, щойно ця людина з’явиться.</string>
     <string name="nearby_card_title">Увімкнути чат поблизу</string>
     <string name="nearby_card_body">Пишіть людям поруч через Bluetooth. Інтернет не потрібен.</string>
     <string name="nearby_card_location_note">Щоб знаходити пристрої Bluetooth, Android також потребує доступу до місцезнаходження. bitchat ніколи вас не відстежує.</string>
@@ -1004,7 +1005,7 @@
     <string name="background_restricted">Android може зупинити bitchat, коли застосунок закрито</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Міст mesh</string>
-    <string name="about_mesh_bridge_desc">З’єднує сусідні острівці mesh через інтернет і ділиться інтернетом з офлайн-пристроями для геоканалів</string>
+    <string name="about_mesh_bridge_desc">З’єднує групи телефонів поблизу через інтернет і дає телефонам без інтернету змогу користуватися геоканалами</string>
     <string name="about_mesh_bridge_cell">Комірка зустрічі: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Комірки зустрічі поки немає — потрібен доступ до геопозиції або пристрій із мостом поруч</string>
     <string name="bridge_people_section_title">За мостом</string>
@@ -1049,7 +1050,7 @@
     <string name="hotspot_instructions_2">Відкрийте браузер на своєму пристрої</string>
     <string name="hotspot_instructions_3">Перейдіть за адресою вище або відскануйте QR-код</string>
     <string name="hotspot_instructions_4">Торкніться «Download bitchat»</string>
-    <string name="hotspot_instructions_5">Встановіть завантажений APK</string>
+    <string name="hotspot_instructions_5">Встановіть завантажений застосунок</string>
     <string name="hotspot_error_title">Помилка</string>
     <string name="cd_cancel_recording">Скасувати запис</string>
     <string name="voice_live_label">наживо</string>

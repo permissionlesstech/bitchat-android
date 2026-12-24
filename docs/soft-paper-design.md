@@ -94,7 +94,11 @@ components:
 - Every menu is a list of `PaperMenuAction`s: a glyph and a label per line with hairlines between
   them, red for what destroys, a check in a menu that picks one of several. A menu's shadow is at
   most 8dp tall, which is all the room a popup window has for it.
-- Focused fields share the message field's outline: `action` at 35% (50% at night).
+- `PaperAlertDialog` starts at one edge: title, text, then the buttons. It has no icon, which would
+  centre its title and make dialogs differ.
+- Focused fields share the message field's outline: `action` at 35% (50% at night). Every search
+  field is `SearchField`, a white pill with a button that empties it. A field in a form or dialog is
+  `PaperShapes.CardSmall`.
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
 - Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: messages, private
@@ -103,9 +107,9 @@ components:
   group, adding members, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
   which one they are in; a sheet opened from inside a page still gets its close button.
 - Every header, the chat's included, is `PageHeaderHeight` (52dp) tall, so the way back stays in one
-  place from page to page. A second line under a title (a group's member count) is `bodySmall` in
-  `inkMuted`, so a narrow screen cuts the name, never the count. A chat's header grows with large
-  text and the transcript starts below its measured height.
+  place from page to page. A second line under a title (a group's member count, how a person can be
+  reached) is `bodySmall` in `inkMuted`, so a narrow screen cuts the name, never the count. A chat's
+  header grows with large text and the transcript starts below its measured height.
 - Pages, sheets and the chat start at `WindowInsets.pageTop`: the status bar, or the camera cutout
   where that reaches lower.
 - Lists in pages and sheets run on behind the navigation bar and fade under the header once scrolled
@@ -130,7 +134,6 @@ read as a second family.
 | List and settings rows | `PaperRowIcon`: 22dp glyph in a 24dp slot, 14dp before the text. Dividers start at `PaperRowIconInset`. |
 | Middle or head of a page | `PaperHeroIcon` at `PaperHeroIconSize` (56dp) |
 | Empty and loading states | `PaperEmptyState`: `PaperHeroIcon` at `PaperEmptyIconSize` (36dp); the spinner takes the same box |
-| Dialogs | `PaperHeroIcon` at 32dp |
 | Buttons inside a card or composer | `PaperIconButton(flat = true)`: a bare glyph, still a 48dp target |
 | Header buttons, floating controls, armed send | `PaperIconButton`: a disc, because nothing else contains them |
 
@@ -176,6 +179,7 @@ read as a second family.
   nothing. The hold is real time: it ignores the system's animation speed, so a touch does not send
   with animations off. TalkBack asks for a confirmation instead of a hold.
 - When the radar is centered on someone else, "Distances from linus" says so once, under the dial.
+- The three rings stand at round distances, such as 200, 400 and 600 m (`radarScaleMeters`).
 - Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
   them. The Compass toggle is solid `action` when on.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
@@ -185,10 +189,13 @@ read as a second family.
 
 ## Header and profiles
 
-- The main header has three targets: your avatar (your profile), the current channel with its people
-  count (Channels) and Messages, with an orange dot while something is unread, or the red `!` of a
-  call for help. Muted conversations never raise the dot. Three taps on the avatar still ask to erase everything.
-- **Your profile** holds your nickname, your QR code, the scanner and Settings. "Erase everything" is
+- The main header has three targets: your avatar (your profile), the current channel with an arrow
+  and its people count (Channels) and Messages, a paper disc like every header button, with an
+  orange dot while something is unread, or the red `!` of a call for help. Muted conversations never
+  raise the dot. The avatar opens the profile at once. Two more quick taps on the same spot ask to
+  erase everything (`QuickTaps`), whatever page has opened there.
+- **Your profile** holds your nickname, your QR code, the scanner and Settings. A tap on the code
+  fills the screen with it on white, at full brightness, in every theme. "Erase everything" is
   the last row of Settings, in red.
 - **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
   someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
@@ -241,7 +248,7 @@ read as a second family.
   own attachment, and none shows in another chat.
 - **Nothing sends itself.** A voice note goes out only when the finger lifts. A red ring around the
   microphone fills over the 10 seconds, the last three count down ("3 s left"), and then the field
-  says "Full. Let go to send". Sliding away still cancels. With large text the word "Cancel" gives way
+  says "Full. Let go to send", except over the cancel button. Sliding away still cancels. With large text the word "Cancel" gives way
   first, so the time never wraps. A tap where there is no walkie-talkie shows "Hold to record".
 - **Nothing fails silently.** What went wrong with a photo, file, camera or microphone shows in a card
   above the field, with "Open settings" where only the system settings help. A first private photo
@@ -249,7 +256,8 @@ read as a second family.
 - **Replying from a notification** that fails turns the notification into "Reply to alice not
   sent" with the text. It opens the chat, where the message can be sent again, or waits in the
   message field below what was typed there. The conversation stays unread.
-- **Seen.** Sending anything, not only text, brings the chat to its end.
+- **Seen.** Sending anything, not only text, brings the chat to its end. The arrow that leads back
+  there counts what others wrote since the newest message that was on screen (`countUnseenBelow`).
 - **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
   message goes and opens a menu that names both choices in a few words.
 - **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
@@ -328,11 +336,18 @@ read as a second family.
 - Leaving a chat goes back to where it was opened from: Messages, or the channel behind it.
 - Holding a message near the composer lifts the conversation, so the menu always fits below it.
 - Images are framed figures without a caption, and a thin progress bar while sending.
+- **Full screen**, a photo names its sender and time at the bottom, and can be shared or saved. Two
+  fingers or a double tap zoom. While zoomed in, one finger moves the photo, and turns the page only
+  from its edge (`PhotoZoom`). Shared copies lie in the cache, which a panic wipe clears.
+- **A file** opens on tap in whatever app handles it. "Save file" is in its menu.
+- The menu of a message leads to "View profile" where the chat does not already.
+- Day labels name today and yesterday. Older ones are a date: "Fri, Dec 18".
 - A message of up to six emoji is large and has no bubble.
 - Names appear only where more than two people can write, never in a private chat.
-- An empty chat says one thing: "No one nearby yet", "No messages yet", or the person's avatar and
-  name with "Say hi". It is set like every `PaperEmptyState`. Reactions whose message is gone do not
-  count as messages.
+- An empty chat says one thing: "No messages yet", or the person's avatar and name with "Say hi".
+  Where the reader has to do something first, it says what: "No one nearby yet" goes on with how to
+  change that and a button to the channels, and the walkie-talkie does the same in one line. It is
+  set like every `PaperEmptyState`. Reactions whose message is gone do not count as messages.
 - Typing `/` lists one plain line per command. A chosen command shows its next step. Commands that
   also have a button still work but are not listed.
 - Voice notes: a round play button, a bar waveform, and a mono duration.
@@ -367,6 +382,12 @@ read as a second family.
 - Every text exists in every language. A new or changed English text is translated in the same
   change, and one that is no longer used is removed from all files. `TranslationSyncTest` checks
   names and placeholders; lint reports what is missing.
+- Titles, labels and buttons are in sentence case. Only names keep their capitals: Place Feed, Tor,
+  Nostr, Wi-Fi Aware.
+- Settings say what something does for the reader, without "APK", "ARM64" or "mesh islands". A state
+  is written out ("Connecting 40%"), never only a coloured dot.
+- How a person can be reached is said in the same words everywhere: "Nearby over Bluetooth", "Nearby
+  through other phones", "Over the internet", "Not nearby".
 - Units and lengths of time come from the strings too: `41/h` and `~5000 km` are `41/ч` in Russian.
 - Texts in tight spots (segmented tabs, check-ins, compass letters) need a short word, about 11
   characters. Private groups go by their name, without `#`.

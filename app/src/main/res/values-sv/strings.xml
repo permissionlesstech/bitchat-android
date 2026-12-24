@@ -240,6 +240,8 @@
     <string name="command_pass_next">Skriv ett nytt lösenord och skicka</string>
     <string name="erase_everything">Radera allt</string>
     <string name="chat_empty_mesh">Ingen i närheten än</string>
+    <string name="chat_empty_mesh_next">Be någon i närheten öppna bitchat, eller chatta över internet i en kanal.</string>
+    <string name="chat_empty_mesh_channels">Öppna kanaler</string>
     <string name="chat_empty">Inga meddelanden än</string>
     <string name="chat_empty_private">Säg hej</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -325,8 +327,8 @@
     <string name="cd_delivery_partial">Meddelandet skickas, %1$d av %2$d delar levererade</string>
     <string name="a11y_incoming_message">Nytt meddelande från %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Röstmeddelande</string>
-    <string name="offline_not_in_mesh">Offline · inte i mesh</string>
-    <string name="offline_reachable_via_nostr">Inte i mesh · kan nås via Nostr</string>
+    <string name="offline_not_in_mesh">Inte i närheten</string>
+    <string name="offline_reachable_via_nostr">Över internet</string>
     <string name="delete">Ta bort</string>
     <string name="clear">Rensa</string>
     <string name="loading_conversations">Läser in privata konversationer…</string>
@@ -406,11 +408,11 @@
     <string name="wipe_incomplete_retrying">Raderar…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Öppna / Spara</string>
     <string name="cd_save_current_image">Spara den här bilden</string>
+    <string name="cd_share_photo">Dela foto</string>
     <string name="cd_close">Stäng</string>
-    <string name="toast_image_saved">Bilden sparades i Nedladdningar</string>
-    <string name="toast_failed_to_save_image">Bilden kunde inte sparas</string>
+    <string name="toast_saved_to_downloads">Sparat i Nedladdningar</string>
+    <string name="toast_not_saved">Inte sparat. Försök igen.</string>
     <string name="cd_image_index_of">Bild %1$d av %2$d</string>
 
     <!-- About sheet -->
@@ -492,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Redo att dela • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d %% nedladdat</string>
-    <string name="prepare_apk_source_installed">Källa: den här installerade APK-filen</string>
-    <string name="prepare_apk_source_installed_arm64">Källa: den här installerade APK-filen • endast ARM64-enheter</string>
-    <string name="prepare_apk_source_downloaded">Källa: verifierad nedladdad universell APK</string>
-    <string name="prepare_apk_update_available">Version %1$s är tillgänglig. Du kan fortsätta dela den här APK-filen eller ladda ner uppdateringen.</string>
+    <string name="prepare_apk_source_installed">Versionen på den här telefonen</string>
+    <string name="prepare_apk_source_installed_arm64">Versionen på den här telefonen, bara för nyare telefoner</string>
+    <string name="prepare_apk_source_downloaded">Nedladdad version, för alla telefoner</string>
+    <string name="prepare_apk_update_available">Version %1$s finns. Du kan fortsätta dela den här eller ladda ner uppdateringen.</string>
     <string name="prepare_apk_update_warning">Ny version tillgänglig</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Ladda ner universell APK</string>
+    <string name="prepare_apk_get_universal">Ladda ner versionen för alla telefoner</string>
     <string name="prepare_apk_retry">Försök ladda ner igen</string>
     <string name="prepare_apk_status_downloading">Laddar ner… %1$d %%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -510,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">Verifierar signatur…</string>
     <string name="prepare_apk_stop">Stoppa nedladdningen</string>
     <string name="prepare_apk_button_delete">Ta bort</string>
-    <string name="prepare_apk_dialog_title">Ladda ner universell APK?</string>
-    <string name="prepare_apk_update_dialog_title">Ladda ner nyare universell APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">En verifierad universell APK laddas ner från en konfigurerad källa. Du behöver bara göra det en gång.</string>
-    <string name="prepare_apk_update_dialog_message">Version %1$s finns på GitHub (%2$d MB). Du kan fortsätta dela din nuvarande APK under nedladdningen.</string>
+    <string name="prepare_apk_dialog_title">Ladda ner appen?</string>
+    <string name="prepare_apk_update_dialog_title">Ladda ner den nya versionen?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Det här laddar ner den version av bitchat som fungerar på alla telefoner. Du behöver bara göra det en gång.</string>
+    <string name="prepare_apk_update_dialog_message">Version %1$s finns på GitHub (%2$d MB). Du kan fortfarande dela din nuvarande version medan den laddas ner.</string>
     <string name="prepare_apk_dialog_confirm">Ladda ner</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -521,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s begränsar tillfälligt antalet förfrågningar. Försök igen senare.</string>
-    <string name="prepare_apk_error_no_universal">%1$s har ingen universell APK just nu.</string>
+    <string name="prepare_apk_error_no_universal">%1$s erbjuder inte appen för nedladdning just nu.</string>
     <string name="prepare_apk_error_http">Nedladdningen från %1$s misslyckades: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Nedladdningen misslyckades. Försök igen.</string>
     <string name="prepare_apk_error_storage_needed">För lite lagringsutrymme: %1$s MB behövs, %2$s MB ledigt.</string>
-    <string name="prepare_apk_error_no_sources">Inga nedladdningskällor för APK är konfigurerade.</string>
     <string name="prepare_apk_error_tor_connecting">Tor ansluter fortfarande. Försök igen när Tor är redo.</string>
-    <string name="prepare_apk_error_no_url">%1$s har ingen användbar APK-URL.</string>
     <string name="prepare_apk_error_unreachable">%1$s kunde inte nås.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s omdirigerade till en osäker URL.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s godtog inte den sparade nedladdningspositionen. Nästa försök börjar om från början.</string>
     <string name="prepare_apk_error_incomplete">Nedladdningen från %1$s avbröts innan allt hade kommit fram. Den kan återupptas.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s gav ett ogiltigt svar när nedladdningen skulle återupptas. Nästa försök börjar om från början.</string>
-    <string name="prepare_apk_error_untrusted_key">APK-filen från %1$s är inte signerad med en betrodd bitchat-nyckel.</string>
-    <string name="prepare_apk_error_not_universal">%1$s skickade en APK för en viss arkitektur, inte den universella APK som krävs.</string>
-    <string name="prepare_apk_error_apk_unreadable">Den nedladdade APK-filen kunde inte läsas.</string>
-    <string name="prepare_apk_error_not_bitchat">Den nedladdade filen är inte en bitchat-APK.</string>
-    <string name="prepare_apk_error_no_version">Den nedladdade APK-filen saknar versionsinformation.</string>
+    <string name="prepare_apk_error_untrusted_key">Filen från %1$s är inte signerad av bitchat.</string>
+    <string name="prepare_apk_error_unusable">Den nedladdade filen går inte att använda.</string>
     <string name="prepare_apk_error_source_failed">Nedladdningen från %1$s misslyckades.</string>
-    <string name="prepare_apk_error_all_sources">Alla konfigurerade APK-källor misslyckades.</string>
-    <string name="prepare_apk_delete_confirm">Ta bort sparad APK?</string>
+    <string name="prepare_apk_error_all_sources">Appen kunde inte laddas ner. Försök igen senare.</string>
+    <string name="prepare_apk_delete_confirm">Ta bort den nedladdade appen?</string>
     <string name="prepare_apk_delete_message">Det frigör cirka %1$d MB lagringsutrymme.</string>
     <string name="prepare_apk_download_interrupted">Nedladdningen avbröts</string>
     <string name="prepare_apk_download_cancelled">Nedladdningen stoppades</string>
-    <string name="apk_download_notification_title">Laddar ner universell APK</string>
-    <string name="apk_download_channel_name">APK-nedladdningar</string>
+    <string name="apk_download_notification_title">Laddar ner bitchat</string>
+    <string name="apk_download_channel_name">Appnedladdningar</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Dela via surfpunkt</string>
@@ -557,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">Koppla från och starta</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Direkt via Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Direkt via Bluetooth</string>
-    <string name="cd_routed_mesh">Vidarebefordrad via mesh</string>
+    <string name="cd_direct_wifi_aware">I närheten via Wi-Fi</string>
+    <string name="cd_direct_bluetooth">I närheten via Bluetooth</string>
+    <string name="cd_routed_mesh">I närheten via andra telefoner</string>
     <string name="cd_open_map">Öppna karta</string>
     <string name="cd_remove_bookmark">Ta bort bokmärke</string>
     <string name="notification_action_quit_bitchat">Avsluta bitchat</string>
@@ -607,6 +604,8 @@
     <string name="reply_preview_voice">Röstmeddelande</string>
     <string name="reply_preview_file">Fil</string>
     <string name="action_save_photo_title">Spara foto</string>
+    <string name="action_save_file_title">Spara fil</string>
+    <string name="action_view_profile">Visa profil</string>
     <string name="action_copy_message_title">Kopiera meddelande</string>
     <string name="action_block_title">Blockera %1$s</string>
     <string name="action_private_message_title">Skriv till %1$s</string>
@@ -737,7 +736,7 @@
     <string name="place_feed_picker_bookmarks">Bokmärkta</string>
     <string name="place_feed_picker_custom">Valfri geohash</string>
     <string name="place_feed_picker_invalid">Ingen giltig geohash</string>
-    <string name="place_feed_picker_open">Öppna</string>
+    <string name="action_open">Öppna</string>
     <string name="place_feed_enable_location">Använd min plats</string>
     <string name="place_feed_enable_location_desc">Stannar på den här enheten</string>
     <string name="place_feed_settings_title">Inställningar</string>
@@ -828,6 +827,7 @@
     <string name="verify_tab_my_qr">Min QR-kod</string>
     <string name="verify_tab_scan">Skanna</string>
     <string name="verify_my_qr_title">Skanna för att verifiera mig</string>
+    <string name="qr_enlarge">Tryck för att förstora</string>
     <string name="verify_scan_prompt_friend">Skanna någon annans QR-kod</string>
     <string name="verify_scan_someone">Skanna någon annans QR-kod</string>
     <string name="verify_remove">Ta bort verifiering</string>
@@ -910,7 +910,7 @@
     <string name="cancel">Avbryt</string>
     <string name="tor_not_available_in_this_build">Tor är inte tillgängligt i den här versionen</string>
     <string name="checking">Kontrollerar…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK-filen är inte redo. Förbered den först.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Appen är inte redo att delas än. Ladda ner den först.</string>
 
     <!-- Plurals -->
 
@@ -959,6 +959,7 @@
     <string name="walkie_a11y_next_channel">Nästa kanal</string>
     <string name="walkie_a11y_previous_channel">Föregående kanal</string>
     <string name="walkie_alone_title">Ingen inom räckhåll än</string>
+    <string name="walkie_alone_hint">Be någon i närheten öppna bitchat. Du kan prata så snart personen dyker upp.</string>
     <string name="nearby_card_title">Slå på chatt i närheten</string>
     <string name="nearby_card_body">Skriv till folk omkring dig via Bluetooth. Inget internet behövs.</string>
     <string name="nearby_card_location_note">Android behöver också platsåtkomst för att hitta Bluetooth-enheter. bitchat spårar dig aldrig.</string>
@@ -982,7 +983,7 @@
     <string name="background_restricted">Android kan stoppa bitchat när appen är stängd</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Meshbrygga</string>
-    <string name="about_mesh_bridge_desc">Kopplar ihop meshöar i närheten via internet och delar internet med personer som är offline, för platskanaler</string>
+    <string name="about_mesh_bridge_desc">Kopplar ihop grupper av telefoner i närheten över internet och låter telefoner utan internet använda platskanaler</string>
     <string name="about_mesh_bridge_cell">Mötescell: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Ingen mötescell än – kräver platsåtkomst eller en brygga i närheten</string>
     <string name="bridge_people_section_title">På andra sidan bryggan</string>
@@ -1027,7 +1028,7 @@
     <string name="hotspot_instructions_2">Öppna en webbläsare på enheten</string>
     <string name="hotspot_instructions_3">Gå till URL:en ovan eller skanna QR-koden</string>
     <string name="hotspot_instructions_4">Tryck på ”Download bitchat”</string>
-    <string name="hotspot_instructions_5">Installera den nedladdade APK-filen</string>
+    <string name="hotspot_instructions_5">Installera den nedladdade appen</string>
     <string name="hotspot_error_title">Fel</string>
     <string name="cd_cancel_recording">Avbryt inspelning</string>
     <string name="voice_live_label">live</string>

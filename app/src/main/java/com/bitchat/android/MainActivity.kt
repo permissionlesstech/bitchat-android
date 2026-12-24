@@ -3,6 +3,9 @@ package com.bitchat.android
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ConversationInfoScreen
 import com.bitchat.android.navigation.ConversationRoute
+import com.bitchat.android.core.ui.component.button.QuickTaps
+import com.bitchat.android.core.ui.component.button.catchQuickTaps
+import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.navigation.ConversationInfoRoute
 import com.bitchat.android.ui.ProfileScreen
 import com.bitchat.android.navigation.ProfileRoute
@@ -270,6 +273,7 @@ class MainActivity : OrientationAwareActivity() {
                 val phase by startupGate.phase.collectAsState()
                 val welcomeDue by welcomeHistory.isDue.collectAsState()
                 var showPanicConfirmation by remember { mutableStateOf(false) }
+                val avatarTaps = remember { QuickTaps() }
                 var composerResetGeneration by remember { mutableIntStateOf(0) }
 
                 LaunchedEffect(Unit) {
@@ -341,7 +345,13 @@ class MainActivity : OrientationAwareActivity() {
                 }
 
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .catchQuickTaps(avatarTaps) {
+                            // The first of the three has opened it.
+                            navigator.remove(ProfileRoute)
+                            showPanicConfirmation = true
+                        },
                     color = MaterialTheme.colorScheme.background
                 ) {
                     BitchatNavDisplay(
@@ -383,7 +393,8 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
-                                onRequestPanicConfirmation = { showPanicConfirmation = true },
+                                onOpenPerson = { navigator.goTo(ConversationInfoRoute(it)) },
+                                avatarTaps = avatarTaps,
                                 composerResetGeneration = composerResetGeneration
                             )
                         }
@@ -410,6 +421,7 @@ class MainActivity : OrientationAwareActivity() {
                                 },
                                 onLeft = { endChatUnlessStillOpen(route, navigator) },
                                 onOpenInfo = { navigator.goTo(ConversationInfoRoute(route.conversationID)) },
+                                onOpenMember = { openMember(it, navigator) },
                                 onShowSecurityVerification = { convId ->
                                     navigator.goTo(SecurityVerificationRoute(convId))
                                 },
@@ -430,14 +442,7 @@ class MainActivity : OrientationAwareActivity() {
                                     navigator.goTo(SecurityVerificationRoute(route.conversationID))
                                 },
                                 onOpenChat = { openChatFromPage(it, navigator) },
-                                onOpenMember = { member ->
-                                    ContactIdentityResolver
-                                        .contactConversationIdForFingerprint(member.fingerprint)
-                                        ?.let { conversationID ->
-                                            chatViewModel.rememberNameOf(member.fingerprint, member.nickname)
-                                            navigator.goTo(ConversationInfoRoute(conversationID))
-                                        }
-                                },
+                                onOpenMember = { openMember(it, navigator) },
                                 onOpenWalkieTalkie = { target -> navigator.goTo(target.toRoute()) },
                                 onShowSharedMedia = {
                                     navigator.goTo(SharedMediaRoute(route.conversationID))
@@ -693,6 +698,13 @@ class MainActivity : OrientationAwareActivity() {
                 chatViewModel.resumePrivateChat(route.conversationID)
             }
         }
+    }
+
+    private fun openMember(member: GroupMember, navigator: AppNavigator) {
+        val conversationID = ContactIdentityResolver
+            .contactConversationIdForFingerprint(member.fingerprint) ?: return
+        chatViewModel.rememberNameOf(member.fingerprint, member.nickname)
+        navigator.goTo(ConversationInfoRoute(conversationID))
     }
 
     /** Goes back to a chat that is still open below, and opens it on top otherwise. */

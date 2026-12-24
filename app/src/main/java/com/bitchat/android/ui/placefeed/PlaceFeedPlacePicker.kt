@@ -434,7 +434,7 @@ private fun GeohashRow(
             )
         }
         PaperButton(
-            text = stringResource(R.string.place_feed_picker_open),
+            text = stringResource(R.string.action_open),
             onClick = onSubmit,
             enabled = value.isNotBlank(),
             style = if (isValid) PaperButtonStyle.Primary else PaperButtonStyle.Tonal,

@@ -15,11 +15,7 @@ import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
 import com.bitchat.android.util.RtlBidiHelper
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,7 +45,10 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.groups.GroupMember
+import com.bitchat.android.ui.media.FullScreenPhotoViewer
+import com.bitchat.android.ui.media.ViewerPhoto
+import com.bitchat.android.ui.media.viewerPhotosOf
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.onboarding.AccessPrompt
@@ -189,7 +188,14 @@ fun MeshPeerListSheet(
             // conversation moves up or people are added.
             if (entryCount > 0 || isSearching) {
                 item(key = "search", contentType = "search") {
-                    NetworkSearchField(query = query, onQueryChange = { query = it })
+                    SearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = stringResource(R.string.network_search),
+                        modifier = Modifier
+                            .padding(horizontal = PaperSpacing.Screen)
+                            .padding(bottom = 12.dp)
+                    )
                 }
             }
 
@@ -585,6 +591,8 @@ fun PrivateChatSheet(
     onLeft: () -> Unit,
     /** Opens the overview of the group or the person. */
     onOpenInfo: () -> Unit,
+    /** Opens the profile of a group member. */
+    onOpenMember: (GroupMember) -> Unit = {},
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
     onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget) -> Unit = {}
 ) {
@@ -705,7 +713,8 @@ fun PrivateChatSheet(
                 // Saved, as the list remembers which value it has acted on.
                 var forceScrollToBottom by rememberSaveable { mutableStateOf(false) }
                 var isScrolledUp by remember { mutableStateOf(false) }
-                var viewedImage by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
+                var unseenCount by remember { mutableIntStateOf(0) }
+                var viewedPhotos by remember { mutableStateOf<Pair<List<ViewerPhoto>, Int>?>(null) }
                 var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
                 var messageText by remember {
                     val initial = viewModel.conversationDraft(peerID)
@@ -895,6 +904,7 @@ fun PrivateChatSheet(
                                 contentPadding = listPadding,
                                 forceScrollToBottom = forceScrollToBottom,
                                 onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
+                                onUnseenCountChanged = { unseenCount = it },
                                 mentionPeerIdentities = mentionPeerIdentities,
                                 onNicknameClick = { sender ->
                                     messageText = appendMention(messageText, splitSuffix(sender).first)
@@ -913,25 +923,18 @@ fun PrivateChatSheet(
                                     else viewModel.retryFailedMessage(msg, peerID)
                                 },
                                 onImageClick = { _, paths, index ->
-                                    viewedImage = paths to index
+                                    viewedPhotos =
+                                        viewerPhotosOf(messages, paths, viewModel::isOwnMessage) to index
                                 }
                             )
                         }
                     },
                     scrollToBottom = {
-                        AnimatedVisibility(
-                            visible = isScrolledUp,
-                            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
-                            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
-                        ) {
-                            PaperIconButton(
-                                icon = PaperIcons.ArrowDown,
-                                contentDescription = stringResource(R.string.cd_scroll_to_bottom),
-                                onClick = { forceScrollToBottom = !forceScrollToBottom },
-                                size = 44.dp,
-                                iconSize = 20.dp,
-                            )
-                        }
+                        ScrollToLatestButton(
+                            isVisible = isScrolledUp,
+                            unseenCount = unseenCount,
+                            onClick = { forceScrollToBottom = !forceScrollToBottom }
+                        )
                     },
                 )
 
@@ -951,8 +954,13 @@ fun PrivateChatSheet(
                                 },
                                 leading = conversationAvatar,
                                 title = titleText,
-                                subtitle = group?.let {
-                                    pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
+                                subtitle = when {
+                                    group != null -> pluralStringResource(
+                                        R.plurals.group_member_count, group.members.size, group.members.size
+                                    )
+                                    isGroupConversation -> null
+                                    // The same words as on their profile.
+                                    else -> person.reachability
                                 },
                                 onTitleClick = {
                                     focusManager.clearFocus()
@@ -1020,7 +1028,11 @@ fun PrivateChatSheet(
                             message,
                             viewModel,
                             onBlock = null,
-                            onReply = ::reply
+                            onReply = ::reply,
+                            // The header leads to the one person of a private chat.
+                            profileOf = { sent ->
+                                group?.memberWhoSent(sent)?.let { member -> { onOpenMember(member) } }
+                            }
                         )
                     },
                     onReact = { message, emoji ->
@@ -1029,11 +1041,11 @@ fun PrivateChatSheet(
                     reactionsEnabled = !person.isStandardNostrContact
                 )
 
-                viewedImage?.let { (paths, index) ->
-                    com.bitchat.android.ui.media.FullScreenImageViewer(
-                        imagePaths = paths,
+                viewedPhotos?.let { (photos, index) ->
+                    FullScreenPhotoViewer(
+                        photos = photos,
                         initialIndex = index.coerceAtLeast(0),
-                        onClose = { viewedImage = null }
+                        onClose = { viewedPhotos = null }
                     )
                 }
             }

@@ -614,7 +614,8 @@ fun MessageInput(
                             elapsedMs = elapsedMs,
                             amplitude = amplitude,
                             isLive = isLiveRecording,
-                            isFull = isRecordingFull
+                            // Over the cancel button, letting go does the opposite.
+                            isFull = isRecordingFull && !cancelHover
                         )
                     }
                 }

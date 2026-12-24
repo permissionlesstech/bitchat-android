@@ -256,6 +256,8 @@
     <string name="command_pass_next">Введите новый пароль и отправьте</string>
     <string name="erase_everything">Стереть всё</string>
     <string name="chat_empty_mesh">Рядом пока никого</string>
+    <string name="chat_empty_mesh_next">Попросите кого-нибудь рядом открыть bitchat или общайтесь через интернет в канале.</string>
+    <string name="chat_empty_mesh_channels">Открыть каналы</string>
     <string name="chat_empty">Сообщений пока нет</string>
     <string name="chat_empty_private">Поздоровайтесь</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -343,8 +345,8 @@
     <string name="cd_delivery_partial">Сообщение отправляется, доставлено частей: %1$d из %2$d</string>
     <string name="a11y_incoming_message">Новое сообщение от %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Голосовое сообщение</string>
-    <string name="offline_not_in_mesh">Не в сети · нет в mesh</string>
-    <string name="offline_reachable_via_nostr">Нет в mesh · доступен Nostr</string>
+    <string name="offline_not_in_mesh">Не рядом</string>
+    <string name="offline_reachable_via_nostr">Через интернет</string>
     <string name="delete">Удалить</string>
     <string name="clear">Очистить</string>
     <string name="loading_conversations">Загружаем личные чаты…</string>
@@ -424,11 +426,11 @@
     <string name="wipe_incomplete_retrying">Стираем…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Открыть / Сохранить</string>
     <string name="cd_save_current_image">Сохранить это изображение</string>
+    <string name="cd_share_photo">Поделиться фото</string>
     <string name="cd_close">Закрыть</string>
-    <string name="toast_image_saved">Изображение сохранено в папку «Загрузки»</string>
-    <string name="toast_failed_to_save_image">Не удалось сохранить изображение</string>
+    <string name="toast_saved_to_downloads">Сохранено в «Загрузки»</string>
+    <string name="toast_not_saved">Не сохранено. Попробуйте ещё раз.</string>
     <string name="cd_image_index_of">Изображение %1$d из %2$d</string>
 
     <!-- About sheet -->
@@ -477,7 +479,7 @@
     <string name="about_dark">Тёмная</string>
     <string name="chat_ui_matrix">Matrix</string>
     <string name="chat_ui_paper">Бумага</string>
-    <string name="about_pow">Proof of Work</string>
+    <string name="about_pow">Proof of work</string>
     <string name="about_pow_tip">Добавлять proof of work к сообщениям geohash для защиты от спама.</string>
     <string name="about_spam_filter_title">Спам-фильтр</string>
     <string name="about_spam_filter_desc">Скрывать публичные сообщения от тех, кто пишет слишком часто, повторяется или засыпает ссылками.</string>
@@ -510,13 +512,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Готово к отправке • %1$s • %2$d МБ\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • скачано %2$d%%</string>
-    <string name="prepare_apk_source_installed">Источник: установленный APK</string>
-    <string name="prepare_apk_source_installed_arm64">Источник: установленный APK • только для устройств ARM64</string>
-    <string name="prepare_apk_source_downloaded">Источник: скачанный и проверенный универсальный APK</string>
-    <string name="prepare_apk_update_available">Доступна версия %1$s. Можно и дальше делиться этим APK или скачать обновление.</string>
+    <string name="prepare_apk_source_installed">Версия на этом телефоне</string>
+    <string name="prepare_apk_source_installed_arm64">Версия на этом телефоне, только для новых телефонов</string>
+    <string name="prepare_apk_source_downloaded">Скачанная версия, для всех телефонов</string>
+    <string name="prepare_apk_update_available">Доступна версия %1$s. Можно и дальше делиться этой или скачать обновление.</string>
     <string name="prepare_apk_update_warning">Доступна новая версия</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Скачать универсальный APK</string>
+    <string name="prepare_apk_get_universal">Скачать версию для всех телефонов</string>
     <string name="prepare_apk_retry">Повторить загрузку</string>
     <string name="prepare_apk_status_downloading">Скачиваем… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -528,10 +530,10 @@
     <string name="prepare_apk_phase_verifying_signature">Проверяем подпись…</string>
     <string name="prepare_apk_stop">Остановить загрузку</string>
     <string name="prepare_apk_button_delete">Удалить</string>
-    <string name="prepare_apk_dialog_title">Скачать универсальный APK?</string>
-    <string name="prepare_apk_update_dialog_title">Скачать новую версию универсального APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Из настроенного источника будет скачан проверенный универсальный APK. Это нужно сделать только один раз.</string>
-    <string name="prepare_apk_update_dialog_message">На GitHub доступна версия %1$s (%2$d МБ). Пока она скачивается, можно делиться текущим APK.</string>
+    <string name="prepare_apk_dialog_title">Скачать приложение?</string>
+    <string name="prepare_apk_update_dialog_title">Скачать новую версию?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Будет скачана версия bitchat, которая работает на всех телефонах. Это нужно сделать только один раз.</string>
+    <string name="prepare_apk_update_dialog_message">Версия %1$s доступна на GitHub (%2$d МБ). Во время загрузки можно и дальше делиться текущей версией.</string>
     <string name="prepare_apk_dialog_confirm">Скачать</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -539,31 +541,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s: временно превышен лимит запросов. Попробуйте позже.</string>
-    <string name="prepare_apk_error_no_universal">%1$s: универсального APK сейчас нет.</string>
+    <string name="prepare_apk_error_no_universal">%1$s сейчас не предлагает приложение для скачивания.</string>
     <string name="prepare_apk_error_http">%1$s: ошибка загрузки, HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Не удалось скачать. Попробуйте ещё раз.</string>
     <string name="prepare_apk_error_storage_needed">Не хватает места: нужно %1$s МБ, свободно %2$s МБ.</string>
-    <string name="prepare_apk_error_no_sources">Источники для загрузки APK не настроены.</string>
     <string name="prepare_apk_error_tor_connecting">Tor ещё подключается. Попробуйте, когда он будет готов.</string>
-    <string name="prepare_apk_error_no_url">%1$s: нет подходящей ссылки на APK.</string>
     <string name="prepare_apk_error_unreachable">%1$s: не удалось подключиться.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s: перенаправление на небезопасный адрес.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s: продолжить с места остановки нельзя. Следующая попытка начнёт загрузку заново.</string>
     <string name="prepare_apk_error_incomplete">%1$s: загрузка прервалась раньше времени. Её можно продолжить.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s: неверный ответ при продолжении загрузки. Следующая попытка начнёт её заново.</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s: APK не подписан доверенным ключом bitchat.</string>
-    <string name="prepare_apk_error_not_universal">%1$s: получен APK для одной архитектуры, а нужен универсальный.</string>
-    <string name="prepare_apk_error_apk_unreadable">Не удалось прочитать скачанный APK.</string>
-    <string name="prepare_apk_error_not_bitchat">Скачанный файл — не APK bitchat.</string>
-    <string name="prepare_apk_error_no_version">В скачанном APK не указана версия.</string>
+    <string name="prepare_apk_error_untrusted_key">Файл из %1$s не подписан bitchat.</string>
+    <string name="prepare_apk_error_unusable">Скачанный файл нельзя использовать.</string>
     <string name="prepare_apk_error_source_failed">%1$s: не удалось скачать.</string>
-    <string name="prepare_apk_error_all_sources">Не удалось скачать APK ни из одного источника.</string>
-    <string name="prepare_apk_delete_confirm">Удалить сохранённый APK?</string>
+    <string name="prepare_apk_error_all_sources">Не удалось скачать приложение. Попробуйте позже.</string>
+    <string name="prepare_apk_delete_confirm">Удалить скачанное приложение?</string>
     <string name="prepare_apk_delete_message">Освободится около %1$d МБ.</string>
     <string name="prepare_apk_download_interrupted">Загрузка прервана</string>
     <string name="prepare_apk_download_cancelled">Загрузка отменена</string>
-    <string name="apk_download_notification_title">Скачивается универсальный APK</string>
-    <string name="apk_download_channel_name">Загрузка APK</string>
+    <string name="apk_download_notification_title">Загрузка bitchat</string>
+    <string name="apk_download_channel_name">Загрузка приложения</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Поделиться через точку доступа</string>
@@ -575,9 +572,9 @@
     <string name="hotspot_disconnect_confirm">Разорвать и запустить</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Напрямую по Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Напрямую по Bluetooth</string>
-    <string name="cd_routed_mesh">Через другие устройства mesh</string>
+    <string name="cd_direct_wifi_aware">Рядом по Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Рядом по Bluetooth</string>
+    <string name="cd_routed_mesh">Рядом через другие телефоны</string>
     <string name="cd_open_map">Открыть карту</string>
     <string name="cd_remove_bookmark">Удалить закладку</string>
     <string name="notification_action_quit_bitchat">Закрыть bitchat</string>
@@ -625,6 +622,8 @@
     <string name="reply_preview_voice">Голосовое сообщение</string>
     <string name="reply_preview_file">Файл</string>
     <string name="action_save_photo_title">Сохранить фото</string>
+    <string name="action_save_file_title">Сохранить файл</string>
+    <string name="action_view_profile">Открыть профиль</string>
     <string name="action_copy_message_title">Скопировать сообщение</string>
     <string name="action_block_title">Заблокировать %1$s</string>
     <string name="action_private_message_title">Написать %1$s</string>
@@ -757,7 +756,7 @@
     <string name="place_feed_picker_bookmarks">В закладках</string>
     <string name="place_feed_picker_custom">Любой geohash</string>
     <string name="place_feed_picker_invalid">Неверный geohash</string>
-    <string name="place_feed_picker_open">Открыть</string>
+    <string name="action_open">Открыть</string>
     <string name="place_feed_enable_location">Использовать мою геопозицию</string>
     <string name="place_feed_enable_location_desc">Остаётся на этом устройстве</string>
     <string name="place_feed_settings_title">Настройки</string>
@@ -848,6 +847,7 @@
     <string name="verify_tab_my_qr">Мой QR</string>
     <string name="verify_tab_scan">Сканировать</string>
     <string name="verify_my_qr_title">Отсканируйте, чтобы проверить меня</string>
+    <string name="qr_enlarge">Нажмите, чтобы увеличить</string>
     <string name="verify_scan_prompt_friend">Отсканируйте QR собеседника</string>
     <string name="verify_scan_someone">Отсканировать QR собеседника</string>
     <string name="verify_remove">Отменить проверку</string>
@@ -930,7 +930,7 @@
     <string name="cancel">Отмена</string>
     <string name="tor_not_available_in_this_build">В этой сборке нет Tor</string>
     <string name="checking">Проверяем…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK не готов. Сначала подготовьте его.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Приложением пока нельзя поделиться. Сначала скачайте его.</string>
 
     <!-- Plurals -->
 
@@ -981,6 +981,7 @@
     <string name="walkie_a11y_next_channel">Следующий канал</string>
     <string name="walkie_a11y_previous_channel">Предыдущий канал</string>
     <string name="walkie_alone_title">Поблизости пока никого</string>
+    <string name="walkie_alone_hint">Попросите кого-нибудь рядом открыть bitchat. Говорить можно будет, как только этот человек появится.</string>
     <string name="nearby_card_title">Включить чат поблизости</string>
     <string name="nearby_card_body">Пишите людям рядом по Bluetooth. Интернет не нужен.</string>
     <string name="nearby_card_location_note">Чтобы находить устройства Bluetooth, Android также нужен доступ к местоположению. bitchat никогда вас не отслеживает.</string>
@@ -1004,7 +1005,7 @@
     <string name="background_restricted">Android может остановить bitchat, когда приложение закрыто</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Мост mesh</string>
-    <string name="about_mesh_bridge_desc">Соединяет соседние островки mesh через интернет и делится интернетом с офлайн-устройствами для геоканалов</string>
+    <string name="about_mesh_bridge_desc">Соединяет группы телефонов поблизости через интернет и позволяет телефонам без интернета пользоваться геоканалами</string>
     <string name="about_mesh_bridge_cell">Ячейка встречи: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Ячейки встречи пока нет — нужен доступ к геопозиции или устройство с мостом рядом</string>
     <string name="bridge_people_section_title">За мостом</string>
@@ -1049,7 +1050,7 @@
     <string name="hotspot_instructions_2">Откройте браузер на своём устройстве</string>
     <string name="hotspot_instructions_3">Перейдите по адресу выше или отсканируйте QR-код</string>
     <string name="hotspot_instructions_4">Нажмите «Download bitchat»</string>
-    <string name="hotspot_instructions_5">Установите скачанный APK</string>
+    <string name="hotspot_instructions_5">Установите скачанное приложение</string>
     <string name="hotspot_error_title">Ошибка</string>
     <string name="cd_cancel_recording">Отменить запись</string>
     <string name="voice_live_label">в эфире</string>

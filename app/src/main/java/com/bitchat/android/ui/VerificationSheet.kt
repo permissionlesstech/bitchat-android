@@ -9,15 +9,10 @@ import androidx.compose.foundation.layout.Row
 import android.os.SystemClock
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
-import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -31,7 +26,6 @@ import androidx.camera.core.SurfaceRequest
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -61,16 +55,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.set
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
@@ -94,15 +83,9 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.common.BitMatrix
-import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-
-/** QR codes always print dark-on-white, whatever the theme, so scanners can read them. */
-private val QrPaper = Color.White
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -219,7 +202,7 @@ private fun MyQrTabContent(
         }
 
         if (qrString.isNotBlank()) {
-            QrCard(data = qrString, size = 240.dp)
+            QrCard(data = qrString, nickname = nickname)
         } else {
             Column(
                 modifier = Modifier
@@ -241,15 +224,6 @@ private fun MyQrTabContent(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = stringResource(R.string.verify_my_qr_title),
-            style = MaterialTheme.typography.bodyLarge,
-            color = palette.inkMuted,
-            textAlign = TextAlign.Center
-        )
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -510,62 +484,6 @@ internal fun rememberMyQrString(viewModel: ChatViewModel, nickname: String): Str
         }
     }
     return qrString
-}
-
-/** The code is printed on white even at night: it is an image, not a surface. */
-@Composable
-internal fun QrCard(data: String, size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .paperSurface(LocalPaperPalette.current, PaperShapes.Card, QrPaper, PaperElevation.Floating)
-            .padding(20.dp) // Quiet zone
-    ) {
-        QRCodeImage(data = data, size = size)
-    }
-}
-
-private class QrCodeImage(val data: String, val sizePx: Int, val image: ImageBitmap)
-
-/** The last code drawn: ours, which every page shows. Main thread only. */
-private var lastQrCode: QrCodeImage? = null
-
-@Composable
-private fun QRCodeImage(data: String, size: Dp) {
-    val sizePx = with(LocalDensity.current) { size.toPx().toInt() }
-    // Keeps the last code on screen while the next one is drawn.
-    // Remembered beyond the page too, so coming back to it does not flash an empty card.
-    val bitmap by produceState(lastQrCode?.takeIf { it.data == data && it.sizePx == sizePx }?.image, data, sizePx) {
-        if (value != null && lastQrCode?.image === value) return@produceState
-        val image = withContext(Dispatchers.Default) { generateQrBitmap(data, sizePx)?.asImageBitmap() }
-        value = image
-        lastQrCode = image?.let { QrCodeImage(data, sizePx, it) }
-    }
-    Box(modifier = Modifier.size(size)) {
-        bitmap?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.matchParentSize()) }
-    }
-}
-
-private fun generateQrBitmap(data: String, sizePx: Int): Bitmap? {
-    if (data.isBlank() || sizePx <= 0) return null
-    return try {
-        val matrix = QRCodeWriter().encode(data, BarcodeFormat.QR_CODE, sizePx, sizePx)
-        bitmapFromMatrix(matrix)
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private fun bitmapFromMatrix(matrix: BitMatrix): Bitmap {
-    val width = matrix.width
-    val height = matrix.height
-    val bitmap = createBitmap(width, height)
-    for (x in 0 until width) {
-        for (y in 0 until height) {
-            bitmap[x, y] =
-                if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-        }
-    }
-    return bitmap
 }
 
 /**

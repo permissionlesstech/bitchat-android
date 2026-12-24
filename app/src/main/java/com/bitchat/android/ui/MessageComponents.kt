@@ -304,6 +304,8 @@ fun MessagesList(
     isGroupConversation: Boolean = false,
     forceScrollToBottom: Boolean = false,
     onScrolledUpChanged: ((Boolean) -> Unit)? = null,
+    /** How many messages came in below the newest one the reader has had on screen. */
+    onUnseenCountChanged: ((Int) -> Unit)? = null,
     onNicknameClick: ((String) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
     /** Sends one of the user's own failed messages again. */
@@ -432,6 +434,19 @@ fun MessagesList(
         }
     }
     
+    // Saved like the scroll position, so what came in while another screen was open counts too.
+    var lastSeenID by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
+    val countedMessages = remember(conversationKey) { arrayOf(emptyList<BitchatMessage>()) }
+    LaunchedEffect(conversationKey, messages, firstVisibleAnchorKey) {
+        lastSeenID = lastSeenStillThere(before = countedMessages[0], now = messages, lastSeenID)
+        countedMessages[0] = messages
+        val newestOnScreen = firstVisibleAnchorKey as? String
+        if (newestOnScreen != null && isNewer(messages, newestOnScreen, lastSeenID)) lastSeenID = newestOnScreen
+        onUnseenCountChanged?.invoke(
+            countUnseenBelow(messages, lastSeenID) { it.isFromSelf(currentUserNickname, myPeerID) }
+        )
+    }
+
     // Force scroll to bottom only when explicitly toggled after mount (never on initial remount).
     LaunchedEffect(forceScrollToBottom) {
         if (forceScrollToBottom != lastHandledForceScroll) {

@@ -39,6 +39,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.media.FullScreenPhotoViewer
+import com.bitchat.android.ui.media.PhotoCaption
 import com.bitchat.android.ui.rememberIsOnline
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
@@ -579,7 +580,13 @@ fun PlaceFeedSheetPresenter(
     openPhoto?.let { (post, photo) ->
         val photos = remember(photo) { loadedPhotosOf(post, photo) }
         FullScreenPhotoViewer(
-            photos = remember(photos) { photos.map(PlaceFeedPhoto::forViewer) },
+            photos = remember(photos) {
+                val caption = PhotoCaption(
+                    sender = post.shortAuthorName.takeUnless { isOwn(post.pubkey) },
+                    sentAtMs = post.createdAtSeconds * 1000
+                )
+                photos.map { it.forViewer(caption) }
+            },
             initialIndex = photos.indexOf(photo),
             onClose = { openPhoto = null }
         )

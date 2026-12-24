@@ -781,10 +781,13 @@ class ChatViewModel @Inject constructor(
     fun rememberNameOf(fingerprint: String, nickname: String) =
         verificationHandler.rememberNameOf(fingerprint, nickname)
 
+    internal fun isOwnMessage(message: BitchatMessage): Boolean =
+        message.isFromSelf(nickname.value, myPeerID)
+
     /** The photos and files of a private chat that are on this phone, the latest first. */
     internal suspend fun sharedMedia(conversationID: String): List<SharedMediaItem> =
         withContext(Dispatchers.IO) {
-            sharedMediaIn(AppStateStore.privatePhotosAndFiles(conversationID)).mapNotNull { item ->
+            sharedMediaIn(AppStateStore.privatePhotosAndFiles(conversationID), ::isOwnMessage).mapNotNull { item ->
                 val file = File(item.path)
                 if (file.isFile) item.copy(size = file.length()) else null
             }
@@ -810,6 +813,13 @@ class ChatViewModel @Inject constructor(
         geohashSession.startGeohashDMByNickname(nickname, privateChatSession::showSheet)
     fun startGeohashDMByShortId(shortId: String) =
         geohashSession.startGeohashDMByShortId(shortId, privateChatSession::showSheet)
+    /** Their conversation, for a page about them. It opens no chat. */
+    internal fun findGeohashPerson(pubkeyHex: String, onFound: (conversationID: String) -> Unit) =
+        geohashSession.startGeohashDM(pubkeyHex, onFound)
+    internal fun findGeohashPersonByNickname(nickname: String, onFound: (conversationID: String) -> Unit) =
+        geohashSession.startGeohashDMByNickname(nickname, onFound)
+    internal fun findGeohashPersonByShortId(shortId: String, onFound: (conversationID: String) -> Unit) =
+        geohashSession.startGeohashDMByShortId(shortId, onFound)
     fun selectLocationChannel(channel: ChannelID) = geohashSession.selectLocationChannel(channel)
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) =
         geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)

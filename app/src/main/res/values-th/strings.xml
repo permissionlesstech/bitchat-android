@@ -232,6 +232,8 @@
     <string name="command_pass_next">พิมพ์รหัสผ่านใหม่ แล้วกดส่ง</string>
     <string name="erase_everything">ลบทุกอย่าง</string>
     <string name="chat_empty_mesh">ยังไม่มีใครอยู่ใกล้เคียง</string>
+    <string name="chat_empty_mesh_next">ชวนคนใกล้ๆ เปิด bitchat หรือแชตผ่านอินเทอร์เน็ตในช่อง</string>
+    <string name="chat_empty_mesh_channels">เปิดช่อง</string>
     <string name="chat_empty">ยังไม่มีข้อความ</string>
     <string name="chat_empty_private">ทักทายกันหน่อย</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -316,8 +318,8 @@
     <string name="cd_delivery_partial">กำลังส่งข้อความ ส่งถึงแล้ว %1$d จาก %2$d ส่วน</string>
     <string name="a11y_incoming_message">ข้อความใหม่จาก %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">ข้อความเสียง</string>
-    <string name="offline_not_in_mesh">ออฟไลน์ · ไม่อยู่ในเมช</string>
-    <string name="offline_reachable_via_nostr">ออฟไลน์จากเมช · ติดต่อผ่าน Nostr ได้</string>
+    <string name="offline_not_in_mesh">ไม่ได้อยู่ใกล้</string>
+    <string name="offline_reachable_via_nostr">ผ่านอินเทอร์เน็ต</string>
     <string name="delete">ลบ</string>
     <string name="clear">ล้าง</string>
     <string name="loading_conversations">กำลังโหลดแชทส่วนตัว…</string>
@@ -397,11 +399,11 @@
     <string name="wipe_incomplete_retrying">กำลังลบ…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 เปิด / บันทึก</string>
     <string name="cd_save_current_image">บันทึกรูปภาพปัจจุบัน</string>
+    <string name="cd_share_photo">แชร์รูปภาพ</string>
     <string name="cd_close">ปิด</string>
-    <string name="toast_image_saved">บันทึกรูปภาพไว้ในโฟลเดอร์ดาวน์โหลดแล้ว</string>
-    <string name="toast_failed_to_save_image">บันทึกรูปภาพไม่สำเร็จ</string>
+    <string name="toast_saved_to_downloads">บันทึกไว้ในดาวน์โหลดแล้ว</string>
+    <string name="toast_not_saved">ยังไม่ได้บันทึก ลองอีกครั้ง</string>
     <string name="cd_image_index_of">รูปภาพ %1$d จาก %2$d</string>
 
     <!-- About sheet -->
@@ -483,13 +485,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">พร้อมแชร์ • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • ดาวน์โหลดแล้ว %2$d%%</string>
-    <string name="prepare_apk_source_installed">แหล่งที่แชร์: APK ที่ติดตั้งอยู่</string>
-    <string name="prepare_apk_source_installed_arm64">แหล่งที่แชร์: APK ที่ติดตั้งอยู่ • สำหรับอุปกรณ์ ARM64 เท่านั้น</string>
-    <string name="prepare_apk_source_downloaded">แหล่งที่แชร์: APK แบบสากลที่ดาวน์โหลดและตรวจสอบแล้ว</string>
-    <string name="prepare_apk_update_available">มีเวอร์ชัน %1$s แล้ว คุณแชร์ APK นี้ต่อหรือดาวน์โหลดอัปเดตก็ได้</string>
+    <string name="prepare_apk_source_installed">เวอร์ชันในโทรศัพท์เครื่องนี้</string>
+    <string name="prepare_apk_source_installed_arm64">เวอร์ชันในโทรศัพท์เครื่องนี้ สำหรับโทรศัพท์รุ่นใหม่เท่านั้น</string>
+    <string name="prepare_apk_source_downloaded">เวอร์ชันที่ดาวน์โหลดไว้ สำหรับโทรศัพท์ทุกเครื่อง</string>
+    <string name="prepare_apk_update_available">มีเวอร์ชัน %1$s แล้ว คุณแชร์เวอร์ชันนี้ต่อหรือดาวน์โหลดอัปเดตก็ได้</string>
     <string name="prepare_apk_update_warning">มีเวอร์ชันใหม่</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">ดาวน์โหลด APK แบบสากล</string>
+    <string name="prepare_apk_get_universal">ดาวน์โหลดเวอร์ชันสำหรับโทรศัพท์ทุกเครื่อง</string>
     <string name="prepare_apk_retry">ลองดาวน์โหลดอีกครั้ง</string>
     <string name="prepare_apk_status_downloading">กำลังดาวน์โหลด… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -501,10 +503,10 @@
     <string name="prepare_apk_phase_verifying_signature">กำลังตรวจสอบลายเซ็น…</string>
     <string name="prepare_apk_stop">หยุดดาวน์โหลด</string>
     <string name="prepare_apk_button_delete">ลบ</string>
-    <string name="prepare_apk_dialog_title">ดาวน์โหลด APK แบบสากลไหม</string>
-    <string name="prepare_apk_update_dialog_title">ดาวน์โหลด APK แบบสากลที่ใหม่กว่าไหม</string>
-    <string name="prepare_apk_dialog_message_unknown_size">ระบบจะดาวน์โหลด APK แบบสากลที่ตรวจสอบแล้วจากแหล่งที่ตั้งค่าไว้ คุณต้องทำเพียงครั้งเดียว</string>
-    <string name="prepare_apk_update_dialog_message">มีเวอร์ชัน %1$s ใน GitHub (%2$d MB) คุณยังแชร์ APK ปัจจุบันได้ระหว่างดาวน์โหลด</string>
+    <string name="prepare_apk_dialog_title">ดาวน์โหลดแอปไหม</string>
+    <string name="prepare_apk_update_dialog_title">ดาวน์โหลดเวอร์ชันใหม่ไหม</string>
+    <string name="prepare_apk_dialog_message_unknown_size">ระบบจะดาวน์โหลด bitchat เวอร์ชันที่ใช้ได้กับโทรศัพท์ทุกเครื่อง ทำเพียงครั้งเดียวเท่านั้น</string>
+    <string name="prepare_apk_update_dialog_message">เวอร์ชัน %1$s พร้อมให้ดาวน์โหลดจาก GitHub (%2$d MB) ระหว่างดาวน์โหลดคุณยังแชร์เวอร์ชันปัจจุบันได้</string>
     <string name="prepare_apk_dialog_confirm">ดาวน์โหลด</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -512,31 +514,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s จำกัดจำนวนคำขอชั่วคราว ลองอีกครั้งในภายหลัง</string>
-    <string name="prepare_apk_error_no_universal">ขณะนี้ %1$s ไม่มี APK แบบสากล</string>
+    <string name="prepare_apk_error_no_universal">ขณะนี้ %1$s ไม่มีแอปให้ดาวน์โหลด</string>
     <string name="prepare_apk_error_http">ดาวน์โหลดจาก %1$s ไม่สำเร็จ: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">ดาวน์โหลดไม่สำเร็จ โปรดลองอีกครั้ง</string>
     <string name="prepare_apk_error_storage_needed">พื้นที่เก็บข้อมูลไม่พอ: ต้องใช้ %1$s MB ว่างอยู่ %2$s MB</string>
-    <string name="prepare_apk_error_no_sources">ไม่ได้ตั้งค่าแหล่งดาวน์โหลด APK ไว้</string>
     <string name="prepare_apk_error_tor_connecting">Tor ยังเชื่อมต่อไม่เสร็จ ลองอีกครั้งเมื่อ Tor พร้อม</string>
-    <string name="prepare_apk_error_no_url">%1$s ไม่มี URL ของ APK ที่ใช้ได้</string>
     <string name="prepare_apk_error_unreachable">เชื่อมต่อกับ %1$s ไม่ได้</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s เปลี่ยนเส้นทางไปยัง URL ที่ไม่ปลอดภัย</string>
     <string name="prepare_apk_error_resume_rejected">%1$s ไม่ยอมรับตำแหน่งดาวน์โหลดที่บันทึกไว้ ครั้งต่อไปจะเริ่มดาวน์โหลดใหม่ตั้งแต่ต้น</string>
     <string name="prepare_apk_error_incomplete">การดาวน์โหลดจาก %1$s หยุดก่อนได้ข้อมูลครบ ดาวน์โหลดต่อจากเดิมได้</string>
     <string name="prepare_apk_error_invalid_resume">%1$s ตอบกลับคำขอดาวน์โหลดต่อไม่ถูกต้อง ครั้งต่อไปจะเริ่มดาวน์โหลดใหม่ตั้งแต่ต้น</string>
-    <string name="prepare_apk_error_untrusted_key">APK จาก %1$s ไม่ได้ลงนามด้วยคีย์เผยแพร่ bitchat ที่เชื่อถือได้</string>
-    <string name="prepare_apk_error_not_universal">%1$s ส่ง APK สำหรับสถาปัตยกรรมเฉพาะมาให้ ไม่ใช่ APK แบบสากลที่ต้องการ</string>
-    <string name="prepare_apk_error_apk_unreadable">อ่าน APK ที่ดาวน์โหลดมาไม่ได้</string>
-    <string name="prepare_apk_error_not_bitchat">ไฟล์ที่ดาวน์โหลดมาไม่ใช่ APK ของ bitchat</string>
-    <string name="prepare_apk_error_no_version">APK ที่ดาวน์โหลดมาไม่มีข้อมูลเวอร์ชัน</string>
+    <string name="prepare_apk_error_untrusted_key">ไฟล์จาก %1$s ไม่มีลายเซ็นของ bitchat</string>
+    <string name="prepare_apk_error_unusable">ใช้ไฟล์ที่ดาวน์โหลดไม่ได้</string>
     <string name="prepare_apk_error_source_failed">ดาวน์โหลดจาก %1$s ไม่สำเร็จ</string>
-    <string name="prepare_apk_error_all_sources">ดาวน์โหลดจากแหล่ง APK ที่ตั้งค่าไว้ไม่สำเร็จทุกแหล่ง</string>
-    <string name="prepare_apk_delete_confirm">ลบ APK ที่เก็บไว้ไหม</string>
+    <string name="prepare_apk_error_all_sources">ดาวน์โหลดแอปไม่สำเร็จ ลองอีกครั้งภายหลัง</string>
+    <string name="prepare_apk_delete_confirm">ลบแอปที่ดาวน์โหลดไหม</string>
     <string name="prepare_apk_delete_message">จะได้พื้นที่เก็บข้อมูลคืนประมาณ %1$d MB</string>
     <string name="prepare_apk_download_interrupted">การดาวน์โหลดหยุดชะงัก</string>
     <string name="prepare_apk_download_cancelled">ยกเลิกการดาวน์โหลดแล้ว</string>
-    <string name="apk_download_notification_title">กำลังดาวน์โหลด APK แบบสากล</string>
-    <string name="apk_download_channel_name">การดาวน์โหลด APK</string>
+    <string name="apk_download_notification_title">กำลังดาวน์โหลด bitchat</string>
+    <string name="apk_download_channel_name">การดาวน์โหลดแอป</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">แชร์ผ่านฮอตสปอต</string>
@@ -548,9 +545,9 @@
     <string name="hotspot_disconnect_confirm">ตัดการเชื่อมต่อแล้วเริ่ม</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware โดยตรง</string>
-    <string name="cd_direct_bluetooth">Bluetooth โดยตรง</string>
-    <string name="cd_routed_mesh">ส่งต่อผ่านเมช</string>
+    <string name="cd_direct_wifi_aware">อยู่ใกล้ผ่าน Wi-Fi</string>
+    <string name="cd_direct_bluetooth">อยู่ใกล้ผ่าน Bluetooth</string>
+    <string name="cd_routed_mesh">อยู่ใกล้ผ่านโทรศัพท์เครื่องอื่น</string>
     <string name="cd_open_map">เปิดแผนที่</string>
     <string name="cd_remove_bookmark">นำบุ๊กมาร์กออก</string>
     <string name="notification_action_quit_bitchat">ออกจาก bitchat</string>
@@ -598,6 +595,8 @@
     <string name="reply_preview_voice">ข้อความเสียง</string>
     <string name="reply_preview_file">ไฟล์</string>
     <string name="action_save_photo_title">บันทึกรูปภาพ</string>
+    <string name="action_save_file_title">บันทึกไฟล์</string>
+    <string name="action_view_profile">ดูโปรไฟล์</string>
     <string name="action_copy_message_title">คัดลอกข้อความ</string>
     <string name="action_block_title">บล็อก %1$s</string>
     <string name="action_private_message_title">ส่งข้อความถึง %1$s</string>
@@ -727,7 +726,7 @@
     <string name="place_feed_picker_bookmarks">บุ๊กมาร์กไว้</string>
     <string name="place_feed_picker_custom">geohash ใดก็ได้</string>
     <string name="place_feed_picker_invalid">geohash ไม่ถูกต้อง</string>
-    <string name="place_feed_picker_open">เปิด</string>
+    <string name="action_open">เปิด</string>
     <string name="place_feed_enable_location">ใช้ตำแหน่งของฉัน</string>
     <string name="place_feed_enable_location_desc">เก็บไว้ในอุปกรณ์นี้เท่านั้น</string>
     <string name="place_feed_settings_title">การตั้งค่า</string>
@@ -818,6 +817,7 @@
     <string name="verify_tab_my_qr">QR ของฉัน</string>
     <string name="verify_tab_scan">สแกน</string>
     <string name="verify_my_qr_title">สแกนเพื่อยืนยันตัวตนของฉัน</string>
+    <string name="qr_enlarge">แตะเพื่อขยาย</string>
     <string name="verify_scan_prompt_friend">สแกน QR ของคนอื่น</string>
     <string name="verify_scan_someone">สแกน QR ของคนอื่น</string>
     <string name="verify_remove">นำการยืนยันออก</string>
@@ -900,7 +900,7 @@
     <string name="cancel">ยกเลิก</string>
     <string name="tor_not_available_in_this_build">Tor ใช้ไม่ได้ในบิลด์นี้</string>
     <string name="checking">กำลังตรวจสอบ…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK ยังไม่พร้อม โปรดเตรียมก่อน</string>
+    <string name="apk_not_ready_please_prepare_it_first">แอปยังไม่พร้อมแชร์ โปรดดาวน์โหลดก่อน</string>
 
     <!-- Plurals -->
 
@@ -948,6 +948,7 @@
     <string name="walkie_a11y_next_channel">ช่องถัดไป</string>
     <string name="walkie_a11y_previous_channel">ช่องก่อนหน้า</string>
     <string name="walkie_alone_title">ยังไม่มีใครอยู่ในระยะ</string>
+    <string name="walkie_alone_hint">ชวนคนใกล้ๆ เปิด bitchat เมื่อเขาปรากฏขึ้น คุณก็พูดได้ทันที</string>
     <string name="nearby_card_title">เปิดแชทใกล้เคียง</string>
     <string name="nearby_card_body">ส่งข้อความถึงคนรอบตัวผ่านบลูทูธ ไม่ต้องใช้อินเทอร์เน็ต</string>
     <string name="nearby_card_location_note">Android ต้องใช้สิทธิ์เข้าถึงตำแหน่งเพื่อค้นหาอุปกรณ์บลูทูธด้วย bitchat ไม่เคยติดตามคุณ</string>
@@ -971,7 +972,7 @@
     <string name="background_restricted">Android อาจหยุด bitchat เมื่อปิดแอป</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">บริดจ์เมช</string>
-    <string name="about_mesh_bridge_desc">เชื่อมกลุ่มเมชใกล้เคียงที่แยกกันผ่านอินเทอร์เน็ต และแบ่งอินเทอร์เน็ตให้อุปกรณ์ออฟไลน์ใช้ช่องตามตำแหน่งได้</string>
+    <string name="about_mesh_bridge_desc">เชื่อมกลุ่มโทรศัพท์ใกล้เคียงผ่านอินเทอร์เน็ต และให้โทรศัพท์ที่ไม่มีอินเทอร์เน็ตใช้ช่องตามตำแหน่งได้</string>
     <string name="about_mesh_bridge_cell">เซลล์นัดพบ: %1$s</string>
     <string name="about_mesh_bridge_no_cell">ยังไม่มีเซลล์นัดพบ — ต้องใช้สิทธิ์เข้าถึงตำแหน่งหรืออุปกรณ์บริดจ์ใกล้เคียง</string>
     <string name="bridge_people_section_title">ผ่านบริดจ์</string>
@@ -1016,7 +1017,7 @@
     <string name="hotspot_instructions_2">เปิดเว็บเบราว์เซอร์ในอุปกรณ์ของคุณ</string>
     <string name="hotspot_instructions_3">ไปที่ URL ด้านบนหรือสแกนรหัส QR</string>
     <string name="hotspot_instructions_4">แตะ \'Download bitchat\'</string>
-    <string name="hotspot_instructions_5">ติดตั้ง APK ที่ดาวน์โหลดมา</string>
+    <string name="hotspot_instructions_5">ติดตั้งแอปที่ดาวน์โหลด</string>
     <string name="hotspot_error_title">ข้อผิดพลาด</string>
     <string name="cd_cancel_recording">ยกเลิกการอัดเสียง</string>
     <string name="voice_live_label">สด</string>

@@ -248,6 +248,8 @@
     <string name="command_pass_next">יש להקליד סיסמה חדשה ואז לשלוח</string>
     <string name="erase_everything">מחיקת הכול</string>
     <string name="chat_empty_mesh">עדיין אין אף אחד בסביבה</string>
+    <string name="chat_empty_mesh_next">אפשר לבקש ממישהו בסביבה לפתוח את bitchat, או לשוחח דרך האינטרנט באחד הערוצים.</string>
+    <string name="chat_empty_mesh_channels">פתיחת הערוצים</string>
     <string name="chat_empty">אין עדיין הודעות</string>
     <string name="chat_empty_private">זה הזמן להגיד היי</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -334,8 +336,8 @@
     <string name="cd_delivery_partial">ההודעה נשלחת, נמסרו %1$d מתוך %2$d חלקים</string>
     <string name="a11y_incoming_message">הודעה חדשה מ-%1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">הודעה קולית</string>
-    <string name="offline_not_in_mesh">אין חיבור · מחוץ ל-mesh</string>
-    <string name="offline_reachable_via_nostr">מחוץ ל-mesh · אפשר דרך Nostr</string>
+    <string name="offline_not_in_mesh">לא בסביבה</string>
+    <string name="offline_reachable_via_nostr">דרך האינטרנט</string>
     <string name="delete">מחיקה</string>
     <string name="clear">ניקוי</string>
     <string name="loading_conversations">השיחות הפרטיות נטענות…</string>
@@ -415,11 +417,11 @@
     <string name="wipe_incomplete_retrying">מוחק…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 פתיחה / שמירה</string>
     <string name="cd_save_current_image">שמירת התמונה הנוכחית</string>
+    <string name="cd_share_photo">שיתוף התמונה</string>
     <string name="cd_close">סגירה</string>
-    <string name="toast_image_saved">התמונה נשמרה ב״הורדות״</string>
-    <string name="toast_failed_to_save_image">שמירת התמונה נכשלה</string>
+    <string name="toast_saved_to_downloads">נשמר ב״הורדות״</string>
+    <string name="toast_not_saved">לא נשמר. כדאי לנסות שוב.</string>
     <string name="cd_image_index_of">תמונה %1$d מתוך %2$d</string>
 
     <!-- About sheet -->
@@ -501,13 +503,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">מוכן לשיתוף • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • הורדו %2$d%%</string>
-    <string name="prepare_apk_source_installed">מקור השיתוף: קובץ ה-APK המותקן</string>
-    <string name="prepare_apk_source_installed_arm64">מקור השיתוף: קובץ ה-APK המותקן • למכשירי ARM64 בלבד</string>
-    <string name="prepare_apk_source_downloaded">מקור השיתוף: קובץ APK אוניברסלי שהורד ואומת</string>
-    <string name="prepare_apk_update_available">גרסה %1$s זמינה. אפשר להמשיך לשתף את קובץ ה-APK הזה או להוריד את העדכון.</string>
+    <string name="prepare_apk_source_installed">הגרסה שבטלפון הזה</string>
+    <string name="prepare_apk_source_installed_arm64">הגרסה שבטלפון הזה, רק לטלפונים חדשים יותר</string>
+    <string name="prepare_apk_source_downloaded">גרסה שהורדה, לכל הטלפונים</string>
+    <string name="prepare_apk_update_available">גרסה %1$s זמינה. אפשר להמשיך לשתף את הגרסה הזאת או להוריד את העדכון.</string>
     <string name="prepare_apk_update_warning">יש גרסה חדשה</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">הורדת APK אוניברסלי</string>
+    <string name="prepare_apk_get_universal">הורדת הגרסה לכל הטלפונים</string>
     <string name="prepare_apk_retry">ניסיון הורדה נוסף</string>
     <string name="prepare_apk_status_downloading">מוריד… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -519,10 +521,10 @@
     <string name="prepare_apk_phase_verifying_signature">מאמת את החתימה…</string>
     <string name="prepare_apk_stop">עצירת ההורדה</string>
     <string name="prepare_apk_button_delete">מחיקה</string>
-    <string name="prepare_apk_dialog_title">להוריד APK אוניברסלי?</string>
-    <string name="prepare_apk_update_dialog_title">להוריד APK אוניברסלי חדש יותר?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">הפעולה תוריד קובץ APK אוניברסלי מאומת ממקור מוגדר. צריך לעשות זאת רק פעם אחת.</string>
-    <string name="prepare_apk_update_dialog_message">גרסה %1$s זמינה ב-GitHub (%2$d MB). אפשר להמשיך לשתף את קובץ ה-APK הנוכחי בזמן ההורדה.</string>
+    <string name="prepare_apk_dialog_title">להוריד את האפליקציה?</string>
+    <string name="prepare_apk_update_dialog_title">להוריד את הגרסה החדשה?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">תורד גרסת bitchat שפועלת בכל הטלפונים. צריך לעשות זאת רק פעם אחת.</string>
+    <string name="prepare_apk_update_dialog_message">גרסה %1$s זמינה ב-GitHub ‏(%2$d MB). אפשר לשתף את הגרסה הנוכחית גם בזמן ההורדה.</string>
     <string name="prepare_apk_dialog_confirm">הורדה</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -530,31 +532,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">הגישה אל %1$s מוגבלת זמנית. יש לנסות שוב מאוחר יותר.</string>
-    <string name="prepare_apk_error_no_universal">כרגע אין ב-%1$s קובץ APK אוניברסלי.</string>
+    <string name="prepare_apk_error_no_universal">‏%1$s לא מציע כרגע את האפליקציה להורדה.</string>
     <string name="prepare_apk_error_http">ההורדה מ-%1$s נכשלה: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">ההורדה נכשלה. יש לנסות שוב.</string>
     <string name="prepare_apk_error_storage_needed">אין מספיק מקום: נדרשים %1$s MB, פנויים %2$s MB.</string>
-    <string name="prepare_apk_error_no_sources">לא הוגדרו מקורות להורדת APK.</string>
     <string name="prepare_apk_error_tor_connecting">עדיין אין חיבור ל-Tor. יש לנסות שוב כשיהיה מוכן.</string>
-    <string name="prepare_apk_error_no_url">אין ב-%1$s כתובת APK שמישה.</string>
     <string name="prepare_apk_error_unreachable">לא ניתן להגיע אל %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">הייתה הפניה מ-%1$s לכתובת לא מאובטחת.</string>
     <string name="prepare_apk_error_resume_rejected">הבקשה להמשיך מהנקודה השמורה נדחתה על ידי %1$s. בניסיון הבא ההורדה תתחיל מחדש.</string>
     <string name="prepare_apk_error_incomplete">ההורדה מ-%1$s נקטעה לפני הסוף. אפשר להמשיך אותה.</string>
     <string name="prepare_apk_error_invalid_resume">התקבלה מ-%1$s תשובה לא תקינה להמשך ההורדה. בניסיון הבא ההורדה תתחיל מחדש.</string>
-    <string name="prepare_apk_error_untrusted_key">קובץ ה-APK מ-%1$s לא נחתם במפתח הפצה מהימן של bitchat.</string>
-    <string name="prepare_apk_error_not_universal">התקבל מ-%1$s קובץ APK לארכיטקטורה מסוימת, ולא הקובץ האוניברסלי הנדרש.</string>
-    <string name="prepare_apk_error_apk_unreadable">לא ניתן לקרוא את קובץ ה-APK שהורד.</string>
-    <string name="prepare_apk_error_not_bitchat">הקובץ שהורד אינו APK של bitchat.</string>
-    <string name="prepare_apk_error_no_version">בקובץ ה-APK שהורד אין פרטי גרסה.</string>
+    <string name="prepare_apk_error_untrusted_key">הקובץ מ-%1$s אינו חתום על ידי bitchat.</string>
+    <string name="prepare_apk_error_unusable">לא ניתן להשתמש בקובץ שהורד.</string>
     <string name="prepare_apk_error_source_failed">ההורדה מ-%1$s נכשלה.</string>
-    <string name="prepare_apk_error_all_sources">כל מקורות ה-APK שהוגדרו נכשלו.</string>
-    <string name="prepare_apk_delete_confirm">למחוק את קובץ ה-APK השמור?</string>
+    <string name="prepare_apk_error_all_sources">לא ניתן היה להוריד את האפליקציה. כדאי לנסות שוב מאוחר יותר.</string>
+    <string name="prepare_apk_delete_confirm">למחוק את האפליקציה שהורדה?</string>
     <string name="prepare_apk_delete_message">הפעולה תפנה כ-%1$d MB של אחסון.</string>
     <string name="prepare_apk_download_interrupted">ההורדה נקטעה</string>
     <string name="prepare_apk_download_cancelled">ההורדה בוטלה</string>
-    <string name="apk_download_notification_title">הורדת APK אוניברסלי</string>
-    <string name="apk_download_channel_name">הורדות APK</string>
+    <string name="apk_download_notification_title">הורדת bitchat</string>
+    <string name="apk_download_channel_name">הורדות של האפליקציה</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">שיתוף דרך נקודת Wi-Fi</string>
@@ -566,9 +563,9 @@
     <string name="hotspot_disconnect_confirm">ניתוק והפעלה</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">חיבור ישיר ב-Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">חיבור ישיר ב-Bluetooth</string>
-    <string name="cd_routed_mesh">דרך מכשירים אחרים ב-mesh</string>
+    <string name="cd_direct_wifi_aware">בסביבה, ב-Wi-Fi</string>
+    <string name="cd_direct_bluetooth">בסביבה, ב-Bluetooth</string>
+    <string name="cd_routed_mesh">בסביבה, דרך טלפונים אחרים</string>
     <string name="cd_open_map">פתיחת המפה</string>
     <string name="cd_remove_bookmark">הסרת הסימנייה</string>
     <string name="notification_action_quit_bitchat">יציאה מ-bitchat</string>
@@ -616,6 +613,8 @@
     <string name="reply_preview_voice">הודעה קולית</string>
     <string name="reply_preview_file">קובץ</string>
     <string name="action_save_photo_title">שמירת התמונה</string>
+    <string name="action_save_file_title">שמירת הקובץ</string>
+    <string name="action_view_profile">הצגת הפרופיל</string>
     <string name="action_copy_message_title">העתקת ההודעה</string>
     <string name="action_block_title">חסימת %1$s</string>
     <string name="action_private_message_title">הודעה אל %1$s</string>
@@ -747,7 +746,7 @@
     <string name="place_feed_picker_bookmarks">סימניות</string>
     <string name="place_feed_picker_custom">כל geohash</string>
     <string name="place_feed_picker_invalid">ה-geohash לא תקין</string>
-    <string name="place_feed_picker_open">פתיחה</string>
+    <string name="action_open">פתיחה</string>
     <string name="place_feed_enable_location">שימוש במיקום שלי</string>
     <string name="place_feed_enable_location_desc">נשאר במכשיר הזה</string>
     <string name="place_feed_settings_title">הגדרות</string>
@@ -838,6 +837,7 @@
     <string name="verify_tab_my_qr">קוד ה-QR שלי</string>
     <string name="verify_tab_scan">סריקה</string>
     <string name="verify_my_qr_title">יש לסרוק כדי לאמת אותי</string>
+    <string name="qr_enlarge">הקשה להגדלה</string>
     <string name="verify_scan_prompt_friend">סריקת קוד QR של מישהו אחר</string>
     <string name="verify_scan_someone">סריקת קוד QR של מישהו אחר</string>
     <string name="verify_remove">הסרת האימות</string>
@@ -920,7 +920,7 @@
     <string name="cancel">ביטול</string>
     <string name="tor_not_available_in_this_build">הגרסה הזו לא כוללת Tor</string>
     <string name="checking">בודק…</string>
-    <string name="apk_not_ready_please_prepare_it_first">קובץ ה-APK לא מוכן. צריך להכין אותו קודם.</string>
+    <string name="apk_not_ready_please_prepare_it_first">האפליקציה עוד לא מוכנה לשיתוף. צריך להוריד אותה קודם.</string>
 
     <!-- Plurals -->
 
@@ -970,6 +970,7 @@
     <string name="walkie_a11y_next_channel">הערוץ הבא</string>
     <string name="walkie_a11y_previous_channel">הערוץ הקודם</string>
     <string name="walkie_alone_title">עדיין אין אף אחד בטווח</string>
+    <string name="walkie_alone_hint">אפשר לבקש ממישהו בסביבה לפתוח את bitchat. תוכלו לדבר ברגע שהוא יופיע.</string>
     <string name="nearby_card_title">הפעלת צ׳אט קרוב</string>
     <string name="nearby_card_body">אפשר לכתוב לאנשים סביבך ב‑Bluetooth, בלי אינטרנט.</string>
     <string name="nearby_card_location_note">Android צריך גם גישה למיקום כדי למצוא מכשירי Bluetooth. ‏bitchat אף פעם לא עוקב אחריך.</string>
@@ -993,7 +994,7 @@
     <string name="background_restricted">Android עשוי לעצור את bitchat כשהוא סגור</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">גשר mesh</string>
-    <string name="about_mesh_bridge_desc">מחבר רשתות mesh נפרדות בסביבה דרך האינטרנט, ומשתף אינטרנט עם עמיתים לא מחוברים לצורך ערוצי מיקום</string>
+    <string name="about_mesh_bridge_desc">מחבר קבוצות של טלפונים בסביבה דרך האינטרנט, ומאפשר לטלפונים בלי אינטרנט להשתמש בערוצי מיקום</string>
     <string name="about_mesh_bridge_cell">תא מפגש: %1$s</string>
     <string name="about_mesh_bridge_no_cell">עדיין אין תא מפגש — נדרשת גישה למיקום או עמית גשר בסביבה</string>
     <string name="bridge_people_section_title">מעבר לגשר</string>
@@ -1038,7 +1039,7 @@
     <string name="hotspot_instructions_2">יש לפתוח דפדפן אינטרנט במכשיר</string>
     <string name="hotspot_instructions_3">יש להיכנס לכתובת שלמעלה או לסרוק את קוד ה-QR</string>
     <string name="hotspot_instructions_4">יש להקיש על ״Download bitchat״</string>
-    <string name="hotspot_instructions_5">יש להתקין את קובץ ה-APK שהורד</string>
+    <string name="hotspot_instructions_5">מתקינים את האפליקציה שהורדה</string>
     <string name="hotspot_error_title">שגיאה</string>
     <string name="cd_cancel_recording">ביטול ההקלטה</string>
     <string name="voice_live_label">שידור חי</string>
