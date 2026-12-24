@@ -1,51 +1,32 @@
 package com.bitchat.android.chat
 
+import android.util.Log
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.language.AppStrings
-import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageAuthor
-import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.model.MessageReactionCodec
-import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.nostr.AccountNostrConversations
-import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.mesh.PeerFingerprintManager
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
-
-import java.util.*
-import android.util.Log
 import com.bitchat.android.services.DataManager
+import java.util.Date
 
 /**
- * Interface for Noise session operations needed by PrivateChatManager
- * This avoids reflection and makes dependencies explicit
- */
-interface NoiseSessionDelegate {
-    fun hasEstablishedSession(peerID: String): Boolean
-    fun initiateHandshake(peerID: String)
-    fun getMyPeerID(): String
-}
-
-enum class PrivateMessageOrigin {
-    MESH,
-    NOSTR
-}
-
-/**
- * Handles private chat functionality including peer management and blocking.
+ * Opens private chats and sends messages in them. Blocking, favorites and arriving messages have
+ * classes of their own behind it: [PeerBlocking], [PeerFavorites] and [PrivateMessageInbox].
  */
 class PrivateChatManager(
     private val state: ChatState,
     private val messageManager: MessageManager,
-    private val dataManager: DataManager,
+    dataManager: DataManager,
     private val noiseSessionDelegate: NoiseSessionDelegate,
     private val strings: AppStrings,
-    private val trackUnreadMessages: Boolean = true,
-    private val hasReadReceiptBeenSent: (messageID: String) -> Boolean = { false },
-    private val markMessageReadLocally: (messageID: String) -> Unit = {}
+    trackUnreadMessages: Boolean = true,
+    hasReadReceiptBeenSent: (messageID: String) -> Boolean = { false },
+    markMessageReadLocally: (messageID: String) -> Unit = {}
 ) {
 
     companion object {
@@ -54,8 +35,18 @@ class PrivateChatManager(
 
     private val fingerprintManager = PeerFingerprintManager.getInstance()
 
-    // Track received private messages that need read receipts
-    private val unreadReceivedMessages = mutableMapOf<String, MutableList<BitchatMessage>>()
+    private val blocking =
+        PeerBlocking(state, messageManager, dataManager, strings, fingerprintManager)
+    private val favorites = PeerFavorites(state, dataManager, fingerprintManager)
+    private val inbox = PrivateMessageInbox(
+        state = state,
+        messageManager = messageManager,
+        isPeerBlocked = blocking::isPeerBlocked,
+        getMyPeerID = noiseSessionDelegate::getMyPeerID,
+        trackUnreadMessages = trackUnreadMessages,
+        hasReadReceiptBeenSent = hasReadReceiptBeenSent,
+        markMessageReadLocally = markMessageReadLocally
+    )
 
     // MARK: - Private Chat Lifecycle
 
@@ -172,227 +163,48 @@ class PrivateChatManager(
         return true
     }
 
-    // MARK: - Peer Management
+    private fun replyToCommand(text: String) = messageManager.addSystemMessageToActiveTimeline(text)
 
-    fun isPeerBlocked(peerID: String): Boolean {
-        val fingerprint = resolvePeerFingerprint(peerID)
-        if (fingerprint != null && dataManager.isUserBlocked(fingerprint)) {
-            return true
-        }
-        return nostrPubkeysOf(peerID).any { dataManager.isGeohashUserBlocked(it) }
-    }
+    // MARK: - Favorites
 
-    /** Every Nostr key, in lowercase hex, that [peerID] is known to write with. */
-    fun nostrPubkeysOf(peerID: String): Set<String> {
-        val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
-        return buildSet {
-            ContactIdentityResolver.nostrPubkeyHex(peerID)?.let { add(it.lowercase()) }
-            runCatching { AccountNostrConversations.pubkeyHex(peerID) }.getOrNull()
-                ?.let { add(it.lowercase()) }
-            resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
-                ?.let { add(it.lowercase()) }
-            GeohashAliasRegistry.get(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
-                ?.let { add(it.lowercase()) }
-        }
-    }
+    fun canFavorite(peerID: String): Boolean = favorites.canFavorite(peerID)
 
-    /** The fingerprint a favorite is stored under. Someone met only over Nostr has none. */
-    private fun favoriteFingerprint(peerID: String): String? =
-        fingerprintManager.getFingerprintForPeer(peerID)
-            ?: ContactIdentityResolver.fingerprintFromContactConversationId(
-                ContactDirectory.canonicalConversationId(peerID)
-            )
-            ?: if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
-                ContactIdentityResolver.bytesFromHex(peerID)?.let(ContactIdentityResolver::fingerprintHex)
-            } else {
-                null
-            }
+    fun toggleFavorite(peerID: String) = favorites.toggleFavorite(peerID)
 
-    fun canFavorite(peerID: String): Boolean = favoriteFingerprint(peerID) != null
-
-    /** Whether we know an identity of [peerID] that a block could hold on to. */
-    fun canBlock(peerID: String): Boolean =
-        resolvePeerFingerprint(peerID) != null || nostrPubkeysOf(peerID).isNotEmpty()
-
-    fun toggleFavorite(peerID: String) {
-        val fingerprint = favoriteFingerprint(peerID)
-        if (fingerprint == null) {
-            Log.w(TAG, "toggleFavorite: no fingerprint for peerID=$peerID; ignoring toggle")
-            return
-        }
-
-        Log.d(TAG, "toggleFavorite called for peerID: $peerID, fingerprint: $fingerprint")
-
-        val wasFavorite = dataManager.isFavorite(fingerprint)
-        Log.d(TAG, "Current favorite status: $wasFavorite")
-
-        val currentFavorites = state.getFavoritePeersValue()
-        Log.d(TAG, "Current UI state favorites: $currentFavorites")
-
-        if (wasFavorite) {
-            dataManager.removeFavorite(fingerprint)
-            Log.d(TAG, "Removed from favorites: $fingerprint")
-        } else {
-            dataManager.addFavorite(fingerprint)
-            Log.d(TAG, "Added to favorites: $fingerprint")
-        }
-
-        // Always update state to trigger UI refresh - create new set to ensure change detection
-        val newFavorites = dataManager.favoritePeers.toSet()
-        state.setFavoritePeers(newFavorites)
-
-        Log.d(TAG, "Force updated favorite peers state. New favorites: $newFavorites")
-        Log.d(TAG, "All peer fingerprints: ${fingerprintManager.getAllPeerFingerprints()}")
-    }
-
-
-    fun isFavorite(peerID: String): Boolean {
-        val fingerprint = favoriteFingerprint(peerID)
-
-        if (fingerprint != null && dataManager.isFavorite(fingerprint)) {
-            Log.d(TAG, "isFavorite check: peerID=$peerID, fingerprint=$fingerprint, result=true")
-            return true
-        }
-
-        val persistedFavorite = try {
-            FavoritesPersistenceService.shared.getFavoriteStatus(peerID)?.isFavorite == true
-        } catch (_: Exception) {
-            false
-        }
-        Log.d(TAG, "isFavorite check: peerID=$peerID, fingerprint=$fingerprint, result=$persistedFavorite")
-        return persistedFavorite
-    }
-
-    fun getPeerFingerprint(peerID: String): String? {
-        return fingerprintManager.getFingerprintForPeer(peerID)
-    }
+    fun isFavorite(peerID: String): Boolean = favorites.isFavorite(peerID)
 
     // MARK: - Block/Unblock Operations
 
-    private fun resolvePeerFingerprint(peerID: String): String? {
-        return fingerprintManager.getFingerprintForPeer(peerID)
-            ?: ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
-            ?: ContactIdentityResolver.fingerprintFromContactConversationId(
-                ContactDirectory.canonicalConversationId(peerID)
-            )
-            ?: runCatching { ContactDirectory.resolve(peerID).noisePublicKey }.getOrNull()?.let {
-                ContactIdentityResolver.fingerprintHex(it)
-            }
-            ?: ContactDirectory.noiseKeyOfAbsentPeer(peerID)?.let(ContactIdentityResolver::fingerprintHex)
-            ?: if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
-                ContactIdentityResolver.bytesFromHex(peerID)?.let {
-                    ContactIdentityResolver.fingerprintHex(it)
-                }
-            } else {
-                null
-            }
-    }
+    fun isPeerBlocked(peerID: String): Boolean = blocking.isPeerBlocked(peerID)
+
+    /** Every Nostr key, in lowercase hex, that [peerID] is known to write with. */
+    fun nostrPubkeysOf(peerID: String): Set<String> = blocking.nostrPubkeysOf(peerID)
+
+    /** Whether we know an identity of [peerID] that a block could hold on to. */
+    fun canBlock(peerID: String): Boolean = blocking.canBlock(peerID)
 
     /** Set [announces] to false where the screen itself shows that the person is blocked. */
-    fun blockPeer(peerID: String, meshService: MeshService, announces: Boolean = true): Boolean {
-        val fingerprint = resolvePeerFingerprint(peerID)
-        if (fingerprint != null) {
-            dataManager.addBlockedUser(fingerprint)
-            runCatching {
-                com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
-            }
-            runCatching {
-                val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
-                gossip?.removePublicMessagesFrom(peerID)
-                val resolvedMeshPeerID = ContactDirectory.resolve(peerID).meshPeerID
-                if (resolvedMeshPeerID != null && !resolvedMeshPeerID.equals(peerID, ignoreCase = true)) {
-                    gossip?.removePublicMessagesFrom(resolvedMeshPeerID)
-                }
-                if (fingerprint.length >= 16) {
-                    val deterministicPeerID = fingerprint.take(16).lowercase()
-                    if (!deterministicPeerID.equals(peerID, ignoreCase = true) &&
-                        !deterministicPeerID.equals(resolvedMeshPeerID, ignoreCase = true)
-                    ) {
-                        gossip?.removePublicMessagesFrom(deterministicPeerID)
-                    }
-                }
-            }
+    fun blockPeer(peerID: String, meshService: MeshService, announces: Boolean = true): Boolean =
+        blocking.blockPeer(peerID, meshService, announces)
 
-            if (announces) {
-                val peerNickname = getPeerNickname(peerID, meshService)
-                replyToCommand(strings.get(R.string.cmd_blocked, peerNickname))
-            }
-
-            // End private chat if currently in one with this peer
-            val selectedPeer = state.getSelectedPrivateChatPeerValue()
-            if (selectedPeer != null && (selectedPeer == peerID ||
-                    ContactDirectory.canonicalConversationId(selectedPeer)
-                        .equals(ContactDirectory.canonicalConversationId(peerID), ignoreCase = true))
-            ) {
-                endPrivateChat()
-            }
-
-            return true
-        }
-        return false
-    }
-
-    fun unblockPeer(peerID: String, meshService: MeshService, announces: Boolean = true): Boolean {
-        val fingerprint = resolvePeerFingerprint(peerID)
-        if (fingerprint != null && dataManager.isUserBlocked(fingerprint)) {
-            dataManager.removeBlockedUser(fingerprint)
-
-            if (announces) {
-                val peerNickname = getPeerNickname(peerID, meshService)
-                replyToCommand(strings.get(R.string.cmd_unblocked, peerNickname))
-            }
-            return true
-        }
-        return false
-    }
+    fun unblockPeer(peerID: String, meshService: MeshService, announces: Boolean = true): Boolean =
+        blocking.unblockPeer(peerID, meshService, announces)
 
     /** Blocks whoever goes by [targetName] with [block], which gets their peer ID, and says so. */
     fun blockPeerByNickname(
         targetName: String,
         meshService: MeshService,
         block: (String) -> Boolean
-    ): Boolean {
-        val peerID = getPeerIDForNickname(targetName, meshService)
-        if (peerID == null) {
-            replyToCommand(strings.get(R.string.group_user_not_found, targetName))
-            return false
-        }
-        val nickname = getPeerNickname(peerID, meshService)
-        if (!block(peerID)) return false
-        replyToCommand(strings.get(R.string.cmd_blocked, nickname))
-        return true
-    }
+    ): Boolean = blocking.blockPeerByNickname(targetName, meshService, block)
 
     /** The reverse of [blockPeerByNickname]; [unblock] returns false if there was no block. */
     fun unblockPeerByNickname(
         targetName: String,
         meshService: MeshService,
         unblock: (String) -> Boolean
-    ): Boolean {
-        val peerID = getPeerIDForNickname(targetName, meshService)
-        if (peerID == null) {
-            replyToCommand(strings.get(R.string.group_user_not_found, targetName))
-            return false
-        }
-        val nickname = getPeerNickname(peerID, meshService)
-        if (!unblock(peerID)) {
-            replyToCommand(strings.get(R.string.cmd_not_blocked, targetName))
-            return false
-        }
-        replyToCommand(strings.get(R.string.cmd_unblocked, nickname))
-        return true
-    }
+    ): Boolean = blocking.unblockPeerByNickname(targetName, meshService, unblock)
 
-    private fun replyToCommand(text: String) = messageManager.addSystemMessageToActiveTimeline(text)
-
-    fun listBlockedUsers(): String {
-        val blockedCount = dataManager.blockedUsers.size
-        return if (blockedCount == 0) {
-            strings.get(R.string.place_feed_settings_blocked_empty)
-        } else {
-            strings.get(R.string.cmd_blocked_count, blockedCount)
-        }
-    }
+    fun listBlockedUsers(): String = blocking.listBlockedUsers()
 
     // MARK: - Message Handling
 
@@ -408,180 +220,25 @@ class PrivateChatManager(
         message: BitchatMessage,
         suppressUnread: Boolean,
         origin: PrivateMessageOrigin = PrivateMessageOrigin.MESH
-    ) {
-        val senderPeerID = message.senderPeerID
-        if (senderPeerID != null) {
-            val conversationID = ContactDirectory.canonicalConversationId(senderPeerID)
-            // Mesh-origin private message: AppStateStore updates the list; avoid double-add here.
-            if (!isPeerBlocked(senderPeerID)) {
-                // Ensure chat exists
-                messageManager.initializePrivateChat(conversationID)
+    ) = inbox.handleIncomingPrivateMessage(message, suppressUnread, origin)
 
-                // Mesh messages are already reflected through AppStateStore by the mesh service.
-                // Nostr messages originate here and must be added explicitly, even after their
-                // sender alias has canonicalized to a contact_* conversation ID.
-                if (origin == PrivateMessageOrigin.NOSTR) {
-                    if (suppressUnread || !trackUnreadMessages) {
-                        messageManager.addPrivateMessageNoUnread(conversationID, message)
-                    } else {
-                        messageManager.addPrivateMessage(conversationID, message)
-                    }
-                }
+    /** See [PrivateMessageInbox.recordOutgoingCopyDurably]. */
+    suspend fun recordOutgoingCopyDurably(conversationID: String, message: BitchatMessage): Boolean =
+        inbox.recordOutgoingCopyDurably(conversationID, message)
 
-                // Track as unread for read receipt purposes if not focused
-                if (trackUnreadMessages &&
-                    !suppressUnread &&
-                    !MessageReactionCodec.isReaction(message) &&
-                    state.getSelectedPrivateChatPeerValue() != conversationID
-                ) {
-                    val unreadList = unreadReceivedMessages.getOrPut(conversationID) { mutableListOf() }
-                    unreadList.add(message)
-                    Log.d(TAG, "Queued unread from $conversationID (count=${unreadList.size})")
-                    val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
-                    currentUnread.add(conversationID)
-                    state.setUnreadPrivateMessages(currentUnread)
-                }
-            }
-            return
-        }
-        // Non-mesh path (e.g., Nostr): add to UI state using existing logic
-        val inferredPeer = state.getSelectedPrivateChatPeerValue() ?: return
-        if (suppressUnread) {
-            messageManager.addPrivateMessageNoUnread(inferredPeer, message)
-        } else {
-            messageManager.addPrivateMessage(inferredPeer, message)
-        }
-    }
-
-    /**
-     * Durably records a message this account sent from another client (a NIP-17 self-copy) as
-     * outgoing history. It is never counted as unread and never triggers receipts.
-     *
-     * The copy carries this device's peer ID, as messages sent from here do, so it stays on the
-     * outgoing side after a nickname change.
-     */
-    suspend fun recordOutgoingCopyDurably(conversationID: String, message: BitchatMessage): Boolean {
-        if (isPeerBlocked(conversationID)) return false
-        messageManager.initializePrivateChat(conversationID)
-        return messageManager.addPrivateMessageDurably(
-            peerID = conversationID,
-            message = message.copy(senderPeerID = noiseSessionDelegate.getMyPeerID()),
-            forceRead = true
-        )
-    }
-
-    /**
-     * Durable admission for transports that do not pass through the mesh admission pipeline.
-     *
-     * Nostr acknowledgements are emitted by the caller only after this returns true, which lets a
-     * failed write be retried rather than silently acknowledging a message that was never saved.
-     */
+    /** See [PrivateMessageInbox.handleIncomingPrivateMessageDurably]. */
     suspend fun handleIncomingPrivateMessageDurably(
         message: BitchatMessage,
         suppressUnread: Boolean,
         origin: PrivateMessageOrigin
-    ): Boolean {
-        val senderPeerID = message.senderPeerID
-        val conversationID = senderPeerID
-            ?.let(ContactDirectory::canonicalConversationId)
-            ?: state.getSelectedPrivateChatPeerValue()
-            ?: return false
+    ): Boolean = inbox.handleIncomingPrivateMessageDurably(message, suppressUnread, origin)
 
-        if (senderPeerID != null && isPeerBlocked(senderPeerID)) return false
-        messageManager.initializePrivateChat(conversationID)
-
-        val shouldPersistHere = origin == PrivateMessageOrigin.NOSTR || senderPeerID == null
-        if (shouldPersistHere) {
-            val accepted = messageManager.addPrivateMessageDurably(
-                peerID = conversationID,
-                message = message,
-                forceRead = suppressUnread || !trackUnreadMessages
-            )
-            if (!accepted) return false
-        }
-
-        if (
-            senderPeerID != null &&
-            trackUnreadMessages &&
-            !suppressUnread &&
-            !MessageReactionCodec.isReaction(message) &&
-            state.getSelectedPrivateChatPeerValue() != conversationID
-        ) {
-            val unreadList = unreadReceivedMessages.getOrPut(conversationID) { mutableListOf() }
-            unreadList.add(message)
-            val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
-            currentUnread.add(conversationID)
-            state.setUnreadPrivateMessages(currentUnread)
-        }
-        return true
-    }
-
-    /**
-     * Send read receipts for all unread messages from a specific peer
-     * Called when the user focuses on a private chat
-     */
+    /** See [PrivateMessageInbox.sendReadReceiptsForPeer]. */
     fun sendReadReceiptsForPeer(
         conversationID: String,
         meshPeerID: String?,
         meshService: MeshService
-    ) {
-        val canonicalConversationID = ContactDirectory.canonicalConversationId(conversationID)
-        if (GroupIds.isGroup(canonicalConversationID)) {
-            unreadReceivedMessages.remove(canonicalConversationID)
-            messageManager.clearPrivateUnreadMessages(canonicalConversationID)
-            return
-        }
-
-        // Collect candidate messages: all incoming messages from this peer in the conversation
-        val chats = try { state.getPrivateChatsValue() } catch (_: Exception) { emptyMap<String, List<BitchatMessage>>() }
-        val messages = chats[canonicalConversationID].orEmpty()
-
-        if (messages.isEmpty()) {
-            Log.d(TAG, "No messages found for conversation $canonicalConversationID to send read receipts")
-        }
-
-        val myNickname = state.getNicknameValue() ?: "unknown"
-        val hasMesh = meshPeerID != null && try {
-            meshService.getPeerInfo(meshPeerID)?.isConnected == true &&
-                meshService.hasEstablishedSession(meshPeerID)
-        } catch (_: Exception) {
-            false
-        }
-        var sentCount = 0
-        messages.forEach { msg ->
-            val senderPeerID = msg.senderPeerID
-            val isFromTarget = senderPeerID != null && (
-                senderPeerID == meshPeerID ||
-                    ContactDirectory.canonicalConversationId(senderPeerID) == canonicalConversationID
-                )
-            if (isFromTarget) {
-                try {
-                    markMessageReadLocally(msg.id)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to persist local read for message ${msg.id}: ${e.message}")
-                }
-            }
-            if (isFromTarget && meshPeerID != null && !hasReadReceiptBeenSent(msg.id)) {
-                try {
-                    if (hasMesh) {
-                        meshService.sendReadReceipt(msg.id, meshPeerID, myNickname)
-                        sentCount += 1
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to send read receipt for message ${msg.id}: ${e.message}")
-                }
-            }
-        }
-
-        // Clear any locally tracked unread queue for this peer
-        unreadReceivedMessages.remove(canonicalConversationID)
-        // Also clear UI unread marker for this peer now that chat is focused/read
-        try { messageManager.clearPrivateUnreadMessages(canonicalConversationID) } catch (_: Exception) { }
-        Log.d(
-            TAG,
-            "Sent $sentCount read receipts for conversation $canonicalConversationID via mesh peer $meshPeerID"
-        )
-    }
+    ) = inbox.sendReadReceiptsForPeer(conversationID, meshPeerID, meshService)
 
     // MARK: - Noise Session Management
 
@@ -618,16 +275,6 @@ class PrivateChatManager(
             noiseSessionDelegate.initiateHandshake(peerID)
         }
 
-    }
-
-    // MARK: - Utility Functions
-
-    private fun getPeerIDForNickname(nickname: String, meshService: MeshService): String? {
-        return uniquePeerIDForNickname(nickname, meshService.getPeerNicknames())
-    }
-
-    private fun getPeerNickname(peerID: String, meshService: MeshService): String {
-        return meshService.getPeerNicknames()[peerID] ?: peerID
     }
 
     // MARK: - Consolidation
@@ -673,13 +320,17 @@ class PrivateChatManager(
         state.setUnreadPrivateMessages(emptySet())
 
         // Clear unread messages tracking
-        unreadReceivedMessages.clear()
+        inbox.forgetUnread()
 
         // Clear fingerprints via centralized manager (only if needed for emergency clear)
         // Note: This will be handled by the parent PeerManager.clearAllPeers()
     }
 
     // MARK: - Public Getters
+
+    fun getPeerFingerprint(peerID: String): String? {
+        return fingerprintManager.getFingerprintForPeer(peerID)
+    }
 
     fun getAllPeerFingerprints(): Map<String, String> {
         return fingerprintManager.getAllPeerFingerprints()
