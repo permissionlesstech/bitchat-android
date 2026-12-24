@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertFalse
+import com.bitchat.android.ui.session.PublicTimeline
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.ui.session.MessageSender
@@ -26,6 +27,7 @@ import com.bitchat.android.services.MessageOutboxStore
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import kotlinx.coroutines.CoroutineScope
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -192,6 +194,22 @@ class PrivateChatSheetSendRobolectricTest {
     }
 
     @Test
+    fun `a command that waited for its photo is refused once a private chat is open`() = runTest(dispatcher) {
+        val pressedIn = viewModel.currentPublicTimeline()
+        viewModel.startPrivateChat(previousPeerID)
+        val open = viewModel.selectedPrivateChatPeer.value
+        var accepted: Boolean? = null
+
+        viewModel.sendComposerMessage("timeline:mesh", "/hug fixture-otter", pressedIn) { accepted = it }
+        runCurrent()
+
+        assertEquals(false, accepted)
+        assertEquals(open, viewModel.selectedPrivateChatPeer.value)
+        assertNotEquals(null, open)
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
+    }
+
+    @Test
     fun `a command from the public chat leaves the private chat just left alone`() =
         runTest(dispatcher) {
             viewModel.startPrivateChat(previousPeerID)
@@ -229,6 +247,22 @@ class PrivateChatSheetSendRobolectricTest {
             assertEquals(true, accepted)
             assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
         }
+
+    @Test
+    fun `text that waited for its photo goes where Send was pressed`() = runTest(dispatcher) {
+        val pressedIn = PublicTimeline(channel = "#synthetic", location = null)
+        assertNotEquals(pressedIn, viewModel.currentPublicTimeline())
+        var accepted: Boolean? = null
+
+        viewModel.sendComposerMessage("channel:#synthetic", "for the channel", pressedIn) { accepted = it }
+        runCurrent()
+
+        verify(mesh).sendMessage(eq("for the channel"), any(), eq("#synthetic"), any())
+        assertEquals(true, accepted)
+
+        viewModel.sendComposerMessage("channel:#synthetic", "/clear", pressedIn) { accepted = it }
+        assertEquals(false, accepted)
+    }
 
     @Test
     fun `refused send closes a sheet whose peer was blocked after it opened`() = runTest(dispatcher) {

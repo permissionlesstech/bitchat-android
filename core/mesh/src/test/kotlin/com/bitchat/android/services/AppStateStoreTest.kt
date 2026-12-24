@@ -63,6 +63,37 @@ class AppStateStoreTest {
     }
 
     @Test
+    fun `status of a sent photo stays with its public or channel message`() {
+        val public = BitchatMessage(id = "public", sender = "me", content = "photo", timestamp = Date(1))
+        val channel = BitchatMessage(id = "channel", sender = "me", content = "photo", timestamp = Date(2))
+        val failed = DeliveryStatus.Failed("not sent")
+        AppStateStore.addPublicMessage(public)
+        AppStateStore.addChannelMessage("#test", channel)
+
+        AppStateStore.setTimelineMessageStatus("public", failed)
+        AppStateStore.setTimelineMessageStatus("channel", failed)
+
+        assertEquals(listOf(public.copy(deliveryStatus = failed)), AppStateStore.publicMessages.value)
+        assertEquals(
+            listOf(channel.copy(deliveryStatus = failed)),
+            AppStateStore.channelMessages.value["#test"]
+        )
+    }
+
+    @Test
+    fun `removed channel message is gone from its channel only`() {
+        val removed = BitchatMessage(id = "removed", sender = "me", content = "photo", timestamp = Date(1))
+        val kept = BitchatMessage(id = "kept", sender = "me", content = "hello", timestamp = Date(2))
+        AppStateStore.addChannelMessage("#test", removed)
+        AppStateStore.addChannelMessage("#other", kept)
+
+        AppStateStore.removeChannelMessage("removed")
+
+        assertEquals(emptyList<BitchatMessage>(), AppStateStore.channelMessages.value["#test"])
+        assertEquals(listOf(kept), AppStateStore.channelMessages.value["#other"])
+    }
+
+    @Test
     fun `peer list merges transport updates instead of overwriting`() {
         AppStateStore.setTransportPeers("WIFI", listOf("wifi-peer"))
         AppStateStore.setTransportPeers("BLE", emptyList())

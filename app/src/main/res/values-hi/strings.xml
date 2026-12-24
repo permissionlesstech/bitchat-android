@@ -407,13 +407,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 खोलें / सेव करें</string>
-    <string name="pick_image">फ़ोटो चुनें</string>
     <string name="cd_save_current_image">यह फ़ोटो सेव करें</string>
     <string name="cd_close">बंद करें</string>
     <string name="toast_image_saved">फ़ोटो डाउनलोड में सेव हो गई</string>
     <string name="toast_failed_to_save_image">फ़ोटो सेव नहीं हो सकी</string>
     <string name="cd_image_index_of">%2$d में से फ़ोटो %1$d</string>
-    <string name="cd_pick_file">फ़ाइल चुनें</string>
 
     <!-- About sheet -->
     <string name="about_tagline">अपनी टोली की गपशप</string>
@@ -577,7 +575,6 @@
     <string name="cd_cancel">रद्द करें</string>
     <string name="cd_link">लिंक</string>
     <string name="cd_record_voice">वॉइस नोट रिकॉर्ड करें</string>
-    <string name="cd_pick_media">मीडिया चुनें</string>
 
     <string name="image_unavailable">फ़ोटो उपलब्ध नहीं</string>
     <string name="remote_media_photo">फ़ोटो</string>
@@ -884,8 +881,6 @@
     <string name="you_suffix">" (आप)"</string>
     <string name="type_a_message_placeholder">संदेश लिखें…</string>
     <string name="mention">ज़िक्र करें</string>
-    <string name="media_type_image">फ़ोटो</string>
-    <string name="media_type_file">फ़ाइल</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s प्रतिक्रिया दी</string>
@@ -1041,7 +1036,24 @@
     <string name="hotspot_instructions_5">डाउनलोड किया हुआ APK इंस्टॉल करें</string>
     <string name="hotspot_error_title">गड़बड़ी</string>
     <string name="cd_cancel_recording">रिकॉर्डिंग रद्द करें</string>
-    <string name="voice_slide_to_cancel">रद्द करने के लिए सरकाएँ</string>
     <string name="voice_live_label">लाइव</string>
     <string name="file_too_large_to_send">%1$s नहीं भेजा जा सकता: फ़ाइल बहुत बड़ी है (%2$d MB, अधिकतम %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">कैमरा</string>
+    <string name="cd_attach">अटैच करें</string>
+    <string name="attachment_to">%1$s को</string>
+    <string name="attachment_to_nearby">आस-पास के सभी लोगों को</string>
+    <string name="media_waiting_for">%1$s से कनेक्ट हो रहा है…</string>
+    <string name="media_not_sent">यह भेजा नहीं जा सका। फिर कोशिश करें।</string>
+    <string name="voice_seconds_left">%1$d से. बाकी</string>
+    <string name="voice_recording_full">पूरा हुआ। भेजने के लिए छोड़ें</string>
+    <string name="voice_hold_to_record">रिकॉर्ड करने के लिए दबाए रखें</string>
+    <string name="composer_photo_unreadable">यह फ़ोटो नहीं खुल सकती।</string>
+    <string name="composer_camera_unavailable">कैमरा नहीं खुल सकता।</string>
+    <string name="composer_camera_blocked">कैमरे की अनुमति बंद है।</string>
+    <string name="composer_file_unreadable">यह फ़ाइल नहीं खुल सकती।</string>
+    <string name="composer_file_too_large">यह फ़ाइल बहुत बड़ी है। सीमा %1$d MB है।</string>
+    <string name="composer_microphone_blocked">माइक्रोफ़ोन की अनुमति बंद है।</string>
+    <string name="composer_recording_failed">रिकॉर्डिंग नहीं हो पाई। फिर कोशिश करें।</string>
 </resources>

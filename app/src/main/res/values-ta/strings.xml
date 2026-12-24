@@ -407,13 +407,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 திற / சேமி</string>
-    <string name="pick_image">படத்தைத் தேர்ந்தெடு</string>
     <string name="cd_save_current_image">இந்தப் படத்தைச் சேமி</string>
     <string name="cd_close">மூடு</string>
     <string name="toast_image_saved">படம் பதிவிறக்கங்களில் சேமிக்கப்பட்டது</string>
     <string name="toast_failed_to_save_image">படத்தைச் சேமிக்க முடியவில்லை</string>
     <string name="cd_image_index_of">%2$d படங்களில் %1$d-வது படம்</string>
-    <string name="cd_pick_file">கோப்பைத் தேர்ந்தெடு</string>
 
     <!-- About sheet -->
     <string name="about_tagline">நம்ம அணியின் அரட்டை</string>
@@ -577,7 +575,6 @@
     <string name="cd_cancel">ரத்துசெய்</string>
     <string name="cd_link">இணைப்பு</string>
     <string name="cd_record_voice">குரல் செய்தியைப் பதிவுசெய்</string>
-    <string name="cd_pick_media">மீடியாவைத் தேர்ந்தெடு</string>
 
     <string name="image_unavailable">படம் கிடைக்கவில்லை</string>
     <string name="remote_media_photo">புகைப்படம்</string>
@@ -884,8 +881,6 @@
     <string name="you_suffix">" (நீங்கள்)"</string>
     <string name="type_a_message_placeholder">செய்தியை எழுதவும்…</string>
     <string name="mention">குறிப்பிடு</string>
-    <string name="media_type_image">படம்</string>
-    <string name="media_type_file">கோப்பு</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s எதிர்வினை அளித்தார்</string>
@@ -1041,7 +1036,24 @@
     <string name="hotspot_instructions_5">பதிவிறக்கிய APK-ஐ நிறுவவும்</string>
     <string name="hotspot_error_title">பிழை</string>
     <string name="cd_cancel_recording">ரெக்கார்டிங்கை ரத்துசெய்</string>
-    <string name="voice_slide_to_cancel">ரத்துசெய்ய இழுக்கவும்</string>
     <string name="voice_live_label">நேரலை</string>
     <string name="file_too_large_to_send">%1$s-ஐ அனுப்ப முடியாது: கோப்பு மிகப் பெரியது (%2$d MB, அதிகபட்சம் %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">கேமரா</string>
+    <string name="cd_attach">இணை</string>
+    <string name="attachment_to">%1$s-க்கு</string>
+    <string name="attachment_to_nearby">அருகிலுள்ள அனைவருக்கும்</string>
+    <string name="media_waiting_for">%1$s உடன் இணைக்கிறது…</string>
+    <string name="media_not_sent">அனுப்ப முடியவில்லை. மீண்டும் முயலவும்.</string>
+    <string name="voice_seconds_left">%1$d வி. மீதம்</string>
+    <string name="voice_recording_full">நிறைந்தது. அனுப்ப விடவும்</string>
+    <string name="voice_hold_to_record">பதிவு செய்ய அழுத்திப் பிடிக்கவும்</string>
+    <string name="composer_photo_unreadable">இந்தப் படத்தைத் திறக்க முடியவில்லை.</string>
+    <string name="composer_camera_unavailable">கேமராவைத் திறக்க முடியவில்லை.</string>
+    <string name="composer_camera_blocked">கேமரா அனுமதி முடக்கத்தில் உள்ளது.</string>
+    <string name="composer_file_unreadable">இந்தக் கோப்பைத் திறக்க முடியவில்லை.</string>
+    <string name="composer_file_too_large">இந்தக் கோப்பு மிகப் பெரியது. வரம்பு %1$d MB.</string>
+    <string name="composer_microphone_blocked">மைக்ரோஃபோன் அனுமதி முடக்கத்தில் உள்ளது.</string>
+    <string name="composer_recording_failed">பதிவு செய்ய முடியவில்லை. மீண்டும் முயலவும்.</string>
 </resources>

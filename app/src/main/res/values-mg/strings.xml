@@ -407,13 +407,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Hanokatra / Hitahiry</string>
-    <string name="pick_image">Hifidy sary</string>
     <string name="cd_save_current_image">Hitahiry ity sary ity</string>
     <string name="cd_close">Hanakatona</string>
     <string name="toast_image_saved">Voatahiry ao amin\'ny Downloads ny sary</string>
     <string name="toast_failed_to_save_image">Tsy voatahiry ny sary</string>
     <string name="cd_image_index_of">Sary %1$d amin\'ny %2$d</string>
-    <string name="cd_pick_file">Hifidy rakitra</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Resaka ho an\'ny namana akaiky</string>
@@ -577,7 +575,6 @@
     <string name="cd_cancel">Hanafoana</string>
     <string name="cd_link">Rohy</string>
     <string name="cd_record_voice">Handraikitra hafatra feo</string>
-    <string name="cd_pick_media">Hifidy sary na feo</string>
 
     <string name="image_unavailable">Tsy misy ny sary</string>
     <string name="remote_media_photo">Sary</string>
@@ -884,8 +881,6 @@
     <string name="you_suffix">" (ianao)"</string>
     <string name="type_a_message_placeholder">Manorata hafatra…</string>
     <string name="mention">Hanonona</string>
-    <string name="media_type_image">Sary</string>
-    <string name="media_type_file">Rakitra</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Fihetseham-po: %1$s</string>
@@ -1041,7 +1036,24 @@
     <string name="hotspot_instructions_5">Apetraho ny APK voasintona</string>
     <string name="hotspot_error_title">Nisy olana</string>
     <string name="cd_cancel_recording">Hanafoana ny fandraiketana</string>
-    <string name="voice_slide_to_cancel">asosay raha hanafoana</string>
     <string name="voice_live_label">mivantana</string>
     <string name="file_too_large_to_send">tsy azo alefa ny %1$s: lehibe loatra ny rakitra (%2$d MB, fara fahabetsany %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Fakantsary</string>
+    <string name="cd_attach">Ampifandraiso</string>
+    <string name="attachment_to">Ho an’i %1$s</string>
+    <string name="attachment_to_nearby">Ho an’ny rehetra eo akaiky</string>
+    <string name="media_waiting_for">Mampifandray amin’i %1$s…</string>
+    <string name="media_not_sent">Tsy lasa ilay izy. Andramo indray.</string>
+    <string name="voice_seconds_left">%1$d s sisa</string>
+    <string name="voice_recording_full">Feno. Avelao handefasana</string>
+    <string name="voice_hold_to_record">Tazony handraisana feo</string>
+    <string name="composer_photo_unreadable">Tsy azo sokafana ity sary ity.</string>
+    <string name="composer_camera_unavailable">Tsy azo sokafana ny fakantsary.</string>
+    <string name="composer_camera_blocked">Tsy mandeha ny fidirana amin’ny fakantsary.</string>
+    <string name="composer_file_unreadable">Tsy azo sokafana ity rakitra ity.</string>
+    <string name="composer_file_too_large">Lehibe loatra ity rakitra ity. %1$d MB ny fetra.</string>
+    <string name="composer_microphone_blocked">Tsy mandeha ny fidirana amin’ny mikrô.</string>
+    <string name="composer_recording_failed">Tsy nety ny fandraisana feo. Andramo indray.</string>
 </resources>

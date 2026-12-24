@@ -407,13 +407,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 کھولیں / محفوظ کریں</string>
-    <string name="pick_image">تصویر منتخب کریں</string>
     <string name="cd_save_current_image">موجودہ تصویر محفوظ کریں</string>
     <string name="cd_close">بند کریں</string>
     <string name="toast_image_saved">تصویر ڈاؤن لوڈز میں محفوظ ہو گئی</string>
     <string name="toast_failed_to_save_image">تصویر محفوظ نہیں ہو سکی</string>
     <string name="cd_image_index_of">تصویر، %2$d میں سے %1$d</string>
-    <string name="cd_pick_file">فائل منتخب کریں</string>
 
     <!-- About sheet -->
     <string name="about_tagline">اپنی ٹولی کی چیٹ</string>
@@ -577,7 +575,6 @@
     <string name="cd_cancel">منسوخ کریں</string>
     <string name="cd_link">لنک</string>
     <string name="cd_record_voice">وائس نوٹ ریکارڈ کریں</string>
-    <string name="cd_pick_media">میڈیا منتخب کریں</string>
 
     <string name="image_unavailable">تصویر دستیاب نہیں</string>
     <string name="remote_media_photo">تصویر</string>
@@ -884,8 +881,6 @@
     <string name="you_suffix">" (آپ)"</string>
     <string name="type_a_message_placeholder">پیغام لکھیں…</string>
     <string name="mention">ذکر کریں</string>
-    <string name="media_type_image">تصویر</string>
-    <string name="media_type_file">فائل</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s ردعمل دیا</string>
@@ -1041,7 +1036,24 @@
     <string name="hotspot_instructions_5">ڈاؤن لوڈ کیا گیا APK انسٹال کریں</string>
     <string name="hotspot_error_title">خرابی</string>
     <string name="cd_cancel_recording">ریکارڈنگ منسوخ کریں</string>
-    <string name="voice_slide_to_cancel">سلائیڈ کر کے منسوخ کریں</string>
     <string name="voice_live_label">لائیو</string>
     <string name="file_too_large_to_send">%1$s نہیں بھیجا جا سکتا: فائل بہت بڑی ہے (%2$d MB، زیادہ سے زیادہ %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">کیمرا</string>
+    <string name="cd_attach">منسلک کریں</string>
+    <string name="attachment_to">%1$s کو</string>
+    <string name="attachment_to_nearby">قریب موجود سب کو</string>
+    <string name="media_waiting_for">%1$s سے رابطہ ہو رہا ہے…</string>
+    <string name="media_not_sent">یہ بھیجا نہیں جا سکا۔ دوبارہ کوشش کریں۔</string>
+    <string name="voice_seconds_left">%1$d سیکنڈ باقی</string>
+    <string name="voice_recording_full">بھر گیا۔ بھیجنے کے لیے چھوڑیں</string>
+    <string name="voice_hold_to_record">ریکارڈ کرنے کے لیے دبائے رکھیں</string>
+    <string name="composer_photo_unreadable">یہ تصویر نہیں کھل سکتی۔</string>
+    <string name="composer_camera_unavailable">کیمرا نہیں کھل سکتا۔</string>
+    <string name="composer_camera_blocked">کیمرے کی اجازت بند ہے۔</string>
+    <string name="composer_file_unreadable">یہ فائل نہیں کھل سکتی۔</string>
+    <string name="composer_file_too_large">یہ فائل بہت بڑی ہے۔ حد %1$d MB ہے۔</string>
+    <string name="composer_microphone_blocked">مائیکروفون کی اجازت بند ہے۔</string>
+    <string name="composer_recording_failed">ریکارڈنگ نہیں ہو سکی۔ دوبارہ کوشش کریں۔</string>
 </resources>

@@ -12,9 +12,6 @@ import android.os.Build
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 // [Goose] Bridge file share events to ViewModel via dispatcher is installed in ChatScreen composition
 
-// [Goose] Installing FileShareDispatcher handler in ChatScreen to forward file sends to ViewModel
-
-
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -37,10 +34,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.ui.media.FullScreenImageViewer
+import com.bitchat.android.ui.media.rememberAttachmentPicker
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
@@ -220,6 +219,37 @@ fun ChatScreen(
         else -> selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location
     }
 
+    val attachments by viewModel.attachments.collectAsStateWithLifecycle()
+    // One chosen for the mesh waits there while a location channel, which takes none, is open.
+    val attachment = attachments[attachmentChat(null, currentChannel)].takeIf { showMediaButtons }
+
+    fun sendText() {
+        viewModel.sendComposerMessage(composerKey, drafts[composerKey].text.trim()) { accepted ->
+            if (accepted) {
+                drafts[composerKey] = TextFieldValue("")
+                forceScrollToBottom = !forceScrollToBottom
+            }
+        }
+    }
+
+    /**
+     * Sends the attachment and then what is typed by now. Both belong to this conversation, also
+     * if another one is open by the time the text can follow.
+     */
+    fun sendAttachmentAndText() {
+        val draft = drafts[composerKey]
+        val timeline = viewModel.currentPublicTimeline()
+        drafts[composerKey] = TextFieldValue("")
+        viewModel.sendAttachment(null, currentChannel) {
+            forceScrollToBottom = !forceScrollToBottom
+            val text = draft.text.trim()
+            if (text.isEmpty()) return@sendAttachment
+            viewModel.sendComposerMessage(composerKey, text, timeline) { accepted ->
+                if (!accepted && drafts[composerKey].text.isEmpty()) drafts[composerKey] = draft
+            }
+        }
+    }
+
     // Use WindowInsets to handle keyboard properly
     Box(
         modifier = Modifier
@@ -231,13 +261,6 @@ fun ChatScreen(
         val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
         var nearbyBannerHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
-
-        // Bridge file share from lower-level input to ViewModel
-        LaunchedEffect(Unit) {
-            com.bitchat.android.ui.events.FileShareDispatcher.setHandler { peer, channel, path ->
-                viewModel.sendFileNote(peer, channel, path)
-            }
-        }
 
         // Main content area that responds to keyboard/window insets
         ConversationScaffold(
@@ -268,33 +291,23 @@ fun ChatScreen(
                             messages = displayMessages,
                             myPeerID = viewModel.meshServiceFacade.myPeerID,
                             nickname = nickname,
-                            busy = messageText.text.isNotBlank()
+                            busy = messageText.text.isNotBlank() || attachment != null
                         )
                     }
                     ChatInputSection(
                         messageText = messageText,
-                        onMessageTextChange = { newText: TextFieldValue ->
-                            drafts[composerKey] = newText
-                        },
+                        onMessageTextChange = { newText: TextFieldValue -> drafts[composerKey] = newText },
                         onSend = {
-                            if (messageText.text.trim().isNotEmpty()) {
-                                viewModel.sendComposerMessage(composerKey, messageText.text.trim()) { accepted ->
-                                    if (accepted) {
-                                        drafts[composerKey] = TextFieldValue("")
-                                        forceScrollToBottom = !forceScrollToBottom
-                                    }
-                                }
+                            if (attachment == null) sendText() else sendAttachmentAndText()
+                        },
+                        onSendVoiceNote = { peer, channel, path ->
+                            viewModel.sendVoiceNote(peer, channel, path) {
+                                forceScrollToBottom = !forceScrollToBottom
                             }
                         },
-                        onSendVoiceNote = { peer, onionOrChannel, path ->
-                            viewModel.sendVoiceNote(peer, onionOrChannel, path)
-                        },
-                        onSendImageNote = { peer, onionOrChannel, path ->
-                            viewModel.sendImageNote(peer, onionOrChannel, path)
-                        },
-                        onSendFileNote = { peer, onionOrChannel, path ->
-                            viewModel.sendFileNote(peer, onionOrChannel, path)
-                        },
+                        attachment = attachment,
+                        onAttach = viewModel::attach,
+                        onRemoveAttachment = { viewModel.removeAttachment(null, currentChannel) },
                         recorderFactory = viewModel::createVoiceRecorder,
                         commandContext = CommandContext(
                             isChannel = currentChannel != null,
@@ -375,6 +388,7 @@ fun ChatScreen(
                     onCancelTransfer = { msg ->
                         viewModel.cancelMediaSend(msg.id)
                     },
+                    onRetryFailed = viewModel::retryFailedPublicMedia,
                     onImageClick = { currentPath, allImagePaths, initialIndex ->
                         viewerImagePaths = allImagePaths
                         initialViewerIndex = initialIndex
@@ -493,8 +507,6 @@ fun ChatInputSection(
     onMessageTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
-    onSendImageNote: (String?, String?, String) -> Unit,
-    onSendFileNote: (String?, String?, String) -> Unit,
     commandContext: CommandContext,
     /** The names an `@` can complete to in this chat, best first. Asked for while one is typed. */
     mentionCandidates: () -> List<String>,
@@ -510,6 +522,17 @@ fun ChatInputSection(
     onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
     onOpenWalkieTalkie: (() -> Unit)? = null,
     isPrivatePeerTalking: Boolean = false,
+    /** The photo or file waiting to be sent with the text. */
+    attachment: ComposerAttachment? = null,
+    /** Gets the chat it was chosen in, which may no longer be this one. */
+    onAttach: (peerID: String?, channel: String?, ComposerAttachment) -> Unit = { _, _, _ -> },
+    onRemoveAttachment: () -> Unit = {},
+    /** The person or group in a private chat, to say who gets the attachment. */
+    recipientName: String? = null,
+    /** Files travel over the mesh only, so not to groups or to people out of range. */
+    canSendFiles: Boolean = true,
+    /** A photo, voice note or file for [recipientName] waits for a secure connection. */
+    isMediaWaiting: Boolean = false,
     /** The message being replied to, shown above the field until it is sent or cancelled. */
     replyTarget: com.bitchat.android.model.ReplyTarget? = null,
     replyAccent: androidx.compose.ui.graphics.Color = colorScheme.primary,
@@ -520,6 +543,18 @@ fun ChatInputSection(
     val activePublicTalker by remember(context) {
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activePublicTalker
     }.collectAsState()
+
+    var problem by remember { mutableStateOf<ComposerProblem?>(null) }
+    LaunchedEffect(problem) {
+        delay(ProblemShownMs)
+        problem = null
+    }
+    val attachmentPicker = rememberAttachmentPicker(
+        peerID = selectedPrivatePeer,
+        channel = currentChannel,
+        onProblem = { problem = it },
+        onReady = onAttach
+    )
 
     // Suggestions belong to text typed here. Anything else that fills the field, such as a draft
     // or clearing it after sending, shows none.
@@ -641,7 +676,21 @@ fun ChatInputSection(
                     )
                 }
             }
+            // In here too, so on a short screen the photo shrinks and the field does not.
+            ComposerPanel(
+                ShownAttachment(attachment).takeIf { attachment != null || attachmentPicker.isPreparing }
+            ) {
+                ComposerAttachmentCard(
+                    shown = it,
+                    recipient = (recipientName ?: currentChannel)
+                        ?.let { name -> stringResource(R.string.attachment_to, name) }
+                        ?: stringResource(R.string.attachment_to_nearby),
+                    onRemove = onRemoveAttachment
+                )
+            }
         }
+        ComposerPanel(recipientName.orEmpty().takeIf { isMediaWaiting }) { ComposerWaitingCard(it) }
+        ComposerPanel(problem) { ComposerProblemCard(it) }
         // Kept through the exit animation, which would otherwise have nothing left to show.
         var shownReply by remember { mutableStateOf(replyTarget) }
         if (replyTarget != null && replyTarget != shownReply) shownReply = replyTarget
@@ -673,8 +722,10 @@ fun ChatInputSection(
             focusRequestKey = replyTarget?.messageID,
             onSend = onSend,
             onSendVoiceNote = onSendVoiceNote,
-            onSendImageNote = onSendImageNote,
-            onSendFileNote = onSendFileNote,
+            attachmentPicker = attachmentPicker,
+            canSendFiles = canSendFiles,
+            hasAttachment = attachment != null,
+            onProblem = { problem = it },
             selectedPrivatePeer = selectedPrivatePeer,
             currentChannel = currentChannel,
             nickname = nickname,
@@ -691,6 +742,9 @@ fun ChatInputSection(
         )
     }
 }
+
+/** Long enough to read the line and to reach for its button. */
+private const val ProblemShownMs = 8_000L
 
 /**
  * Opacity shared by both bars.

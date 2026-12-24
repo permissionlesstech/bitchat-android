@@ -719,6 +719,44 @@ fun PrivateChatSheet(
                     }
                 }
 
+                val acceptsMedia = if (isGroupConversation) group != null else person.acceptsMedia
+                val attachments by viewModel.attachments.collectAsStateWithLifecycle()
+                val attachment = attachments[remember(peerID, person) { attachmentChat(peerID, null) }]
+                    .takeIf { acceptsMedia }
+                val waitingMediaID by viewModel.waitingMediaConversationID.collectAsStateWithLifecycle()
+
+                fun setDraft(draft: androidx.compose.ui.text.input.TextFieldValue) {
+                    messageText = draft
+                    viewModel.setConversationDraft(peerID, draft.text)
+                }
+
+                fun sendText() {
+                    viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
+                        if (accepted) {
+                            setDraft(androidx.compose.ui.text.input.TextFieldValue(""))
+                            forceScrollToBottom = !forceScrollToBottom
+                        }
+                    }
+                }
+
+                /** Sends the attachment and then what is typed by now, whoever is on screen then. */
+                fun sendAttachmentAndText() {
+                    val text = messageText.text.trim()
+                    setDraft(androidx.compose.ui.text.input.TextFieldValue(""))
+                    viewModel.sendAttachment(peerID, null) {
+                        forceScrollToBottom = !forceScrollToBottom
+                        if (text.isEmpty()) return@sendAttachment
+                        viewModel.sendPrivateChatSheetComposerMessage(peerID, text) { accepted ->
+                            if (!accepted && viewModel.conversationDraft(peerID).isEmpty()) {
+                                viewModel.setConversationDraft(peerID, text)
+                                if (trackedDraftPeerID == peerID) {
+                                    messageText = androidx.compose.ui.text.input.TextFieldValue(text)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Measured, since the header and the alert bar grow with the text size.
                 var headerHeight by remember {
                     mutableStateOf(ChatHeaderHeight + if (crewAlerts.isNotEmpty()) CrewAlertBarHeight else 0.dp)
@@ -734,7 +772,7 @@ fun PrivateChatSheet(
                                 OwnMessages.matcher(myPeerID, nickname)
                             }
                             key(peerID) {
-                                val busy = messageText.text.isNotBlank()
+                                val busy = messageText.text.isNotBlank() || attachment != null
                                 if (isGroupConversation) {
                                     // Groups are joined by being added, so opening one is the first moment.
                                     NotificationPrompt(
@@ -764,31 +802,24 @@ fun PrivateChatSheet(
                             }
                             ChatInputSection(
                                 messageText = messageText,
-                                onMessageTextChange = { newText ->
-                                    messageText = newText
-                                    viewModel.setConversationDraft(peerID, newText.text)
-                                },
+                                onMessageTextChange = ::setDraft,
                                 onSend = {
-                                    if (messageText.text.trim().isNotEmpty()) {
-                                        viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
-                                            if (accepted) {
-                                                messageText =
-                                                    androidx.compose.ui.text.input.TextFieldValue("")
-                                                viewModel.setConversationDraft(peerID, "")
-                                                forceScrollToBottom = !forceScrollToBottom
-                                            }
-                                        }
-                                    }
+                                    if (attachment == null) sendText() else sendAttachmentAndText()
                                 },
                                 onSendVoiceNote = { peer, channel, path ->
-                                    viewModel.sendVoiceNote(peer, channel, path)
+                                    viewModel.sendVoiceNote(peer, channel, path) {
+                                        forceScrollToBottom = !forceScrollToBottom
+                                    }
                                 },
-                                onSendImageNote = { peer, channel, path ->
-                                    viewModel.sendImageNote(peer, channel, path)
-                                },
-                                onSendFileNote = { peer, channel, path ->
-                                    viewModel.sendFileNote(peer, channel, path)
-                                },
+                                attachment = attachment,
+                                onAttach = viewModel::attach,
+                                onRemoveAttachment = { viewModel.removeAttachment(peerID, null) },
+                                recipientName = group?.name ?: person.name,
+                                // Groups and people out of range get media from a server, which takes
+                                // photos and voice notes only.
+                                canSendFiles = group == null && person.isConnected,
+                                isMediaWaiting = waitingMediaID
+                                    ?.let { viewModel.isSameConversation(it, peerID) } == true,
                                 recorderFactory = viewModel::createVoiceRecorder,
                                 commandContext = CommandContext(
                                     isPrivate = true,
@@ -806,7 +837,7 @@ fun PrivateChatSheet(
                                 currentChannel = null,
                                 nickname = nickname,
                                 colorScheme = colorScheme,
-                                showMediaButtons = if (isGroupConversation) group != null else person.acceptsMedia,
+                                showMediaButtons = acceptsMedia,
                                 onOpenWalkieTalkie = walkieTarget?.let { target ->
                                     {
                                         focusManager.clearFocus()

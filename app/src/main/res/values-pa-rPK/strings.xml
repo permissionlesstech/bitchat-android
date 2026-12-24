@@ -407,13 +407,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 کھولو / سیو کرو</string>
-    <string name="pick_image">تصویر چُنو</string>
     <string name="cd_save_current_image">موجودہ تصویر سیو کرو</string>
     <string name="cd_close">بند کرو</string>
     <string name="toast_image_saved">تصویر ڈاؤن لوڈز وچ سیو ہو گئی</string>
     <string name="toast_failed_to_save_image">تصویر سیو نئیں ہو سکی</string>
     <string name="cd_image_index_of">تصویر، %2$d وچوں %1$d</string>
-    <string name="cd_pick_file">فائل چُنو</string>
 
     <!-- About sheet -->
     <string name="about_tagline">اپنی ٹولی دی گپ شپ</string>
@@ -577,7 +575,6 @@
     <string name="cd_cancel">منسوخ کرو</string>
     <string name="cd_link">لنک</string>
     <string name="cd_record_voice">وائس نوٹ ریکارڈ کرو</string>
-    <string name="cd_pick_media">میڈیا چُنو</string>
 
     <string name="image_unavailable">تصویر دستیاب نئیں</string>
     <string name="remote_media_photo">تصویر</string>
@@ -884,8 +881,6 @@
     <string name="you_suffix">" (تُسی)"</string>
     <string name="type_a_message_placeholder">سنیہا لکھو…</string>
     <string name="mention">ذکر کرو</string>
-    <string name="media_type_image">تصویر</string>
-    <string name="media_type_file">فائل</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s ردعمل دتا</string>
@@ -1041,7 +1036,24 @@
     <string name="hotspot_instructions_5">ڈاؤن لوڈ کیتا APK انسٹال کرو</string>
     <string name="hotspot_error_title">خرابی</string>
     <string name="cd_cancel_recording">ریکارڈنگ منسوخ کرو</string>
-    <string name="voice_slide_to_cancel">سلائیڈ کر کے منسوخ کرو</string>
     <string name="voice_live_label">لائیو</string>
     <string name="file_too_large_to_send">%1$s نئیں بھیجیا جا سکدا: فائل بہت وڈی اے (%2$d MB، ودھ توں ودھ %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">کیمرا</string>
+    <string name="cd_attach">نال لاؤ</string>
+    <string name="attachment_to">%1$s نوں</string>
+    <string name="attachment_to_nearby">نیڑے دے سارے لوکاں نوں</string>
+    <string name="media_waiting_for">%1$s نال جڑ رہیا اے…</string>
+    <string name="media_not_sent">ایہہ گھلیا نہیں جا سکیا۔ فیر کوشش کرو۔</string>
+    <string name="voice_seconds_left">%1$d سکنٹ باقی</string>
+    <string name="voice_recording_full">بھر گیا۔ گھلن لئی چھڈو</string>
+    <string name="voice_hold_to_record">ریکارڈ کرن لئی دبا کے رکھو</string>
+    <string name="composer_photo_unreadable">ایہہ تصویر نہیں کھل سکدی۔</string>
+    <string name="composer_camera_unavailable">کیمرا نہیں کھل سکدا۔</string>
+    <string name="composer_camera_blocked">کیمرے دی اجازت بند اے۔</string>
+    <string name="composer_file_unreadable">ایہہ فائل نہیں کھل سکدی۔</string>
+    <string name="composer_file_too_large">ایہہ فائل بہت وڈی اے۔ حد %1$d MB اے۔</string>
+    <string name="composer_microphone_blocked">مائیکروفون دی اجازت بند اے۔</string>
+    <string name="composer_recording_failed">ریکارڈنگ نہیں ہو سکی۔ فیر کوشش کرو۔</string>
 </resources>

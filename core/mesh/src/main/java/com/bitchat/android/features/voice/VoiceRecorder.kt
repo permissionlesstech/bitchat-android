@@ -32,6 +32,8 @@ class VoiceRecorder(
 
     private var outFile: File? = null
     private var startedAtMs: Long = 0L
+    /** When [finishInput] ended the recording, or 0 while it runs. */
+    private var finishedAtMs: Long = 0L
 
     var burstIDHex: String? = null
         private set
@@ -133,31 +135,22 @@ class VoiceRecorder(
     fun stop(canceled: Boolean = false): File? {
         liveCapture?.let { capture ->
             val file = capture.stop(canceled)
-            val elapsedMs = if (startedAtMs > 0L) {
-                (System.currentTimeMillis() - startedAtMs).coerceAtLeast(0L)
-            } else 0L
+            val elapsedMs = recordedMs()
             lastDurationMs = if (file != null && !canceled) {
                 capture.lastDurationMs.takeIf { it > 0L } ?: elapsedMs
             } else 0L
             liveCapture = null
             outFile = null
             startedAtMs = 0L
+            finishedAtMs = 0L
             return file
         }
-        try {
-            recorder?.apply {
-                try { stop() } catch (_: Exception) {}
-                try { reset() } catch (_: Exception) {}
-                try { release() } catch (_: Exception) {}
-            }
-        } catch (_: Exception) {}
+        releaseRecorder()
         val f = outFile
-        val elapsedMs = if (startedAtMs > 0L) {
-            (System.currentTimeMillis() - startedAtMs).coerceAtLeast(0L)
-        } else 0L
-        recorder = null
+        val elapsedMs = recordedMs()
         outFile = null
         startedAtMs = 0L
+        finishedAtMs = 0L
         if (canceled) {
             lastDurationMs = 0L
             f?.delete()
@@ -165,5 +158,26 @@ class VoiceRecorder(
         }
         lastDurationMs = if (f != null) elapsedMs else 0L
         return f
+    }
+
+    /** Ends the recording at its length limit. [stop] then decides whether it is kept. */
+    fun finishInput() {
+        if (startedAtMs > 0L && finishedAtMs == 0L) finishedAtMs = System.currentTimeMillis()
+        liveCapture?.finishInput() ?: releaseRecorder()
+    }
+
+    private fun recordedMs(): Long {
+        if (startedAtMs == 0L) return 0L
+        val end = if (finishedAtMs > 0L) finishedAtMs else System.currentTimeMillis()
+        return (end - startedAtMs).coerceAtLeast(0L)
+    }
+
+    private fun releaseRecorder() {
+        recorder?.apply {
+            try { stop() } catch (_: Exception) {}
+            try { reset() } catch (_: Exception) {}
+            try { release() } catch (_: Exception) {}
+        }
+        recorder = null
     }
 }

@@ -222,10 +222,23 @@ read as a second family.
   add none. Where a long press would open nothing, there is none.
 - **Composer.** Every chat has the same `ChatInputSection`: `@` suggests who can be mentioned there
   and `/` the commands that work there (`ComposerSuggestions.kt`). A chat passes who can be
-  mentioned; it keeps no suggestions of its own. Camera and microphone are missing only where no
+  mentioned; it keeps no suggestions of its own. "+" and microphone are missing only where no
   media can be sent: location channels, people met in one, and contacts on plain Nostr clients.
   Every chat, public or private, keeps its own unsent text. It never shows in another chat.
   Messages shows "Draft: …" in orange on everyone whose chat has some.
+- **Attaching.** The "+" beside the field opens Camera, Photos and File; it turns into a × while its
+  menu is open. It stays there while text is typed. File is missing where only photos and voice notes
+  arrive: groups, and people out of range. A picked photo or file waits above the field in a card that
+  names who will see it, until Send. Text goes out after it as its own message. Every chat keeps its
+  own attachment, and none shows in another chat.
+- **Nothing sends itself.** A voice note goes out only when the finger lifts. A red ring around the
+  microphone fills over the 10 seconds, the last three count down ("3 s left"), and then the field
+  says "Full. Let go to send". Sliding away still cancels. With large text the word "Cancel" gives way
+  first, so the time never wraps. A tap where there is no walkie-talkie shows "Hold to record".
+- **Nothing fails silently.** What went wrong with a photo, file, camera or microphone shows in a card
+  above the field, with "Open settings" where only the system settings help. A first private photo
+  says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat.
+- **Seen.** Sending anything, not only text, brings the chat to its end.
 - **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
   message goes and opens a menu that names both choices in a few words.
 - **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
@@ -264,7 +277,7 @@ read as a second family.
 - Names and statements use the sans in Paper; times and hints stay mono.
 - The composer's microphone opens it: a tap opens the walkie-talkie, a hold records a voice note.
   The microphone fills with `accentOrange` while someone is talking live in the conversation, and
-  with `accentRed` while it records. Recording shows "slide to cancel" beside the waveform.
+  with `accentRed` while it records. Recording shows "Cancel ›" beside the waveform; slide to it.
 - Its header is the one every sheet has.
 - Nearby and private groups share the `action` colour, people keep their own. Anything but Nearby
   carries a padlock.

@@ -415,13 +415,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Open / Save</string>
-    <string name="pick_image">Pick image</string>
     <string name="cd_save_current_image">Save current image</string>
     <string name="cd_close">Close</string>
     <string name="toast_image_saved">Image saved to Downloads</string>
     <string name="toast_failed_to_save_image">Failed to save image</string>
     <string name="cd_image_index_of">Image %1$d of %2$d</string>
-    <string name="cd_pick_file">Pick file</string>
 
     <!-- About sheet -->
     <string name="about_tagline">The sidegroup chat</string>
@@ -585,7 +583,6 @@
     <string name="cd_cancel">Cancel</string>
     <string name="cd_link">Link</string>
     <string name="cd_record_voice">Record voice note</string>
-    <string name="cd_pick_media">Pick media</string>
 
     <string name="image_unavailable">Image unavailable</string>
     <string name="remote_media_photo">Photo</string>
@@ -903,8 +900,6 @@
     <string name="at_nickname" translatable="false">@%1$s</string>
     <string name="version_prefix" translatable="false">v%1$s</string>
     <string name="hash_symbol" translatable="false">#</string>
-    <string name="media_type_image">Image</string>
-    <string name="media_type_file">File</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reacted %1$s</string>
@@ -1060,7 +1055,24 @@
     <string name="hotspot_instructions_5">Install the downloaded APK</string>
     <string name="hotspot_error_title">Error</string>
     <string name="cd_cancel_recording">Cancel recording</string>
-    <string name="voice_slide_to_cancel">slide to cancel</string>
     <string name="voice_live_label">live</string>
     <string name="file_too_large_to_send">cannot send %1$s: file is too large (%2$d MB, max %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Camera</string>
+    <string name="cd_attach">Attach</string>
+    <string name="attachment_to">To %1$s</string>
+    <string name="attachment_to_nearby">To everyone nearby</string>
+    <string name="media_waiting_for">Connecting to %1$s…</string>
+    <string name="media_not_sent">That could not be sent. Try again.</string>
+    <string name="voice_seconds_left">%1$d s left</string>
+    <string name="voice_recording_full">Full. Let go to send</string>
+    <string name="voice_hold_to_record">Hold to record</string>
+    <string name="composer_photo_unreadable">This photo can’t be opened.</string>
+    <string name="composer_camera_unavailable">The camera can’t be opened.</string>
+    <string name="composer_camera_blocked">Camera access is turned off.</string>
+    <string name="composer_file_unreadable">This file can’t be opened.</string>
+    <string name="composer_file_too_large">This file is too big. The limit is %1$d MB.</string>
+    <string name="composer_microphone_blocked">Microphone access is turned off.</string>
+    <string name="composer_recording_failed">The recording didn’t work. Try again.</string>
 </resources>

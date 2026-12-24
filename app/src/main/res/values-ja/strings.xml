@@ -398,13 +398,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 開く / 保存</string>
-    <string name="pick_image">画像を選択</string>
     <string name="cd_save_current_image">表示中の画像を保存</string>
     <string name="cd_close">閉じる</string>
     <string name="toast_image_saved">画像を「ダウンロード」に保存しました</string>
     <string name="toast_failed_to_save_image">画像を保存できませんでした</string>
     <string name="cd_image_index_of">画像 %1$d / %2$d</string>
-    <string name="cd_pick_file">ファイルを選択</string>
 
     <!-- About sheet -->
     <string name="about_tagline">となりのグループチャット</string>
@@ -568,7 +566,6 @@
     <string name="cd_cancel">キャンセル</string>
     <string name="cd_link">リンク</string>
     <string name="cd_record_voice">音声メッセージを録音</string>
-    <string name="cd_pick_media">メディアを選択</string>
 
     <string name="image_unavailable">画像を利用できません</string>
     <string name="remote_media_photo">写真</string>
@@ -874,8 +871,6 @@
     <string name="you_suffix">" (あなた)"</string>
     <string name="type_a_message_placeholder">メッセージを入力…</string>
     <string name="mention">メンション</string>
-    <string name="media_type_image">画像</string>
-    <string name="media_type_file">ファイル</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s でリアクションしました</string>
@@ -1030,7 +1025,24 @@
     <string name="hotspot_instructions_5">ダウンロードした APK をインストールします</string>
     <string name="hotspot_error_title">エラー</string>
     <string name="cd_cancel_recording">録音をキャンセル</string>
-    <string name="voice_slide_to_cancel">スライドでキャンセル</string>
     <string name="voice_live_label">ライブ</string>
     <string name="file_too_large_to_send">%1$s を送信できません: ファイルが大きすぎます (%2$d MB、上限 %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">カメラ</string>
+    <string name="cd_attach">添付</string>
+    <string name="attachment_to">宛先: %1$s</string>
+    <string name="attachment_to_nearby">近くの全員へ</string>
+    <string name="media_waiting_for">%1$sに接続中…</string>
+    <string name="media_not_sent">送信できませんでした。もう一度お試しください。</string>
+    <string name="voice_seconds_left">残り%1$d秒</string>
+    <string name="voice_recording_full">上限です。離すと送信</string>
+    <string name="voice_hold_to_record">長押しで録音</string>
+    <string name="composer_photo_unreadable">この写真を開けません。</string>
+    <string name="composer_camera_unavailable">カメラを開けません。</string>
+    <string name="composer_camera_blocked">カメラへのアクセスがオフです。</string>
+    <string name="composer_file_unreadable">このファイルを開けません。</string>
+    <string name="composer_file_too_large">ファイルが大きすぎます。上限は%1$d MBです。</string>
+    <string name="composer_microphone_blocked">マイクへのアクセスがオフです。</string>
+    <string name="composer_recording_failed">録音できませんでした。もう一度お試しください。</string>
 </resources>

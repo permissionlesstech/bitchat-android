@@ -407,13 +407,11 @@
 
     <!-- File viewer dialog -->
     <string name="file_viewer_open_save">📂 Openen / Opslaan</string>
-    <string name="pick_image">Afbeelding kiezen</string>
     <string name="cd_save_current_image">Huidige afbeelding opslaan</string>
     <string name="cd_close">Sluiten</string>
     <string name="toast_image_saved">Afbeelding opgeslagen in Downloads</string>
     <string name="toast_failed_to_save_image">Afbeelding opslaan mislukt</string>
     <string name="cd_image_index_of">Afbeelding %1$d van %2$d</string>
-    <string name="cd_pick_file">Bestand kiezen</string>
 
     <!-- About sheet -->
     <string name="about_tagline">De chat voor kleine clubjes</string>
@@ -577,7 +575,6 @@
     <string name="cd_cancel">Annuleren</string>
     <string name="cd_link">Link</string>
     <string name="cd_record_voice">Spraakbericht opnemen</string>
-    <string name="cd_pick_media">Media kiezen</string>
 
     <string name="image_unavailable">Afbeelding niet beschikbaar</string>
     <string name="remote_media_photo">Foto</string>
@@ -884,8 +881,6 @@
     <string name="you_suffix">" (jij)"</string>
     <string name="type_a_message_placeholder">Typ een bericht…</string>
     <string name="mention">Vermelden</string>
-    <string name="media_type_image">Afbeelding</string>
-    <string name="media_type_file">Bestand</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reactie: %1$s</string>
@@ -1041,7 +1036,24 @@
     <string name="hotspot_instructions_5">Installeer de gedownloade APK</string>
     <string name="hotspot_error_title">Fout</string>
     <string name="cd_cancel_recording">Opname annuleren</string>
-    <string name="voice_slide_to_cancel">schuif om te annuleren</string>
     <string name="voice_live_label">live</string>
     <string name="file_too_large_to_send">kan %1$s niet verzenden: bestand is te groot (%2$d MB, max. %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Camera</string>
+    <string name="cd_attach">Bijvoegen</string>
+    <string name="attachment_to">Aan %1$s</string>
+    <string name="attachment_to_nearby">Aan iedereen in de buurt</string>
+    <string name="media_waiting_for">Verbinden met %1$s…</string>
+    <string name="media_not_sent">Dat kon niet worden verzonden. Probeer het opnieuw.</string>
+    <string name="voice_seconds_left">nog %1$d s</string>
+    <string name="voice_recording_full">Vol. Laat los om te sturen</string>
+    <string name="voice_hold_to_record">Houd vast om op te nemen</string>
+    <string name="composer_photo_unreadable">Deze foto kan niet worden geopend.</string>
+    <string name="composer_camera_unavailable">De camera kan niet worden geopend.</string>
+    <string name="composer_camera_blocked">Cameratoegang staat uit.</string>
+    <string name="composer_file_unreadable">Dit bestand kan niet worden geopend.</string>
+    <string name="composer_file_too_large">Dit bestand is te groot. De limiet is %1$d MB.</string>
+    <string name="composer_microphone_blocked">Microfoontoegang staat uit.</string>
+    <string name="composer_recording_failed">De opname is niet gelukt. Probeer het opnieuw.</string>
 </resources>
