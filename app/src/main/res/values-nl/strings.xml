@@ -1126,6 +1126,20 @@
     <string name="startup_error_failed">bitchat kon niet starten. Probeer het opnieuw.</string>
     <string name="composer_talking_now">%1$s praat nu</string>
     <string name="cd_mention_person">%1$s vermelden</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Mededelingen</string>
+    <string name="notices_channels_subtitle">Laat iets achter voor mensen in de buurt</string>
+    <string name="notices_composer_placeholder">Schrijf een mededeling</string>
+    <string name="notices_empty_title">Nog geen mededelingen</string>
+    <string name="notices_empty_body">Een mededeling blijft staan voor iedereen in de buurt, ook als je weggaat.</string>
+    <string name="notices_replaces_oldest">Dit vervangt je oudste mededeling.</string>
+    <string name="notices_hide">Verbergen op deze telefoon</string>
+    <string name="notices_delete_title">Mededeling verwijderen?</string>
+    <string name="notices_delete_text">Ze verdwijnt ook van telefoons in de buurt. Andere volgen zodra ze weer binnen bereik zijn.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d van mensen in de buurt</item>
+        <item quantity="other">%d van mensen in de buurt</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Video</string>

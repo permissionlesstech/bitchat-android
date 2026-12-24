@@ -1126,6 +1126,20 @@
     <string name="startup_error_failed">bitchat ვერ ჩაირთო. სცადეთ ხელახლა.</string>
     <string name="composer_talking_now">%1$s ახლა საუბრობს</string>
     <string name="cd_mention_person">%1$s: მოხსენიება</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">განცხადებები</string>
+    <string name="notices_channels_subtitle">დაუტოვეთ განცხადება ახლომახლო მყოფებს</string>
+    <string name="notices_composer_placeholder">დაწერეთ განცხადება</string>
+    <string name="notices_empty_title">განცხადებები ჯერ არ არის</string>
+    <string name="notices_empty_body">განცხადება ახლომახლო ყველასთვის რჩება, თქვენი წასვლის შემდეგაც.</string>
+    <string name="notices_replaces_oldest">ეს თქვენს ყველაზე ძველ განცხადებას ჩაანაცვლებს.</string>
+    <string name="notices_hide">ამ ტელეფონზე დამალვა</string>
+    <string name="notices_delete_title">წავშალოთ განცხადება?</string>
+    <string name="notices_delete_text">ის ახლომახლო ტელეფონებიდანაც წაიშლება, დანარჩენებიდან კი მაშინ, როცა ისევ დაფარვის ზონაში იქნებიან.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d ახლომახლო მყოფებისგან</item>
+        <item quantity="other">%d ახლომახლო მყოფებისგან</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">ვიდეო</string>

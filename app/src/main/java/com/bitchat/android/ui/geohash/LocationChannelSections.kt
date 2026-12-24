@@ -7,6 +7,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.ui.notices.NoticesRow
+import com.bitchat.android.ui.notices.NoticesState
 import com.bitchat.android.core.ui.LocationSearchRow
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperGroup
@@ -26,10 +28,12 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 // These build list items rather than composables with parameters, which Compose may skip: the
 // bookmark store's answer for a channel is no state, so each new list has to ask for it again.
 
-/** The people around us, without any location. */
+/** The people around us, without any location, and the notices they left. */
 internal fun LazyListScope.nearbyPeopleSection(
     state: LocationChannelsState,
     activeMeshCount: Int,
+    notices: NoticesState,
+    onOpenNotices: () -> Unit,
     locationManager: LocationChannelManager,
     onDismiss: () -> Unit
 ) {
@@ -48,6 +52,8 @@ internal fun LazyListScope.nearbyPeopleSection(
                     onDismiss()
                 }
             )
+            LocationChannelDivider()
+            NoticesRow(state = notices, onOpen = onOpenNotices)
         }
     }
 }

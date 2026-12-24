@@ -33,6 +33,11 @@ interface MeshService : MeshPeers {
     fun sendGroupInvite(payload: ByteArray, recipientPeerID: String)
     fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String)
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true)
+    /**
+     * Keeps a signed notice, or the deletion of one, and broadcasts it. Returns whether it was
+     * accepted; nobody has to be in range.
+     */
+    fun sendBoardPayload(payload: ByteArray): Boolean
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean = false
     fun sendFileBroadcast(file: BitchatFilePacket)
     fun sendFilePrivate(recipientPeerID: String, file: BitchatFilePacket)

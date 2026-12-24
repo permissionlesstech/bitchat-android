@@ -2,10 +2,8 @@ package com.bitchat.android.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,17 +85,5 @@ internal fun NearbyOfferCard(offer: NearbyOffer, contentPadding: PaddingValues, 
                 modifier = Modifier.padding(vertical = 12.dp)
             )
         }
-    }
-}
-
-@Composable
-internal fun NearbyOfferBanner(offer: NearbyOffer, modifier: Modifier = Modifier) {
-    AnimatedVisibility(
-        visible = offer.showsBanner,
-        modifier = modifier,
-        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(),
-        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically()
-    ) {
-        NearbyBanner(status = offer.shownStatus, nearbySwitch = offer.nearbySwitch)
     }
 }

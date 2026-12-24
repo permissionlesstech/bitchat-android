@@ -52,6 +52,7 @@ object TestHookDriver {
                 ?: SyntheticPeerHook.execute(context, cmd, intent)
                 ?: GroupTestHook.execute(context, cmd, intent)
                 ?: BridgeTestHook.execute(context, cmd, intent)
+                ?: NoticeTestHook.execute(context, cmd, intent)
                 ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)

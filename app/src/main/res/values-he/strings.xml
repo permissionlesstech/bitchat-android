@@ -1137,6 +1137,21 @@
     <string name="startup_error_failed">לא ניתן להפעיל את bitchat. נסו שוב.</string>
     <string name="composer_talking_now">%1$s מדבר/ת עכשיו</string>
     <string name="cd_mention_person">אזכור של %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">מודעות</string>
+    <string name="notices_channels_subtitle">אפשר להשאיר מודעה לאנשים בסביבה</string>
+    <string name="notices_composer_placeholder">כתיבת מודעה</string>
+    <string name="notices_empty_title">אין עדיין מודעות</string>
+    <string name="notices_empty_body">מודעה נשארת לכל מי שבסביבה, גם אחרי שהלכת.</string>
+    <string name="notices_replaces_oldest">המודעה תחליף את המודעה הישנה ביותר שלך.</string>
+    <string name="notices_hide">הסתרה בטלפון הזה</string>
+    <string name="notices_delete_title">למחוק את המודעה?</string>
+    <string name="notices_delete_text">היא תוסר גם מטלפונים בסביבה, ומהשאר כשיחזרו לטווח.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">מודעה אחת מאנשים בסביבה</item>
+        <item quantity="two">שתי מודעות מאנשים בסביבה</item>
+        <item quantity="other">%d מודעות מאנשים בסביבה</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">וידאו</string>

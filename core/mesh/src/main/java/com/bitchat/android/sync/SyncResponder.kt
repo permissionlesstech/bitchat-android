@@ -22,6 +22,7 @@ internal class SyncResponder(
     private val scope: CoroutineScope,
     private val store: GossipPacketStore,
     private val archive: GossipArchiveCoordinator,
+    private val board: BoardSyncSource,
     private val responseLimiter: PeerResponseLimiter,
     private val unannouncedLimiter: UnannouncedMessageLimiter,
     private val wallClockMs: () -> Long,
@@ -123,6 +124,7 @@ internal class SyncResponder(
         if (types.contains(MessageType.FILE_TRANSFER)) {
             if (store.fileTransfers.collectFresh(now, nonAnnouncePackets)) prunedAny = true
         }
+        nonAnnouncePackets.addAll(board.candidates(types))
 
         val historicalAnnouncements = HashMap<String, Pair<String, BitchatPacket>>()
         if (types.contains(MessageType.ANNOUNCE) && types.contains(MessageType.MESSAGE)) {
@@ -225,7 +227,10 @@ internal class SyncResponder(
                 currentCoroutineContext().ensureActive()
                 sendToPeer(
                     next.peerID,
-                    packet.copy(ttl = AppConstants.SYNC_TTL_HOPS)
+                    packet.copy(
+                        ttl = AppConstants.SYNC_TTL_HOPS,
+                        isSyncReply = packet.type == MessageType.BOARD_POST.value
+                    )
                 )
             }
         }

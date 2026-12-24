@@ -1126,6 +1126,20 @@
     <string name="startup_error_failed">bitchat شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔</string>
     <string name="composer_talking_now">%1$s ابھی بول رہے ہیں</string>
     <string name="cd_mention_person">%1$s کا ذکر کریں</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">اعلانات</string>
+    <string name="notices_channels_subtitle">قریبی لوگوں کے لیے اعلان چھوڑیں</string>
+    <string name="notices_composer_placeholder">اعلان لکھیں</string>
+    <string name="notices_empty_title">ابھی کوئی اعلان نہیں</string>
+    <string name="notices_empty_body">اعلان قریب کے سب لوگوں کے لیے رہتا ہے، آپ کے جانے کے بعد بھی۔</string>
+    <string name="notices_replaces_oldest">یہ آپ کے سب سے پرانے اعلان کی جگہ لے لے گا۔</string>
+    <string name="notices_hide">اس فون پر چھپائیں</string>
+    <string name="notices_delete_title">اعلان حذف کریں؟</string>
+    <string name="notices_delete_text">یہ قریبی فونز سے بھی ہٹ جائے گا۔ باقیوں سے تب ہٹے گا جب وہ دوبارہ رینج میں آئیں گے۔</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">قریبی لوگوں کا %d اعلان</item>
+        <item quantity="other">قریبی لوگوں کے %d اعلانات</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">ویڈیو</string>

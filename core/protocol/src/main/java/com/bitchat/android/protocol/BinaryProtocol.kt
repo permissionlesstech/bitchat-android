@@ -24,6 +24,7 @@ object BinaryProtocol {
         const val HAS_SIGNATURE: UByte = 0x02u
         const val IS_COMPRESSED: UByte = 0x04u
         const val HAS_ROUTE: UByte = 0x08u
+        const val IS_SYNC_REPLY: UByte = 0x10u
     }
 
     private fun getHeaderSize(version: UByte): Int {
@@ -121,6 +122,7 @@ object BinaryProtocol {
             if (signature != null) flags = flags or Flags.HAS_SIGNATURE
             if (isCompressed) flags = flags or Flags.IS_COMPRESSED
             if (routeCount > 0) flags = flags or Flags.HAS_ROUTE
+            if (packet.isSyncReply) flags = flags or Flags.IS_SYNC_REPLY
             out[pos++] = flags.toByte()
 
             // Payload length (2 or 4 bytes, big-endian) - includes original size if compressed

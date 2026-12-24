@@ -21,6 +21,8 @@ import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.chat.PrivateChatSheet
 import com.bitchat.android.ui.debug.DebugSettingsSheet
 import com.bitchat.android.ui.geohash.LocationChannelsSheet
+import com.bitchat.android.ui.notices.NoticesScreen
+import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.people.ConversationInfoScreen
 import com.bitchat.android.ui.people.MeshPeerListSheet
 import com.bitchat.android.ui.people.ProfileScreen
@@ -42,13 +44,15 @@ internal class AppDestinations(
     session: MainActivitySession,
     private val pages: ConversationPages,
     chatViewModel: Lazy<ChatViewModel>,
-    accessPrompts: Lazy<AccessPromptsViewModel>
+    accessPrompts: Lazy<AccessPromptsViewModel>,
+    noticesViewModel: Lazy<NoticesViewModel>
 ) {
     private val navigator = session.navigator
     private val startupGate = session.startupGate
     private val welcomeHistory = session.welcomeHistory
     private val chatViewModel by chatViewModel
     private val accessPrompts by accessPrompts
+    private val noticesViewModel by noticesViewModel
 
     /** Registers all of them. What is passed as a function is read by the screen that shows it. */
     fun registerIn(
@@ -104,9 +108,11 @@ internal class AppDestinations(
             ChatScreen(
                 viewModel = chatViewModel,
                 accessPrompts = accessPrompts,
+                noticesViewModel = noticesViewModel,
                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
+                onOpenNotices = { navigator.goTo(NoticesRoute) },
                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                 onOpenPerson = { navigator.goTo(ConversationInfoRoute(it)) },
                 avatarTaps = avatarTaps,
@@ -216,7 +222,16 @@ internal class AppDestinations(
                 isPresented = true,
                 onDismiss = { navigator.remove(LocationChannelsRoute) },
                 onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
-                viewModel = chatViewModel
+                onOpenNotices = { navigator.goTo(NoticesRoute) },
+                viewModel = chatViewModel,
+                noticesViewModel = noticesViewModel
+            )
+        }
+
+        entry<NoticesRoute> {
+            NoticesScreen(
+                viewModel = noticesViewModel,
+                onDismiss = { navigator.remove(NoticesRoute) }
             )
         }
 

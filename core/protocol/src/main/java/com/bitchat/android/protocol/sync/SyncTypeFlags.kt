@@ -41,6 +41,7 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
         val PUBLIC_MESSAGES = of(MessageType.ANNOUNCE, MessageType.MESSAGE)
         val FRAGMENTS_AND_FILES = of(MessageType.FRAGMENT, MessageType.FILE_TRANSFER)
         val GROUP_MESSAGE = of(MessageType.GROUP_MESSAGE)
+        val BOARD = of(MessageType.BOARD_POST)
 
         fun of(vararg types: MessageType): SyncTypeFlags {
             var raw = 0L
@@ -70,7 +71,8 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
         /**
          * Returns true only for public broadcast packet types that may be fragmented and replayed
          * through gossip sync. Ephemeral types (`NOSTR_CARRIER`, `VOICE_FRAME`), nested fragments,
-         * local control frames, and directed Noise frames are rejected fail-closed.
+         * local control frames, and directed Noise frames are rejected fail-closed. Fragments of a
+         * `BOARD_POST` are left out too: a sync of notices serves them whole.
          */
         fun isSyncableFragmentOriginalType(type: MessageType): Boolean = when (type) {
             MessageType.ANNOUNCE,
@@ -92,6 +94,7 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
             MessageType.FRAGMENT -> 5
             MessageType.REQUEST_SYNC -> 6
             MessageType.FILE_TRANSFER -> 7
+            MessageType.BOARD_POST -> 8
             MessageType.GROUP_MESSAGE -> 10
             // Ephemeral gateway/bridge carriers and live voice/video are never replayed through sync.
             MessageType.NOSTR_CARRIER, MessageType.VOICE_FRAME, MessageType.VIDEO_FRAME -> null

@@ -1126,6 +1126,20 @@
     <string name="startup_error_failed">Hindi masimulan ang bitchat. Subukan muli.</string>
     <string name="composer_talking_now">Nagsasalita ngayon si %1$s</string>
     <string name="cd_mention_person">Banggitin si %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Mga abiso</string>
+    <string name="notices_channels_subtitle">Mag-iwan ng abiso para sa mga malapit</string>
+    <string name="notices_composer_placeholder">Sumulat ng abiso</string>
+    <string name="notices_empty_title">Wala pang abiso</string>
+    <string name="notices_empty_body">Nananatili ang abiso para sa lahat ng malapit, kahit umalis ka na.</string>
+    <string name="notices_replaces_oldest">Papalitan nito ang pinakaluma mong abiso.</string>
+    <string name="notices_hide">Itago sa teleponong ito</string>
+    <string name="notices_delete_title">I-delete ang abiso?</string>
+    <string name="notices_delete_text">Maaalis din ito sa mga teleponong malapit. Susunod ang iba kapag nasa saklaw na ulit sila.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d mula sa mga malapit</item>
+        <item quantity="other">%d mula sa mga malapit</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Video</string>

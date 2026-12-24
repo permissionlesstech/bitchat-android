@@ -27,10 +27,11 @@ import kotlinx.coroutines.launch
  * - Broadcast MESSAGE: up to 6 hours (with 2-minute future-skew tolerance), optionally archived
  * - Broadcast GROUP_MESSAGE: up to 6 hours (GroupMessagePacketPolicy)
  * - Broadcast FRAGMENT / FILE_TRANSFER: up to 15 minutes (with 2-minute future-skew tolerance)
+ * - BOARD_POST: kept outside this class, in [com.bitchat.android.board.BoardStore], until it expires
  *
- * Sends type-scoped sync rounds (primary round for ANNOUNCE + MESSAGE + GROUP_MESSAGE; separate
- * round for FRAGMENT + FILE_TRANSFER) and emits TLV 0x05 `sinceTimestamp` whenever the GCS filter
- * could not cover all fresh non-announce candidates.
+ * Sends type-scoped sync rounds (primary round for ANNOUNCE + MESSAGE + GROUP_MESSAGE, and BOARD_POST
+ * if everything fits one filter; separate round for FRAGMENT + FILE_TRANSFER) and emits TLV 0x05
+ * `sinceTimestamp` whenever the GCS filter could not cover all fresh non-announce candidates.
  */
 class GossipSyncManager(
     private val myPeerID: String,
@@ -43,7 +44,9 @@ class GossipSyncManager(
     monotonicClockMs: () -> Long = { System.nanoTime() / 1_000_000L },
     private val wallClockMs: () -> Long = { System.currentTimeMillis() },
     archive: GossipMessageArchive? = null,
-    archiveRestoreHandler: ArchiveRestoreHandler? = null
+    archiveRestoreHandler: ArchiveRestoreHandler? = null,
+    /** Live `BOARD_POST` packets. Null on devices that keep no notices, which then ask for none. */
+    boardPacketsProvider: (() -> List<BitchatPacket>)? = null
 ) {
     interface Delegate {
         fun sendPacket(packet: BitchatPacket)
@@ -99,6 +102,8 @@ class GossipSyncManager(
         const val MAX_RESPONSES_PER_PEER_WINDOW: Int = 8
         const val RESPONSE_RATE_LIMIT_WINDOW_MS: Long = 30_000L
         private const val MEDIA_SYNC_EVERY_N_ROUNDS: Int = 3
+        /** For notices that need a request of their own. */
+        private const val BOARD_SYNC_EVERY_N_ROUNDS: Int = 2
         internal const val MAX_ORPHAN_HISTORICAL_ANNOUNCEMENTS: Int = 64
 
         val PRIMARY_SYNC_TYPES: SyncTypeFlags =
@@ -152,7 +157,8 @@ class GossipSyncManager(
         ioDispatcher = ioDispatcher,
         wakeMaintenance = scheduler::wakeMaintenance
     )
-    private val snapshotBuilder = SyncSnapshotBuilder(store, archiveCoordinator, configProvider, wallClockMs)
+    private val board = BoardSyncSource(boardPacketsProvider)
+    private val snapshotBuilder = SyncSnapshotBuilder(store, archiveCoordinator, board, configProvider, wallClockMs)
     private val intake = GossipPacketIntake(
         store = store,
         archive = archiveCoordinator,
@@ -165,6 +171,7 @@ class GossipSyncManager(
         scope = scope,
         store = store,
         archive = archiveCoordinator,
+        board = board,
         responseLimiter = responseLimiter,
         unannouncedLimiter = unannouncedLimiter,
         wallClockMs = wallClockMs,
@@ -230,7 +237,7 @@ class GossipSyncManager(
     fun scheduleInitialSyncToPeer(peerID: String, delayMs: Long = 5_000L) {
         scope.launch(ioDispatcher) {
             delay(delayMs)
-            sendRequestSyncToPeer(peerID, PRIMARY_SYNC_TYPES)
+            snapshotBuilder.primaryRequests(isBoardRound = true).forEach { sendRequestSyncToPeer(peerID, it) }
         }
     }
 
@@ -243,14 +250,14 @@ class GossipSyncManager(
     }
 
     private fun sendPeriodicSyncRounds(roundNumber: Int) {
-        sendRequestSync(PRIMARY_SYNC_TYPES)
+        snapshotBuilder.primaryRequests(isBoardRound = roundNumber % BOARD_SYNC_EVERY_N_ROUNDS == 0)
+            .forEach(::sendRequestSync)
         if (store.hasFreshMediaCandidates(wallClockMs()) || roundNumber % MEDIA_SYNC_EVERY_N_ROUNDS == 0) {
-            sendRequestSync(MEDIA_SYNC_TYPES)
+            sendRequestSync(buildGcsPayload(MEDIA_SYNC_TYPES))
         }
     }
 
-    private fun sendRequestSync(types: SyncTypeFlags = PRIMARY_SYNC_TYPES) {
-        val payload = buildGcsPayload(types)
+    private fun sendRequestSync(payload: ByteArray) {
         val packet = BitchatPacket(
             type = MessageType.REQUEST_SYNC.value,
             senderID = myPeerIDBytes,
@@ -262,8 +269,7 @@ class GossipSyncManager(
         delegate?.sendPacket(signed)
     }
 
-    private fun sendRequestSyncToPeer(peerID: String, types: SyncTypeFlags = PRIMARY_SYNC_TYPES) {
-        val payload = buildGcsPayload(types)
+    private fun sendRequestSyncToPeer(peerID: String, payload: ByteArray) {
         val packet = BitchatPacket(
             type = MessageType.REQUEST_SYNC.value,
             senderID = myPeerIDBytes,

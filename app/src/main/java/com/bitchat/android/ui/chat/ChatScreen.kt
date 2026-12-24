@@ -52,6 +52,7 @@ import com.bitchat.android.ui.message.MessagesList
 import com.bitchat.android.ui.message.ScrollToLatestButton
 import com.bitchat.android.ui.message.messageMenuActions
 import com.bitchat.android.ui.message.rememberMentionPeerIdentities
+import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.ui.replies.QuotedReplies
@@ -69,9 +70,11 @@ import com.bitchat.android.chat.splitSuffix
 fun ChatScreen(
     viewModel: ChatViewModel,
     accessPrompts: AccessPromptsViewModel,
+    noticesViewModel: NoticesViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
+    onOpenNotices: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
     /** Opens the profile of whoever wrote a message. */
     onOpenPerson: (conversationID: String) -> Unit = {},
@@ -146,6 +149,7 @@ fun ChatScreen(
         timeline.key
     )
     val nearbyOffer = rememberNearbyOffer(accessPrompts, timeline, hasMessages = displayMessages.isNotEmpty())
+    val notices by noticesViewModel.state.collectAsStateWithLifecycle()
 
     // Use WindowInsets to handle keyboard properly
     Box(
@@ -156,12 +160,12 @@ fun ChatScreen(
         val focusManager = LocalFocusManager.current
         val headerHeight = ChatHeaderHeight
         val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
-        var nearbyBannerHeight by remember { mutableStateOf(0.dp) }
+        var bannersHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
 
         // Main content area that responds to keyboard/window insets
         ConversationScaffold(
-            topContentPadding = statusBarHeight + headerHeight + nearbyBannerHeight + ConversationHeaderFadeHeight,
+            topContentPadding = statusBarHeight + headerHeight + bannersHeight + ConversationHeaderFadeHeight,
             modifier = Modifier
                 .fillMaxSize()
                 .readableContentWidth()
@@ -245,13 +249,19 @@ fun ChatScreen(
             },
         )
 
-        NearbyOfferBanner(
-            offer = nearbyOffer,
+        ChatBanners(
+            nearbyOffer = nearbyOffer,
+            timeline = timeline,
+            newNotices = notices.new,
+            onOpenNotices = {
+                focusManager.clearFocus()
+                onOpenNotices()
+            },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = statusBarHeight + headerHeight)
                 .readableContentWidth()
-                .onSizeChanged { nearbyBannerHeight = with(density) { it.height.toDp() } }
+                .onSizeChanged { bannersHeight = with(density) { it.height.toDp() } }
         )
 
         // Floating header - positioned absolutely at top, ignores keyboard

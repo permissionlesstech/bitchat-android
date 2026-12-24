@@ -37,7 +37,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** The last failure: a small white card with a red dot, never a red slab. */
 @Composable
-internal fun PlaceFeedErrorCard(error: PlaceFeedError?, onDismiss: () -> Unit) {
+internal fun PostErrorCard(@StringRes error: Int?, onDismiss: () -> Unit) {
     val palette = LocalPaperPalette.current
     // Keeps its words while it folds away.
     var shown by remember { mutableStateOf(error) }
@@ -59,7 +59,7 @@ internal fun PlaceFeedErrorCard(error: PlaceFeedError?, onDismiss: () -> Unit) {
         ) {
             PaperDot(color = palette.accentRed)
             Text(
-                text = shown?.let { stringResource(it.text) }.orEmpty(),
+                text = shown?.let { stringResource(it) }.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.ink,
                 modifier = Modifier

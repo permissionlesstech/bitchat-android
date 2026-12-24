@@ -61,7 +61,7 @@ internal fun ExpiryChip(draft: PlaceFeedDraft) {
 
 /** A composer chip that opens a small menu of its options, the chosen one ticked. */
 @Composable
-private fun <T> ChoiceChip(
+internal fun <T> ChoiceChip(
     text: String,
     selected: Boolean,
     menuTitle: String,

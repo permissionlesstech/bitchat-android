@@ -1115,6 +1115,19 @@
     <string name="startup_error_failed">Không thể khởi động bitchat. Hãy thử lại.</string>
     <string name="composer_talking_now">%1$s đang nói</string>
     <string name="cd_mention_person">Nhắc đến %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Bảng tin</string>
+    <string name="notices_channels_subtitle">Để lại tin cho những người ở gần</string>
+    <string name="notices_composer_placeholder">Viết tin</string>
+    <string name="notices_empty_title">Chưa có tin nào</string>
+    <string name="notices_empty_body">Tin vẫn hiển thị cho mọi người ở gần, kể cả sau khi bạn rời đi.</string>
+    <string name="notices_replaces_oldest">Tin này sẽ thay thế tin cũ nhất của bạn.</string>
+    <string name="notices_hide">Ẩn trên điện thoại này</string>
+    <string name="notices_delete_title">Xóa tin?</string>
+    <string name="notices_delete_text">Tin cũng bị xóa khỏi các điện thoại ở gần. Những máy khác sẽ xóa khi trở lại trong tầm kết nối.</string>
+    <plurals name="notices_from_others">
+        <item quantity="other">%d tin từ những người ở gần</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Video</string>

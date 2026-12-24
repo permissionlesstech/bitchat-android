@@ -34,7 +34,8 @@ class WirePayload(
  * - Type: 1 byte
  * - TTL: 1 byte
  * - Timestamp: 8 bytes (UInt64, big-endian)
- * - Flags: 1 byte (bit 0: hasRecipient, bit 1: hasSignature, bit 2: isCompressed)
+ * - Flags: 1 byte (bit 0: hasRecipient, bit 1: hasSignature, bit 2: isCompressed, bit 3: hasRoute,
+ *   bit 4: isSyncReply; sent for iOS, ignored when received)
  * - PayloadLength: 2 bytes (v1) / 4 bytes (v2) (big-endian)
  *
  * Variable sections:
@@ -56,7 +57,11 @@ data class BitchatPacket(
     var route: List<ByteArray>? = null, // Optional source route: ordered list of peerIDs (8 bytes each), not including sender and final recipient
     // Set by BinaryProtocol.decode. Not part of packet identity, so it stays out of
     // the parcel, equals and hashCode. Losing it only costs a re-compression.
-    @IgnoredOnParcel val wirePayload: WirePayload? = null
+    @IgnoredOnParcel val wirePayload: WirePayload? = null,
+    // Marks a packet sent in answer to a sync request. iOS drops packets with an old timestamp
+    // unless they are marked. Says how this copy travels, not what it is, so it is not signed and
+    // not part of packet identity.
+    @IgnoredOnParcel val isSyncReply: Boolean = false
 ) : Parcelable {
 
     // Transient per-instance verification cache to avoid redundant Ed25519 verifications

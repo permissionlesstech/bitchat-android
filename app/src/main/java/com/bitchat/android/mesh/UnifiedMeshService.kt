@@ -178,6 +178,12 @@ class UnifiedMeshService(
         }
     }
 
+    override fun sendBoardPayload(payload: ByteArray): Boolean {
+        // Without a transport the notice is still kept, and spreads once there is one.
+        val wifi = if (isBleEnabled()) null else wifiService()
+        return wifi?.sendBoardPayload(payload) ?: bluetooth.sendBoardPayload(payload)
+    }
+
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean {
         if (recipientPeerID != null) {
             return when {
@@ -356,13 +362,9 @@ class UnifiedMeshService(
         return merged
     }
 
-    override fun getActivePeerCount(): Int {
-        return mergedPeerIDs().filter { it != myPeerID }.distinct().size
-    }
+    override fun getActivePeerCount(): Int = mergedPeerIDs().filter { it != myPeerID }.distinct().size
 
-    override fun hasEstablishedSession(peerID: String): Boolean {
-        return isBleReady(peerID) || isWifiReady(peerID)
-    }
+    override fun hasEstablishedSession(peerID: String): Boolean = isBleReady(peerID) || isWifiReady(peerID)
 
     override fun getSessionState(peerID: String): NoiseSession.NoiseSessionState {
         val bleState = try { bluetooth.getSessionState(peerID) } catch (_: Exception) { NoiseSession.NoiseSessionState.Uninitialized }
@@ -441,9 +443,7 @@ class UnifiedMeshService(
     override fun signData(data: ByteArray): ByteArray? =
         bluetooth.signData(data) ?: wifiService()?.signData(data)
 
-    override fun shouldShowEncryptionIcon(peerID: String): Boolean {
-        return hasEstablishedSession(peerID)
-    }
+    override fun shouldShowEncryptionIcon(peerID: String): Boolean = hasEstablishedSession(peerID)
 
     override fun getEncryptedPeers(): List<String> {
         val encrypted = linkedSetOf<String>()

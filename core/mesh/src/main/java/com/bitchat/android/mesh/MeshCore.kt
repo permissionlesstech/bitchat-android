@@ -134,6 +134,7 @@ class MeshCore(
         context = context,
         scope = scope,
         myPeerID = myPeerID,
+        maxTtl = maxTtl,
         encryptionService = encryptionService,
         securityManager = securityManager,
         packets = packets,
@@ -355,6 +356,8 @@ class MeshCore(
 
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) =
         outbound.groupMessage(payload, recordForGossip)
+
+    fun sendBoardPayload(payload: ByteArray): Boolean = outbound.boardPayload(payload)
 
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean =
         outbound.nostrCarrier(payload, recipientPeerID)

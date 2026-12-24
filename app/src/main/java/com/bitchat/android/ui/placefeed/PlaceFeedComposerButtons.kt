@@ -55,9 +55,9 @@ internal fun ComposerDisc(
 @Composable
 internal fun SendButton(
     enabled: Boolean,
-    isSending: Boolean,
-    isMining: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isSending: Boolean = false,
+    isMining: Boolean = false
 ) {
     val palette = LocalPaperPalette.current
     val label = when {

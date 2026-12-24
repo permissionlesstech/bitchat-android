@@ -12,9 +12,9 @@ dependencies {
     api(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
+    implementation(libs.bouncycastle.bcprov)
 
     testImplementation(testFixtures(project(":core:domain")))
     testImplementation(testFixtures(project(":core:conversations")))
     testImplementation(libs.bundles.testing)
-    testImplementation(libs.bouncycastle.bcprov)
 }

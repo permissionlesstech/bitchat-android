@@ -1,6 +1,7 @@
 package com.bitchat.android.mesh
 
 import android.content.Context
+import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.diagnostics.DebugPreferenceManager
@@ -56,7 +57,8 @@ internal fun createPhoneGossipManager(
             blockedFingerprintsProvider = {
                 GossipArchiveRestoreCoordinator.loadBlockedFingerprints(context)
             }
-        )
+        ),
+        boardPacketsProvider = { MeshBoardTraffic.store?.syncCandidates().orEmpty() }
     )
 }
 

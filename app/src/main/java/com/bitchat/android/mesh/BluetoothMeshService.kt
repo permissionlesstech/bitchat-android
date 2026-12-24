@@ -418,6 +418,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) =
         meshCore.broadcastGroupMessage(payload, recordForGossip)
 
+    fun sendBoardPayload(payload: ByteArray): Boolean = meshCore.sendBoardPayload(payload)
+
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean =
         meshCore.sendNostrCarrier(payload, recipientPeerID)
 

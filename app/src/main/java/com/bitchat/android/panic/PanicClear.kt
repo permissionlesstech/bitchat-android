@@ -3,6 +3,7 @@ package com.bitchat.android.panic
 import android.app.Application
 import android.content.Intent
 import android.util.Log
+import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.MessageManager
@@ -26,6 +27,7 @@ import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.sync.GossipMessageArchive
+import com.bitchat.android.ui.notices.NoticeDraft
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped
@@ -128,6 +130,7 @@ class PanicClear internal constructor(
             chatSessionStartup.resetIdentityCache()
             runCatching { meshAccess.unified.clearAllInternalData() }
             runCatching { MeshServiceHolder.clearForPanic() }
+            runCatching { MeshBoardTraffic.store?.wipe() }
             // Bounded wait: a wedged archive or SQLite worker cannot stall panic; SandboxWipe deletes the files.
             withTimeoutOrNull(CONVERSATION_CLEAR_TIMEOUT_MS) {
                 runCatching { MeshServiceHolder.awaitArchiveIdle() }
@@ -143,6 +146,7 @@ class PanicClear internal constructor(
             privateChatManager.clearAllPrivateChats()
             messageSender.clearForPanic()
             conversationDirectory.clearDeletionNotice()
+            NoticeDraft.current.clear()
         },
         blankFrame = {
             // Yield one main-thread turn so Compose commits the cleared screen before disk teardown.
@@ -162,6 +166,7 @@ class PanicClear internal constructor(
             }
             runCatching { meshAccess.unified.clearAllInternalData() }
             runCatching { MeshServiceHolder.clearForPanic() }
+            runCatching { MeshBoardTraffic.store?.wipe() }
             runCatching { MeshServiceHolder.awaitArchiveIdle() }
             runCatching { GossipMessageArchive.wipeDefault(application) }
             runCatching { WifiAwareController.stopForPanic() }

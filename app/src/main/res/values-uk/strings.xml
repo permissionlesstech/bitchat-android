@@ -1148,6 +1148,22 @@
     <string name="startup_error_failed">Не вдалося запустити bitchat. Спробуйте ще раз.</string>
     <string name="composer_talking_now">%1$s зараз говорить</string>
     <string name="cd_mention_person">Згадати %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Оголошення</string>
+    <string name="notices_channels_subtitle">Залиште оголошення для тих, хто поруч</string>
+    <string name="notices_composer_placeholder">Написати оголошення</string>
+    <string name="notices_empty_title">Оголошень поки немає</string>
+    <string name="notices_empty_body">Оголошення лишається видимим для всіх поруч, навіть коли ви підете.</string>
+    <string name="notices_replaces_oldest">Воно замінить ваше найстаріше оголошення.</string>
+    <string name="notices_hide">Сховати на цьому телефоні</string>
+    <string name="notices_delete_title">Видалити оголошення?</string>
+    <string name="notices_delete_text">Воно зникне й з телефонів поруч, а з решти — коли вони знову будуть у зоні зв’язку.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d від людей поруч</item>
+        <item quantity="few">%d від людей поруч</item>
+        <item quantity="many">%d від людей поруч</item>
+        <item quantity="other">%d від людей поруч</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Відео</string>

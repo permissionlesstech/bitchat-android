@@ -12,11 +12,13 @@ import com.bitchat.android.util.toHexString
 
 /**
  * Encodes the filter that tells peers which stored packets this node already has. Results are
- * cached per [SyncTypeFlags] until a packet, an expiry or a setting changes them.
+ * cached per [SyncTypeFlags] until a packet, an expiry or a setting changes them, unless they cover
+ * notices.
  */
 internal class SyncSnapshotBuilder(
     private val store: GossipPacketStore,
     private val archive: GossipArchiveCoordinator,
+    private val board: BoardSyncSource,
     private val configProvider: GossipSyncManager.ConfigProvider,
     private val wallClockMs: () -> Long
 ) {
@@ -24,7 +26,15 @@ internal class SyncSnapshotBuilder(
         val packets: List<Pair<String, BitchatPacket>>,
         val filter: GCSFilter.Params,
         val sinceTimestamp: ULong?
-    )
+    ) {
+        fun toRequest(types: SyncTypeFlags): ByteArray = RequestSyncPacket(
+            p = filter.p,
+            m = filter.m.coerceAtLeast(1),
+            data = filter.data,
+            types = types,
+            sinceTimestamp = sinceTimestamp
+        ).encode()
+    }
 
     private data class CachedSnapshot(
         val version: Long,
@@ -50,6 +60,25 @@ internal class SyncSnapshotBuilder(
         }
     }
 
+    /**
+     * Payloads that ask for public messages and notices, in one request if one filter holds all we
+     * have. Android up to 2.2.0 ignores the requested types: a request for notices alone tells it
+     * that we have no messages, and it sends all of its own.
+     *
+     * If they do not fit, [SyncSnapshot.sinceTimestamp] would cut off either old notices or old
+     * messages, so notices get a request of their own, only in a round where [isBoardRound] is set.
+     */
+    fun primaryRequests(isBoardRound: Boolean): List<ByteArray> {
+        if (!board.isKept) return listOf(buildGcsPayload(GossipSyncManager.PRIMARY_SYNC_TYPES))
+        val types = GossipSyncManager.PRIMARY_SYNC_TYPES.union(SyncTypeFlags.BOARD)
+        val everything = buildSyncSnapshot(types)
+        if (everything.sinceTimestamp == null) return listOf(everything.toRequest(types))
+        return listOfNotNull(
+            buildGcsPayload(GossipSyncManager.PRIMARY_SYNC_TYPES),
+            if (isBoardRound) buildGcsPayload(SyncTypeFlags.BOARD) else null
+        )
+    }
+
     fun buildGcsPayload(types: SyncTypeFlags): ByteArray {
         val snapshot = buildSyncSnapshot(types)
         synchronized(snapshotCacheLock) {
@@ -58,14 +87,7 @@ internal class SyncSnapshotBuilder(
                 cached.gcsPayload?.let { return it }
             }
         }
-        val params = snapshot.filter
-        val encoded = RequestSyncPacket(
-            p = params.p,
-            m = params.m.coerceAtLeast(1),
-            data = params.data,
-            types = types,
-            sinceTimestamp = snapshot.sinceTimestamp
-        ).encode()
+        val encoded = snapshot.toRequest(types)
         synchronized(snapshotCacheLock) {
             val cached = snapshotCache[types]
             if (cached != null && cached.snapshot === snapshot) {
@@ -87,7 +109,9 @@ internal class SyncSnapshotBuilder(
         val now = wallClockMs()
         val version = store.version
 
-        synchronized(snapshotCacheLock) {
+        // Notices change without [GossipPacketStore.version] changing, so rounds with them are never cached.
+        val isCacheable = !types.contains(MessageType.BOARD_POST)
+        if (isCacheable) synchronized(snapshotCacheLock) {
             val existing = snapshotCache[types]
             if (existing != null &&
                 existing.version == version &&
@@ -124,6 +148,7 @@ internal class SyncSnapshotBuilder(
         }
         val candidates = announcements.values.toMutableList()
         candidates.addAll(nonAnnouncePackets)
+        candidates.addAll(board.candidates(types))
 
         sortNewestFirst(candidates, now)
         val limit = minOf(cap, GCSFilter.estimateMaxElementsForSize(maxBytes, GCSFilter.deriveP(fpr)))
@@ -143,7 +168,7 @@ internal class SyncSnapshotBuilder(
 
         val snapshot = SyncSnapshot(included, filter, sinceTimestamp)
 
-        synchronized(snapshotCacheLock) {
+        if (isCacheable) synchronized(snapshotCacheLock) {
             if (store.version == version) {
                 snapshotCache[types] = CachedSnapshot(
                     version = version,

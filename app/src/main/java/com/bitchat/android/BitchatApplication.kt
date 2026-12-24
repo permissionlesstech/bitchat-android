@@ -122,6 +122,9 @@ class BitchatApplication : LocalizedApplication() {
             com.bitchat.android.nostr.dm.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }
 
+        // Keeps notices from the mesh board, must be there before any transport delivers or syncs them
+        com.bitchat.android.board.MeshBoardTraffic.store = com.bitchat.android.board.BoardStore.open(this)
+
         // Private groups must be listening before any transport delivers keys or messages
         try { com.bitchat.android.groups.GroupRuntime.getInstance(this).start() } catch (_: Exception) { }
 

@@ -37,6 +37,7 @@ import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import com.bitchat.android.ui.theme.BitchatMotion
 
@@ -50,7 +51,9 @@ fun LocationChannelsSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     onOpenPlaceFeed: () -> Unit,
+    onOpenNotices: () -> Unit,
     viewModel: ChatViewModel,
+    noticesViewModel: NoticesViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -60,6 +63,7 @@ fun LocationChannelsSheet(
 
     val state = rememberLocationChannelsState(locationManager, bookmarksStore, viewModel)
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
+    val notices by noticesViewModel.state.collectAsStateWithLifecycle()
     val activeMeshCount = remember(connectedPeers, viewModel.myPeerID) {
         connectedPeers.count { it != viewModel.myPeerID }
     }
@@ -121,7 +125,7 @@ fun LocationChannelsSheet(
                     ),
                     verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
                 ) {
-                    nearbyPeopleSection(state, activeMeshCount, locationManager, onDismiss)
+                    nearbyPeopleSection(state, activeMeshCount, notices, onOpenNotices, locationManager, onDismiss)
                     selectedChannelOutsideNearby?.let { channel ->
                         teleportedChannelSection(channel, state, bookmarksStore, locationManager, onDismiss)
                     }

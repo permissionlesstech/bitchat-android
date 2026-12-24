@@ -3,23 +3,17 @@ package com.bitchat.android.ui.placefeed
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.text.style.TextDirection
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
-import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDot
-import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
@@ -134,66 +127,44 @@ private fun PlaceFeedOverflowMenu(
     actions: PlaceFeedPostActions,
     menu: MutableState<Boolean>
 ) {
-    val palette = LocalPaperPalette.current
-    var expanded by menu
-    Box {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .pressScaleClickable(
-                    onClick = { expanded = true },
-                    onClickLabel = stringResource(R.string.place_feed_more_actions)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = PaperIcons.Ellipsis,
-                contentDescription = stringResource(R.string.place_feed_more_actions),
-                tint = palette.inkFaint,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        PaperDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            actions = listOfNotNull(
-                actions.onReply?.let {
-                    PaperMenuAction(stringResource(R.string.place_feed_action_reply), PaperIcons.Reply, onClick = it)
-                },
-                if (post.content.isNotBlank()) {
+    PostMenuButton(
+        menu = menu,
+        actions = listOfNotNull(
+            actions.onReply?.let {
+                PaperMenuAction(stringResource(R.string.place_feed_action_reply), PaperIcons.Reply, onClick = it)
+            },
+            if (post.content.isNotBlank()) {
+                PaperMenuAction(
+                    title = stringResource(R.string.place_feed_copy_text),
+                    icon = PaperIcons.Copy,
+                    onClick = actions.onCopyText
+                )
+            } else {
+                null
+            },
+            PaperMenuAction(
+                title = stringResource(R.string.place_feed_view_author),
+                icon = PaperIcons.User,
+                onClick = actions.onOpenAuthor
+            ),
+            PaperMenuAction(
+                title = stringResource(R.string.place_feed_copy_npub),
+                icon = PaperIcons.Fingerprint,
+                onClick = actions.onCopyNpub
+            ),
+            if (meta.isOwn) {
+                actions.onDelete?.let {
                     PaperMenuAction(
-                        title = stringResource(R.string.place_feed_copy_text),
-                        icon = PaperIcons.Copy,
-                        onClick = actions.onCopyText
+                        stringResource(R.string.place_feed_action_delete), PaperIcons.Trash, true, onClick = it
                     )
-                } else {
-                    null
-                },
-                PaperMenuAction(
-                    title = stringResource(R.string.place_feed_view_author),
-                    icon = PaperIcons.User,
-                    onClick = actions.onOpenAuthor
-                ),
-                PaperMenuAction(
-                    title = stringResource(R.string.place_feed_copy_npub),
-                    icon = PaperIcons.Fingerprint,
-                    onClick = actions.onCopyNpub
-                ),
-                if (meta.isOwn) {
-                    actions.onDelete?.let {
-                        PaperMenuAction(
-                            stringResource(R.string.place_feed_action_delete), PaperIcons.Trash, true, onClick = it
-                        )
-                    }
-                } else {
-                    actions.onBlock?.let {
-                        PaperMenuAction(
-                            stringResource(R.string.place_feed_action_block), PaperIcons.Ban, true, onClick = it
-                        )
-                    }
                 }
-            )
+            } else {
+                actions.onBlock?.let {
+                    PaperMenuAction(
+                        stringResource(R.string.place_feed_action_block), PaperIcons.Ban, true, onClick = it
+                    )
+                }
+            }
         )
-    }
+    )
 }

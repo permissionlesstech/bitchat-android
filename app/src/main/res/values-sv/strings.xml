@@ -1126,6 +1126,20 @@
     <string name="startup_error_failed">bitchat kunde inte starta. Försök igen.</string>
     <string name="composer_talking_now">%1$s pratar nu</string>
     <string name="cd_mention_person">Nämn %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Anslag</string>
+    <string name="notices_channels_subtitle">Lämna ett anslag till folk i närheten</string>
+    <string name="notices_composer_placeholder">Skriv ett anslag</string>
+    <string name="notices_empty_title">Inga anslag än</string>
+    <string name="notices_empty_body">Ett anslag syns för alla i närheten, även efter att du har gått.</string>
+    <string name="notices_replaces_oldest">Det ersätter ditt äldsta anslag.</string>
+    <string name="notices_hide">Dölj på den här telefonen</string>
+    <string name="notices_delete_title">Ta bort anslaget?</string>
+    <string name="notices_delete_text">Det försvinner också från telefoner i närheten. Övriga följer när de är inom räckhåll igen.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d från folk i närheten</item>
+        <item quantity="other">%d från folk i närheten</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Video</string>

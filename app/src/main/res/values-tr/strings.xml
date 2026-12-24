@@ -1126,6 +1126,20 @@
     <string name="startup_error_failed">bitchat başlatılamadı. Tekrar dene.</string>
     <string name="composer_talking_now">%1$s şu an konuşuyor</string>
     <string name="cd_mention_person">%1$s kişisinden bahset</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Duyurular</string>
+    <string name="notices_channels_subtitle">Yakındakilere bir duyuru bırak</string>
+    <string name="notices_composer_placeholder">Duyuru yaz</string>
+    <string name="notices_empty_title">Henüz duyuru yok</string>
+    <string name="notices_empty_body">Duyuru, sen gittikten sonra da yakındaki herkes için kalır.</string>
+    <string name="notices_replaces_oldest">Bu, en eski duyurunun yerini alacak.</string>
+    <string name="notices_hide">Bu telefonda gizle</string>
+    <string name="notices_delete_title">Duyuru silinsin mi?</string>
+    <string name="notices_delete_text">Yakındaki telefonlardan da kaldırılır. Diğerlerinden, yeniden kapsama girdiklerinde kaldırılır.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">Yakındakilerden %d duyuru</item>
+        <item quantity="other">Yakındakilerden %d duyuru</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Video</string>

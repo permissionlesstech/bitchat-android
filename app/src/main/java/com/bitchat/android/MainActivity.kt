@@ -38,6 +38,7 @@ import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.wifiaware.WifiAwareController
@@ -64,6 +65,7 @@ class MainActivity : OrientationAwareActivity() {
     // Passed on as they are: each is created by the first screen that needs it.
     private val chatViewModel = viewModels<ChatViewModel>()
     private val accessPrompts = viewModels<AccessPromptsViewModel>()
+    private val noticesViewModel = viewModels<NoticesViewModel>()
 
     private val foregroundServiceStartRetry by lazy {
         ForegroundServiceStartRetry(lifecycle) {
@@ -217,7 +219,7 @@ class MainActivity : OrientationAwareActivity() {
             chatViewModel = chatViewModel
         )
         this.launchIntents = launchIntents
-        val destinations = AppDestinations(session, pages, chatViewModel, accessPrompts)
+        val destinations = AppDestinations(session, pages, chatViewModel, accessPrompts, noticesViewModel)
         setContent {
             BitchatTheme {
                 AppNavigation(

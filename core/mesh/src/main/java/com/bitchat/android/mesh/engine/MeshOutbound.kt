@@ -2,6 +2,7 @@ package com.bitchat.android.mesh.engine
 
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.BridgeOutboundPolicy
@@ -27,6 +28,7 @@ internal class MeshOutbound(
     private val context: Context,
     private val scope: CoroutineScope,
     private val myPeerID: String,
+    private val maxTtl: UByte,
     private val encryptionService: EncryptionService,
     private val securityManager: SecurityManager,
     private val packets: MeshPacketFactory,
@@ -198,6 +200,16 @@ internal class MeshOutbound(
             dispatcher.broadcast(RoutedPacket(packet))
             if (recordForGossip) recordForGossip(packet)
         }
+    }
+
+    /** See [com.bitchat.android.mesh.MeshService.sendBoardPayload]. */
+    fun boardPayload(payload: ByteArray): Boolean {
+        val packet = signer.sign(
+            MeshBoardTraffic.createPacket(payload, MeshPacketUtils.hexStringToByteArray(myPeerID), maxTtl)
+        )
+        if (!MeshBoardTraffic.receive(packet, System.currentTimeMillis())) return false
+        scope.launch { dispatcher.broadcast(RoutedPacket(packet)) }
+        return true
     }
 
     /**
