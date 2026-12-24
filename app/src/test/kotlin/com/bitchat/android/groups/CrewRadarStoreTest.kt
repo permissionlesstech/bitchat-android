@@ -95,6 +95,20 @@ class CrewRadarStoreTest {
     }
 
     @Test
+    fun `a call for help that ran out while the phone slept ends soon after it wakes`() = runTest {
+        var sleptMs = 0L
+        val store = CrewRadarStore(backgroundScope) { testScheduler.currentTime + sleptMs }
+        store.record(group, "a", "member-a", CrewTelemetry(null, sos), now())
+        runCurrent()
+
+        sleptMs = CrewRadarStore.CHECK_IN_TTL_MS
+        advanceTimeBy(30_001)
+        runCurrent()
+
+        assertTrue(store.pins.value.isEmpty())
+    }
+
+    @Test
     fun `what had expired before it arrived is not kept`() = runTest {
         val store = store()
         advanceTimeBy(CrewRadarStore.CHECK_IN_TTL_MS + 1)

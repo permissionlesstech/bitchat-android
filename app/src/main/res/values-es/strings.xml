@@ -248,6 +248,8 @@
     <string name="command_pass_next">Escribe una contraseña nueva y envía</string>
     <string name="erase_everything">Borrar todo</string>
     <string name="chat_empty_mesh">Aún no hay nadie cerca</string>
+    <string name="chat_empty_mesh_next">Pide a alguien cercano que abra bitchat o chatea por internet en un canal.</string>
+    <string name="chat_empty_mesh_channels">Abrir canales</string>
     <string name="chat_empty">Aún no hay mensajes</string>
     <string name="chat_empty_private">Saluda</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -334,8 +336,8 @@
     <string name="cd_delivery_partial">Enviando mensaje, partes entregadas: %1$d de %2$d</string>
     <string name="a11y_incoming_message">Mensaje nuevo de %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Mensaje de voz</string>
-    <string name="offline_not_in_mesh">Sin conexión · fuera de la red mesh</string>
-    <string name="offline_reachable_via_nostr">Fuera de la red mesh · Disponible por Nostr</string>
+    <string name="offline_not_in_mesh">No está cerca</string>
+    <string name="offline_reachable_via_nostr">Por internet</string>
     <string name="delete">Eliminar</string>
     <string name="clear">Borrar</string>
     <string name="loading_conversations">Cargando conversaciones privadas…</string>
@@ -415,14 +417,12 @@
     <string name="wipe_incomplete_retrying">Borrando…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Abrir / Guardar</string>
-    <string name="pick_image">Elegir imagen</string>
     <string name="cd_save_current_image">Guardar esta imagen</string>
+    <string name="cd_share_photo">Compartir foto</string>
     <string name="cd_close">Cerrar</string>
-    <string name="toast_image_saved">Imagen guardada en Descargas</string>
-    <string name="toast_failed_to_save_image">No se pudo guardar la imagen</string>
+    <string name="toast_saved_to_downloads">Guardado en Descargas</string>
+    <string name="toast_not_saved">No se ha guardado. Inténtalo de nuevo.</string>
     <string name="cd_image_index_of">Imagen %1$d de %2$d</string>
-    <string name="cd_pick_file">Elegir archivo</string>
 
     <!-- About sheet -->
     <string name="about_tagline">El chat para hablar aparte</string>
@@ -486,7 +486,6 @@
     <string name="about_debug_settings">Ajustes de depuración</string>
     <string name="about_footer">Código abierto • Privacidad ante todo • Descentralizado</string>
     <string name="close_plain">Cerrar</string>
-    <string name="cancel_lower">Cancelar</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Compartir bitchat</string>
@@ -504,13 +503,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Lista para compartir • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% descargado</string>
-    <string name="prepare_apk_source_installed">Se comparte: este APK instalado</string>
-    <string name="prepare_apk_source_installed_arm64">Se comparte: este APK instalado • Solo dispositivos ARM64</string>
-    <string name="prepare_apk_source_downloaded">Se comparte: el APK universal descargado y verificado</string>
-    <string name="prepare_apk_update_available">La versión %1$s está disponible. Puedes seguir compartiendo este APK o descargar la actualización.</string>
+    <string name="prepare_apk_source_installed">La versión de este teléfono</string>
+    <string name="prepare_apk_source_installed_arm64">La versión de este teléfono, solo para teléfonos más nuevos</string>
+    <string name="prepare_apk_source_downloaded">Versión descargada, para todos los teléfonos</string>
+    <string name="prepare_apk_update_available">La versión %1$s está disponible. Puedes seguir compartiendo esta o descargar la actualización.</string>
     <string name="prepare_apk_update_warning">Nueva versión disponible</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Descargar APK universal</string>
+    <string name="prepare_apk_get_universal">Descargar la versión para todos los teléfonos</string>
     <string name="prepare_apk_retry">Reintentar descarga</string>
     <string name="prepare_apk_status_downloading">Descargando… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -522,10 +521,10 @@
     <string name="prepare_apk_phase_verifying_signature">Verificando la firma…</string>
     <string name="prepare_apk_stop">Detener descarga</string>
     <string name="prepare_apk_button_delete">Eliminar</string>
-    <string name="prepare_apk_dialog_title">¿Descargar el APK universal?</string>
-    <string name="prepare_apk_update_dialog_title">¿Descargar el APK universal más reciente?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Se descargará un APK universal verificado desde una fuente configurada. Solo hace falta hacerlo una vez.</string>
-    <string name="prepare_apk_update_dialog_message">La versión %1$s está disponible en GitHub (%2$d MB). Puedes seguir compartiendo tu APK actual durante la descarga.</string>
+    <string name="prepare_apk_dialog_title">¿Descargar la app?</string>
+    <string name="prepare_apk_update_dialog_title">¿Descargar la versión nueva?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Se descargará la versión de bitchat que funciona en todos los teléfonos. Solo hace falta una vez.</string>
+    <string name="prepare_apk_update_dialog_message">La versión %1$s está disponible en GitHub (%2$d MB). Puedes seguir compartiendo la actual mientras se descarga.</string>
     <string name="prepare_apk_dialog_confirm">Descargar</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -533,31 +532,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s está limitando las solicitudes por ahora. Inténtalo más tarde.</string>
-    <string name="prepare_apk_error_no_universal">%1$s no tiene un APK universal en este momento.</string>
+    <string name="prepare_apk_error_no_universal">%1$s no ofrece la app para descargar en este momento.</string>
     <string name="prepare_apk_error_http">Falló la descarga desde %1$s: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Falló la descarga. Inténtalo de nuevo.</string>
     <string name="prepare_apk_error_storage_needed">No hay espacio suficiente: se necesitan %1$s MB y hay %2$s MB libres.</string>
-    <string name="prepare_apk_error_no_sources">No hay fuentes configuradas para descargar el APK.</string>
     <string name="prepare_apk_error_tor_connecting">Tor aún se está conectando. Inténtalo de nuevo cuando Tor esté listo.</string>
-    <string name="prepare_apk_error_no_url">%1$s no tiene una URL de APK válida.</string>
     <string name="prepare_apk_error_unreachable">No se pudo conectar con %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s redirigió a una URL no segura.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s no permitió continuar la descarga. El próximo intento empezará desde cero.</string>
     <string name="prepare_apk_error_incomplete">La descarga desde %1$s se cortó antes de terminar. Se puede reanudar.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s dio una respuesta no válida al reanudar. El próximo intento empezará desde cero.</string>
-    <string name="prepare_apk_error_untrusted_key">El APK de %1$s no está firmado con una clave de publicación de bitchat de confianza.</string>
-    <string name="prepare_apk_error_not_universal">%1$s entregó un APK para una sola arquitectura, no el APK universal que se necesita.</string>
-    <string name="prepare_apk_error_apk_unreadable">No se pudo leer el APK descargado.</string>
-    <string name="prepare_apk_error_not_bitchat">El archivo descargado no es un APK de bitchat.</string>
-    <string name="prepare_apk_error_no_version">El APK descargado no contiene información de versión.</string>
+    <string name="prepare_apk_error_untrusted_key">El archivo de %1$s no está firmado por bitchat.</string>
+    <string name="prepare_apk_error_unusable">No se puede usar el archivo descargado.</string>
     <string name="prepare_apk_error_source_failed">Falló la descarga desde %1$s.</string>
-    <string name="prepare_apk_error_all_sources">Fallaron todas las fuentes de APK configuradas.</string>
-    <string name="prepare_apk_delete_confirm">¿Eliminar el APK en caché?</string>
+    <string name="prepare_apk_error_all_sources">No se pudo descargar la app. Inténtalo más tarde.</string>
+    <string name="prepare_apk_delete_confirm">¿Eliminar la app descargada?</string>
     <string name="prepare_apk_delete_message">Se liberarán unos %1$d MB de espacio.</string>
     <string name="prepare_apk_download_interrupted">Descarga interrumpida</string>
     <string name="prepare_apk_download_cancelled">Descarga cancelada</string>
-    <string name="apk_download_notification_title">Descargando el APK universal</string>
-    <string name="apk_download_channel_name">Descargas de APK</string>
+    <string name="apk_download_notification_title">Descargando bitchat</string>
+    <string name="apk_download_channel_name">Descargas de la app</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Compartir por punto de acceso</string>
@@ -569,9 +563,9 @@
     <string name="hotspot_disconnect_confirm">Desconectar e iniciar</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware directo</string>
-    <string name="cd_direct_bluetooth">Bluetooth directo</string>
-    <string name="cd_routed_mesh">Mesh con saltos</string>
+    <string name="cd_direct_wifi_aware">Cerca por Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Cerca por Bluetooth</string>
+    <string name="cd_routed_mesh">Cerca a través de otros teléfonos</string>
     <string name="cd_open_map">Abrir mapa</string>
     <string name="cd_remove_bookmark">Quitar marcador</string>
     <string name="notification_action_quit_bitchat">Cerrar bitchat</string>
@@ -586,7 +580,6 @@
     <string name="cd_cancel">Cancelar</string>
     <string name="cd_link">Enlace</string>
     <string name="cd_record_voice">Grabar mensaje de voz</string>
-    <string name="cd_pick_media">Elegir archivos multimedia</string>
 
     <string name="image_unavailable">Imagen no disponible</string>
     <string name="remote_media_photo">Foto</string>
@@ -609,8 +602,6 @@
     <string name="unknown">Desconocido</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Elige una acción para este mensaje o usuario</string>
-    <string name="choose_action_user">Elige una acción para este usuario</string>
     <string name="action_reply_title">Responder</string>
     <string name="reply_banner_title">Respondiendo a @%1$s</string>
     <string name="cd_cancel_reply">Cancelar respuesta</string>
@@ -622,12 +613,11 @@
     <string name="reply_preview_voice">Mensaje de voz</string>
     <string name="reply_preview_file">Archivo</string>
     <string name="action_save_photo_title">Guardar foto</string>
+    <string name="action_save_file_title">Guardar archivo</string>
+    <string name="action_view_profile">Ver perfil</string>
     <string name="action_copy_message_title">Copiar mensaje</string>
-    <string name="action_copy_message_subtitle">Copiar este mensaje al portapapeles</string>
     <string name="action_block_title">Bloquear a %1$s</string>
-    <string name="action_block_subtitle">Bloquear todos los mensajes de este usuario</string>
     <string name="action_private_message_title">Escribir a %1$s</string>
-    <string name="action_private_message_subtitle">Enviar un mensaje privado</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Canales</string>
@@ -756,7 +746,7 @@
     <string name="place_feed_picker_bookmarks">Marcadores</string>
     <string name="place_feed_picker_custom">Cualquier geohash</string>
     <string name="place_feed_picker_invalid">Geohash no válido</string>
-    <string name="place_feed_picker_open">Abrir</string>
+    <string name="action_open">Abrir</string>
     <string name="place_feed_enable_location">Usar mi ubicación</string>
     <string name="place_feed_enable_location_desc">Se queda en este dispositivo</string>
     <string name="place_feed_settings_title">Ajustes</string>
@@ -847,6 +837,7 @@
     <string name="verify_tab_my_qr">Mi QR</string>
     <string name="verify_tab_scan">Escanear</string>
     <string name="verify_my_qr_title">Escanea para verificarme</string>
+    <string name="qr_enlarge">Toca para ampliar</string>
     <string name="verify_scan_prompt_friend">Escanear el QR de alguien</string>
     <string name="verify_scan_someone">Escanear el QR de alguien</string>
     <string name="verify_remove">Quitar verificación</string>
@@ -894,8 +885,6 @@
     <string name="you_suffix">" (tú)"</string>
     <string name="type_a_message_placeholder">Escribe un mensaje…</string>
     <string name="mention">Mención</string>
-    <string name="media_type_image">Imagen</string>
-    <string name="media_type_file">Archivo</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reaccionó con %1$s</string>
@@ -931,7 +920,7 @@
     <string name="cancel">Cancelar</string>
     <string name="tor_not_available_in_this_build">Tor no está disponible en esta versión</string>
     <string name="checking">Comprobando…</string>
-    <string name="apk_not_ready_please_prepare_it_first">El APK no está listo. Prepáralo primero.</string>
+    <string name="apk_not_ready_please_prepare_it_first">La app aún no está lista para compartir. Descárgala primero.</string>
 
     <!-- Plurals -->
 
@@ -981,6 +970,7 @@
     <string name="walkie_a11y_next_channel">Canal siguiente</string>
     <string name="walkie_a11y_previous_channel">Canal anterior</string>
     <string name="walkie_alone_title">Aún no hay nadie al alcance</string>
+    <string name="walkie_alone_hint">Pide a alguien cercano que abra bitchat. Podrás hablar en cuanto aparezca.</string>
     <string name="nearby_card_title">Activar el chat cercano</string>
     <string name="nearby_card_body">Escribe a la gente a tu alrededor por Bluetooth. Sin internet.</string>
     <string name="nearby_card_location_note">Android también necesita acceso a la ubicación para encontrar dispositivos Bluetooth. bitchat nunca te rastrea.</string>
@@ -1004,7 +994,7 @@
     <string name="background_restricted">Android puede detener bitchat cuando está cerrado</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Puente mesh</string>
-    <string name="about_mesh_bridge_desc">Une por internet las islas mesh cercanas y comparte internet con pares sin conexión para los canales de ubicación</string>
+    <string name="about_mesh_bridge_desc">Conecta por internet grupos de teléfonos cercanos y permite que los teléfonos sin internet usen los canales de ubicación</string>
     <string name="about_mesh_bridge_cell">Celda de encuentro: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Aún no hay celda de encuentro — se necesita acceso a la ubicación o un par puente cercano</string>
     <string name="bridge_people_section_title">Al otro lado del puente</string>
@@ -1064,10 +1054,86 @@
     <string name="hotspot_instructions_2">Abre un navegador web en tu dispositivo</string>
     <string name="hotspot_instructions_3">Visita la URL de arriba o escanea el código QR</string>
     <string name="hotspot_instructions_4">Toca «Download bitchat»</string>
-    <string name="hotspot_instructions_5">Instala el APK descargado</string>
+    <string name="hotspot_instructions_5">Instala la app descargada</string>
     <string name="hotspot_error_title">Error</string>
     <string name="cd_cancel_recording">Cancelar grabación</string>
-    <string name="voice_slide_to_cancel">desliza para cancelar</string>
     <string name="voice_live_label">en vivo</string>
     <string name="file_too_large_to_send">no se puede enviar %1$s: el archivo es demasiado grande (%2$d MB, máx. %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Cámara</string>
+    <string name="cd_attach">Adjuntar</string>
+    <string name="attachment_to">Para %1$s</string>
+    <string name="attachment_to_nearby">Para todos los que están cerca</string>
+    <string name="media_waiting_for">Conectando con %1$s…</string>
+    <string name="media_not_sent">No se pudo enviar. Inténtalo de nuevo.</string>
+    <string name="voice_seconds_left">quedan %1$d s</string>
+    <string name="voice_recording_full">Lleno. Suelta para enviar</string>
+    <string name="voice_hold_to_record">Mantén pulsado para grabar</string>
+    <string name="composer_photo_unreadable">No se puede abrir esta foto.</string>
+    <string name="composer_camera_unavailable">No se puede abrir la cámara.</string>
+    <string name="composer_camera_blocked">El acceso a la cámara está desactivado.</string>
+    <string name="composer_file_unreadable">No se puede abrir este archivo.</string>
+    <string name="composer_file_too_large">Este archivo es demasiado grande. El límite es de %1$d MB.</string>
+    <string name="composer_microphone_blocked">El acceso al micrófono está desactivado.</string>
+    <string name="composer_recording_failed">La grabación no funcionó. Inténtalo de nuevo.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">¿Salir de %1$s?</string>
+    <string name="channel_leave_text">Sus mensajes se borrarán de este dispositivo. Podrás volver a unirte más tarde.</string>
+    <string name="verify_remove_title">¿Quitar la verificación?</string>
+    <string name="verify_remove_text">%1$s dejará de aparecer como verificado. Para deshacerlo, tendrás que verificar de nuevo.</string>
+    <string name="cd_messages_alert">Mensajes, alguien necesita ayuda</string>
+    <string name="notification_reply_not_sent_title">No se envió la respuesta a %1$s</string>
+    <string name="place_feed_photo_open">Abrir foto</string>
+    <string name="place_feed_copy_text">Copiar texto</string>
+    <string name="place_feed_error_not_posted">No se ha publicado. Tu texto sigue aquí.</string>
+    <string name="place_feed_error_pow">La prueba de trabajo tardó demasiado. Prueba con una dificultad menor.</string>
+    <string name="place_feed_error_reaction">No se envió tu reacción.</string>
+    <string name="place_feed_error_not_deleted">No se ha eliminado.</string>
+    <string name="place_feed_offline_title">Estás sin conexión</string>
+    <string name="place_feed_offline_body">Las publicaciones se cargarán cuando te conectes a internet.</string>
+    <string name="location_not_found_yet">Aún no se ha encontrado tu ubicación.</string>
+    <string name="verify_scan_not_a_code">Este no es un código válido de bitchat.</string>
+    <string name="verify_scan_expired">Este código ha caducado. Si uno nuevo tampoco funciona, comprueba la hora en los dos teléfonos.</string>
+    <string name="verify_scan_own_code">Este es tu propio código.</string>
+    <string name="verify_scan_not_connected">%1$s no está conectado contigo. Acércate y escanea de nuevo.</string>
+    <string name="verify_scan_checking">Comprobando el código de %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s no ha respondido. Escanea el código de nuevo.</string>
+    <string name="cmd_usage">uso: %1$s</string>
+    <string name="cmd_joined_channel">te uniste al canal %1$s</string>
+    <string name="cmd_chat_started">chat privado con %1$s iniciado</string>
+    <string name="cmd_name_ambiguous">hay más de una persona llamada «%1$s»; añade el #xxxx que aparece tras su nombre en la lista</string>
+    <string name="cmd_who">aquí ahora: %1$s</string>
+    <string name="cmd_who_nobody">no hay nadie más por aquí ahora mismo</string>
+    <string name="cmd_pass_no_channel">abre primero un canal para ponerle contraseña</string>
+    <string name="cmd_pass_not_creator">solo quien creó el canal puede ponerle contraseña</string>
+    <string name="cmd_pass_changed">contraseña del canal %1$s cambiada</string>
+    <string name="cmd_no_channels">no te has unido a ningún canal</string>
+    <string name="cmd_channels">tus canales: %1$s</string>
+    <string name="cmd_pay_invalid">ese token de cashu no es válido, así que no se envió</string>
+    <string name="cmd_pay_confirm">cualquiera aquí puede canjear este token de cashu. para enviarlo de todos modos, escribe: %1$s</string>
+    <string name="cmd_pay_sent">%1$s enviado. se lo queda quien lo canjee primero</string>
+    <string name="cmd_unknown">comando desconocido: %1$s. escribe / para ver todos los comandos</string>
+    <string name="channel_join_protected">no se pudo entrar en %1$s: los canales con contraseña aún no funcionan</string>
+    <string name="channel_send_protected">no se envió: aún no se puede escribir en canales con contraseña</string>
+    <string name="chat_blocked_person">bloqueaste a %1$s. desbloquea a esta persona para escribirle</string>
+    <string name="cmd_blocked">bloqueaste a %1$s</string>
+    <string name="cmd_unblocked">desbloqueaste a %1$s</string>
+    <string name="cmd_not_blocked">%1$s no está en tu lista de bloqueo</string>
+    <string name="cmd_blocked_count">personas bloqueadas: %1$d</string>
+    <string name="favorite_removed_notice">%1$s ya no te tiene en favoritos. Los mensajes por Nostr quedan en pausa hasta que ambos vuelvan a agregarse a favoritos.</string>
+    <string name="media_error_unreachable">No se envió. Esta persona no está cerca ni se puede contactar por internet.</string>
+    <string name="media_error_busy">No se envió. Otro archivo aún está en camino. Inténtalo de nuevo en un momento.</string>
+    <string name="media_error_too_large_nearby">No se envió. Este archivo es demasiado grande para enviarlo sin internet.</string>
+    <string name="media_error_not_encrypted">No se envió. Su app no puede recibir archivos cifrados en este momento.</string>
+    <string name="private_media_legacy_warning">Los teléfonos que retransmitan este archivo podrán abrirlo.</string>
+    <string name="hotspot_error_unsupported">Este teléfono no puede compartir la app por punto de acceso.</string>
+    <string name="hotspot_error_permission">A bitchat le falta un permiso para el punto de acceso. Concédelo e inténtalo de nuevo.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct está en uso. Inténtalo de nuevo en un momento.</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct no está disponible. Desactiva y vuelve a activar el Wi-Fi e inténtalo de nuevo.</string>
+    <string name="hotspot_error_failed">No se pudo iniciar el punto de acceso. Inténtalo de nuevo.</string>
+    <string name="startup_error_failed">bitchat no pudo iniciarse. Inténtalo de nuevo.</string>
+    <string name="composer_talking_now">%1$s está hablando ahora</string>
+    <string name="cd_mention_person">Mencionar a %1$s</string>
 </resources>

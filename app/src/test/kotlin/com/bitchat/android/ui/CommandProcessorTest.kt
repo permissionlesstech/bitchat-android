@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -55,7 +56,8 @@ class CommandProcessorTest {
     state = chatState,
     messageManager = messageManager,
     dataManager = DataManager(context = context),
-    coroutineScope = testScope
+    coroutineScope = testScope,
+    strings = EnglishStrings
   )
 
   private val meshService: MeshService = mock()
@@ -71,8 +73,10 @@ class CommandProcessorTest {
         state = chatState,
         messageManager = messageManager,
         dataManager = DataManager(context = context),
-        noiseSessionDelegate = mock<NoiseSessionDelegate>()
-      )
+        noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+        strings = EnglishStrings
+      ),
+      strings = EnglishStrings
     )
   }
 
@@ -135,7 +139,7 @@ class CommandProcessorTest {
 
     execute("/unknown")
 
-    assertEquals("unknown command: /unknown. type / to see available commands.", chatState.getChannelMessagesValue()["#synthetic"]?.single()?.content)
+    assertEquals(EnglishStrings.get(R.string.cmd_unknown, "\u2066/unknown\u2069"), chatState.getChannelMessagesValue()["#synthetic"]?.single()?.content)
     assertTrue(chatState.getChannelMessagesValue()["geo:000000"].orEmpty().isEmpty())
     assertTrue(chatState.getMessagesValue().isEmpty())
   }
@@ -240,7 +244,7 @@ class CommandProcessorTest {
   @Test
   fun `join help includes the optional password`() {
     execute("/join")
-    assertEquals("usage: /join <channel> [password]", chatState.getMessagesValue().single().content)
+    assertEquals("usage: \u2066/join <channel> [password]\u2069", chatState.getMessagesValue().single().content)
   }
 
   private fun execute(command: String) {
@@ -316,8 +320,10 @@ class CommandProcessorTest {
         messageManager = messageManager,
         dataManager = DataManager(context = context),
         noiseSessionDelegate = mock<NoiseSessionDelegate>(),
-        markMessageReadLocally = locallyRead::add
-      )
+        markMessageReadLocally = locallyRead::add,
+        strings = EnglishStrings
+      ),
+      strings = EnglishStrings
     )
 
     commandProcessor.processCommand(
@@ -386,8 +392,10 @@ class CommandProcessorTest {
         state = chatState,
         messageManager = messageManager,
         dataManager = dataManager,
-        noiseSessionDelegate = mock<NoiseSessionDelegate>()
-      )
+        noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+        strings = EnglishStrings
+      ),
+      strings = EnglishStrings
     )
 
     processMessageCommand("/msg mallory")
@@ -464,7 +472,7 @@ class CommandProcessorTest {
     )
 
     assertEquals(
-      "invalid cashu token — not sending it",
+      EnglishStrings.get(R.string.cmd_pay_invalid),
       chatState.getChannelMessagesValue()["geo:$geohash"]?.single()?.content
     )
     assertEquals(0, chatState.getMessagesValue().size)

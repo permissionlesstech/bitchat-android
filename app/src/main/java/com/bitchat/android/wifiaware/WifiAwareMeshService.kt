@@ -1,5 +1,8 @@
 package com.bitchat.android.wifiaware
 
+import com.bitchat.android.ui.appStrings
+import com.bitchat.android.ui.notice
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -223,6 +226,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 leavePayloadProvider = {
                     (delegate?.getNickname() ?: myPeerID).toByteArray(Charsets.UTF_8)
                 },
+                favoriteNotice = { control, peerName, weFavoriteThem ->
+                    control.notice(peerName, weFavoriteThem, context.appStrings())
+                },
                 onPeerFavoritedUs = { conversationID, senderNickname, isMutual ->
                     try {
                         com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
@@ -258,7 +264,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                     val senderPeerID = message.senderPeerID
                     if (senderPeerID != null) {
                         val nick = try { meshCore.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                        val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
+                        val preview = com.bitchat.android.service.notifications.NotificationTextUtils
+                            .buildPrivateMessagePreview(message, context.messagePreviewLabels())
                         serviceNotificationManager.setAppBackgroundState(true)
                         serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
                     }
@@ -1654,6 +1661,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      * Retrieves the full profile for a peer, including keys and verification state, if available.
      */
     override fun getPeerInfo(peerID: String): PeerInfo? = meshCore.getPeerInfo(peerID)
+
+    override fun getHistoricalPeerInfo(peerID: String): PeerInfo? = meshCore.getHistoricalPeerInfo(peerID)
 
     /**
      * Updates local metadata for a peer and returns whether the change was applied.

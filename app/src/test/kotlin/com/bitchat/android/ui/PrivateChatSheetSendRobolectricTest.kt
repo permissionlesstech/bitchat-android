@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertFalse
+import com.bitchat.android.ui.session.PublicTimeline
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.ui.session.MessageSender
@@ -26,6 +27,7 @@ import com.bitchat.android.services.MessageOutboxStore
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import kotlinx.coroutines.CoroutineScope
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +49,7 @@ import org.mockito.MockedConstruction
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -64,7 +67,7 @@ import com.bitchat.android.service.notifications.NotificationManager
  * peer or be refused, whatever the selected private chat happens to be at that moment.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
+@Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE, application = EnglishApplication::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrivateChatSheetSendRobolectricTest {
     private val dispatcher = StandardTestDispatcher()
@@ -188,6 +191,77 @@ class PrivateChatSheetSendRobolectricTest {
         verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(listOf("meant for the new sheet"), sentTextIn(otherPeerID))
         assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
+    }
+
+    @Test
+    fun `a command that waited for its photo is refused once a private chat is open`() = runTest(dispatcher) {
+        val pressedIn = viewModel.currentPublicTimeline()
+        viewModel.startPrivateChat(previousPeerID)
+        val open = viewModel.selectedPrivateChatPeer.value
+        var accepted: Boolean? = null
+
+        viewModel.sendComposerMessage("timeline:mesh", "/hug fixture-otter", pressedIn) { accepted = it }
+        runCurrent()
+
+        assertEquals(false, accepted)
+        assertEquals(open, viewModel.selectedPrivateChatPeer.value)
+        assertNotEquals(null, open)
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `a command from the public chat leaves the private chat just left alone`() =
+        runTest(dispatcher) {
+            viewModel.startPrivateChat(previousPeerID)
+            viewModel.sendPrivateChatSheetMessage(previousPeerID, "worth keeping")
+            runCurrent()
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+
+            viewModel.sendComposerMessage("timeline:mesh", "/hug fixture-otter")
+            runCurrent()
+
+            verify(mesh).sendMessage(argThat { contains("fixture-otter") }, any(), anyOrNull(), any())
+            assertEquals(listOf("worth keeping"), sentTextIn(previousPeerID))
+
+            viewModel.startPrivateChat(previousPeerID)
+            runCurrent()
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+            viewModel.sendComposerMessage("timeline:mesh", "/clear")
+            runCurrent()
+
+            assertEquals(listOf("worth keeping"), sentTextIn(previousPeerID))
+        }
+
+    @Test
+    fun `text from the public chat stays public while the private chat just left is still selected`() =
+        runTest(dispatcher) {
+            viewModel.startPrivateChat(previousPeerID)
+            runCurrent()
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+            var accepted: Boolean? = null
+
+            viewModel.sendComposerMessage("timeline:mesh", "hello everyone") { accepted = it }
+            runCurrent()
+
+            verify(mesh).sendMessage(eq("hello everyone"), any(), anyOrNull(), any())
+            assertEquals(true, accepted)
+            assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
+        }
+
+    @Test
+    fun `text that waited for its photo goes where Send was pressed`() = runTest(dispatcher) {
+        val pressedIn = PublicTimeline(channel = "#synthetic", location = null)
+        assertNotEquals(pressedIn, viewModel.currentPublicTimeline())
+        var accepted: Boolean? = null
+
+        viewModel.sendComposerMessage("channel:#synthetic", "for the channel", pressedIn) { accepted = it }
+        runCurrent()
+
+        verify(mesh).sendMessage(eq("for the channel"), any(), eq("#synthetic"), any())
+        assertEquals(true, accepted)
+
+        viewModel.sendComposerMessage("channel:#synthetic", "/clear", pressedIn) { accepted = it }
+        assertEquals(false, accepted)
     }
 
     @Test

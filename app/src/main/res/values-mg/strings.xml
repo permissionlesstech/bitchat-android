@@ -240,6 +240,8 @@
     <string name="command_pass_next">Soraty ny teny miafina vaovao, dia alefaso</string>
     <string name="erase_everything">Hamafa ny zava-drehetra</string>
     <string name="chat_empty_mesh">Mbola tsy misy olona akaiky</string>
+    <string name="chat_empty_mesh_next">Angataho ny olona akaiky hanokatra bitchat, na miresaha amin’ny aterineto ao amin’ny fantsona iray.</string>
+    <string name="chat_empty_mesh_channels">Hanokatra ny fantsona</string>
     <string name="chat_empty">Mbola tsy misy hafatra</string>
     <string name="chat_empty_private">Miarahabà</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -325,8 +327,8 @@
     <string name="cd_delivery_partial">Mandefa ny hafatra, tonga ny ampahany %1$d amin\'ny %2$d</string>
     <string name="a11y_incoming_message">Hafatra vaovao avy amin\'i %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Hafatra feo</string>
-    <string name="offline_not_in_mesh">Tsy an-tserasera · tsy ao amin\'ny mesh</string>
-    <string name="offline_reachable_via_nostr">Tsy ao amin\'ny mesh · azo ifandraisana amin\'ny Nostr</string>
+    <string name="offline_not_in_mesh">Tsy akaiky</string>
+    <string name="offline_reachable_via_nostr">Amin’ny aterineto</string>
     <string name="delete">Hamafa</string>
     <string name="clear">Hamafa</string>
     <string name="loading_conversations">Maka ny resaka manokana…</string>
@@ -406,14 +408,12 @@
     <string name="wipe_incomplete_retrying">Mamafa…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Hanokatra / Hitahiry</string>
-    <string name="pick_image">Hifidy sary</string>
     <string name="cd_save_current_image">Hitahiry ity sary ity</string>
+    <string name="cd_share_photo">Hizara ny sary</string>
     <string name="cd_close">Hanakatona</string>
-    <string name="toast_image_saved">Voatahiry ao amin\'ny Downloads ny sary</string>
-    <string name="toast_failed_to_save_image">Tsy voatahiry ny sary</string>
+    <string name="toast_saved_to_downloads">Voatahiry ao amin’ny Downloads</string>
+    <string name="toast_not_saved">Tsy voatahiry. Andramo indray.</string>
     <string name="cd_image_index_of">Sary %1$d amin\'ny %2$d</string>
-    <string name="cd_pick_file">Hifidy rakitra</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Resaka ho an\'ny namana akaiky</string>
@@ -477,7 +477,6 @@
     <string name="about_debug_settings">Fikirana debug</string>
     <string name="about_footer">Loharano misokatra • Fiainana manokana aloha • Tsy misy foibe</string>
     <string name="close_plain">Hanakatona</string>
-    <string name="cancel_lower">Hanafoana</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Hizara ny bitchat</string>
@@ -495,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Vonona hozaraina • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% voasintona</string>
-    <string name="prepare_apk_source_installed">Loharano zaraina: ity APK voapetraka ity</string>
-    <string name="prepare_apk_source_installed_arm64">Loharano zaraina: ity APK voapetraka ity • Fitaovana ARM64 ihany</string>
-    <string name="prepare_apk_source_downloaded">Loharano zaraina: APK ho an\'ny fitaovana rehetra, voasintona sy voamarina</string>
-    <string name="prepare_apk_update_available">Misy ny kinova %1$s. Azonao zaraina foana ity APK ity, na sintonina ny fanavaozana.</string>
+    <string name="prepare_apk_source_installed">Ny kinova ato amin’ity finday ity</string>
+    <string name="prepare_apk_source_installed_arm64">Ny kinova ato amin’ity finday ity, ho an’ny finday vaovao ihany</string>
+    <string name="prepare_apk_source_downloaded">Kinova nosintonina, ho an’ny finday rehetra</string>
+    <string name="prepare_apk_update_available">Misy ny kinova %1$s. Azonao zaraina foana ity kinova ity, na sintonina ny fanavaozana.</string>
     <string name="prepare_apk_update_warning">Misy kinova vaovao</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Hisintona ny APK ho an\'ny fitaovana rehetra</string>
+    <string name="prepare_apk_get_universal">Hisintona ny kinova ho an’ny finday rehetra</string>
     <string name="prepare_apk_retry">Hisintona indray</string>
     <string name="prepare_apk_status_downloading">Misintona… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -513,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">Manamarina ny sonia…</string>
     <string name="prepare_apk_stop">Atsaharo ny fisintomana</string>
     <string name="prepare_apk_button_delete">Hamafa</string>
-    <string name="prepare_apk_dialog_title">Hisintona ny APK ho an\'ny fitaovana rehetra?</string>
-    <string name="prepare_apk_update_dialog_title">Hisintona ny APK vaovao kokoa ho an\'ny fitaovana rehetra?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Hisintona APK voamarina ho an\'ny fitaovana rehetra avy amin\'ny loharano voafaritra. Indray mandeha ihany no ilaina izany.</string>
-    <string name="prepare_apk_update_dialog_message">Misy ao amin\'ny GitHub ny kinova %1$s (%2$d MB). Azo zaraina foana ny APK anananao mandritra ny fisintomana.</string>
+    <string name="prepare_apk_dialog_title">Hisintona ny rindranasa?</string>
+    <string name="prepare_apk_update_dialog_title">Hisintona ny kinova vaovao?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Hisintona ny kinovan’ny bitchat mandeha amin’ny finday rehetra ity. Indray mandeha ihany no ilaina.</string>
+    <string name="prepare_apk_update_dialog_message">Misy ao amin’ny GitHub ny kinova %1$s (%2$d MB). Mbola azonao zaraina ny kinova ankehitriny mandritra ny fisintonana.</string>
     <string name="prepare_apk_dialog_confirm">Hisintona</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -524,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">Mametra vonjimaika ny fangatahana ny %1$s. Andramo indray any aoriana.</string>
-    <string name="prepare_apk_error_no_universal">Tsy manana APK ho an\'ny fitaovana rehetra ny %1$s amin\'izao.</string>
+    <string name="prepare_apk_error_no_universal">Tsy manome ny rindranasa hosintonina ny %1$s amin’izao.</string>
     <string name="prepare_apk_error_http">Tsy nahomby ny fisintomana avy amin\'ny %1$s: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Tsy nahomby ny fisintomana. Andramo indray azafady.</string>
     <string name="prepare_apk_error_storage_needed">Tsy ampy ny toerana fitehirizana: %1$s MB no ilaina, %2$s MB no malalaka.</string>
-    <string name="prepare_apk_error_no_sources">Tsy misy loharano voafaritra hisintomana APK.</string>
     <string name="prepare_apk_error_tor_connecting">Mbola mampifandray ny Tor. Andramo indray rehefa vonona ny Tor.</string>
-    <string name="prepare_apk_error_no_url">Tsy manana URL APK azo ampiasaina ny %1$s.</string>
     <string name="prepare_apk_error_unreachable">Tsy azo nifandraisana ny %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">Nampitodika tany amin\'ny URL tsy azo antoka ny %1$s.</string>
     <string name="prepare_apk_error_resume_rejected">Nolavin\'ny %1$s ny fanohizana ny fisintomana. Hiverina amin\'ny voalohany ny fisintomana manaraka.</string>
     <string name="prepare_apk_error_incomplete">Tapaka talohan\'ny nahavitany ny fisintomana avy amin\'ny %1$s. Azo tohizana izany.</string>
     <string name="prepare_apk_error_invalid_resume">Valiny tsy mety no azo avy amin\'ny %1$s rehefa hanohy. Hiverina amin\'ny voalohany ny fisintomana manaraka.</string>
-    <string name="prepare_apk_error_untrusted_key">Tsy vita sonia tamin\'ny fanalahidy azo itokisana an\'ny bitchat ny APK avy amin\'ny %1$s.</string>
-    <string name="prepare_apk_error_not_universal">APK ho an\'ny karazana fitaovana iray ihany no nomen\'ny %1$s, fa tsy ilay ho an\'ny fitaovana rehetra.</string>
-    <string name="prepare_apk_error_apk_unreadable">Tsy voavaky ny APK voasintona.</string>
-    <string name="prepare_apk_error_not_bitchat">Tsy APK bitchat ny rakitra voasintona.</string>
-    <string name="prepare_apk_error_no_version">Tsy misy fampahalalana momba ny kinova ny APK voasintona.</string>
+    <string name="prepare_apk_error_untrusted_key">Tsy nosoniavin’ny bitchat ny rakitra avy amin’ny %1$s.</string>
+    <string name="prepare_apk_error_unusable">Tsy azo ampiasaina ny rakitra nosintonina.</string>
     <string name="prepare_apk_error_source_failed">Tsy nahomby ny fisintomana avy amin\'ny %1$s.</string>
-    <string name="prepare_apk_error_all_sources">Tsy nahomby daholo ny loharano APK voafaritra.</string>
-    <string name="prepare_apk_delete_confirm">Hamafa ny APK voatahiry?</string>
+    <string name="prepare_apk_error_all_sources">Tsy voasintona ny rindranasa. Andramo indray any aoriana.</string>
+    <string name="prepare_apk_delete_confirm">Hamafa ny rindranasa nosintonina?</string>
     <string name="prepare_apk_delete_message">Hanafaka toerana manodidina ny %1$d MB izany.</string>
     <string name="prepare_apk_download_interrupted">Tapaka ny fisintomana</string>
     <string name="prepare_apk_download_cancelled">Nofoanana ny fisintomana</string>
-    <string name="apk_download_notification_title">Misintona ny APK ho an\'ny fitaovana rehetra</string>
-    <string name="apk_download_channel_name">Fisintomana APK</string>
+    <string name="apk_download_notification_title">Misintona ny bitchat</string>
+    <string name="apk_download_channel_name">Fisintonana ny rindranasa</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Hizara amin\'ny hotspot</string>
@@ -560,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">Tapahina dia alefa</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware mivantana</string>
-    <string name="cd_direct_bluetooth">Bluetooth mivantana</string>
-    <string name="cd_routed_mesh">Mandalo amin\'ny mesh</string>
+    <string name="cd_direct_wifi_aware">Akaiky amin’ny Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Akaiky amin’ny Bluetooth</string>
+    <string name="cd_routed_mesh">Akaiky amin’ny alalan’ny finday hafa</string>
     <string name="cd_open_map">Hanokatra sarintany</string>
     <string name="cd_remove_bookmark">Hanala bookmark</string>
     <string name="notification_action_quit_bitchat">Hiala amin\'ny bitchat</string>
@@ -577,7 +571,6 @@
     <string name="cd_cancel">Hanafoana</string>
     <string name="cd_link">Rohy</string>
     <string name="cd_record_voice">Handraikitra hafatra feo</string>
-    <string name="cd_pick_media">Hifidy sary na feo</string>
 
     <string name="image_unavailable">Tsy misy ny sary</string>
     <string name="remote_media_photo">Sary</string>
@@ -600,8 +593,6 @@
     <string name="unknown">Tsy fantatra</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Misafidiana hetsika ho an\'ity hafatra na mpampiasa ity</string>
-    <string name="choose_action_user">Misafidiana hetsika ho an\'ity mpampiasa ity</string>
     <string name="action_reply_title">Hamaly</string>
     <string name="reply_banner_title">Mamaly an\'i @%1$s</string>
     <string name="cd_cancel_reply">Hanafoana ny valiny</string>
@@ -613,12 +604,11 @@
     <string name="reply_preview_voice">Hafatra feo</string>
     <string name="reply_preview_file">Rakitra</string>
     <string name="action_save_photo_title">Hitahiry ny sary</string>
+    <string name="action_save_file_title">Hitahiry ny rakitra</string>
+    <string name="action_view_profile">Hijery ny mombamomba</string>
     <string name="action_copy_message_title">Handika ny hafatra</string>
-    <string name="action_copy_message_subtitle">Handika ity hafatra ity ao amin\'ny clipboard</string>
     <string name="action_block_title">Hanakana an\'i %1$s</string>
-    <string name="action_block_subtitle">Hanakana ny hafatra rehetra avy amin\'ity mpampiasa ity</string>
     <string name="action_private_message_title">Hanoratra amin\'i %1$s</string>
-    <string name="action_private_message_subtitle">Handefa hafatra manokana</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Fantsona</string>
@@ -746,7 +736,7 @@
     <string name="place_feed_picker_bookmarks">Misy bookmark</string>
     <string name="place_feed_picker_custom">Geohash na inona na inona</string>
     <string name="place_feed_picker_invalid">Tsy geohash mety ity</string>
-    <string name="place_feed_picker_open">Hanokatra</string>
+    <string name="action_open">Hanokatra</string>
     <string name="place_feed_enable_location">Hampiasa ny toerana misy ahy</string>
     <string name="place_feed_enable_location_desc">Mijanona ato amin\'ity fitaovana ity</string>
     <string name="place_feed_settings_title">Fikirana</string>
@@ -837,6 +827,7 @@
     <string name="verify_tab_my_qr">QR-ko</string>
     <string name="verify_tab_scan">Hanao scan</string>
     <string name="verify_my_qr_title">Ataovy scan raha hanamarina ahy</string>
+    <string name="qr_enlarge">Tsindrio mba hanalehibeazana</string>
     <string name="verify_scan_prompt_friend">Ataovy scan ny QR-n\'ny olon-kafa</string>
     <string name="verify_scan_someone">Ataovy scan ny QR-n\'ny olon-kafa</string>
     <string name="verify_remove">Hanala ny fanamarinana</string>
@@ -884,8 +875,6 @@
     <string name="you_suffix">" (ianao)"</string>
     <string name="type_a_message_placeholder">Manorata hafatra…</string>
     <string name="mention">Hanonona</string>
-    <string name="media_type_image">Sary</string>
-    <string name="media_type_file">Rakitra</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Fihetseham-po: %1$s</string>
@@ -921,7 +910,7 @@
     <string name="cancel">Hanafoana</string>
     <string name="tor_not_available_in_this_build">Tsy misy Tor ity kinova ity</string>
     <string name="checking">Manamarina…</string>
-    <string name="apk_not_ready_please_prepare_it_first">Mbola tsy vonona ny APK. Omano aloha azafady.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Mbola tsy vonona hozaraina ny rindranasa. Sintomy aloha.</string>
 
     <!-- Plurals -->
 
@@ -970,6 +959,7 @@
     <string name="walkie_a11y_next_channel">Fantsona manaraka</string>
     <string name="walkie_a11y_previous_channel">Fantsona teo aloha</string>
     <string name="walkie_alone_title">Mbola tsy misy olona azo ifandraisana</string>
+    <string name="walkie_alone_hint">Angataho ny olona akaiky hanokatra bitchat. Afaka miteny ianao raha vao miseho izy.</string>
     <string name="nearby_card_title">Alefaso ny resaka akaiky</string>
     <string name="nearby_card_body">Mandefasa hafatra amin’ny olona manodidina anao amin’ny Bluetooth. Tsy mila internet.</string>
     <string name="nearby_card_location_note">Mila fahazoana toerana koa ny Android mba hahitana fitaovana Bluetooth. Tsy manara-dia anao mihitsy ny bitchat.</string>
@@ -993,7 +983,7 @@
     <string name="background_restricted">Mety hampijanona ny bitchat ny Android rehefa mihidy izy</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Tetezana mesh</string>
-    <string name="about_mesh_bridge_desc">Mampitohy amin\'ny aterineto ireo mesh misaraka eo akaiky ary mizara aterineto amin\'ny fitaovana tsy an-tserasera ho an\'ny fantsona toerana</string>
+    <string name="about_mesh_bridge_desc">Mampitohy vondrona finday akaiky amin’ny aterineto, ary mamela ny finday tsy misy aterineto hampiasa ny fantsona toerana</string>
     <string name="about_mesh_bridge_cell">Efitra fihaonana: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Mbola tsy misy efitra fihaonana — mila alalana momba ny toerana na fitaovana tetezana eo akaiky</string>
     <string name="bridge_people_section_title">Any ampitan\'ny tetezana</string>
@@ -1053,10 +1043,86 @@
     <string name="hotspot_instructions_2">Manokafa navigateur amin\'ny fitaovanao</string>
     <string name="hotspot_instructions_3">Tsidiho ny URL etsy ambony na ataovy scan ny QR code</string>
     <string name="hotspot_instructions_4">Tsindrio ny “Download bitchat”</string>
-    <string name="hotspot_instructions_5">Apetraho ny APK voasintona</string>
+    <string name="hotspot_instructions_5">Apetraho ny rindranasa nosintonina</string>
     <string name="hotspot_error_title">Nisy olana</string>
     <string name="cd_cancel_recording">Hanafoana ny fandraiketana</string>
-    <string name="voice_slide_to_cancel">asosay raha hanafoana</string>
     <string name="voice_live_label">mivantana</string>
     <string name="file_too_large_to_send">tsy azo alefa ny %1$s: lehibe loatra ny rakitra (%2$d MB, fara fahabetsany %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Fakantsary</string>
+    <string name="cd_attach">Ampifandraiso</string>
+    <string name="attachment_to">Ho an’i %1$s</string>
+    <string name="attachment_to_nearby">Ho an’ny rehetra eo akaiky</string>
+    <string name="media_waiting_for">Mampifandray amin’i %1$s…</string>
+    <string name="media_not_sent">Tsy lasa ilay izy. Andramo indray.</string>
+    <string name="voice_seconds_left">%1$d s sisa</string>
+    <string name="voice_recording_full">Feno. Avelao handefasana</string>
+    <string name="voice_hold_to_record">Tazony handraisana feo</string>
+    <string name="composer_photo_unreadable">Tsy azo sokafana ity sary ity.</string>
+    <string name="composer_camera_unavailable">Tsy azo sokafana ny fakantsary.</string>
+    <string name="composer_camera_blocked">Tsy mandeha ny fidirana amin’ny fakantsary.</string>
+    <string name="composer_file_unreadable">Tsy azo sokafana ity rakitra ity.</string>
+    <string name="composer_file_too_large">Lehibe loatra ity rakitra ity. %1$d MB ny fetra.</string>
+    <string name="composer_microphone_blocked">Tsy mandeha ny fidirana amin’ny mikrô.</string>
+    <string name="composer_recording_failed">Tsy nety ny fandraisana feo. Andramo indray.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Hiala amin’ny %1$s?</string>
+    <string name="channel_leave_text">Hofafana amin’ity fitaovana ity ny hafany. Afaka miditra indray ianao any aoriana.</string>
+    <string name="verify_remove_title">Hanala ny fanamarinana?</string>
+    <string name="verify_remove_text">Tsy hiseho ho voamarina intsony i %1$s. Mila manamarina indray ianao raha te hamerina azy.</string>
+    <string name="cd_messages_alert">Hafatra, misy mila vonjy</string>
+    <string name="notification_reply_not_sent_title">Tsy lasa ny valiny ho an’i %1$s</string>
+    <string name="place_feed_photo_open">Sokafy ny sary</string>
+    <string name="place_feed_copy_text">Handika ny soratra</string>
+    <string name="place_feed_error_not_posted">Tsy navoaka ity. Mbola eto ny soratrao.</string>
+    <string name="place_feed_error_pow">Naharitra loatra ny porofon’asa. Andramo ny fahasarotana ambany kokoa.</string>
+    <string name="place_feed_error_reaction">Tsy lasa ny fihetsikao.</string>
+    <string name="place_feed_error_not_deleted">Tsy voafafa ity.</string>
+    <string name="place_feed_offline_title">Tsy tafiditra amin’ny aterineto ianao</string>
+    <string name="place_feed_offline_body">Ho hita ny lahatsoratra rehefa mifandray amin’ny aterineto ianao.</string>
+    <string name="location_not_found_yet">Mbola tsy hita ny toerana misy anao.</string>
+    <string name="verify_scan_not_a_code">Tsy kaody bitchat manan-kery ity.</string>
+    <string name="verify_scan_expired">Lany daty ity kaody ity. Raha tsy mandeha koa ny vaovao, jereo ny ora amin’ny finday roa.</string>
+    <string name="verify_scan_own_code">Kaodinao manokana ity.</string>
+    <string name="verify_scan_not_connected">Tsy mifandray aminao i %1$s. Manatòna dia avereno ny scan.</string>
+    <string name="verify_scan_checking">Manamarina ny kaodin’i %1$s…</string>
+    <string name="verify_scan_no_answer">Tsy namaly i %1$s. Avereno ny scan ny kaody.</string>
+    <string name="cmd_usage">fampiasana: %1$s</string>
+    <string name="cmd_joined_channel">tafiditra ao amin\'ny fantsona %1$s ianao</string>
+    <string name="cmd_chat_started">nanomboka ny resaka manokana amin\'i %1$s</string>
+    <string name="cmd_name_ambiguous">misy olona maromaro antsoina hoe “%1$s”; ampio ilay #xxxx aorian\'ny anarana ao amin\'ny lisitra</string>
+    <string name="cmd_who">eto izao: %1$s</string>
+    <string name="cmd_who_nobody">tsy misy olon-kafa eto izao</string>
+    <string name="cmd_pass_no_channel">manokafa fantsona aloha vao mametraka tenimiafina</string>
+    <string name="cmd_pass_not_creator">ny namorona ny fantsona ihany no afaka mametraka ny tenimiafina</string>
+    <string name="cmd_pass_changed">niova ny tenimiafin\'ny fantsona %1$s</string>
+    <string name="cmd_no_channels">mbola tsy ao amin\'ny fantsona ianao</string>
+    <string name="cmd_channels">ny fantsonao: %1$s</string>
+    <string name="cmd_pay_invalid">tsy token cashu manan-kery io ka tsy nalefa</string>
+    <string name="cmd_pay_confirm">na iza na iza eto dia afaka maka ity token cashu ity. raha mbola handefa, soraty: %1$s</string>
+    <string name="cmd_pay_sent">lasa ny %1$s. izay maka azy voalohany no mahazo azy</string>
+    <string name="cmd_unknown">baiko tsy fantatra: %1$s. soraty / hijerena ny baiko rehetra</string>
+    <string name="channel_join_protected">tsy afaka miditra amin\'ny %1$s: mbola tsy mandeha ny fantsona misy tenimiafina</string>
+    <string name="channel_send_protected">tsy lasa: mbola tsy afaka manoratra amin\'ny fantsona misy tenimiafina</string>
+    <string name="chat_blocked_person">nosakananao i %1$s. esory ny sakana raha hanoratra</string>
+    <string name="cmd_blocked">voasakana i %1$s</string>
+    <string name="cmd_unblocked">nesorina ny sakana tamin\'i %1$s</string>
+    <string name="cmd_not_blocked">tsy voasakana i %1$s</string>
+    <string name="cmd_blocked_count">isan\'ny olona voasakana: %1$d</string>
+    <string name="favorite_removed_notice">Tsy ankafizin\'i %1$s intsony ianao. Miato ny hafatra amin\'ny Nostr mandra-pifanaovanareo ho ankafizina indray.</string>
+    <string name="media_error_unreachable">Tsy lasa. Tsy eo akaiky io olona io ary tsy tratra amin\'ny internet.</string>
+    <string name="media_error_busy">Tsy lasa. Mbola eny an-dalana ny rakitra hafa. Andramo indray rehefa afaka kelikely.</string>
+    <string name="media_error_too_large_nearby">Tsy lasa. Lehibe loatra ity rakitra ity ka tsy azo alefa raha tsy misy internet.</string>
+    <string name="media_error_not_encrypted">Tsy lasa. Tsy afaka mandray rakitra voakaody ny app-ny izao.</string>
+    <string name="private_media_legacy_warning">Ho afaka hanokatra ity rakitra ity ny finday mampita azy.</string>
+    <string name="hotspot_error_unsupported">Tsy afaka mizara ny app amin\'ny hotspot ity finday ity.</string>
+    <string name="hotspot_error_permission">Tsy ampy alalana ho an\'ny hotspot ny bitchat. Omeo alalana dia andramo indray.</string>
+    <string name="hotspot_error_busy">Efa ampiasaina izao ny Wi-Fi Direct. Andramo indray rehefa afaka kelikely.</string>
+    <string name="hotspot_error_unavailable">Tsy misy ny Wi-Fi Direct. Vonoy dia velomy ny Wi-Fi, dia andramo indray.</string>
+    <string name="hotspot_error_failed">Tsy nety nanomboka ny hotspot. Andramo indray.</string>
+    <string name="startup_error_failed">Tsy nety nanomboka ny bitchat. Andramo indray.</string>
+    <string name="composer_talking_now">Miteny izao i %1$s</string>
+    <string name="cd_mention_person">Tonony i %1$s</string>
 </resources>

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 /**
  * Height of the soft fade under a floating conversation header.
@@ -69,10 +70,12 @@ internal fun List<BitchatMessage>.hasVisibleMessages(): Boolean =
  */
 @Composable
 internal fun EmptyConversation(
-    text: String,
+    title: String,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    title: String? = null,
+    /** What to do next. */
+    text: String? = null,
+    action: (@Composable () -> Unit)? = null,
     leading: @Composable () -> Unit
 ) {
     val palette = LocalPaperPalette.current
@@ -80,7 +83,8 @@ internal fun EmptyConversation(
     AnimatedVisibility(
         visibleState = visibility,
         enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS, delayMillis = EMPTY_DELAY_MS)),
-        modifier = modifier.fillMaxSize()
+        // Over the empty list, which would take the touches and hide all of it from TalkBack.
+        modifier = modifier.fillMaxSize().zIndex(1f)
     ) {
         Column(
             modifier = Modifier
@@ -93,14 +97,14 @@ internal fun EmptyConversation(
             leading()
             // Set like every empty page: a heading in ink, and anything more under it, muted.
             Text(
-                text = title ?: text,
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.ink,
                 textAlign = TextAlign.Center,
-                maxLines = if (title != null) 1 else 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (title != null) {
+            if (text != null) {
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium,
@@ -108,6 +112,7 @@ internal fun EmptyConversation(
                     textAlign = TextAlign.Center
                 )
             }
+            action?.invoke()
         }
     }
 }
@@ -152,7 +157,8 @@ internal fun ConversationScaffold(
             bottom = composerHeight.toDp(),
         )
         val messagePlaceables = subcompose(ConversationSlot.Messages) {
-            messages(contentPadding)
+            // One layer, whatever the order inside, so that the composer stays above all of it.
+            Box(propagateMinConstraints = true) { messages(contentPadding) }
         }.map { it.measure(constraints) }
 
         val fabPlaceables = if (scrollToBottom != null) {

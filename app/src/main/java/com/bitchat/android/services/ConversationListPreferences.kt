@@ -76,6 +76,7 @@ class ConversationListPreferences private constructor(
     fun draftFor(conversationID: String): String? =
         _drafts.value[normalize(conversationID)]
 
+    @Synchronized
     fun setDraft(conversationID: String, text: String) {
         val key = normalize(conversationID)
         val updated = _drafts.value.toMutableMap()
@@ -88,6 +89,15 @@ class ConversationListPreferences private constructor(
         saveDrafts(retained)
     }
 
+    /** Puts [text] on a new line below the draft, unless the draft already ends with it. */
+    @Synchronized
+    fun addToDraft(conversationID: String, text: String) {
+        val draft = draftFor(conversationID)?.trimEnd().orEmpty()
+        if (draft == text || draft.endsWith("\n$text")) return
+        setDraft(conversationID, if (draft.isEmpty()) text else "$draft\n$text")
+    }
+
+    @Synchronized
     fun removeConversation(conversationID: String) {
         val key = normalize(conversationID)
         _pinned.value = _pinned.value - key

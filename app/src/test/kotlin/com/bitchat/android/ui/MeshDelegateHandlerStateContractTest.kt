@@ -63,6 +63,7 @@ class MeshDelegateHandlerStateContractTest {
             getMeshService = { mesh },
             markMessageReadLocally = locallyReadMessageIDs::add,
             reconciliationDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
+            strings = EnglishStrings
         )
     }
 

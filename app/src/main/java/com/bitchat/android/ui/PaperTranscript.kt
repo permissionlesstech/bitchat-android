@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -221,6 +222,11 @@ fun PaperSenderLine(
         AnnotatedClickableText(
             text = nameText,
             annotationTags = listOf("nickname_click"),
+            clickLabel = if (onNicknameClick != null) {
+                stringResource(R.string.cd_mention_person, splitSuffix(message.sender).first)
+            } else {
+                null
+            },
             onAnnotationClick = { tag, item ->
                 if (tag == "nickname_click" && onNicknameClick != null) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -239,7 +245,7 @@ fun PaperSenderLine(
 }
 
 /**
- * Time and delivery state under a run: `09:16 ✓✓`. Failures turn warm red and say so; with
+ * Time and delivery state under a run: `09:16` and the mark of the state. Failures turn warm red and say so; with
  * [onRetry] the whole label is the button that sends the message again.
  */
 @Composable
@@ -263,7 +269,7 @@ fun PaperMessageMeta(
             modifier
                 .clip(PaperShapes.Chip)
                 .clickable(role = Role.Button, onClick = { onRetry?.invoke() })
-                .heightIn(min = 40.dp)
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 8.dp)
         } else {
             // A failure keeps some air below it, so it reads as belonging to the card above.
@@ -551,19 +557,29 @@ fun startsNewDay(previous: BitchatMessage?, current: BitchatMessage): Boolean {
     return localDayBucket(previous.timestamp.time, tz) != localDayBucket(current.timestamp.time, tz)
 }
 
-/** `TODAY`, `YESTERDAY` or a short date, localised by the platform, between two hairlines. */
+/** Today and yesterday go by their names; "3 days ago" would leave the reader to work out the date. */
+internal fun isNamedDay(timestampMs: Long, nowMs: Long): Boolean =
+    localDayBucket(nowMs) - localDayBucket(timestampMs) in 0L..1L
+
+/** `TODAY`, `YESTERDAY` or `FRI, DEC 18`, localised by the platform, between two hairlines. */
 @Composable
 fun PaperDayDivider(date: Date, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val nowMs = System.currentTimeMillis()
     val todayBucket = localDayBucket(nowMs)
     val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
     val label = remember(date, todayBucket, locale) {
-        DateUtils.getRelativeTimeSpanString(
-            date.time,
-            nowMs,
-            DateUtils.DAY_IN_MILLIS,
-            DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_DATE,
-        ).toString()
+        if (isNamedDay(date.time, nowMs)) {
+            DateUtils.getRelativeTimeSpanString(date.time, nowMs, DateUtils.DAY_IN_MILLIS).toString()
+        } else {
+            // The year is added by itself once it is another one.
+            DateUtils.formatDateTime(
+                context,
+                date.time,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or
+                    DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY,
+            )
+        }
     }
     // As much room under the rule as over it.
     Box(modifier = modifier.fillMaxWidth().padding(vertical = 14.dp)) {

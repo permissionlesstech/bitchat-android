@@ -1,5 +1,6 @@
 package com.bitchat.android.onboarding
 
+import com.bitchat.android.R
 import android.app.Application
 import android.util.Log
 import com.bitchat.android.geohash.LocationChannelManager
@@ -89,8 +90,9 @@ class AppStartupGate internal constructor(
     private val _nearby = MutableStateFlow(readiness.nearbyStatus())
     val nearby: StateFlow<NearbyStatus> = _nearby.asStateFlow()
 
-    private val _initError = MutableStateFlow<String?>(null)
-    val initError: StateFlow<String?> = _initError.asStateFlow()
+    private val _initError = MutableStateFlow<Int?>(null)
+    /** String resource saying why the app did not start. */
+    val initError: StateFlow<Int?> = _initError.asStateFlow()
 
     /** A retry is running; the error screen stays up until it is known to have worked. */
     private val _retrying = MutableStateFlow(false)
@@ -186,7 +188,7 @@ class AppStartupGate internal constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to initialize app", e)
-                _initError.value = "Failed to initialize the app: ${e.message}"
+                _initError.value = R.string.startup_error_failed
                 _retrying.value = false
                 _phase.value = AppPhase.INIT_FAILED
             }

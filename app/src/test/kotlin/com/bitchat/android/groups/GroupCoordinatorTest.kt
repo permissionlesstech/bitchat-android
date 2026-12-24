@@ -869,7 +869,7 @@ class GroupCoordinatorTest {
         assertEquals("NOTE-1", received.id)
         assertEquals("NOTE-1", received.wireMessageID)
         assertEquals(BitchatMessageType.Audio, received.type)
-        assertEquals("Sent a voice message", bob.environment.notifications.last())
+        assertEquals(text(R.string.reply_preview_voice), bob.environment.notifications.last())
     }
 
     @Test
@@ -916,7 +916,7 @@ class GroupCoordinatorTest {
         val reaction = MessageReactionCodec.encode("👍", target)
         send(alice, reaction)
         send(alice, reaction)
-        assertEquals(listOf("reacted 👍"), bob.environment.notifications.drop(before))
+        assertEquals(listOf(text(R.string.reaction_preview, "👍")), bob.environment.notifications.drop(before))
         assertEquals(2, bob.environment.messages[group]!!.count { it.content == reaction })
     }
 
@@ -931,7 +931,7 @@ class GroupCoordinatorTest {
         send(bob, reaction)
         send(carol, reaction)
         assertEquals(
-            listOf("reacted 👍", "reacted 👍"),
+            listOf(text(R.string.reaction_preview, "👍"), text(R.string.reaction_preview, "👍")),
             alice.environment.notifications.drop(before)
         )
     }

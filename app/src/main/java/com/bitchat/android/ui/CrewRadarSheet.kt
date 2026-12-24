@@ -133,7 +133,6 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -150,6 +149,7 @@ import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewPinSharer
 import com.bitchat.android.groups.CrewRadarCenter
+import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.groups.CrewRelativeVector
 import com.bitchat.android.groups.CrewShare
 import com.bitchat.android.groups.CrewShareDuration
@@ -267,7 +267,7 @@ internal fun CrewRadarSheet(
     var confirming by remember { mutableStateOf<CrewCheckInStatus?>(null) }
     // Asked after a call for help has gone out, so that it never holds one back.
     var offersSharing by rememberSaveable(group.peerID) { mutableStateOf(false) }
-    val listState = rememberAlertListState(urgentPins(pins, myFingerprint).map { it.fingerprint })
+    val listState = rememberAlertListState(CrewRadarStore.urgent(pins, myFingerprint).map { it.fingerprint })
     val scope = rememberCoroutineScope()
 
     val state = CrewRadarState(
@@ -462,7 +462,7 @@ internal fun LazyListScope.crewRadarItems(
     val rosterCenter = center.takeIf { center !is CrewRadarCenter.Member ||
         others.any { it.location != null && it.fingerprint != center.pin.fingerprint } }
 
-    urgentPins(state.pins, state.myFingerprint).forEach { pin ->
+    CrewRadarStore.urgent(state.pins, state.myFingerprint).forEach { pin ->
         item(key = "alert-${pin.fingerprint}") {
             AlertCard(
                 pin,
@@ -530,7 +530,7 @@ internal fun LazyListScope.crewRadarItems(
 internal fun rememberCrewAlerts(group: BitchatGroup, myFingerprint: String): List<CrewMemberPin> {
     val storedPins by rememberCrew(group).pins.collectAsStateWithLifecycle()
     val pins = rememberCurrentPins(storedPins, group, rememberClock())
-    return remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+    return remember(pins, myFingerprint) { CrewRadarStore.urgent(pins, myFingerprint) }
 }
 
 @Composable
@@ -565,10 +565,10 @@ internal fun CrewRadarRow(group: BitchatGroup, myFingerprint: String, onOpen: ()
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
     val nowMs = rememberClock()
     val pins = rememberCurrentPins(storedPins, group, nowMs)
-    val alerts = remember(pins, myFingerprint) { urgentPins(pins, myFingerprint) }
+    val alerts = remember(pins, myFingerprint) { CrewRadarStore.urgent(pins, myFingerprint) }
     val sharing = pins.count { it.location != null && it.fingerprint != myFingerprint }
     val (status, tint) = when {
-        alerts.isNotEmpty() -> alertText(alerts) to palette.accentRed
+        alerts.isNotEmpty() -> crewAlertText(alerts) to palette.accentRed
         share != null -> {
             val (text, isProblem) = shareStatus(share, shareHealth)
             when {
@@ -594,7 +594,7 @@ internal fun CrewRadarRow(group: BitchatGroup, myFingerprint: String, onOpen: ()
 
 /** The latest of [alerts], and how many more there are. */
 @Composable
-private fun alertText(alerts: List<CrewMemberPin>): String {
+internal fun crewAlertText(alerts: List<CrewMemberPin>): String {
     val pin = alerts.first()
     return stringResource(
         if (pin.checkIn?.value?.status == CrewCheckInStatus.SOS) R.string.crew_alert_sos
@@ -608,7 +608,7 @@ private fun alertText(alerts: List<CrewMemberPin>): String {
 internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     if (alerts.isEmpty()) return
     val palette = LocalPaperPalette.current
-    val text = alertText(alerts)
+    val text = crewAlertText(alerts)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -634,11 +634,6 @@ internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modif
 }
 
 internal val CrewAlertBarHeight = 44.dp
-
-/** Everyone else who asked for help, the latest first. */
-private fun urgentPins(pins: List<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
-    pins.filter { it.fingerprint != myFingerprint && it.checkIn?.value?.status?.isUrgent == true }
-        .sortedByDescending { it.checkIn?.sentAtMs }
 
 /**
  * Keeps a list that is at its top there when an alert arrives. A lazy list otherwise holds on to
@@ -1114,7 +1109,7 @@ private fun RadarCanvas(
         stringResource(R.string.crew_direction_s) to 180,
         stringResource(R.string.crew_direction_w) to 270
     )
-    val ringLabels = (1..3).map { formatDistance(scaleMeters * it / 3) }
+    val ringLabels = (1..RADAR_RINGS).map { formatDistance(scaleMeters * it / RADAR_RINGS) }
     // Where labels went last time, so that they stay put while the radar turns. Plain objects:
     // updating them while drawing must not redraw.
     val labelSlots = remember { HashMap<String, RadarLabelSlot>() }
@@ -1133,10 +1128,10 @@ private fun RadarCanvas(
         }
 
         drawCircle(radarAccent.copy(alpha = if (palette.isDark) 0.08f else 0.05f), radius, center)
-        for (ring in 1..3) {
+        for (ring in 1..RADAR_RINGS) {
             drawCircle(
-                radarAccent.copy(alpha = if (ring == 3) 0.30f else 0.16f),
-                radius * ring / 3f,
+                radarAccent.copy(alpha = if (ring == RADAR_RINGS) 0.30f else 0.16f),
+                radius * ring / RADAR_RINGS,
                 center,
                 style = Stroke(1.dp.toPx())
             )
@@ -1246,7 +1241,7 @@ private fun RadarCanvas(
         fun ringRects(angle: Float) = ringTexts.mapIndexed { index, text ->
             CrewRadarLayout.ringLabelRect(
                 center,
-                radius * (index + 1) / 3f,
+                radius * (index + 1) / RADAR_RINGS,
                 angle,
                 Size(text.size.width.toFloat(), text.size.height.toFloat()),
                 gap
@@ -1335,14 +1330,21 @@ private fun RadarCanvas(
     }
 }
 
-/** The outer ring: a round distance a little beyond the farthest member. */
+/**
+ * The outer of the three rings, a little beyond the farthest member. The rings are evenly spaced,
+ * so it is three times a round distance: then each of them has a round one.
+ */
 internal fun radarScaleMeters(farthestMeters: Double): Double =
-    RADAR_SCALES_METERS.firstOrNull { it >= farthestMeters * 1.1 } ?: RADAR_SCALES_METERS.last()
+    RADAR_RINGS * (RADAR_RING_STEPS_METERS.firstOrNull { it * RADAR_RINGS >= farthestMeters * 1.1 }
+        ?: RADAR_RING_STEPS_METERS.last())
 
-private val RADAR_SCALES_METERS = listOf(
-    50.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0, 5_000.0, 10_000.0, 25_000.0, 50_000.0,
-    100_000.0, 250_000.0, 500_000.0, 1_000_000.0, 2_500_000.0, 5_000_000.0, 10_000_000.0,
-    20_100_000.0
+private const val RADAR_RINGS = 3
+
+private val RADAR_RING_STEPS_METERS = listOf(
+    20.0, 50.0, 100.0, 200.0, 500.0, 1_000.0, 2_000.0, 5_000.0, 10_000.0, 20_000.0, 50_000.0,
+    100_000.0, 200_000.0, 500_000.0, 1_000_000.0, 2_000_000.0, 5_000_000.0,
+    // Reaches the other side of the earth.
+    7_000_000.0
 )
 
 // Members

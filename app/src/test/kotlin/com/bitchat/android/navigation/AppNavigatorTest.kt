@@ -12,8 +12,8 @@ class AppNavigatorTest {
     fun `goTo replaces a top SheetRoute so sheets never stack on sheets or sit beneath screens`() {
         val nav = AppNavigator()
         nav.initializeIfEmpty(ChatRoute)
-        nav.goTo(ChatUserRoute(nickname = "alice", messageID = "m1"))
-        assertEquals(listOf(ChatRoute, ChatUserRoute("alice", "m1")), nav.backStack.toList())
+        nav.goTo(WalkieTalkieRoute(peerID = "peer-1"))
+        assertEquals(listOf(ChatRoute, WalkieTalkieRoute(peerID = "peer-1")), nav.backStack.toList())
 
         // Opening another sheet replaces the previous sheet.
         nav.goTo(SecurityVerificationRoute("peer-1"))
@@ -82,13 +82,13 @@ class AppNavigatorTest {
     fun `remove is idempotent when SheetRoute was already stripped by goTo`() {
         val nav = AppNavigator()
         nav.initializeIfEmpty(ChatRoute)
-        val userRoute = ChatUserRoute(nickname = "alice", messageID = "m1")
-        nav.goTo(userRoute)
+        val sheetRoute = WalkieTalkieRoute(peerID = "peer-1")
+        nav.goTo(sheetRoute)
 
-        // Simulates tapping Send Private Message in ChatUserSheet:
-        // goTo(PrivateChatRoute) strips SheetRoute, then onDismiss removes userRoute (no-op).
+        // Simulates tapping Send Private Message in a sheet:
+        // goTo(PrivateChatRoute) strips SheetRoute, then onDismiss removes sheetRoute (no-op).
         nav.goTo(PrivateChatRoute("peer-1"))
-        assertFalse(nav.remove(userRoute))
+        assertFalse(nav.remove(sheetRoute))
 
         assertEquals(listOf(ChatRoute, PrivateChatRoute("peer-1")), nav.backStack.toList())
     }
@@ -170,8 +170,6 @@ class AppNavigatorTest {
             VerificationRoute(scans = true),
             VerificationRoute("peer-1", scans = true),
             ProfileRoute,
-            ChatUserRoute("alice", null),
-            ChatUserRoute("alice", "msg-1"),
             SecurityVerificationRoute("conv-1"),
             WalkieTalkieRoute(),
             WalkieTalkieRoute(peerID = "peer-1", meshPeerID = "mesh-1", displayName = "alice")

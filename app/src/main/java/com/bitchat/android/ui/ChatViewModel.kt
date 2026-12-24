@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,7 @@ import com.bitchat.android.ui.session.GeohashSession
 import com.bitchat.android.ui.session.GroupChatSession
 import com.bitchat.android.ui.session.MeshAccess
 import com.bitchat.android.ui.session.MessageSender
+import com.bitchat.android.ui.session.PublicTimeline
 import com.bitchat.android.ui.session.PrivateChatSession
 import com.bitchat.android.ui.walkie.WalkieRecordedClip
 import dagger.Lazy
@@ -133,6 +135,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 dataManager = dataManager,
                 coroutineScope = scope,
+                strings = application.appStrings(),
                 onSwitchToMeshLocation = {
                     runCatching { locationChannelManagerLazy.get().select(ChannelID.Mesh) }
                 }
@@ -156,6 +159,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 dataManager = dataManager,
                 noiseSessionDelegate = noiseDelegate,
+                strings = application.appStrings(),
                 hasReadReceiptBeenSent = { seenMessageStore.hasReadReceiptBeenSent(it) },
                 markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
             )
@@ -164,6 +168,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 channelManager = channelManager,
                 privateChatManager = privateChatManager,
+                strings = application.appStrings(),
                 coroutineScope = scope
             )
             val notificationManager = NotificationManager(
@@ -185,7 +190,7 @@ class ChatViewModel @Inject constructor(
                 channelManager = channelManager,
                 scope = scope,
                 internetMedia = remoteMediaService,
-                getString = application::getString,
+                getString = application.appStrings()::get,
                 getMeshService = { meshAccess.unified }
             )
             val meshDelegateHandler = MeshDelegateHandler(
@@ -200,6 +205,7 @@ class ChatViewModel @Inject constructor(
                 },
                 getMyPeerID = { meshAccess.myPeerID },
                 getMeshService = { meshAccess.unified },
+                strings = application.appStrings(),
                 markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
             )
             val geohashSession = GeohashSession(
@@ -420,7 +426,10 @@ class ChatViewModel @Inject constructor(
     }
 
     // MARK: - Media & Voice
-    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
+    /** [onDone] runs once the voice note is on screen, or cannot be sent. */
+    fun sendVoiceNote(
+        toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
+    ) {
         val context = getApplication<Application>().applicationContext
         val walkieOptions = if (
             GroupIds.isGroup(toPeerIDOrNull) &&
@@ -441,7 +450,7 @@ class ChatViewModel @Inject constructor(
         } else {
             null
         }
-        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath, walkieOptions)
+        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath, walkieOptions, onDone)
     }
 
     fun sendWalkieVoiceClip(
@@ -469,6 +478,22 @@ class ChatViewModel @Inject constructor(
         }
         mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, clip.filePath, walkieOptions)
     }
+
+    /** What waits to be sent in each chat, by [attachmentChat]. */
+    val attachments: StateFlow<Map<String, ComposerAttachment>> = mediaSendingManager.attachments
+    val waitingMediaConversationID: StateFlow<String?> = mediaSendingManager.waitingConversationID
+
+    fun attach(peerID: String?, channel: String?, attachment: ComposerAttachment) =
+        mediaSendingManager.attach(peerID, channel, attachment)
+
+    fun removeAttachment(peerID: String?, channel: String?) =
+        mediaSendingManager.removeAttachment(peerID, channel)
+
+    fun sendAttachment(peerID: String?, channel: String?, onDone: () -> Unit) =
+        mediaSendingManager.sendAttachment(peerID, channel, onDone)
+
+    fun retryFailedPublicMedia(message: BitchatMessage) =
+        mediaSendingManager.retryFailedPublic(message)
 
     fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
         val context = getApplication<Application>().applicationContext
@@ -534,12 +559,6 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        mediaSendingManager.sendFileNote(toPeerIDOrNull, channelOrNull, filePath)
-
-    fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        mediaSendingManager.sendImageNote(toPeerIDOrNull, channelOrNull, filePath)
-
     fun cancelMediaSend(messageId: String) = mediaSendingManager.cancelMediaSend(messageId)
     fun approveLegacyPrivateMedia(requestId: String) = mediaSendingManager.approveLegacyPrivateMedia(requestId)
     fun cancelLegacyPrivateMedia(requestId: String) = mediaSendingManager.cancelLegacyPrivateMedia(requestId)
@@ -566,8 +585,9 @@ class ChatViewModel @Inject constructor(
     }
 
     fun unverifyFingerprint(peerID: String) = verificationHandler.unverifyFingerprint(peerID)
-    fun beginQRVerification(qr: VerificationService.VerificationQR): Boolean =
-        verificationHandler.beginQRVerification(qr)
+    val qrScan: StateFlow<QrScan?> = verificationHandler.qrScan
+    fun scanQR(code: String) = verificationHandler.scanQR(code)
+    fun clearQrScan() = verificationHandler.clearQrScan()
     fun getPeerFingerprintForDisplay(peerID: String): String? =
         verificationHandler.getPeerFingerprintForDisplay(peerID)
     fun getMyFingerprint(): String = verificationHandler.getMyFingerprint()
@@ -621,18 +641,6 @@ class ChatViewModel @Inject constructor(
 
     fun endPrivateChatIfShowing(peerID: String) = privateChatSession.end(expectedConversationID = peerID)
 
-    fun findMessageById(messageID: String?): BitchatMessage? {
-        if (messageID == null) return null
-        state.messages.value.lastOrNull { it.id == messageID }?.let { return it }
-        state.channelMessages.value.values.forEach { list ->
-            list.lastOrNull { it.id == messageID }?.let { return it }
-        }
-        state.privateChats.value.values.forEach { list ->
-            list.lastOrNull { it.id == messageID }?.let { return it }
-        }
-        return null
-    }
-
     internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
         conversationDirectory.deletionNotice
 
@@ -660,6 +668,9 @@ class ChatViewModel @Inject constructor(
     internal fun toggleConversationMuted(conversationID: String) =
         conversationDirectory.toggleConversationMuted(conversationID)
 
+    internal val conversationDrafts: StateFlow<Map<String, String>> =
+        conversationDirectory.conversationDrafts
+
     internal fun conversationDraft(conversationID: String?): String =
         conversationDirectory.conversationDraft(conversationID)
 
@@ -673,8 +684,14 @@ class ChatViewModel @Inject constructor(
     fun startReply(composer: String, target: ReplyTarget) = messageSender.startReply(composer, target)
     fun cancelReply(composer: String) = messageSender.cancelReply(composer)
 
-    fun sendComposerMessage(composer: String, text: String, onAccepted: (Boolean) -> Unit = {}) =
-        messageSender.sendComposerMessage(composer, text, onAccepted)
+    fun currentPublicTimeline(): PublicTimeline = messageSender.currentPublicTimeline()
+
+    fun sendComposerMessage(
+        composer: String,
+        text: String,
+        timeline: PublicTimeline? = null,
+        onAccepted: (Boolean) -> Unit = {}
+    ) = messageSender.sendComposerMessage(composer, text, timeline, onAccepted)
 
     fun sendPrivateChatSheetComposerMessage(
         sheetPeerID: String,
@@ -768,10 +785,13 @@ class ChatViewModel @Inject constructor(
     fun rememberNameOf(fingerprint: String, nickname: String) =
         verificationHandler.rememberNameOf(fingerprint, nickname)
 
+    internal fun isOwnMessage(message: BitchatMessage): Boolean =
+        message.isFromSelf(nickname.value, myPeerID)
+
     /** The photos and files of a private chat that are on this phone, the latest first. */
     internal suspend fun sharedMedia(conversationID: String): List<SharedMediaItem> =
         withContext(Dispatchers.IO) {
-            sharedMediaIn(AppStateStore.privatePhotosAndFiles(conversationID)).mapNotNull { item ->
+            sharedMediaIn(AppStateStore.privatePhotosAndFiles(conversationID), ::isOwnMessage).mapNotNull { item ->
                 val file = File(item.path)
                 if (file.isFile) item.copy(size = file.length()) else null
             }
@@ -797,6 +817,13 @@ class ChatViewModel @Inject constructor(
         geohashSession.startGeohashDMByNickname(nickname, privateChatSession::showSheet)
     fun startGeohashDMByShortId(shortId: String) =
         geohashSession.startGeohashDMByShortId(shortId, privateChatSession::showSheet)
+    /** Their conversation, for a page about them. It opens no chat. */
+    internal fun findGeohashPerson(pubkeyHex: String, onFound: (conversationID: String) -> Unit) =
+        geohashSession.startGeohashDM(pubkeyHex, onFound)
+    internal fun findGeohashPersonByNickname(nickname: String, onFound: (conversationID: String) -> Unit) =
+        geohashSession.startGeohashDMByNickname(nickname, onFound)
+    internal fun findGeohashPersonByShortId(shortId: String, onFound: (conversationID: String) -> Unit) =
+        geohashSession.startGeohashDMByShortId(shortId, onFound)
     fun selectLocationChannel(channel: ChannelID) = geohashSession.selectLocationChannel(channel)
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) =
         geohashSession.blockUserInGeohash(targetNickname, pubkeyHex)
@@ -808,7 +835,15 @@ class ChatViewModel @Inject constructor(
     fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
         if (pubkeyHex.isBlank()) return
         geohashSession.blockPubkey(pubkeyHex)
-        messageManager.addSystemMessage("blocked $targetNickname")
+        messageManager.addSystemMessage(getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname))
+    }
+
+    /** Blocks whoever wrote from [peerID], also once they are gone, and says so in the chat. */
+    internal fun blockMeshUser(targetNickname: String, peerID: String) {
+        if (!blockConversation(peerID)) return
+        messageManager.addSystemMessageToActiveTimeline(
+            getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname)
+        )
     }
 
     /**

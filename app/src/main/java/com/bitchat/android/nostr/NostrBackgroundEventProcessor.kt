@@ -1,5 +1,7 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.service.notifications.messagePreviewLabels
+import com.bitchat.android.ui.appStrings
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
@@ -58,6 +60,7 @@ internal class NostrBackgroundEventProcessor(
             override fun initiateHandshake(peerID: String) = Unit
             override fun getMyPeerID(): String = ""
         },
+        strings = application.appStrings(),
         trackUnreadMessages = false
     )
     private val notifications by lazy {
@@ -93,7 +96,10 @@ internal class NostrBackgroundEventProcessor(
             notifications.showPrivateMessageNotification(
                 senderPeerID = conversationID,
                 senderNickname = senderNickname,
-                messageContent = NotificationTextUtils.buildPrivateMessagePreview(message)
+                messageContent = NotificationTextUtils.buildPrivateMessagePreview(
+                    message,
+                    application.messagePreviewLabels()
+                )
             )
         },
         onNotifyFavorite = { conversationID, senderNickname, isMutual ->

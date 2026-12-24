@@ -3,6 +3,9 @@ package com.bitchat.android
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ConversationInfoScreen
 import com.bitchat.android.navigation.ConversationRoute
+import com.bitchat.android.core.ui.component.button.QuickTaps
+import com.bitchat.android.core.ui.component.button.catchQuickTaps
+import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.navigation.ConversationInfoRoute
 import com.bitchat.android.ui.ProfileScreen
 import com.bitchat.android.navigation.ProfileRoute
@@ -29,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -44,7 +48,6 @@ import com.bitchat.android.navigation.AboutRoute
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
-import com.bitchat.android.navigation.ChatUserRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
@@ -77,10 +80,8 @@ import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.AboutSheet
 import com.bitchat.android.ui.ChatScreen
-import com.bitchat.android.ui.ChatUserSheet
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.LocationChannelsSheet
 import com.bitchat.android.ui.MeshPeerListSheet
@@ -273,6 +274,7 @@ class MainActivity : OrientationAwareActivity() {
                 val phase by startupGate.phase.collectAsState()
                 val welcomeDue by welcomeHistory.isDue.collectAsState()
                 var showPanicConfirmation by remember { mutableStateOf(false) }
+                val avatarTaps = remember { QuickTaps() }
                 var composerResetGeneration by remember { mutableIntStateOf(0) }
 
                 LaunchedEffect(Unit) {
@@ -344,7 +346,13 @@ class MainActivity : OrientationAwareActivity() {
                 }
 
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .catchQuickTaps(avatarTaps) {
+                            // The first of the three has opened it.
+                            navigator.remove(ProfileRoute)
+                            showPanicConfirmation = true
+                        },
                     color = MaterialTheme.colorScheme.background
                 ) {
                     BitchatNavDisplay(
@@ -356,7 +364,7 @@ class MainActivity : OrientationAwareActivity() {
                             val initError by startupGate.initError.collectAsState()
                             val retrying by startupGate.retrying.collectAsState()
                             StartupErrorScreen(
-                                errorMessage = initError.orEmpty(),
+                                errorMessage = initError?.let { stringResource(it) }.orEmpty(),
                                 retrying = retrying,
                                 onRetry = startupGate::retry
                             )
@@ -386,10 +394,8 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
-                                onOpenChatUser = { nick, msgId ->
-                                    navigator.goTo(ChatUserRoute(nickname = nick, messageID = msgId))
-                                },
-                                onRequestPanicConfirmation = { showPanicConfirmation = true },
+                                onOpenPerson = { navigator.goTo(ConversationInfoRoute(it)) },
+                                avatarTaps = avatarTaps,
                                 composerResetGeneration = composerResetGeneration
                             )
                         }
@@ -416,6 +422,7 @@ class MainActivity : OrientationAwareActivity() {
                                 },
                                 onLeft = { endChatUnlessStillOpen(route, navigator) },
                                 onOpenInfo = { navigator.goTo(ConversationInfoRoute(route.conversationID)) },
+                                onOpenMember = { openMember(it, navigator) },
                                 onShowSecurityVerification = { convId ->
                                     navigator.goTo(SecurityVerificationRoute(convId))
                                 },
@@ -436,14 +443,7 @@ class MainActivity : OrientationAwareActivity() {
                                     navigator.goTo(SecurityVerificationRoute(route.conversationID))
                                 },
                                 onOpenChat = { openChatFromPage(it, navigator) },
-                                onOpenMember = { member ->
-                                    ContactIdentityResolver
-                                        .contactConversationIdForFingerprint(member.fingerprint)
-                                        ?.let { conversationID ->
-                                            chatViewModel.rememberNameOf(member.fingerprint, member.nickname)
-                                            navigator.goTo(ConversationInfoRoute(conversationID))
-                                        }
-                                },
+                                onOpenMember = { openMember(it, navigator) },
                                 onOpenWalkieTalkie = { target -> navigator.goTo(target.toRoute()) },
                                 onShowSharedMedia = {
                                     navigator.goTo(SharedMediaRoute(route.conversationID))
@@ -508,22 +508,21 @@ class MainActivity : OrientationAwareActivity() {
                         }
 
                         entry<VerificationRoute> { route ->
+                            DisposableEffect(Unit) {
+                                // Not when the page is only rebuilt, or a code opened from another
+                                // app has just replaced it: how that scan goes is still to be said.
+                                onDispose {
+                                    if (navigator.backStack.none { it is VerificationRoute }) {
+                                        chatViewModel.clearQrScan()
+                                    }
+                                }
+                            }
                             VerificationSheet(
                                 isPresented = true,
                                 onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
                                 targetPeerID = route.peerID,
                                 startsScanning = route.scans
-                            )
-                        }
-
-                        sheetEntry<ChatUserRoute> { route ->
-                            ChatUserSheet(
-                                isPresented = true,
-                                onDismiss = { navigator.remove(route) },
-                                targetNickname = route.nickname,
-                                selectedMessage = chatViewModel.findMessageById(route.messageID),
-                                viewModel = chatViewModel
                             )
                         }
 
@@ -702,6 +701,13 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
 
+    private fun openMember(member: GroupMember, navigator: AppNavigator) {
+        val conversationID = ContactIdentityResolver
+            .contactConversationIdForFingerprint(member.fingerprint) ?: return
+        chatViewModel.rememberNameOf(member.fingerprint, member.nickname)
+        navigator.goTo(ConversationInfoRoute(conversationID))
+    }
+
     /** Goes back to a chat that is still open below, and opens it on top otherwise. */
     private fun openChatFromPage(conversationID: String, navigator: AppNavigator) {
         val chat = PrivateChatRoute(conversationID)
@@ -777,10 +783,7 @@ class MainActivity : OrientationAwareActivity() {
         // cannot bleed into an external verification deep link.
         if (!navigator.popTo(ChatRoute)) return
         navigator.goTo(VerificationRoute(peerID = null))
-        val qr = VerificationService.verifyScannedQR(uri.toString())
-        if (qr != null) {
-            chatViewModel.beginQRVerification(qr)
-        }
+        chatViewModel.scanQR(uri.toString())
     }
 
     companion object {

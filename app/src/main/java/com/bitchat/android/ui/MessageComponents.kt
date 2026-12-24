@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.activity.compose.LocalActivity
+import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.replies.SwipeToReply
 import androidx.compose.runtime.snapshots.Snapshot
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
@@ -47,7 +49,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -77,6 +78,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -277,6 +279,29 @@ internal fun buildImageGalleryPaths(messages: List<BitchatMessage>): List<String
         }
     }
 
+/** Silences a voice note once its conversation is left, or the message itself is gone. */
+@Composable
+private fun VoiceNotesStayInConversation(conversationKey: Any?, messages: List<BitchatMessage>) {
+    val context = LocalContext.current
+    val playback = remember(context) { VoiceNotePlayback.getInstance(context) }
+    val activity = LocalActivity.current
+    // Two conversations can be on screen, one below a sheet, so only the note's own may stop it.
+    val playing = playback.playing
+    var ownNote by remember(conversationKey) { mutableStateOf<String?>(null) }
+    DisposableEffect(playback, conversationKey) {
+        playback.retryUnplayable()
+        onDispose {
+            if (activity?.isChangingConfigurations != true && playback.playing == ownNote) playback.pause()
+        }
+    }
+    LaunchedEffect(conversationKey, messages, playing) {
+        val isHere = playing != null &&
+            messages.any { it.type == BitchatMessageType.Audio && it.content.trim() == playing }
+        if (isHere) ownNote = playing
+        else if (playing != null && playing == ownNote) playback.forget(playing)
+    }
+}
+
 @Composable
 fun MessagesList(
     /** The conversation as stored, reaction messages included. */
@@ -304,15 +329,16 @@ fun MessagesList(
     isGroupConversation: Boolean = false,
     forceScrollToBottom: Boolean = false,
     onScrolledUpChanged: ((Boolean) -> Unit)? = null,
+    /** How many messages came in below the newest one the reader has had on screen. */
+    onUnseenCountChanged: ((Int) -> Unit)? = null,
     onNicknameClick: ((String) -> Unit)? = null,
-    onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
     /** Sends one of the user's own failed messages again. */
     onRetryFailed: ((BitchatMessage) -> Unit)? = null,
     onImageClick: ((String, List<String>, Int) -> Unit)? = null,
     /**
-     * Opened by a long press on a person's message, in place of [onMessageLongPress]. The caller
-     * draws it with [com.bitchat.android.ui.reactions.ReactionPickerHost].
+     * Opened by a long press on a message or a status line. The caller draws it with
+     * [com.bitchat.android.ui.reactions.ReactionPickerHost].
      */
     reactionPicker: ReactionPickerState? = null,
     onToggleReaction: ((BitchatMessage, String) -> Unit)? = null,
@@ -346,6 +372,8 @@ fun MessagesList(
             onDispose { reactionPicker.dismiss() }
         }
     }
+
+    VoiceNotesStayInConversation(conversationKey, messages)
 
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
@@ -433,6 +461,19 @@ fun MessagesList(
         }
     }
     
+    // Saved like the scroll position, so what came in while another screen was open counts too.
+    var lastSeenID by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
+    val countedMessages = remember(conversationKey) { arrayOf(emptyList<BitchatMessage>()) }
+    LaunchedEffect(conversationKey, messages, firstVisibleAnchorKey) {
+        lastSeenID = lastSeenStillThere(before = countedMessages[0], now = messages, lastSeenID)
+        countedMessages[0] = messages
+        val newestOnScreen = firstVisibleAnchorKey as? String
+        if (newestOnScreen != null && isNewer(messages, newestOnScreen, lastSeenID)) lastSeenID = newestOnScreen
+        onUnseenCountChanged?.invoke(
+            countUnseenBelow(messages, lastSeenID) { it.isFromSelf(currentUserNickname, myPeerID) }
+        )
+    }
+
     // Force scroll to bottom only when explicitly toggled after mount (never on initial remount).
     LaunchedEffect(forceScrollToBottom) {
         if (forceScrollToBottom != lastHandledForceScroll) {
@@ -703,15 +744,13 @@ fun MessagesList(
                     topSpacing = topSpacing,
                     onNicknameClick = onNicknameClick,
                     // Null where nothing would open: a press that knocks must lead somewhere.
-                    onMessageLongPress = if (reactionPicker != null && message.sender != "system") {
+                    onMessageLongPress = reactionPicker?.let { picker ->
                         { pressed ->
-                            reactionPicker.open(
+                            picker.open(
                                 message = pressed,
                                 alignEnd = pressed.isFromSelf(currentUserNickname, myPeerID)
                             )
                         }
-                    } else {
-                        onMessageLongPress
                     },
                     onCancelTransfer = onCancelTransfer,
                     onRetryFailed = onRetryFailed,
@@ -1495,22 +1534,15 @@ internal fun openInCashuWallet(token: String, startActivity: (Intent) -> Unit): 
 }
 
 /**
- * Per-check target colours for the delivery marker.
- *
- * Both checks always render — grey (disabled) until an acknowledgement turns them on — so a
- * status change recolours in place and never reflows text around it. Read receipts use the
- * app's primary green rather than a separate accent. [status] == null yields the all-grey
- * baseline used while a message, or the file it carries, is still being sent.
+ * The mark of a delivery state. Each has a shape of its own, so that it reads without its colour:
+ * a clock while the message is on its way out, one check once it left, two once it arrived. Read
+ * is the only one in colour. [DeliveryStatus.Failed] has a label of its own in the transcript.
  */
-private fun deliveryCheckColors(status: DeliveryStatus?, colorScheme: ColorScheme): Pair<Color, Color> {
-    val grey = colorScheme.onSurface.copy(alpha = 0.35f)
-    val green = colorScheme.secondary
-    return when (status) {
-        is DeliveryStatus.Read -> green to green
-        is DeliveryStatus.Delivered -> green to grey
-        is DeliveryStatus.Failed -> colorScheme.error to colorScheme.error
-        else -> grey to grey
-    }
+private fun deliveryIcon(status: DeliveryStatus): ImageVector = when (status) {
+    is DeliveryStatus.Read, is DeliveryStatus.Delivered -> PaperIcons.CheckCheck
+    is DeliveryStatus.Sent -> PaperIcons.Check
+    is DeliveryStatus.Failed -> PaperIcons.CircleAlert
+    is DeliveryStatus.Sending, is DeliveryStatus.PartiallyDelivered -> PaperIcons.Clock
 }
 
 /** Acknowledgement progress ordering, used to fire the pop only when the state advances. */
@@ -1634,17 +1666,15 @@ private fun getStringOrFallback(
 @Composable
 fun DeliveryStatusIcon(status: DeliveryStatus) {
     val statusDescription = deliveryStatusDescription(status)
-    val colorScheme = MaterialTheme.colorScheme
-    val (firstTarget, secondTarget) = deliveryCheckColors(status, colorScheme)
-    val first by animatePaperColorAsState(
-        targetValue = firstTarget,
+    val palette = LocalPaperPalette.current
+    val color by animatePaperColorAsState(
+        targetValue = when (status) {
+            is DeliveryStatus.Read -> palette.accentGreen
+            is DeliveryStatus.Failed -> palette.accentRed
+            else -> palette.inkFaint
+        },
         animationSpec = tween(BitchatMotion.QUICK_MS),
-        label = "firstCheckColor",
-    )
-    val second by animatePaperColorAsState(
-        targetValue = secondTarget,
-        animationSpec = tween(BitchatMotion.QUICK_MS),
-        label = "secondCheckColor",
+        label = "deliveryColor",
     )
 
     // Snappy micro pop when the state advances to (more) acknowledged while on screen. Keyed on
@@ -1663,19 +1693,22 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
         }
     }
 
-    // Two glyphs, so a colour change only redraws them instead of laying out new text each frame.
-    Row(
+    Icon(
+        imageVector = deliveryIcon(status),
+        contentDescription = null,
+        tint = color,
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = statusDescription }
+            // Grows with the time beside it. All states are equally wide, so a change moves nothing.
+            .size(with(LocalDensity.current) { DeliveryIconSize.toDp() })
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
             },
-    ) {
-        Text(text = "✓", fontSize = 10.sp, fontWeight = FontWeight.Normal, color = first)
-        Text(text = "✓", fontSize = 10.sp, fontWeight = FontWeight.Normal, color = second)
-    }
+    )
 }
+
+private val DeliveryIconSize = 15.sp
 
 /** Rows of one kind share a layout, so the list can reuse a scrolled-off row for the next. */
 private fun messageRowContentType(message: BitchatMessage): Any =
