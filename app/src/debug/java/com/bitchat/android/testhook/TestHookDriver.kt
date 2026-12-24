@@ -30,6 +30,7 @@ import com.bitchat.android.wifiaware.WifiAwareMeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.model.mediaFileName
@@ -829,7 +830,8 @@ object TestHookDriver {
                 isPrivate = true,
                 senderPeerID = mesh(context).myPeerID,
                 deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
-                wireMessageID = messageID
+                wireMessageID = messageID,
+                author = MessageAuthor.Me
             ),
             forceRead = true
         )

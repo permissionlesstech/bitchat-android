@@ -27,6 +27,9 @@ enum class MessageAuthor : Parcelable {
     /** Somebody else. */
     Other,
 
+    /** This user, whatever they were called then and whichever identity sent it. */
+    Me,
+
     /** This app, telling its user something. */
     App
 }
@@ -136,6 +139,16 @@ data class BitchatMessage(
 
     /** A line of the app itself rather than something a person wrote. */
     val isAppNotice: Boolean get() = author == MessageAuthor.App
+
+    /**
+     * Whether this user wrote it. [myPeerID] recognises messages stored by versions that did not
+     * record an author: this device's own ID, which nobody else can send under.
+     */
+    fun isFromSelf(myPeerID: String): Boolean = when (author) {
+        MessageAuthor.Me -> true
+        MessageAuthor.App -> false
+        MessageAuthor.Other -> senderPeerID.equals(myPeerID, ignoreCase = true)
+    }
 
     /**
      * Convert message to binary payload format - exactly same as iOS version

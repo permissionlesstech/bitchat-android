@@ -14,6 +14,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.OutgoingMediaFileName
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
@@ -866,7 +867,8 @@ class MediaSendingManager(
             isPrivate = true,
             recipientNickname = recipientNickname,
             senderPeerID = meshService.myPeerID,
-            wireMessageID = wireMessageID
+            wireMessageID = wireMessageID,
+            author = MessageAuthor.Me
         )
         if (!messageManager.addPrivateMessageDurably(conversationID, message, forceRead = true)) {
             retried?.let {
@@ -925,7 +927,8 @@ class MediaSendingManager(
             timestamp = Date(),
             isRelay = false,
             senderPeerID = meshService.myPeerID,
-            channel = channelOrNull
+            channel = channelOrNull,
+            author = MessageAuthor.Me
         )
         
         replacedMessageID?.let(messageManager::removeMessageById)

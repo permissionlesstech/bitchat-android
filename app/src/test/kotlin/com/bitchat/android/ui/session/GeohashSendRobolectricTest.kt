@@ -8,6 +8,7 @@ import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.DataManager
@@ -120,6 +121,20 @@ class GeohashSendRobolectricTest {
         assertTrue(send())
 
         assertEquals(listOf("for that place"), textsIn("s0000"))
+    }
+
+    @Test
+    fun `our message stays ours after a nickname change and the next owner of the name is not us`() {
+        relaysAnswer { true }
+        state.setNickname("synthetic")
+        assertTrue(send())
+        val mine = AppStateStore.channelMessages.value.getValue("geo:s0000").single()
+        val theirs = mine.copy(author = MessageAuthor.Other, senderPeerID = "nostr:synthetic-key")
+
+        state.setNickname("renamed")
+        assertTrue(mine.isFromSelf("peer"))
+        state.setNickname("synthetic")
+        assertFalse(theirs.isFromSelf("peer"))
     }
 
     @Test

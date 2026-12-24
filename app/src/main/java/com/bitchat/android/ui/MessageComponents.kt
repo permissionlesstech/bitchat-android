@@ -105,7 +105,6 @@ import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReaction
-import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamVerdict
@@ -351,15 +350,11 @@ fun MessagesList(
     // Reactions travel as messages; only the messages people wrote are shown as rows.
     val myPeerID = meshService.myPeerID
     val reactionAggregator = remember(conversationKey) { ReactionAggregator() }
-    val shown = remember(
-        reactionAggregator, timeline, myPeerID, currentUserNickname, isGroupConversation
-    ) {
-        // Group members can share a nickname, so only the peer ID marks this user's own messages.
-        val ownNickname = currentUserNickname.takeUnless { isGroupConversation }
+    val shown = remember(reactionAggregator, timeline, myPeerID, isGroupConversation) {
         reactionAggregator.timeline(
             timeline,
-            OwnMessages.matcher(myPeerID, ownNickname),
-            isGroupConversation
+            isOwn = { it.isFromSelf(myPeerID) },
+            isGroup = isGroupConversation
         )
     }
     val messages = shown.messages
@@ -471,7 +466,7 @@ fun MessagesList(
         val newestOnScreen = firstVisibleAnchorKey as? String
         if (newestOnScreen != null && isNewer(messages, newestOnScreen, lastSeenID)) lastSeenID = newestOnScreen
         onUnseenCountChanged?.invoke(
-            countUnseenBelow(messages, lastSeenID) { it.isFromSelf(currentUserNickname, myPeerID) }
+            countUnseenBelow(messages, lastSeenID) { it.isFromSelf(myPeerID) }
         )
     }
 
@@ -499,7 +494,6 @@ fun MessagesList(
     IncomingMessageAccessibilityAnnouncer(
         messages = messages,
         enteringIds = enteringIds,
-        currentUserNickname = currentUserNickname,
         myPeerId = myPeerID,
         enabled = followIncomingMessages,
     )
@@ -749,7 +743,7 @@ fun MessagesList(
                         { pressed ->
                             picker.open(
                                 message = pressed,
-                                alignEnd = pressed.isFromSelf(currentUserNickname, myPeerID)
+                                alignEnd = pressed.isFromSelf(myPeerID)
                             )
                         }
                     },
@@ -954,7 +948,6 @@ private fun MessageTextWithClickableNicknames(
     if (message.remoteMedia != null) {
         com.bitchat.android.ui.media.RemoteMediaMessageItem(
             message = message,
-            currentUserNickname = currentUserNickname,
             myPeerID = meshService.myPeerID,
             timeFormatter = timeFormatter,
             showSender = showSender,
@@ -970,7 +963,6 @@ private fun MessageTextWithClickableNicknames(
         com.bitchat.android.ui.media.ImageMessageItem(
             message = message,
             messages = messages,
-            currentUserNickname = currentUserNickname,
             meshService = meshService,
             timeFormatter = timeFormatter,
             showSender = showSender,
@@ -988,7 +980,6 @@ private fun MessageTextWithClickableNicknames(
     if (message.type == BitchatMessageType.Audio) {
         com.bitchat.android.ui.media.AudioMessageItem(
             message = message,
-            currentUserNickname = currentUserNickname,
             meshService = meshService,
             timeFormatter = timeFormatter,
             showSender = showSender,
@@ -1004,7 +995,6 @@ private fun MessageTextWithClickableNicknames(
     if (message.type == BitchatMessageType.File) {
         com.bitchat.android.ui.media.PaperFileMessage(
             message = message,
-            currentUserNickname = currentUserNickname,
             myPeerID = meshService.myPeerID,
             showSender = showSender,
             timeFormatter = timeFormatter,
@@ -1085,16 +1075,16 @@ internal fun TextMessageLayout(
     val displayMessage = remember(message, bodyContent) {
         if (bodyContent == message.content) message else message.copy(content = bodyContent)
     }
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerId)
+    val isSelf = message.isFromSelf(myPeerId)
     val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
         {
             val quoted = shown.quoted
             QuotedMessagePreview(
                 quote = shown.quote,
                 accent = quoteAccentColor(
-                    quotedSender = shown.quote.quotedSender,
                     quoted = quoted,
-                    isOwnName = quoted?.isFromSelf(currentUserNickname, myPeerId)
+                    // Of a message that is not here, only the name in the quote is known.
+                    isOwn = quoted?.isFromSelf(myPeerId)
                         ?: shown.quote.quotedSender.equals(currentUserNickname, ignoreCase = true)
                 ),
                 onClick = onQuoteClick,
@@ -1167,7 +1157,6 @@ private fun PaperTextMessage(
     val hasBody = bodyText.isNotBlank()
     PaperMessageFrame(
         message = message,
-        currentUserNickname = currentUserNickname,
         myPeerID = myPeerID,
         showSender = showSender,
         timeFormatter = timeFormatter,
@@ -1247,7 +1236,7 @@ private fun CashuMessageContent(
             .replace(token, "")
     }.trim()
     val myPeerId = meshService.myPeerID
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerId)
+    val isSelf = message.isFromSelf(myPeerId)
     val displayMessage = remember(message, remainingText) { message.copy(content = remainingText) }
     val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
         {
@@ -1255,9 +1244,9 @@ private fun CashuMessageContent(
             QuotedMessagePreview(
                 quote = shown.quote,
                 accent = quoteAccentColor(
-                    quotedSender = shown.quote.quotedSender,
                     quoted = quoted,
-                    isOwnName = quoted?.isFromSelf(currentUserNickname, myPeerId)
+                    // Of a message that is not here, only the name in the quote is known.
+                    isOwn = quoted?.isFromSelf(myPeerId)
                         ?: shown.quote.quotedSender.equals(currentUserNickname, ignoreCase = true)
                 ),
                 onClick = onQuoteClick,
@@ -1584,13 +1573,12 @@ private fun deliveryStatusDescription(status: DeliveryStatus): String {
 internal fun selectIncomingAnnouncementTarget(
     messages: List<BitchatMessage>,
     enteringIds: Set<String>,
-    currentUserNickname: String,
     myPeerId: String,
 ): BitchatMessage? {
     if (enteringIds.isEmpty()) return null
     return messages
         .asReversed()
-        .filter { it.id in enteringIds && !it.isFromSelf(currentUserNickname, myPeerId) }
+        .filter { it.id in enteringIds && !it.isFromSelf(myPeerId) }
         .maxByOrNull { it.timestamp.time }
 }
 
@@ -1598,17 +1586,15 @@ internal fun selectIncomingAnnouncementTarget(
 private fun IncomingMessageAccessibilityAnnouncer(
     messages: List<BitchatMessage>,
     enteringIds: Set<String>,
-    currentUserNickname: String,
     myPeerId: String,
     enabled: Boolean,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val target = remember(messages, enteringIds, currentUserNickname, myPeerId) {
+    val target = remember(messages, enteringIds, myPeerId) {
         selectIncomingAnnouncementTarget(
             messages = messages,
             enteringIds = enteringIds,
-            currentUserNickname = currentUserNickname,
             myPeerId = myPeerId,
         )
     }

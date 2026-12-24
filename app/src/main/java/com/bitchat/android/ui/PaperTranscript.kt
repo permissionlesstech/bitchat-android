@@ -178,7 +178,6 @@ fun paperBubbleShape(isSelf: Boolean, top: Dp, bottom: Dp): Shape {
 @Composable
 fun PaperSenderLine(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     onNicknameClick: ((String) -> Unit)?,
     onLongPress: () -> Unit,
@@ -319,7 +318,6 @@ fun PaperMessageMeta(
 @Composable
 fun PaperMessageFrame(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     showSender: Boolean,
     timeFormatter: SimpleDateFormat,
@@ -336,7 +334,7 @@ fun PaperMessageFrame(
     val row = LocalPaperRowContext.current
     val endsRun = row.endsRun
     val palette = LocalPaperPalette.current
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
+    val isSelf = message.isFromSelf(myPeerID)
     val failed = isSelf && message.deliveryStatus is DeliveryStatus.Failed
     // A failed send drops out of ink onto a plain card, so it reads as "not sent" at a glance;
     // its content colours must follow the card, not the ink.
@@ -354,7 +352,6 @@ fun PaperMessageFrame(
         if (showSender && !isSelf && row.namesSpeaker) {
             PaperSenderLine(
                 message = message,
-                currentUserNickname = currentUserNickname,
                 myPeerID = myPeerID,
                 onNicknameClick = onNicknameClick,
                 onLongPress = { onLongPress?.invoke() },

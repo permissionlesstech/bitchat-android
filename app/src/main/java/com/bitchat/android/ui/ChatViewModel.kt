@@ -792,7 +792,7 @@ class ChatViewModel @Inject constructor(
         verificationHandler.rememberNameOf(fingerprint, nickname)
 
     internal fun isOwnMessage(message: BitchatMessage): Boolean =
-        message.isFromSelf(nickname.value, myPeerID)
+        message.isFromSelf(myPeerID)
 
     /** The photos and files of a private chat that are on this phone, the latest first. */
     internal suspend fun sharedMedia(conversationID: String): List<SharedMediaItem> =

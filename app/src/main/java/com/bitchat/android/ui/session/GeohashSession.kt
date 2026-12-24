@@ -15,6 +15,7 @@ import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.GeohashMessageHandler
@@ -237,7 +238,8 @@ class GeohashSession @Inject constructor(
                 isRelay = false,
                 senderPeerID = "geohash:${channel.geohash}",
                 channel = "#${channel.geohash}",
-                powDifficulty = if (pow.enabled) pow.difficulty else null
+                powDifficulty = if (pow.enabled) pow.difficulty else null,
+                author = MessageAuthor.Me
             )
             messageManager.addChannelMessage("geo:${channel.geohash}", localMsg)
             val identity = NostrIdentityBridge.deriveIdentity(

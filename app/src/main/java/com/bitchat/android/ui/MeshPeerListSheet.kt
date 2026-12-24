@@ -50,7 +50,6 @@ import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.media.viewerPhotosOf
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
@@ -765,8 +764,11 @@ fun PrivateChatSheet(
                     composer = {
                         Column {
                             val myPeerID = viewModel.meshServiceFacade.myPeerID
-                            val isOwnMessage = remember(myPeerID, nickname) {
-                                OwnMessages.matcher(myPeerID, nickname)
+                            val isOwnMessage = remember(myPeerID) {
+                                { message: BitchatMessage -> message.isFromSelf(myPeerID) }
+                            }
+                            val repliedTo = replyTarget?.let { target ->
+                                messages.lastOrNull { it.id == target.messageID }
                             }
                             key(peerID) {
                                 val busy = draft.value.text.isNotBlank() || attachment != null
@@ -846,11 +848,8 @@ fun PrivateChatSheet(
                                         .talkerFor(walkieTarget, liveTalkers) != null,
                                 replyTarget = replyTarget,
                                 replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
-                                    quotedSender = replyTarget?.sender.orEmpty(),
-                                    quoted = replyTarget?.let { target ->
-                                        messages.lastOrNull { it.id == target.messageID }
-                                    },
-                                    isOwnName = replyTarget?.sender == nickname
+                                    quoted = repliedTo,
+                                    isOwn = repliedTo?.let(isOwnMessage) == true
                                 ),
                                 onCancelReply = { viewModel.cancelReply(composerKey) }
                             )

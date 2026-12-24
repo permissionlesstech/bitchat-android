@@ -387,10 +387,10 @@ class VerificationHandler(
         conversationIDs.firstNotNullOfOrNull {
             AppStateStore.privateConversationDisplayNames.value[it].usable()
         }?.let { return it }
-        val me = attempt { meshService.myPeerID }
+        val me = attempt { meshService.myPeerID }.orEmpty()
         return conversationIDs.firstNotNullOfOrNull { id ->
             state.privateChats.value[id].orEmpty().lastOrNull {
-                !it.isAppNotice && it.senderPeerID != me && it.sender != state.nickname.value
+                !it.isAppNotice && !it.isFromSelf(me)
             }?.sender.usable()
         }
     }

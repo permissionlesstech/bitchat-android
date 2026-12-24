@@ -3,6 +3,7 @@ package com.bitchat.android.ui.session
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import android.app.Application
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -264,7 +265,8 @@ class MessageSender @Inject constructor(
             isRelay = false,
             senderPeerID = mesh.myPeerID,
             mentions = if (mentions.isNotEmpty()) mentions else null,
-            channel = currentChannelValue
+            channel = currentChannelValue,
+            author = MessageAuthor.Me
         )
 
         if (currentChannelValue != null) {

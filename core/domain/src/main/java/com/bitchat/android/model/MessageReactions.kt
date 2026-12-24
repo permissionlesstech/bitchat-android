@@ -285,21 +285,6 @@ class ReactionAggregator {
     }
 }
 
-/** Which messages this user sent, for telling their reactions from everyone else's. */
-object OwnMessages {
-    /**
-     * Matches by the current peer ID, a location-channel echo, or, in a one-to-one chat only,
-     * the nickname: the peer ID changes between sessions, and a stored chat holds only two
-     * people. In public chats anyone can take a nickname, so it proves nothing there.
-     */
-    fun matcher(myPeerID: String, nickname: String?): (BitchatMessage) -> Boolean = { message ->
-        val sender = message.senderPeerID
-        sender?.equals(myPeerID, ignoreCase = true) == true ||
-            sender?.startsWith(ReactionTargets.OWN_GEOHASH_SENDER_PREFIX) == true ||
-            (message.isPrivate && !nickname.isNullOrEmpty() && message.sender == nickname)
-    }
-}
-
 /** Text handling that must match Swift exactly where both apps hash or compare the result. */
 object SwiftText {
     /** `String.trimmingCharacters(in: .whitespacesAndNewlines)`. */

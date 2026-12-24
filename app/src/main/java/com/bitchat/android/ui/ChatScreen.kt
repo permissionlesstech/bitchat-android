@@ -164,10 +164,10 @@ fun ChatScreen(
             currentChannel != null -> viewModel.switchToChannel(null)
         }
     }
+    val repliedTo = replyTarget?.let { target -> displayMessages.lastOrNull { it.id == target.messageID } }
     val replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
-        quotedSender = replyTarget?.sender.orEmpty(),
-        quoted = replyTarget?.let { target -> displayMessages.lastOrNull { it.id == target.messageID } },
-        isOwnName = replyTarget?.sender == nickname
+        quoted = repliedTo,
+        isOwn = repliedTo?.let(viewModel::isOwnMessage) == true
     )
 
     val knownMentionPeers = remember(

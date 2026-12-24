@@ -2,6 +2,7 @@ package com.bitchat.android.groups
 
 import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import java.util.Date
 import java.util.UUID
@@ -371,7 +372,8 @@ internal class GroupMessageDelivery(
                 isPrivate = true,
                 recipientNickname = sealed.record.group.name,
                 senderPeerID = environment.myPeerID,
-                deliveryStatus = status
+                deliveryStatus = status,
+                author = MessageAuthor.Me
             )
         )
     }

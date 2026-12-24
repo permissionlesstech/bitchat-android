@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -101,14 +102,18 @@ class ConversationDatabaseTest {
     }
 
     @Test
-    fun `a notice of the app and a person named like it stay apart after a restart`() {
+    fun `who a message is from survives a restart, whatever the names`() {
         val notice = BitchatMessage.appNotice("notice", isPrivate = true, senderPeerID = "contact_alice")
         val person = message("person", "system", 2L).copy(senderPeerID = "contact_alice")
-        listOf(notice, person).forEach {
+        val mine = message("mine", "an earlier name", 3L).copy(author = MessageAuthor.Me)
+        listOf(notice, person, mine).forEach {
             database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", it, true)
         }
 
-        assertEquals(listOf(true, false), restoredMessages().map { it.isAppNotice })
+        assertEquals(
+            listOf(MessageAuthor.App, MessageAuthor.Other, MessageAuthor.Me),
+            restoredMessages().map { it.author }
+        )
     }
 
     @Test

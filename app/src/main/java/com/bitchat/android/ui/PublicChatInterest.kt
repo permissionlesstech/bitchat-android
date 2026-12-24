@@ -2,7 +2,6 @@ package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
-import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.service.notifications.ChannelAttention
 import com.bitchat.android.service.notifications.ChannelNotificationMatcher
 
@@ -25,9 +24,8 @@ internal fun publicChatInterest(
     myPeerID: String,
     nickname: String
 ): PublicChatInterest {
-    // No nickname here: in a public chat anyone can take it.
-    val isOwn = OwnMessages.matcher(myPeerID, nickname = null)
-    val fromOthers = messages.takeLast(RECENT_MESSAGES).filter { it.isFromSomeoneElse(isOwn) }
+    val fromOthers = messages.takeLast(RECENT_MESSAGES)
+        .filter { message -> message.isFromSomeoneElse { it.isFromSelf(myPeerID) } }
     return when {
         fromOthers.any {
             ChannelNotificationMatcher.classify(it.content, nickname) != ChannelAttention.NONE

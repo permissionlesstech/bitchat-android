@@ -10,6 +10,7 @@ import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
@@ -242,7 +243,8 @@ class NostrDirectMessageHandler(
             senderPeerID = null,
             senderNostrPubkey = localPubkey,
             // Plain NIP-17 clients never acknowledge, so "sent" is the most that is known.
-            deliveryStatus = DeliveryStatus.Sent
+            deliveryStatus = DeliveryStatus.Sent,
+            author = MessageAuthor.Me
         )
         withContext(Dispatchers.Main) {
             privateChatManager.recordOutgoingCopyDurably(conversationID, message)

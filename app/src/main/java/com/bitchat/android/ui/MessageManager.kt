@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
@@ -180,7 +181,7 @@ class MessageManager(private val state: ChatState) {
             !forceRead &&
             !MessageReactionCodec.isReaction(message) &&
             selectedConversationID != conversationID &&
-            message.sender != state.getNicknameValue()
+            message.author == MessageAuthor.Other
         ) {
             val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
             currentUnread.add(conversationID)

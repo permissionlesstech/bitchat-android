@@ -5,6 +5,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.ui.session.launchSend
 import com.bitchat.android.util.RtlBidiHelper.isolateLtr
 import java.util.Date
@@ -349,7 +350,8 @@ class CommandProcessor(
                     timestamp = Date(),
                     isRelay = false,
                     senderPeerID = myPeerID,
-                    channel = state.getCurrentChannelValue()
+                    channel = state.getCurrentChannelValue(),
+                    author = MessageAuthor.Me
                 )
                 
                 if (state.getCurrentChannelValue() != null) {
@@ -441,7 +443,8 @@ class CommandProcessor(
                     timestamp = sentAt,
                     isRelay = false,
                     senderPeerID = myPeerID,
-                    channel = state.getCurrentChannelValue()
+                    channel = state.getCurrentChannelValue(),
+                    author = MessageAuthor.Me
                 )
                 val channel = state.getCurrentChannelValue()
                 if (channel != null) channelManager.addChannelMessage(channel, message, myPeerID)

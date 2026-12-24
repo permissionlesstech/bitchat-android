@@ -52,7 +52,7 @@ class PersonNamedSystemTest {
         val summary = buildConversationSummaries(
             unreadConversationIDs = setOf(peerID),
             privateChats = mapOf(peerID to listOf(incoming)),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "aaaaaaaaaaaaaaaa",
             canonicalize = { it },
             isMessageRead = { false }
         ).single()
