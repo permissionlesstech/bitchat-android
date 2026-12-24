@@ -419,37 +419,14 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
 
     // Sending, peers and sessions: answered by the mesh engine
 
-    /**
-     * Sends a broadcast message to all peers.
-     * @param content   Text content of the message
-     * @param mentions  Optional list of mentioned peer IDs
-     * @param channel   Optional channel name
-     * @param timestampMs  Time carried on the wire
-     */
     override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
         meshCore.sendMessage(content, mentions, channel, timestampMs)
     }
 
-    /**
-     * Sends a private encrypted message to a specific peer.
-     *
-     * @param content            The message text
-     * @param recipientPeerID    Destination peer ID
-     * @param recipientNickname  Recipient nickname
-     * @param messageID          Optional message ID (UUID if null)
-     */
     override fun sendPrivateMessage(content: String, recipientPeerID: String, recipientNickname: String, messageID: String?) {
         meshCore.sendPrivateMessage(content, recipientPeerID, recipientNickname, messageID)
     }
 
-    /**
-     * Sends a read receipt for a specific message to the given peer over an established
-     * Noise session. If no session exists, this will log an error.
-     *
-     * @param messageID        The ID of the message that was read.
-     * @param recipientPeerID  The peer to notify.
-     * @param readerNickname   Nickname of the reader (may be shown by the receiver).
-     */
     override fun sendReadReceipt(messageID: String, recipientPeerID: String, readerNickname: String) {
         meshCore.sendReadReceipt(messageID, recipientPeerID, readerNickname)
     }
@@ -477,23 +454,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean =
         meshCore.sendNostrCarrier(payload, recipientPeerID)
 
-    /**
-     * Broadcasts a file (TLV payload) to all peers. Uses protocol version 2 to support
-     * large payloads and generates a deterministic transferId (sha256 of payload) for UI/state.
-     *
-     * @param file Encoded metadata and chunks descriptor of the file to send.
-     */
     override fun sendFileBroadcast(file: BitchatFilePacket) {
         meshCore.sendFileBroadcast(file)
     }
 
-    /**
-     * Sends a file privately to a specific peer. If no Noise session is established,
-     * a handshake will be initiated and the send is deferred/aborted for now.
-     *
-     * @param recipientPeerID Target peer.
-     * @param file            Encoded metadata and chunks descriptor of the file to send.
-     */
     override fun sendFilePrivate(recipientPeerID: String, file: BitchatFilePacket) {
         meshCore.sendFilePrivate(recipientPeerID, file)
     }
@@ -522,76 +486,36 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         allowLegacyFallback
     )
 
-    /**
-     * Attempts to cancel an in-flight file transfer identified by its transferId.
-     *
-     * @param transferId Deterministic id (usually sha256 of the file TLV).
-     * @return true if a transfer with this id was found and cancellation was scheduled, false otherwise.
-     */
     override fun cancelFileTransfer(transferId: String): Boolean {
         return meshCore.cancelFileTransfer(transferId)
     }
 
-    /**
-     * Broadcasts an ANNOUNCE packet to the entire mesh.
-     */
     override fun sendBroadcastAnnounce() {
         meshCore.sendBroadcastAnnounce()
     }
 
-    /**
-     * Sends an ANNOUNCE packet to a specific peer.
-     */
     override fun sendAnnouncementToPeer(peerID: String) {
         meshCore.sendAnnouncementToPeer(peerID)
     }
 
-    /** @return Mapping of peer IDs to nicknames. */
     override fun getPeerNicknames(): Map<String, String> = meshCore.getPeerNicknames()
 
-    /** @return Mapping of peer IDs to RSSI values. */
     override fun getPeerRSSI(): Map<String, Int> = meshCore.getPeerRSSI()
 
-    /** @return current active peer count for status surfaces. */
     override fun getActivePeerCount(): Int = meshCore.getActivePeerCount()
 
-    /**
-     * @return true if a Noise session with the peer is fully established.
-     */
     override fun hasEstablishedSession(peerID: String) = meshCore.hasEstablishedSession(peerID)
 
-    /**
-     * @return a human-readable Noise session state for the given peer (implementation-defined).
-     */
     override fun getSessionState(peerID: String) = meshCore.getSessionState(peerID)
 
-    /**
-     * Triggers a Noise handshake with the given peer. Safe to call repeatedly; no-op if already handshaking/established.
-     */
     override fun initiateNoiseHandshake(peerID: String) = meshCore.initiateNoiseHandshake(peerID)
 
-    /**
-     * @return the stored public-key fingerprint (hex) for a peer, if known.
-     */
     override fun getPeerFingerprint(peerID: String): String? = meshCore.getPeerFingerprint(peerID)
 
-    /**
-     * Retrieves the full profile for a peer, including keys and verification state, if available.
-     */
     override fun getPeerInfo(peerID: String): PeerInfo? = meshCore.getPeerInfo(peerID)
 
     override fun getHistoricalPeerInfo(peerID: String): PeerInfo? = meshCore.getHistoricalPeerInfo(peerID)
 
-    /**
-     * Updates local metadata for a peer and returns whether the change was applied.
-     *
-     * @param peerID           Target peer id.
-     * @param nickname         Display name.
-     * @param noisePublicKey   Peer’s Noise static public key.
-     * @param signingPublicKey Peer’s Ed25519 signing public key.
-     * @param isVerified       Whether this identity is verified by the user.
-     * @return true if the record was updated or created, false otherwise.
-     */
     override fun updatePeerInfo(
         peerID: String,
         nickname: String,
@@ -600,9 +524,6 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         isVerified: Boolean
     ): Boolean = meshCore.updatePeerInfo(peerID, nickname, noisePublicKey, signingPublicKey, isVerified)
 
-    /**
-     * @return the local device’s long-term identity fingerprint (hex).
-     */
     override fun getIdentityFingerprint(): String = meshCore.getIdentityFingerprint()
 
     override fun getStaticNoisePublicKey(): ByteArray? = meshCore.getStaticNoisePublicKey()
@@ -611,14 +532,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
 
     override fun signData(data: ByteArray): ByteArray? = meshCore.signData(data)
 
-    /**
-     * @return true if the UI should show an “encrypted” indicator for this peer.
-     */
     override fun shouldShowEncryptionIcon(peerID: String) = meshCore.shouldShowEncryptionIcon(peerID)
 
-    /**
-     * @return a snapshot list of peers with established Noise sessions.
-     */
     override fun getEncryptedPeers(): List<String> = meshCore.getEncryptedPeers()
 
     /**
@@ -648,15 +563,9 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         } catch (_: Exception) { }
     }
 
-    /**
-     * Utility for logs/UI: pretty-prints one peer-to-address mapping per line.
-     */
     override fun printDeviceAddressesForPeers(): String =
         getDeviceAddressToPeerMapping().entries.joinToString("\n") { "${it.key} -> ${it.value}" }
 
-    /**
-     * @return A detailed string containing the debug status of all mesh components.
-     */
     override fun getDebugStatus(): String {
         return meshCore.getDebugStatus(
             transportInfo = connectionTracker.getDebugInfo(),
