@@ -116,7 +116,7 @@ object AppStateStore {
     }
 
     /**
-     * Every photo and file of a private conversation in arrival order, whether or not its history
+     * Every photo, video and file of a private conversation in arrival order, whether or not its history
      * is loaded. What is in memory wins over what is stored, which may lag behind it.
      */
     suspend fun privatePhotosAndFiles(conversationID: String): List<BitchatMessage> {
@@ -124,7 +124,7 @@ object AppStateStore {
             ?.loadPhotosAndFiles(ContactDirectory.canonicalConversationId(conversationID))
             .orEmpty()
         val live = privateThread(conversationID)
-            .filter { it.type == BitchatMessageType.Image || it.type == BitchatMessageType.File }
+            .filter { it.type in SHARED_MEDIA_TYPES }
             .associateBy { it.id }
         val storedIDs = stored.mapTo(HashSet()) { it.id }
         return stored.map { live[it.id] ?: it } + live.values.filter { it.id !in storedIDs }
@@ -418,6 +418,7 @@ object AppStateStore {
             } ?: canonicalID
             val messages = map[matchingKey].orEmpty().toMutableList()
             val index = messages.indexOfFirst { it.id == msg.id }
+            val contentChanged = index >= 0 && messages[index].content != msg.content
             if (index >= 0) {
                 messages[index] = msg
             } else {
@@ -436,6 +437,9 @@ object AppStateStore {
                 message = msg,
                 isRead = forceRead
             )
+            // The stored row keeps the first content it was given, which for a live recording is the
+            // partial file that is gone by now.
+            if (contentChanged) conversationRepository?.replaceMessageContent(msg.id, msg.content)
         }
     }
 

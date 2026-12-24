@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.GroupRuntime
@@ -94,6 +95,7 @@ class PanicClear internal constructor(
         mediaSendingManager: MediaSendingManager,
         remoteMediaService: RemoteMediaService,
         liveVoiceManager: LiveVoiceManager,
+        liveVideoManager: LiveVideoManager,
         geohashSession: GeohashSession,
         meshAccess: MeshAccess,
         messageManager: MessageManager,
@@ -115,6 +117,7 @@ class PanicClear internal constructor(
             runCatching { mediaSendingManager.clearPendingPrivateMediaConsent() }
             runCatching { remoteMediaService.cancelAll() }
             runCatching { liveVoiceManager.reset() }
+            runCatching { liveVideoManager.reset() }
         },
         releaseRelays = {
             runCatching { geohashSession.panicReleaseRelays() }

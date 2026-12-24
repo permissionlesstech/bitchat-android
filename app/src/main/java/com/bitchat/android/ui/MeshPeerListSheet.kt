@@ -810,6 +810,11 @@ fun PrivateChatSheet(
                                         forceScrollToBottom = !forceScrollToBottom
                                     }
                                 },
+                                onStreamEnded = { peer, channel, path ->
+                                    viewModel.sendStreamRecording(peer, channel, path) {
+                                        forceScrollToBottom = !forceScrollToBottom
+                                    }
+                                },
                                 attachment = attachment,
                                 onAttach = viewModel::attach,
                                 onRemoveAttachment = { viewModel.removeAttachment(peerID, null) },
@@ -820,6 +825,7 @@ fun PrivateChatSheet(
                                 isMediaWaiting = waitingMediaID
                                     ?.let { viewModel.isSameConversation(it, peerID) } == true,
                                 recorderFactory = viewModel::createVoiceRecorder,
+                                videoActions = viewModel.videoComposerActions,
                                 commandContext = CommandContext(
                                     isPrivate = true,
                                     isLocation = person.isNostrPeer

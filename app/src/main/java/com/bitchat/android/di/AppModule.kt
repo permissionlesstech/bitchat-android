@@ -3,6 +3,7 @@ package com.bitchat.android.di
 import android.content.Context
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.LocationChannelManager
@@ -140,6 +141,11 @@ object AppProvidersModule {
     @Singleton
     fun provideLiveVoiceManager(@ApplicationContext context: Context): LiveVoiceManager =
         LiveVoiceManager.getInstance(context)
+
+    @Provides
+    @Singleton
+    fun provideLiveVideoManager(@ApplicationContext context: Context): LiveVideoManager =
+        LiveVideoManager.getInstance(context)
 
     @Provides
     @Singleton

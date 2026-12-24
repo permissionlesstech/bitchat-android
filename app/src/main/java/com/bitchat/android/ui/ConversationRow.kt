@@ -423,6 +423,8 @@ private fun conversationPreviewText(conversation: ConversationSummary): String {
             stringResource(R.string.reply_preview_photo)
         conversation.latestMessageType == BitchatMessageType.Audio ->
             stringResource(R.string.reply_preview_voice)
+        conversation.latestMessageType == BitchatMessageType.Video ->
+            stringResource(R.string.reply_preview_video)
         conversation.latestMessageType == BitchatMessageType.File ->
             conversation.latestMessagePreview.ifBlank { stringResource(R.string.reply_preview_file) }
         else -> conversation.latestMessagePreview.ifBlank { "…" }

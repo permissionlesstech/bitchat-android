@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /*
- * What can be done with a photo or file of a chat outside of the app: open it, share it with
+ * What can be done with a photo, video or file of a chat outside of the app: open it, share it with
  * another app, or keep it in the phone's Downloads.
  */
 
@@ -68,6 +68,16 @@ internal suspend fun sharePhoto(context: Context, photo: ViewerPhoto) {
     }
 }
 
+/** Offers the video or file at [path] to the other apps on the phone. */
+internal fun shareStoredFile(context: Context, path: String) {
+    try {
+        share(context, uriForOtherApps(context, File(path)), FileUtils.getMimeTypeFromExtension(path))
+    } catch (error: Exception) {
+        Log.w(TAG, "Unable to share file: ${error.javaClass.simpleName}")
+        Toast.makeText(context, R.string.file_unavailable, Toast.LENGTH_SHORT).show()
+    }
+}
+
 private fun copyForSharing(context: Context, photo: ViewerPhoto): File {
     val folder = File(context.cacheDir, SHARED_COPIES)
     folder.deleteRecursively()
@@ -95,7 +105,7 @@ internal val canSaveToDownloads: Boolean
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
-/** Copies the photo or file at [path] into the phone's Downloads and says how it went. */
+/** Copies the photo, video or file at [path] into the phone's Downloads and says how it went. */
 internal fun saveToDownloads(context: Context, path: String) =
     saveToDownloads(context, File(path).name) { File(path).inputStream() }
 

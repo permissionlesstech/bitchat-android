@@ -9,6 +9,7 @@ import com.bitchat.android.ui.appStrings
 fun messagePreviewLabels(strings: AppStrings) = NotificationTextUtils.Labels(
     photo = strings.get(R.string.reply_preview_photo),
     voice = strings.get(R.string.reply_preview_voice),
+    video = strings.get(R.string.reply_preview_video),
     file = strings.get(R.string.reply_preview_file),
     reaction = { emoji -> strings.get(R.string.reaction_preview, emoji) }
 )

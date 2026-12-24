@@ -10,14 +10,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 
-enum class AttachmentKind { Photo, File }
+enum class AttachmentKind { Photo, Video, File }
 
-/** A photo or file chosen for a chat but not sent yet. [path] is the app's own copy of it. */
+/** A photo, video or file chosen for a chat but not sent yet. [path] is the app's own copy of it. */
 @Immutable
 data class ComposerAttachment(val path: String, val kind: AttachmentKind)
 
 /**
- * What waits to be sent in each chat, one photo or file per chat. Like a draft it stays with the
+ * What waits to be sent in each chat, one photo, video or file per chat. Like a draft it stays with the
  * chat it was chosen in, whichever chat is open by the time it is ready.
  */
 class ComposerAttachments {
@@ -63,8 +63,7 @@ fun attachmentChat(peerID: String?, channel: String?): String = when {
 /** Why nothing came of a tap in the composer, said above it. */
 enum class ComposerProblem(@StringRes val text: Int, val isFixedInSettings: Boolean = false) {
     PhotoUnreadable(R.string.composer_photo_unreadable),
-    CameraUnavailable(R.string.composer_camera_unavailable),
-    CameraBlocked(R.string.composer_camera_blocked, isFixedInSettings = true),
+    VideoUnreadable(R.string.video_prepare_failed),
     FileUnreadable(R.string.composer_file_unreadable),
     /** Takes the limit in megabytes. */
     FileTooLarge(R.string.composer_file_too_large),

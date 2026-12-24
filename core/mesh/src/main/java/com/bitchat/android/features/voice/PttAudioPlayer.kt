@@ -32,7 +32,7 @@ interface LivePlaybackHandle {
  * runs once on the playback thread when the speaker is released, however playback ended. That is
  * later than the end of the burst, because buffered audio is still played out.
  */
-internal class PttAudioPlayer(
+class PttAudioPlayer(
     private val onLevel: ((Float) -> Unit)? = null,
     private val onFinished: (() -> Unit)? = null
 ) : LivePlaybackHandle {

@@ -29,6 +29,10 @@ import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** What the overview of a chat lists as shared. Voice notes are speech, not something to look up. */
+internal val SHARED_MEDIA_TYPES =
+    setOf(BitchatMessageType.Image, BitchatMessageType.Video, BitchatMessageType.File)
+
 /**
  * Process-wide, serialized persistence for private conversations.
  *
@@ -135,7 +139,7 @@ class ConversationRepository constructor(
         }
     }
 
-    /** The photos and files of a conversation in arrival order, without reading its other messages. */
+    /** The photos, videos and files of a conversation in arrival order, without reading its other messages. */
     suspend fun loadPhotosAndFiles(conversationID: String): List<BitchatMessage> =
         withContext(dispatcher) {
             try {
@@ -201,6 +205,11 @@ class ConversationRepository constructor(
                 Log.e(TAG, "Unable to persist delivery status: ${error.message}")
             }
         }
+    }
+
+    /** [replaceMessageContentAndWait], queued behind the writes already under way. */
+    fun replaceMessageContent(messageID: String, content: String) {
+        scope.launch { replaceMessageContentAndWait(messageID, content) }
     }
 
     suspend fun replaceMessageContentAndWait(messageID: String, content: String): Boolean =
@@ -773,11 +782,10 @@ internal class ConversationDatabase(
         readableDatabase.query(
             "private_messages",
             MESSAGE_COLUMNS,
-            "conversation_id = ? COLLATE NOCASE AND message_type IN (?, ?)",
+            "conversation_id = ? COLLATE NOCASE AND message_type IN (${SHARED_MEDIA_TYPES.joinToString { "?" }})",
             arrayOf(
                 resolveStoredConversationLocked(readableDatabase, conversationID),
-                BitchatMessageType.Image.ordinal.toString(),
-                BitchatMessageType.File.ordinal.toString()
+                *SHARED_MEDIA_TYPES.map { it.ordinal.toString() }.toTypedArray()
             ),
             null,
             null,
@@ -1878,7 +1886,8 @@ internal class ConversationDatabase(
     private val MEDIA_MESSAGE_TYPES = setOf(
         BitchatMessageType.Audio,
         BitchatMessageType.Image,
-        BitchatMessageType.File
+        BitchatMessageType.File,
+        BitchatMessageType.Video
     )
 
     private fun pruneCandidatesLocked(
