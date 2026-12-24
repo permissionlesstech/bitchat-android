@@ -190,7 +190,7 @@ media packets cannot recreate it.
 - Resource bounds: 4 concurrent streams, 24 MiB per stream, 96 kB/s per stream
   with a 3 s allowance, 48 tracked blocks, and 192 pending or ready units per
   track. Duplicate packets are dropped via O(1) sliding sequence bitmaps
-  (256-packet in `SecurityManager`, 512-packet in `LiveVideoManager`).
+  (256-packet in `SecurityManager`, 512-packet in `WireSequenceWindow`).
 - **Dropouts.** A stream that goes quiet for 4 s is shown as reconnecting,
   releases its BLE link boost so normal peer scanning/discovery resumes
   immediately, and stays open to continue (re-acquiring link boost) at the next
@@ -314,6 +314,6 @@ The executable vector is `ReedSolomonErasureTest.pinnedParityVectorMatchesSpecif
 - `.../features/video/ReedSolomonErasure.kt`: GF(2^8) Cauchy erasure code
 - `.../features/video/VideoStreamPacketizer.kt`, `VideoStreamAssembler.kt`: sender and receiver state machines
 - `.../features/video/LiveVideoCapture.kt`, `LiveVideoCongestionController.kt`: capture, pacing, congestion control
-- `.../features/video/LiveVideoManager.kt`, `LiveVideoDecoder.kt`: receive, decode, reconstruction
+- `.../features/video/LiveVideoManager.kt`, `LiveVideoStream.kt`, `LiveVideoDecoder.kt`: receive, decode, reconstruction
 - `.../features/video/VideoTranscoder.kt`: clip and gallery transcoding
 - `app/src/test/java/com/bitchat/android/features/video/`: wire, FEC, loss-simulation and congestion tests

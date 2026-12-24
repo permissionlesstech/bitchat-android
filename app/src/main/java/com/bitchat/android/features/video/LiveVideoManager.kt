@@ -2,16 +2,13 @@ package com.bitchat.android.features.video
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
-import android.media.MediaFormat
 import android.util.Log
+import android.view.Surface
 import com.bitchat.android.features.voice.LiveVoicePreferences
-import com.bitchat.android.features.voice.PttAudioPlayer
 import com.bitchat.android.mesh.LiveVideoIngress
 import com.bitchat.android.mesh.LiveVideoSink
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.services.AppStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,66 +23,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
-import java.nio.ByteBuffer
 import java.util.Date
 import java.util.UUID
-
-/** What the UI shows for one stream that is currently live. */
-data class LiveVideoStreamInfo(
-    val messageID: String,
-    val senderNickname: String,
-    val width: Int,
-    val height: Int,
-    val hasAudio: Boolean,
-    val startedAtMs: Long,
-    val receivedKbps: Double,
-    /** Recent packet loss before FEC, 0.0..1.0. */
-    val loss: Double,
-    val waitingForKeyframe: Boolean,
-    val frozen: Boolean,
-    /** No packets for a while: the stream is still open and resumes when they return. */
-    val reconnecting: Boolean
-)
-
-/** A decoded picture; [index] changes with every frame so Compose redraws a reused Bitmap. */
-class LiveVideoFrame(val bitmap: Bitmap, val index: Int)
-
-sealed interface LiveVideoEvent {
-    val peerID: String
-    val streamID: String
-    val isPrivate: Boolean
-
-    data class Started(override val peerID: String, override val streamID: String, override val isPrivate: Boolean) : LiveVideoEvent
-
-    data class Finished(
-        override val peerID: String,
-        override val streamID: String,
-        override val isPrivate: Boolean,
-        val packets: Int,
-        val bytes: Long,
-        val recoveredShards: Int,
-        val videoUnits: Int,
-        val audioUnits: Int,
-        val skippedVideoUnits: Int,
-        val decodedFrames: Int,
-        val meanLuma: Double,
-        /** Packet age on arrival (receiver clock minus sender timestamp; includes clock skew). */
-        val meanLatencyMs: Long,
-        val maxLatencyMs: Long,
-        val path: String?,
-        /** False when closed by silence; the stream may reopen if packets return. */
-        val endedBySender: Boolean
-    ) : LiveVideoEvent
-
-    data class Canceled(override val peerID: String, override val streamID: String, override val isPrivate: Boolean) : LiveVideoEvent
-
-    data class Absorbed(
-        override val peerID: String,
-        override val streamID: String,
-        override val isPrivate: Boolean,
-        val finalizedPath: String
-    ) : LiveVideoEvent
-}
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Receiver for live video: bounded per-stream assembly, decoding for the bubble/full-screen
@@ -96,16 +36,12 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     companion object {
         private const val TAG = "LiveVideoManager"
         private const val MAX_CONCURRENT_STREAMS = 4
-        private const val MAX_STREAM_BYTES = 24L * 1_024 * 1_024
-        private const val INBOUND_BYTES_PER_SECOND = 96_000
-        private const val INBOUND_ALLOWANCE_SECONDS = 3.0
         /** Silence after which a stream shows as reconnecting (it stays open). */
         private const val QUIET_AFTER_MS = 4_000L
         /** Silence after which a stream without END is closed; later packets reopen it. */
         private const val DEFAULT_RECONNECT_WINDOW_MS = 90_000L
         private const val TICK_MS = 50L
         private const val INFO_REFRESH_MS = 500L
-        private const val FROZEN_AFTER_MS = 1_500L
         private const val FINISHED_TTL_MS = 30 * 60 * 1_000L
         private const val FINISHED_CAP = 16
 
@@ -119,135 +55,20 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             }
         }
 
-        internal fun promoteSingleSegment(source: File, target: File): File {
-            val samePath = runCatching { source.canonicalFile == target.canonicalFile }
-                .getOrElse { source.absolutePath == target.absolutePath }
-            if (samePath) return target
-            target.delete()
-            return if (source.renameTo(target)) target else source
-        }
-
-        private const val PARTIAL_PREFIX = "video_live_"
-
         /** Whether [fileName] is a recording that is still being written while its stream runs. */
-        fun isPartialRecording(fileName: String): Boolean = fileName.startsWith(PARTIAL_PREFIX)
+        fun isPartialRecording(fileName: String): Boolean = LiveVideoRecordings.isPartial(fileName)
 
-        fun streamIDFromVideoFileName(fileName: String): String? {
-            if (!fileName.startsWith("video_")) return null
-            val id = fileName.removePrefix("video_").take(16)
-            return id.takeIf { value ->
-                value.length == 16 && value.all { it.digitToIntOrNull(16) != null }
-            }?.lowercase()
-        }
+        fun streamIDFromVideoFileName(fileName: String): String? = LiveVideoRecordings.streamID(fileName)
     }
-
-    private data class StreamKey(val peerID: String, val isPrivate: Boolean, val streamID: String)
-
-    private inner class Stream(
-        val key: StreamKey,
-        val nickname: String,
-        val message: BitchatMessage,
-        var file: File,
-        val startedAtMs: Long,
-        /** Recordings of earlier sessions of this stream, joined in on finalize. */
-        val earlierSegments: List<RecordedSegment> = emptyList()
-    ) {
-        var reconnecting = false
-        var linkBoostHeld = false
-        var firstVideoPtsUs: Long? = null
-        val assembler = VideoStreamAssembler()
-        @Volatile var config: LiveVideoConfig? = null
-        @Volatile var decoder: LiveVideoDecoder? = null
-        val audioLock = Any()
-        var audio: PttAudioPlayer? = null
-        var writer: AsyncMp4Writer? = null
-        val surfaceLock = Any()
-        /** Stack of attached UI Surfaces (e.g. inline chat bubble underneath full-screen dialog). */
-        val surfaces = ArrayList<android.view.Surface>()
-        var lastPacketMs = System.currentTimeMillis()
-        var lastFrameMs = 0L
-        var receivedBytes = 0L
-        var meanLuma = 0.0
-        var latencyTotalMs = 0L
-        var latencySamples = 0
-        var maxLatencyMs = 0L
-        val frames = MutableStateFlow<LiveVideoFrame?>(null)
-        val hasRenderedFrame = MutableStateFlow(false)
-        var frameIndex = 0
-        var waitingForKeyframe = true
-        var decoderStale = false
-        /** Monotonic 512-packet sliding bitmap to drop cross-transport duplicates and ancient echoes. */
-        var highestWireSeq: Long = -1L
-        val seenSeqBits = LongArray(8)
-    }
-
-    private fun markWireSequenceIfNew(stream: Stream, seq16: Int): Boolean {
-        val highest = stream.highestWireSeq
-        val expanded = if (highest < 0L) {
-            seq16.toLong()
-        } else {
-            val base = highest - (highest and 0xFFFFL)
-            var candidate = base + seq16
-            if (candidate - highest > 0x8000L) candidate -= 0x10000L
-            if (highest - candidate > 0x8000L) candidate += 0x10000L
-            candidate
-        }
-        if (highest < 0L) {
-            stream.highestWireSeq = expanded
-            stream.seenSeqBits[0] = 1L
-            return true
-        }
-        if (expanded > highest) {
-            val shift = (expanded - highest).toInt()
-            if (shift >= 512) {
-                stream.seenSeqBits.fill(0L)
-            } else {
-                val wordShift = shift ushr 6
-                val bitShift = shift and 63
-                for (i in 7 downTo 0) {
-                    val src = i - wordShift
-                    var v = if (src >= 0) stream.seenSeqBits[src] shl bitShift else 0L
-                    if (bitShift != 0 && src - 1 >= 0) {
-                        v = v or (stream.seenSeqBits[src - 1] ushr (64 - bitShift))
-                    }
-                    stream.seenSeqBits[i] = v
-                }
-            }
-            stream.highestWireSeq = expanded
-            stream.seenSeqBits[0] = stream.seenSeqBits[0] or 1L
-            return true
-        }
-        val age = (highest - expanded).toInt()
-        if (age >= 512) return false
-        val word = age ushr 6
-        val mask = 1L shl (age and 63)
-        if ((stream.seenSeqBits[word] and mask) != 0L) return false
-        stream.seenSeqBits[word] = stream.seenSeqBits[word] or mask
-        return true
-    }
-
-    private data class FinishedStream(
-        val key: StreamKey,
-        val messageID: String,
-        val nickname: String,
-        val file: File?,
-        val timestamp: Date,
-        val expiresAtMs: Long,
-        val startedAtMs: Long,
-        /** False when closed by silence: the sender may still be live, so packets may reopen it. */
-        val endedBySender: Boolean,
-        val segments: List<RecordedSegment>
-    )
-
-    private class RecordedSegment(val file: File, val firstVideoPtsUs: Long)
 
     /** Debug hooks shorten this to exercise reopening a closed stream. */
     @Volatile var reconnectWindowMs: Long = DEFAULT_RECONNECT_WINDOW_MS
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val streams = linkedMapOf<StreamKey, Stream>()
-    private val streamsByMessageId = java.util.concurrent.ConcurrentHashMap<String, Stream>()
-    private val finished = linkedMapOf<StreamKey, FinishedStream>()
+    private val streams = linkedMapOf<VideoStreamKey, LiveVideoStream>()
+    private val streamsByMessageId = ConcurrentHashMap<String, LiveVideoStream>()
+    private val finished = linkedMapOf<VideoStreamKey, FinishedVideoStream>()
+    private val rows = LiveVideoRows { peerID -> isVisible(true, peerID) }
     private val _live = MutableStateFlow<Map<String, LiveVideoStreamInfo>>(emptyMap())
     /** Live streams keyed by chat message ID. */
     val live: StateFlow<Map<String, LiveVideoStreamInfo>> = _live.asStateFlow()
@@ -292,31 +113,12 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     fun hasRenderedFrame(messageID: String): StateFlow<Boolean>? =
         streamsByMessageId[messageID]?.hasRenderedFrame
 
-    fun attachSurface(messageID: String, surface: android.view.Surface) {
-        val stream = streamsByMessageId[messageID] ?: return
-        synchronized(stream.surfaceLock) {
-            stream.surfaces.removeAll { it === surface || !it.isValid }
-            if (surface.isValid) {
-                stream.surfaces.add(surface)
-                stream.decoder?.attachSurface(surface)
-            }
-        }
+    fun attachSurface(messageID: String, surface: Surface) {
+        streamsByMessageId[messageID]?.attachSurface(surface)
     }
 
-    fun detachSurface(messageID: String, surface: android.view.Surface) {
-        val stream = streamsByMessageId[messageID] ?: return
-        synchronized(stream.surfaceLock) {
-            val wasTop = stream.surfaces.lastOrNull() === surface
-            stream.surfaces.removeAll { it === surface || !it.isValid }
-            if (wasTop) {
-                val fallback = stream.surfaces.lastOrNull { it.isValid }
-                if (fallback != null) {
-                    stream.decoder?.attachSurface(fallback)
-                } else {
-                    stream.decoder?.detachSurface(surface)
-                }
-            }
-        }
+    fun detachSurface(messageID: String, surface: Surface) {
+        streamsByMessageId[messageID]?.detachSurface(surface)
     }
 
     fun setMuted(messageID: String, muted: Boolean) {
@@ -334,7 +136,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     ): Boolean {
         val packet = VideoBurstPacket.decode(payload) ?: return false
         val streamHex = VideoBurstPacket.streamIDHex(packet.streamID)
-        val key = StreamKey(peerID, isPrivate, streamHex)
+        val key = VideoStreamKey(peerID, isPrivate, streamHex)
         var stream = streams[key]
         if (stream == null) {
             val closed = finished[key]
@@ -346,36 +148,28 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             }
             if (packet.kind is VideoBurstPacket.Kind.End) return true
             if (streams.size >= MAX_CONCURRENT_STREAMS) return false
-            stream = (if (closed != null) reopenStream(closed) else createStream(key, nickname, timestampMs)) ?: return false
+            stream = if (closed != null) reopenStream(closed) else createStream(key, nickname, timestampMs)
             streams[key] = stream
             streamsByMessageId[stream.message.id] = stream
             _events.tryEmit(LiveVideoEvent.Started(peerID, streamHex, isPrivate))
             ensureTicking()
         }
         // Deduplicate cross-transport copies and reject stale multi-second relay echoes.
-        if (!markWireSequenceIfNew(stream, packet.sequence)) {
+        if (!stream.wireSequences.markIfNew(packet.sequence)) {
             return true
         }
         val now = System.currentTimeMillis()
         if (stream.reconnecting) {
             stream.reconnecting = false
-            acquireLinkBoost(stream)
+            stream.acquireLinkBoost()
             publishInfo(force = true)
         }
-        stream.receivedBytes += payload.size
-        val elapsedSeconds = (now - stream.startedAtMs).coerceAtLeast(0L) / 1_000.0 + INBOUND_ALLOWANCE_SECONDS
-        if (stream.receivedBytes > MAX_STREAM_BYTES ||
-            stream.receivedBytes > INBOUND_BYTES_PER_SECOND * elapsedSeconds
-        ) {
+        if (!stream.receive(payload.size, now)) {
             Log.w(TAG, "Dropping over-quota live video stream")
             finalizeStream(stream, endedBySender = true)
             return false
         }
-        stream.lastPacketMs = now
-        val age = (now - timestampMs).coerceAtLeast(0L)
-        stream.latencyTotalMs += age
-        stream.latencySamples++
-        stream.maxLatencyMs = maxOf(stream.maxLatencyMs, age)
+        stream.recordArrival(now, sentAtMs = timestampMs)
         handleOutputs(stream, stream.assembler.onPacket(packet, payload.size, now))
         return true
     }
@@ -385,14 +179,10 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         if (message.type != BitchatMessageType.Video) return false
         val streamID = streamIDFromVideoFileName(File(message.content).name) ?: return false
         val peerID = message.senderPeerID ?: return false
-        streams.entries.firstOrNull {
-            it.key.peerID == peerID && it.key.isPrivate == message.isPrivate && it.key.streamID == streamID
-        }?.value?.let(::finalizeStream)
+        val key = VideoStreamKey(peerID, message.isPrivate, streamID)
+        streams[key]?.let(::finalizeStream)
         pruneFinished()
-        val entry = finished.entries.firstOrNull {
-            it.key.peerID == peerID && it.key.isPrivate == message.isPrivate && it.key.streamID == streamID
-        } ?: return false
-        val done = entry.value
+        val done = finished[key] ?: return false
         val replacement = message.copy(
             id = done.messageID,
             timestamp = done.timestamp,
@@ -400,13 +190,9 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             senderPeerID = peerID,
             isPrivate = message.isPrivate
         )
-        if (message.isPrivate) {
-            AppStateStore.upsertPrivateMessage(peerID, replacement, isVisible(true, peerID))
-        } else {
-            AppStateStore.upsertPublicMessage(replacement)
-        }
+        rows.update(key, replacement)
         done.file?.delete()
-        finished.remove(entry.key)
+        finished.remove(key)
         _events.tryEmit(LiveVideoEvent.Absorbed(peerID, streamID, message.isPrivate, message.content))
         return true
     }
@@ -418,75 +204,44 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         publishInfo(force = true)
     }
 
-    private fun createStream(key: StreamKey, nickname: String, timestampMs: Long): Stream? {
-        val file = File(liveDirectory(), "$PARTIAL_PREFIX${key.streamID}_${key.peerID}_${if (key.isPrivate) "dm" else "mesh"}.mp4")
+    private fun createStream(key: VideoStreamKey, nickname: String, timestampMs: Long): LiveVideoStream {
+        val file = File(liveDirectory(), LiveVideoRecordings.partialName(key))
         file.delete()
-        val message = BitchatMessage(
-            id = UUID.randomUUID().toString().uppercase(),
-            sender = nickname,
-            content = file.absolutePath,
-            type = BitchatMessageType.Video,
-            timestamp = Date(timestampMs),
-            isPrivate = key.isPrivate,
-            recipientNickname = AppStateStore.nickname.value.takeIf { key.isPrivate },
-            senderPeerID = key.peerID
-        )
-        val stream = Stream(key, nickname, message, file, System.currentTimeMillis())
-        // Watching (and relaying) a stream wants the fast link interval too.
-        acquireLinkBoost(stream)
-        // Publish live state before the message so the bubble never flashes as a broken file.
-        streams[key] = stream
-        streamsByMessageId[stream.message.id] = stream
-        publishInfo(force = true)
-        if (key.isPrivate) {
-            AppStateStore.addPrivateMessage(key.peerID, message, isVisible(true, key.peerID))
-        } else {
-            AppStateStore.addPublicMessage(message)
-        }
+        val message = rows.message(key, UUID.randomUUID().toString().uppercase(), nickname, file, Date(timestampMs))
+        val stream = LiveVideoStream(key, nickname, message, file, System.currentTimeMillis())
+        open(stream)
+        rows.add(key, message)
         return stream
     }
 
     /** Continues a stream that was closed by silence: same bubble, a new recording segment. */
-    private fun reopenStream(closed: FinishedStream): Stream {
+    private fun reopenStream(closed: FinishedVideoStream): LiveVideoStream {
         finished.remove(closed.key)
         val key = closed.key
-        val file = File(
-            liveDirectory(),
-            "$PARTIAL_PREFIX${key.streamID}_${key.peerID}_${if (key.isPrivate) "dm" else "mesh"}_${closed.segments.size + 1}.mp4"
-        )
+        val file = File(liveDirectory(), LiveVideoRecordings.partialName(key, closed.segments.size + 1))
         file.delete()
-        val message = BitchatMessage(
-            id = closed.messageID,
-            sender = closed.nickname,
-            content = file.absolutePath,
-            type = BitchatMessageType.Video,
-            timestamp = closed.timestamp,
-            isPrivate = key.isPrivate,
-            recipientNickname = AppStateStore.nickname.value.takeIf { key.isPrivate },
-            senderPeerID = key.peerID
-        )
-        val stream = Stream(key, closed.nickname, message, file, closed.startedAtMs, closed.segments)
-        acquireLinkBoost(stream)
-        streams[key] = stream
-        streamsByMessageId[stream.message.id] = stream
-        publishInfo(force = true)
-        if (key.isPrivate) {
-            AppStateStore.upsertPrivateMessage(key.peerID, message, isVisible(true, key.peerID))
-        } else {
-            AppStateStore.upsertPublicMessage(message)
-        }
+        val message = rows.message(key, closed.messageID, closed.nickname, file, closed.timestamp)
+        val stream = LiveVideoStream(key, closed.nickname, message, file, closed.startedAtMs, closed.segments)
+        open(stream)
+        rows.update(key, message)
         return stream
     }
 
-    private fun handleOutputs(stream: Stream, outputs: List<LiveVideoOutput>) {
+    private fun open(stream: LiveVideoStream) {
+        // Watching (and relaying) a stream wants the fast link interval too.
+        stream.acquireLinkBoost()
+        // Publish live state before the message so the bubble never flashes as a broken file.
+        streams[stream.key] = stream
+        streamsByMessageId[stream.message.id] = stream
+        publishInfo(force = true)
+    }
+
+    private fun handleOutputs(stream: LiveVideoStream, outputs: List<LiveVideoOutput>) {
         for (output in outputs) {
             when (output) {
                 is LiveVideoOutput.Config -> onConfig(stream, output.config)
                 is LiveVideoOutput.Video -> onVideo(stream, output)
-                is LiveVideoOutput.Audio -> {
-                    stream.writer?.writeAudio(output.data, output.ptsMs * 1_000L)
-                    synchronized(stream.audioLock) { stream.audio?.enqueue(listOf(output.data)) }
-                }
+                is LiveVideoOutput.Audio -> stream.playAndRecord(output)
                 is LiveVideoOutput.VideoSkipped -> Unit
                 is LiveVideoOutput.Ended -> {
                     finalizeStream(stream, endedBySender = true)
@@ -501,84 +256,25 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         publishInfo(force = false)
     }
 
-    private fun onConfig(stream: Stream, config: LiveVideoConfig) {
-        if (stream.config != null && stream.config != config) {
-            // A resolution change needs a new decoder; the recording keeps its first geometry.
-            stream.decoder?.stop()
-            stream.decoder = null
-        }
-        stream.config = config
-        if (stream.decoder == null) {
-            val decoder = LiveVideoDecoder(
-                onFrame = { bitmap -> onDecodedFrame(stream, bitmap) },
-                onLumaSample = { luma -> stream.meanLuma = luma },
-                needsBitmap = { stream.frames.subscriptionCount.value > 0 }
-            ).also {
-                it.configure(config)
-            }
-            synchronized(stream.surfaceLock) {
-                stream.decoder = decoder
-                stream.surfaces.removeAll { !it.isValid }
-                stream.surfaces.lastOrNull()?.let(decoder::attachSurface)
-            }
-        } else {
-            stream.decoder?.configure(config)
-        }
+    private fun onConfig(stream: LiveVideoStream, config: LiveVideoConfig) {
+        stream.configure(config)
         updateAudio(stream)
         publishInfo(force = true)
     }
 
-    private fun onVideo(stream: Stream, unit: LiveVideoOutput.Video) {
+    private fun onVideo(stream: LiveVideoStream, unit: LiveVideoOutput.Video) {
         val config = stream.config ?: return
-        if (unit.keyframe && stream.writer == null) {
-            val csd = H264NalUnits.parameterSets(unit.data)
-            if (csd != null) {
-                stream.writer = AsyncMp4Writer(stream.file, config.hasAudio).also { writer ->
-                    writer.setVideoFormat(
-                        MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, config.width, config.height).apply {
-                            setByteBuffer("csd-0", ByteBuffer.wrap(csd.first))
-                            setByteBuffer("csd-1", ByteBuffer.wrap(csd.second))
-                        }
-                    )
-                }
-            }
-        }
-        if (stream.writer != null && stream.firstVideoPtsUs == null) stream.firstVideoPtsUs = unit.ptsMs * 1_000L
-        stream.writer?.writeVideo(H264NalUnits.withoutParameterSets(unit.data), unit.ptsMs * 1_000L, unit.keyframe)
-        if (unit.keyframe) stream.waitingForKeyframe = false
+        stream.record(unit, config)
         // Nobody sees pictures in the background; keep recording but skip the decode work.
-        if (appForeground) {
-            if (stream.decoderStale) {
-                stream.decoder?.resyncAtKeyframe()
-                stream.decoderStale = false
-            }
-            stream.decoder?.submit(unit)
-        } else {
-            stream.decoderStale = true
-        }
+        if (appForeground) stream.decode(unit) else stream.skipDecoding()
     }
 
-    private fun onDecodedFrame(stream: Stream, bitmap: Bitmap?) {
-        val index = ++stream.frameIndex
-        stream.lastFrameMs = System.currentTimeMillis()
-        if (!stream.hasRenderedFrame.value) stream.hasRenderedFrame.value = true
-        if (bitmap != null) {
-            stream.frames.value = LiveVideoFrame(bitmap, index)
-        }
-    }
-
-    private fun updateAudio(stream: Stream) {
-        synchronized(stream.audioLock) {
-            val wanted = stream.config?.hasAudio == true && appForeground &&
+    private fun updateAudio(stream: LiveVideoStream) {
+        stream.updateAudio {
+            appForeground &&
                 LiveVoicePreferences.isEnabled(context) &&
                 isVisible(stream.key.isPrivate, stream.key.peerID) &&
                 stream.message.id !in _mutedStreams.value
-            if (wanted && stream.audio == null) {
-                stream.audio = PttAudioPlayer()
-            } else if (!wanted && stream.audio != null) {
-                stream.audio?.stop()
-                stream.audio = null
-            }
         }
     }
 
@@ -589,28 +285,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 delay(TICK_MS)
                 val keepGoing = synchronized(this@LiveVideoManager) {
                     val now = System.currentTimeMillis()
-                    streams.values.toList().forEach { stream ->
-                        val quiet = now - stream.lastPacketMs
-                        when {
-                            // END arrived and only lost tail units are outstanding: done.
-                            quiet >= QUIET_AFTER_MS && stream.assembler.endReceived ->
-                                handleOutputs(stream, stream.assembler.flush())
-                            // Long silence without END: close it, but packets may still reopen it.
-                            quiet >= reconnectWindowMs -> {
-                                handleOutputs(stream, stream.assembler.drain())
-                                if (streams[stream.key] === stream) finalizeStream(stream, endedBySender = false)
-                            }
-                            quiet >= QUIET_AFTER_MS -> if (!stream.reconnecting) {
-                                stream.reconnecting = true
-                                // Release BLE boost while silent so peer scanning/discovery resumes
-                                // instead of waiting out the full 90 s reconnect window.
-                                releaseLinkBoost(stream)
-                                handleOutputs(stream, stream.assembler.drain())
-                                publishInfo(force = true)
-                            }
-                            else -> handleOutputs(stream, stream.assembler.onTick(now))
-                        }
-                    }
+                    streams.values.toList().forEach { checkSilence(it, now) }
                     publishInfo(force = false)
                     streams.isNotEmpty()
                 }
@@ -619,50 +294,47 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         }
     }
 
-    private fun finalizeStream(stream: Stream, endedBySender: Boolean = true) {
+    private fun checkSilence(stream: LiveVideoStream, now: Long) {
+        val quiet = now - stream.lastPacketMs
+        when {
+            // END arrived and only lost tail units are outstanding: done.
+            quiet >= QUIET_AFTER_MS && stream.assembler.endReceived ->
+                handleOutputs(stream, stream.assembler.flush())
+            // Long silence without END: close it, but packets may still reopen it.
+            quiet >= reconnectWindowMs -> {
+                handleOutputs(stream, stream.assembler.drain())
+                if (streams[stream.key] === stream) finalizeStream(stream, endedBySender = false)
+            }
+            quiet >= QUIET_AFTER_MS -> if (!stream.reconnecting) {
+                stream.reconnecting = true
+                // Release BLE boost while silent so peer scanning/discovery resumes
+                // instead of waiting out the full 90 s reconnect window.
+                stream.releaseLinkBoost()
+                handleOutputs(stream, stream.assembler.drain())
+                publishInfo(force = true)
+            }
+            else -> handleOutputs(stream, stream.assembler.onTick(now))
+        }
+    }
+
+    private fun finalizeStream(stream: LiveVideoStream, endedBySender: Boolean = true) {
         if (streams.remove(stream.key) == null) return
         streamsByMessageId.remove(stream.message.id, stream)
-        releaseLinkBoost(stream)
-        stream.decoder?.finishAndJoin(600L)
-        synchronized(stream.audioLock) {
-            stream.audio?.finishAfterDrain()
-            stream.audio = null
-        }
+        stream.releaseLinkBoost()
+        stream.finishPlayback()
         val stats = stream.assembler.stats()
-        val wroteSegment = stream.writer?.finish() == true
-        val segments = stream.earlierSegments +
-            listOfNotNull(stream.file.takeIf { wroteSegment }?.let { RecordedSegment(it, stream.firstVideoPtsUs ?: 0L) })
+        val segments = stream.earlierSegments + listOfNotNull(stream.finishRecording())
         val ok = segments.isNotEmpty()
         if (!ok) {
             stream.decoder?.stop()
-            removeBubble(stream)
+            rows.remove(stream.key, stream.message.id)
             stream.file.delete()
         } else {
-            val target = File(stream.file.parentFile, "video_${stream.key.streamID}_${stream.key.peerID}_${if (stream.key.isPrivate) "dm" else "mesh"}.mp4")
-            if (segments.size == 1) {
-                stream.file = promoteSingleSegment(segments[0].file, target)
-            } else {
-                // Sessions separated by a dropout play back as one video, the gap held as a freeze.
-                val joined = File(stream.file.parentFile, "video_join_${stream.key.streamID}.mp4")
-                val joinedOk = Mp4Segments.join(segments.map { it.file to it.firstVideoPtsUs }, joined)
-                if (joinedOk) {
-                    segments.forEach { it.file.delete() }
-                    target.delete()
-                    stream.file = if (joined.renameTo(target)) target else joined
-                } else {
-                    joined.delete()
-                    stream.file = segments.last().file
-                }
-            }
-            val finalized = stream.message.copy(content = stream.file.absolutePath)
-            if (stream.key.isPrivate) {
-                AppStateStore.upsertPrivateMessage(stream.key.peerID, finalized, isVisible(true, stream.key.peerID))
-            } else {
-                AppStateStore.upsertPublicMessage(finalized)
-            }
+            stream.file = LiveVideoRecordings.finish(stream.key, segments, stream.file.parentFile)
+            rows.update(stream.key, stream.message.copy(content = stream.file.absolutePath))
         }
         pruneFinished()
-        finished[stream.key] = FinishedStream(
+        finished[stream.key] = FinishedVideoStream(
             key = stream.key,
             messageID = stream.message.id,
             nickname = stream.nickname,
@@ -687,7 +359,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 skippedVideoUnits = stats.skippedVideoUnits,
                 decodedFrames = stream.decoder?.framesDecoded ?: 0,
                 meanLuma = stream.meanLuma,
-                meanLatencyMs = if (stream.latencySamples == 0) 0L else stream.latencyTotalMs / stream.latencySamples,
+                meanLatencyMs = stream.meanLatencyMs,
                 maxLatencyMs = stream.maxLatencyMs,
                 path = stream.file.absolutePath.takeIf { ok },
                 endedBySender = endedBySender
@@ -696,17 +368,13 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         publishInfo(force = true)
     }
 
-    private fun cancelStream(stream: Stream, emit: Boolean) {
+    private fun cancelStream(stream: LiveVideoStream, emit: Boolean) {
         if (streams.remove(stream.key) == null) return
         streamsByMessageId.remove(stream.message.id, stream)
-        releaseLinkBoost(stream)
-        stream.decoder?.stop()
-        synchronized(stream.audioLock) {
-            stream.audio?.stop()
-            stream.audio = null
-        }
-        stream.writer?.finish()
-        removeBubble(stream)
+        stream.releaseLinkBoost()
+        stream.stopPlayback()
+        stream.finishRecording()
+        rows.remove(stream.key, stream.message.id)
         stream.file.delete()
         stream.earlierSegments.forEach { it.file.delete() }
         if (emit) {
@@ -722,13 +390,13 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
      * packets cannot recreate the bubble.
      */
     private fun cancelInactiveStream(
-        key: StreamKey,
-        closed: FinishedStream?,
+        key: VideoStreamKey,
+        closed: FinishedVideoStream?,
         nickname: String,
         timestampMs: Long
     ) {
         if (closed != null) {
-            removeBubbleById(key.isPrivate, closed.messageID)
+            rows.remove(key, closed.messageID)
             closed.file?.delete()
             closed.segments.forEach { it.file.delete() }
             recordCanceledTerminal(key, closed.messageID, closed.nickname, closed.timestamp, closed.startedAtMs)
@@ -740,14 +408,14 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
     }
 
     private fun recordCanceledTerminal(
-        key: StreamKey,
+        key: VideoStreamKey,
         messageID: String,
         nickname: String,
         timestamp: Date,
         startedAtMs: Long
     ) {
         pruneFinished()
-        finished[key] = FinishedStream(
+        finished[key] = FinishedVideoStream(
             key = key,
             messageID = messageID,
             nickname = nickname,
@@ -760,17 +428,6 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         )
     }
 
-    private fun removeBubble(stream: Stream) = removeBubbleById(stream.key.isPrivate, stream.message.id)
-
-    private fun removeBubbleById(isPrivate: Boolean, messageID: String) {
-        if (messageID.isEmpty()) return
-        if (isPrivate) {
-            AppStateStore.removePrivateMessage(messageID)
-        } else {
-            AppStateStore.removePublicMessage(messageID)
-        }
-    }
-
     private fun publishInfo(force: Boolean) {
         val now = System.currentTimeMillis()
         if (!force && now - lastInfoPublishMs < INFO_REFRESH_MS) return
@@ -778,38 +435,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         _activePublicStreamer.value = streams.values
             .firstOrNull { !it.key.isPrivate && !it.reconnecting }
             ?.nickname
-        _live.value = streams.values.associate { stream ->
-            val stats = stream.assembler.stats()
-            val elapsed = (now - stream.startedAtMs).coerceAtLeast(1L)
-            val config = stream.config
-            stream.message.id to LiveVideoStreamInfo(
-                messageID = stream.message.id,
-                senderNickname = stream.nickname,
-                width = config?.width ?: LiveVideoQuality.LOW.width,
-                height = config?.height ?: LiveVideoQuality.LOW.height,
-                hasAudio = config?.hasAudio == true,
-                startedAtMs = stream.startedAtMs,
-                receivedKbps = stream.receivedBytes * 8.0 / elapsed,
-                loss = stats.recentLoss,
-                waitingForKeyframe = stream.waitingForKeyframe,
-                frozen = stream.lastFrameMs != 0L && now - stream.lastFrameMs > FROZEN_AFTER_MS,
-                reconnecting = stream.reconnecting
-            )
-        }
-    }
-
-    private fun acquireLinkBoost(stream: Stream) {
-        if (!stream.linkBoostHeld) {
-            stream.linkBoostHeld = true
-            com.bitchat.android.mesh.LiveMediaLinkBoost.acquire()
-        }
-    }
-
-    private fun releaseLinkBoost(stream: Stream) {
-        if (stream.linkBoostHeld) {
-            stream.linkBoostHeld = false
-            com.bitchat.android.mesh.LiveMediaLinkBoost.release()
-        }
+        _live.value = streams.values.associate { it.message.id to it.info(now) }
     }
 
     private fun pruneFinished() {

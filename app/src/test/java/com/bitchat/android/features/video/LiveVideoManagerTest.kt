@@ -48,7 +48,7 @@ class LiveVideoManagerTest {
         val content = byteArrayOf(0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70)
         target.writeBytes(content)
 
-        val result = LiveVideoManager.promoteSingleSegment(target, target)
+        val result = LiveVideoRecordings.promoteSingleSegment(target, target)
 
         assertEquals(target.canonicalPath, result.canonicalPath)
         assertTrue("existing replay file must not be deleted when source == target", target.exists())
@@ -63,7 +63,7 @@ class LiveVideoManagerTest {
         val updated = byteArrayOf(9, 8, 7, 6)
         source.writeBytes(updated)
 
-        val result = LiveVideoManager.promoteSingleSegment(source, target)
+        val result = LiveVideoRecordings.promoteSingleSegment(source, target)
 
         assertEquals(target.canonicalPath, result.canonicalPath)
         assertTrue(target.exists())
@@ -148,7 +148,7 @@ class LiveVideoManagerTest {
         val messageID = manager.live.value.keys.single()
         val replayFile = File(tempDir, "video_silence_closed.mp4").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
 
-        // Transition the active stream to a silence-closed FinishedStream entry using reflection
+        // Transition the active stream to a silence-closed FinishedVideoStream entry using reflection
         // to avoid waiting on MediaCodec/AsyncMp4Writer or real wall-clock sleep.
         val streamsField = LiveVideoManager::class.java.getDeclaredField("streams").apply { isAccessible = true }
         val streamsByMsgField = LiveVideoManager::class.java.getDeclaredField("streamsByMessageId").apply { isAccessible = true }
@@ -167,8 +167,8 @@ class LiveVideoManagerTest {
         LiveVideoManager::class.java.getDeclaredMethod("publishInfo", Boolean::class.javaPrimitiveType)
             .apply { isAccessible = true }
             .invoke(manager, true)
-        val finishedClass = Class.forName("${LiveVideoManager::class.java.name}\$FinishedStream")
-        val recordedClass = Class.forName("${LiveVideoManager::class.java.name}\$RecordedSegment")
+        val finishedClass = FinishedVideoStream::class.java
+        val recordedClass = RecordedSegment::class.java
         val recordedSegment = recordedClass.getDeclaredConstructor(File::class.java, Long::class.javaPrimitiveType)
             .apply { isAccessible = true }
             .newInstance(replayFile, 0L)

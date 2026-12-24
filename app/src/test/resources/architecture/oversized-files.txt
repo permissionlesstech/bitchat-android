@@ -16,7 +16,6 @@
 871 app/src/main/java/com/bitchat/android/ui/ChatScreen.kt
 861 app/src/main/java/com/bitchat/android/ui/media/MediaCaptureSheet.kt
 852 app/src/main/java/com/bitchat/android/MainActivity.kt
-825 app/src/main/java/com/bitchat/android/features/video/LiveVideoManager.kt
 824 app/src/main/java/com/bitchat/android/ui/GroupSheets.kt
 796 core/mesh/src/main/java/com/bitchat/android/noise/NoiseSessionManager.kt
 792 core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothGattClientManager.kt
