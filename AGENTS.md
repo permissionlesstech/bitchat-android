@@ -58,12 +58,13 @@ Navigation 3, Hilt DI, services, BLE/Wi-Fi mesh, Nostr, geohash, private groups,
 and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
 `:core:domain` (models & message identities), `:core:designsystem` (palette,
 peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and five layers, each
-built only on the one before it: `:core:protocol` (wire format), `:core:identity`
-(keys, Noise, favorites, panic wipe), `:core:conversations` (message state and
-storage, received files, spam), `:core:voice` (live voice, walkie-talkie), and
-`:core:mesh` (mesh engine, BLE, peers, gossip sync). Shared Gradle conventions
-live in `build-logic/`. Module resources live in `src/main/` and JVM tests in
-`src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
+built only on the one before it: `:core:protocol` (wire format, packet and peer
+models), `:core:identity` (keys, Noise, favorites, panic wipe),
+`:core:conversations` (contacts, message state and storage, received files, spam),
+`:core:voice` (live voice, walkie-talkie), and `:core:mesh` (mesh engine, BLE,
+peers, gossip sync, notices). Shared Gradle conventions live in `build-logic/`.
+Module resources live in `src/main/` and JVM tests in `src/test/`. Specifications
+are in `docs/`; tooling is in `tools/`.
 
 In `app/`, screens live in `ui/<feature>/` (`ui/chat/`, `ui/people/`, ...) and the
 components they share in `core/ui/`. Logic that needs no Compose lives outside `ui/`, for
