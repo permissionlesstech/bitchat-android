@@ -24,6 +24,7 @@ import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouter
 import com.bitchat.android.services.routing.MessageRouterAccess
 import kotlinx.coroutines.CoroutineScope
@@ -166,6 +167,7 @@ class NostrNip17InteropSimulationTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
+                favoritesAccess = FavoritesAccess(app),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -333,6 +335,7 @@ class NostrNip17InteropSimulationTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
+                favoritesAccess = FavoritesAccess(app),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -451,6 +454,7 @@ class NostrNip17InteropSimulationTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
+                favoritesAccess = FavoritesAccess(app),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -510,6 +514,7 @@ class NostrNip17InteropSimulationTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
+                favoritesAccess = FavoritesAccess(app),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -618,6 +623,7 @@ class NostrNip17InteropSimulationTest {
                     on { getMyPeerID() } doReturn "1122334455667788"
                 },
                 routerAccess = MessageRouterAccess(app),
+                favoritesAccess = FavoritesAccess(app),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -694,6 +700,7 @@ class NostrNip17InteropSimulationTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
+                favoritesAccess = FavoritesAccess(app),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -926,6 +933,7 @@ class NostrNip17InteropSimulationTest {
                     dataManager = dataManager,
                     noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                     routerAccess = MessageRouterAccess(app),
+                    favoritesAccess = FavoritesAccess(app),
                     strings = EnglishStrings
                 ),
                 updateDeliveryStatus = { _, _ -> },

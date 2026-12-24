@@ -2,16 +2,16 @@ package com.bitchat.android.chat
 
 import android.util.Log
 import com.bitchat.android.R
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.identity.ContactIdentityResolver
-import com.bitchat.android.identity.PeerFingerprintManager
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.identity.PeerFingerprintManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouterAccess
 import java.util.Date
 
@@ -26,6 +26,7 @@ class PrivateChatManager(
     private val noiseSessionDelegate: NoiseSessionDelegate,
     private val strings: AppStrings,
     routerAccess: MessageRouterAccess,
+    private val favoritesAccess: FavoritesAccess,
     trackUnreadMessages: Boolean = true,
     hasReadReceiptBeenSent: (messageID: String) -> Boolean = { false },
     markMessageReadLocally: (messageID: String) -> Unit = {}
@@ -40,7 +41,7 @@ class PrivateChatManager(
     private val blocking = PeerBlocking(
         state, messageManager, dataManager, strings, fingerprintManager, routerAccess
     )
-    private val favorites = PeerFavorites(state, dataManager, fingerprintManager)
+    private val favorites = PeerFavorites(state, dataManager, fingerprintManager, favoritesAccess)
     private val inbox = PrivateMessageInbox(
         state = state,
         messageManager = messageManager,
@@ -301,7 +302,7 @@ class PrivateChatManager(
                 tryMergeKeys.add(noiseHex)
             }
             try {
-                FavoritesPersistenceService.shared.findNostrPubkey(noiseKey)
+                favoritesAccess.current.findNostrPubkey(noiseKey)
                     ?.let { ContactIdentityResolver.nostrAliasForPubkey(it) }
                     ?.let { tryMergeKeys.add(it) }
             } catch (_: Exception) { }

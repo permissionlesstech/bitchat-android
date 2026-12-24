@@ -8,10 +8,6 @@ import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.VerificationHandler
 import com.bitchat.android.chat.media.MediaSendingManager
-import com.bitchat.android.conversations.AppStateStore
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.conversations.SeenMessageStore
-import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.TransferProgressManager
@@ -21,7 +17,11 @@ import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.dm.NostrTransport
 import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.services.routing.MessageRouter
 import com.bitchat.android.services.routing.MessageRouterAccess
@@ -62,6 +62,7 @@ class ChatSessionStartup @Inject constructor(
     private val powerManager: PowerManager,
     private val meshAccess: MeshAccess,
     private val routerAccess: MessageRouterAccess,
+    private val favoritesAccess: FavoritesAccess,
     private val sessionScope: ChatSessionScope
 ) {
     private val started = AtomicBoolean(false)
@@ -213,7 +214,7 @@ class ChatSessionStartup @Inject constructor(
         }
 
         geohashSession.initialize()
-        FavoritesPersistenceService.initialize(application)
+        favoritesAccess.initialize()
         contactFavorites.refreshPeerFavoritedUs()
         conversationDirectory.registerFavoritesListener()
         verificationHandler.loadVerifiedFingerprints()

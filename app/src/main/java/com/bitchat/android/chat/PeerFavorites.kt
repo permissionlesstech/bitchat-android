@@ -1,17 +1,18 @@
 package com.bitchat.android.chat
 
 import android.util.Log
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.PeerFingerprintManager
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 
 /** Marks people as favorites by the fingerprint of their mesh identity. */
 internal class PeerFavorites(
     private val state: ChatState,
     private val dataManager: DataManager,
-    private val fingerprintManager: PeerFingerprintManager
+    private val fingerprintManager: PeerFingerprintManager,
+    private val favoritesAccess: FavoritesAccess
 ) {
     private companion object {
         const val TAG = "PeerFavorites"
@@ -59,7 +60,7 @@ internal class PeerFavorites(
         }
 
         val persistedFavorite = try {
-            FavoritesPersistenceService.shared.getFavoriteStatus(peerID)?.isFavorite == true
+            favoritesAccess.current.getFavoriteStatus(peerID)?.isFavorite == true
         } catch (_: Exception) {
             false
         }

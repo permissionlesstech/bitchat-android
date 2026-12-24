@@ -1,19 +1,19 @@
 package com.bitchat.android.chat
 
-import com.bitchat.android.conversations.AppStateStore
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.conversations.GeohashAliasRegistry
-import com.bitchat.android.identity.ContactIdentityResolver
-import com.bitchat.android.identity.VerificationService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
 import android.content.Context
 import com.bitchat.android.R
-import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.noise.NoiseSession
+import com.bitchat.android.conversations.GeohashAliasRegistry
+import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.services.FavoritesAccess
+import com.bitchat.android.identity.VerificationService
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.CoroutineScope
@@ -53,8 +53,9 @@ class VerificationHandler(
     private val state: ChatState,
     private val notificationManager: NotificationManager,
     private val messageManager: MessageManager,
+    private val favoritesAccess: FavoritesAccess,
     private val findNoiseKeyByNostrPubkey: (String) -> ByteArray? = {
-        FavoritesPersistenceService.shared.findNoiseKey(it)
+        favoritesAccess.current.findNoiseKey(it)
     }
 ) {
     // Helper to get current mesh service (may change after panic clear)
@@ -281,7 +282,7 @@ class VerificationHandler(
                         return fingerprintFromNoiseHex(noiseHex)?.also { identityManager.cacheNoiseFingerprint(noiseHex, it) }
                     }
                     val favorite = try {
-                        FavoritesPersistenceService.shared.getFavoriteStatus(peerID)
+                        favoritesAccess.current.getFavoriteStatus(peerID)
                     } catch (_: Exception) {
                         null
                     }
@@ -290,7 +291,7 @@ class VerificationHandler(
                 peerID.startsWith("nostr_") -> {
                     val pubHex = GeohashAliasRegistry.get(peerID)
                     val noiseKey = pubHex?.let {
-                        FavoritesPersistenceService.shared.findNoiseKey(it)
+                        favoritesAccess.current.findNoiseKey(it)
                     }
                     noiseKey?.let {
                         val noiseHex = it.hexEncodedString()
@@ -323,7 +324,7 @@ class VerificationHandler(
                         return fingerprintFromNoiseHex(noiseHex)?.also { identityManager.cacheNoiseFingerprint(noiseHex, it) }
                     }
                     val favorite = try {
-                        FavoritesPersistenceService.shared.getFavoriteStatus(peerID)
+                        favoritesAccess.current.getFavoriteStatus(peerID)
                     } catch (_: Exception) {
                         null
                     }
@@ -379,8 +380,8 @@ class VerificationHandler(
         attempt {
             ContactIdentityResolver.bytesFromHex(peerID)
                 ?.takeIf { ContactIdentityResolver.isNoiseKeyHex(peerID) }
-                ?.let(FavoritesPersistenceService.shared::getFavoriteStatus)
-                ?: FavoritesPersistenceService.shared.getFavoriteStatus(peerID)
+                ?.let(favoritesAccess.current::getFavoriteStatus)
+                ?: favoritesAccess.current.getFavoriteStatus(peerID)
         }?.peerNickname.usable()?.let { return it }
 
         val conversationIDs = setOfNotNull(peerID, contact?.conversationID)

@@ -4,11 +4,11 @@ import android.util.Log
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.uniquePeerIDForNickname
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
@@ -23,7 +23,8 @@ class ContactFavorites @Inject constructor(
     private val privateChatManager: PrivateChatManager,
     private val identityManager: SecureIdentityStateManager,
     private val meshAccess: MeshAccess,
-    private val routerAccess: MessageRouterAccess
+    private val routerAccess: MessageRouterAccess,
+    private val favoritesAccess: FavoritesAccess
 ) {
     companion object {
         private const val TAG = "ContactFavorites"
@@ -61,7 +62,7 @@ class ContactFavorites @Inject constructor(
             } else if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
                 noiseKey = ContactIdentityResolver.bytesFromHex(peerID)
                 val rel = noiseKey?.let {
-                    FavoritesPersistenceService.shared.getFavoriteStatus(it)
+                    favoritesAccess.current.getFavoriteStatus(it)
                 }
                 if (rel != null) nickname = rel.peerNickname
             } else {
@@ -74,7 +75,7 @@ class ContactFavorites @Inject constructor(
                 val fingerprint = identityManager.generateFingerprint(noiseKey)
                 val isNowFavorite = dataManager.favoritePeers.contains(fingerprint)
 
-                FavoritesPersistenceService.shared.updateFavoriteStatus(
+                favoritesAccess.current.updateFavoriteStatus(
                     noisePublicKey = noiseKey,
                     nickname = nickname,
                     isFavorite = isNowFavorite
@@ -91,7 +92,7 @@ class ContactFavorites @Inject constructor(
 
     fun refreshPeerFavoritedUs() {
         try {
-            val fingerprints = FavoritesPersistenceService.shared
+            val fingerprints = favoritesAccess.current
                 .getAllRelationships()
                 .filter { it.theyFavoritedUs }
                 .mapNotNull { relationship ->

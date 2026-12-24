@@ -45,6 +45,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.Date
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
@@ -65,6 +66,7 @@ class PrivateChatManagerTest {
             dataManager = dataManager,
             noiseSessionDelegate = mock(),
             routerAccess = MessageRouterAccess(RuntimeEnvironment.getApplication()),
+            favoritesAccess = FavoritesAccess(RuntimeEnvironment.getApplication()),
             strings = EnglishStrings
         )
     }
@@ -114,6 +116,7 @@ class PrivateChatManagerTest {
             noiseSessionDelegate = mock(),
             trackUnreadMessages = false,
             routerAccess = MessageRouterAccess(RuntimeEnvironment.getApplication()),
+            favoritesAccess = FavoritesAccess(RuntimeEnvironment.getApplication()),
             strings = EnglishStrings
         )
         val message = BitchatMessage(
@@ -222,6 +225,7 @@ class PrivateChatManagerTest {
             noiseSessionDelegate = mock(),
             hasReadReceiptBeenSent = { it == oldMessage.id },
             routerAccess = MessageRouterAccess(RuntimeEnvironment.getApplication()),
+            favoritesAccess = FavoritesAccess(RuntimeEnvironment.getApplication()),
             strings = EnglishStrings
         )
         state.setNickname("bob")

@@ -47,6 +47,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import java.util.Date
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 
 @RunWith(RobolectricTestRunner::class)
 class CommandProcessorTest {
@@ -82,6 +83,7 @@ class CommandProcessorTest {
         dataManager = DataManager(context = context),
         noiseSessionDelegate = mock<NoiseSessionDelegate>(),
         routerAccess = MessageRouterAccess(context),
+        favoritesAccess = FavoritesAccess(context),
         strings = EnglishStrings
       ),
       strings = EnglishStrings,
@@ -331,6 +333,7 @@ class CommandProcessorTest {
         noiseSessionDelegate = mock<NoiseSessionDelegate>(),
         markMessageReadLocally = locallyRead::add,
         routerAccess = MessageRouterAccess(context),
+        favoritesAccess = FavoritesAccess(context),
         strings = EnglishStrings
       ),
       strings = EnglishStrings,
@@ -405,6 +408,7 @@ class CommandProcessorTest {
         dataManager = dataManager,
         noiseSessionDelegate = mock<NoiseSessionDelegate>(),
         routerAccess = MessageRouterAccess(context),
+        favoritesAccess = FavoritesAccess(context),
         strings = EnglishStrings
       ),
       strings = EnglishStrings,
@@ -580,6 +584,7 @@ class CommandProcessorTest {
       contactFavorites = mock(),
       meshAccess = meshAccess,
       routerAccess = MessageRouterAccess(context),
+      favoritesAccess = FavoritesAccess(context),
       sessionScope = sessionScope,
       mediaSendingManager = mock(),
       conversationListPreferences = mock()

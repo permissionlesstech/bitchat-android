@@ -10,11 +10,12 @@ import com.bitchat.android.chat.QrScan
 import com.bitchat.android.chat.VerificationHandler
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.identity.SecureIdentityStateManager
-import com.bitchat.android.identity.VerificationService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.FavoritesAccess
+import com.bitchat.android.identity.VerificationService
 import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -80,7 +81,8 @@ class QrScanTest {
             identityManager = SecureIdentityStateManager(prefs, testOnly = true),
             state = state,
             notificationManager = mock<NotificationManager>(),
-            messageManager = MessageManager(state)
+            messageManager = MessageManager(state),
+            favoritesAccess = FavoritesAccess(context)
         )
     }
 

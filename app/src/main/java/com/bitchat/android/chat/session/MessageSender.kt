@@ -19,7 +19,6 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageAuthor
 import android.app.Application
 import com.bitchat.android.R
-import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
@@ -32,6 +31,7 @@ import com.bitchat.android.nostr.dm.AccountNostrConversations
 import com.bitchat.android.nostr.dm.NostrPeerInteropStore
 import com.bitchat.android.services.ConversationAliasResolver
 import com.bitchat.android.services.ConversationListPreferences
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouter
 import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.hilt.android.scopes.ActivityRetainedScoped
@@ -68,6 +68,7 @@ class MessageSender @Inject constructor(
     private val conversationListPreferences: ConversationListPreferences,
     private val meshAccess: MeshAccess,
     private val routerAccess: MessageRouterAccess,
+    private val favoritesAccess: FavoritesAccess,
     private val sessionScope: ChatSessionScope
 ) : CommandHost {
 
@@ -450,7 +451,7 @@ class MessageSender @Inject constructor(
                         ?: GeohashAliasRegistry.get(alias)
                 },
                 findNoiseKeyForNostr = { key ->
-                    FavoritesPersistenceService.shared.findNoiseKey(key)
+                    favoritesAccess.current.findNoiseKey(key)
                 }
             )
         )

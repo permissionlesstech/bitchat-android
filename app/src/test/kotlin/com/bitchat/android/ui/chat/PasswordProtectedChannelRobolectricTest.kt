@@ -34,6 +34,7 @@ import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouterAccess
 
 /**
@@ -67,7 +68,8 @@ class PasswordProtectedChannelRobolectricTest {
             PrivateChatManager(
                 state, messages, DataManager(context), mock<NoiseSessionDelegate>(),
                 strings = EnglishStrings,
-                routerAccess = MessageRouterAccess(context)
+                routerAccess = MessageRouterAccess(context),
+                favoritesAccess = FavoritesAccess(context)
             ),
             strings = EnglishStrings,
             routerAccess = MessageRouterAccess(context)

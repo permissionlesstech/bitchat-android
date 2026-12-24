@@ -19,7 +19,6 @@ import android.view.accessibility.AccessibilityManager
 import android.os.Build
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesChangeListener
-import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
@@ -28,6 +27,7 @@ import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.conversations.DeletedPrivateConversation
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.service.notifications.NotificationManager
@@ -91,6 +91,7 @@ class ConversationDirectory @Inject constructor(
     private val groupRuntime: GroupRuntime,
     private val meshAccess: MeshAccess,
     private val routerAccess: MessageRouterAccess,
+    private val favoritesAccess: FavoritesAccess,
     private val sessionScope: ChatSessionScope
 ) {
     companion object {
@@ -285,9 +286,7 @@ class ConversationDirectory @Inject constructor(
             _deletionNotice.value?.let(::dismissDeletionNotice)
             if (favoriteRelationshipListenerRegistered) {
                 runCatching {
-                    FavoritesPersistenceService.shared.removeListener(
-                        favoriteRelationshipChangeListener
-                    )
+                    favoritesAccess.current.removeListener(favoriteRelationshipChangeListener)
                 }
                 favoriteRelationshipListenerRegistered = false
             }
@@ -297,7 +296,7 @@ class ConversationDirectory @Inject constructor(
     fun registerFavoritesListener() {
         if (favoriteRelationshipListenerRegistered) return
         try {
-            FavoritesPersistenceService.shared.addListener(favoriteRelationshipChangeListener)
+            favoritesAccess.current.addListener(favoriteRelationshipChangeListener)
             favoriteRelationshipListenerRegistered = true
         } catch (_: Exception) { }
     }

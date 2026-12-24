@@ -24,6 +24,7 @@ import com.bitchat.android.language.appStrings
 import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.service.notifications.NotificationManager
 import dagger.Lazy
 import dagger.Module
@@ -116,6 +117,7 @@ object ChatSessionModule {
         noiseSessionDelegate: NoiseSessionDelegate,
         strings: AppStrings,
         routerAccess: MessageRouterAccess,
+        favoritesAccess: FavoritesAccess,
         seenMessageStore: SeenMessageStore
     ): PrivateChatManager = PrivateChatManager(
         state = state,
@@ -124,6 +126,7 @@ object ChatSessionModule {
         noiseSessionDelegate = noiseSessionDelegate,
         strings = strings,
         routerAccess = routerAccess,
+        favoritesAccess = favoritesAccess,
         hasReadReceiptBeenSent = { messageID ->
             seenMessageStore.hasReadReceiptBeenSent(messageID)
         },
@@ -166,7 +169,8 @@ object ChatSessionModule {
         identityManager: SecureIdentityStateManager,
         state: ChatState,
         notificationManager: NotificationManager,
-        messageManager: MessageManager
+        messageManager: MessageManager,
+        favoritesAccess: FavoritesAccess
     ): VerificationHandler = VerificationHandler(
         context = context,
         scope = sessionScope.scope,
@@ -174,7 +178,8 @@ object ChatSessionModule {
         identityManager = identityManager,
         state = state,
         notificationManager = notificationManager,
-        messageManager = messageManager
+        messageManager = messageManager,
+        favoritesAccess = favoritesAccess
     )
 
     @Provides

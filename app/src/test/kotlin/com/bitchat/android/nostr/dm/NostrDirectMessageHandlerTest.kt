@@ -22,6 +22,7 @@ import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.conversations.NotificationTextUtils
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +97,7 @@ class NostrDirectMessageHandlerTest {
             dataManager = dataManager,
             noiseSessionDelegate = mock<NoiseSessionDelegate>(),
             routerAccess = MessageRouterAccess(application),
+            favoritesAccess = FavoritesAccess(application),
             strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
@@ -167,6 +169,7 @@ class NostrDirectMessageHandlerTest {
             dataManager = dataManager,
             noiseSessionDelegate = mock<NoiseSessionDelegate>(),
             routerAccess = MessageRouterAccess(application),
+            favoritesAccess = FavoritesAccess(application),
             strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
@@ -228,6 +231,7 @@ class NostrDirectMessageHandlerTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
+                favoritesAccess = FavoritesAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -288,6 +292,7 @@ class NostrDirectMessageHandlerTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
+                favoritesAccess = FavoritesAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -390,6 +395,7 @@ class NostrDirectMessageHandlerTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
+                favoritesAccess = FavoritesAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -460,6 +466,7 @@ class NostrDirectMessageHandlerTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
+                favoritesAccess = FavoritesAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -657,6 +664,7 @@ class NostrDirectMessageHandlerTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
+                favoritesAccess = FavoritesAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },

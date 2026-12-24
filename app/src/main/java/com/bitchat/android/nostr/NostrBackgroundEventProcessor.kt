@@ -27,6 +27,7 @@ import com.bitchat.android.service.notifications.ChannelAttention
 import com.bitchat.android.service.notifications.ChannelNotificationMatcher
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouterAccess
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,7 @@ internal class NostrBackgroundEventProcessor(
         },
         strings = application.appStrings(),
         routerAccess = MessageRouterAccess(application),
+        favoritesAccess = FavoritesAccess(application),
         trackUnreadMessages = false
     )
     private val notifications by lazy {

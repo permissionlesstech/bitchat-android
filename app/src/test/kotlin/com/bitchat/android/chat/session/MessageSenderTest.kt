@@ -73,6 +73,7 @@ class MessageSenderTest {
             conversationListPreferences = mock(),
             meshAccess = meshAccess,
             routerAccess = mock(),
+            favoritesAccess = mock(),
             sessionScope = ChatSessionScope.forTest(scope)
         )
     }
