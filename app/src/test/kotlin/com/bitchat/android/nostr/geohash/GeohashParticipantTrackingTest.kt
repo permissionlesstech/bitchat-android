@@ -57,7 +57,7 @@ class GeohashParticipantTrackingTest {
         // Every test reuses this sender and message; unrelated test history must not hide it.
         SpamFilter.shared.reset()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        state = ChatState(scope)
+        state = ChatState(scope, AppStateStore)
         dataManager = DataManager(application)
         repo = GeohashRepository(application, state, dataManager, scope, store)
         repo.setCurrentGeohash(geohash)
@@ -124,7 +124,7 @@ class GeohashParticipantTrackingTest {
     fun `a recreated UI hydrates chat participants and follows shared clearing`() = runBlocking {
         receiveChat()
 
-        val recreatedState = ChatState(scope)
+        val recreatedState = ChatState(scope, AppStateStore)
         val recreatedRepo = GeohashRepository(application, recreatedState, dataManager, scope, store)
         recreatedRepo.setCurrentGeohash(geohash)
         recreatedRepo.observeParticipants()
@@ -191,7 +191,7 @@ class GeohashParticipantTrackingTest {
     fun `shared participant publication does not wait for the UI projection lock`() = runTest {
         val sharedStore = GeohashParticipantStore { now }
         val foregroundScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
-        val foregroundState = ChatState(foregroundScope)
+        val foregroundState = ChatState(foregroundScope, AppStateStore)
         val foregroundRepo = GeohashRepository(application, foregroundState, dataManager, foregroundScope, sharedStore)
         foregroundRepo.setCurrentGeohash(geohash)
         foregroundRepo.observeParticipants()
@@ -221,9 +221,9 @@ class GeohashParticipantTrackingTest {
     @Test
     fun `service participant bursts publish one foreground snapshot per interval`() = runTest {
         val sharedStore = GeohashParticipantStore { now }
-        val foregroundState = ChatState(backgroundScope)
+        val foregroundState = ChatState(backgroundScope, AppStateStore)
         val foregroundRepo = GeohashRepository(application, foregroundState, dataManager, backgroundScope, sharedStore)
-        val serviceRepo = GeohashRepository(application, ChatState(backgroundScope), dataManager, backgroundScope, sharedStore)
+        val serviceRepo = GeohashRepository(application, ChatState(backgroundScope, AppStateStore), dataManager, backgroundScope, sharedStore)
         foregroundRepo.setCurrentGeohash(geohash)
         foregroundRepo.observeParticipants()
         val snapshots = mutableListOf<Int>()

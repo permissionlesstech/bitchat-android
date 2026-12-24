@@ -58,11 +58,11 @@ class PrivateChatManagerTest {
     @Before
     fun setUp() {
         AppStateStore.clear()
-        state = ChatState(TestScope())
+        state = ChatState(TestScope(), AppStateStore)
         dataManager = DataManager(RuntimeEnvironment.getApplication())
         manager = PrivateChatManager(
             state = state,
-            messageManager = MessageManager(state),
+            messageManager = MessageManager(state, AppStateStore),
             dataManager = dataManager,
             noiseSessionDelegate = mock(),
             routerAccess = MessageRouterAccess(RuntimeEnvironment.getApplication()),
@@ -111,7 +111,7 @@ class PrivateChatManagerTest {
     fun `headless Nostr processing stores messages without retaining UI unread work`() {
         val headlessManager = PrivateChatManager(
             state = state,
-            messageManager = MessageManager(state),
+            messageManager = MessageManager(state, AppStateStore),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
             trackUnreadMessages = false,
@@ -220,7 +220,7 @@ class PrivateChatManagerTest {
         val meshService = mock<MeshService>()
         manager = PrivateChatManager(
             state = state,
-            messageManager = MessageManager(state),
+            messageManager = MessageManager(state, AppStateStore),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
             hasReadReceiptBeenSent = { it == oldMessage.id },

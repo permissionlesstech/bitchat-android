@@ -3,6 +3,7 @@ package com.bitchat.android.chat
 import androidx.annotation.StringRes
 import android.util.Log
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.conversations.AppStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
@@ -32,7 +33,8 @@ data class CommandSuggestion(
  * Contains all the observable state for the chat system
  */
 class ChatState(
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    private val appStateStore: AppStateStore
 ) {
     
     // Core messages and peer state
@@ -190,7 +192,7 @@ class ChatState(
     
     fun setNickname(nickname: String) {
         _nickname.value = nickname
-        com.bitchat.android.conversations.AppStateStore.setNickname(nickname)
+        appStateStore.setNickname(nickname)
     }
     
     fun setIsConnected(connected: Boolean) {
@@ -203,7 +205,7 @@ class ChatState(
     
     fun setSelectedPrivateChatPeer(peerID: String?) {
         _selectedPrivateChatPeer.value = peerID
-        com.bitchat.android.conversations.AppStateStore.setSelectedPrivateChatPeer(peerID)
+        appStateStore.setSelectedPrivateChatPeer(peerID)
     }
     
     fun setUnreadPrivateMessages(unread: Set<String>) {

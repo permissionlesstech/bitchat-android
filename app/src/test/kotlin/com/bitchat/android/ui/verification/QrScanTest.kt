@@ -14,6 +14,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.identity.VerificationService
 import com.bitchat.android.util.hexEncodedString
@@ -71,7 +72,7 @@ class QrScanTest {
 
     private fun TestScope.scanner(connected: Boolean = true): VerificationHandler {
         val scope = TestScope(UnconfinedTestDispatcher(testScheduler)).backgroundScope
-        val state = ChatState(scope)
+        val state = ChatState(scope, AppStateStore)
         if (connected) state.setConnectedPeers(listOf(peerID))
         val prefs = context.getSharedPreferences("qr-scan-test", Context.MODE_PRIVATE)
         return VerificationHandler(
@@ -81,8 +82,9 @@ class QrScanTest {
             identityManager = SecureIdentityStateManager(prefs, testOnly = true),
             state = state,
             notificationManager = mock<NotificationManager>(),
-            messageManager = MessageManager(state),
-            favoritesAccess = FavoritesAccess(context)
+            messageManager = MessageManager(state, AppStateStore),
+            favoritesAccess = FavoritesAccess(context),
+            appStateStore = AppStateStore
         )
     }
 

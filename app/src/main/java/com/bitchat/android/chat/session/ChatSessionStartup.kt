@@ -63,6 +63,7 @@ class ChatSessionStartup @Inject constructor(
     private val meshAccess: MeshAccess,
     private val routerAccess: MessageRouterAccess,
     private val favoritesAccess: FavoritesAccess,
+    private val appStateStore: AppStateStore,
     private val sessionScope: ChatSessionScope
 ) {
     private val started = AtomicBoolean(false)
@@ -76,8 +77,8 @@ class ChatSessionStartup @Inject constructor(
         loadPersistedState()
         announcePanicOutcomeIfPresent()
         ContactDirectory.initialize(application) { MeshServiceHolder.unifiedMeshService }
-        AppStateStore.canonicalizePrivateChats()
-        AppStateStore.reloadConversationPersistence(application)
+        appStateStore.canonicalizePrivateChats()
+        appStateStore.reloadConversationPersistence(application)
 
         try {
             val router = routerAccess.bind(meshAccess.unified)
@@ -100,7 +101,7 @@ class ChatSessionStartup @Inject constructor(
 
         scope.launch {
             try {
-                AppStateStore.peers.collect { peers ->
+                appStateStore.peers.collect { peers ->
                     state.setConnectedPeers(peers)
                     state.setIsConnected(peers.isNotEmpty())
                 }
@@ -108,7 +109,7 @@ class ChatSessionStartup @Inject constructor(
         }
         scope.launch {
             try {
-                AppStateStore.publicMessages.collect { msgs ->
+                appStateStore.publicMessages.collect { msgs ->
                     state.setMessages(msgs)
                 }
             } catch (_: Exception) { }
@@ -116,8 +117,8 @@ class ChatSessionStartup @Inject constructor(
         scope.launch {
             try {
                 combine(
-                    AppStateStore.privateMessages,
-                    AppStateStore.unreadPrivateMessageCounts
+                    appStateStore.privateMessages,
+                    appStateStore.unreadPrivateMessageCounts
                 ) { byPeer, unreadCounts -> byPeer to unreadCounts }
                     .collect { (byPeer, unreadCounts) ->
                         val (canonicalChats, unreadConversationIDs) = withContext(Dispatchers.IO) {
@@ -128,7 +129,7 @@ class ChatSessionStartup @Inject constructor(
                                         messages.any { message ->
                                             !message.isFromSelf(meshAccess.myPeerID) &&
                                                 !message.isAppNotice &&
-                                                !AppStateStore.isPrivateMessageRead(message.id) &&
+                                                !appStateStore.isPrivateMessageRead(message.id) &&
                                                 !seenMessageStore.hasBeenReadLocally(message.id)
                                         }
                                     }
@@ -147,7 +148,7 @@ class ChatSessionStartup @Inject constructor(
         }
         scope.launch {
             try {
-                AppStateStore.channelMessages.collect { byChannel ->
+                appStateStore.channelMessages.collect { byChannel ->
                     state.setChannelMessages(byChannel)
                 }
             } catch (_: Exception) { }

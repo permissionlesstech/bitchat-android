@@ -14,6 +14,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.TransferProgressEvent
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.conversations.AppStateStore
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ class MediaSendingManager(
     channelManager: ChannelManager,
     private val scope: CoroutineScope,
     internetMedia: InternetMediaSender,
+    appStateStore: AppStateStore,
     /** Resolves localized notices shown in the conversation, e.g. `Context::getString`. */
     getString: (Int) -> String,
     mediaWorkDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -69,7 +71,8 @@ class MediaSendingManager(
     private val fileSender =
         MediaFileSender(privateMedia, publicMedia, messages, getString, mediaWorkDispatcher)
     private val failedRetry = FailedMediaRetry(
-        scope, retriedMessages, meshMedia, fileSender, messages, getString, mediaWorkDispatcher
+        scope, retriedMessages, meshMedia, fileSender, messages, getString, mediaWorkDispatcher,
+        appStateStore
     )
 
     val legacyPrivateMediaConsent: StateFlow<LegacyPrivateMediaConsentRequest?> =

@@ -7,6 +7,7 @@ import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrKind
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -43,9 +44,9 @@ class GeohashMessageHandlerSignatureTest {
     @Before
     fun setup() {
         com.bitchat.android.conversations.AppStateStore.clear()
-        chatState = ChatState(scope = testScope)
+        chatState = ChatState(scope = testScope, appStateStore = AppStateStore)
         dataManager = DataManager(context = application)
-        messageManager = MessageManager(state = chatState)
+        messageManager = MessageManager(state = chatState, appStateStore = AppStateStore)
         repo = GeohashRepository(application, chatState, dataManager, testScope)
         handler = GeohashMessageHandler(
             application = application,

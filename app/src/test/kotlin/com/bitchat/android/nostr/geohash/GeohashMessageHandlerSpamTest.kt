@@ -7,6 +7,7 @@ import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrKind
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,14 +37,14 @@ class GeohashMessageHandlerSpamTest {
     fun setup() {
         com.bitchat.android.conversations.AppStateStore.clear()
         SpamFilter.shared.reset()
-        chatState = ChatState(scope = testScope)
+        chatState = ChatState(scope = testScope, appStateStore = AppStateStore)
         val dataManager = DataManager(context = application)
         handler = GeohashMessageHandler(
             application = application,
             repo = GeohashRepository(application, chatState, dataManager, testScope),
             scope = testScope,
             dataManager = dataManager,
-            addChannelMessage = MessageManager(state = chatState)::addChannelMessage,
+            addChannelMessage = MessageManager(state = chatState, appStateStore = AppStateStore)::addChannelMessage,
             signatureVerificationDispatcher = testDispatcher,
             spamFilterDispatcher = testDispatcher
         )
@@ -90,13 +91,13 @@ class GeohashMessageHandlerSpamTest {
             }
         }
         val dataManager = DataManager(context = application)
-        val localState = ChatState(scope = testScope)
+        val localState = ChatState(scope = testScope, appStateStore = AppStateStore)
         val localHandler = GeohashMessageHandler(
             application = application,
             repo = GeohashRepository(application, localState, dataManager, testScope),
             scope = testScope,
             dataManager = dataManager,
-            addChannelMessage = MessageManager(state = localState)::addChannelMessage,
+            addChannelMessage = MessageManager(state = localState, appStateStore = AppStateStore)::addChannelMessage,
             signatureVerificationDispatcher = testDispatcher,
             spamFilterDispatcher = spamDispatcher
         )

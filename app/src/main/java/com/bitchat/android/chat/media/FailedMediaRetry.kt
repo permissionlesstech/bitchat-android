@@ -23,7 +23,8 @@ internal class FailedMediaRetry(
     private val fileSender: MediaFileSender,
     private val messages: MediaChatMessages,
     private val getString: (Int) -> String,
-    private val mediaWorkDispatcher: CoroutineDispatcher
+    private val mediaWorkDispatcher: CoroutineDispatcher,
+    private val appStateStore: AppStateStore
 ) {
     /**
      * Sends a failed private photo, voice note or file again, unless it arrived after all or is
@@ -37,7 +38,7 @@ internal class FailedMediaRetry(
         if (!retriedMessages.start(filePath, message)) return
         scope.launch {
             try {
-                if (!AppStateStore.isFailedPrivateMessage(message.id)) return@launch
+                if (!appStateStore.isFailedPrivateMessage(message.id)) return@launch
                 val exists = withContext(mediaWorkDispatcher) { File(filePath).isFile }
                 if (!exists) {
                     messages.addPrivateMediaSystemMessage(

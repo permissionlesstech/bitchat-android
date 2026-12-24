@@ -2,9 +2,9 @@ package com.bitchat.android.chat
 
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.model.PeerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -25,6 +25,7 @@ import org.mockito.kotlin.whenever
 import java.util.Date
 import java.util.concurrent.atomic.AtomicInteger
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.routing.MessageRouterAccess
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,9 +45,9 @@ class MeshDelegateHandlerStateContractTest {
     fun setUp() {
         scope = TestScope(UnconfinedTestDispatcher())
         com.bitchat.android.conversations.AppStateStore.clear()
-        state = ChatState(scope)
+        state = ChatState(scope, AppStateStore)
         state.setNickname("Résumé")
-        messages = MessageManager(state)
+        messages = MessageManager(state, AppStateStore)
         channels = mock()
         privateChats = mock()
         notifications = mock()
@@ -66,7 +67,8 @@ class MeshDelegateHandlerStateContractTest {
             markMessageReadLocally = locallyReadMessageIDs::add,
             reconciliationDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
             strings = EnglishStrings,
-            routerAccess = MessageRouterAccess(mock())
+            routerAccess = MessageRouterAccess(mock()),
+            appStateStore = AppStateStore
         )
     }
 

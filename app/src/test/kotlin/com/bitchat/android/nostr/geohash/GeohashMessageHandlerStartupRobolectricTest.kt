@@ -8,6 +8,7 @@ import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrKind
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -53,7 +54,7 @@ class GeohashMessageHandlerStartupRobolectricTest {
 
         val dispatcher = UnconfinedTestDispatcher()
         val scope = TestScope(dispatcher)
-        val state = ChatState(scope = scope)
+        val state = ChatState(scope = scope, appStateStore = AppStateStore)
         val dataManager = DataManager(application)
         var deliveredMessages = 0
         val handler = GeohashMessageHandler(

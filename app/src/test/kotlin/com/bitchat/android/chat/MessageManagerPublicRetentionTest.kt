@@ -16,8 +16,8 @@ class MessageManagerPublicRetentionTest {
 
     @Test
     fun `clear and leave do not resurrect retained messages on the next append`() = runTest {
-        val state = ChatState(backgroundScope)
-        val manager = MessageManager(state)
+        val state = ChatState(backgroundScope, AppStateStore)
+        val manager = MessageManager(state, AppStateStore)
         manager.addMessage(message(0))
         manager.addChannelMessage("fixture-channel", message(1))
         manager.clearMessages()

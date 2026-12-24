@@ -2,6 +2,7 @@ package com.bitchat.android.chat
 
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.service.notifications.messagePreviewLabels
+import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.mesh.BluetoothMeshDelegate
 import com.bitchat.android.conversations.ReactionNotificationPolicy
 import com.bitchat.android.services.routing.MessageRouterAccess
@@ -39,13 +40,12 @@ class MeshDelegateHandler(
     private val getMeshService: () -> MeshService,
     private val strings: AppStrings,
     private val routerAccess: MessageRouterAccess,
+    appStateStore: AppStateStore,
     private val markMessageReadLocally: (messageID: String) -> Unit = {},
     private val reconciliationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BluetoothMeshDelegate {
     private val peerUpdates = Channel<List<String>>(Channel.CONFLATED)
-    private val peerConversations = PeerConversationReconciler(
-        com.bitchat.android.conversations.AppStateStore::reconcilePeerConversations
-    )
+    private val peerConversations = PeerConversationReconciler(appStateStore::reconcilePeerConversations)
 
     init {
         coroutineScope.launch {

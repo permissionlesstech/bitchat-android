@@ -88,9 +88,9 @@ class NostrDirectMessageHandlerTest {
     @Test
     fun `thirty-hour offline messages retain authenticated rumor time instead of gift wrap time`() {
         val application = RuntimeEnvironment.getApplication()
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
-        val messageManager = MessageManager(state)
+        val messageManager = MessageManager(state, AppStateStore)
         val privateChatManager = PrivateChatManager(
             state = state,
             messageManager = messageManager,
@@ -161,11 +161,11 @@ class NostrDirectMessageHandlerTest {
     @Test
     fun `blocked geohash sender gets no delivery ack`() {
         val application = RuntimeEnvironment.getApplication()
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
         val privateChatManager = PrivateChatManager(
             state = state,
-            messageManager = MessageManager(state),
+            messageManager = MessageManager(state, AppStateStore),
             dataManager = dataManager,
             noiseSessionDelegate = mock<NoiseSessionDelegate>(),
             routerAccess = MessageRouterAccess(application),
@@ -218,7 +218,7 @@ class NostrDirectMessageHandlerTest {
     @Test
     fun `group traffic reaches groups only through the account identity`() {
         val application = RuntimeEnvironment.getApplication()
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
         val messages = mutableListOf<List<Byte>>()
         val states = mutableListOf<Triple<NoisePayloadType, List<Byte>, String>>()
@@ -227,7 +227,7 @@ class NostrDirectMessageHandlerTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state),
+                messageManager = MessageManager(state, AppStateStore),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
@@ -278,7 +278,7 @@ class NostrDirectMessageHandlerTest {
     @Test
     fun `media reference arrives as a photo that is not loaded yet`() {
         val application = RuntimeEnvironment.getApplication()
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasDelivered(any())).thenReturn(true)
@@ -288,7 +288,7 @@ class NostrDirectMessageHandlerTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state),
+                messageManager = MessageManager(state, AppStateStore),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
@@ -333,7 +333,7 @@ class NostrDirectMessageHandlerTest {
 
     @Test
     fun `account DM from a known contact shows the contact nickname`() {
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val lookedUp = mutableListOf<String>()
         val handler = handlerWithContactNames(state) { conversationID ->
             lookedUp += conversationID
@@ -351,7 +351,7 @@ class NostrDirectMessageHandlerTest {
 
     @Test
     fun `geohash DM keeps the geohash name even when a contact name exists`() {
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val handler = handlerWithContactNames(state) { "Cedar" }
         val recipient = NostrIdentity.generate()
 
@@ -365,7 +365,7 @@ class NostrDirectMessageHandlerTest {
     @Test
     fun `duplicate Nostr DM retry re-sends delivery ack without duplicating conversation message`() {
         val application = RuntimeEnvironment.getApplication()
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
         val seenStore = mock<SeenMessageStore>()
         var deliveredInStore = false
@@ -391,7 +391,7 @@ class NostrDirectMessageHandlerTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state),
+                messageManager = MessageManager(state, AppStateStore),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
@@ -451,7 +451,7 @@ class NostrDirectMessageHandlerTest {
     @Test
     fun `implausible gift-wrap and rumor timestamps are rejected for both account and geohash DMs`() {
         val application = RuntimeEnvironment.getApplication()
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasDelivered(any())).thenReturn(true)
@@ -462,7 +462,7 @@ class NostrDirectMessageHandlerTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state),
+                messageManager = MessageManager(state, AppStateStore),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),
@@ -565,7 +565,7 @@ class NostrDirectMessageHandlerTest {
 
     @Test
     fun `nostr DM notifications fire for admitted NIP-17 and bitchat1 messages when not viewing`() {
-        val state = ChatState(scope).apply { setNickname("recipient") }
+        val state = ChatState(scope, AppStateStore).apply { setNickname("recipient") }
         val notified = mutableListOf<Triple<String, String, String>>()
         val handler = handlerWithContactNames(
             state = state,
@@ -607,7 +607,7 @@ class NostrDirectMessageHandlerTest {
         val sender = NostrIdentity.generate()
         val recipient = NostrIdentity.generate()
         val convKey = "nostr_${sender.publicKeyHex.take(16)}"
-        val state = ChatState(scope).apply {
+        val state = ChatState(scope, AppStateStore).apply {
             setNickname("recipient")
             setSelectedPrivateChatPeer(convKey)
         }
@@ -660,7 +660,7 @@ class NostrDirectMessageHandlerTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state),
+                messageManager = MessageManager(state, AppStateStore),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(application),

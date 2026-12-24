@@ -75,8 +75,8 @@ class GeohashViewModelChannelClearTest {
 
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         sessionScope = ChatSessionScope.forTest(scope)
-        state = ChatState(scope)
-        messageManager = MessageManager(state)
+        state = ChatState(scope, AppStateStore)
+        messageManager = MessageManager(state, AppStateStore)
         dataManager = DataManager(application)
         channelManager = ChannelManager(
             state = state,

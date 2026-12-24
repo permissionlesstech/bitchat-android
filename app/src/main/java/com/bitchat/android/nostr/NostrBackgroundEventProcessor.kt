@@ -51,13 +51,13 @@ internal class NostrBackgroundEventProcessor(
     private val scope = CoroutineScope(
         parentScope.coroutineContext + processingDispatcher
     )
-    private val state = ChatState(scope)
+    private val state = ChatState(scope, AppStateStore)
     private val dataManager = DataManager(application.applicationContext).apply {
         state.setNickname(loadNickname())
         loadBlockedUsers()
         loadGeohashBlockedUsers()
     }
-    private val messageManager = MessageManager(state)
+    private val messageManager = MessageManager(state, AppStateStore)
     private val geohashRepository = GeohashRepository(application, state, dataManager, scope, participantStore)
     private val privateChatManager = PrivateChatManager(
         state = state,

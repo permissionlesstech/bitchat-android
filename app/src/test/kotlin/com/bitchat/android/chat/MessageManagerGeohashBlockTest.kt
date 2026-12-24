@@ -19,8 +19,8 @@ class MessageManagerGeohashBlockTest {
 
     @Test
     fun `blocking a sender hides their existing messages in every geohash timeline`() = runTest {
-        val state = ChatState(backgroundScope)
-        val manager = MessageManager(state)
+        val state = ChatState(backgroundScope, AppStateStore)
+        val manager = MessageManager(state, AppStateStore)
         manager.addChannelMessage("geo:s00000", message("geo-1", blocked))
         manager.addChannelMessage("geo:s00000", message("geo-2", other))
         manager.addChannelMessage("geo:s00001", message("geo-3", blocked.uppercase()))

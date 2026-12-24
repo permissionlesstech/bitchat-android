@@ -99,6 +99,7 @@ class PanicClear internal constructor(
         geohashSession: GeohashSession,
         meshAccess: MeshAccess,
         routerAccess: MessageRouterAccess,
+        appStateStore: AppStateStore,
         messageManager: MessageManager,
         channelManager: ChannelManager,
         privateChatManager: PrivateChatManager,
@@ -132,11 +133,11 @@ class PanicClear internal constructor(
                 runCatching { MeshServiceHolder.awaitArchiveIdle() }
             }
             withTimeoutOrNull(CONVERSATION_CLEAR_TIMEOUT_MS) {
-                runCatching { AppStateStore.panicClearPrivateConversations() }
+                runCatching { appStateStore.panicClearPrivateConversations() }
             }
         },
         clearVisibleState = {
-            AppStateStore.clear()
+            appStateStore.clear()
             messageManager.clearAllMessages()
             channelManager.clearAllChannels()
             privateChatManager.clearAllPrivateChats()

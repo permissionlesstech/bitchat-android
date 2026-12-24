@@ -35,7 +35,7 @@ class GeohashNicknameLookupTest {
     fun setUp() {
         AppStateStore.clear()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        state = ChatState(scope)
+        state = ChatState(scope, AppStateStore)
         repo = GeohashRepository(application, state, DataManager(application), scope, store)
         store.cacheNickname(firstAlice, "fixture-alice")
         store.cacheNickname(secondAlice, "fixture-alice")

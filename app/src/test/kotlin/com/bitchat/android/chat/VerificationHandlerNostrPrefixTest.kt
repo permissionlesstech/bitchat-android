@@ -23,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.UUID
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.conversations.AppStateStore
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
@@ -36,7 +37,7 @@ class VerificationHandlerNostrPrefixTest {
     fun setUp() {
         GeohashAliasRegistry.clear()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        state = ChatState(scope)
+        state = ChatState(scope, AppStateStore)
         val context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences(
             "verification-handler-test-${UUID.randomUUID()}",
@@ -60,8 +61,9 @@ class VerificationHandlerNostrPrefixTest {
             identityManager = identityManager,
             state = state,
             notificationManager = mock<NotificationManager>(),
-            messageManager = MessageManager(state),
+            messageManager = MessageManager(state, AppStateStore),
             favoritesAccess = FavoritesAccess(context),
+            appStateStore = AppStateStore,
             findNoiseKeyByNostrPubkey = { pubHex -> noiseKeysByPubkey[pubHex.lowercase()] }
         )
     }

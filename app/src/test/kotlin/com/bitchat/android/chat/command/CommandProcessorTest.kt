@@ -56,10 +56,10 @@ class CommandProcessorTest {
   @OptIn(ExperimentalCoroutinesApi::class)
   private val testDispatcher = UnconfinedTestDispatcher()
   private val testScope = TestScope(testDispatcher)
-  private val chatState = ChatState(scope = testScope)
+  private val chatState = ChatState(scope = testScope, appStateStore = AppStateStore)
   private lateinit var commandProcessor: CommandProcessor
 
-  val messageManager: MessageManager = MessageManager(state = chatState)
+  val messageManager: MessageManager = MessageManager(state = chatState, appStateStore = AppStateStore)
   val channelManager: ChannelManager = ChannelManager(
     state = chatState,
     messageManager = messageManager,
