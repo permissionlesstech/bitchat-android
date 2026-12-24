@@ -1,6 +1,5 @@
 # Source files over the limit in FileSizeTest, with the size they may not exceed.
 # Shrink or split a file instead of raising its number.
-2330 app/src/main/java/com/bitchat/android/ui/CrewRadarSheet.kt
 1791 app/src/main/java/com/bitchat/android/wifiaware/WifiAwareMeshService.kt
 1784 core/mesh/src/main/java/com/bitchat/android/sync/GossipSyncManager.kt
 1689 app/src/main/java/com/bitchat/android/ui/MessageComponents.kt

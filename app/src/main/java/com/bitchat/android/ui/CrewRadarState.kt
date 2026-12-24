@@ -1,0 +1,63 @@
+package com.bitchat.android.ui
+
+import androidx.compose.runtime.Immutable
+import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.CrewLocationBeacon
+import com.bitchat.android.groups.CrewMemberPin
+import com.bitchat.android.groups.CrewRadarCenter
+import com.bitchat.android.groups.CrewShare
+import com.bitchat.android.groups.CrewShareDuration
+import com.bitchat.android.groups.CrewShareHealth
+
+/** What the crew radar shows: pins of current members only, already pruned for [nowMs]. */
+@Immutable
+internal data class CrewRadarState(
+    val groupName: String,
+    val memberCount: Int,
+    val myFingerprint: String,
+    /** Our nickname in the group, whose letter stands on our avatar. */
+    val myNickname: String = "",
+    val pins: List<CrewMemberPin>,
+    val nowMs: Long,
+    /** Our live location share with this group, or null when we do not share. */
+    val share: CrewShare?,
+    val shareHealth: CrewShareHealth,
+    /** The duration picked for sharing; the running share's while sharing. */
+    val duration: CrewShareDuration,
+    val lastCheckIn: CrewCheckInOutcome?,
+    /** What keeps sharing from working, shown only while sharing is on or being turned on. */
+    val blocker: CrewLocationBlocker,
+    val hasCompass: Boolean,
+    /** Whether the radar turns with the phone rather than keeping north up. */
+    val followsPhone: Boolean,
+    /** Whether the user shows their own position on the radar without sharing it. */
+    val showsPosition: Boolean = false,
+    /** What keeps [showsPosition] from working. */
+    val positionBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE,
+    /**
+     * Our position read on this device only, while [showsPosition]. Never sent; centers the
+     * radar on us while we do not share.
+     */
+    val localPosition: CrewLocationBeacon? = null
+) {
+    val isSharing: Boolean get() = share != null
+
+    /** What the radar is centered on, and so what distances are measured from. */
+    val center: CrewRadarCenter? get() = CrewRadarCenter.choose(myFingerprint, pins, localPosition)
+}
+
+/** What the user can do on the crew radar. */
+@Immutable
+internal class CrewRadarActions(
+    val onSharingChange: (Boolean) -> Unit,
+    /** While sharing, picking a duration starts it again from now. */
+    val onDurationChange: (CrewShareDuration) -> Unit,
+    val onShowsPositionChange: (Boolean) -> Unit,
+    val onResolveShareBlocker: () -> Unit,
+    val onResolvePositionBlocker: () -> Unit,
+    /** Urgent statuses are confirmed by the caller before they are sent. */
+    val onCheckIn: (CrewCheckInStatus) -> Unit,
+    /** SOS, already confirmed by holding its button. */
+    val onSosHeld: () -> Unit,
+    val onFollowsPhoneChange: (Boolean) -> Unit
+)
