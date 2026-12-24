@@ -1,0 +1,73 @@
+package com.bitchat.watch.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.core.content.ContextCompat
+import com.bitchat.android.ui.walkie.WalkieOutcome
+import com.bitchat.android.ui.walkie.WalkieTransmitter
+
+/** The pad wired to the radio: a hold opens the microphone, letting go sends or cancels. */
+@Composable
+internal fun WalkieHoldPad(
+    active: Boolean,
+    mode: WalkieMode,
+    accent: Color,
+    diameter: Dp,
+    transmitter: WalkieTransmitter,
+    hold: WalkieHoldState,
+    microphoneAllowed: () -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    WalkiePad(
+        active = active,
+        mode = mode,
+        accent = accent,
+        diameter = diameter,
+        showSentGlyph = hold.outcome == WalkieOutcome.SENT || hold.outcome == WalkieOutcome.SENT_AT_LIMIT,
+        shakeOffset = { hold.shake.value },
+        onPress = {
+            if (!active || !microphoneAllowed()) {
+                false
+            } else {
+                hold.cancelArmed = false
+                hold.outcome = null
+                transmitter.press()
+            }
+        },
+        onCancelArmedChange = { armed ->
+            if (canArmWalkieCancel(transmitter.state.value)) {
+                hold.cancelArmed = armed
+                WearHaptics.tick(context)
+            }
+        },
+        onRelease = { cancel ->
+            hold.cancelArmed = false
+            transmitter.release(cancel)
+        },
+        modifier = modifier,
+    )
+}
+
+/** Whether the microphone may be used; asks for it when it may not. */
+@Composable
+internal fun rememberMicrophonePermission(): () -> Boolean {
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* The next hold starts talking; a hold cannot survive a permission dialog. */ }
+    return {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        granted
+    }
+}

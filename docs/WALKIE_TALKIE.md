@@ -220,7 +220,9 @@ watch-specific.
 
 | Piece | File |
 | --- | --- |
-| Watch screen, haptics | `wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt` |
+| Watch screen | `wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt` |
+| Current hold: pad gestures, clock, outcome, haptics | `wear/src/main/java/com/bitchat/watch/ui/WalkieHoldPad.kt`, `WalkieHold.kt`, `WalkieHoldEffects.kt` |
+| Live reachability, transmitter, DM claim | `wear/src/main/java/com/bitchat/watch/ui/WalkieConversation.kt` |
 | Pad, and the waves and bezel clock around it | `wear/src/main/java/com/bitchat/watch/ui/WalkiePad.kt`, `WalkieStage.kt` |
 | Channel line, status lines | `wear/src/main/java/com/bitchat/watch/ui/WalkieStatusLines.kt` |
 | `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/WearScreenContent.kt` |
