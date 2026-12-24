@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">குழுவை உருவாக்கியவர் எப்போதும் நிர்வாகியாக இருப்பார்</string>
     <string name="group_unavailable">இந்தத் தனிப்பட்ட குழு கிடைக்கவில்லை</string>
     <string name="group_send_failed">செய்தியை என்க்ரிப்ட் செய்ய முடியவில்லை</string>
+    <string name="group_message_too_long">அனுப்பப்படவில்லை: தனிப்பட்ட குழுவுக்குச் செய்தி மிக நீளமாக உள்ளது</string>
     <string name="message_not_delivered_retry">சென்றடையவில்லை · மீண்டும் முயல தட்டவும்</string>
     <string name="media_retry_file_gone">மீண்டும் அனுப்ப முடியவில்லை: கோப்பு இப்போது இந்த மொபைலில் இல்லை.</string>
     <string name="group_message_not_delivered">சென்றடையவில்லை</string>
@@ -1106,6 +1107,7 @@
     <string name="cmd_unknown">தெரியாத கட்டளை: %1$s. எல்லாக் கட்டளைகளையும் காண / தட்டச்சு செய்யவும்</string>
     <string name="channel_join_protected">%1$s இல் சேர முடியவில்லை: கடவுச்சொல் உள்ள சேனல்கள் இன்னும் இயங்கவில்லை</string>
     <string name="channel_send_protected">அனுப்பப்படவில்லை: கடவுச்சொல் உள்ள சேனல்களில் இன்னும் எழுத முடியாது</string>
+    <string name="geohash_not_sent_location">அனுப்பப்படவில்லை: உங்கள் இருப்பிடம் இனி கிடைக்கவில்லை. அங்கே எழுத, இருப்பிடத்தை இயக்கவும் அல்லது அந்த இடத்திற்கு டெலிபோர்ட் செய்யவும்</string>
     <string name="chat_blocked_person">%1$s ஐத் தடுத்துள்ளீர்கள். எழுதத் தடையை நீக்கவும்</string>
     <string name="cmd_blocked">%1$s தடுக்கப்பட்டார்</string>
     <string name="cmd_unblocked">%1$s மீதான தடை நீக்கப்பட்டது</string>

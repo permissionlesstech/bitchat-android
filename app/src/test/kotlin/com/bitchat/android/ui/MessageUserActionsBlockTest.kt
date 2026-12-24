@@ -292,12 +292,6 @@ class MessageUserActionsBlockTest {
         assertFalse(MessageUserActions(viewModel, message("old-name", "geohash:u4pruy")).canBlock)
     }
 
-    @Test
-    fun `someone who goes by system is not taken for a status line`() {
-        assertTrue(message("system", senderPeerID = null).isStatusLine)
-        assertFalse(message("system", senderPeerID = "1122334455667788").isStatusLine)
-    }
-
     private val location = ChannelID.Location(GeohashChannel(GeohashChannelLevel.NEIGHBORHOOD, "u4pruy"))
 
     private fun message(sender: String, senderPeerID: String?, senderNostrPubkey: String? = null) =

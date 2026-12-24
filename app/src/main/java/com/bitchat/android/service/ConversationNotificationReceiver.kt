@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.app.RemoteInput
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.services.AppStateStore
@@ -72,7 +73,8 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                                 NotificationManager.EXTRA_SENDER_NICKNAME
                             ),
                             senderPeerID = mesh.myPeerID,
-                            deliveryStatus = DeliveryStatus.Sending
+                            deliveryStatus = DeliveryStatus.Sending,
+                            author = MessageAuthor.Me
                         )
                         val persisted = AppStateStore.addPrivateMessageDurably(
                             peerID = conversationID,

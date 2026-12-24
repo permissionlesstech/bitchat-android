@@ -248,7 +248,7 @@ class CommandProcessorTest {
   }
 
   private fun execute(command: String) {
-    commandProcessor.processCommand(command, meshService, "self", { _, _, _, _ -> })
+    commandProcessor.processCommand(command, meshService, "self", { _, _, _, _, _ -> })
   }
 
   @Ignore // Temporarily disabled due to Mockito final class issues
@@ -260,7 +260,7 @@ class CommandProcessorTest {
       command = "/j $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -276,7 +276,7 @@ class CommandProcessorTest {
       command = "/JOIN $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -290,7 +290,7 @@ class CommandProcessorTest {
 
     val result = commandProcessor.processCommand(
       command = "/wtfjoin $channel", meshService = meshService, myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> }, host = null
+      onSendMessage = { _, _, _, _, _ -> }, host = null
     )
 
     assertEquals(result, true)
@@ -330,7 +330,7 @@ class CommandProcessorTest {
       command = "/msg alice",
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -409,7 +409,7 @@ class CommandProcessorTest {
       command = command,
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
   }
@@ -425,7 +425,7 @@ class CommandProcessorTest {
         command = "$command @anon#a1b2",
         meshService = meshService,
         myPeerID = "self",
-        onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
+        onSendMessage = { _, _, _, _, _ -> error("blocking must not publish a message") },
         host = host
       ))
     }
@@ -447,7 +447,7 @@ class CommandProcessorTest {
         command = "$command @anon#a1b2",
         meshService = meshService,
         myPeerID = "self",
-        onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
+        onSendMessage = { _, _, _, _, _ -> error("blocking must not publish a message") },
         host = host
       ))
     }
@@ -467,7 +467,7 @@ class CommandProcessorTest {
       command = "/pay invalid",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -476,6 +476,52 @@ class CommandProcessorTest {
       chatState.getChannelMessagesValue()["geo:$geohash"]?.single()?.content
     )
     assertEquals(0, chatState.getMessagesValue().size)
+  }
+
+  private val cashuToken = "cashuA" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+    """{"token":[{"mint":"https://mint.example","proofs":[{"amount":2,"id":"a","secret":"s","C":"c"}]}],"unit":"sat"}"""
+      .toByteArray()
+  )
+
+  /** Runs [command] in a location channel whose sends end in [isSent]; returns what is reported. */
+  private fun resultInLocationChannel(command: String, isSent: Boolean): List<Boolean> {
+    val results = mutableListOf<Boolean>()
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "u0nd"))
+    )
+    whenever(meshService.getPeerNicknames()).thenReturn(emptyMap())
+    commandProcessor.processCommand(
+      command = command,
+      meshService = meshService,
+      myPeerID = "peer-id",
+      onSendMessage = { _, _, _, _, onSent -> onSent(isSent) },
+      onAccepted = { results += it }
+    )
+    return results
+  }
+
+  @Test
+  fun `a command reports whether its message went out`() {
+    for (command in listOf("/hug fixture-otter", "/slap fixture-otter", "/pay $cashuToken public")) {
+      assertEquals(command, listOf(true), resultInLocationChannel(command, isSent = true))
+      assertEquals(command, listOf(false), resultInLocationChannel(command, isSent = false))
+    }
+    // Nothing went out, and there is something in these that would be a pity to type again.
+    for (command in listOf("/pay $cashuToken", "/pay invalid", "/msg nobody-here hello")) {
+      assertEquals(command, listOf(false), resultInLocationChannel(command, isSent = true))
+    }
+    for (command in listOf("/w", "/msg nobody-here", "/hug", "/pay", "/nonsense")) {
+      assertEquals(command, listOf(true), resultInLocationChannel(command, isSent = false))
+    }
+  }
+
+  @Test
+  fun `a payment is only called sent once it was`() {
+    resultInLocationChannel("/pay $cashuToken public", isSent = false)
+    assertEquals(emptyList<BitchatMessage>(), chatState.getChannelMessagesValue()["geo:u0nd"].orEmpty())
+
+    resultInLocationChannel("/pay $cashuToken public", isSent = true)
+    assertEquals(1, chatState.getChannelMessagesValue()["geo:u0nd"]?.size)
   }
 
   @Test
@@ -488,7 +534,7 @@ class CommandProcessorTest {
       command = "/join backchannel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> },
+      onSendMessage = { _, _, _, _, _ -> },
       host = null
     )
 
@@ -521,7 +567,8 @@ class CommandProcessorTest {
       contactFavorites = mock(),
       meshAccess = meshAccess,
       sessionScope = sessionScope,
-      mediaSendingManager = mock()
+      mediaSendingManager = mock(),
+      conversationListPreferences = mock()
     )
     val nostrTransport: NostrTransport = mock()
     val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")
@@ -540,7 +587,7 @@ class CommandProcessorTest {
         command = "/msg alice over nostr",
         meshService = meshService,
         myPeerID = "1111222233334444",
-        onSendMessage = { _, _, _, _ -> },
+        onSendMessage = { _, _, _, _, _ -> },
         host = messageSender
       )
       val nostrMsg = chatState.getPrivateChatsValue()[nostrAlias]?.single()
@@ -552,7 +599,7 @@ class CommandProcessorTest {
         command = "/msg alice blocked drop",
         meshService = meshService,
         myPeerID = "1111222233334444",
-        onSendMessage = { _, _, _, _ -> },
+        onSendMessage = { _, _, _, _, _ -> },
         host = messageSender
       )
       val droppedMsg = chatState.getPrivateChatsValue()[nostrAlias]?.last()

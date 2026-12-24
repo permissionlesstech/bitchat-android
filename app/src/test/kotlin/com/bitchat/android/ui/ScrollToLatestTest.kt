@@ -1,7 +1,6 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageReactionCodec
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +19,7 @@ class ScrollToLatestTest {
     fun `counts what others wrote since the last message on screen`() {
         val messages = listOf(
             msg("a"), msg("b"), msg("c"), msg("d", sender = "me"),
-            msg("e", sender = MessageReactionCodec.SYSTEM_SENDER), msg("f")
+            BitchatMessage.appNotice("e"), msg("f")
         )
 
         assertEquals(2, count(messages, "b"))

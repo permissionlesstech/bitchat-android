@@ -44,9 +44,9 @@ object QuotedReplies {
         return ReplyTarget(messageID = message.id, sender = message.sender, snippet = snippet)
     }
 
-    /** People's messages can be replied to; system lines and reactions cannot. */
+    /** People's messages can be replied to; app notices and reactions cannot. */
     fun canReply(message: BitchatMessage): Boolean =
-        message.sender != MessageReactionCodec.SYSTEM_SENDER &&
+        !message.isAppNotice &&
             message.sender.isNotBlank() &&
             !MessageReactionCodec.isReaction(message)
 

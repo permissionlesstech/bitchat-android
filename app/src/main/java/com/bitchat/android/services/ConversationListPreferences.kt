@@ -77,12 +77,30 @@ class ConversationListPreferences private constructor(
         _drafts.value[normalize(conversationID)]
 
     @Synchronized
-    fun setDraft(conversationID: String, text: String) {
+    fun setDraft(conversationID: String, text: String) =
+        storeDraft(conversationID, text, MAX_DRAFT_CHARS)
+
+    /**
+     * Returns [text] that could not be sent, on lines of its own above what was typed since. It is
+     * nowhere else any more, so it is kept whole, also if it is longer than other drafts may be.
+     */
+    @Synchronized
+    fun returnToDraft(conversationID: String, text: String) {
+        if (text.isBlank()) return
+        val typedSince = draftFor(conversationID)
+        storeDraft(
+            conversationID,
+            if (typedSince == null) text else "$text\n$typedSince",
+            MAX_DRAFT_CHARS_TOTAL
+        )
+    }
+
+    private fun storeDraft(conversationID: String, text: String, maxChars: Int) {
         val key = normalize(conversationID)
         val updated = _drafts.value.toMutableMap()
         // Reinsert edited drafts at the end so bounded eviction approximates least-recently-used.
         updated.remove(key)
-        val bounded = text.take(MAX_DRAFT_CHARS)
+        val bounded = text.take(maxChars)
         if (bounded.isNotBlank()) updated[key] = bounded
         val retained = boundDrafts(updated)
         _drafts.value = retained
@@ -167,7 +185,7 @@ class ConversationListPreferences private constructor(
         val loaded = buildMap {
             json.keys().forEach { key ->
                 json.optString(key).takeIf(String::isNotBlank)?.let {
-                    put(normalize(key), it.take(MAX_DRAFT_CHARS))
+                    put(normalize(key), it.take(MAX_DRAFT_CHARS_TOTAL))
                 }
             }
         }

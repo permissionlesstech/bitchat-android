@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun AudioMessageItem(
     message: BitchatMessage,
-    currentUserNickname: String,
     meshService: MeshService,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
@@ -43,7 +42,6 @@ fun AudioMessageItem(
     }
     MediaBubbleShell(
         message = message,
-        currentUserNickname = currentUserNickname,
         myPeerID = meshService.myPeerID,
         showSender = showSender,
         timeFormatter = timeFormatter,
@@ -76,7 +74,7 @@ fun AudioMessageItem(
                 onLongPress = onMessageLongPress?.let { { it(message) } },
                 modifier = Modifier.weight(1f)
             )
-            val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
+            val showCancel = message.isFromSelf(meshService.myPeerID) && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
             if (showCancel) {
                 Spacer(Modifier.width(8.dp))
                 com.bitchat.android.core.ui.component.paper.PaperIconButton(

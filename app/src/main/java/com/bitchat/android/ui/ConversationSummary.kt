@@ -56,7 +56,7 @@ internal data class ConversationSummary(
 internal fun buildConversationSummaries(
     unreadConversationIDs: Set<String>,
     privateChats: Map<String, List<BitchatMessage>>,
-    currentUserIdentifiers: Set<String>,
+    myPeerID: String,
     canonicalize: (String) -> String,
     isMessageRead: (BitchatMessage) -> Boolean,
     persistedUnreadCounts: Map<String, Int> = emptyMap(),
@@ -65,9 +65,6 @@ internal fun buildConversationSummaries(
 ): List<ConversationSummary> {
     if (privateChats.isEmpty()) return emptyList()
 
-    val currentUsers = currentUserIdentifiers
-        .filter(String::isNotBlank)
-        .mapTo(mutableSetOf()) { it.lowercase() }
     val unreadCanonicalIDs = unreadConversationIDs
         .mapTo(mutableSetOf()) { canonicalize(it).lowercase() }
     val unreadCountsByCanonicalID = persistedUnreadCounts.entries
@@ -96,14 +93,12 @@ internal fun buildConversationSummaries(
         if (messages.isEmpty()) return@mapNotNull null
 
         val latest = messages.maxWithOrNull(messageArrivalOrder) ?: return@mapNotNull null
-        fun isOutgoing(message: BitchatMessage): Boolean =
-            message.sender.lowercase() in currentUsers ||
-                message.senderPeerID?.lowercase() in currentUsers
+        fun isOutgoing(message: BitchatMessage): Boolean = message.isFromSelf(myPeerID)
 
         val preview = previewedMessage(messages, latest, ::isOutgoing)
 
         val incoming = messages.filterNot {
-            isOutgoing(it) || it.sender == "system"
+            isOutgoing(it) || it.isAppNotice
         }
         val latestIncoming = incoming.maxWithOrNull(messageArrivalOrder)
         val canonicalUnread = conversationID.lowercase() in unreadCanonicalIDs
@@ -126,9 +121,6 @@ internal fun buildConversationSummaries(
             ?.takeIf { it.isNotBlank() }
             ?: latest.recipientNickname
                 ?.takeIf { it.isNotBlank() }
-            ?: latest.sender.takeIf {
-                it.isNotBlank() && it !in currentUsers && it != "system"
-            }
             ?: unnamedLabel
 
         ConversationSummary(
@@ -165,20 +157,13 @@ internal fun buildGroupConversationSummaries(
     unreadConversationIDs: Set<String>,
     privateChats: Map<String, List<BitchatMessage>>,
     myPeerID: String,
-    myNickname: String,
     persistedUnreadCounts: Map<String, Int> = emptyMap(),
     crewPins: Map<String, CrewGroupPins> = emptyMap(),
     myFingerprint: String = ""
 ): List<ConversationSummary> = groups.map { group ->
     val conversationID = group.peerID
     val messages = privateChats[conversationID].orEmpty()
-    val memberIDs = group.members.mapTo(HashSet()) { it.fingerprint.take(GROUP_SENDER_ID_LENGTH) }
-
-    // Our own peer ID changes between sessions and members can share a nickname, so a nickname
-    // match only counts when no member is known by the sender's ID.
-    fun isOutgoing(message: BitchatMessage): Boolean =
-        message.senderPeerID.equals(myPeerID, ignoreCase = true) ||
-            (message.sender == myNickname && message.senderPeerID?.lowercase() !in memberIDs)
+    fun isOutgoing(message: BitchatMessage): Boolean = message.isFromSelf(myPeerID)
 
     val latest = messages.maxWithOrNull(messageArrivalOrder)
     val preview = latest?.let { previewedMessage(messages, it, ::isOutgoing, isGroup = true) }
@@ -200,7 +185,7 @@ internal fun buildGroupConversationSummaries(
         nostrPubkey = null,
         identityAliases = setOf(conversationID),
         group = group,
-        latestSenderName = preview?.sender?.takeUnless { it.isBlank() || it == "system" },
+        latestSenderName = preview?.takeUnless { it.isAppNotice }?.sender?.takeIf(String::isNotBlank),
         isNewGroup = conversationID in newGroupIDs,
         crewAlerts = crewPins[conversationID]?.let { pins ->
             val members = group.members.mapTo(HashSet()) { it.fingerprint }
@@ -363,5 +348,3 @@ private fun BitchatMessage.conversationPreview(): String {
 
 private val CONVERSATION_PREVIEW_WHITESPACE = Regex("\\s+")
 private const val MAX_CONVERSATION_PREVIEW_LENGTH = 240
-/** Group messages carry this much of the author's fingerprint as their sender ID. */
-private const val GROUP_SENDER_ID_LENGTH = 16

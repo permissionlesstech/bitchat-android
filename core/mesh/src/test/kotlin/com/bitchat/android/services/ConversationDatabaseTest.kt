@@ -6,6 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -97,6 +99,61 @@ class ConversationDatabaseTest {
         assertEquals(setOf(message.id), restored.readMessageIDs)
         assertEquals(listOf(message.id), restored.arrivalOrder)
         assertEquals("alice", restored.displayNames.getValue("contact_alice"))
+    }
+
+    @Test
+    fun `who a message is from survives a restart, whatever the names`() {
+        val notice = BitchatMessage.appNotice("notice", isPrivate = true, senderPeerID = "contact_alice")
+        val person = message("person", "system", 2L).copy(senderPeerID = "contact_alice")
+        val mine = message("mine", "an earlier name", 3L).copy(author = MessageAuthor.Me)
+        listOf(notice, person, mine).forEach {
+            database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", it, true)
+        }
+
+        assertEquals(
+            listOf(MessageAuthor.App, MessageAuthor.Other, MessageAuthor.Me),
+            restoredMessages().map { it.author }
+        )
+    }
+
+    @Test
+    fun `notices stored by an older version are recognised`() {
+        val notice = BitchatMessage.appNotice("notice", isPrivate = true, senderPeerID = "contact_alice")
+        val person = message("person", "system", 2L)
+            .copy(senderPeerID = "contact_alice", recipientNickname = "me")
+        listOf(notice, person).forEach {
+            database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", it, true)
+            forgetAuthor(it.id)
+        }
+
+        assertEquals(listOf(true, false), restoredMessages().map { it.isAppNotice })
+    }
+
+    private fun restoredMessages(): List<BitchatMessage> {
+        database.close()
+        database = ConversationDatabase(context, databaseName, storageCipher = storageCipher)
+        return database.loadSnapshot().chats.getValue("contact_alice")
+    }
+
+    /** Leaves the row as a version wrote it that did not store who a message is from. */
+    private fun forgetAuthor(messageID: String) {
+        val aad = "message:$messageID".toByteArray()
+        val row = arrayOf(messageID)
+        val payload = database.readableDatabase.query(
+            "private_messages", arrayOf("payload_ciphertext"), "message_id = ?", row, null, null, null
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            JSONObject(storageCipher.decrypt(cursor.getBlob(0), aad).toString(Charsets.UTF_8))
+        }
+        assertNotNull(payload.remove("author"))
+        database.writableDatabase.update(
+            "private_messages",
+            ContentValues().apply {
+                put("payload_ciphertext", storageCipher.encrypt(payload.toString().toByteArray(), aad))
+            },
+            "message_id = ?",
+            row
+        )
     }
 
     @Test

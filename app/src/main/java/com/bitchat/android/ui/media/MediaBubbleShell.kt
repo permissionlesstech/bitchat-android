@@ -19,7 +19,6 @@ import java.text.SimpleDateFormat
 @Composable
 fun MediaBubbleShell(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     showSender: Boolean,
     timeFormatter: SimpleDateFormat,
@@ -34,7 +33,6 @@ fun MediaBubbleShell(
 ) {
     PaperMessageFrame(
         message = message,
-        currentUserNickname = currentUserNickname,
         myPeerID = myPeerID,
         showSender = showSender,
         timeFormatter = timeFormatter,

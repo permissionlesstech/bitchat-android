@@ -608,7 +608,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 // reply/mention notifications via the service-owned manager.
                 if (delegate == null) {
                     if (
-                        message.isPrivate && message.sender != "system" &&
+                        message.isPrivate && !message.isAppNotice &&
                         com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
                     ) {
                         try {

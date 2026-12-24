@@ -192,7 +192,7 @@ internal class TestPhone(private val network: TestNetwork, val person: TestPerso
     }
 
     fun texts(conversationID: String): List<String> = environment.messages[conversationID]
-        .orEmpty().filter { it.sender != "system" }.map { it.content }
+        .orEmpty().filter { !it.isAppNotice }.map { it.content }
 
     fun status(content: String): DeliveryStatus? = environment.messages.values.flatten()
         .first { it.content == content }

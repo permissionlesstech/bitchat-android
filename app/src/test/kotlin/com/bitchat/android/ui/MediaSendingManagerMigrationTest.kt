@@ -444,7 +444,7 @@ class MediaSendingManagerMigrationTest {
         assertEquals(2, messages.size)
         val fileEcho = messages.single { it.type == BitchatMessageType.Image }
         assertTrue(fileEcho.deliveryStatus is DeliveryStatus.Failed)
-        assertEquals(text(R.string.media_not_sent), messages.single { it.sender == "system" }.content)
+        assertEquals(text(R.string.media_not_sent), messages.single { it.isAppNotice }.content)
     }
 
     @Test
@@ -609,7 +609,7 @@ class MediaSendingManagerMigrationTest {
         scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
 
         val notice = state.privateChats.value[peerID].orEmpty().single()
-        assertEquals("system", notice.sender)
+        assertTrue(notice.isAppNotice)
         assertEquals(text(R.string.media_not_sent), notice.content)
         verify(internetMedia, never()).send(any(), any(), any(), any())
     }
@@ -677,7 +677,7 @@ class MediaSendingManagerMigrationTest {
         manager.sendFileNote(peerID, null, file.absolutePath)
 
         val message = state.privateChats.value[peerID].orEmpty().single()
-        assertEquals("system", message.sender)
+        assertTrue(message.isAppNotice)
         assertTrue(message.content.contains("unsupported"))
         verify(internetMedia, never()).send(any(), any(), any(), any())
     }

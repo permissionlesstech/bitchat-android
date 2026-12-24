@@ -46,7 +46,7 @@ internal object IncomingMessageAdmission {
     }
 
     private fun isHiddenAsSpam(message: BitchatMessage): Boolean {
-        if (SpamFilter.isLocalNotice(message)) return false
+        if (message.isAppNotice) return false
         return SpamFilter.shared.shouldHide(message, SpamFilter.meshSenderKey(message))
     }
 }

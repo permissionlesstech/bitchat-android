@@ -1,10 +1,7 @@
 package com.bitchat.android.service
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -21,9 +18,12 @@ import com.bitchat.android.R
 import com.bitchat.android.groups.CrewSharingNotificationState
 import com.bitchat.android.groups.CrewSharingSnapshot
 import com.bitchat.android.groups.hasPreciseLocationPermission
+import com.bitchat.android.language.LocalizedApplication
+import com.bitchat.android.language.LocalizedService
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.panic.StartupWipe
+import com.bitchat.android.service.notifications.AppNotificationChannel
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -33,9 +33,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-class MeshForegroundService : Service() {
+class MeshForegroundService : LocalizedService() {
 
     @EntryPoint
     @InstallIn(SingletonComponent::class)
@@ -58,7 +59,7 @@ class MeshForegroundService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "bitchat_mesh_service"
+        private val CHANNEL_ID = AppNotificationChannel.MeshService.id
         private const val NOTIFICATION_ID = 10001
 
         const val ACTION_START = "com.bitchat.android.service.START"
@@ -171,8 +172,20 @@ class MeshForegroundService : Service() {
                     .isAtLeast(Lifecycle.State.STARTED)
             }
         )
-        createChannel()
+        AppNotificationChannel.MeshService.create(this)
+        followTextLanguage()
         ensurePeerCountObserverRunning()
+    }
+
+    /** The notification stays for as long as the service runs, so it is written again. */
+    private fun followTextLanguage() {
+        val app = application as? LocalizedApplication ?: return
+        scope.launch {
+            app.textLanguage.drop(1).collect {
+                lastNotifiedMeshRunning = null
+                if (isInForeground) updateNotification(force = true)
+            }
+        }
     }
 
     /**
@@ -530,21 +543,6 @@ class MeshForegroundService : Service() {
                 quitPendingIntent
             )
             .build()
-    }
-
-    private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.mesh_service_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = getString(R.string.mesh_service_channel_desc)
-                setShowBadge(false)
-            }
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                .createNotificationChannel(channel)
-        }
     }
 
     private fun startForegroundCompat(notification: Notification): Boolean =

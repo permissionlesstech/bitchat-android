@@ -51,6 +51,22 @@ class ConversationListPreferencesTest {
     }
 
     @Test
+    fun `text that could not be sent returns above the draft and is kept whole`() {
+        val long = "x".repeat(20_000)
+        val preferences = preferences()
+        preferences.setDraft("contact_alice", "typed since")
+
+        preferences.returnToDraft("CONTACT_ALICE", "refused")
+        preferences.returnToDraft("contact_bob", long)
+        preferences.returnToDraft("contact_carol", " ")
+
+        val restored = preferences()
+        assertEquals("refused\ntyped since", restored.draftFor("contact_alice"))
+        assertEquals(long, restored.draftFor("contact_bob"))
+        assertNull(restored.draftFor("contact_carol"))
+    }
+
+    @Test
     fun `text added to a draft goes below it, once`() {
         val preferences = preferences()
         preferences.addToDraft("contact_alice", "on my way")

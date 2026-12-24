@@ -87,7 +87,8 @@ fun ChatScreen(
     val channelMessages by viewModel.channelMessages.collectAsStateWithLifecycle()
     val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
 
-    val drafts = rememberSaveable(saver = TimelineDrafts.Saver) { TimelineDrafts() }
+    val sessionDrafts = viewModel.timelineDrafts
+    val drafts = rememberSaveable(saver = sessionDrafts.saver()) { sessionDrafts }
     var lastComposerResetGeneration by rememberSaveable { mutableIntStateOf(composerResetGeneration) }
     if (composerResetGeneration != lastComposerResetGeneration) {
         lastComposerResetGeneration = composerResetGeneration
@@ -163,10 +164,10 @@ fun ChatScreen(
             currentChannel != null -> viewModel.switchToChannel(null)
         }
     }
+    val repliedTo = replyTarget?.let { target -> displayMessages.lastOrNull { it.id == target.messageID } }
     val replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
-        quotedSender = replyTarget?.sender.orEmpty(),
-        quoted = replyTarget?.let { target -> displayMessages.lastOrNull { it.id == target.messageID } },
-        isOwnName = replyTarget?.sender == nickname
+        quoted = repliedTo,
+        isOwn = repliedTo?.let(viewModel::isOwnMessage) == true
     )
 
     val knownMentionPeers = remember(
@@ -233,28 +234,24 @@ fun ChatScreen(
     val attachment = attachments[attachmentChat(null, currentChannel)].takeIf { showMediaButtons }
 
     fun sendText() {
-        viewModel.sendComposerMessage(composerKey, drafts[composerKey].text.trim()) { accepted ->
-            if (accepted) {
-                drafts[composerKey] = TextFieldValue("")
-                forceScrollToBottom = !forceScrollToBottom
-            }
-        }
+        val text = drafts.take(composerKey).trim()
+        if (text.isEmpty()) return
+        forceScrollToBottom = !forceScrollToBottom
+        viewModel.sendComposerMessage(composerKey, text)
     }
 
     /**
-     * Sends the attachment and then what is typed by now. Both belong to this conversation, also
+     * Sends the attachment and then the text typed with it. Both belong to this conversation, also
      * if another one is open by the time the text can follow.
      */
     fun sendAttachmentAndText() {
-        val draft = drafts[composerKey]
+        val text = drafts.take(composerKey).trim()
+        val reply = if (text.isEmpty()) null else viewModel.takeReply(composerKey)
         val timeline = viewModel.currentPublicTimeline()
-        drafts[composerKey] = TextFieldValue("")
         viewModel.sendAttachment(null, currentChannel) {
             forceScrollToBottom = !forceScrollToBottom
-            val text = draft.text.trim()
-            if (text.isEmpty()) return@sendAttachment
-            viewModel.sendComposerMessage(composerKey, text, timeline) { accepted ->
-                if (!accepted && drafts[composerKey].text.isEmpty()) drafts[composerKey] = draft
+            if (text.isNotEmpty()) {
+                viewModel.sendComposerMessage(composerKey, text, timeline, reply)
             }
         }
     }

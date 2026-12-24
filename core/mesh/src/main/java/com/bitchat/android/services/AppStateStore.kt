@@ -4,6 +4,7 @@ import android.content.Context
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -545,8 +546,7 @@ object AppStateStore {
         _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
 
         val isRead = forceRead ||
-            msg.sender == "system" ||
-            msg.sender == _nickname.value ||
+            msg.author != MessageAuthor.Other ||
             MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(ContactDirectory::canonicalConversationId)
@@ -560,9 +560,7 @@ object AppStateStore {
         }
         val aliases = privateConversationAliases(peerID, conversationID)
         val displayName = ContactDirectory.resolve(conversationID).displayName
-            ?: msg.sender.takeUnless {
-                it.isBlank() || it == "system" || it == _nickname.value
-            }
+            ?: msg.nameOfOtherPerson(conversationID)
         displayName
             ?.takeUnless {
                 it.isBlank() || it.equals("Unknown", ignoreCase = true)
@@ -589,21 +587,15 @@ object AppStateStore {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val existingMessages = _privateMessages.value[conversationID].orEmpty()
         val isRead = forceRead ||
-            msg.sender == "system" ||
-            msg.sender == _nickname.value ||
+            msg.author != MessageAuthor.Other ||
             MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(ContactDirectory::canonicalConversationId)
                 ?.equals(conversationID, ignoreCase = true) == true
         val aliases = privateConversationAliases(peerID, conversationID)
         val displayName = ContactDirectory.resolve(conversationID).displayName
-            ?: (existingMessages + msg)
-                .lastOrNull { candidate ->
-                    candidate.sender.isNotBlank() &&
-                        candidate.sender != "system" &&
-                        candidate.sender != _nickname.value
-                }
-                ?.sender
+            ?: (existingMessages + msg).asReversed()
+                .firstNotNullOfOrNull { it.nameOfOtherPerson(conversationID) }
         return PendingPrivateMessagePersistence(
             repository = conversationRepository,
             conversationID = conversationID,
@@ -612,6 +604,17 @@ object AppStateStore {
             isRead = isRead,
             generation = privateConversationGeneration
         )
+    }
+
+    /**
+     * The sender's name if they are who [conversationID] is with. A message of ours that an older
+     * version stored does not say so, but it is filed under somebody else's ID.
+     */
+    private fun BitchatMessage.nameOfOtherPerson(conversationID: String): String? = sender.takeIf {
+        it.isNotBlank() && author == MessageAuthor.Other && senderPeerID?.let { senderID ->
+            ContactDirectory.canonicalConversationId(senderID)
+                .equals(conversationID, ignoreCase = true)
+        } != false
     }
 
     /**
@@ -1042,9 +1045,7 @@ object AppStateStore {
             messages = messages,
             readMessageIDs = readIDs,
             unreadMessageCount = messages.count { message ->
-                message.id !in readIDs &&
-                    message.sender != "system" &&
-                    message.sender != _nickname.value
+                message.id !in readIDs && message.author == MessageAuthor.Other
             }
         )
     }
