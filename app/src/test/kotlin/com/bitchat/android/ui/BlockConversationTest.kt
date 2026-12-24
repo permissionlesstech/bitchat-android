@@ -7,6 +7,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.NostrBackgroundRuntime
@@ -197,11 +198,27 @@ class BlockConversationTest {
     @Test
     fun `someone who left the mesh is still blocked from their message`() {
         val noiseKey = ByteArray(32) { 0x47 }
-        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
-        // The mesh lists nobody (see setUp), so a nickname leads nowhere.
-        viewModel.blockMeshUser("fixture-friend", contactID)
+        val peerID = ContactIdentityResolver.fingerprintHex(noiseKey).take(16)
+        // The view model has set up its own. This mesh lists nobody, and we never had a session.
+        ContactDirectory.initialize(application) { mesh }
+        whenever(mesh.getHistoricalPeerInfo(peerID)).thenReturn(
+            PeerInfo(
+                id = peerID, nickname = "fixture-friend", isConnected = false, isDirectConnection = false,
+                noisePublicKey = noiseKey, signingPublicKey = null, isVerifiedNickname = true, lastSeen = 0L
+            )
+        )
+        val message = BitchatMessage(
+            sender = "fixture-friend", content = "synthetic", timestamp = Date(0), senderPeerID = peerID
+        )
+        val actions = MessageUserActions(viewModel, message)
 
-        assertTrue(viewModel.privateChatManager.isPeerBlocked(contactID))
+        assertTrue(actions.canBlock)
+        actions.block()
+
+        assertTrue(
+            DataManager(application).apply { loadBlockedUsers() }
+                .isUserBlocked(ContactIdentityResolver.fingerprintHex(noiseKey))
+        )
         assertEquals("blocked user fixture-friend", viewModel.messages.value.last().content)
     }
 
