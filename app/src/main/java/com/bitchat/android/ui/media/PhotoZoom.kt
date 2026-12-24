@@ -28,6 +28,7 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -104,8 +105,12 @@ internal fun Modifier.zoomable(zoom: PhotoZoom): Modifier = this
     .onSizeChanged { zoom.onScreen(it.toSize()) }
     .pointerInput(zoom) {
         coroutineScope {
-            launch { detectTapGestures(onDoubleTap = { launch { zoom.toggle(it) } }) }
-            launch {
+            // Both listen at once. This block only starts with the first touch, and one that is
+            // dispatched for later would miss it.
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                detectTapGestures(onDoubleTap = { launch { zoom.toggle(it) } })
+            }
+            launch(start = CoroutineStart.UNDISPATCHED) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     // One finger moves a zoomed photo or turns the page: settled by its first
