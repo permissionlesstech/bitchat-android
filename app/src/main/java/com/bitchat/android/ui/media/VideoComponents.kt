@@ -54,6 +54,9 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.video.LiveVideoStreamInfo
 import com.bitchat.android.features.video.LiveVideoTarget
+import com.bitchat.android.ui.media.capture.Darkroom
+import com.bitchat.android.ui.media.capture.ViewerBackdrop
+import com.bitchat.android.ui.media.capture.ViewerContent
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.Dispatchers

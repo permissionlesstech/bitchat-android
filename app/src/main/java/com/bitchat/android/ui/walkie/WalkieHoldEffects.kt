@@ -14,7 +14,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.features.walkie.WalkieOutcome
+import com.bitchat.android.features.walkie.WalkieTalkieRules
+import com.bitchat.android.features.walkie.WalkieTarget
+import com.bitchat.android.features.walkie.WalkieTransmitState
+import com.bitchat.android.features.walkie.WalkieTransmitter
+import com.bitchat.android.features.walkie.asWalkieRecorder
+import com.bitchat.android.features.walkie.channelKey
+import com.bitchat.android.ui.chat.ChatViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest

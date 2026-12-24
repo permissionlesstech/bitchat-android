@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrProtocol
 
 /**
  * What is typed for one post or reply but not sent yet. Identity and expiry start from the

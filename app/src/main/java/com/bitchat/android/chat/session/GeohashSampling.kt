@@ -4,8 +4,8 @@ import android.util.Log
 import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.nostr.GeohashMessageHandler
-import com.bitchat.android.nostr.NostrSubscriptionManager
+import com.bitchat.android.nostr.geohash.GeohashMessageHandler
+import com.bitchat.android.nostr.relay.NostrSubscriptionManager
 import java.util.UUID
 
 /**

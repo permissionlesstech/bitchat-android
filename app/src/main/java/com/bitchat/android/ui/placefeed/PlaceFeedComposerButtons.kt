@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -21,7 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 

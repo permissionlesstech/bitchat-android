@@ -6,13 +6,13 @@ import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.ChatViewModelUtils
-import com.bitchat.android.chat.CommandProcessor
-import com.bitchat.android.chat.MediaSendingManager
 import com.bitchat.android.chat.MeshDelegateHandler
 import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.VerificationHandler
+import com.bitchat.android.chat.command.CommandProcessor
+import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.chat.session.ChatSessionScope
 import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.features.media.remote.RemoteMediaService

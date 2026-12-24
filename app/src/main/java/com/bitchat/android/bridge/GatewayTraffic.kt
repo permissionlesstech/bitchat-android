@@ -2,7 +2,7 @@ package com.bitchat.android.bridge
 
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.model.PeerCapabilities
-import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

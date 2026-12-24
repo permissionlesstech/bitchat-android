@@ -1,0 +1,187 @@
+package com.bitchat.android.ui.geohash
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.R
+import com.bitchat.android.core.ui.BitchatScreenContainer
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import com.bitchat.android.geohash.GeohashBookmarksStore
+import com.bitchat.android.geohash.GeohashChannelLevel
+import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
+import com.bitchat.android.ui.theme.BitchatMotion
+
+/**
+ * Where to chat: the people around you first, then the channel of each place you are in, wider with
+ * every row, and the way to any other place. A row names its place; the active one is ticked in ink.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LocationChannelsSheet(
+    isPresented: Boolean,
+    onDismiss: () -> Unit,
+    onOpenPlaceFeed: () -> Unit,
+    viewModel: ChatViewModel,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val locationManager = LocationChannelManager.getInstance(context)
+    val locationAccess = rememberPlaceFeedLocationAccess(locationManager)
+    val bookmarksStore = remember { GeohashBookmarksStore.getInstance(context) }
+
+    val state = rememberLocationChannelsState(locationManager, bookmarksStore, viewModel)
+    val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
+    val activeMeshCount = remember(connectedPeers, viewModel.myPeerID) {
+        connectedPeers.count { it != viewModel.myPeerID }
+    }
+
+    val teleportToGeohash: (String) -> Unit = { value ->
+        channelForManualGeohash(value)?.let { channel ->
+            locationManager.selectManual(channel)
+            onDismiss()
+        }
+    }
+
+    val listState = rememberLazyListState()
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    val topBarAlpha by animateFloatAsState(
+        targetValue = if (isScrolled) 1f else 0f,
+        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
+        label = "topBarAlpha"
+    )
+
+    val openMap = rememberMapPicker(onPicked = teleportToGeohash)
+
+    val nearbyChannels = remember(state.availableChannels) {
+        state.availableChannels.filter { it.level != GeohashChannelLevel.BUILDING }
+    }
+    val selectedChannelOutsideNearby = remember(state.selectedChannel, nearbyChannels) {
+        selectedLocationChannelOutsideNearby(state.selectedChannel, nearbyChannels)
+    }
+    // A channel is listed once: a bookmarked one that is already on screen, nearby or as the
+    // teleported channel, shows its filled bookmark there. So saving one never moves the list.
+    val otherBookmarks = remember(
+        state.bookmarks, nearbyChannels, selectedChannelOutsideNearby, state.locationServicesEnabled
+    ) {
+        bookmarksShownSeparately(
+            bookmarks = state.bookmarks,
+            nearby = if (state.locationServicesEnabled) nearbyChannels else emptyList(),
+            teleported = selectedChannelOutsideNearby
+        )
+    }
+    val showNearbyLoading = nearbyChannels.isEmpty() &&
+        state.permissionState == LocationChannelManager.PermissionState.AUTHORIZED &&
+        state.locationServicesEnabled
+
+    if (isPresented) {
+        BitchatScreenContainer(
+            modifier = modifier,
+            extendsBehindNavigationBar = true
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        top = PageHeaderHeight + 8.dp,
+                        bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
+                ) {
+                    nearbyPeopleSection(state, activeMeshCount, locationManager, onDismiss)
+                    selectedChannelOutsideNearby?.let { channel ->
+                        teleportedChannelSection(channel, state, bookmarksStore, locationManager, onDismiss)
+                    }
+                    locationChannelsSection(
+                        state = state,
+                        nearbyChannels = nearbyChannels,
+                        showNearbyLoading = showNearbyLoading,
+                        locationAccess = locationAccess,
+                        bookmarksStore = bookmarksStore,
+                        locationManager = locationManager,
+                        onOpenMap = openMap,
+                        onDismiss = onDismiss
+                    )
+                    if (otherBookmarks.isNotEmpty()) {
+                        bookmarkedChannelsSection(
+                            otherBookmarks, state, bookmarksStore, locationManager, onDismiss
+                        )
+                    }
+                    placeFeedSection(onOpenPlaceFeed)
+                    if (state.appLocationEnabled) disableLocationSection(locationManager)
+                }
+
+                BitchatSheetTopBar(
+                    onClose = onDismiss,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    backgroundAlpha = topBarAlpha,
+                    title = {
+                        BitchatSheetTitle(
+                            text = stringResource(R.string.location_channels_title)
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    LiveLocationRefreshEffect(isPresented, state, locationManager)
+    GeohashSamplingEffect(isPresented, state, viewModel)
+}
+
+/** Opens the map picker on a geohash; [onPicked] gets the one that was chosen there. */
+@Composable
+private fun rememberMapPicker(onPicked: (String) -> Unit): (String) -> Unit {
+    val context = LocalContext.current
+    val mapPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val gh = result.data?.getStringExtra(GeohashPickerActivity.EXTRA_RESULT_GEOHASH)
+            if (!gh.isNullOrBlank()) {
+                onPicked(gh)
+            }
+        }
+    }
+    return { initialGeohash ->
+        mapPickerLauncher.launch(
+            Intent(context, GeohashPickerActivity::class.java).putExtra(
+                GeohashPickerActivity.EXTRA_INITIAL_GEOHASH,
+                initialGeohash
+            )
+        )
+    }
+}

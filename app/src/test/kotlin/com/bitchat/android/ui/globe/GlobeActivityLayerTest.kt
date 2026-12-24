@@ -1,7 +1,7 @@
 package com.bitchat.android.ui.globe
 
 import androidx.compose.ui.geometry.Offset
-import com.bitchat.android.nostr.GeohashChannelActivity
+import com.bitchat.android.nostr.geohash.GeohashChannelActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame

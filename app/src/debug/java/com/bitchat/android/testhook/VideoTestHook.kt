@@ -2,6 +2,7 @@ package com.bitchat.android.testhook
 
 import android.content.Context
 import android.content.Intent
+import com.bitchat.android.chat.media.PrivateMediaRecipientResolver
 import com.bitchat.android.features.video.LiveVideoCapture
 import com.bitchat.android.features.video.LiveVideoEvent
 import com.bitchat.android.features.video.LiveVideoLimits
@@ -12,7 +13,6 @@ import com.bitchat.android.features.video.VideoTranscoder
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.TransferProgressManager
 import com.bitchat.android.model.BitchatFilePacket
-import com.bitchat.android.chat.PrivateMediaRecipientResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope

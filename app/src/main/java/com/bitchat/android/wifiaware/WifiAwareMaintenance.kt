@@ -2,7 +2,7 @@ package com.bitchat.android.wifiaware
 
 import android.os.Build
 import android.util.Log
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay

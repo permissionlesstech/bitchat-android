@@ -3,7 +3,7 @@ package com.bitchat.android.mesh.engine
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.mesh.MeshBridgeTraffic
-import com.bitchat.android.mesh.PeerManager
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.RoutedPacket

@@ -13,8 +13,8 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.routing.MessageRouter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

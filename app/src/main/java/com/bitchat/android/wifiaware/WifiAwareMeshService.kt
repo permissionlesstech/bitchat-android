@@ -13,10 +13,10 @@ import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshGossipSource
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.NoiseBridgePolicy
-import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PhoneMeshHooks
-import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
+import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket

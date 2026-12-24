@@ -15,6 +15,12 @@ import com.bitchat.android.model.BitchatMessageType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.bitchat.android.ui.media.capture.ViewerBackdrop
+import com.bitchat.android.ui.media.capture.ViewerButton
+import com.bitchat.android.ui.media.capture.ViewerContent
+import com.bitchat.android.ui.media.capture.ViewerControl
+import com.bitchat.android.ui.media.capture.pullToClose
+import com.bitchat.android.ui.media.capture.rememberPullToClose
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch

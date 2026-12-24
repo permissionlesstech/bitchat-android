@@ -6,9 +6,9 @@ import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.PeerCapabilities
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import java.util.Date

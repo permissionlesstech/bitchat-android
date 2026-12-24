@@ -6,6 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.bitchat.android.features.walkie.WalkieOutcome
+import com.bitchat.android.features.walkie.WalkieTalkieRules
+import com.bitchat.android.features.walkie.WalkieTransmitState
 
 /** The current hold on the talk key as the screen shows it, and how the last one ended. */
 internal class WalkieHoldState {

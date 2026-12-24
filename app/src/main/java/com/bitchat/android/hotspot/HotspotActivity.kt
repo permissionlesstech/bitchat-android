@@ -6,8 +6,8 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.bitchat.android.features.apk.UniversalApkManager
 import com.bitchat.android.ui.theme.BitchatTheme
-import com.bitchat.android.util.UniversalApkManager
 import java.io.File
 
 /**

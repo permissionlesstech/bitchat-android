@@ -5,9 +5,9 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
+import com.bitchat.android.nostr.relay.NostrRelayManager
+import com.bitchat.android.nostr.relay.RelayDirectory
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.DataManager
 

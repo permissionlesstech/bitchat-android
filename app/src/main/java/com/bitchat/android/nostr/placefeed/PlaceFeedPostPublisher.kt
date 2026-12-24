@@ -1,10 +1,9 @@
 package com.bitchat.android.nostr.placefeed
 
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrProtocol
-import com.bitchat.android.nostr.PoWMiningFailedException
 import com.bitchat.android.nostr.PoWPreferenceManager
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 

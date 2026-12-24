@@ -1,8 +1,8 @@
 package com.bitchat.android.chat.session
 
-import com.bitchat.android.chat.MediaSendingManager
 import com.bitchat.android.chat.MeshDelegateHandler
 import com.bitchat.android.chat.VerificationHandler
+import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.mesh.BluetoothMeshDelegate
 import com.bitchat.android.model.BitchatMessage
 import dagger.hilt.android.scopes.ActivityRetainedScoped

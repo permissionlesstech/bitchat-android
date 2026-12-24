@@ -2,8 +2,8 @@ package com.bitchat.android.bridge
 
 import android.util.Log
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrFilter
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrFilter
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

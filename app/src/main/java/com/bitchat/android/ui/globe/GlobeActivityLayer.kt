@@ -9,8 +9,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import com.bitchat.android.nostr.GeohashChannelActivity
-import com.bitchat.android.nostr.estimateDistinctPeople
+import com.bitchat.android.nostr.geohash.GeohashChannelActivity
+import com.bitchat.android.nostr.geohash.estimateDistinctPeople
 import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.sqrt

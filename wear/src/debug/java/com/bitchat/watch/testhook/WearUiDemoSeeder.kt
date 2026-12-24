@@ -13,7 +13,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
-import com.bitchat.watch.ui.WearChatState
+import com.bitchat.watch.ui.chat.WearChatState
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream

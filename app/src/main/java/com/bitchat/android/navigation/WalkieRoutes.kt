@@ -1,7 +1,7 @@
 package com.bitchat.android.navigation
 
+import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.ui.walkie.WalkieTarget
 
 internal fun WalkieTarget.toRoute(): WalkieTalkieRoute = when (this) {
     WalkieTarget.PublicMesh -> WalkieTalkieRoute()

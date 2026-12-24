@@ -3,6 +3,9 @@ package com.bitchat.android.mesh
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.mesh.peer.PeerInfo
+import com.bitchat.android.mesh.peer.mergeTransportPeerInfo
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.noise.NoiseSession
@@ -126,7 +129,7 @@ class UnifiedMeshService(
 
     override fun sendFavoriteNotification(peerID: String, isFavorite: Boolean) {
         val myNpub = try {
-            com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context)?.npub
+            com.bitchat.android.nostr.protocol.NostrIdentityBridge.getCurrentNostrIdentity(context)?.npub
         } catch (_: Exception) {
             null
         }

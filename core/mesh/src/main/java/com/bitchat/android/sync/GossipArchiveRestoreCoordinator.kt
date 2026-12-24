@@ -1,9 +1,9 @@
 package com.bitchat.android.sync
 
 import android.content.Context
-import com.bitchat.android.mesh.AnnouncementIdentityValidator
 import com.bitchat.android.mesh.BroadcastPacketPolicy
-import com.bitchat.android.mesh.PeerManager
+import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.IdentityAnnouncement

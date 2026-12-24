@@ -12,6 +12,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.ConversationStoreState
+import com.bitchat.android.ui.chat.ChatViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch

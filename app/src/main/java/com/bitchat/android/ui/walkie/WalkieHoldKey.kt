@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.features.walkie.WalkieTalkieRules
+import com.bitchat.android.features.walkie.WalkieTransmitter
 import com.bitchat.android.onboarding.PermissionRequester
 
 /** The talk key wired to the tuned channel: it opens the microphone, arms cancel, and lets go. */

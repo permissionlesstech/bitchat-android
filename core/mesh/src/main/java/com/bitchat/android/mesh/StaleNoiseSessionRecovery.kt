@@ -1,6 +1,7 @@
 package com.bitchat.android.mesh
 
 import android.util.Log
+import com.bitchat.android.mesh.incoming.MessageHandlerDelegate
 import com.bitchat.android.protocol.BitchatPacket
 import java.util.concurrent.ConcurrentHashMap
 

@@ -1,6 +1,6 @@
 package com.bitchat.android.nostr.placefeed
 
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame

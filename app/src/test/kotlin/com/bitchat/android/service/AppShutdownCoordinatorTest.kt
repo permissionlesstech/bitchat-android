@@ -6,13 +6,13 @@ import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PowerManager
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.InMemoryConversationStorageCipher
-import com.bitchat.android.services.MessageOutboxStore
-import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.routing.MessageOutboxStore
+import com.bitchat.android.services.routing.MessageRouter
 import com.bitchat.android.sync.GossipSyncManager
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred

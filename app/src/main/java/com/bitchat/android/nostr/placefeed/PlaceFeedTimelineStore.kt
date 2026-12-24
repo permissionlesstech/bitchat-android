@@ -1,6 +1,6 @@
 package com.bitchat.android.nostr.placefeed
 
-import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrEvent
 
 /** Everything loaded for the open place, and which of it is ours. */
 internal class PlaceFeedTimelineStore {

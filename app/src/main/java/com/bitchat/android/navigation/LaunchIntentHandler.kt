@@ -6,7 +6,7 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.chat.ChatViewModel
 
 /** Opens what the user tapped outside the app: a notification or a verification link. */
 internal class LaunchIntentHandler(

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.bitchat.android.core.ui.OrientationAwareActivity
 import com.bitchat.android.navigation.AppDestinations
 import com.bitchat.android.navigation.AppNavigation
 import com.bitchat.android.navigation.ChatRoute
@@ -36,8 +37,7 @@ import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
-import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.OrientationAwareActivity
+import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.wifiaware.WifiAwareController

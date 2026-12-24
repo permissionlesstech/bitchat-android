@@ -15,7 +15,7 @@ import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
-import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.routing.MessageRouter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

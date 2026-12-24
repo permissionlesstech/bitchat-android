@@ -1,13 +1,13 @@
 package com.bitchat.android.mesh.engine
 
-import com.bitchat.android.mesh.AnnounceHandlingResult
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.FragmentManager
 import com.bitchat.android.mesh.MeshHooks
-import com.bitchat.android.mesh.MessageHandler
 import com.bitchat.android.mesh.PacketProcessorDelegate
-import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.mesh.SecurityManager
+import com.bitchat.android.mesh.incoming.AnnounceHandlingResult
+import com.bitchat.android.mesh.incoming.MessageHandler
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket

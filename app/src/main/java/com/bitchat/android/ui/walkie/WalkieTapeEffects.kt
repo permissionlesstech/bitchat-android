@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
 import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.features.walkie.WalkieTransmitState
+import com.bitchat.android.features.walkie.WalkieTransmitter
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import java.util.Locale

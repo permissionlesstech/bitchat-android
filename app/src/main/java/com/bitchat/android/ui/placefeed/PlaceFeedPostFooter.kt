@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
 import androidx.compose.foundation.layout.offset
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.reactions.ReactionChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,7 +36,6 @@ import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
-import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 

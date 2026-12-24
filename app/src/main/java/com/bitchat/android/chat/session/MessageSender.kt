@@ -2,16 +2,16 @@ package com.bitchat.android.chat.session
 
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
-import com.bitchat.android.chat.CommandHost
-import com.bitchat.android.chat.CommandProcessor
 import com.bitchat.android.chat.ComposerReplies
-import com.bitchat.android.chat.MediaSendingManager
 import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.chat.ReactionSendPacer
 import com.bitchat.android.chat.TimelineDrafts
+import com.bitchat.android.chat.command.CommandHost
+import com.bitchat.android.chat.command.CommandProcessor
+import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.chat.privateComposerKey
-import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.language.appStrings
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageAuthor
@@ -26,13 +26,13 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.model.ReplyTarget
-import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
-import com.bitchat.android.nostr.NostrPeerInteropStore
+import com.bitchat.android.nostr.dm.AccountNostrConversations
+import com.bitchat.android.nostr.dm.NostrPeerInteropStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ConversationAliasResolver
 import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.routing.MessageRouter
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive

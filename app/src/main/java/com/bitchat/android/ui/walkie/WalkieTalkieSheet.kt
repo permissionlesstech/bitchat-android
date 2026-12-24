@@ -32,11 +32,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
+import com.bitchat.android.features.walkie.WalkieTarget
+import com.bitchat.android.features.walkie.WalkieTransmitState
+import com.bitchat.android.features.walkie.channelKey
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.MicrophonePermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
-import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.NearbyOffCard
+import com.bitchat.android.ui.chat.ChatViewModel
+import com.bitchat.android.ui.chat.NearbyOffCard
 import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.theme.LocalPaperPalette
 

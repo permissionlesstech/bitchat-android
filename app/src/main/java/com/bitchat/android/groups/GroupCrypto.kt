@@ -1,9 +1,12 @@
 package com.bitchat.android.groups
 
 import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewLocationBeacon
+import com.bitchat.android.groups.crew.CrewTelemetry
 import com.bitchat.android.model.RemoteMediaReference
-import com.bitchat.android.nostr.NostrCrypto
-import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrCrypto
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import java.security.SecureRandom

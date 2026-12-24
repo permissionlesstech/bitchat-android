@@ -1,13 +1,5 @@
 package com.bitchat.android.ui.placefeed
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -19,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.openLocationSourceSettings
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.onboarding.LocationPermission
 import com.bitchat.android.onboarding.PreciseLocationPermission
@@ -117,30 +110,4 @@ internal fun rememberPlaceFeedLocationAccess(
         },
         requestPrecise = precise::request
     )
-}
-
-internal fun openAppDetailsSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-        data = Uri.fromParts("package", context.packageName, null)
-    }
-    startSettings(context, intent)
-}
-
-internal fun openLocationSourceSettings(context: Context) {
-    startSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-}
-
-internal fun startSettings(context: Context, intent: Intent) {
-    if (context.findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        Log.w("PlaceFeedLocation", "No settings screen for ${intent.action}", e)
-    }
-}
-
-internal tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

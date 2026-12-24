@@ -1,6 +1,11 @@
 package com.bitchat.android.groups
 
 import com.bitchat.android.R
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewLocationBeacon
+import com.bitchat.android.groups.crew.CrewRadarStore
+import com.bitchat.android.groups.crew.CrewTelemetry
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus

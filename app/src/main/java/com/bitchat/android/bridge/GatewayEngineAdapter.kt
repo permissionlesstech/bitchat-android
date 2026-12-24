@@ -5,8 +5,8 @@ import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.NostrBackgroundRuntime
-import com.bitchat.android.nostr.NostrEvent
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
+import com.bitchat.android.nostr.protocol.NostrEvent
 
 /** Connects [GatewayEngine] to relays, mesh, location channels and Place Feed. */
 internal class GatewayEngineAdapter(

@@ -5,8 +5,8 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshCore
-import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.mesh.UnifiedMeshService
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore

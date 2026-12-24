@@ -2,8 +2,8 @@ package com.bitchat.android.chat.session
 
 import android.app.Application
 import com.bitchat.android.chat.ChatState
-import com.bitchat.android.chat.CommandProcessor
 import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.command.CommandProcessor
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel

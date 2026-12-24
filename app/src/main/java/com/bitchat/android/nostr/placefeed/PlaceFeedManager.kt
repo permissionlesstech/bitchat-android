@@ -2,8 +2,8 @@ package com.bitchat.android.nostr.placefeed
 
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

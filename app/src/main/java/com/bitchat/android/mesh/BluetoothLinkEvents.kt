@@ -3,6 +3,8 @@ package com.bitchat.android.mesh
 import android.bluetooth.BluetoothDevice
 import android.util.Log
 import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManager
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManagerDelegate
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope

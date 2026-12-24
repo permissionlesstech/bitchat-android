@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import android.content.Context
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.diagnostics.DebugPreferenceManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.NicknameProvider
 import com.bitchat.android.sync.GossipArchiveRestoreCoordinator

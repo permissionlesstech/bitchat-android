@@ -2,6 +2,14 @@ package com.bitchat.android.nostr
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bitchat.android.nostr.dm.NostrPeerInteropStore
+import com.bitchat.android.nostr.dm.NostrPeerWireMode
+import com.bitchat.android.nostr.protocol.Nip44v2
+import com.bitchat.android.nostr.protocol.NostrCrypto
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.nostr.protocol.hexToByteArray
+import com.bitchat.android.nostr.protocol.toHexString
 import com.bitchat.android.services.AndroidConversationStorageCipher
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

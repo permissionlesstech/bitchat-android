@@ -12,10 +12,10 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.R
-import com.bitchat.android.groups.CrewCheckInPayload
-import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import org.junit.After

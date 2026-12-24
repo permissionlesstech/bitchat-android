@@ -2,9 +2,9 @@ package com.bitchat.android.nostr.placefeed
 
 import android.util.Log
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrFilter
-import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrFilter
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow

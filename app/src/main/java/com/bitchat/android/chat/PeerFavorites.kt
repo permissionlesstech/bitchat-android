@@ -2,7 +2,7 @@ package com.bitchat.android.chat
 
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.mesh.PeerFingerprintManager
+import com.bitchat.android.mesh.peer.PeerFingerprintManager
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.DataManager

@@ -3,6 +3,7 @@ package com.bitchat.android.ui.placefeed
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.text.style.TextDirection
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,6 @@ import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
-import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 

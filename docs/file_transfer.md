@@ -55,7 +55,7 @@ Fields (subset relevant to file transfer):
 Envelope creation and broadcast paths are implemented in:
 
 - `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
-- `core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothConnectionManager.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothConnectionManager.kt`
 - `core/mesh/src/main/java/com/bitchat/android/mesh/PacketProcessor.kt`
 
 Private sends encrypt the complete file TLV as Noise payload `0x20` before
@@ -223,10 +223,10 @@ Transfers are cancellable mid‑flight:
 
 Implementation files:
 
-- `core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt`
-- `core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothConnectionManager.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothPacketBroadcaster.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothConnectionManager.kt`
 - `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt`
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt`
 
 
 ---
@@ -253,7 +253,7 @@ Receiver dispatch is in `MessageHandler`:
 
 Files:
 
-- `core/mesh/src/main/java/com/bitchat/android/mesh/MessageHandler.kt`
+- `core/mesh/src/main/java/com/bitchat/android/mesh/incoming/MessageHandler.kt`
 
 
 ---
@@ -305,7 +305,7 @@ Files:
 
 Core files:
 
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` (sendVoiceNote)
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt` (sendVoiceNote)
 - `core/domain/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt`
 - `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/VoiceRecorder.kt`
@@ -331,7 +331,7 @@ Core files:
 Core files:
 
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt`
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` (sendImageNote)
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt` (sendImageNote)
 - `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt`
 
 
@@ -349,7 +349,7 @@ This section specifies exactly what users see and how inputs behave, so alternat
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/MessageInput.kt`
+- `app/src/main/java/com/bitchat/android/ui/composer/MessageInput.kt`
 
 ### 5.2 Recording UX
 
@@ -375,7 +375,7 @@ Files:
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/MessageItem.kt`
+- `app/src/main/java/com/bitchat/android/ui/message/MessageItem.kt`
 - `app/src/main/java/com/bitchat/android/ui/media/WaveformViews.kt`
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/Waveform.kt`
 
@@ -395,10 +395,10 @@ Files:
 Files:
 
 - `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt`
-- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt`
+- `app/src/main/java/com/bitchat/android/ui/composer/ComposerPanels.kt`
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt`
 - `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt`
-- `app/src/main/java/com/bitchat/android/ui/MessageItem.kt`
+- `app/src/main/java/com/bitchat/android/ui/message/MessageItem.kt`
 
 ### 5.5 Image receiving UX
 
@@ -461,9 +461,9 @@ Core protocol and transport:
 
 - `core/domain/src/main/java/com/bitchat/android/model/BitchatFilePacket.kt` — TLV payload model + encode/decode.
 - `core/mesh/src/main/java/com/bitchat/android/mesh/engine/MeshOutbound.kt` and `core/mesh/src/main/java/com/bitchat/android/mesh/engine/PrivateMediaSender.kt` — packet creation and broadcast for public and private files.
-- `core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt` — fragmentation, progress, cancellation via transfer jobs.
+- `core/mesh/src/main/java/com/bitchat/android/mesh/bluetooth/BluetoothPacketBroadcaster.kt` — fragmentation, progress, cancellation via transfer jobs.
 - `core/mesh/src/main/java/com/bitchat/android/mesh/TransferProgressManager.kt` — progress events bus.
-- `core/mesh/src/main/java/com/bitchat/android/mesh/MessageHandler.kt` — receive path: decode, persist to files, create chat messages.
+- `core/mesh/src/main/java/com/bitchat/android/mesh/incoming/MessageHandler.kt` — receive path: decode, persist to files, create chat messages.
 
 Audio capture and waveform:
 
@@ -475,7 +475,7 @@ Image pipeline:
 
 - `app/src/main/java/com/bitchat/android/features/media/ImageUtils.kt` — downscale and save to app files.
 - `app/src/main/java/com/bitchat/android/ui/media/AttachmentPicker.kt` — camera, photo and file pickers.
-- `app/src/main/java/com/bitchat/android/ui/ComposerPanels.kt` — preview, problem and waiting cards above the text field.
+- `app/src/main/java/com/bitchat/android/ui/composer/ComposerPanels.kt` — preview, problem and waiting cards above the text field.
 - `app/src/main/java/com/bitchat/android/ui/media/BlockRevealImage.kt` — block‑reveal progress renderer (no gaps, dense grid).
 
 Recording overlay:
@@ -484,9 +484,9 @@ Recording overlay:
 
 UI composition and view model coordination:
 
-- `app/src/main/java/com/bitchat/android/ui/MessageInput.kt` — input field, overlays (recording), picker button, mic.
-- `app/src/main/java/com/bitchat/android/ui/MessageItem.kt` — message rendering for text/audio/images including progress UIs and cancel overlays.
-- `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` — sendVoiceNote/sendImageNote, progress mapping, cancelMediaSend.
+- `app/src/main/java/com/bitchat/android/ui/composer/MessageInput.kt` — input field, overlays (recording), picker button, mic.
+- `app/src/main/java/com/bitchat/android/ui/message/MessageItem.kt` — message rendering for text/audio/images including progress UIs and cancel overlays.
+- `app/src/main/java/com/bitchat/android/ui/chat/ChatViewModel.kt` — sendVoiceNote/sendImageNote, progress mapping, cancelMediaSend.
 - `app/src/main/java/com/bitchat/android/chat/MessageManager.kt` — add/remove/update messages across main, private, and channels.
 
 Fullscreen image:

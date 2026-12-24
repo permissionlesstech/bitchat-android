@@ -1,9 +1,10 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.core.ui.ComposerTextStyle
+import com.bitchat.android.core.ui.composerOutline
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.nostr.placefeed.PlaceFeedError
 import androidx.compose.ui.focus.onFocusChanged
-import com.bitchat.android.ui.ComposerTextStyle
-import com.bitchat.android.ui.composerOutline
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -56,9 +57,8 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.paperCard
-import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
-import com.bitchat.android.ui.pressScaleClickable
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CoroutineStart

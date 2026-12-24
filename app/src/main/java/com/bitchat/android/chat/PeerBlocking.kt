@@ -3,9 +3,9 @@ package com.bitchat.android.chat
 import com.bitchat.android.R
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PeerFingerprintManager
-import com.bitchat.android.nostr.AccountNostrConversations
+import com.bitchat.android.mesh.peer.PeerFingerprintManager
 import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.dm.AccountNostrConversations
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.DataManager
@@ -72,7 +72,7 @@ internal class PeerBlocking(
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
             runCatching {
-                com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
+                com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
             }
             runCatching {
                 val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager

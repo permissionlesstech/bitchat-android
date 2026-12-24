@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatFilePacket
 
 /**

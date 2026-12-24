@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.mesh.peer.PeerInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

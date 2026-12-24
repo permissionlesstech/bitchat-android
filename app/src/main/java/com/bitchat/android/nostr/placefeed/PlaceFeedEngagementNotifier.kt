@@ -1,6 +1,6 @@
 package com.bitchat.android.nostr.placefeed
 
-import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrEvent
 import kotlin.math.abs
 
 private const val LIVE_ENGAGEMENT_NOTIFY_WINDOW_SECONDS = 10L * 60L

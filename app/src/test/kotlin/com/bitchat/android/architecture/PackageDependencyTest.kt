@@ -23,6 +23,14 @@ class PackageDependencyTest {
         assertEquals(emptyList<String>(), violations.sorted())
     }
 
+    /** `core/ui` is what the screens are built from. Only the theme comes from `ui`. */
+    @Test
+    fun `shared ui components know no feature`() {
+        val violations = File(sources, "core").kotlinFiles().filter { FEATURE_REFERENCE.containsMatchIn(it.readText()) }
+            .map { it.relativeTo(sources).invariantSeparatorsPath }
+        assertEquals(emptyList<String>(), violations.sorted())
+    }
+
     /** Otherwise a file could use a package's declarations without an import that shows it. */
     @Test
     fun `every file is in the folder of its package`() {
@@ -41,6 +49,7 @@ class PackageDependencyTest {
         /** `di` wires everything together; the others are made of screens or have some of their own. */
         val WITH_SCREENS = setOf("core", "di", "hotspot", "navigation", "onboarding", "ui")
         val SCREEN_REFERENCE = Regex("""com\.bitchat\.android\.(ui|core\.ui)\.""")
+        val FEATURE_REFERENCE = Regex("""com\.bitchat\.android\.ui\.(?!theme\.)""")
         val MODULES = listOf("app", "wear", "core/domain", "core/designsystem", "core/tor", "core/mesh")
     }
 }

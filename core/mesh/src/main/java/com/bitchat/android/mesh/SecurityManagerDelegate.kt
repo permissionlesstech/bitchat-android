@@ -1,5 +1,7 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.mesh.peer.PeerInfo
+
 /**
  * Delegate interface for security manager callbacks
  */

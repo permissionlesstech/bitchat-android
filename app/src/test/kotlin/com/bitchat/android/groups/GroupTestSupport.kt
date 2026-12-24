@@ -1,9 +1,12 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewMemberPin
+import com.bitchat.android.groups.crew.CrewRadarStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.nostr.NostrCrypto
-import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrCrypto
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters

@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.walkie
 
 import androidx.compose.runtime.saveable.listSaver
+import com.bitchat.android.features.walkie.WalkieTarget
 
 /**
  * Saves the tuned channel as plain strings: `[]` for `#mesh`, `[conversationID, name]` for a group,

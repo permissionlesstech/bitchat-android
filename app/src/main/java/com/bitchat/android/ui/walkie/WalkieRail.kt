@@ -10,8 +10,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.features.voice.LiveTalker
-import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.features.walkie.WalkieReadiness
+import com.bitchat.android.features.walkie.WalkieTalkieRules
+import com.bitchat.android.features.walkie.WalkieTarget
+import com.bitchat.android.features.walkie.channelKey
 import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.colorForPeer

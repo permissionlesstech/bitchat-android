@@ -19,9 +19,9 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
-import com.bitchat.android.ui.pressScaleClickable
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CancellationException
 import com.bitchat.android.nostr.placefeed.PlaceFeedDraft

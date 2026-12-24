@@ -63,6 +63,12 @@ panic sandbox wipe, and conversation persistence). Shared Gradle conventions
 live in `build-logic/`. Module resources live in `src/main/` and JVM tests in
 `src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
 
+In `app/`, screens live in `ui/<feature>/` (`ui/chat/`, `ui/people/`, ...) and the
+components they share in `core/ui/`. Logic that needs no Compose lives outside `ui/`, for
+example in `chat/`, `services/routing/`, `nostr/<layer>/`, or `features/<feature>/`, and must
+not import from `ui/`. `PackageDependencyTest`, `ModuleDependencyRulesTest`, and
+`FileSizeTest` enforce these layers and keep source files under 600 lines.
+
 Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,
 and `:core:mesh`; never copy shared Kotlin into `wear/src/`.
 

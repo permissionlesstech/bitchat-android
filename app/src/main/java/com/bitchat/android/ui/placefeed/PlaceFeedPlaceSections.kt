@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.core.ui.LocationSearchRow
+import com.bitchat.android.ui.geohash.levelName
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,8 +33,6 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
-import com.bitchat.android.ui.levelName
-import com.bitchat.android.ui.LocationSearchRow
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 

@@ -4,9 +4,9 @@ import android.app.Application
 import android.os.Process
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.net.ArtiTorManager
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.services.AppStateStore
 import dagger.Lazy
@@ -108,7 +108,7 @@ class AppShutdownCoordinator internal constructor(
             } catch (_: Exception) { }
             currentCoroutineContext().ensureActive()
             try {
-                com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.let { router ->
                     router.stopOutboxScheduler()
                     router.awaitPersistenceIdle()
                 }

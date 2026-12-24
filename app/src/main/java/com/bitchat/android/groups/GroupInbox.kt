@@ -1,5 +1,7 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewRadarStore
 import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.R
 import com.bitchat.android.features.voice.LiveVoiceManager

@@ -1,6 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
-import com.bitchat.android.ui.SearchField
+import com.bitchat.android.core.ui.SearchField
 import com.bitchat.android.nostr.placefeed.PlaceFeedError
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing

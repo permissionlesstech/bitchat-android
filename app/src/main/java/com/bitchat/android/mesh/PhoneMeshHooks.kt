@@ -10,9 +10,9 @@ import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.services.IncomingMessageAdmission
-import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.NicknameProvider
 import com.bitchat.android.services.ReactionNotificationPolicy
+import com.bitchat.android.services.routing.MessageRouter
 
 /**
  * What the phone adds to the mesh engine on every transport: it admits messages to the app state,

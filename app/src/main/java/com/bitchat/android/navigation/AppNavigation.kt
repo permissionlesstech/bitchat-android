@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import com.bitchat.android.MainActivitySession
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.core.ui.component.button.catchQuickTaps
-import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.chat.ChatViewModel
 
 /**
  * The whole app once a session may run: the screens on the back stack, the dialogs above them, and

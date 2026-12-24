@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
-import com.bitchat.android.groups.CrewSharingSnapshot
+import com.bitchat.android.groups.crew.CrewSharingSnapshot
 import com.bitchat.android.service.notifications.AppNotificationChannel
 
 /** Builds the notification that stays for as long as [MeshForegroundService] runs. */

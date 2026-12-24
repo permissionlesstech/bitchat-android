@@ -2,7 +2,7 @@ package com.bitchat.android.chat
 
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi

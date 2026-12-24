@@ -14,10 +14,10 @@ import com.bitchat.android.mesh.MeshBridgeTrafficHandler
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.NostrBackgroundRuntime
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.nostr.RelayDirectory
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.relay.NostrRelayManager
+import com.bitchat.android.nostr.relay.RelayDirectory
 import com.bitchat.android.services.AppStateStore
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope

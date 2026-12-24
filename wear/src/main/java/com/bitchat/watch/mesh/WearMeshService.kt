@@ -5,13 +5,13 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.favorites.FavoriteControlMessage
-import com.bitchat.android.mesh.BluetoothConnectionManager
-import com.bitchat.android.mesh.BluetoothConnectionManagerDelegate
-import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshGossipSource
 import com.bitchat.android.mesh.MeshHooks
 import com.bitchat.android.mesh.MeshTransport
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManager
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManagerDelegate
+import com.bitchat.android.mesh.peer.DirectLinkAnnouncementPolicy
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.services.AppStateStore

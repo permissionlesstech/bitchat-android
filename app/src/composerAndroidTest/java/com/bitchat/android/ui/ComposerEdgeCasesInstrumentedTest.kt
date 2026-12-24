@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.ui.chat.ChatViewModel
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test

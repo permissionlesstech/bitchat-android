@@ -2,9 +2,9 @@ package com.bitchat.android.services
 
 import android.content.Context
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PeerFingerprintManager
-import com.bitchat.android.nostr.AccountNostrConversations
+import com.bitchat.android.mesh.peer.PeerFingerprintManager
 import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.dm.AccountNostrConversations
 
 /** Looks a peer up in the saved block lists, by every fingerprint and Nostr key known for it. */
 internal object BlockedPeerChecker {

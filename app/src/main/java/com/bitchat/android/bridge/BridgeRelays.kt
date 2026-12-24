@@ -1,6 +1,6 @@
 package com.bitchat.android.bridge
 
-import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 
 /**
  * The relay manager as the bridge uses it. It is created on first use, which cleaning up must not

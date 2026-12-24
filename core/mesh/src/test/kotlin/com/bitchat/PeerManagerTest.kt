@@ -1,9 +1,9 @@
 package com.bitchat
 
-import com.bitchat.android.mesh.PeerInfo
-import com.bitchat.android.mesh.PeerManager
-import com.bitchat.android.mesh.PeerManagerDelegate
-import com.bitchat.android.mesh.mergeTransportPeerInfo
+import com.bitchat.android.mesh.peer.PeerInfo
+import com.bitchat.android.mesh.peer.PeerManager
+import com.bitchat.android.mesh.peer.PeerManagerDelegate
+import com.bitchat.android.mesh.peer.mergeTransportPeerInfo
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
 import junit.framework.TestCase.assertEquals

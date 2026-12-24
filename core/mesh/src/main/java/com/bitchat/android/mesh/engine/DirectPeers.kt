@@ -1,6 +1,6 @@
 package com.bitchat.android.mesh.engine
 
-import com.bitchat.android.mesh.PeerManager
+import com.bitchat.android.mesh.peer.PeerManager
 import java.util.concurrent.ConcurrentHashMap
 
 /** The peers this transport reaches without a relay. */

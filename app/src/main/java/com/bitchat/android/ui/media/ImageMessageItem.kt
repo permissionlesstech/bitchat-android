@@ -12,6 +12,7 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.media.ImageBounds
 import com.bitchat.android.features.media.ImageBoundsCache
 import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -29,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.model.BitchatMessage
 import androidx.compose.ui.platform.LocalDensity
 

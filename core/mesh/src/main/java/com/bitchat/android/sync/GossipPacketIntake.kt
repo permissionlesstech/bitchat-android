@@ -1,9 +1,9 @@
 package com.bitchat.android.sync
 
 import android.util.Log
-import com.bitchat.android.mesh.AnnouncementIdentityValidator
 import com.bitchat.android.mesh.BroadcastPacketPolicy
-import com.bitchat.android.mesh.GroupMessagePacketPolicy
+import com.bitchat.android.mesh.incoming.GroupMessagePacketPolicy
+import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
 import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType

@@ -5,7 +5,7 @@ import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PeerFingerprintManager
+import com.bitchat.android.mesh.peer.PeerFingerprintManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor

@@ -21,10 +21,19 @@ import androidx.core.content.ContextCompat
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.TimeText
 import com.bitchat.watch.mesh.WearMeshService
+import com.bitchat.watch.navigation.LocalTimeTextAlpha
+import com.bitchat.watch.navigation.WearLaunchRequest
+import com.bitchat.watch.navigation.WearLaunchTarget
+import com.bitchat.watch.navigation.WearNavHost
+import com.bitchat.watch.navigation.restoreWearLaunchRequest
+import com.bitchat.watch.navigation.toSavedStateValues
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.service.WearMeshForegroundService
-import com.bitchat.watch.ui.NicknameSetupScreen
-import com.bitchat.watch.ui.WearChatState
+import com.bitchat.watch.ui.chat.WearChatState
+import com.bitchat.watch.ui.setup.BluetoothEnableScreen
+import com.bitchat.watch.ui.setup.NicknameSetupScreen
+import com.bitchat.watch.ui.setup.NotificationPermissionScreen
+import com.bitchat.watch.ui.setup.PermissionRequestScreen
 import com.bitchat.watch.ui.theme.BitchatWearTheme
 import dagger.hilt.android.AndroidEntryPoint
 

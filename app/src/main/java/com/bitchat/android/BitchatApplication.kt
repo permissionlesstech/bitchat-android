@@ -6,10 +6,10 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import com.bitchat.android.language.LocalizedApplication
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorAppBackground
-import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.nostr.relay.RelayDirectory
 import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.StartupWipe
@@ -94,7 +94,7 @@ class BitchatApplication : LocalizedApplication() {
 
         // Warm up Nostr identity to ensure npub is available for favorite notifications
         try {
-            com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(this)
+            com.bitchat.android.nostr.protocol.NostrIdentityBridge.getCurrentNostrIdentity(this)
         } catch (_: Exception) { }
 
         // Restore the spam filter toggle before transports start admitting public messages
@@ -118,8 +118,8 @@ class BitchatApplication : LocalizedApplication() {
         // Initialize Geohash Registries and encrypted Nostr peer interop store for persistence
         try {
             com.bitchat.android.nostr.GeohashAliasRegistry.initialize(this)
-            com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
-            com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this)
+            com.bitchat.android.nostr.geohash.GeohashConversationRegistry.initialize(this)
+            com.bitchat.android.nostr.dm.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }
 
         // Private groups must be listening before any transport delivers keys or messages

@@ -180,8 +180,8 @@ gesture.
 | Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt`, `WalkieKeyDrawing.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
-| Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
-| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
+| Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/features/walkie/WalkieTransmitter.kt` |
+| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/features/walkie/WalkieTalkieModel.kt` |
 | Internet walkie file playback (speaker routing, PCM loudness meter) | `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
 | Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
 | Active talkers, playback loudness, tuning, BLE/internet dedup | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
@@ -220,9 +220,9 @@ watch-specific.
 
 | Piece | File |
 | --- | --- |
-| Watch screen | `wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt` |
-| Current hold: pad gestures, clock, outcome, haptics | `wear/src/main/java/com/bitchat/watch/ui/WalkieHoldPad.kt`, `WalkieHold.kt`, `WalkieHoldEffects.kt` |
-| Live reachability, transmitter, DM claim | `wear/src/main/java/com/bitchat/watch/ui/WalkieConversation.kt` |
-| Pad, and the waves and bezel clock around it | `wear/src/main/java/com/bitchat/watch/ui/WalkiePad.kt`, `WalkieStage.kt` |
-| Channel line, status lines | `wear/src/main/java/com/bitchat/watch/ui/WalkieStatusLines.kt` |
-| `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/WearScreenContent.kt` |
+| Watch screen | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieTalkieScreen.kt` |
+| Current hold: pad gestures, clock, outcome, haptics | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieHoldPad.kt`, `WalkieHold.kt`, `WalkieHoldEffects.kt` |
+| Live reachability, transmitter, DM claim | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieConversation.kt` |
+| Pad, and the waves and bezel clock around it | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkiePad.kt`, `WalkieStage.kt` |
+| Channel line, status lines | `wear/src/main/java/com/bitchat/watch/ui/walkie/WalkieStatusLines.kt` |
+| `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/chat/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/navigation/WearScreenContent.kt` |

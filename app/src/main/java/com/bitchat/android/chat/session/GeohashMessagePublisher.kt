@@ -9,11 +9,11 @@ import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageAuthor
-import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrProtocol
-import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
+import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import java.util.Date
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException

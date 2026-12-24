@@ -1,10 +1,10 @@
 package com.bitchat.android.sync
 
 import android.util.Log
-import com.bitchat.android.mesh.AnnouncementIdentityValidator
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.MeshPacketUtils
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
+import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -371,9 +371,11 @@ class GossipSyncManager(
         store.messageSenderAnnouncements.clear()
         unannouncedLimiter.clear()
         val (changed, wipeJob) = synchronized(store.messages) {
+            // First, so that a restore checking the generation without the lock sees it has expired.
+            val wipeJob = archiveCoordinator.scheduleWipeLocked()
             val hadAny = store.messages.isNotEmpty()
             store.messages.clear()
-            hadAny to archiveCoordinator.scheduleWipeLocked()
+            hadAny to wipeJob
         }
         if (changed) {
             store.markChanged()

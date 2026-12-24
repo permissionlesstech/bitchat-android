@@ -1,7 +1,7 @@
 package com.bitchat.android.wifiaware
 
 import android.os.SystemClock
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay

@@ -9,8 +9,8 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.routing.MessageRouter
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
 

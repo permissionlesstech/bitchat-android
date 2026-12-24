@@ -3,9 +3,9 @@ package com.bitchat.android.bridge
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.mesh.BridgeOutboundPolicy
 import com.bitchat.android.model.NostrCarrierPacket
-import com.bitchat.android.nostr.NostrEvent
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrProtocol
 
 /**
  * Pure, testable policy engine for Mesh Bridge mode (`TO_BRIDGE=0x03`, `FROM_BRIDGE=0x04`,

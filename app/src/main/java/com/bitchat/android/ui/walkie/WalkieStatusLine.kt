@@ -6,6 +6,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.features.walkie.WalkieOutcome
+import com.bitchat.android.features.walkie.WalkieReadiness
+import com.bitchat.android.features.walkie.WalkieTalkieRules
+import com.bitchat.android.features.walkie.WalkieTransmitState
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** The screen's top line: what is happening now, a lamp in its colour, and a hint on the right. */

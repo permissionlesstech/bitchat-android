@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,9 +32,9 @@ import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorLogLine
 import com.bitchat.android.net.TorMode
+import com.bitchat.android.ui.settings.torStatusDisplay
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
-import com.bitchat.android.ui.torStatusDisplay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

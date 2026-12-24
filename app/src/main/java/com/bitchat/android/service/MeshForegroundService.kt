@@ -10,9 +10,9 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.bitchat.android.groups.CrewSharingNotificationState
-import com.bitchat.android.groups.CrewSharingSnapshot
-import com.bitchat.android.groups.hasPreciseLocationPermission
+import com.bitchat.android.groups.crew.CrewSharingNotificationState
+import com.bitchat.android.groups.crew.CrewSharingSnapshot
+import com.bitchat.android.groups.crew.hasPreciseLocationPermission
 import com.bitchat.android.language.LocalizedApplication
 import com.bitchat.android.language.LocalizedService
 import com.bitchat.android.mesh.BluetoothMeshService
@@ -244,7 +244,7 @@ class MeshForegroundService : LocalizedService() {
             ACTION_STOP -> {
                 // Stop mesh services cleanly; keep the foreground service alive in location-only
                 // mode while Crew Mode live location sharing is still active.
-                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.stopOutboxScheduler() } catch (_: Exception) { }
+                try { com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.stopOutboxScheduler() } catch (_: Exception) { }
                 try { unifiedMeshService?.stopServices() ?: meshService?.stopServices() } catch (_: Exception) { }
                 try { MeshServiceHolder.clear() } catch (_: Exception) { }
                 if (hasCrewSharingLease(this) && isInForeground) {
@@ -270,7 +270,7 @@ class MeshForegroundService : LocalizedService() {
                 updateJob = null
                 crewSharingJob?.cancel()
                 crewSharingJob = null
-                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.stopOutboxScheduler() } catch (_: Exception) { }
+                try { com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.stopOutboxScheduler() } catch (_: Exception) { }
                 try { stopForeground(true) } catch (_: Exception) { }
                 clearMeshNotifications()
                 isInForeground = false
@@ -388,7 +388,7 @@ class MeshForegroundService : LocalizedService() {
             service.startServices()
             try {
                 com.bitchat.android.services.ContactDirectory.initialize(applicationContext) { service }
-                com.bitchat.android.services.MessageRouter.getInstance(applicationContext, service)
+                com.bitchat.android.services.routing.MessageRouter.getInstance(applicationContext, service)
             } catch (e: Exception) {
                 android.util.Log.e("MeshForegroundService", "Failed to initialize message router: ${e.message}")
             }

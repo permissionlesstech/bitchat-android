@@ -36,7 +36,7 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.ui.pressScaleClickable
+import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlin.math.roundToInt

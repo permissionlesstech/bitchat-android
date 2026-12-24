@@ -47,16 +47,16 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
-import com.bitchat.android.nostr.NostrProofOfWork
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostExpiry
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
+import com.bitchat.android.nostr.protocol.NostrProofOfWork
+import com.bitchat.android.ui.settings.torStatusDisplay
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.torStatusDisplay
 import com.bitchat.android.ui.theme.PaperType
 
 /**

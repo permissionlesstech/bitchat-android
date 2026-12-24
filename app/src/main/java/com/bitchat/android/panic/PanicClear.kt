@@ -5,9 +5,9 @@ import android.content.Intent
 import android.util.Log
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.chat.ChannelManager
-import com.bitchat.android.chat.MediaSendingManager
 import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.chat.session.ChatSessionScope
 import com.bitchat.android.chat.session.ChatSessionStartup
 import com.bitchat.android.chat.session.ConversationDirectory
@@ -23,7 +23,7 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.services.routing.MessageRouter
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.sync.GossipMessageArchive
 import com.bitchat.android.wifiaware.WifiAwareController

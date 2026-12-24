@@ -11,7 +11,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
-import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.chat.ChatViewModel
 
 /** How the feed is read: sorted, filtered and searched. Seeded from the defaults in settings. */
 @Stable

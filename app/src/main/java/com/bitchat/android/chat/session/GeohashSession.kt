@@ -14,18 +14,18 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.nostr.GeohashAliasRegistry
-import com.bitchat.android.nostr.GeohashConversationRegistry
-import com.bitchat.android.nostr.GeohashMessageHandler
-import com.bitchat.android.nostr.GeohashRepository
 import com.bitchat.android.nostr.NostrBackgroundRuntime
-import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.nostr.NostrSubscriptionManager
+import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
+import com.bitchat.android.nostr.geohash.GeohashMessageHandler
+import com.bitchat.android.nostr.geohash.GeohashRepository
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedDraftStore
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
+import com.bitchat.android.nostr.protocol.NostrIdentityBridge
+import com.bitchat.android.nostr.relay.NostrRelayManager
+import com.bitchat.android.nostr.relay.NostrSubscriptionManager
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.chat.GeoPerson
 import com.bitchat.android.chat.MessageManager
@@ -155,9 +155,9 @@ class GeohashSession @Inject constructor(
         repo.clearAll()
         GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
-        runCatching { com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic() }
-        runCatching { com.bitchat.android.nostr.DmRelayListPublisher.getInstance(application).clear() }
-        runCatching { com.bitchat.android.nostr.DmRelayListResolver.getInstance(application).clear() }
+        runCatching { com.bitchat.android.nostr.dm.NostrPeerInteropStore.shared.resetForPanic() }
+        runCatching { com.bitchat.android.nostr.dm.DmRelayListPublisher.getInstance(application).clear() }
+        runCatching { com.bitchat.android.nostr.dm.DmRelayListResolver.getInstance(application).clear() }
         subscriptionManager.unsubscribeAllOwned()
         currentGeohashPresenceSubId = null
         activeChannelGeohash = null
@@ -248,7 +248,7 @@ class GeohashSession @Inject constructor(
         if (pubkey.isEmpty()) return
         dataManager.addGeohashBlockedUser(pubkey)
         runCatching {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+            com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.let { router ->
                 router.cancelOutboxFor(pubkey)
                 router.cancelOutboxFor("nostr_${pubkey.take(16)}")
             }

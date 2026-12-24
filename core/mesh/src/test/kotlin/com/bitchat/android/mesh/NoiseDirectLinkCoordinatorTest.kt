@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.mesh.peer.DirectLinkAnnouncementPolicy
 import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.noise.NoiseSessionError
 import com.bitchat.android.noise.NoiseSessionManager

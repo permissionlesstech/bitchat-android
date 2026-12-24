@@ -2,12 +2,12 @@ package com.bitchat.android.testhook
 
 import android.content.Context
 import android.content.Intent
+import com.bitchat.android.chat.media.PrivateMediaRecipientResolver
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.TransferProgressManager
 import com.bitchat.android.model.BitchatFilePacket
-import com.bitchat.android.chat.PrivateMediaRecipientResolver
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

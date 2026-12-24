@@ -1,7 +1,7 @@
 package com.bitchat.android.nostr.placefeed
 
-import com.bitchat.android.nostr.NostrFilter
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrFilter
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

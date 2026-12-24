@@ -26,7 +26,7 @@ import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.video.VideoTranscoder
-import com.bitchat.android.ui.ComposerProblem
+import com.bitchat.android.ui.composer.ComposerProblem
 import com.bitchat.android.util.AppConstants
 import java.io.File
 import kotlinx.coroutines.CoroutineScope

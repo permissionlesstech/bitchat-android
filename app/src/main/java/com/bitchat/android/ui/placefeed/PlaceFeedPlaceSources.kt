@@ -13,7 +13,7 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
-import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.chat.ChatViewModel
 
 /**
  * Where the sheet's places come from: the active location channel, nearby cells and bookmarks.

@@ -4,8 +4,8 @@ import android.app.Application
 import android.app.Notification
 import android.app.Service
 import android.content.Intent
-import com.bitchat.android.groups.CrewSharingNotificationState
-import com.bitchat.android.groups.CrewSharingSnapshot
+import com.bitchat.android.groups.crew.CrewSharingNotificationState
+import com.bitchat.android.groups.crew.CrewSharingSnapshot
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

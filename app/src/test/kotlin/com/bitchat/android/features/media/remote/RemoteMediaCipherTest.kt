@@ -2,7 +2,7 @@ package com.bitchat.android.features.media.remote
 
 import com.bitchat.android.features.media.remote.RemoteMediaException.Reason
 import com.bitchat.android.model.RemoteMediaReference
-import com.bitchat.android.nostr.hexToByteArray
+import com.bitchat.android.nostr.protocol.hexToByteArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

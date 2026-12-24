@@ -5,6 +5,9 @@ import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.diagnostics.DebugPreferenceManager
 import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManager
+import com.bitchat.android.mesh.peer.DirectLinkAnnouncementPolicy
+import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.model.RoutedPacket
@@ -15,9 +18,9 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.services.meshgraph.MeshGraphService
+import com.bitchat.android.services.routing.MessageRouter
 import com.bitchat.android.util.AppConstants
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope

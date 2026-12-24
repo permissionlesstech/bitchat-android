@@ -53,8 +53,8 @@ import androidx.compose.ui.util.lerp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.icon.BitChatMarkSize
 import com.bitchat.android.core.ui.icon.bitChatMarkPath
-import com.bitchat.android.ui.avatarInitial
-import com.bitchat.android.ui.avatarWash
+import com.bitchat.android.ui.people.avatarInitial
+import com.bitchat.android.ui.people.avatarWash
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.PaperPalette

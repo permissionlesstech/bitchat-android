@@ -1,12 +1,12 @@
 package com.bitchat.android.chat
 
 import com.bitchat.android.groups.BitchatGroup
-import com.bitchat.android.groups.CrewCheckInPayload
-import com.bitchat.android.groups.CrewCheckInStatus
-import com.bitchat.android.groups.CrewGroupPins
-import com.bitchat.android.groups.CrewMemberPin
-import com.bitchat.android.groups.CrewTimed
 import com.bitchat.android.groups.GroupMember
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewCheckInStatus
+import com.bitchat.android.groups.crew.CrewGroupPins
+import com.bitchat.android.groups.crew.CrewMemberPin
+import com.bitchat.android.groups.crew.CrewTimed
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageAuthor

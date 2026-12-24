@@ -10,11 +10,11 @@ import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.mesh.bluetooth.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorAppBackground
-import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
+import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.onboarding.DeviceReadiness
 import com.bitchat.android.onboarding.ReadinessSource
 import com.bitchat.android.panic.AppProcessRestarter

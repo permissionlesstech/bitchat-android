@@ -8,9 +8,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
-import com.bitchat.android.groups.CrewCheckInPayload
-import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.crew.CrewCheckInPayload
+import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.service.notifications.NotificationContract.CREW_CHECK_IN_CHANNEL_ID
 import com.bitchat.android.service.notifications.NotificationContract.CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE
 import com.bitchat.android.service.notifications.NotificationContract.EXTRA_OPEN_CREW_RADAR

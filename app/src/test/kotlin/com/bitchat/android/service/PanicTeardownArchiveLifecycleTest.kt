@@ -8,13 +8,12 @@ import android.location.LocationManager
 import android.net.wifi.aware.WifiAwareManager
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.crypto.EncryptionService
-import com.bitchat.android.mesh.BluetoothConnectionManager
-import com.bitchat.android.mesh.BluetoothConnectionManagerDelegate
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
-import com.bitchat.android.mesh.SecureAuthenticatedPeerStateStore
-import com.bitchat.android.mesh.UnifiedMeshService
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManager
+import com.bitchat.android.mesh.bluetooth.BluetoothConnectionManagerDelegate
+import com.bitchat.android.mesh.peer.SecureAuthenticatedPeerStateStore
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients

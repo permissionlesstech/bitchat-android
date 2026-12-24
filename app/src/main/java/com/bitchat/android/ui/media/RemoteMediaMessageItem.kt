@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.media.remote.RemoteMediaLoad
@@ -55,7 +54,7 @@ internal fun RemoteMediaContent(message: BitchatMessage, onLongPress: (() -> Uni
     LaunchedEffect(message.id) { service.loadIfTrusted(message) }
 
     val palette = com.bitchat.android.ui.theme.LocalPaperPalette.current
-    val bubble = com.bitchat.android.ui.LocalPaperBubbleStyle.current
+    val bubble = com.bitchat.android.ui.message.LocalPaperBubbleStyle.current
     val ink = bubble?.content ?: palette.ink
     val muted = bubble?.muted ?: palette.inkMuted
     val dash = bubble?.faint ?: palette.inkFaint

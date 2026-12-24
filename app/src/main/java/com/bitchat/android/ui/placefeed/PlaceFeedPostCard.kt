@@ -1,8 +1,5 @@
 package com.bitchat.android.ui.placefeed
 
-import com.bitchat.android.ui.splitTrailingUrlPunctuation
-import com.bitchat.android.ui.openMessageUrl
-import com.bitchat.android.ui.MessageSpecialParser
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.buildAnnotatedString
@@ -12,6 +9,10 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import com.bitchat.android.core.ui.component.paper.onHoldAnywhere
+import com.bitchat.android.core.ui.rememberPressScale
+import com.bitchat.android.ui.message.MessageSpecialParser
+import com.bitchat.android.ui.message.openMessageUrl
+import com.bitchat.android.ui.message.splitTrailingUrlPunctuation
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,7 +37,6 @@ import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.nostr.placefeed.PlaceFeedAuthorTrust
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedReaction
-import com.bitchat.android.ui.rememberPressScale
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalPaperPalette
 

@@ -1,7 +1,7 @@
 package com.bitchat.android.sync
 
 import com.bitchat.android.mesh.BroadcastPacketPolicy
-import com.bitchat.android.mesh.GroupMessagePacketPolicy
+import com.bitchat.android.mesh.incoming.GroupMessagePacketPolicy
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.util.hexNibbleOrNegative

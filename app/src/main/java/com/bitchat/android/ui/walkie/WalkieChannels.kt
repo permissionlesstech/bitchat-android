@@ -13,9 +13,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.features.voice.LiveTalker
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoiceScope
+import com.bitchat.android.features.walkie.WalkieReadiness
+import com.bitchat.android.features.walkie.WalkieTalkieRules
+import com.bitchat.android.features.walkie.WalkieTarget
+import com.bitchat.android.features.walkie.channelKey
 import com.bitchat.android.groups.BitchatGroup
-import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.model.PeerIdentity
+import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 

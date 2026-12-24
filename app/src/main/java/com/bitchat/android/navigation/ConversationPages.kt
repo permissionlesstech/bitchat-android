@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.chat.ChatViewModel
 
 /**
  * Moves between the pages of private conversations, and keeps the active chat in step with them.

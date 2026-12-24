@@ -5,8 +5,8 @@ import android.content.Context
 import android.util.Log
 import android.view.Surface
 import com.bitchat.android.features.voice.LiveVoicePreferences
-import com.bitchat.android.mesh.LiveVideoIngress
-import com.bitchat.android.mesh.LiveVideoSink
+import com.bitchat.android.mesh.incoming.LiveVideoIngress
+import com.bitchat.android.mesh.incoming.LiveVideoSink
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import kotlinx.coroutines.CoroutineScope

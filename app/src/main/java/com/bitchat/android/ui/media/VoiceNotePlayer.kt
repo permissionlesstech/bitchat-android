@@ -6,7 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType

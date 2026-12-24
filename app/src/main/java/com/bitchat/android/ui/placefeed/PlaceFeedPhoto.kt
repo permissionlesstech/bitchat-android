@@ -1,10 +1,10 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.ui.media.PhotoCaption
 import com.bitchat.android.ui.media.ViewerPhoto
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 

@@ -17,7 +17,7 @@ import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.service.WearMeshForegroundService
-import com.bitchat.watch.ui.WearPeerIdentityState
+import com.bitchat.watch.ui.people.WearPeerIdentityState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -296,9 +296,9 @@ object WearTestHookDriver {
             .put(
                 "star_state",
                 when (identity.favoriteIndicator) {
-                    com.bitchat.watch.ui.FavoriteIndicator.Favorite -> "filled"
-                    com.bitchat.watch.ui.FavoriteIndicator.FavoritedUs -> "outlined_orange"
-                    com.bitchat.watch.ui.FavoriteIndicator.None -> "outlined"
+                    com.bitchat.watch.ui.people.FavoriteIndicator.Favorite -> "filled"
+                    com.bitchat.watch.ui.people.FavoriteIndicator.FavoritedUs -> "outlined_orange"
+                    com.bitchat.watch.ui.people.FavoriteIndicator.None -> "outlined"
                 }
             )
     }

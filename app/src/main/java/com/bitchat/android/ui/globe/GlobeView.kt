@@ -30,7 +30,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
-import com.bitchat.android.nostr.GeohashChannelActivity
+import com.bitchat.android.nostr.geohash.GeohashChannelActivity
 import kotlin.math.min
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first

@@ -1,6 +1,6 @@
 package com.bitchat.android.sync
 
-import com.bitchat.android.mesh.PeerManager
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.noise.NoisePeerIdentity

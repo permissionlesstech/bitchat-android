@@ -1,7 +1,6 @@
 package com.bitchat.android.mesh.engine
 
 import com.bitchat.android.crypto.EncryptionService
-import com.bitchat.android.mesh.AuthenticatedPeerStateCoordinator
 import com.bitchat.android.mesh.FragmentManager
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.PreparedPrivateMediaTransfer
@@ -10,6 +9,7 @@ import com.bitchat.android.mesh.PrivateMediaEncryptionResult
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.PrivateMediaSecurityController
 import com.bitchat.android.mesh.PrivateMediaTransferPreparer
+import com.bitchat.android.mesh.peer.AuthenticatedPeerStateCoordinator
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession

@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.mesh.peer.PeerManager
 import com.bitchat.android.sync.GossipSyncManager
 
 /** Where a [MeshCore] gets its gossip manager from, and who starts and stops it. */

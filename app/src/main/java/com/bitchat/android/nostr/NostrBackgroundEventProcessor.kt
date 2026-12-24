@@ -5,6 +5,13 @@ import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.language.appStrings
+import com.bitchat.android.nostr.dm.NostrDirectMessageHandler
+import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
+import com.bitchat.android.nostr.geohash.GeohashMessageHandler
+import com.bitchat.android.nostr.geohash.GeohashParticipantStore
+import com.bitchat.android.nostr.geohash.GeohashRepository
+import com.bitchat.android.nostr.protocol.NostrEvent
+import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.app.Application
 import android.content.Context

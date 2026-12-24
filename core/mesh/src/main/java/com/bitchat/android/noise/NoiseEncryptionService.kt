@@ -4,8 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.mesh.peer.PeerFingerprintManager
 import com.bitchat.android.util.toHexString
-import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.noise.southernstorm.protocol.Noise
 import java.security.MessageDigest
 import java.security.SecureRandom

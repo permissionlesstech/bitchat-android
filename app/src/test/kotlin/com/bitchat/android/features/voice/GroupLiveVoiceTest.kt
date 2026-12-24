@@ -5,9 +5,9 @@ import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.GroupVoiceRoute
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
-import com.bitchat.android.mesh.MessageHandler
-import com.bitchat.android.mesh.MessageHandlerDelegate
-import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.mesh.incoming.MessageHandler
+import com.bitchat.android.mesh.incoming.MessageHandlerDelegate
+import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.NoisePayload

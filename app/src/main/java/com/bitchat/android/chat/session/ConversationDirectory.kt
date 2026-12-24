@@ -12,6 +12,8 @@ import com.bitchat.android.chat.projectGeohashConversationNames
 import com.bitchat.android.chat.resolveConversationDisplayName
 import com.bitchat.android.chat.sortConversationSummaries
 import com.bitchat.android.chat.unknownPersonLabel
+import com.bitchat.android.groups.crew.CrewGroupPins
+import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
 import kotlinx.coroutines.flow.asStateFlow
 import android.view.accessibility.AccessibilityManager
 import android.os.Build
@@ -19,10 +21,8 @@ import android.app.Application
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.BitchatGroup
-import com.bitchat.android.groups.CrewGroupPins
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
-import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
@@ -443,7 +443,7 @@ class ConversationDirectory @Inject constructor(
             draft = draft
         ) ?: return null
         runCatching {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+            com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.let { router ->
                 router.cancelOutboxFor(canonicalID)
                 if (peerOrConversationID != canonicalID) {
                     router.cancelOutboxFor(peerOrConversationID)

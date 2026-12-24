@@ -1,8 +1,8 @@
 package com.bitchat.android.wifiaware
 
 import android.util.Log
-import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.MeshCore
+import com.bitchat.android.mesh.peer.DirectLinkAnnouncementPolicy
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType

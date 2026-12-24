@@ -1,6 +1,5 @@
 package com.bitchat.android.ui.placefeed
 
-import com.bitchat.android.ui.rememberIsTakingTooLong
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.rememberIsTakingTooLong
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedState
 import com.bitchat.android.ui.theme.BitchatMotion

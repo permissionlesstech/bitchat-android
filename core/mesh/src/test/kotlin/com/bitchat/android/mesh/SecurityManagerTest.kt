@@ -2,6 +2,8 @@ package com.bitchat.android.mesh
 
 import android.os.Build
 import com.bitchat.android.crypto.EncryptionService
+import com.bitchat.android.mesh.peer.AnnouncementIdentityValidator
+import com.bitchat.android.mesh.peer.PeerInfo
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.NoiseHandshakeProcessingResult

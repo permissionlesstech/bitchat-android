@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.walkie
 
 import androidx.compose.ui.platform.LocalDensity
+import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing

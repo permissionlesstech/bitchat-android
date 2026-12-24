@@ -7,8 +7,8 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.bitchat.android.features.media.remote.BlossomClient
-import com.bitchat.android.nostr.NostrProtocol
-import com.bitchat.android.nostr.toHexString
+import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.nostr.protocol.toHexString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream

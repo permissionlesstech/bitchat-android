@@ -34,8 +34,8 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
-import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

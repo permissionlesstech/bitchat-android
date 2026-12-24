@@ -11,8 +11,8 @@ import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.model.NostrCarrierPacket
 import com.bitchat.android.model.PeerCapabilities
-import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.protocol.NostrIdentity
+import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import kotlinx.coroutines.delay

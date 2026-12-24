@@ -146,7 +146,7 @@ class MeshDelegateHandler(
         state.setIsConnected(mergedPeers.isNotEmpty())
         
         // Flush router outbox for any peers that just connected (and their noiseHex aliases)
-        runCatching { com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(mergedPeers) }
+        runCatching { com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.onPeersUpdated(mergedPeers) }
 
         // Clean up channel members who disconnected
         channelManager.cleanupDisconnectedMembers(mergedPeers, getMyPeerID())
@@ -190,7 +190,7 @@ class MeshDelegateHandler(
     
     override fun didReceiveDeliveryAck(messageID: String, recipientPeerID: String) {
         runCatching {
-            com.bitchat.android.services.MessageRouter
+            com.bitchat.android.services.routing.MessageRouter
                 .tryGetInstance()
                 ?.onMessageAcknowledged(messageID, recipientPeerID)
         }
@@ -201,7 +201,7 @@ class MeshDelegateHandler(
     
     override fun didReceiveReadReceipt(messageID: String, recipientPeerID: String) {
         runCatching {
-            com.bitchat.android.services.MessageRouter
+            com.bitchat.android.services.routing.MessageRouter
                 .tryGetInstance()
                 ?.onMessageAcknowledged(messageID, recipientPeerID)
         }
@@ -316,7 +316,7 @@ class MeshDelegateHandler(
     /**
      * Expose mesh peer info for components that need to resolve identities (e.g., Nostr mapping)
      */
-    fun getPeerInfo(peerID: String): com.bitchat.android.mesh.PeerInfo? {
+    fun getPeerInfo(peerID: String): com.bitchat.android.mesh.peer.PeerInfo? {
         return getMeshService().getPeerInfo(peerID)
     }
 

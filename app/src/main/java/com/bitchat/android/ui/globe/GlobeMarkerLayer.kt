@@ -6,7 +6,7 @@ import android.graphics.Typeface
 import android.provider.Settings
 import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import com.bitchat.android.nostr.GeohashChannelActivity
+import com.bitchat.android.nostr.geohash.GeohashChannelActivity
 
 /** Draws the activity circles, and remembers where they are for taps and how far each has faded in. */
 internal class GlobeMarkerLayer(durationScale: Float) {

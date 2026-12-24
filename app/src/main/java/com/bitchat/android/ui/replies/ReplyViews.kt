@@ -2,6 +2,7 @@ package com.bitchat.android.ui.replies
 
 import androidx.compose.ui.text.style.TextDirection
 import com.bitchat.android.model.peerIdentityForMessage
+import com.bitchat.android.ui.message.LocalPaperBubbleStyle
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -41,7 +42,6 @@ import com.bitchat.android.model.ParsedReply
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
-import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import androidx.compose.ui.text.TextStyle
 
