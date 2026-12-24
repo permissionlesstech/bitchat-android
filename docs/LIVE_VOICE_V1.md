@@ -315,6 +315,6 @@ The corresponding executable Android vectors live in
 - `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt`
 - `app/src/main/java/com/bitchat/android/groups/GroupVoice.kt`
 - `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt`
-- `app/src/test/kotlin/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
+- `core/mesh/src/test/kotlin/com/bitchat/android/features/voice/VoiceBurstPacketTest.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/GroupLiveVoiceTest.kt`
 - `app/src/test/kotlin/com/bitchat/android/features/voice/InternetWalkiePlaybackTest.kt`

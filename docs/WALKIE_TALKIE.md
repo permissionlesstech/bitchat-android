@@ -182,7 +182,8 @@ gesture.
 | Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
 | Active talkers, playback loudness, tuning, BLE/internet dedup | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 
-Unit tests live in `app/src/test/kotlin/com/bitchat/android/ui/walkie/`.
+Unit tests live in `core/mesh/src/test/kotlin/com/bitchat/android/ui/walkie/` (shared rules) and
+`app/src/test/kotlin/com/bitchat/android/ui/walkie/` (phone deck).
 
 ## Wear OS
 

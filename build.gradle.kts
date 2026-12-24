@@ -77,6 +77,7 @@ tasks.register("clientRewriteContractTest") {
     description = "Runs the complete compatibility gate for a from-scratch client rewrite."
     dependsOn(
         ":app:testDebugUnitTest",
+        ":core:domain:testDebugUnitTest",
         ":core:mesh:testDebugUnitTest",
     )
 }

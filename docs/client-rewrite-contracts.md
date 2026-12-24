@@ -2,7 +2,7 @@
 
 This document defines the behavior a from-scratch BitChat client must preserve.
 The executable source of truth is the JVM test suite under
-`app/src/test/**/contracts`, together with the pre-existing protocol, security,
+`app/src/test/**/contracts` and `core/mesh/src/test/**/contracts`, together with the pre-existing protocol, security,
 mesh, and state tests.
 
 The remaining implementation work and milestone progress are tracked in
