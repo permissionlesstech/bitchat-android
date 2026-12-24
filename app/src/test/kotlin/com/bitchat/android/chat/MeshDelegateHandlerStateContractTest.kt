@@ -25,6 +25,7 @@ import org.mockito.kotlin.whenever
 import java.util.Date
 import java.util.concurrent.atomic.AtomicInteger
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MeshDelegateHandlerStateContractTest {
@@ -64,7 +65,8 @@ class MeshDelegateHandlerStateContractTest {
             getMeshService = { mesh },
             markMessageReadLocally = locallyReadMessageIDs::add,
             reconciliationDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
-            strings = EnglishStrings
+            strings = EnglishStrings,
+            routerAccess = MessageRouterAccess(mock())
         )
     }
 

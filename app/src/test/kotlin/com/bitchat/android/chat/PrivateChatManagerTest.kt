@@ -20,6 +20,7 @@ import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.routing.MessageOutboxStore
 import com.bitchat.android.services.routing.MessageRouter
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.sync.GossipSyncManager
 import java.io.File
 import java.util.UUID
@@ -63,6 +64,7 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = dataManager,
             noiseSessionDelegate = mock(),
+            routerAccess = MessageRouterAccess(RuntimeEnvironment.getApplication()),
             strings = EnglishStrings
         )
     }
@@ -111,6 +113,7 @@ class PrivateChatManagerTest {
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
             trackUnreadMessages = false,
+            routerAccess = MessageRouterAccess(RuntimeEnvironment.getApplication()),
             strings = EnglishStrings
         )
         val message = BitchatMessage(
@@ -218,6 +221,7 @@ class PrivateChatManagerTest {
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
             hasReadReceiptBeenSent = { it == oldMessage.id },
+            routerAccess = MessageRouterAccess(RuntimeEnvironment.getApplication()),
             strings = EnglishStrings
         )
         state.setNickname("bob")

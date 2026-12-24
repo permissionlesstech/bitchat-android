@@ -12,12 +12,7 @@ import com.bitchat.android.chat.projectGeohashConversationNames
 import com.bitchat.android.chat.resolveConversationDisplayName
 import com.bitchat.android.chat.sortConversationSummaries
 import com.bitchat.android.chat.unknownPersonLabel
-import com.bitchat.android.conversations.AppStateStore
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.conversations.DeletedPrivateConversation
-import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.groups.crew.CrewGroupPins
-import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
 import kotlinx.coroutines.flow.asStateFlow
 import android.view.accessibility.AccessibilityManager
@@ -28,7 +23,13 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ContactDirectory
+import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
+import com.bitchat.android.conversations.DeletedPrivateConversation
+import com.bitchat.android.conversations.SeenMessageStore
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.service.notifications.NotificationManager
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,7 @@ class ConversationDirectory @Inject constructor(
     private val privateChatSession: PrivateChatSession,
     private val groupRuntime: GroupRuntime,
     private val meshAccess: MeshAccess,
+    private val routerAccess: MessageRouterAccess,
     private val sessionScope: ChatSessionScope
 ) {
     companion object {
@@ -443,7 +445,7 @@ class ConversationDirectory @Inject constructor(
             draft = draft
         ) ?: return null
         runCatching {
-            com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.let { router ->
+            routerAccess.current?.let { router ->
                 router.cancelOutboxFor(canonicalID)
                 if (peerOrConversationID != canonicalID) {
                     router.cancelOutboxFor(peerOrConversationID)

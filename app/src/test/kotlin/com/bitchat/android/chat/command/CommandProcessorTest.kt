@@ -24,6 +24,7 @@ import com.bitchat.android.nostr.dm.NostrTransport
 import com.bitchat.android.nostr.geohash.GeohashConversationRegistry
 import com.bitchat.android.services.routing.MessageOutboxStore
 import com.bitchat.android.services.routing.MessageRouter
+import com.bitchat.android.services.routing.MessageRouterAccess
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
@@ -80,9 +81,11 @@ class CommandProcessorTest {
         messageManager = messageManager,
         dataManager = DataManager(context = context),
         noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+        routerAccess = MessageRouterAccess(context),
         strings = EnglishStrings
       ),
-      strings = EnglishStrings
+      strings = EnglishStrings,
+      routerAccess = MessageRouterAccess(context)
     )
   }
 
@@ -327,9 +330,11 @@ class CommandProcessorTest {
         dataManager = DataManager(context = context),
         noiseSessionDelegate = mock<NoiseSessionDelegate>(),
         markMessageReadLocally = locallyRead::add,
+        routerAccess = MessageRouterAccess(context),
         strings = EnglishStrings
       ),
-      strings = EnglishStrings
+      strings = EnglishStrings,
+      routerAccess = MessageRouterAccess(context)
     )
 
     commandProcessor.processCommand(
@@ -399,9 +404,11 @@ class CommandProcessorTest {
         messageManager = messageManager,
         dataManager = dataManager,
         noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+        routerAccess = MessageRouterAccess(context),
         strings = EnglishStrings
       ),
-      strings = EnglishStrings
+      strings = EnglishStrings,
+      routerAccess = MessageRouterAccess(context)
     )
 
     processMessageCommand("/msg mallory")
@@ -572,6 +579,7 @@ class CommandProcessorTest {
       privateChatSession = mock(),
       contactFavorites = mock(),
       meshAccess = meshAccess,
+      routerAccess = MessageRouterAccess(context),
       sessionScope = sessionScope,
       mediaSendingManager = mock(),
       conversationListPreferences = mock()

@@ -1,16 +1,15 @@
 package com.bitchat.android.chat
 
-import com.bitchat.android.conversations.ContactDirectory
-import com.bitchat.android.conversations.NotificationTextUtils
-import com.bitchat.android.conversations.PeerConversationReconciler
-import com.bitchat.android.conversations.ReactionNotificationPolicy
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.mesh.BluetoothMeshDelegate
+import com.bitchat.android.conversations.ReactionNotificationPolicy
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.conversations.ContactDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -18,10 +17,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import com.bitchat.android.conversations.PeerConversationReconciler
 import java.util.Date
 import com.bitchat.android.service.notifications.ChannelAttention
 import com.bitchat.android.service.notifications.ChannelNotificationMatcher
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.conversations.NotificationTextUtils
 
 /**
  * Handles all BluetoothMeshDelegate callbacks and routes them to appropriate managers
@@ -37,6 +38,7 @@ class MeshDelegateHandler(
     private val getMyPeerID: () -> String,
     private val getMeshService: () -> MeshService,
     private val strings: AppStrings,
+    private val routerAccess: MessageRouterAccess,
     private val markMessageReadLocally: (messageID: String) -> Unit = {},
     private val reconciliationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BluetoothMeshDelegate {
@@ -146,7 +148,7 @@ class MeshDelegateHandler(
         state.setIsConnected(mergedPeers.isNotEmpty())
         
         // Flush router outbox for any peers that just connected (and their noiseHex aliases)
-        runCatching { com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.onPeersUpdated(mergedPeers) }
+        runCatching { routerAccess.current?.onPeersUpdated(mergedPeers) }
 
         // Clean up channel members who disconnected
         channelManager.cleanupDisconnectedMembers(mergedPeers, getMyPeerID())

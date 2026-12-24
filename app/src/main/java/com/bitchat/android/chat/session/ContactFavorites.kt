@@ -1,6 +1,5 @@
 package com.bitchat.android.chat.session
 
-import android.app.Application
 import android.util.Log
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.PrivateChatManager
@@ -10,7 +9,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.services.routing.MessageRouter
+import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
 
@@ -19,12 +18,12 @@ import javax.inject.Inject
  */
 @ActivityRetainedScoped
 class ContactFavorites @Inject constructor(
-    private val application: Application,
     private val state: ChatState,
     private val dataManager: DataManager,
     private val privateChatManager: PrivateChatManager,
     private val identityManager: SecureIdentityStateManager,
-    private val meshAccess: MeshAccess
+    private val meshAccess: MeshAccess,
+    private val routerAccess: MessageRouterAccess
 ) {
     companion object {
         private const val TAG = "ContactFavorites"
@@ -82,9 +81,7 @@ class ContactFavorites @Inject constructor(
                 )
 
                 runCatching {
-                    MessageRouter
-                        .getInstance(application, mesh)
-                        .sendFavoriteNotification(peerID, isNowFavorite)
+                    routerAccess.bind(mesh).sendFavoriteNotification(peerID, isNowFavorite)
                 }
             }
         } catch (_: Exception) { }

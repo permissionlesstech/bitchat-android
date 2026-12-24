@@ -23,7 +23,6 @@ import com.bitchat.android.chat.session.GroupChatSession
 import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.session.PrivateChatSession
-import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
@@ -43,6 +42,8 @@ import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.conversations.SeenMessageStore
+import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope
 
@@ -56,6 +57,7 @@ internal fun createChatViewModelForTest(
     val sessionScope = ChatSessionScope.forTest(scope)
     val meshAccess = MeshAccess.forTest(bluetoothMeshService, unifiedMeshService)
     val state = ChatState(scope = scope)
+    val routerAccess = MessageRouterAccess(application.applicationContext)
     val dataManager = DataManager(application.applicationContext)
     val identityManager = SecureIdentityStateManager(application.applicationContext)
     val seenMessageStore = SeenMessageStore.getInstance(application.applicationContext)
@@ -103,6 +105,7 @@ internal fun createChatViewModelForTest(
         dataManager = dataManager,
         noiseSessionDelegate = noiseDelegate,
         strings = application.appStrings(),
+        routerAccess = routerAccess,
         hasReadReceiptBeenSent = { seenMessageStore.hasReadReceiptBeenSent(it) },
         markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
     )
@@ -112,6 +115,7 @@ internal fun createChatViewModelForTest(
         channelManager = channelManager,
         privateChatManager = privateChatManager,
         strings = application.appStrings(),
+        routerAccess = routerAccess,
         coroutineScope = scope
     )
     val notificationManager = NotificationManager(
@@ -149,6 +153,7 @@ internal fun createChatViewModelForTest(
         getMyPeerID = { meshAccess.myPeerID },
         getMeshService = { meshAccess.unified },
         strings = application.appStrings(),
+        routerAccess = routerAccess,
         markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
     )
     val geohashSession = GeohashSession(
@@ -161,6 +166,7 @@ internal fun createChatViewModelForTest(
         locationChannelManagerLazy = locationChannelManagerLazy,
         nostrRelayManager = nostrRelayManager,
         placeFeedManager = placeFeedManager,
+        routerAccess = routerAccess,
         sessionScope = sessionScope
     )
     val groupChatSession = GroupChatSession(
@@ -179,12 +185,12 @@ internal fun createChatViewModelForTest(
         sessionScope = sessionScope
     )
     val contactFavorites = ContactFavorites(
-        application = application,
         state = state,
         dataManager = dataManager,
         privateChatManager = privateChatManager,
         identityManager = identityManager,
-        meshAccess = meshAccess
+        meshAccess = meshAccess,
+        routerAccess = routerAccess
     )
     val conversationDirectory = ConversationDirectory(
         application = application,
@@ -197,6 +203,7 @@ internal fun createChatViewModelForTest(
         privateChatSession = privateChatSession,
         groupRuntime = groupRuntime,
         meshAccess = meshAccess,
+        routerAccess = routerAccess,
         sessionScope = sessionScope
     )
     val messageSender = MessageSender(
@@ -213,6 +220,7 @@ internal fun createChatViewModelForTest(
         mediaSendingManager = mediaSendingManager,
         conversationListPreferences = conversationListPreferences,
         meshAccess = meshAccess,
+        routerAccess = routerAccess,
         sessionScope = sessionScope
     )
     val chatSessionStartup = ChatSessionStartup(
@@ -232,6 +240,7 @@ internal fun createChatViewModelForTest(
         debugSettingsManager = debugSettingsManager,
         powerManager = powerManager,
         meshAccess = meshAccess,
+        routerAccess = routerAccess,
         sessionScope = sessionScope
     )
     val chatMeshDelegate = ChatMeshDelegate(
@@ -250,6 +259,7 @@ internal fun createChatViewModelForTest(
         liveVideoManager = LiveVideoManager.getInstance(application),
         geohashSession = geohashSession,
         meshAccess = meshAccess,
+        routerAccess = routerAccess,
         messageManager = messageManager,
         channelManager = channelManager,
         privateChatManager = privateChatManager,

@@ -12,6 +12,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 import java.util.Date
 
 /**
@@ -24,6 +25,7 @@ class PrivateChatManager(
     dataManager: DataManager,
     private val noiseSessionDelegate: NoiseSessionDelegate,
     private val strings: AppStrings,
+    routerAccess: MessageRouterAccess,
     trackUnreadMessages: Boolean = true,
     hasReadReceiptBeenSent: (messageID: String) -> Boolean = { false },
     markMessageReadLocally: (messageID: String) -> Unit = {}
@@ -35,8 +37,9 @@ class PrivateChatManager(
 
     private val fingerprintManager = PeerFingerprintManager.getInstance()
 
-    private val blocking =
-        PeerBlocking(state, messageManager, dataManager, strings, fingerprintManager)
+    private val blocking = PeerBlocking(
+        state, messageManager, dataManager, strings, fingerprintManager, routerAccess
+    )
     private val favorites = PeerFavorites(state, dataManager, fingerprintManager)
     private val inbox = PrivateMessageInbox(
         state = state,

@@ -13,6 +13,7 @@ import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.services.routing.MessageRouterAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
@@ -180,6 +181,7 @@ class IncomingMessageAdmissionTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
+            routerAccess = MessageRouterAccess(context),
             strings = EnglishStrings
         )
         var callbackInvoked = false
@@ -217,6 +219,7 @@ class IncomingMessageAdmissionTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
+            routerAccess = MessageRouterAccess(context),
             strings = EnglishStrings
         )
 
@@ -282,6 +285,7 @@ class IncomingMessageAdmissionTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
+            routerAccess = MessageRouterAccess(context),
             strings = EnglishStrings
         )
         var callbackInvoked = false

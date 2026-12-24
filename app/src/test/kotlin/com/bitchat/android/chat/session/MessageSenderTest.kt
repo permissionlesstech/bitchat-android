@@ -62,7 +62,8 @@ class MessageSenderTest {
                 messageManager = messageManager,
                 channelManager = mock(),
                 privateChatManager = mock(),
-                strings = EnglishStrings
+                strings = EnglishStrings,
+                routerAccess = mock()
             ),
             geohashSession = geohashSession,
             groupChatSession = mock(),
@@ -71,6 +72,7 @@ class MessageSenderTest {
             mediaSendingManager = mock(),
             conversationListPreferences = mock(),
             meshAccess = meshAccess,
+            routerAccess = mock(),
             sessionScope = ChatSessionScope.forTest(scope)
         )
     }

@@ -27,6 +27,7 @@ import com.bitchat.android.nostr.protocol.NostrIdentityBridge
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.nostr.relay.NostrSubscriptionManager
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.chat.GeoPerson
 import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.service.notifications.NotificationManager
@@ -58,6 +59,7 @@ class GeohashSession @Inject constructor(
     private val locationChannelManagerLazy: Lazy<LocationChannelManager>,
     private val nostrRelayManager: NostrRelayManager,
     private val placeFeedManager: PlaceFeedManager,
+    private val routerAccess: MessageRouterAccess,
     private val sessionScope: ChatSessionScope
 ) : DefaultLifecycleObserver {
 
@@ -248,7 +250,7 @@ class GeohashSession @Inject constructor(
         if (pubkey.isEmpty()) return
         dataManager.addGeohashBlockedUser(pubkey)
         runCatching {
-            com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.let { router ->
+            routerAccess.current?.let { router ->
                 router.cancelOutboxFor(pubkey)
                 router.cancelOutboxFor("nostr_${pubkey.take(16)}")
             }

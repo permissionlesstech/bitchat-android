@@ -34,6 +34,7 @@ import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 
 /**
  * No encrypted channel format exists, so a password-protected channel cannot carry messages and
@@ -63,8 +64,13 @@ class PasswordProtectedChannelRobolectricTest {
             state,
             messages,
             channels,
-            PrivateChatManager(state, messages, DataManager(context), mock<NoiseSessionDelegate>(), strings = EnglishStrings),
-            strings = EnglishStrings
+            PrivateChatManager(
+                state, messages, DataManager(context), mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings,
+                routerAccess = MessageRouterAccess(context)
+            ),
+            strings = EnglishStrings,
+            routerAccess = MessageRouterAccess(context)
         )
         state.setNickname("synthetic-nick")
     }

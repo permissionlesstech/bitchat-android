@@ -14,7 +14,6 @@ import com.bitchat.android.chat.session.ConversationDirectory
 import com.bitchat.android.chat.session.GeohashSession
 import com.bitchat.android.chat.session.MeshAccess
 import com.bitchat.android.chat.session.MessageSender
-import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -23,7 +22,8 @@ import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.services.routing.MessageRouter
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.sync.GossipMessageArchive
 import com.bitchat.android.wifiaware.WifiAwareController
@@ -98,6 +98,7 @@ class PanicClear internal constructor(
         liveVideoManager: LiveVideoManager,
         geohashSession: GeohashSession,
         meshAccess: MeshAccess,
+        routerAccess: MessageRouterAccess,
         messageManager: MessageManager,
         channelManager: ChannelManager,
         privateChatManager: PrivateChatManager,
@@ -164,7 +165,7 @@ class PanicClear internal constructor(
             runCatching { GossipMessageArchive.wipeDefault(application) }
             runCatching { WifiAwareController.stopForPanic() }
             runCatching { SpamFilter.shared.reset() }
-            runCatching { MessageRouter.panicClear(application) }
+            runCatching { routerAccess.panicClear() }
             runCatching { groupRuntime.wipe() }
             runCatching { bridgeRuntime.wipe() }
         },

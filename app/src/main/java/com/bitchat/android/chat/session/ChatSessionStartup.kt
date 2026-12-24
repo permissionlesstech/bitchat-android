@@ -24,6 +24,7 @@ import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.services.routing.MessageRouter
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.util.hexEncodedString
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,7 @@ class ChatSessionStartup @Inject constructor(
     private val debugSettingsManager: DebugSettingsManager,
     private val powerManager: PowerManager,
     private val meshAccess: MeshAccess,
+    private val routerAccess: MessageRouterAccess,
     private val sessionScope: ChatSessionScope
 ) {
     private val started = AtomicBoolean(false)
@@ -77,7 +79,7 @@ class ChatSessionStartup @Inject constructor(
         AppStateStore.reloadConversationPersistence(application)
 
         try {
-            val router = MessageRouter.getInstance(application, meshAccess.unified)
+            val router = routerAccess.bind(meshAccess.unified)
             val expiredHandler: (String) -> Unit = { messageID ->
                 scope.launch {
                     messageManager.updateMessageDeliveryStatus(
@@ -88,7 +90,7 @@ class ChatSessionStartup @Inject constructor(
             }
             router.onMessageExpired = expiredHandler
             sessionScope.addOnCleared {
-                val activeRouter = MessageRouter.tryGetInstance()
+                val activeRouter = routerAccess.current
                 if (activeRouter?.onMessageExpired === expiredHandler) {
                     activeRouter.onMessageExpired = null
                 }
@@ -262,7 +264,7 @@ class ChatSessionStartup @Inject constructor(
         sessionStates.forEach { (peerID, newState) ->
             val old = prevStates[peerID]
             if (old != "established" && newState == "established") {
-                MessageRouter.getInstance(application, mesh).onSessionEstablished(peerID)
+                routerAccess.bind(mesh).onSessionEstablished(peerID)
             }
         }
 

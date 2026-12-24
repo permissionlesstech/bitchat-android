@@ -15,13 +15,14 @@ import com.bitchat.android.chat.command.CommandProcessor
 import com.bitchat.android.chat.media.MediaSendingManager
 import com.bitchat.android.chat.session.ChatSessionScope
 import com.bitchat.android.chat.session.MeshAccess
-import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.language.appStrings
+import com.bitchat.android.conversations.SeenMessageStore
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
 import dagger.Lazy
@@ -114,6 +115,7 @@ object ChatSessionModule {
         dataManager: DataManager,
         noiseSessionDelegate: NoiseSessionDelegate,
         strings: AppStrings,
+        routerAccess: MessageRouterAccess,
         seenMessageStore: SeenMessageStore
     ): PrivateChatManager = PrivateChatManager(
         state = state,
@@ -121,6 +123,7 @@ object ChatSessionModule {
         dataManager = dataManager,
         noiseSessionDelegate = noiseSessionDelegate,
         strings = strings,
+        routerAccess = routerAccess,
         hasReadReceiptBeenSent = { messageID ->
             seenMessageStore.hasReadReceiptBeenSent(messageID)
         },
@@ -137,6 +140,7 @@ object ChatSessionModule {
         channelManager: ChannelManager,
         privateChatManager: PrivateChatManager,
         strings: AppStrings,
+        routerAccess: MessageRouterAccess,
         sessionScope: ChatSessionScope
     ): CommandProcessor = CommandProcessor(
         state = state,
@@ -144,6 +148,7 @@ object ChatSessionModule {
         channelManager = channelManager,
         privateChatManager = privateChatManager,
         strings = strings,
+        routerAccess = routerAccess,
         coroutineScope = sessionScope.scope
     )
 
@@ -203,6 +208,7 @@ object ChatSessionModule {
         notificationManager: NotificationManager,
         sessionScope: ChatSessionScope,
         meshAccess: MeshAccess,
+        routerAccess: MessageRouterAccess,
         seenMessageStore: SeenMessageStore
     ): MeshDelegateHandler = MeshDelegateHandler(
         state = state,
@@ -215,6 +221,7 @@ object ChatSessionModule {
         getMyPeerID = { meshAccess.myPeerID },
         getMeshService = { meshAccess.unified },
         strings = application.appStrings(),
+        routerAccess = routerAccess,
         markMessageReadLocally = { messageID ->
             seenMessageStore.markReadLocally(messageID)
         }

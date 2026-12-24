@@ -37,6 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -95,6 +96,7 @@ class GeohashViewModelChannelClearTest {
             locationChannelManagerLazy = Lazy { manager },
             nostrRelayManager = NostrRelayManager.getInstance(application),
             placeFeedManager = mock<PlaceFeedManager>(),
+            routerAccess = MessageRouterAccess(application),
             sessionScope = sessionScope
         )
     }

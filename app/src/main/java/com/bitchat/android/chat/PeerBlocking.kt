@@ -9,6 +9,7 @@ import com.bitchat.android.language.AppStrings
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.nostr.dm.AccountNostrConversations
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 
 /**
  * Blocks people by the fingerprint of their mesh identity, and tells who is blocked by that or by
@@ -19,7 +20,8 @@ internal class PeerBlocking(
     private val messageManager: MessageManager,
     private val dataManager: DataManager,
     private val strings: AppStrings,
-    private val fingerprintManager: PeerFingerprintManager
+    private val fingerprintManager: PeerFingerprintManager,
+    private val routerAccess: MessageRouterAccess
 ) {
     fun isPeerBlocked(peerID: String): Boolean {
         val fingerprint = resolvePeerFingerprint(peerID)
@@ -71,9 +73,7 @@ internal class PeerBlocking(
         val fingerprint = resolvePeerFingerprint(peerID)
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
-            runCatching {
-                com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
-            }
+            runCatching { routerAccess.current?.cancelOutboxFor(peerID) }
             runCatching {
                 val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
                 gossip?.removePublicMessagesFrom(peerID)

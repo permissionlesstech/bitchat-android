@@ -33,6 +33,7 @@ import com.bitchat.android.nostr.dm.NostrPeerInteropStore
 import com.bitchat.android.services.ConversationAliasResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.routing.MessageRouter
+import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -66,6 +67,7 @@ class MessageSender @Inject constructor(
     private val mediaSendingManager: MediaSendingManager,
     private val conversationListPreferences: ConversationListPreferences,
     private val meshAccess: MeshAccess,
+    private val routerAccess: MessageRouterAccess,
     private val sessionScope: ChatSessionScope
 ) : CommandHost {
 
@@ -471,7 +473,7 @@ class MessageSender @Inject constructor(
                 state.getNicknameValue(),
                 mesh.myPeerID
             ) { messageContent, peerID, recipientNicknameParam, messageId ->
-                val router = MessageRouter.getInstance(application, mesh)
+                val router = routerAccess.bind(mesh)
                 val route = router.sendPrivate(
                     messageContent,
                     peerID,

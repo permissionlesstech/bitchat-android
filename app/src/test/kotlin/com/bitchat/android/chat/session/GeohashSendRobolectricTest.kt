@@ -16,6 +16,7 @@ import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +81,7 @@ class GeohashSendRobolectricTest {
             locationChannelManagerLazy = Lazy { locations },
             nostrRelayManager = relays,
             placeFeedManager = mock(),
+            routerAccess = MessageRouterAccess(application),
             sessionScope = ChatSessionScope.forTest(scope)
         )
         session.initialize()

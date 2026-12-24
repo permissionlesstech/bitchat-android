@@ -5,11 +5,6 @@ import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
 import android.os.Build
-import com.bitchat.android.conversations.AppStateStore
-import com.bitchat.android.conversations.ConversationRepository
-import com.bitchat.android.conversations.InMemoryConversationStorageCipher
-import com.bitchat.android.conversations.NotificationTextUtils
-import com.bitchat.android.conversations.SeenMessageStore
 import com.bitchat.android.features.media.remote.RemoteMediaFixture
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.BitchatMessageType
@@ -21,7 +16,13 @@ import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrKind
 import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.ConversationRepository
+import com.bitchat.android.conversations.InMemoryConversationStorageCipher
+import com.bitchat.android.conversations.SeenMessageStore
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.conversations.NotificationTextUtils
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,7 @@ class NostrDirectMessageHandlerTest {
             messageManager = messageManager,
             dataManager = dataManager,
             noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+            routerAccess = MessageRouterAccess(application),
             strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
@@ -164,6 +166,7 @@ class NostrDirectMessageHandlerTest {
             messageManager = MessageManager(state),
             dataManager = dataManager,
             noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+            routerAccess = MessageRouterAccess(application),
             strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
@@ -224,6 +227,7 @@ class NostrDirectMessageHandlerTest {
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                routerAccess = MessageRouterAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -283,6 +287,7 @@ class NostrDirectMessageHandlerTest {
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                routerAccess = MessageRouterAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -384,6 +389,7 @@ class NostrDirectMessageHandlerTest {
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                routerAccess = MessageRouterAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -453,6 +459,7 @@ class NostrDirectMessageHandlerTest {
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                routerAccess = MessageRouterAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
@@ -649,6 +656,7 @@ class NostrDirectMessageHandlerTest {
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                routerAccess = MessageRouterAccess(application),
                 strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },

@@ -20,6 +20,7 @@ import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.sync.GossipMessageArchive
 import com.bitchat.android.sync.GossipSyncManager
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -490,7 +491,7 @@ class PanicTeardownArchiveLifecycleTest {
                 gossip.onPublicPacketSeen(signedBroadcastMessage("recent-before-quit", 1L))
                 assertFalse("Archive should not yet be written before shutdown flush", archiveFile.exists())
 
-                AppShutdownCoordinator.flushPersistentStateBeforeKill()
+                AppShutdownCoordinator.flushPersistentStateBeforeKill(MessageRouterAccess(context))
 
                 assertTrue("Clean-quit flush must persist dirty archive before Process.killProcess", archiveFile.exists())
                 val restored = archive.load()

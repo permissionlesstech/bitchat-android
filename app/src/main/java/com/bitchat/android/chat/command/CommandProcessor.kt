@@ -10,6 +10,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.language.AppStrings
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.util.RtlBidiHelper.isolateLtr
 import kotlinx.coroutines.CoroutineScope
 
@@ -22,6 +23,7 @@ class CommandProcessor(
     private val channelManager: ChannelManager,
     private val privateChatManager: PrivateChatManager,
     private val strings: AppStrings,
+    private val routerAccess: MessageRouterAccess,
     coroutineScope: CoroutineScope? = null
 ) {
     private val replies = CommandReplies(messageManager, strings)
@@ -172,9 +174,7 @@ class CommandProcessor(
         when {
             peer != null -> {
                 messageManager.clearPrivateMessages(peer)
-                runCatching {
-                    com.bitchat.android.services.routing.MessageRouter.tryGetInstance()?.cancelOutboxFor(peer)
-                }
+                runCatching { routerAccess.current?.cancelOutboxFor(peer) }
                 // Clearing history keeps the conversation open for subsequent messages.
                 state.setSelectedPrivateChatPeer(peer)
             }
