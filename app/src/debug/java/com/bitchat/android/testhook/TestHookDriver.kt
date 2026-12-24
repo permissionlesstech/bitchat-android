@@ -1163,13 +1163,14 @@ object TestHookDriver {
         val sampleStart = System.nanoTime()
         val sampler = CoroutineScope(Dispatchers.Default).launch {
             while (true) {
-                val counters = ble?.bleSendCounters() ?: longArrayOf(0, 0, 0)
+                val counters = ble?.bleSendCounters() ?: longArrayOf(0, 0, 0, 0)
                 linkSamples.put(
                     JSONArray()
                         .put((System.nanoTime() - sampleStart) / 1_000_000L)
                         .put(counters[0]).put(counters[1]).put(counters[2])
                         .put(ble?.liveSendBacklog() ?: 0)
                         .put(capture.stats().videoBitrate)
+                        .put(counters[3])
                 )
                 delay(250L)
             }
@@ -1305,6 +1306,7 @@ object TestHookDriver {
                         .put("video_frames", rows(recorded.copy(recorded.videoFrames)))
                         .put("audio_played", rows(recorded.copy(recorded.audioPlayed)))
                         .put("surface", rows(surfaceArrivals.toList()))
+                        .put("packets", rows(recorded.copy(recorded.packets)))
                 )
             }
         }

@@ -62,6 +62,8 @@ class LiveVideoPlayoutTrace {
     val videoFrames = ArrayList<LongArray>()
     /** `[ptsMs, reaches the speaker]` */
     val audioPlayed = ArrayList<LongArray>()
+    /** `[wire sequence, arrival nanoTime, arrival wall clock ms, sender's packet timestamp ms]` */
+    val packets = ArrayList<LongArray>()
 
     @Synchronized
     fun add(list: ArrayList<LongArray>, vararg values: Long) {
@@ -395,6 +397,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             return true
         }
         val now = System.currentTimeMillis()
+        stream.trace?.let { it.add(it.packets, packet.sequence.toLong(), System.nanoTime(), now, timestampMs) }
         if (stream.reconnecting) {
             stream.reconnecting = false
             acquireLinkBoost(stream)
