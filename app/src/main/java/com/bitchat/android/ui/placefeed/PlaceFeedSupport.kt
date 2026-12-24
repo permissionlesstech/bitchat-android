@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperGroup
@@ -348,4 +350,15 @@ internal val PlaceFeedRowDividerInset = PaperRowIconInset
 @Composable
 internal fun PlaceFeedRowDivider(startInset: Dp = PlaceFeedRowDividerInset) {
     PaperDivider(startInset = startInset)
+}
+
+/** Compact low-emphasis action for notices and rows: a Soft Paper tonal pill. */
+@Composable
+internal fun TextAction(text: String, onClick: () -> Unit) {
+    PaperButton(
+        text = text,
+        onClick = onClick,
+        style = PaperButtonStyle.Tonal,
+        compact = true
+    )
 }
