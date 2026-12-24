@@ -1006,19 +1006,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">bitchat ڈاؤن لوڈ کرو</string>
-    <string name="hotspot_page_subtitle">محفوظ میش سنیہے</string>
-    <string name="hotspot_page_version">ورژن</string>
-    <string name="hotspot_page_version_unknown">نامعلوم</string>
-    <string name="hotspot_page_size">سائز</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">انسٹال کرن دیاں ہدایتاں</string>
-    <string name="hotspot_page_step_1">اُتے دتے ڈاؤن لوڈ بٹن تے ٹیپ کرو</string>
-    <string name="hotspot_page_step_2">ڈاؤن لوڈ پورا ہون دی اڈیک کرو</string>
-    <string name="hotspot_page_step_3">ڈاؤن لوڈ کیتی APK فائل کھولو</string>
-    <string name="hotspot_page_step_4">جے پُچھیا جاوے تاں اپنے براؤزر لئی “نامعلوم ذرائع توں انسٹال کرو” دی اجازت دیو</string>
-    <string name="hotspot_page_step_5">انسٹال کرن دیاں ہدایتاں تے عمل کرو</string>
-    <string name="hotspot_page_note_title">نوٹ:</string>
-    <string name="hotspot_page_note_body">جے bitchat پہلاں توں انسٹال اے تاں ایہہ ورژن انسٹال کرن توں پہلاں شاید اوہنوں ان انسٹال کرنا پوے۔ لوڑ ہووے تاں اپنے ڈیٹا دا بیک اپ ضرور بنا لوو۔</string>
+    <string name="hotspot_page_offline">انٹرنیٹ دی لوڑ نہیں</string>
+    <string name="hotspot_page_steps_title">ڈاؤن لوڈ توں بعد</string>
+    <string name="hotspot_page_step_1_title">فائل کھولو</string>
+    <string name="hotspot_page_step_1_body">ایہہ تہاڈے براؤزر دے ڈاؤن لوڈز وچ اے۔</string>
+    <string name="hotspot_page_step_2_title">جے Android پُچھے تاں اجازت دیو</string>
+    <string name="hotspot_page_step_2_body">اپنے براؤزر لئی “نامعلوم ذرائع توں انسٹال کرو” چالو کرو۔</string>
+    <string name="hotspot_page_step_3_title">انسٹال والے بٹن تے ٹیپ کرو</string>
+    <string name="hotspot_page_step_3_body">فیر bitchat کھولو تے سلام آکھو۔</string>
+    <string name="hotspot_page_note_title">bitchat پہلاں توں اے؟</string>
+    <string name="hotspot_page_note_body">شاید پہلاں اوہنوں ان انسٹال کرنا پوے۔ ایس نال اوہدے سنیہے مٹ جان گے۔</string>
     <string name="hotspot_page_apk_missing">APK فائل نئیں لبھی</string>
 
     <!-- Offline app sharing over a hotspot -->

@@ -1006,19 +1006,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">Hisintona ny bitchat</string>
-    <string name="hotspot_page_subtitle">Hafatra azo antoka amin\'ny mesh</string>
-    <string name="hotspot_page_version">Kinova</string>
-    <string name="hotspot_page_version_unknown">Tsy fantatra</string>
-    <string name="hotspot_page_size">Habe</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">Toromarika fametrahana</string>
-    <string name="hotspot_page_step_1">Tsindrio ny bokotra fisintomana etsy ambony</string>
-    <string name="hotspot_page_step_2">Andraso ho vita ny fisintomana</string>
-    <string name="hotspot_page_step_3">Sokafy ny rakitra APK voasintona</string>
-    <string name="hotspot_page_step_4">Raha angatahina, alefaso ho an\'ny navigateur-nao ny “Fametrahana avy amin\'ny loharano tsy fantatra”</string>
-    <string name="hotspot_page_step_5">Araho ny dingana fametrahana</string>
-    <string name="hotspot_page_note_title">Fanamarihana:</string>
-    <string name="hotspot_page_note_body">Raha efa voapetraka ny bitchat, dia mety mila esorinao aloha izy vao mametraka ity kinova ity. Tehirizo ny angonao raha ilaina.</string>
+    <string name="hotspot_page_offline">Tsy mila internet</string>
+    <string name="hotspot_page_steps_title">Rehefa voasintona</string>
+    <string name="hotspot_page_step_1_title">Sokafy ny rakitra</string>
+    <string name="hotspot_page_step_1_body">Ao amin\'ny fisintoman\'ny navigateur-nao izy.</string>
+    <string name="hotspot_page_step_2_title">Avelao raha mangataka ny Android</string>
+    <string name="hotspot_page_step_2_body">Alefaso ho an\'ny navigateur-nao ny “Fametrahana avy amin\'ny loharano tsy fantatra”.</string>
+    <string name="hotspot_page_step_3_title">Tsindrio ny bokotra fametrahana</string>
+    <string name="hotspot_page_step_3_body">Sokafy avy eo ny bitchat ary miarahabà.</string>
+    <string name="hotspot_page_note_title">Efa manana bitchat?</string>
+    <string name="hotspot_page_note_body">Mety mila esorinao aloha izy. Ho voafafa ny hafatra ao anatiny.</string>
     <string name="hotspot_page_apk_missing">Tsy hita ny rakitra APK</string>
 
     <!-- Offline app sharing over a hotspot -->

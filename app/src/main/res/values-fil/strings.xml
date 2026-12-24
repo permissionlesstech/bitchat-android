@@ -1006,19 +1006,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">I-download ang bitchat</string>
-    <string name="hotspot_page_subtitle">Ligtas na mesh messaging</string>
-    <string name="hotspot_page_version">Bersyon</string>
-    <string name="hotspot_page_version_unknown">Hindi alam</string>
-    <string name="hotspot_page_size">Laki</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">Mga tagubilin sa pag-install</string>
-    <string name="hotspot_page_step_1">I-tap ang button na pang-download sa itaas</string>
-    <string name="hotspot_page_step_2">Hintaying matapos ang pag-download</string>
-    <string name="hotspot_page_step_3">Buksan ang na-download na APK file</string>
-    <string name="hotspot_page_step_4">Kung hihilingin, i-enable ang “Mag-install ng di-kilalang app” para sa browser mo</string>
-    <string name="hotspot_page_step_5">Sundin ang mga hakbang sa pag-install</string>
-    <string name="hotspot_page_note_title">Paalala:</string>
-    <string name="hotspot_page_note_body">Kung naka-install na sa iyo ang bitchat, maaaring kailangan mo muna itong i-uninstall bago i-install ang bersyong ito. Kung kailangan, i-back up ang data mo.</string>
+    <string name="hotspot_page_offline">Hindi kailangan ng internet</string>
+    <string name="hotspot_page_steps_title">Pagkatapos ng download</string>
+    <string name="hotspot_page_step_1_title">Buksan ang file</string>
+    <string name="hotspot_page_step_1_body">Nasa mga download ito ng browser mo.</string>
+    <string name="hotspot_page_step_2_title">Payagan kung magtanong ang Android</string>
+    <string name="hotspot_page_step_2_body">I-on ang “Mag-install ng di-kilalang app” para sa browser mo.</string>
+    <string name="hotspot_page_step_3_title">I-tap ang “I-install”</string>
+    <string name="hotspot_page_step_3_body">Pagkatapos, buksan ang bitchat at mag-hi.</string>
+    <string name="hotspot_page_note_title">May bitchat ka na?</string>
+    <string name="hotspot_page_note_body">Baka kailangan mo muna itong i-uninstall. Mabubura nito ang mga mensahe roon.</string>
     <string name="hotspot_page_apk_missing">Hindi nahanap ang APK file</string>
 
     <!-- Offline app sharing over a hotspot -->

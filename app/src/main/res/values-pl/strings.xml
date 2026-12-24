@@ -1028,19 +1028,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">Pobierz bitchat</string>
-    <string name="hotspot_page_subtitle">Bezpieczne wiadomości przez mesh</string>
-    <string name="hotspot_page_version">Wersja</string>
-    <string name="hotspot_page_version_unknown">Nieznana</string>
-    <string name="hotspot_page_size">Rozmiar</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">Instrukcja instalacji</string>
-    <string name="hotspot_page_step_1">Dotknij przycisku pobierania powyżej</string>
-    <string name="hotspot_page_step_2">Poczekaj na zakończenie pobierania</string>
-    <string name="hotspot_page_step_3">Otwórz pobrany plik APK</string>
-    <string name="hotspot_page_step_4">Jeśli pojawi się prośba, włącz „Instalowanie nieznanych aplikacji” dla swojej przeglądarki</string>
-    <string name="hotspot_page_step_5">Postępuj zgodnie z instrukcjami instalacji</string>
-    <string name="hotspot_page_note_title">Uwaga:</string>
-    <string name="hotspot_page_note_body">Jeśli masz już bitchat, przed instalacją tej wersji może być konieczne jego odinstalowanie. W razie potrzeby zrób kopię zapasową swoich danych.</string>
+    <string name="hotspot_page_offline">Bez internetu</string>
+    <string name="hotspot_page_steps_title">Po pobraniu</string>
+    <string name="hotspot_page_step_1_title">Otwórz plik</string>
+    <string name="hotspot_page_step_1_body">Znajdziesz go w pobranych plikach przeglądarki.</string>
+    <string name="hotspot_page_step_2_title">Zezwól, jeśli Android zapyta</string>
+    <string name="hotspot_page_step_2_body">Włącz „Instalowanie nieznanych aplikacji” dla swojej przeglądarki.</string>
+    <string name="hotspot_page_step_3_title">Dotknij „Zainstaluj”</string>
+    <string name="hotspot_page_step_3_body">Potem otwórz bitchat i się przywitaj.</string>
+    <string name="hotspot_page_note_title">Masz już bitchat?</string>
+    <string name="hotspot_page_note_body">Może być konieczne jego wcześniejsze odinstalowanie. Usunie to zapisane w nim wiadomości.</string>
     <string name="hotspot_page_apk_missing">Nie znaleziono pliku APK</string>
 
     <!-- Offline app sharing over a hotspot -->

@@ -995,19 +995,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">下载 bitchat</string>
-    <string name="hotspot_page_subtitle">安全的 mesh 消息传递</string>
-    <string name="hotspot_page_version">版本</string>
-    <string name="hotspot_page_version_unknown">未知</string>
-    <string name="hotspot_page_size">大小</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">安装说明</string>
-    <string name="hotspot_page_step_1">点按上方的下载按钮</string>
-    <string name="hotspot_page_step_2">等待下载完成</string>
-    <string name="hotspot_page_step_3">打开下载好的 APK 文件</string>
-    <string name="hotspot_page_step_4">如果出现提示，请为你的浏览器允许“安装未知应用”</string>
-    <string name="hotspot_page_step_5">按照安装提示操作</string>
-    <string name="hotspot_page_note_title">注意：</string>
-    <string name="hotspot_page_note_body">如果已安装 bitchat，可能需要先卸载，再安装此版本。如有需要，请先备份数据。</string>
+    <string name="hotspot_page_offline">无需联网</string>
+    <string name="hotspot_page_steps_title">下载完成后</string>
+    <string name="hotspot_page_step_1_title">打开文件</string>
+    <string name="hotspot_page_step_1_body">文件在浏览器的下载内容中。</string>
+    <string name="hotspot_page_step_2_title">如果 Android 询问，请允许</string>
+    <string name="hotspot_page_step_2_body">为你的浏览器开启“安装未知应用”。</string>
+    <string name="hotspot_page_step_3_title">点按“安装”</string>
+    <string name="hotspot_page_step_3_body">然后打开 bitchat，打个招呼。</string>
+    <string name="hotspot_page_note_title">已经有 bitchat？</string>
+    <string name="hotspot_page_note_body">可能需要先卸载它，其中的消息会随之删除。</string>
     <string name="hotspot_page_apk_missing">找不到 APK 文件</string>
 
     <!-- Offline app sharing over a hotspot -->

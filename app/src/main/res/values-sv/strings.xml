@@ -1006,19 +1006,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">Ladda ner bitchat</string>
-    <string name="hotspot_page_subtitle">Säkra meddelanden via mesh</string>
-    <string name="hotspot_page_version">Version</string>
-    <string name="hotspot_page_version_unknown">Okänd</string>
-    <string name="hotspot_page_size">Storlek</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">Så installerar du</string>
-    <string name="hotspot_page_step_1">Tryck på nedladdningsknappen ovan</string>
-    <string name="hotspot_page_step_2">Vänta tills nedladdningen är klar</string>
-    <string name="hotspot_page_step_3">Öppna den nedladdade APK-filen</string>
-    <string name="hotspot_page_step_4">Om du blir ombedd, aktivera ”Installera okända appar” för din webbläsare</string>
-    <string name="hotspot_page_step_5">Följ anvisningarna för installationen</string>
-    <string name="hotspot_page_note_title">Obs!</string>
-    <string name="hotspot_page_note_body">Om du redan har bitchat installerat kan du behöva avinstallera det innan du installerar den här versionen. Säkerhetskopiera dina data vid behov.</string>
+    <string name="hotspot_page_offline">Inget internet behövs</string>
+    <string name="hotspot_page_steps_title">Efter nedladdningen</string>
+    <string name="hotspot_page_step_1_title">Öppna filen</string>
+    <string name="hotspot_page_step_1_body">Den finns bland webbläsarens nedladdningar.</string>
+    <string name="hotspot_page_step_2_title">Tillåt det om Android frågar</string>
+    <string name="hotspot_page_step_2_body">Aktivera ”Installera okända appar” för din webbläsare.</string>
+    <string name="hotspot_page_step_3_title">Tryck på ”Installera”</string>
+    <string name="hotspot_page_step_3_body">Öppna sedan bitchat och säg hej.</string>
+    <string name="hotspot_page_note_title">Har du redan bitchat?</string>
+    <string name="hotspot_page_note_body">Du kan behöva avinstallera appen först. Då raderas meddelandena i den.</string>
     <string name="hotspot_page_apk_missing">APK-filen hittades inte</string>
 
     <!-- Offline app sharing over a hotspot -->
