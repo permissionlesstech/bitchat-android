@@ -1,10 +1,14 @@
 package com.bitchat.android.hotspot
 
 import android.content.Context
+import android.text.TextUtils
 import android.util.Log
+import androidx.annotation.StringRes
+import com.bitchat.android.R
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
 import java.io.FileInputStream
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Lightweight HTTP server for serving the universal APK over Wi-Fi P2P hotspot.
@@ -19,38 +23,42 @@ class ApkWebServer(
     companion object {
         private const val TAG = "ApkWebServer"
         const val DEFAULT_PORT = 9999
+        private const val HTML = "text/html; charset=utf-8"
+        private const val PLAIN_TEXT = "text/plain; charset=utf-8"
     }
 
-    private val appVersion: String by lazy {
+    private val appVersion: String? by lazy {
         try {
             context.packageManager
                 .getPackageArchiveInfo(apkFile.absolutePath, 0)
                 ?.versionName
-                ?: "Unknown"
         } catch (e: Exception) {
-            "Unknown"
+            null
         }
     }
 
-    // Cache the HTML landing page (generated once, reused for all requests)
-    private val cachedHtml: String by lazy {
-        generateLandingPageHtml()
-    }
+    private val languages = HotspotPageLanguages(context)
+
+    // The landing page by language tag: generated once each, reused for all requests.
+    // Requests arrive on a thread each.
+    private val cachedHtml = ConcurrentHashMap<String, String>()
 
     override fun serve(session: IHTTPSession): Response {
         val uri = session.uri ?: "/"
 
         Log.d(TAG, "Request: ${session.method} $uri from ${session.remoteIpAddress}")
 
+        val language = languages.choose(session.headers["accept-language"])
+
         return when {
             uri == "/bitchat.apk" -> {
-                serveApk()
+                serveApk(language)
             }
             uri == "/favicon.ico" -> {
                 newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found")
             }
             else -> {
-                serveLandingPage()
+                serveLandingPage(language)
             }
         }
     }
@@ -58,14 +66,14 @@ class ApkWebServer(
     /**
      * Serve the APK file.
      */
-    private fun serveApk(): Response {
+    private fun serveApk(language: String): Response {
         return try {
             if (!apkFile.exists()) {
                 Log.e(TAG, "APK file not found: ${apkFile.path}")
                 return newFixedLengthResponse(
                     Response.Status.NOT_FOUND,
-                    "text/plain",
-                    "APK file not found"
+                    PLAIN_TEXT,
+                    languages.localizedContext(language).getString(R.string.hotspot_page_apk_missing)
                 )
             }
 
@@ -79,7 +87,7 @@ class ApkWebServer(
                 apkFile.length()
             )
 
-            response.addHeader("Content-Disposition", "attachment; filename=\"bitchat-${appVersion}.apk\"")
+            response.addHeader("Content-Disposition", "attachment; filename=\"bitchat-${appVersion ?: "Unknown"}.apk\"")
             response.addHeader("Accept-Ranges", "bytes")
 
             response
@@ -87,8 +95,8 @@ class ApkWebServer(
             Log.e(TAG, "Error serving APK", e)
             newFixedLengthResponse(
                 Response.Status.INTERNAL_ERROR,
-                "text/plain",
-                "Error serving APK: ${e.message}"
+                PLAIN_TEXT,
+                languages.localizedContext(language).getString(R.string.prepare_apk_error_generic)
             )
         }
     }
@@ -96,27 +104,33 @@ class ApkWebServer(
     /**
      * Serve the HTML landing page.
      */
-    private fun serveLandingPage(): Response {
+    private fun serveLandingPage(language: String): Response {
         return newFixedLengthResponse(
             Response.Status.OK,
-            "text/html",
-            cachedHtml
+            HTML,
+            cachedHtml.getOrPut(language) { generateLandingPageHtml(language) }
         )
     }
 
     /**
-     * Generate HTML landing page.
+     * Generate HTML landing page in one of our languages.
      */
-    private fun generateLandingPageHtml(): String {
+    private fun generateLandingPageHtml(language: String): String {
+        val localized = languages.localizedContext(language)
+        fun text(@StringRes id: Int, vararg arguments: Any) =
+            TextUtils.htmlEncode(localized.getString(id, *arguments))
+
+        val direction = if (HotspotPageLanguages.isRightToLeft(language)) "rtl" else "ltr"
+        val version = appVersion?.let(TextUtils::htmlEncode) ?: text(R.string.hotspot_page_version_unknown)
         val apkSizeMb = apkFile.length() / 1024 / 1024
 
         return """
 <!DOCTYPE html>
-<html lang="en">
+<html lang="$language" dir="$direction">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Download bitchat</title>
+    <title>${text(R.string.hotspot_page_download)}</title>
     <style>
         * {
             margin: 0;
@@ -183,6 +197,11 @@ class ApkWebServer(
             margin-bottom: 5px;
         }
 
+        /* Many phones have no font with Georgian capitals. */
+        :lang(ka) .info-label {
+            text-transform: none;
+        }
+
         .info-value {
             font-size: 18px;
             font-weight: bold;
@@ -213,7 +232,7 @@ class ApkWebServer(
         }
 
         .instructions {
-            text-align: left;
+            text-align: start;
             background: #f5f7fa;
             padding: 20px;
             border-radius: 10px;
@@ -228,6 +247,11 @@ class ApkWebServer(
 
         .instructions ol {
             margin-left: 20px;
+        }
+
+        [dir="rtl"] .instructions ol {
+            margin-left: 0;
+            margin-right: 20px;
         }
 
         .instructions li {
@@ -245,7 +269,7 @@ class ApkWebServer(
             margin-top: 20px;
             font-size: 13px;
             color: #856404;
-            text-align: left;
+            text-align: start;
         }
 
         .warning strong {
@@ -258,37 +282,37 @@ class ApkWebServer(
     <div class="container">
         <div class="logo">🔒</div>
         <h1>bitchat</h1>
-        <p class="subtitle">Secure Mesh Messaging</p>
+        <p class="subtitle">${text(R.string.hotspot_page_subtitle)}</p>
 
         <div class="info-grid">
             <div class="info-box">
-                <div class="info-label">Version</div>
-                <div class="info-value">$appVersion</div>
+                <div class="info-label">${text(R.string.hotspot_page_version)}</div>
+                <div class="info-value"><bdi>$version</bdi></div>
             </div>
             <div class="info-box">
-                <div class="info-label">Size</div>
-                <div class="info-value">${apkSizeMb} MB</div>
+                <div class="info-label">${text(R.string.hotspot_page_size)}</div>
+                <div class="info-value"><bdi>${text(R.string.hotspot_page_size_mb, apkSizeMb)}</bdi></div>
             </div>
         </div>
 
         <a href="/bitchat.apk" class="download-button">
-            📥 Download bitchat
+            📥 ${text(R.string.hotspot_page_download)}
         </a>
 
         <div class="instructions">
-            <h3>📱 Installation Instructions</h3>
+            <h3>📱 ${text(R.string.hotspot_page_steps_title)}</h3>
             <ol>
-                <li>Tap the download button above</li>
-                <li>Wait for the download to complete</li>
-                <li>Open the downloaded APK file</li>
-                <li>If prompted, enable "Install from unknown sources" for your browser</li>
-                <li>Follow the installation prompts</li>
+                <li>${text(R.string.hotspot_page_step_1)}</li>
+                <li>${text(R.string.hotspot_page_step_2)}</li>
+                <li>${text(R.string.hotspot_page_step_3)}</li>
+                <li>${text(R.string.hotspot_page_step_4)}</li>
+                <li>${text(R.string.hotspot_page_step_5)}</li>
             </ol>
         </div>
 
         <div class="warning">
-            <strong>⚠️ Note:</strong>
-            If you already have bitchat installed, you may need to uninstall it first before installing this version. Make sure to backup your data if needed.
+            <strong>⚠️ ${text(R.string.hotspot_page_note_title)}</strong>
+            ${text(R.string.hotspot_page_note_body)}
         </div>
     </div>
 </body>

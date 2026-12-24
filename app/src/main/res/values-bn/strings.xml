@@ -1004,6 +1004,23 @@
     <string name="cd_bridged_message">মেশ ব্রিজ হয়ে এসেছে</string>
     <string name="cd_bridged_peers">ব্রিজের ওপারে %1$d জন</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">bitchat ডাউনলোড করুন</string>
+    <string name="hotspot_page_subtitle">নিরাপদ মেশ মেসেজিং</string>
+    <string name="hotspot_page_version">ভার্সন</string>
+    <string name="hotspot_page_version_unknown">অজানা</string>
+    <string name="hotspot_page_size">সাইজ</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_steps_title">ইনস্টল করার নির্দেশনা</string>
+    <string name="hotspot_page_step_1">উপরের ডাউনলোড বোতামে ট্যাপ করুন</string>
+    <string name="hotspot_page_step_2">ডাউনলোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন</string>
+    <string name="hotspot_page_step_3">ডাউনলোড করা APK ফাইলটি খুলুন</string>
+    <string name="hotspot_page_step_4">অনুমতি চাওয়া হলে আপনার ব্রাউজারের জন্য \"অজানা অ্যাপ ইনস্টল করা\" চালু করুন</string>
+    <string name="hotspot_page_step_5">ইনস্টল করার ধাপগুলো অনুসরণ করুন</string>
+    <string name="hotspot_page_note_title">মনে রাখুন:</string>
+    <string name="hotspot_page_note_body">bitchat আগে থেকে ইনস্টল থাকলে এই ভার্সন ইনস্টল করার আগে সেটি আনইনস্টল করতে হতে পারে। প্রয়োজন হলে আপনার ডেটার ব্যাকআপ নিয়ে রাখুন।</string>
+    <string name="hotspot_page_apk_missing">APK ফাইলটি পাওয়া যায়নি</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat শেয়ার করুন</string>
     <string name="hotspot_intro_title">অফলাইনে অ্যাপ শেয়ার</string>
