@@ -14,9 +14,12 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.ui.media.VoiceNotePlayback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** Fewer than [ImageBoundsCache] holds, so that measuring them never pushes out one another. */
-internal const val PremeasuredPhotos = 256
+private const val PremeasuredPhotos = 256
 
 /** Collects locally-available image paths for swipe navigation, excluding undownloaded remote media. */
 internal fun buildImageGalleryPaths(messages: List<BitchatMessage>): List<String> =
@@ -27,6 +30,24 @@ internal fun buildImageGalleryPaths(messages: List<BitchatMessage>): List<String
             null
         }
     }
+
+/** The photos to swipe through once one is opened. */
+@Composable
+internal fun rememberImageGallery(messages: List<BitchatMessage>): List<String> {
+    val imageGallery = remember(messages) {
+        buildImageGalleryPaths(messages)
+    }
+    // Photos further up take their final shape before they are scrolled to, newest first.
+    LaunchedEffect(imageGallery) {
+        withContext(Dispatchers.IO) {
+            imageGallery.asReversed().take(PremeasuredPhotos).forEach { path ->
+                ensureActive()
+                ImageBoundsCache.read(path)
+            }
+        }
+    }
+    return imageGallery
+}
 
 /** Silences a voice note once its conversation is left, or the message itself is gone. */
 @Composable

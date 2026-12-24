@@ -6,9 +6,21 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.unit.IntOffset
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.ui.reactions.ReactionPickerState
 import com.bitchat.android.ui.theme.BitchatMotion
+import kotlinx.coroutines.delay
 
 /*
  * An arrival is one movement: the new message rises from behind the composer and pushes the
@@ -127,4 +139,56 @@ internal fun MessageArrivalTracker.arrivals(messages: List<BitchatMessage>): Set
         added.isEmpty() || added.size > MaxAnimatedArrivals -> emptySet()
         else -> added.mapTo(HashSet(added.size)) { it.id }
     }
+}
+
+/**
+ * Whether rows may animate to their places, armed only briefly around a genuine change of the list.
+ *
+ * Placement animation exists to soften insertions and removals. But *any* relayout moves every
+ * item — the keyboard opening behind a bottom sheet, that sheet closing again, the composer
+ * growing a line — and animating those made the whole conversation lurch. Off, items track the
+ * viewport exactly.
+ *
+ * Derived during composition: an effect would arm it one frame after the change, by when the
+ * rows have already been laid out in their new places.
+ */
+@Composable
+internal fun rememberPlacementArmed(conversationKey: Any?, listShape: Any): Boolean {
+    var settledShape by remember(conversationKey) { mutableStateOf(listShape) }
+    val placementArmed = listShape != settledShape
+    LaunchedEffect(conversationKey, listShape) {
+        delay((PlacementArmWindowMs * motionTimeScale()).toLong())
+        settledShape = listShape
+    }
+    return placementArmed
+}
+
+/**
+ * Whether the reader rests on the newest message, so that an arrival can push the rest up.
+ * Decided once per change of the list.
+ */
+@Composable
+internal fun rememberRisesInPlace(
+    conversationKey: Any?,
+    listShape: Any,
+    listState: LazyListState,
+    following: State<Boolean>,
+    reactionPicker: ReactionPickerState?,
+): Boolean {
+    val risesInPlace = remember(conversationKey, listShape) {
+        Snapshot.withoutReadObservation {
+            following.value && reactionPicker?.target == null && listState.isAtRestOnLatest()
+        }
+    }
+    // LazyColumn otherwise holds on to the row it showed first, which leaves the arrival out of view
+    // below it. Asked for before the new list is measured, and without a change of position, this
+    // keeps its item animations running; scrolling afterwards would cancel them all.
+    val pinnedShape = remember(conversationKey) { arrayOf(listShape) }
+    SideEffect {
+        if (pinnedShape[0] != listShape) {
+            pinnedShape[0] = listShape
+            if (risesInPlace) listState.requestScrollToItem(0)
+        }
+    }
+    return risesInPlace
 }
