@@ -49,16 +49,16 @@ fun resampleWave(values: FloatArray, target: Int): FloatArray {
 object AudioWaveformExtractor {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    /** The waveform of the note at [path], kept in [VoiceWaveformCache]; null if it cannot be read. */
-    suspend fun load(path: String, sampleCount: Int = 120): FloatArray? =
-        VoiceWaveformCache.get(path) ?: withContext(Dispatchers.IO) {
-            runCatching { extract(path, sampleCount) }.getOrNull()?.also { VoiceWaveformCache.put(path, it) }
-        }
-
     fun extractAsync(path: String, sampleCount: Int = 120, onComplete: (FloatArray?) -> Unit) {
         scope.launch {
             onComplete(runCatching { extract(path, sampleCount) }.getOrNull())
         }
+    }
+
+    /** The waveform of the note at [path], also kept in [VoiceWaveformCache]; null if it cannot be read. */
+    suspend fun read(path: String): FloatArray? = withContext(Dispatchers.IO) {
+        runCatching { extract(path, sampleCount = 120) }.getOrNull()
+            ?.also { VoiceWaveformCache.put(path, it) }
     }
 
     private fun extract(path: String, sampleCount: Int): FloatArray? {

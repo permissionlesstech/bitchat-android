@@ -12,11 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
@@ -80,22 +80,16 @@ internal fun WaveformPreview(
     val baseColor = paper?.faint ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     val filledColor = paper?.content ?: MaterialTheme.colorScheme.onSurface
 
-    // Filled at once from the cache, so a note seen before never flashes empty. A live note moves
-    // to another file once it is complete, and keeps the waveform it had until that one is read.
-    var samples by remember { mutableStateOf(VoiceWaveformCache.get(path)?.toBars()) }
-    LaunchedEffect(path) {
-        AudioWaveformExtractor.load(path)?.let { samples = it.toBars() }
-    }
-    val isRead = samples != null
+    val samples = rememberWaveform(path)
     val growth = animateFloatAsState(
-        if (isRead) 1f else 0f,
+        if (samples.isEmpty()) 0f else 1f,
         tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
         label = "waveformGrowth"
     )
     val sending = rememberSendProgress(sendProgress)
     WaveformCanvas(
         modifier = modifier,
-        samples = samples.orEmpty(),
+        samples = samples,
         growth = { growth.value },
         barColor = { position ->
             when {
@@ -109,7 +103,25 @@ internal fun WaveformPreview(
     )
 }
 
-private fun FloatArray.toBars(): List<Float> = (if (size != 120) resampleWave(this, 120) else this).asList()
+/**
+ * The waveform of the note at [path], empty until it is known. A row can change files: a live note
+ * moves from the file it streams into to its recording, and then to the finished note. It keeps the
+ * waveform it had until that of the next file is known, so the bars do not collapse in between.
+ */
+@Composable
+internal fun rememberWaveform(
+    path: String,
+    read: suspend (String) -> FloatArray? = AudioWaveformExtractor::read,
+): List<Float> {
+    // Filled at once from the cache, so a note seen before never flashes empty.
+    var samples by remember { mutableStateOf(VoiceWaveformCache.get(path)) }
+    LaunchedEffect(path) {
+        (VoiceWaveformCache.get(path) ?: read(path))?.let { samples = it }
+    }
+    return remember(samples) { samples?.atMost120()?.asList().orEmpty() }
+}
+
+private fun FloatArray.atMost120(): FloatArray = if (size != 120) resampleWave(this, 120) else this
 
 @Composable
 private fun WaveformCanvas(
