@@ -1,6 +1,7 @@
 package com.bitchat.android.chat.session
 
 import com.bitchat.android.R
+import com.bitchat.android.language.appStrings
 import android.app.Application
 import androidx.annotation.StringRes
 import android.util.Log
@@ -8,43 +9,35 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.bitchat.android.chat.ChannelManager
-import com.bitchat.android.chat.ChatState
-import com.bitchat.android.chat.GeoPerson
-import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
-import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.language.appStrings
-import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageAuthor
-import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.GeohashMessageHandler
 import com.bitchat.android.nostr.GeohashRepository
 import com.bitchat.android.nostr.NostrBackgroundRuntime
 import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.NostrSubscriptionManager
-import com.bitchat.android.nostr.PoWPreferenceManager
-import com.bitchat.android.nostr.placefeed.PlaceFeedDraftStore
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraftStore
+import com.bitchat.android.chat.ChannelManager
+import com.bitchat.android.chat.ChatState
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.model.PeerIdentity
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.util.Date
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
@@ -99,22 +92,20 @@ class GeohashSession @Inject constructor(
     private var currentGeohashPresenceSubId: String? = null
     private var geoTimer: Job? = null
     private val participantUpdatesJob = repo.observeParticipants()
-    private val activeSamplingGeohashes = mutableSetOf<String>()
-    private val samplingSubscriptionIds = mutableMapOf<String, String>()
-    private val liveSamplingSubscriptionGeohashes = mutableSetOf<String>()
-    private var requestedLiveSamplingGeohashes: Set<String> = emptySet()
-    private var requestedUserSamplingGeohashes: Set<String> = emptySet()
     private var uiSubscriptionsShutdown = false
 
-    private val liveLocationRevocationListener: () -> Unit = {
-        val revokedLiveGeohashes = liveSamplingSubscriptionGeohashes.toSet()
-        revokedLiveGeohashes.forEach { geohash ->
-            samplingSubscriptionIds.remove(geohash)
-            activeSamplingGeohashes.remove(geohash)
-        }
-        liveSamplingSubscriptionGeohashes.clear()
-        requestedLiveSamplingGeohashes = emptySet()
-    }
+    private val sampling = GeohashSampling(
+        subscriptionManager = subscriptionManager,
+        geohashMessageHandler = geohashMessageHandler,
+        locationChannelManager = { locationChannelManager },
+        isAppInForeground = ::isAppInForeground
+    )
+    private val messagePublisher = GeohashMessagePublisher(
+        application = application,
+        messageManager = messageManager,
+        nostrRelayManager = nostrRelayManager,
+        locationChannelManager = { locationChannelManager }
+    )
 
     private var activeChannelGeohash: String? = null
     private val runningSends = CopyOnWriteArraySet<Job>()
@@ -124,7 +115,7 @@ class GeohashSession @Inject constructor(
     val selectedLocationChannel: StateFlow<ChannelID?> = state.selectedLocationChannel
 
     init {
-        LiveLocationPrivacyGate.addRevocationListener(liveLocationRevocationListener)
+        LiveLocationPrivacyGate.addRevocationListener(sampling.liveLocationRevocationListener)
         sessionScope.addOnCleared(::shutdownUiSubscriptions)
     }
 
@@ -193,7 +184,7 @@ class GeohashSession @Inject constructor(
         onAccepted: (Boolean) -> Unit = {}
     ) {
         val send = sessionScope.scope.launchSend(onAccepted) {
-            val refusal = publishGeohashMessage(content, channel, myPeerID, nickname)
+            val refusal = messagePublisher.publish(content, channel, myPeerID, nickname)
             refusal?.let(::explainRefusal)
             refusal == null
         }
@@ -208,139 +199,12 @@ class GeohashSession @Inject constructor(
         messageManager.addSystemMessageToActiveTimeline(application.appStrings().get(reason))
     }
 
-    /** Returns the text that says why the message was not sent, or null if it was. */
-    private suspend fun publishGeohashMessage(
-        content: String,
-        channel: GeohashChannel,
-        myPeerID: String,
-        nickname: String?
-    ): Int? {
-        val locations = locationChannelManager ?: return R.string.media_not_sent
-        // Checked last: a channel left in between must not pass for one that was picked by hand.
-        val isLiveDerived = locations.isSelectedChannelLiveDerived(channel)
-        val liveLocationToken = locations.liveLocationTokenForSelectedChannel(channel)
-        if (isLiveDerived && liveLocationToken == null ||
-            !locations.canUseSelectedLocationChannel(channel)
-        ) {
-            Log.w(TAG, "Blocked message to a stale live-location channel")
-            return R.string.geohash_not_sent_location
-        }
-
-        val tempId = "temp_${System.currentTimeMillis()}_${kotlin.random.Random.nextInt(1000)}"
-        var isPublished = false
-        try {
-            val pow = PoWPreferenceManager.getCurrentSettings()
-            val localMsg = BitchatMessage(
-                id = tempId,
-                sender = nickname ?: myPeerID,
-                content = content,
-                timestamp = Date(),
-                isRelay = false,
-                senderPeerID = "geohash:${channel.geohash}",
-                channel = "#${channel.geohash}",
-                powDifficulty = if (pow.enabled) pow.difficulty else null,
-                author = MessageAuthor.Me
-            )
-            messageManager.addChannelMessage("geo:${channel.geohash}", localMsg)
-            val identity = NostrIdentityBridge.deriveIdentity(
-                forGeohash = channel.geohash,
-                context = application
-            )
-            val teleported = locations.teleported.value
-            val event = NostrProtocol.createEphemeralGeohashEvent(
-                content,
-                channel.geohash,
-                identity,
-                nickname,
-                teleported
-            )
-            messageManager.setChannelMessageWireID("geo:${channel.geohash}", tempId, event.id)
-            // The location can also go while the event is made, which proof of work makes slow.
-            isPublished = nostrRelayManager.sendEventToGeohash(
-                event,
-                channel.geohash,
-                includeDefaults = false,
-                nRelays = 5,
-                liveLocationToken = liveLocationToken
-            )
-            if (!isPublished) {
-                val isLocationGone =
-                    liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)
-                return if (isLocationGone) R.string.geohash_not_sent_location else R.string.media_not_sent
-            }
-            // If no relay is currently connected, hand the locally signed event to a nearby
-            // mesh gateway peer (still kept in NostrRelayManager's queue; relays dedup by ID).
-            if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
-                com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
-                    ?.uplinkGeohashViaMesh(event, channel.geohash, liveLocationToken)
-            }
-            return null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to send geohash message: ${e.message}")
-            return if (isPublished) null else R.string.media_not_sent
-        } finally {
-            if (!isPublished) messageManager.removeMessageById(tempId)
-        }
-    }
-
     fun beginGeohashSampling(
         liveLocationGeohashes: Collection<String>,
         userSelectedGeohashes: Collection<String>
-    ) {
-        requestedLiveSamplingGeohashes = liveLocationGeohashes.toSet()
-        requestedUserSamplingGeohashes = userSelectedGeohashes.toSet()
-        reconcileSamplingSubscriptions()
-    }
+    ) = sampling.begin(liveLocationGeohashes, userSelectedGeohashes)
 
-    private fun reconcileSamplingSubscriptions() {
-        val currentSet = activeSamplingGeohashes.toSet()
-        val newSet = GeohashNostrPrivacyPolicy.samplingTargets(
-            liveLocationGeohashes = requestedLiveSamplingGeohashes,
-            userSelectedGeohashes = requestedUserSamplingGeohashes,
-            liveLocationEnabled = LiveLocationPrivacyGate.isEnabled
-        )
-
-        val toRemove = currentSet - newSet
-        val toAdd = newSet - currentSet
-        val toPromoteToUserSelection = currentSet
-            .intersect(requestedUserSamplingGeohashes)
-            .intersect(liveSamplingSubscriptionGeohashes)
-
-        if (toAdd.isEmpty() && toRemove.isEmpty() && toPromoteToUserSelection.isEmpty()) return
-
-        Log.d(TAG, "🌍 Updating sampling: +${toAdd.size} new, -${toRemove.size} removed")
-
-        toRemove.forEach { geohash ->
-            unsubscribeSampling(geohash)
-            activeSamplingGeohashes.remove(geohash)
-        }
-
-        toPromoteToUserSelection.forEach { geohash ->
-            unsubscribeSampling(geohash)
-            if (isAppInForeground()) performSubscribeSampling(geohash)
-        }
-
-        activeSamplingGeohashes.addAll(toAdd)
-        if (isAppInForeground()) {
-            toAdd.forEach { geohash ->
-                performSubscribeSampling(geohash)
-            }
-        }
-    }
-
-    fun endGeohashSampling() {
-        requestedLiveSamplingGeohashes = emptySet()
-        requestedUserSamplingGeohashes = emptySet()
-        if (activeSamplingGeohashes.isEmpty()) return
-        Log.d(TAG, "🌍 Ending geohash sampling (cleaning up ${activeSamplingGeohashes.size} subs)")
-
-        activeSamplingGeohashes.toList().forEach { geohash ->
-            unsubscribeSampling(geohash)
-        }
-        activeSamplingGeohashes.clear()
-    }
+    fun endGeohashSampling() = sampling.end()
 
     fun geohashParticipantCount(geohash: String): Int = repo.geohashParticipantCount(geohash)
     fun isPersonTeleported(pubkeyHex: String): Boolean = repo.isPersonTeleported(pubkeyHex)
@@ -565,7 +429,7 @@ class GeohashSession @Inject constructor(
         runCatching {
             ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
         }
-        LiveLocationPrivacyGate.removeRevocationListener(liveLocationRevocationListener)
+        LiveLocationPrivacyGate.removeRevocationListener(sampling.liveLocationRevocationListener)
     }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -583,7 +447,7 @@ class GeohashSession @Inject constructor(
                 locationChannelManager?.liveLocationTokenForSelectedChannel(selectedLocation.channel)
             )
         }
-        activeSamplingGeohashes.forEach { performSubscribeSampling(it) }
+        sampling.resume()
         if (repo.getCurrentGeohash() != null && geoTimer?.isActive != true) {
             startGeoParticipantsTimer()
         }
@@ -595,52 +459,9 @@ class GeohashSession @Inject constructor(
             subscriptionManager.unsubscribe(it)
             currentGeohashPresenceSubId = null
         }
-        activeSamplingGeohashes.forEach(::unsubscribeSampling)
+        sampling.pause()
         geoTimer?.cancel()
         geoTimer = null
-    }
-
-    private fun performSubscribeSampling(geohash: String) {
-        val subscriptionId = samplingSubscriptionIds.getOrPut(geohash) {
-            "sampling-${UUID.randomUUID()}"
-        }
-        val subscribe = {
-            liveSamplingSubscriptionGeohashes.remove(geohash)
-            subscriptionManager.subscribeGeohashPresence(
-                geohash = geohash,
-                sinceMs = System.currentTimeMillis() - 86400000L,
-                limit = 200,
-                id = subscriptionId,
-                handler = { event -> geohashMessageHandler.onEvent(event, geohash) }
-            )
-        }
-
-        if (geohash in requestedUserSamplingGeohashes) {
-            subscribe()
-        } else if (geohash in requestedLiveSamplingGeohashes) {
-            val isCurrentLiveTarget = locationChannelManager
-                ?.availableChannels
-                ?.value
-                ?.any { it.geohash == geohash } == true
-            if (!isCurrentLiveTarget) return
-            val token = LiveLocationPrivacyGate.captureToken() ?: return
-            LiveLocationPrivacyGate.runIfAllowed(token) {
-                liveSamplingSubscriptionGeohashes.add(geohash)
-                subscriptionManager.subscribeGeohashPresence(
-                    geohash = geohash,
-                    sinceMs = System.currentTimeMillis() - 86400000L,
-                    limit = 200,
-                    id = subscriptionId,
-                    handler = { event -> geohashMessageHandler.onEvent(event, geohash) },
-                    liveLocationToken = token
-                )
-            }
-        }
-    }
-
-    private fun unsubscribeSampling(geohash: String) {
-        samplingSubscriptionIds.remove(geohash)?.let(subscriptionManager::unsubscribe)
-        liveSamplingSubscriptionGeohashes.remove(geohash)
     }
 
     private fun isAppInForeground(): Boolean {

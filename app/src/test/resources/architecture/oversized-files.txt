@@ -32,7 +32,6 @@
 687 app/src/main/java/com/bitchat/android/chat/PrivateChatManager.kt
 685 app/src/main/java/com/bitchat/android/ui/LocationChannelsSheet.kt
 657 core/mesh/src/main/java/com/bitchat/android/noise/NoiseSession.kt
-649 app/src/main/java/com/bitchat/android/chat/session/GeohashSession.kt
 641 core/mesh/src/main/java/com/bitchat/android/identity/SecureIdentityStateManager.kt
 628 core/mesh/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt
 626 core/mesh/src/main/java/com/bitchat/android/mesh/SecurityManager.kt
