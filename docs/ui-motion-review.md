@@ -11,7 +11,7 @@ findings below describe the code before the fixes, and their line numbers refer 
 
 The video screens (camera, player, live streams) came in after this review and are not covered by it.
 
-The rule and the helpers are now in the Motion section of [`soft-paper-design.md`](soft-paper-design.md).
+The rule and the helpers are now in the Motion section of [`ui-design-principles.md`](ui-design-principles.md).
 
 ## How this was done
 
