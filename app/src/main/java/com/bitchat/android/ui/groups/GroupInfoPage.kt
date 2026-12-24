@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,7 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -36,10 +39,14 @@ import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupCommandResult
@@ -61,6 +68,7 @@ import com.bitchat.android.ui.people.OverviewPage
 import com.bitchat.android.ui.people.PeerAvatarSize
 import com.bitchat.android.ui.people.SharedMediaStrip
 import com.bitchat.android.ui.people.groupAvatarMembers
+import com.bitchat.android.ui.people.overviewSection
 import com.bitchat.android.ui.people.rememberIsLiveVoiceEnabled
 import com.bitchat.android.ui.people.rememberIsMuted
 import com.bitchat.android.ui.people.rememberSharedMedia
@@ -74,6 +82,10 @@ internal fun GroupInfoPage(
     group: BitchatGroup,
     viewModel: ChatViewModel,
     accessPrompts: AccessPromptsViewModel,
+    /** The group is no longer ours, and this page on its way out. */
+    isGone: Boolean,
+    /** True from asking to leave the group, whose page has to outlast it. False if that failed. */
+    onLeaving: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onOpenWalkieTalkie: (WalkieTarget) -> Unit,
     onOpenMember: (GroupMember) -> Unit,
@@ -86,9 +98,13 @@ internal fun GroupInfoPage(
     var showsRadar by rememberSaveable { mutableStateOf(false) }
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val canManage = group.isAdmin(myFingerprint)
-    val routes = memberRoutes(group, viewModel)
+    val loadedRoutes = memberRoutes(group, viewModel)
+    val routes = loadedRoutes.orEmpty()
+    // They arrive while the page still slides in, and what they add is then simply there.
+    val hasRoutes = loadedRoutes != null
     var problem by remember { mutableStateOf<String?>(null) }
-    var isBusy by remember { mutableStateOf(false) }
+    var isChanging by remember { mutableStateOf(false) }
+    val isBusy = isChanging || isGone
     var isAdding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<GroupMember?>(null) }
     var isLeaving by remember { mutableStateOf(false) }
@@ -97,16 +113,16 @@ internal fun GroupInfoPage(
         onSuccess: () -> Unit = {},
         change: suspend GroupRuntime.() -> GroupCommandResult
     ) {
-        isBusy = true
+        isChanging = true
         viewModel.changeGroup(change) { result ->
-            isBusy = false
+            isChanging = false
             problem = result.message.takeUnless { result.success }
-            if (result.success) onSuccess()
+            if (result.success) onSuccess() else onLeaving(false)
         }
     }
 
     OverviewPage(title = R.string.group_info, onDismiss = onDismiss) {
-        item {
+        item(key = "hero") {
             OverviewHero(
                 name = group.name,
                 caption = stringResource(
@@ -125,49 +141,51 @@ internal fun GroupInfoPage(
                     modifier = Modifier.clearAndSetSemantics { }
                 )
             }
-            problem?.let {
+            PaperReveal(problem) { message ->
                 Text(
-                    text = it,
+                    text = message,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.accentRed,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
+                        .easedTextHeight()
                 )
             }
         }
-        item {
+        overviewSection("actions") {
             OverviewActions {
-                // Live voice reaches only members with a session on the mesh.
-                if (isLiveVoiceEnabled && routes.any { (member, route) ->
-                        route == MemberRoute.MESH && member != myFingerprint
-                    }
-                ) {
+                key(hasRoutes) {
                     OverviewAction(
                         label = stringResource(R.string.walkie_title),
                         icon = PaperIcons.Radio,
-                        onClick = { onOpenWalkieTalkie(WalkieTarget.Group(group.peerID, group.name)) }
+                        onClick = { onOpenWalkieTalkie(WalkieTarget.Group(group.peerID, group.name)) },
+                        // Live voice reaches only members with a session on the mesh.
+                        isVisible = isLiveVoiceEnabled && routes.any { (member, route) ->
+                            route == MemberRoute.MESH && member != myFingerprint
+                        }
                     )
                 }
                 MuteAction(isMuted, onToggle = { viewModel.toggleConversationMuted(group.peerID) })
             }
         }
-        item {
+        overviewSection("radar") {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
                 CrewRadarRow(group, myFingerprint, onOpen = { showsRadar = true })
             }
         }
-        if (media.isNotEmpty()) {
-            item { SharedMediaStrip(media, onShowAll = onShowSharedMedia) }
+        overviewSection("media", media.takeIf { it.isNotEmpty() }) { shown ->
+            SharedMediaStrip(shown, onShowAll = onShowSharedMedia)
         }
-        item {
+        overviewSection("members") {
             PaperSectionHeader(stringResource(R.string.group_members))
             PaperCard(modifier = Modifier.fillMaxWidth()) {
                 GroupMemberRows(
                     group = group,
                     myFingerprint = myFingerprint,
                     routes = routes,
+                    hasRoutes = hasRoutes,
                     canManage = canManage,
                     isBusy = isBusy,
                     onSetAdmin = { member, isAdmin ->
@@ -179,7 +197,7 @@ internal fun GroupInfoPage(
                 )
             }
         }
-        item {
+        overviewSection("leave") {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
                 LeaveGroupRow(isEnabled = !isBusy, onClick = { isLeaving = true })
             }
@@ -191,7 +209,8 @@ internal fun GroupInfoPage(
             group = group,
             myFingerprint = myFingerprint,
             accessPrompts = accessPrompts,
-            onDismiss = { showsRadar = false }
+            onDismiss = { showsRadar = false },
+            isOpen = !isGone
         )
     }
     if (isAdding) {
@@ -200,7 +219,6 @@ internal fun GroupInfoPage(
             viewModel = viewModel,
             accessPrompts = accessPrompts,
             onAdd = { fingerprints ->
-                isAdding = false
                 change { invite(group.peerID, fingerprints) }
             },
             onDismiss = { isAdding = false }
@@ -220,7 +238,10 @@ internal fun GroupInfoPage(
             title = stringResource(R.string.group_leave_title),
             text = stringResource(R.string.group_leave_explanation),
             confirm = R.string.group_leave,
-            onConfirm = { change(onSuccess = onDismiss) { leave(group.peerID) } },
+            onConfirm = {
+                onLeaving(true)
+                change(onSuccess = onDismiss) { leave(group.peerID) }
+            },
             onDismiss = { isLeaving = false }
         )
     }
@@ -232,37 +253,53 @@ private fun GroupMemberRows(
     group: BitchatGroup,
     myFingerprint: String,
     routes: Map<String, MemberRoute>,
+    /** Whether [routes] are loaded. */
+    hasRoutes: Boolean,
     canManage: Boolean,
-    /** Another change is on its way, so the members cannot be managed right now. */
+    /** A change is on its way or the group is gone, so the members cannot be managed right now. */
     isBusy: Boolean,
     onSetAdmin: (GroupMember, Boolean) -> Unit,
     onRemove: (GroupMember) -> Unit,
     onOpen: (GroupMember) -> Unit,
     onAdd: () -> Unit
 ) {
-    group.members.forEachIndexed { index, member ->
-        if (index > 0) PaperDivider(startInset = GroupPersonDividerInset)
-        MemberRow(
-            member = member,
-            isSelf = member.fingerprint == myFingerprint,
-            role = when {
-                member.fingerprint == group.creatorFingerprint -> R.string.group_creator
-                group.isAdmin(member.fingerprint) -> R.string.group_co_admin
-                else -> null
+    key(hasRoutes) {
+        PaperRevealRows(
+            items = group.members.map { member ->
+                GroupMemberState(
+                    member = member,
+                    isSelf = member.fingerprint == myFingerprint,
+                    role = when {
+                        member.fingerprint == group.creatorFingerprint -> R.string.group_creator
+                        group.isAdmin(member.fingerprint) -> R.string.group_co_admin
+                        else -> null
+                    },
+                    route = routes[member.fingerprint],
+                    canManage = canManage &&
+                        member.fingerprint != group.creatorFingerprint &&
+                        member.fingerprint != myFingerprint,
+                    isAdmin = group.isAdmin(member.fingerprint)
+                )
             },
-            route = routes[member.fingerprint],
-            canManage = canManage && !isBusy &&
-                member.fingerprint != group.creatorFingerprint &&
-                member.fingerprint != myFingerprint,
-            isAdmin = group.isAdmin(member.fingerprint),
-            onSetAdmin = { isAdmin -> onSetAdmin(member, isAdmin) },
-            onRemove = { onRemove(member) },
-            onOpen = { onOpen(member) }
-        )
+            itemKey = { it.member.fingerprint },
+            dividerInset = GroupPersonDividerInset
+        ) { state ->
+            val member = state.member
+            MemberRow(
+                state = state,
+                // A row that is closing is of someone who is no longer in the group.
+                isEnabled = !isBusy && group.isMember(member.fingerprint),
+                onSetAdmin = { isAdmin -> onSetAdmin(member, isAdmin) },
+                onRemove = { onRemove(member) },
+                onOpen = { onOpen(member) }
+            )
+        }
     }
-    if (canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
-        PaperDivider(startInset = GroupPersonDividerInset)
-        AddMembersRow(onClick = onAdd)
+    PaperReveal(canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
+        Column {
+            PaperDivider(startInset = GroupPersonDividerInset)
+            AddMembersRow(onClick = onAdd)
+        }
     }
 }
 
@@ -289,32 +326,42 @@ private fun LeaveGroupRow(isEnabled: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** What the row of a member shows, which one who is removed keeps until the row has closed. */
+@Immutable
+private data class GroupMemberState(
+    val member: GroupMember,
+    val isSelf: Boolean,
+    @StringRes val role: Int?,
+    val route: MemberRoute?,
+    val canManage: Boolean,
+    val isAdmin: Boolean
+)
+
 @Composable
 private fun MemberRow(
-    member: GroupMember,
-    isSelf: Boolean,
-    @StringRes role: Int?,
-    route: MemberRoute?,
-    canManage: Boolean,
-    isAdmin: Boolean,
+    state: GroupMemberState,
+    /** False while nothing about them can be changed. */
+    isEnabled: Boolean,
     onSetAdmin: (Boolean) -> Unit,
     onRemove: () -> Unit,
     /** Opens their profile. There is none of ourselves here. */
     onOpen: () -> Unit
 ) {
     val palette = LocalPaperPalette.current
+    val member = state.member
+    val isSelf = state.isSelf
     var isMenuOpen by remember { mutableStateOf(false) }
-    val routeLabel = when (route) {
+    val routeLabel = when (state.route) {
         MemberRoute.MESH -> R.string.group_route_mesh
         MemberRoute.NOSTR -> R.string.group_route_nostr
         MemberRoute.NONE, null -> null
     }
-    val routeColor = when (route) {
+    val routeColor = when (state.route) {
         MemberRoute.MESH -> palette.accentGreen
         MemberRoute.NOSTR -> palette.accentPurple
         MemberRoute.NONE, null -> null
     }
-    val details = listOfNotNull(role, routeLabel).map { stringResource(it) }
+    val details = listOfNotNull(state.role, routeLabel).map { stringResource(it) }
     GroupPersonRow(
         fingerprint = member.fingerprint,
         name = if (isSelf) stringResource(R.string.group_you, member.nickname) else member.nickname,
@@ -324,39 +371,46 @@ private fun MemberRow(
         isSelf = isSelf,
         modifier = if (isSelf) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpen)
     ) {
-        if (!canManage) {
-            // As far from the edge as in the rows of the other cards.
-            if (!isSelf) Box(Modifier.padding(end = 8.dp)) { RowChevron() }
-            return@GroupPersonRow
-        }
-        Box {
-            PaperIconButton(
-                icon = PaperIcons.EllipsisVertical,
-                contentDescription = stringResource(
-                    R.string.cd_group_member_actions, member.nickname
-                ),
-                onClick = { isMenuOpen = true },
-                elevated = false,
-                container = Color.Transparent,
-                tint = palette.inkMuted
-            )
-            PaperDropdownMenu(
-                expanded = isMenuOpen,
-                onDismissRequest = { isMenuOpen = false },
-                actions = listOf(
-                    PaperMenuAction(
-                        title = stringResource(if (isAdmin) R.string.group_demote else R.string.group_make_admin),
-                        icon = PaperIcons.ShieldCheck,
-                        onClick = { onSetAdmin(!isAdmin) }
+        if (isSelf) return@GroupPersonRow
+        PaperSwap(state.canManage, alignment = Alignment.CenterEnd) { hasMenu ->
+            if (!hasMenu) {
+                // As far from the edge as in the rows of the other cards.
+                Box(Modifier.padding(end = 8.dp)) { RowChevron() }
+                return@PaperSwap
+            }
+            val canChange = isEnabled && state.canManage
+            Box {
+                PaperIconButton(
+                    icon = PaperIcons.EllipsisVertical,
+                    contentDescription = stringResource(
+                        R.string.cd_group_member_actions, member.nickname
                     ),
-                    PaperMenuAction(
-                        title = stringResource(R.string.group_remove),
-                        icon = PaperIcons.LogOut,
-                        isDestructive = true,
-                        onClick = onRemove
+                    onClick = { isMenuOpen = true },
+                    elevated = false,
+                    enabled = canChange,
+                    container = Color.Transparent,
+                    tint = palette.inkMuted
+                )
+                PaperDropdownMenu(
+                    expanded = isMenuOpen && canChange,
+                    onDismissRequest = { isMenuOpen = false },
+                    actions = listOf(
+                        PaperMenuAction(
+                            title = stringResource(
+                                if (state.isAdmin) R.string.group_demote else R.string.group_make_admin
+                            ),
+                            icon = PaperIcons.ShieldCheck,
+                            onClick = { onSetAdmin(!state.isAdmin) }
+                        ),
+                        PaperMenuAction(
+                            title = stringResource(R.string.group_remove),
+                            icon = PaperIcons.LogOut,
+                            isDestructive = true,
+                            onClick = onRemove
+                        )
                     )
                 )
-            )
+            }
         }
     }
 }
@@ -384,13 +438,12 @@ private fun AddMembersRow(onClick: () -> Unit) {
     }
 }
 
+/** Null until first loaded. */
 @Composable
-private fun memberRoutes(group: BitchatGroup?, viewModel: ChatViewModel): Map<String, MemberRoute> {
+private fun memberRoutes(group: BitchatGroup?, viewModel: ChatViewModel): Map<String, MemberRoute>? {
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
     val sessions by viewModel.peerSessionStates.collectAsStateWithLifecycle()
-    val routes by produceState(
-        initialValue = emptyMap<String, MemberRoute>(), group, connectedPeers, sessions
-    ) {
+    val routes by produceState<Map<String, MemberRoute>?>(null, group, connectedPeers, sessions) {
         value = group?.let { viewModel.groupMemberRoutes(it.peerID) }.orEmpty()
     }
     return routes

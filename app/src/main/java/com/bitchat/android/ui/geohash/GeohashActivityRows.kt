@@ -2,6 +2,7 @@ package com.bitchat.android.ui.geohash
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,11 +29,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.nostr.geohash.GeohashActivitySnapshot
 import com.bitchat.android.nostr.geohash.GeohashChannelActivity
 import com.bitchat.android.nostr.geohash.estimateDistinctPeople
@@ -53,13 +57,16 @@ internal fun GeohashStat(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        Text(
-            text = value,
-            style = PaperType.monoValue,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            color = textColor
-        )
+        // Digits change in place; only a wider or narrower number has to make room.
+        PaperSwap(value, contentKey = { it.length }) { shown ->
+            Text(
+                text = shown,
+                style = PaperType.monoValue,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                color = textColor
+            )
+        }
     }
 }
 
@@ -90,13 +97,21 @@ internal fun GeohashActivityLine(
     val description = stringResource(R.string.cd_channel_activity, channel.people, channel.messages)
     Row(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         PaperDot(color = markerColor(channel.messages, colors))
+        Spacer(Modifier.width(10.dp))
         GeohashStat(PaperIcons.User, compactCount(channel.people))
-        if (channel.messages > 0) {
-            GeohashStat(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
+        MessagesStat(channel.messages)
+    }
+}
+
+/** How much is written in a channel, after its people. Nothing at all while nobody writes. */
+@Composable
+private fun MessagesStat(messages: Int) {
+    PaperReveal(messages.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
+        Box(Modifier.padding(start = 10.dp)) {
+            GeohashStat(PaperIcons.MessageCircle, messagesPerHour(count))
         }
     }
 }
@@ -134,8 +149,7 @@ internal fun PickerClusterList(
             )
         }
         Spacer(Modifier.height(8.dp))
-        channels.take(MAX_CLUSTER_ROWS).forEachIndexed { index, channel ->
-            if (index > 0) PaperDivider(startInset = 28.dp)
+        PaperRevealRows(channels.take(MAX_CLUSTER_ROWS), itemKey = { it.geohash }, dividerInset = 28.dp) { channel ->
             GeohashActivityRow(channel, colors, onClick = { onPick(channel.geohash) })
         }
     }
@@ -158,8 +172,7 @@ internal fun GeohashActivityRow(
             .clip(PaperShapes.Well)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         if (leadingIcon != null) {
             Icon(leadingIcon, contentDescription = null, tint = markerColor(channel.messages, colors), modifier = Modifier.size(16.dp))
@@ -172,14 +185,15 @@ internal fun GeohashActivityRow(
             fontWeight = FontWeight.Medium,
             fontSize = 15.sp,
             color = palette.ink,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         GeohashStat(PaperIcons.User, compactCount(channel.people))
-        if (channel.messages > 0) {
-            GeohashStat(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
-        }
+        MessagesStat(channel.messages)
+        Spacer(Modifier.width(10.dp))
         Icon(
             PaperIcons.ArrowRight,
             contentDescription = null,

@@ -1,5 +1,15 @@
 package com.bitchat.android.core.ui.component.paper
 
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.semantics
@@ -191,25 +201,24 @@ fun PaperCardSlice(
 ) {
     val palette = LocalPaperPalette.current
     val corner = 22.dp
-    val sliceShape = RoundedCornerShape(
-        topStart = if (isFirst) corner else 0.dp,
-        topEnd = if (isFirst) corner else 0.dp,
-        bottomStart = if (isLast) corner else 0.dp,
-        bottomEnd = if (isLast) corner else 0.dp,
-    )
-    val seamOverhangTop = if (isFirst) 0.dp else corner * 2
-    val seamOverhangBottom = if (isLast) 0.dp else corner * 2
+    // Eased, so that the corners of a row that becomes the first or last one round off.
+    val seamOverhangTop by animateDpAsState(if (isFirst) 0.dp else corner * 2, SeamSpec, "sliceTop")
+    val seamOverhangBottom by animateDpAsState(if (isLast) 0.dp else corner * 2, SeamSpec, "sliceBottom")
+    val sliceShape = remember(seamOverhangTop, seamOverhangBottom) {
+        StretchedCardShape(corner, seamOverhangTop, seamOverhangBottom)
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PaperSpacing.Screen)
             .drawWithContent {
                 val bleed = PaperSpacing.Screen.toPx()
+                fun edge(overhang: Dp) = bleed * (1f - overhang / (corner * 2))
                 clipRect(
                     left = -bleed,
-                    top = if (isFirst) -bleed else 0f,
+                    top = -edge(seamOverhangTop),
                     right = size.width + bleed,
-                    bottom = if (isLast) size.height + bleed else size.height,
+                    bottom = size.height + edge(seamOverhangBottom),
                 ) {
                     this@drawWithContent.drawContent()
                 }
@@ -246,6 +255,24 @@ fun PaperCardSlice(
             )
         }
     }
+}
+
+private val SeamSpec = tween<Dp>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+
+/** The card a slice is cut from: its rounded ends lie [top] above and [bottom] below the slice. */
+private data class StretchedCardShape(val corner: Dp, val top: Dp, val bottom: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        with(density) {
+            Outline.Rounded(
+                RoundRect(
+                    left = 0f,
+                    top = -top.toPx(),
+                    right = size.width,
+                    bottom = size.height + bottom.toPx(),
+                    cornerRadius = CornerRadius(corner.toPx()),
+                )
+            )
+        }
 }
 
 private fun Modifier.overhang(top: Dp, bottom: Dp): Modifier = layout { measurable, constraints ->

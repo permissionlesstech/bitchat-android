@@ -16,7 +16,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,14 +43,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import com.bitchat.android.ui.chat.MissingAccessSection
 import com.bitchat.android.ui.people.BlockedPerson
 import com.bitchat.android.ui.people.blockedPeopleItems
@@ -106,6 +109,7 @@ internal fun AboutSheet(
     var showLanguagePage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isPresented) { if (!isPresented) showLanguagePage = false }
     val openLanguages = { showLanguagePage = true }
+    val page = rememberArrangedItems(selectedTab to blockedPeople) { (tab, blocked) -> tab to blocked.map { it.key } }
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -128,6 +132,7 @@ internal fun AboutSheet(
                 LanguagePage(onBack = { showLanguagePage = false })
             } else {
             Box(modifier = Modifier.fillMaxWidth()) {
+                val (shownTab, shownBlockedPeople) = page.current
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier.fillMaxSize(),
@@ -138,23 +143,24 @@ internal fun AboutSheet(
                 ) {
                     // Header: the app's identity card.
                     item(key = "hero") {
-                        AboutHero(versionName = versionName ?: "")
+                        AboutHero(versionName = versionName ?: "", modifier = itemMotion(page))
                     }
 
                     item(key = "tabs") {
                         AboutTabBar(
                             selected = selectedTab,
                             onSelect = { selectedTab = it },
-                            modifier = Modifier.padding(top = PaperSpacing.Group)
+                            modifier = itemMotion(page).padding(top = PaperSpacing.Group)
                         )
                     }
 
-                    if (selectedTab == AboutTab.Info) infoItems()
+                    if (shownTab == AboutTab.Info) infoItems(page)
 
-                    if (selectedTab == AboutTab.Settings) {
+                    if (shownTab == AboutTab.Settings) {
                         settingsItems(
+                            page = page,
                             accessPrompts = accessPrompts,
-                            blockedPeople = blockedPeople,
+                            blockedPeople = shownBlockedPeople,
                             onUnblock = onUnblock,
                             onOpenLanguages = openLanguages,
                             onEraseEverything = onEraseEverything
@@ -162,7 +168,10 @@ internal fun AboutSheet(
                     }
 
                     item(key = "footer") {
-                        AboutFooter(onShowDebug = onShowDebug.takeIf { selectedTab == AboutTab.Settings })
+                        AboutFooter(
+                            onShowDebug = onShowDebug?.takeIf { shownTab == AboutTab.Settings },
+                            modifier = itemMotion(page)
+                        )
                     }
                 }
 
@@ -185,60 +194,66 @@ internal fun AboutSheet(
  * What the app is, then how to drive it. Both are reference material a new user reads once, so
  * they belong on the same tab.
  */
-private fun LazyListScope.infoItems() {
+private fun LazyListScope.infoItems(page: ArrangedItems<*>) {
     item(key = "features") {
-        Column {
+        Column(itemMotion(page)) {
             AboutSectionLabel(text = stringResource(R.string.about_section_about))
             AboutFeatureCard()
         }
     }
 
     item(key = "how_to_use") {
-        AboutHowToUseSection()
+        AboutHowToUseSection(itemMotion(page))
     }
 }
 
 private fun LazyListScope.settingsItems(
+    page: ArrangedItems<*>,
     accessPrompts: AccessPromptsViewModel,
     blockedPeople: List<BlockedPerson>,
     onUnblock: (BlockedPerson) -> Unit,
     onOpenLanguages: () -> Unit,
     onEraseEverything: () -> Unit
 ) {
-    item(key = "missing_access") { MissingAccessSection(accessPrompts) }
+    item(key = "missing_access") {
+        Box(itemMotion(page)) { MissingAccessSection(accessPrompts) }
+    }
 
     item(key = "appearance") {
-        AppearanceGroup()
+        AppearanceGroup(itemMotion(page))
     }
 
     item(key = "language") {
-        LanguageGroup(onOpen = onOpenLanguages)
+        LanguageGroup(onOpen = onOpenLanguages, itemMotion(page))
     }
 
     item(key = "settings") {
-        GeneralSettingsGroup(onBackgroundModeChanged = accessPrompts::refresh)
+        GeneralSettingsGroup(
+            onBackgroundModeChanged = accessPrompts::refresh,
+            modifier = itemMotion(page)
+        )
     }
 
     item(key = "network") {
-        NetworkGroup()
+        NetworkGroup(itemMotion(page))
     }
 
     item(key = "share") {
-        ShareAppGroup()
+        ShareAppGroup(itemMotion(page))
     }
 
-    blockedPeopleItems(blockedPeople, onUnblock)
+    blockedPeopleItems(blockedPeople, page, onUnblock)
 
     item(key = "erase") {
-        EraseEverythingGroup(onEraseEverything)
+        EraseEverythingGroup(onEraseEverything, itemMotion(page))
     }
 }
 
 @Composable
-private fun EraseEverythingGroup(onEraseEverything: () -> Unit) {
+private fun EraseEverythingGroup(onEraseEverything: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group)
     ) {
@@ -255,22 +270,22 @@ private fun EraseEverythingGroup(onEraseEverything: () -> Unit) {
 
 /** The closing line, below the way into the debug settings where [onShowDebug] offers one. */
 @Composable
-private fun AboutFooter(onShowDebug: (() -> Unit)?) {
+private fun AboutFooter(onShowDebug: (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(
                 start = AboutHorizontalPadding,
                 end = AboutHorizontalPadding,
                 top = 28.dp
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (onShowDebug != null) {
+        PaperReveal(onShowDebug) { showDebug ->
             PaperButton(
                 text = stringResource(R.string.about_debug_settings),
-                onClick = onShowDebug,
+                onClick = showDebug,
+                modifier = Modifier.padding(bottom = 16.dp),
                 style = PaperButtonStyle.Tonal,
                 leadingIcon = PaperIcons.Bug,
                 compact = true
@@ -281,6 +296,6 @@ private fun AboutFooter(onShowDebug: (() -> Unit)?) {
             maxLines = 2,
             style = PaperType.monoLabel.copy(textAlign = TextAlign.Center)
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(28.dp))
     }
 }

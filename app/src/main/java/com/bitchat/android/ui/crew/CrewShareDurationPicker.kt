@@ -4,26 +4,20 @@ import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.groups.crew.CrewShareDuration
@@ -40,41 +34,22 @@ internal fun CrewShareDurationPicker(
     onSelect: (CrewShareDuration) -> Unit,
     trackColor: Color = LocalPaperPalette.current.segmentedTrack
 ) {
-    Layout(
-        modifier = Modifier
-            .fillMaxWidth()
-            .crewSegmentTrack(trackColor)
-            .selectableGroup(),
-        content = {
-            CrewShareDuration.entries.forEach { duration ->
-                DurationSegment(duration, isSelected = duration == selected, onClick = { onSelect(duration) })
+    CrewSegmentTrack(
+        selectedIndex = CrewShareDuration.entries.indexOf(selected),
+        rowWidths = { natural, width, gap ->
+            val spare = width - gap * (natural.size - 1) - natural.sum()
+            if (spare >= 0) {
+                listOf(natural.map { it + spare / natural.size })
+            } else {
+                val short = natural.size - 1
+                listOf(List(short) { (width - gap * (short - 1)) / short }, listOf(width))
             }
-        }
-    ) { measurables, constraints ->
-        val gap = 4.dp.roundToPx()
-        val width = constraints.maxWidth
-        val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val spare = width - gap * (natural.size - 1) - natural.sum()
-        val rows = if (spare >= 0) {
-            listOf(measurables.zip(natural.map { it + spare / natural.size }))
-        } else {
-            val short = measurables.dropLast(1)
-            val shortWidth = (width - gap * (short.size - 1)) / short.size
-            listOf(short.map { it to shortWidth }, listOf(measurables.last() to width))
-        }.map { row ->
-            val height = row.maxOf { (segment, segmentWidth) -> segment.minIntrinsicHeight(segmentWidth) }
-            row.map { (segment, segmentWidth) -> segment.measure(Constraints.fixed(segmentWidth, height)) }
-        }
-        layout(width, rows.sumOf { it.first().height } + gap * (rows.size - 1)) {
-            var y = 0
-            rows.forEach { row ->
-                var x = 0
-                row.forEach {
-                    it.placeRelative(x, y)
-                    x += it.width + gap
-                }
-                y += row.first().height + gap
-            }
+        },
+        modifier = Modifier.selectableGroup(),
+        trackColor = trackColor
+    ) {
+        CrewShareDuration.entries.forEach { duration ->
+            DurationSegment(duration, isSelected = duration == selected, onClick = { onSelect(duration) })
         }
     }
 }
@@ -84,19 +59,17 @@ private fun DurationSegment(duration: CrewShareDuration, isSelected: Boolean, on
     val spoken = duration.spokenLabel()
     Box(
         modifier = Modifier
-            .crewSegment(isSelected)
+            .clip(CrewSegmentShape)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = spoken }
             .defaultMinSize(minWidth = 44.dp, minHeight = 48.dp)
             .padding(horizontal = 6.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
+        CrewSteadyLabel(
             text = stringResource(duration.label()),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            isBold = isSelected,
             color = crewSegmentTint(isSelected),
-            textAlign = TextAlign.Center,
             modifier = Modifier.clearAndSetSemantics { }
         )
     }

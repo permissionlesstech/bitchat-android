@@ -46,7 +46,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** Preparing the APK for offline sharing, and the two ways to hand it over. */
 @Composable
-internal fun ShareAppGroup() {
+internal fun ShareAppGroup(modifier: Modifier = Modifier) {
     val apkViewModel: ApkDownloadViewModel = viewModel()
     val apkUiState by apkViewModel.state.collectAsStateWithLifecycle()
     val apkStatus = apkUiState.apkStatus
@@ -63,7 +63,7 @@ internal fun ShareAppGroup() {
     ApkEffects(apkViewModel)
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.share_bitchat_title)

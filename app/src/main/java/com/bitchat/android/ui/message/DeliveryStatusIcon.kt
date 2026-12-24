@@ -1,8 +1,10 @@
 package com.bitchat.android.ui.message
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -105,10 +107,10 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
         }
     }
 
-    Icon(
-        imageVector = deliveryIcon(status),
-        contentDescription = null,
-        tint = color,
+    Crossfade(
+        targetState = deliveryIcon(status),
+        animationSpec = tween(BitchatMotion.QUICK_MS),
+        label = "deliveryIcon",
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = statusDescription }
             // Grows with the time beside it. All states are equally wide, so a change moves nothing.
@@ -117,7 +119,7 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
                 scaleX = scale.value
                 scaleY = scale.value
             },
-    )
+    ) { Icon(imageVector = it, contentDescription = null, tint = color, modifier = Modifier.fillMaxSize()) }
 }
 
 private val DeliveryIconSize = 15.sp

@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.chat
 
+import androidx.compose.animation.fadeOut
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -66,56 +68,70 @@ internal fun List<BitchatMessage>.hasVisibleMessages(): Boolean =
 
 /**
  * Fills a conversation nobody has written in yet with who or what it is, and one line. It waits a
- * moment, so it never flashes up while the history is still being read.
+ * moment, so it never flashes up while the history is still being read. Another [title] fades in
+ * over the last one, which goes on showing the [leading] and [action] it came with: pass others for
+ * it, rather than the same ones that draw something else.
  */
 @Composable
 internal fun EmptyConversation(
     title: String,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    isVisible: Boolean = true,
     /** What to do next. */
     text: String? = null,
     action: (@Composable () -> Unit)? = null,
     leading: @Composable () -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    val visibility = remember { MutableTransitionState(false) }.apply { targetState = true }
+    val visibility = remember { MutableTransitionState(false) }.apply { targetState = isVisible }
     AnimatedVisibility(
         visibleState = visibility,
         enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS, delayMillis = EMPTY_DELAY_MS)),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
         // Over the empty list, which would take the touches and hide all of it from TalkBack.
         modifier = modifier.fillMaxSize().zIndex(1f)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
-        ) {
-            leading()
-            // Set like every empty page: a heading in ink, and anything more under it, muted.
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.ink,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (text != null) {
+        // Each fills the page, so both stand still in its middle, however tall they are.
+        PaperSwap(EmptyMessage(title, text, action, leading), contentKey = { it.title }) { shown ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding)
+                    .padding(horizontal = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+            ) {
+                shown.leading()
+                // Set like every empty page: a heading in ink, and anything more under it, muted.
                 Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.inkMuted,
-                    textAlign = TextAlign.Center
+                    text = shown.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (shown.text != null) {
+                    Text(
+                        text = shown.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkMuted,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                shown.action?.invoke()
             }
-            action?.invoke()
         }
     }
 }
+
+private data class EmptyMessage(
+    val title: String,
+    val text: String?,
+    val action: (@Composable () -> Unit)?,
+    val leading: @Composable () -> Unit
+)
 
 private const val EMPTY_DELAY_MS = 300
 

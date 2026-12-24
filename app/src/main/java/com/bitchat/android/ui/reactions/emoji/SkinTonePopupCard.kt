@@ -1,9 +1,11 @@
 package com.bitchat.android.ui.reactions.emoji
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,9 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,21 +29,29 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlin.math.roundToInt
 
 @Composable
 internal fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
-    val choice = state.choice ?: return
+    val transition = updateTransition(state.choice, label = "tones")
+    val choice = transition.targetState ?: transition.currentState ?: return
     val layout = state.layout ?: return
+    val isOpen = transition.targetState != null
+    val appear = transition.animateFloat(
+        transitionSpec = {
+            if (targetState == null) tween(BitchatMotion.QUICK_MS)
+            else spring(dampingRatio = 0.72f, stiffness = 900f)
+        },
+        label = "tonesAppear",
+    ) { if (it == null) 0f else 1f }
     val palette = LocalPaperPalette.current
     val density = LocalDensity.current
-    val appear = remember(choice) { Animatable(0f) }
-    LaunchedEffect(choice) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 900f)) }
-    BackHandler { state.close() }
+    BackHandler(enabled = isOpen) { state.close() }
 
     // A tap anywhere else closes it.
-    Box(
+    if (isOpen) Box(
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { state.close() } }
@@ -86,7 +94,7 @@ internal fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) 
                                 else -> Modifier
                             }
                         )
-                        .clickable { onPick(variant) },
+                        .clickable(enabled = isOpen) { onPick(variant) },
                     contentAlignment = Alignment.Center,
                 ) {
                     EmojiGlyph(

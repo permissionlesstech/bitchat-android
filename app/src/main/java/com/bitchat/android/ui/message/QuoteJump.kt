@@ -17,6 +17,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.replies.QuotedReplies
 import com.bitchat.android.ui.replies.ReplyPreviewLabels
 import com.bitchat.android.ui.replies.ShownQuote
+import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -42,9 +43,14 @@ internal class QuoteHighlight {
     fun showAfter(targetID: String, scope: CoroutineScope, scrollThere: suspend () -> Unit) {
         jump?.cancel()
         jump = scope.launch {
+            // One that is still lit goes out on the way.
+            val goesOut = launch {
+                if (glow.value > 0f) glow.animateTo(0f, tween(BitchatMotion.QUICK_MS))
+            }
             scrollThere()
+            goesOut.join()
             messageID = targetID
-            glow.snapTo(1f)
+            glow.animateTo(1f, tween(BitchatMotion.QUICK_MS))
             delay(QuoteHighlightHoldMs)
             glow.animateTo(0f, tween(QuoteHighlightFadeMs))
             messageID = null

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -34,11 +35,15 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
 import com.bitchat.android.nostr.protocol.NostrProtocol
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** What the well of a photo shows. */
+private enum class PhotoStage { OFFER, LOADING, LOADED, FAILED }
 
 /**
  * A Blossom photo. Nothing is fetched until the user taps (or opts into auto-load in settings);
@@ -96,34 +101,45 @@ internal fun PlaceFeedAttachment(
             ),
         contentAlignment = Alignment.Center
     ) {
-        val loaded = bitmap
-        when {
-            loaded != null -> Image(
-                bitmap = loaded.asImageBitmap(),
-                contentDescription = stringResource(R.string.place_feed_photo),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-            failed -> PhotoPlaceholderLabel(
-                title = stringResource(R.string.place_feed_photo_failed),
-                subtitle = stringResource(R.string.place_feed_photo_retry),
-                tint = palette.accentRed,
-                monoSubtitle = false
-            )
-            requested -> CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
-                color = palette.ink,
-                trackColor = Color.Transparent
-            )
-            else -> PhotoPlaceholderLabel(
-                title = stringResource(R.string.place_feed_photo_tap_to_load),
-                subtitle = attachment.sizeBytes?.let { bytes ->
-                    stringResource(R.string.place_feed_photo_size_kb, (bytes + 1023) / 1024)
-                },
-                tint = palette.inkMuted,
-                monoSubtitle = true
-            )
+        val stage = when {
+            bitmap != null -> PhotoStage.LOADED
+            failed -> PhotoStage.FAILED
+            requested -> PhotoStage.LOADING
+            else -> PhotoStage.OFFER
+        }
+        PaperSwap(stage, modifier = Modifier.matchParentSize()) { shown ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when (shown) {
+                    PhotoStage.LOADED -> bitmap?.let { loaded ->
+                        Image(
+                            bitmap = loaded.asImageBitmap(),
+                            contentDescription = stringResource(R.string.place_feed_photo),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                    PhotoStage.FAILED -> PhotoPlaceholderLabel(
+                        title = stringResource(R.string.place_feed_photo_failed),
+                        subtitle = stringResource(R.string.place_feed_photo_retry),
+                        tint = palette.accentRed,
+                        monoSubtitle = false
+                    )
+                    PhotoStage.LOADING -> CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = palette.ink,
+                        trackColor = Color.Transparent
+                    )
+                    PhotoStage.OFFER -> PhotoPlaceholderLabel(
+                        title = stringResource(R.string.place_feed_photo_tap_to_load),
+                        subtitle = attachment.sizeBytes?.let { bytes ->
+                            stringResource(R.string.place_feed_photo_size_kb, (bytes + 1023) / 1024)
+                        },
+                        tint = palette.inkMuted,
+                        monoSubtitle = true
+                    )
+                }
+            }
         }
     }
 }

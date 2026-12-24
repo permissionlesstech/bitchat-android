@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
 
 /** Background mode, push-to-talk, proof of work (with its difficulty) and the spam filter. */
 @Composable
-internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
+internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
 
     LaunchedEffect(Unit) { PoWPreferenceManager.init(context) }
@@ -51,7 +51,7 @@ internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
     }
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.about_section_settings)
@@ -98,7 +98,7 @@ internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
             checked = powEnabled,
             onCheckedChange = { PoWPreferenceManager.setPowEnabled(it) }
         )
-        RowDetail(visible = powEnabled) { ProofOfWorkDifficulty(powDifficulty) }
+        RowDetail(powEnabled.takeIf { it }) { ProofOfWorkDifficulty(powDifficulty) }
 
         PaperDivider(startInset = PaperRowDividerInset)
 

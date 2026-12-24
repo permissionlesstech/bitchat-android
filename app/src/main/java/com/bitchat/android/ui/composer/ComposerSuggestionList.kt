@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.composer
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -12,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,9 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,9 +59,7 @@ fun CommandSuggestionsBox(
     onSuggestionClick: (CommandSuggestion) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Column(
+    LazyColumn(
         modifier = modifier
             // As tall as the mention picker at most: the full command list is taller than the
             // space above the keyboard, and every change of this panel's height moves the
@@ -71,14 +67,18 @@ fun CommandSuggestionsBox(
             .heightIn(max = MentionSuggestionsMaxHeight)
             .paperSurface(LocalPaperPalette.current, PaperShapes.CardSmall, elevation = PaperElevation.Floating)
             // Narrowing the list as the user types eases the panel shorter instead of snapping.
-            .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 6.dp)
+            .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)),
+        contentPadding = PaddingValues(vertical = 6.dp)
     ) {
-        suggestions.forEach { suggestion: CommandSuggestion ->
+        items(items = suggestions, key = { it.command }) { suggestion ->
             CommandSuggestionItem(
                 suggestion = suggestion,
-                onClick = { onSuggestionClick(suggestion) }
+                onClick = { onSuggestionClick(suggestion) },
+                modifier = Modifier.animateItem(
+                    fadeInSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    placementSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    fadeOutSpec = tween(BitchatMotion.QUICK_MS)
+                )
             )
         }
     }
@@ -88,12 +88,13 @@ fun CommandSuggestionsBox(
 @Composable
 fun CommandSuggestionItem(
     suggestion: CommandSuggestion,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(if (suggestion.isChosen) Modifier else Modifier.clickable { onClick() })
             .heightIn(min = 48.dp)
@@ -107,13 +108,18 @@ fun CommandSuggestionItem(
             color = palette.ink,
             modifier = Modifier.widthIn(min = 72.dp)
         )
-        Text(
-            text = stringResource(
-                if (suggestion.isChosen) suggestion.nextStep else suggestion.description
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.inkMuted
-        )
+        // Fades only: the panel around it already eases to its new height.
+        Crossfade(
+            targetState = if (suggestion.isChosen) suggestion.nextStep else suggestion.description,
+            animationSpec = tween(BitchatMotion.STANDARD_MS),
+            label = "commandHelp"
+        ) { shown ->
+            Text(
+                text = stringResource(shown),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted
+            )
+        }
     }
 }
 

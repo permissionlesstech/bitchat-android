@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
@@ -71,26 +72,32 @@ internal fun SendButton(
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedSendFill"
     )
-    val tint = if (armed) palette.onAction else palette.inkFaint
+    val tint by animatePaperColorAsState(
+        targetValue = if (armed) palette.onAction else palette.inkFaint,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "placeFeedSendGlyph"
+    )
     ComposerDisc(
         container = container,
         contentDescription = label,
         modifier = Modifier.pressScaleClickable(onClick = onClick, enabled = enabled, onClickLabel = label)
     ) {
-        if (isSending) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = tint,
-                trackColor = Color.Transparent
-            )
-        } else {
-            Icon(
-                imageVector = PaperIcons.ArrowUp,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(ComposerIconSize)
-            )
+        PaperSwap(isSending, alignment = Alignment.Center) { isBusy ->
+            if (isBusy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = tint,
+                    trackColor = Color.Transparent
+                )
+            } else {
+                Icon(
+                    imageVector = PaperIcons.ArrowUp,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(ComposerIconSize)
+                )
+            }
         }
     }
 }

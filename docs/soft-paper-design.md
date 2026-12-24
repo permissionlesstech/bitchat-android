@@ -123,6 +123,33 @@ components:
   the card in every palette. A switch on a green card turns green when on (`checkedColor`).
 - `PaperSegmented` slides its thumb between options instead of jumping, and has no press ripple.
 
+## Motion
+
+Whatever can appear, disappear, change its size or change its position is animated. Nothing pops in
+or out. The helpers are in `PaperMotion.kt` in `:core:designsystem`, for phone and watch, and use the times of `BitchatMotion`.
+
+| Instead of | Use |
+| --- | --- |
+| `if (visible) { … }` | `PaperReveal(visible) { … }` |
+| `value?.let { … }`, `if (value == null) return` | `PaperReveal(value) { … }`, which keeps the last value until it has left |
+| `if (isLoading) A() else B()` | `PaperSwap(state) { … }` |
+| `items.forEach { Row(it) }` in a card | `PaperRevealRows(items, key) { … }`, or `PaperRevealEach` in another layout |
+| Text that may wrap to more lines | `Modifier.easedTextHeight()` |
+| A lazy list | A key and `Modifier.animateItem()` on every item, its labels included |
+| A lazy list whose items also change their own height | `itemMotion()` with `rememberArrangedItems()` (`PaperLazyItems.kt`) |
+| `if (showsSheet) Sheet()` closed from code | `BitchatBottomSheet(isOpen = …)` |
+
+- `PaperRevealStyle` says how room is made: `Row` in a column, `Inline` in a row, `Bar` for a bar
+  under a header, `Overlay` where nothing else has to move.
+- Padding and gaps belong inside what is revealed. Outside it, or from `spacedBy`, they snap.
+- What is on its way out goes on showing what it showed.
+- What the eye follows on a canvas (dots, names, frames) is eased by key, like `GlobeMarkerAnimator`.
+- Times follow the system's animation speed. With animations off, everything changes at once.
+
+At once on purpose: the first load of a chat and more than six messages arriving together, the jump
+to the newest message from far up, the hint of the message field once typing starts, and what follows
+a finger.
+
 ## Icons
 
 Every glyph is an open outline from one family, `PaperIcons` (`PaperIcons.kt`, drawn from Lucide on a

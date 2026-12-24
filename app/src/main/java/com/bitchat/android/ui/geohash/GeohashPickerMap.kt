@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.geohash
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -18,6 +21,7 @@ import com.bitchat.android.ui.globe.GlobeActivityColors
 import com.bitchat.android.ui.globe.GlobeColors
 import com.bitchat.android.ui.globe.GlobeView
 import com.bitchat.android.ui.globe.LandData
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette
 import kotlinx.coroutines.Dispatchers
@@ -64,12 +68,15 @@ internal fun PickerMap(
     val globeColors = remember(palette) { pickerGlobeColors(palette) }
     val labelTypeface = remember { ResourcesCompat.getFont(context, R.font.geist_mono_medium) }
     val labelTypefaceBold = remember { ResourcesCompat.getFont(context, R.font.geist_mono_semibold) }
-    map.land?.let { rings ->
+    AnimatedVisibility(
+        visible = map.land != null,
+        enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS))
+    ) {
         GlobeView(
             obstacles = obstacles,
             state = state.globe,
             colors = globeColors,
-            land = rings,
+            land = map.land.orEmpty(),
             borders = map.borders,
             cities = map.cities,
             labelTypeface = labelTypeface,

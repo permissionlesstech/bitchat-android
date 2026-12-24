@@ -33,6 +33,7 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -116,21 +117,23 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                 )
             )
 
-            // Permission rationale (if needed)
-            if (permission.wasDenied && !permission.isBlocked) {
-                HotspotPermissionCallout()
-            }
+            Column {
+                // Permission rationale (if needed)
+                PaperReveal(permission.wasDenied && !permission.isBlocked) {
+                    HotspotPermissionCallout(Modifier.padding(bottom = PaperSpacing.Group))
+                }
 
-            PaperCallout(
-                icon = PaperIcons.CircleAlert,
-                title = stringResource(R.string.hotspot_note_title),
-                body = stringResource(R.string.hotspot_note_body),
-                iconTint = palette.accentOrange
-            )
+                PaperCallout(
+                    icon = PaperIcons.CircleAlert,
+                    title = stringResource(R.string.hotspot_note_title),
+                    body = stringResource(R.string.hotspot_note_body),
+                    iconTint = palette.accentOrange
+                )
+            }
         }
 
         // Right above the button: it is the answer to the tap on it.
-        if (permission.isBlocked) {
+        PaperReveal(permission.isBlocked) {
             HotspotPermissionCallout(
                 Modifier
                     .padding(horizontal = PaperSpacing.Screen)

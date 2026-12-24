@@ -25,10 +25,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperCard
-import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -49,55 +52,54 @@ internal fun GroupCandidateList(
     onToggle: (String) -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    if (candidates == null) {
+    PaperSwap(candidates, contentKey = { it?.isNotEmpty() }) { shown ->
         PaperCard(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 72.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = palette.inkMuted,
-                    trackColor = palette.sunken,
-                    strokeWidth = 2.dp
-                )
-            }
-        }
-        return
-    }
-    if (candidates.isEmpty()) {
-        PaperCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.padding(PaperSpacing.Card),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PaperRowIcon(icon = PaperIcons.UserPlus, tint = palette.inkMuted)
-                SecondaryText(stringResource(emptyText), modifier = Modifier.weight(1f))
-            }
-        }
-        return
-    }
-    PaperCard(modifier = Modifier.fillMaxWidth()) {
-        candidates.forEachIndexed { index, candidate ->
-            if (index > 0) PaperDivider(startInset = GroupPersonDividerInset)
-            val isSelected = candidate.fingerprint in selected
-            GroupPersonRow(
-                fingerprint = candidate.fingerprint,
-                name = candidate.nickname,
-                details = stringResource(
-                    if (candidate.isOnMesh) R.string.group_route_mesh else R.string.group_route_nostr
-                ),
-                detailDot = if (candidate.isOnMesh) palette.accentGreen else palette.accentPurple,
-                modifier = Modifier.toggleable(
-                    value = isSelected,
-                    role = Role.Checkbox,
-                    onValueChange = { onToggle(candidate.fingerprint) }
-                )
-            ) {
-                PaperCheckMark(checked = isSelected)
+            when {
+                shown == null -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = palette.inkMuted,
+                        trackColor = palette.sunken,
+                        strokeWidth = 2.dp
+                    )
+                }
+                shown.isEmpty() -> Row(
+                    modifier = Modifier.padding(PaperSpacing.Card),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PaperRowIcon(icon = PaperIcons.UserPlus, tint = palette.inkMuted)
+                    SecondaryText(stringResource(emptyText), modifier = Modifier.weight(1f))
+                }
+                else -> PaperRevealRows(
+                    items = shown,
+                    itemKey = { it.fingerprint },
+                    dividerInset = GroupPersonDividerInset
+                ) { candidate ->
+                    val isSelected = candidate.fingerprint in selected
+                    GroupPersonRow(
+                        fingerprint = candidate.fingerprint,
+                        name = candidate.nickname,
+                        details = stringResource(
+                            if (candidate.isOnMesh) R.string.group_route_mesh else R.string.group_route_nostr
+                        ),
+                        detailDot = if (candidate.isOnMesh) palette.accentGreen else palette.accentPurple,
+                        modifier = Modifier.toggleable(
+                            value = isSelected,
+                            // Not someone who has just gone, whose row is closing.
+                            enabled = candidates.orEmpty().any { it.fingerprint == candidate.fingerprint },
+                            role = Role.Checkbox,
+                            onValueChange = { onToggle(candidate.fingerprint) }
+                        )
+                    ) {
+                        PaperCheckMark(checked = isSelected)
+                    }
+                }
             }
         }
     }
@@ -114,22 +116,23 @@ private fun PaperCheckMark(checked: Boolean) {
         modifier = Modifier
             .padding(end = 4.dp)
             .size(24.dp)
-            .then(
-                if (checked) {
-                    Modifier.background(palette.action, CircleShape)
-                } else {
-                    Modifier.border(1.5.dp, palette.inkFaint.copy(alpha = 0.6f), CircleShape)
-                }
-            ),
-        contentAlignment = Alignment.Center
+            .border(1.5.dp, palette.inkFaint.copy(alpha = 0.6f), CircleShape)
     ) {
-        if (checked) {
-            Icon(
-                imageVector = PaperIcons.Check,
-                contentDescription = null,
-                tint = palette.onAction,
-                modifier = Modifier.size(16.dp)
-            )
+        // Grows over the ring and hides it.
+        PaperReveal(checked, style = PaperRevealStyle.Overlay) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .background(palette.action, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = PaperIcons.Check,
+                    contentDescription = null,
+                    tint = palette.onAction,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }

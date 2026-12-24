@@ -1,12 +1,18 @@
 package com.bitchat.watch.ui.chat
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -19,17 +25,21 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
-import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.withVerticalClearance
 
@@ -37,6 +47,7 @@ import com.bitchat.watch.ui.withVerticalClearance
 @Composable
 internal fun ChatMessageColumn(
     messages: List<BitchatMessage>,
+    rowKeys: List<String>,
     reactions: Map<String, List<MessageReaction>>,
     myPeerID: String,
     emptyText: String,
@@ -51,7 +62,20 @@ internal fun ChatMessageColumn(
     }
     // Only messages that arrive while the thread is open animate in. Rows scrolled back into
     // view are recomposed from scratch by the lazy list and must not replay their entrance.
-    val knownMessageIDs = remember { messages.mapTo(HashSet()) { it.id } }
+    val knownRows = remember { rowKeys.toHashSet() }
+    val reduceMotion = LocalReduceMotion.current
+    val fadeSpec = if (reduceMotion) null else tween<Float>(BitchatMotion.STANDARD_MS)
+    // Rows glide only when one comes or goes. A row that grows, for its reactions say, does so over
+    // time by itself, and the ones below have to keep up with it.
+    var settledRows by remember { mutableStateOf(rowKeys) }
+    val placementSpec =
+        if (reduceMotion || rowKeys == settledRows) null
+        else tween<IntOffset>(BitchatMotion.STANDARD_MS)
+    LaunchedEffect(rowKeys) {
+        if (rowKeys == settledRows) return@LaunchedEffect
+        animate(0f, 1f, animationSpec = tween(2 * BitchatMotion.STANDARD_MS)) { _, _ -> }
+        settledRows = rowKeys
+    }
     TransformingLazyColumn(
         state = columnState,
         // Keep the list full-screen and geometrically unclipped. Wear's transformation
@@ -77,20 +101,26 @@ internal fun ChatMessageColumn(
         )
     ) {
         if (messages.isEmpty()) {
-            item {
-                Text(
-                    text = emptyText,
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = palette.textTertiary,
-                    textAlign = TextAlign.Center,
+            item(key = "empty") {
+                WearSwap(
+                    state = emptyText,
                     modifier = Modifier
+                        .animateItem(fadeSpec, placementSpec, fadeSpec)
                         .fillMaxWidth()
                         .padding(bottom = 48.dp)
-                )
+                ) {
+                    Text(
+                        text = it,
+                        style = ChatVisualTokens.SystemActionStyle,
+                        color = palette.textTertiary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
-        items(messages, key = { it.id }) { message ->
-            val animateAppear = remember(message.id) { knownMessageIDs.add(message.id) }
+        itemsIndexed(messages, key = { index, _ -> rowKeys[index] }) { index, message ->
+            val animateAppear = remember { knownRows.add(rowKeys[index]) }
             MessageItem(
                 message = message,
                 reactions = reactions[message.id].orEmpty(),
@@ -98,6 +128,8 @@ internal fun ChatMessageColumn(
                 onOpenImage = onOpenImage,
                 animateAppear = animateAppear,
                 modifier = Modifier
+                    // MessageItem fades in by itself, together with its slide.
+                    .animateItem(null, placementSpec, fadeSpec)
                     .transformedHeight(this, transformationSpec)
                     .graphicsLayer {
                         with(transformationSpec) {

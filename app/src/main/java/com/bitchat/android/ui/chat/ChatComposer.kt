@@ -67,17 +67,15 @@ internal fun ChatComposer(
 
     Column {
         BackgroundActivityPrompt(accessPrompts)
-        // Password and #channels do not notify about mentions.
-        if (timeline.channel == null) {
-            MentionPrompt(
-                viewModel = accessPrompts,
-                conversationKey = timeline.key,
-                messages = messages,
-                myPeerID = viewModel.meshServiceFacade.myPeerID,
-                nickname = nickname,
-                busy = messageText.text.isNotBlank() || attachment != null
-            )
-        }
+        MentionPrompt(
+            viewModel = accessPrompts,
+            conversationKey = timeline.key,
+            messages = messages,
+            myPeerID = viewModel.meshServiceFacade.myPeerID,
+            nickname = nickname,
+            busy = messageText.text.isNotBlank() || attachment != null,
+            isOffered = timeline.channel == null
+        )
         ChatInputSection(
             messageText = messageText,
             onMessageTextChange = { newText: TextFieldValue -> drafts[composerKey] = newText },

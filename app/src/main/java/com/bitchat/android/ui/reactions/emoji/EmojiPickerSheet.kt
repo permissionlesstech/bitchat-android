@@ -1,11 +1,5 @@
 package com.bitchat.android.ui.reactions.emoji
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,11 +7,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,10 +27,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.SearchField
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
-import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.launch
 
 /**
@@ -88,9 +81,7 @@ internal fun EmojiPicker(
     val catalog by produceState<EmojiCatalog?>(null, context) { value = loadCatalog(context) }
     val history = remember(context) { EmojiPickerHistory.from(context) }
     var query by rememberSaveable { mutableStateOf("") }
-    val gridState = rememberLazyGridState()
     val tones = remember { SkinTonePopupState() }
-    val scope = rememberCoroutineScope()
 
     // Read once per opening, so the grid does not reshuffle under the finger.
     val content = remember(catalog) {
@@ -100,7 +91,12 @@ internal fun EmojiPicker(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) null else catalog?.let { PickerContent.results(it.search(trimmed), history::preferredForm) }
     }
-    val shown = results ?: content
+    val isSearch = results != null
+    // The results start at their top, and so does everything after a search.
+    val gridState = remember(isSearch) { LazyGridState() }
+    val page = remember(content, results, query, gridState) {
+        (results ?: content)?.let { PickerPage(it, isSearch, query.trim(), gridState) }
+    }
 
     val pick: (String) -> Unit = { emoji ->
         tones.close()
@@ -109,7 +105,6 @@ internal fun EmojiPicker(
         onPick(emoji)
     }
 
-    LaunchedEffect(results != null) { gridState.scrollToItem(0) }
 
     Column(modifier.fillMaxWidth()) {
         // The sheet already draws its grip; leave a breath of paper under it.
@@ -124,27 +119,16 @@ internal fun EmojiPicker(
             onFocused = onSearchFocused,
             modifier = Modifier.padding(horizontal = PaperSpacing.Screen).testTag(EMOJI_SEARCH_TAG),
         )
-        AnimatedVisibility(
-            visible = results == null && content != null,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(tween(BitchatMotion.STANDARD_MS)),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(tween(BitchatMotion.STANDARD_MS)),
-        ) {
-            if (content != null) {
-                CategoryTabs(content = content, gridState = gridState, onSelect = tones::close)
-            }
+        PaperReveal(page?.takeIf { !it.isSearch }) {
+            CategoryTabs(content = it.content, gridState = it.gridState, onSelect = tones::close)
         }
-        if (shown != null) {
-            EmojiGrid(
-                content = shown,
-                isSearch = results != null,
-                query = query.trim(),
-                reactedWith = reactedWith,
-                gridState = gridState,
-                tones = tones,
-                onPick = pick,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        EmojiGrid(
+            page = page,
+            reactedWith = reactedWith,
+            tones = tones,
+            onPick = pick,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

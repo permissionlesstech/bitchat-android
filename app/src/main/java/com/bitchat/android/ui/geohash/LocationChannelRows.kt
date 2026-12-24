@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.geohash
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,10 +38,13 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.AnimatedCountLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -51,11 +56,16 @@ internal val ChannelSectionModifier = Modifier
     .fillMaxWidth()
     .padding(horizontal = PaperSpacing.Screen)
 
+/** For every card but the first: the gap above it comes and goes with the card. */
+internal val ChannelSectionBelowModifier = Modifier
+    .padding(top = PaperSpacing.Group)
+    .then(ChannelSectionModifier)
+
 /** Width of a row's leading mark (radio or glyph), matching [PaperRowIcon]. */
 private val ChannelLeadingSize = PaperRowIconSlot
 
 /** Divider inset under a channel row's text, after the radio. */
-private val ChannelDividerInset = PaperRowIconInset
+internal val ChannelDividerInset = PaperRowIconInset
 
 @Composable
 internal fun LocationChannelDivider() {
@@ -101,10 +111,7 @@ internal fun LocationChannelRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     style = if (titleIsGeohash) {
@@ -119,14 +126,13 @@ internal fun LocationChannelRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 // Zero often means that nobody has been heard yet, so only people are counted.
-                if (participantCount > 0) {
+                PaperReveal(participantCount.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
                     AnimatedCountLabel(
-                        count = participantCount,
-                        text = pluralStringResource(
-                            R.plurals.people_count, participantCount, participantCount
-                        ),
+                        count = count,
+                        text = pluralStringResource(R.plurals.people_count, count, count),
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.accentGreen
+                        color = palette.accentGreen,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
             }
@@ -167,13 +173,21 @@ private fun ChannelRadio(selected: Boolean) {
             .background(fill, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .background(palette.onAction, CircleShape)
-            )
-        }
+        val dot by animateFloatAsState(
+            targetValue = if (selected) 1f else 0f,
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            label = "channelRadioDot"
+        )
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .graphicsLayer {
+                    scaleX = dot
+                    scaleY = dot
+                    alpha = dot
+                }
+                .background(palette.onAction, CircleShape)
+        )
     }
 }
 
@@ -190,19 +204,21 @@ internal fun ChannelBookmarkButton(
             .pressScaleClickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(
-                if (bookmarked) {
-                    R.drawable.ic_spec_bookmark_filled
-                } else {
-                    R.drawable.ic_spec_bookmark_outline
-                }
-            ),
-            contentDescription = stringResource(
-                if (bookmarked) R.string.cd_remove_bookmark else R.string.cd_add_bookmark
-            ),
-            tint = if (bookmarked) palette.ink else palette.inkFaint,
-            modifier = Modifier.size(20.dp)
-        )
+        PaperSwap(bookmarked) { isFilled ->
+            Icon(
+                painter = painterResource(
+                    if (isFilled) {
+                        R.drawable.ic_spec_bookmark_filled
+                    } else {
+                        R.drawable.ic_spec_bookmark_outline
+                    }
+                ),
+                contentDescription = stringResource(
+                    if (isFilled) R.string.cd_remove_bookmark else R.string.cd_add_bookmark
+                ),
+                tint = if (isFilled) palette.ink else palette.inkFaint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }

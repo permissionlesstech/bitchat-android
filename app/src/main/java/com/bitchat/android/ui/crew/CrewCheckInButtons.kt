@@ -3,13 +3,7 @@ package com.bitchat.android.ui.crew
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -18,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,23 +40,15 @@ internal fun CrewCheckInButtons(
     ) {
         // Two by two in large type, where four side by side would break words apart.
         val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .crewSegmentTrack(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        val statuses = CrewCheckInStatus.entries.filter { it != CrewCheckInStatus.SOS }
+        CrewSegmentTrack(
+            selectedIndex = statuses.indexOf(current),
+            rowWidths = { natural, width, gap ->
+                natural.map { (width - gap * (perRow - 1)) / perRow }.chunked(perRow)
+            }
         ) {
-            CrewCheckInStatus.entries.filter { it != CrewCheckInStatus.SOS }.chunked(perRow).forEach { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    row.forEach {
-                        CheckInButton(status = it, isCurrent = it == current, onClick = { onCheckIn(it) })
-                    }
-                }
+            statuses.forEach {
+                CheckInButton(status = it, isCurrent = it == current, onClick = { onCheckIn(it) })
             }
         }
         SosButton(
@@ -73,7 +60,7 @@ internal fun CrewCheckInButtons(
 }
 
 @Composable
-private fun RowScope.CheckInButton(
+private fun CheckInButton(
     status: CrewCheckInStatus,
     isCurrent: Boolean,
     onClick: () -> Unit
@@ -82,9 +69,7 @@ private fun RowScope.CheckInButton(
     val tint = crewSegmentTint(isCurrent)
     Column(
         modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .crewSegment(isCurrent)
+            .clip(CrewSegmentShape)
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description

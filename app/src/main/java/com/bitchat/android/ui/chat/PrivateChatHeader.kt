@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.chat
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -21,6 +23,8 @@ import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.sheet.LocalPresentation
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.core.ui.component.sheet.Presentation
@@ -28,7 +32,9 @@ import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.crew.CrewMemberPin
 import com.bitchat.android.ui.crew.CrewAlertBar
 import com.bitchat.android.ui.people.ConversationPerson
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 
 /**
  * The bar over a private chat: who it is with and what can be done about them, and under it a
@@ -82,12 +88,17 @@ internal fun PrivateChatHeader(
                         if (isGroupConversation) R.string.group_info else R.string.profile_title
                     )
                 ) {
-                    if (group != null) {
-                        CrewRadarAction(isAlerting = crewAlerts.isNotEmpty(), onClick = onOpenCrewRadar)
+                    // The close button of a sheet follows.
+                    val gap = Modifier.padding(end = if (isPage) 0.dp else 2.dp)
+                    PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
+                        CrewRadarAction(isAlerting = crewAlerts.isNotEmpty(), onClick = onOpenCrewRadar, modifier = gap)
                     }
                     // A chat is encrypted unless this says otherwise.
-                    if (!isGroupConversation && person.hasFailedSession) {
-                        FailedSessionAction(onClick = onVerifySecurity)
+                    PaperReveal(
+                        visible = !isGroupConversation && person.hasFailedSession,
+                        style = PaperRevealStyle.Inline
+                    ) {
+                        FailedSessionAction(onClick = onVerifySecurity, modifier = gap)
                     }
 
                     if (!isPage) {
@@ -103,37 +114,44 @@ internal fun PrivateChatHeader(
 
 /** Opens the radar of the group. Red with a dot while someone asks for help. */
 @Composable
-private fun CrewRadarAction(isAlerting: Boolean, onClick: () -> Unit) {
+private fun CrewRadarAction(isAlerting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
     ConversationHeaderAction(
         onClick = onClick,
-        contentDescription = stringResource(R.string.cd_crew_radar)
+        contentDescription = stringResource(R.string.cd_crew_radar),
+        modifier = modifier
     ) {
+        val tint by animatePaperColorAsState(
+            if (isAlerting) palette.accentRed else palette.ink,
+            tween(BitchatMotion.STANDARD_MS),
+            "crewRadarTint"
+        )
         Box {
             Icon(
                 imageVector = PaperIcons.Radar,
                 contentDescription = null,
                 modifier = Modifier.size(HeaderIconSize),
-                tint = if (isAlerting) palette.accentRed else palette.ink
+                tint = tint
             )
-            if (isAlerting) {
-                PaperDot(
-                    color = palette.accentRed,
-                    size = 7.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 3.dp, y = (-3).dp)
-                )
+            PaperReveal(
+                visible = isAlerting,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 3.dp, y = (-3).dp),
+                style = PaperRevealStyle.Overlay
+            ) {
+                PaperDot(color = palette.accentRed, size = 7.dp)
             }
         }
     }
 }
 
 @Composable
-private fun FailedSessionAction(onClick: () -> Unit) {
+private fun FailedSessionAction(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ConversationHeaderAction(
         onClick = onClick,
-        contentDescription = stringResource(R.string.cd_handshake_failed)
+        contentDescription = stringResource(R.string.cd_handshake_failed),
+        modifier = modifier
     ) {
         Icon(
             imageVector = PaperIcons.LockOpen,

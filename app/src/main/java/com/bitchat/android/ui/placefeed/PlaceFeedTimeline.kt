@@ -9,12 +9,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,7 +30,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
@@ -117,67 +122,125 @@ internal fun PlaceFeedTimeline(
             onClose = onClose
         )
 
-        if (!showFeed) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) { noPlaceContent() }
-            return@Column
-        }
-
-        TimelineSearch(visible = searchOpen, focus = focusSearch, query = query)
-
-        FeedRail(query = query)
-
-        val body = rememberFeedBody(
-            opening = opening,
-            state = state,
-            initialLoadComplete = initialLoadComplete,
-            isOnline = isOnline,
-            hasVisiblePosts = visiblePosts.isNotEmpty(),
-            hasAnyPosts = totalPosts > 0,
-            refreshing = refreshing
+        // The feed keeps showing its last state while it gives way to the picker.
+        val feed = lastShown(
+            ShownFeed(
+                place, opening, state, initialLoadComplete, error, isOnline, visiblePosts, totalPosts, draft
+            ).takeIf { showFeed }
         )
-
-        val busy = (state == PlaceFeedState.CONNECTING || !initialLoadComplete) && !refreshing
-        FeedBusyLine(visible = busy && body == FeedBody.POSTS)
-
-        PullableFeed(
-            body = body,
-            refreshing = refreshing,
-            pullEnabled = place != null && !opening,
-            onPullRefresh = onPullRefresh,
+        PaperSwap(
+            state = showFeed,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-        ) { shown ->
-            if (shown == FeedBody.POSTS) {
-                FeedPosts(posts = visiblePosts, ui = ui, listState = listState, onOpenThread = onOpenThread)
-            } else {
-                FeedNotice(
-                    body = shown,
-                    onRetry = onRetry,
-                    onClearFilters = {
-                        query.onFilterChange(PlaceFeedFilter.ALL)
-                        query.onTextChange("")
-                        searchOpen = false
-                    }
-                )
+        ) { isFeed ->
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (isFeed && feed != null) {
+                    FeedContent(
+                        feed = feed,
+                        query = query,
+                        ui = ui,
+                        listState = listState,
+                        searchOpen = searchOpen,
+                        focusSearch = focusSearch,
+                        onSearchClosed = { searchOpen = false },
+                        onSend = onSend,
+                        onOpenThread = onOpenThread,
+                        onRetry = onRetry,
+                        refreshing = refreshing,
+                        onPullRefresh = onPullRefresh,
+                        onDismissError = onDismissError
+                    )
+                } else {
+                    noPlaceContent()
+                }
             }
         }
-
-        PlaceFeedComposer(
-            draft = draft,
-            placeholder = stringResource(R.string.place_feed_composer_placeholder),
-            isSending = ui.isSending,
-            isMining = ui.isMining,
-            onSend = onSend,
-            // The body already says it when no relay can be reached.
-            error = error.takeUnless { it == PlaceFeedError.NO_RELAYS && body != FeedBody.POSTS },
-            onDismissError = onDismissError
-        )
     }
+}
+
+/** What the feed of one place has to show. */
+private class ShownFeed(
+    val place: PlaceFeedTarget?,
+    val opening: Boolean,
+    val state: PlaceFeedState,
+    val initialLoadComplete: Boolean,
+    val error: PlaceFeedError?,
+    val isOnline: Boolean,
+    val visiblePosts: List<PlaceFeedPost>,
+    val totalPosts: Int,
+    val draft: PlaceFeedDraft
+)
+
+/** Everything below the top bar once there is a place: search, filter rail, posts and composer. */
+@Composable
+private fun ColumnScope.FeedContent(
+    feed: ShownFeed,
+    query: PlaceFeedQuery,
+    ui: PlaceFeedUi,
+    listState: LazyListState,
+    searchOpen: Boolean,
+    focusSearch: Boolean,
+    onSearchClosed: () -> Unit,
+    onSend: () -> Unit,
+    onOpenThread: (PlaceFeedPost) -> Unit,
+    onRetry: () -> Unit,
+    refreshing: Boolean,
+    onPullRefresh: () -> Unit,
+    onDismissError: () -> Unit
+) {
+    TimelineSearch(visible = searchOpen, focus = focusSearch, query = query)
+
+    FeedRail(query = query)
+
+    val body = rememberFeedBody(
+        opening = feed.opening,
+        state = feed.state,
+        initialLoadComplete = feed.initialLoadComplete,
+        isOnline = feed.isOnline,
+        hasVisiblePosts = feed.visiblePosts.isNotEmpty(),
+        hasAnyPosts = feed.totalPosts > 0,
+        refreshing = refreshing
+    )
+
+    val busy = (feed.state == PlaceFeedState.CONNECTING || !feed.initialLoadComplete) && !refreshing
+    FeedBusyLine(visible = busy && body == FeedBody.POSTS)
+
+    val arranged = rememberArrangedItems(feed.visiblePosts) { posts -> posts.map { it.id } }
+    PullableFeed(
+        body = body,
+        refreshing = refreshing,
+        pullEnabled = feed.place != null && !feed.opening,
+        onPullRefresh = onPullRefresh,
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+    ) { shown ->
+        if (shown == FeedBody.POSTS) {
+            FeedPosts(posts = arranged, ui = ui, listState = listState, onOpenThread = onOpenThread)
+        } else {
+            FeedNotice(
+                body = shown,
+                onRetry = onRetry,
+                onClearFilters = {
+                    query.onFilterChange(PlaceFeedFilter.ALL)
+                    query.onTextChange("")
+                    onSearchClosed()
+                }
+            )
+        }
+    }
+
+    PlaceFeedComposer(
+        draft = feed.draft,
+        placeholder = stringResource(R.string.place_feed_composer_placeholder),
+        isSending = ui.isSending,
+        isMining = ui.isMining,
+        onSend = onSend,
+        // The body already says it when no relay can be reached.
+        error = feed.error.takeUnless { it == PlaceFeedError.NO_RELAYS && body != FeedBody.POSTS },
+        onDismissError = onDismissError
+    )
 }
 
 /** The place's title, with search (once there is a feed to search) and settings. */
@@ -203,7 +266,7 @@ private fun TimelineTopBar(
             )
         },
         actions = {
-            if (showFeed) {
+            PaperReveal(showFeed, style = PaperRevealStyle.Inline) {
                 PlaceFeedTopBarAction(
                     imageVector = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
                     description = stringResource(

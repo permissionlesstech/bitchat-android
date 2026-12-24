@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,10 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.BitchatScreenContainer
-import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
@@ -109,6 +108,16 @@ fun LocationChannelsSheet(
     val showNearbyLoading = nearbyChannels.isEmpty() &&
         state.permissionState == LocationChannelManager.PermissionState.AUTHORIZED &&
         state.locationServicesEnabled
+    val locationBlock = when {
+        !state.locationServicesEnabled ||
+            state.permissionState != LocationChannelManager.PermissionState.AUTHORIZED -> LocationBlock.ASK
+        showNearbyLoading -> LocationBlock.SEARCHING
+        else -> LocationBlock.CHANNELS
+    }
+    // Together, so that names from before location was switched off never end up on other places.
+    val (shownChannels, shownNames) =
+        lastShown((nearbyChannels to state.locationNames).takeIf { it.first.isNotEmpty() })
+            ?: (nearbyChannels to state.locationNames)
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -122,30 +131,29 @@ fun LocationChannelsSheet(
                     contentPadding = PaddingValues(
                         top = PageHeaderHeight + 8.dp,
                         bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
+                    )
                 ) {
+                    // Every card is always an item and folds away inside it, gap included. So all
+                    // of the page moves on one clock; animateItem() would trail behind the cards
+                    // that change size.
                     nearbyPeopleSection(state, activeMeshCount, notices, onOpenNotices, locationManager, onDismiss)
-                    selectedChannelOutsideNearby?.let { channel ->
-                        teleportedChannelSection(channel, state, bookmarksStore, locationManager, onDismiss)
-                    }
+                    teleportedChannelSection(
+                        selectedChannelOutsideNearby, state, bookmarksStore, locationManager, onDismiss
+                    )
                     locationChannelsSection(
                         state = state,
-                        nearbyChannels = nearbyChannels,
-                        showNearbyLoading = showNearbyLoading,
+                        locationBlock = locationBlock,
+                        nearbyChannels = shownChannels,
+                        locationNames = shownNames,
                         locationAccess = locationAccess,
                         bookmarksStore = bookmarksStore,
                         locationManager = locationManager,
                         onOpenMap = openMap,
                         onDismiss = onDismiss
                     )
-                    if (otherBookmarks.isNotEmpty()) {
-                        bookmarkedChannelsSection(
-                            otherBookmarks, state, bookmarksStore, locationManager, onDismiss
-                        )
-                    }
+                    bookmarkedChannelsSection(otherBookmarks, state, bookmarksStore, locationManager, onDismiss)
                     placeFeedSection(onOpenPlaceFeed)
-                    if (state.appLocationEnabled) disableLocationSection(locationManager)
+                    disableLocationSection(state, locationManager)
                 }
 
                 BitchatSheetTopBar(

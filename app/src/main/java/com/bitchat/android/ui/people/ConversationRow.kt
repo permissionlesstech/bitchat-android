@@ -5,6 +5,11 @@ import com.bitchat.android.chat.DirectMessageTransport
 import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.chat.truncateNickname
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -275,6 +280,22 @@ private fun ConversationRow(
         stringResource(R.string.fingerprint_verified_label).takeIf { marks.isVerified }
     ).filter(String::isNotBlank).joinToString()
 
+    val rowColor by animatePaperColorAsState(
+        if (isAlert) alertRowColor(palette) else palette.card,
+        tween(BitchatMotion.STANDARD_MS),
+        "conversationRow"
+    )
+    val previewColor by animatePaperColorAsState(
+        when {
+            isAlert -> palette.accentRed
+            hasDraft -> palette.accentOrange
+            isUnread -> palette.ink
+            else -> palette.inkMuted
+        },
+        tween(BitchatMotion.STANDARD_MS),
+        "conversationPreview"
+    )
+
     Box {
         NetworkRow(
             avatar = {
@@ -310,7 +331,7 @@ private fun ConversationRow(
             },
             modifier = Modifier
                 // Opaque, so that swiping it reveals the action behind it.
-                .background(if (isAlert) alertRowColor(palette) else palette.card)
+                .background(rowColor)
                 .semantics(mergeDescendants = true) {
                     contentDescription = description
                     customActions = menu.map { action ->
@@ -325,11 +346,11 @@ private fun ConversationRow(
             onLongClick = { showsMenu = true },
             onLongClickLabel = stringResource(R.string.conversation_actions),
             details = {
-                if (isAlert) {
+                PaperReveal(visible = isAlert, style = PaperRevealStyle.Inline) {
                     Icon(
                         imageVector = PaperIcons.Siren,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.padding(end = 8.dp).size(16.dp),
                         tint = palette.accentRed
                     )
                 }
@@ -342,26 +363,31 @@ private fun ConversationRow(
                             else -> FontWeight.Normal
                         }
                     ),
-                    color = when {
-                        isAlert -> palette.accentRed
-                        hasDraft -> palette.accentOrange
-                        isUnread -> palette.ink
-                        else -> palette.inkMuted
-                    },
+                    color = previewColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                if (conversation.isNewGroup && conversation.unreadCount == 0) {
-                    PaperDot(color = palette.accentOrange, size = 10.dp)
+                PaperReveal(
+                    visible = conversation.isNewGroup && conversation.unreadCount == 0,
+                    style = PaperRevealStyle.Inline
+                ) {
+                    PaperDot(
+                        color = palette.accentOrange,
+                        modifier = Modifier.padding(start = 8.dp),
+                        size = 10.dp
+                    )
                 }
-                PeerUnreadBadge(count = conversation.unreadCount, isQuiet = conversation.isMuted)
+                PeerUnreadBadge(
+                    count = conversation.unreadCount,
+                    isQuiet = conversation.isMuted,
+                    gap = 8.dp
+                )
             }
         ) {
             Row(
                 modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 NetworkName(
                     name = if (group != null) name else truncateNickname(name),
@@ -369,8 +395,8 @@ private fun ConversationRow(
                     isEmphasized = isUnread || isAlert,
                     color = if (isOffline && !isUnread) palette.inkMuted else palette.ink
                 )
-                if (conversation.isPinned) StateGlyph(PaperIcons.Pin)
-                if (conversation.isMuted) StateGlyph(PaperIcons.BellOff)
+                StateGlyph(PaperIcons.Pin, isShown = conversation.isPinned)
+                StateGlyph(PaperIcons.BellOff, isShown = conversation.isMuted)
             }
             MonoLabel(
                 text = time,
@@ -399,13 +425,15 @@ private fun alertRowColor(palette: PaperPalette): Color =
 
 /** Pinned or muted. The row's description and menu say the same in words. */
 @Composable
-private fun StateGlyph(icon: ImageVector) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        modifier = Modifier.size(13.dp),
-        tint = LocalPaperPalette.current.inkFaint
-    )
+private fun StateGlyph(icon: ImageVector, isShown: Boolean) {
+    PaperReveal(visible = isShown, style = PaperRevealStyle.Inline) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.padding(start = 6.dp).size(13.dp),
+            tint = LocalPaperPalette.current.inkFaint
+        )
+    }
 }
 
 /** The latest message in one line, with its author where that is not obvious. */

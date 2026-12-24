@@ -17,6 +17,9 @@ internal class LabelPlacer {
     private var count = 0
     private var pad = 0f
 
+    /** Room for one projected point, for whoever places labels. */
+    val projected = FloatArray(3)
+
     fun reset(obstacles: Collection<Rect>, origin: Offset, padding: Float) {
         count = 0
         pad = padding
@@ -38,9 +41,18 @@ internal class LabelPlacer {
 
     /**
      * True, and the box is now taken, when nothing is in its way. [own] is the index of a blocked
-     * box the label may touch, such as the dot it names.
+     * box the label may touch, such as the dot it names. [tolerance] is how much closer than the
+     * padding others may be.
      */
-    fun claim(left: Float, top: Float, right: Float, bottom: Float, own: Int = -1): Boolean {
+    fun claim(
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        own: Int = -1,
+        tolerance: Float = 0f
+    ): Boolean {
+        val pad = pad - tolerance
         for (index in 0 until count) {
             if (index == own) continue
             val at = index * 4
@@ -55,27 +67,24 @@ internal class LabelPlacer {
     }
 }
 
-/** Blocks the outline of [cell], piece by piece, so that no name is crossed by it. */
+/** Blocks the outline of a cell, piece by piece, so that no name is crossed by it. */
 internal fun LabelPlacer.blockFrame(
-    cell: String,
-    cx: Float, cy: Float, r: Float,
-    cLat: Double, cLon: Double
+    bounds: Geohash.Bounds,
+    projector: GlobeMath.PreciseProjector,
+    cx: Float, cy: Float, r: Float
 ) {
-    val bounds = Geohash.decodeToBounds(cell)
     fun side(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double) {
         var lastX = Float.NaN
         var lastY = Float.NaN
         for (step in 0..FRAME_STEPS) {
             val t = step / FRAME_STEPS.toDouble()
-            val point = GlobeMath.project(
-                fromLat + (toLat - fromLat) * t, fromLon + (toLon - fromLon) * t, cLat, cLon
-            )
-            if (point == null || point.cosC < 0.03f) {
+            projector.project(fromLat + (toLat - fromLat) * t, fromLon + (toLon - fromLon) * t, projected, 0)
+            if (projected[2] < 0.03f) {
                 lastX = Float.NaN
                 continue
             }
-            val x = cx + point.x * r
-            val y = cy + point.y * r
+            val x = cx + projected[0] * r
+            val y = cy + projected[1] * r
             if (!lastX.isNaN()) block(minOf(lastX, x), minOf(lastY, y), maxOf(lastX, x), maxOf(lastY, y))
             lastX = x
             lastY = y

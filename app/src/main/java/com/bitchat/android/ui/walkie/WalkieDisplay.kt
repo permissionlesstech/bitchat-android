@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.walkie
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.NearbyStatus
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** How much shows of the picture for when no one is in range: the radar, and the words under it. */
@@ -89,18 +91,25 @@ internal fun WalkieDisplay(
         }
         Column(Modifier.fillMaxSize()) {
             ScreenStatus(headline = line.headline, lamp = line.lamp, end = line.end)
-            WalkieRiver(
-                buffer = river,
-                styleOf = styleOf,
-                frameTimeMs = { tape.frameMs },
-                nowColor = { nowColor.value },
-                colors = colors,
+            Crossfade(
+                targetState = river,
+                animationSpec = tween(BitchatMotion.STANDARD_MS),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(bottom = 8.dp),
-                idleAlpha = { 1f - radarAlpha * 0.85f }
-            )
+                label = "walkieRiver"
+            ) { shown ->
+                WalkieRiver(
+                    buffer = shown,
+                    styleOf = styleOf,
+                    frameTimeMs = { tape.frameMs },
+                    nowColor = { nowColor.value },
+                    colors = colors,
+                    modifier = Modifier.fillMaxSize(),
+                    idleAlpha = { 1f - radarAlpha * 0.85f }
+                )
+            }
         }
         if (aloneShown > 0.01f) {
             Box(

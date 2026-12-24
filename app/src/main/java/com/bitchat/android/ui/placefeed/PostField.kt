@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.core.ui.ComposerTextStyle
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.composerOutline
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -42,11 +44,12 @@ private val ComposerFieldShape = RoundedCornerShape(ComposerFieldMinHeight / 2)
 internal fun PostByteCounter(text: String, maxBytes: Int) {
     val palette = LocalPaperPalette.current
     val remaining = maxBytes - text.toByteArray(Charsets.UTF_8).size
-    if (remaining >= 80) return
-    MonoLabel(
-        text = remaining.toString(),
-        color = if (remaining < 20) palette.accentRed else palette.inkFaint
-    )
+    PaperReveal(remaining.takeIf { it < 80 }, style = PaperRevealStyle.Overlay) { left ->
+        MonoLabel(
+            text = left.toString(),
+            color = if (left < 20) palette.accentRed else palette.inkFaint
+        )
+    }
 }
 
 /** The message field for posts: a white capsule with its [actions] inside, at the end. */

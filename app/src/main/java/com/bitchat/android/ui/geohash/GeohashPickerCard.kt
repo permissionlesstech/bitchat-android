@@ -55,8 +55,12 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.geohash.GeohashChannelActivity
@@ -84,12 +88,15 @@ internal fun PickerGestureHints(visible: Boolean, showTapHint: Boolean) {
                 .fillMaxWidth()
                 .padding(top = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.Center
         ) {
             GestureHint(PaperIcons.Rotate3d, stringResource(R.string.globe_hint_drag))
+            Spacer(Modifier.width(16.dp))
             GestureHint(PaperIcons.ZoomIn, stringResource(R.string.globe_hint_pinch))
-            if (showTapHint) {
-                GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
+            PaperReveal(showTapHint, style = PaperRevealStyle.Inline) {
+                Box(Modifier.padding(start = 16.dp)) {
+                    GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
+                }
             }
         }
     }
@@ -159,20 +166,23 @@ internal fun PickerSelectionSummary(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MonoLabel(text = "${levelName(level)} · $coverage")
-                if (channel != null) {
-                    GeohashActivityLine(channel, colors, Modifier.padding(top = 4.dp))
-                } else {
-                    Row(
-                        modifier = Modifier.padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PaperDot(color = palette.inkFaint.copy(alpha = 0.6f), size = 6.dp)
-                        Text(
-                            text = stringResource(R.string.globe_no_activity),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkMuted
-                        )
+                val lastChannel = lastShown(channel)
+                PaperSwap(channel != null) { isActive ->
+                    if (isActive && lastChannel != null) {
+                        GeohashActivityLine(lastChannel, colors, Modifier.padding(top = 4.dp))
+                    } else {
+                        Row(
+                            modifier = Modifier.padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PaperDot(color = palette.inkFaint.copy(alpha = 0.6f), size = 6.dp)
+                            Text(
+                                text = stringResource(R.string.globe_no_activity),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.inkMuted
+                            )
+                        }
                     }
                 }
             }
@@ -183,14 +193,16 @@ internal fun PickerSelectionSummary(
                 enabled = target != null
             )
         }
-        if (busiestInside != null) {
-            PaperDivider(modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
-            GeohashActivityRow(
-                channel = busiestInside,
-                colors = colors,
-                leadingIcon = PaperIcons.Flame,
-                onClick = { onPick(busiestInside.geohash) }
-            )
+        PaperReveal(busiestInside) { busiest ->
+            Column {
+                PaperDivider(modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+                GeohashActivityRow(
+                    channel = busiest,
+                    colors = colors,
+                    leadingIcon = PaperIcons.Flame,
+                    onClick = { onPick(busiest.geohash) }
+                )
+            }
         }
     }
 }

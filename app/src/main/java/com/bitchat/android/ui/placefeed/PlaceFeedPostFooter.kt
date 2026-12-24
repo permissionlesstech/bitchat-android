@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.offset
 import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.reactions.ReactionChip
@@ -29,13 +32,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRevealEach
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
@@ -56,27 +64,33 @@ internal fun PlaceFeedPostFooter(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            meta.reactions.forEach { reaction ->
+            PaperRevealEach(
+                items = meta.reactions,
+                itemKey = { it.emoji },
+                style = PaperRevealStyle.Inline,
+                container = { chips -> Row(verticalAlignment = Alignment.CenterVertically) { chips() } }
+            ) { reaction ->
                 ReactionChip(
                     emoji = reaction.emoji,
                     count = reaction.count,
                     isMine = reaction.includesCurrentUser,
                     onToggle = { actions.onToggleReaction(reaction.emoji) },
+                    modifier = Modifier.padding(end = 6.dp),
                     onCard = true
                 )
             }
+            // With no chips before it, its glyph starts on the card's text edge.
+            val inset = animateDpAsState(
+                targetValue = if (meta.reactions.isEmpty()) -AddReactionGlyphInset else 0.dp,
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                label = "addReactionInset"
+            )
             PlaceFeedAddReaction(
                 existing = meta.reactions.filter { it.includesCurrentUser }.map { it.emoji }.toSet(),
                 onPick = actions.onToggleReaction,
-                // With no chips before it, its glyph starts on the card's text edge.
-                modifier = if (meta.reactions.isEmpty()) {
-                    Modifier.offset(x = -AddReactionGlyphInset)
-                } else {
-                    Modifier
-                }
+                modifier = Modifier.offset { IntOffset(inset.value.roundToPx(), 0) }
             )
         }
         if (showReplyCount && actions.onOpenThread != null) {
@@ -98,19 +112,21 @@ internal fun PlaceFeedPostFooter(
                     tint = if (hasReplies) palette.ink else palette.inkFaint,
                     modifier = Modifier.size(15.dp)
                 )
-                if (hasReplies) {
-                    Text(
-                        text = meta.replyCount.toString(),
-                        style = PaperType.monoValue,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.ink
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.place_feed_action_reply),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.inkMuted
-                    )
+                PaperSwap(meta.replyCount, contentKey = { it > 0 }) { count ->
+                    if (count > 0) {
+                        Text(
+                            text = count.toString(),
+                            style = PaperType.monoValue,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.ink
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.place_feed_action_reply),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.inkMuted
+                        )
+                    }
                 }
             }
         } else if (actions.onReply != null) {

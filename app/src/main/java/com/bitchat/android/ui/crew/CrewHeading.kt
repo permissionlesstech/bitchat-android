@@ -7,16 +7,26 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.view.Surface
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.bitchat.android.ui.theme.BitchatMotion
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** Compass math for the crew radar, kept free of Android so that it can be tested. */
 internal object CrewHeading {
@@ -44,14 +54,44 @@ internal object CrewHeading {
         normalize(bearing.toFloat() - (heading ?: 0f))
 }
 
+/**
+ * How far the radar and its arrows are turned, 0 being north up. Follows the compass at once while
+ * it runs, but eases the shortest way round where that starts or ends.
+ */
+internal class CrewTurn(private val scope: CoroutineScope) : State<Float> {
+    private var heading by mutableFloatStateOf(0f)
+
+    /** How much of the way to [heading] is still ahead. */
+    private var ahead by mutableFloatStateOf(0f)
+    private var easing: Job? = null
+
+    override val value: Float get() = CrewHeading.normalize(heading + ahead)
+
+    fun follow(next: Float) {
+        heading = next
+    }
+
+    fun easeTo(next: Float) {
+        ahead = CrewHeading.shortestTurn(next, value)
+        heading = next
+        easing?.cancel()
+        if (ahead == 0f) return
+        easing = scope.launch {
+            animate(ahead, 0f, animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing)) { left, _ ->
+                ahead = left
+            }
+        }
+    }
+}
+
 /** Whether the device can tell which way it points. */
 internal fun hasCompass(context: Context): Boolean =
     context.getSystemService(SensorManager::class.java)
         ?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null
 
 /**
- * The true heading the top of the phone points to, in degrees from north, or null when the
- * compass is off, missing, backgrounded or not yet read. Listens only while started and [enabled].
+ * The true heading the top of the phone points to, in degrees from north, or 0 when the compass is
+ * off, missing or not yet read. Listens only while started and [enabled].
  *
  * [referenceLatitude] and [referenceLongitude] correct magnetic to true north for where the radar
  * is centered; computed on the device only and memoized so clock ticks do not recompute the model.
@@ -61,10 +101,11 @@ internal fun rememberDeviceHeading(
     enabled: Boolean,
     referenceLatitude: Double?,
     referenceLongitude: Double?
-): State<Float?> {
+): State<Float> {
     val context = LocalContext.current
     val view = LocalView.current
-    val heading = remember { mutableStateOf<Float?>(null) }
+    val scope = rememberCoroutineScope()
+    val turn = remember { CrewTurn(scope) }
     // Quantize to ~0.01° (~1 km) so tiny GPS drift does not rebuild GeomagneticField on each fix.
     val latBucket = referenceLatitude?.let { (it * 100.0).roundToInt() }
     val lonBucket = referenceLongitude?.let { (it * 100.0).roundToInt() }
@@ -85,13 +126,15 @@ internal fun rememberDeviceHeading(
         val sensors = context.getSystemService(SensorManager::class.java)
         val rotationSensor = sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         if (!enabled || sensors == null || rotationSensor == null) {
-            heading.value = null
+            turn.easeTo(0f)
             return@LifecycleStartEffect onStopOrDispose { }
         }
         val rotation = FloatArray(9)
         val remapped = FloatArray(9)
         val orientation = FloatArray(3)
         val listener = object : SensorEventListener {
+            private var heading: Float? = null
+
             override fun onSensorChanged(event: SensorEvent) {
                 SensorManager.getRotationMatrixFromVector(rotation, event.values)
                 // The screen's top, whichever way the display is turned.
@@ -104,22 +147,21 @@ internal fun rememberDeviceHeading(
                 SensorManager.remapCoordinateSystem(rotation, axisX, axisY, remapped)
                 SensorManager.getOrientation(remapped, orientation)
                 val reading = Math.toDegrees(orientation[0].toDouble()).toFloat() + declination.value
-                val previous = heading.value
+                val previous = heading
                 val next = CrewHeading.smooth(previous, reading)
-                if (previous == null ||
-                    abs(CrewHeading.shortestTurn(previous, next)) >= CrewHeading.MIN_CHANGE_DEGREES
-                ) {
-                    heading.value = next
+                if (previous == null) {
+                    heading = next
+                    turn.easeTo(next)
+                } else if (abs(CrewHeading.shortestTurn(previous, next)) >= CrewHeading.MIN_CHANGE_DEGREES) {
+                    heading = next
+                    turn.follow(next)
                 }
             }
 
             override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
         }
         sensors.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
-        onStopOrDispose {
-            sensors.unregisterListener(listener)
-            heading.value = null
-        }
+        onStopOrDispose { sensors.unregisterListener(listener) }
     }
-    return heading
+    return turn
 }

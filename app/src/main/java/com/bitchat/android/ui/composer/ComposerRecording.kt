@@ -6,12 +6,14 @@ import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import com.bitchat.android.core.ui.ComposerButtonDisc
 import com.bitchat.android.core.ui.ComposerButtonSize
 import com.bitchat.android.core.ui.ComposerIconSize
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.features.voice.normalizeAmplitudeSample
 import com.bitchat.android.ui.media.RealtimeScrollingWaveform
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -57,60 +60,77 @@ private const val CancelLabelMaxFontScale = 1.3f
  * it counts down, and at the limit it says that nothing is sent before the finger lifts.
  */
 @Composable
-internal fun RowScope.RecordingStatus(
+internal fun RecordingStatus(
     elapsedMs: Long,
     amplitude: Int,
     isLive: Boolean,
-    isFull: Boolean
+    isFull: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
-    if (isFull) {
-        Text(
-            text = stringResource(R.string.voice_recording_full),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = palette.ink,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
-            modifier = Modifier
-                .weight(1f)
-                .semantics { liveRegion = LiveRegionMode.Assertive }
-        )
-        return
+    PaperSwap(isFull, modifier, Alignment.CenterStart) { showsFull ->
+        if (showsFull) {
+            Text(
+                text = stringResource(R.string.voice_recording_full),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = palette.ink,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+                    .semantics { liveRegion = LiveRegionMode.Assertive }
+            )
+        } else {
+            RecordingProgress(elapsedMs, amplitude, isLive)
+        }
     }
+}
+
+@Composable
+private fun RecordingProgress(elapsedMs: Long, amplitude: Int, isLive: Boolean) {
+    val palette = LocalPaperPalette.current
     val leftMs = MaxRecordingMs - elapsedMs
     val seconds = (elapsedMs / 1000).toInt()
-    Text(
-        text = if (leftMs <= CountdownMs) {
-            // Rounded up, so it reaches zero only when the recording ends.
-            stringResource(R.string.voice_seconds_left, ((leftMs + 999) / 1000).toInt().coerceAtLeast(1))
-        } else {
-            (if (isLive) stringResource(R.string.voice_live_label).uppercase() + " " else "") +
-                "%d:%02d".format(seconds / 60, seconds % 60)
-        },
-        style = PaperType.monoValue,
-        color = palette.accentRed,
-        maxLines = 1
-    )
-    Spacer(Modifier.width(10.dp))
-    RealtimeScrollingWaveform(
-        modifier = Modifier.weight(1f).height(22.dp),
-        amplitudeNorm = normalizeAmplitudeSample(amplitude)
-    )
-    if (LocalDensity.current.fontScale <= CancelLabelMaxFontScale) {
-        Spacer(Modifier.width(6.dp))
-        // Points at the cancel button, which is where the finger has to go.
-        Text(
-            text = stringResource(R.string.cancel),
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.inkFaint,
-            maxLines = 1
+    val isCountdown = leftMs <= CountdownMs
+    val time = if (isCountdown) {
+        // Rounded up, so it reaches zero only when the recording ends.
+        stringResource(R.string.voice_seconds_left, ((leftMs + 999) / 1000).toInt().coerceAtLeast(1))
+    } else {
+        (if (isLive) stringResource(R.string.voice_live_label).uppercase() + " " else "") +
+            "%d:%02d".format(seconds / 60, seconds % 60)
+    }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // The digits just change. Only the turn into a countdown fades, and moves what follows.
+        PaperSwap(isCountdown to time, contentKey = { it.first }) { (_, shown) ->
+            Text(
+                text = shown,
+                style = PaperType.monoValue,
+                color = palette.accentRed,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        RealtimeScrollingWaveform(
+            modifier = Modifier.weight(1f).height(22.dp),
+            amplitudeNorm = normalizeAmplitudeSample(amplitude)
         )
-        Icon(
-            imageVector = PaperIcons.ChevronRight,
-            contentDescription = null,
-            tint = palette.inkFaint,
-            modifier = Modifier.size(14.dp)
-        )
+        if (LocalDensity.current.fontScale <= CancelLabelMaxFontScale) {
+            Spacer(Modifier.width(6.dp))
+            // Points at the cancel button, which is where the finger has to go.
+            Text(
+                text = stringResource(R.string.cancel),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkFaint,
+                maxLines = 1
+            )
+            Icon(
+                imageVector = PaperIcons.ChevronRight,
+                contentDescription = null,
+                tint = palette.inkFaint,
+                modifier = Modifier.size(14.dp)
+            )
+        }
     }
 }
 

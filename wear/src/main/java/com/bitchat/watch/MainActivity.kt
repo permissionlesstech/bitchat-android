@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -22,9 +23,11 @@ import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.TimeText
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.navigation.LocalTimeTextAlpha
+import com.bitchat.watch.navigation.ScreenEntrance
 import com.bitchat.watch.navigation.WearLaunchRequest
 import com.bitchat.watch.navigation.WearLaunchTarget
 import com.bitchat.watch.navigation.WearNavHost
+import com.bitchat.watch.navigation.WearNavMove
 import com.bitchat.watch.navigation.restoreWearLaunchRequest
 import com.bitchat.watch.navigation.toSavedStateValues
 import com.bitchat.watch.notification.WearNotificationCoordinator
@@ -74,29 +77,13 @@ class MainActivity : ComponentActivity() {
                     }
                 ) {
                     CompositionLocalProvider(LocalTimeTextAlpha provides timeTextAlpha) {
-                        when {
-                            !hasPermissions ->
-                                PermissionRequestScreen(onGranted = { refreshState() })
-                            !bluetoothEnabled ->
-                                BluetoothEnableScreen(onEnabled = { refreshState() })
-                            !nicknameChosen -> NicknameSetupScreen(
-                                initialNickname =
-                                    WearMeshService.getOrCreate(applicationContext).nickname
-                            ) { name ->
-                                WearMeshService.getOrCreate(applicationContext).setNickname(name)
-                                getSharedPreferences("bitchat_watch_prefs", Context.MODE_PRIVATE)
-                                    .edit().putBoolean("nickname_chosen", true).apply()
-                                nicknameChosen = true
+                        val step = setupStep()
+                        if (step != null) {
+                            ScreenEntrance(key = step.name, move = WearNavMove.Push) {
+                                SetupScreen(step)
                             }
-                            !notificationsGranted && !notificationPromptDismissed ->
-                                NotificationPermissionScreen(
-                                    onResult = { granted ->
-                                        notificationPromptDismissed = !granted
-                                        refreshState()
-                                    },
-                                    onSkip = { notificationPromptDismissed = true }
-                                )
-                            else -> WearNavHost(
+                        } else {
+                            WearNavHost(
                                 launchRequest = pendingLaunchRequest,
                                 onQuit = ::quit,
                                 onLaunchRequestHandled = { requestID ->
@@ -109,6 +96,40 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** What is still in the way of the app itself, if anything. */
+    private enum class SetupStep { Permissions, Bluetooth, Nickname, Notifications }
+
+    private fun setupStep(): SetupStep? = when {
+        !hasPermissions -> SetupStep.Permissions
+        !bluetoothEnabled -> SetupStep.Bluetooth
+        !nicknameChosen -> SetupStep.Nickname
+        !notificationsGranted && !notificationPromptDismissed -> SetupStep.Notifications
+        else -> null
+    }
+
+    @Composable
+    private fun SetupScreen(step: SetupStep) {
+        when (step) {
+            SetupStep.Permissions -> PermissionRequestScreen(onGranted = { refreshState() })
+            SetupStep.Bluetooth -> BluetoothEnableScreen(onEnabled = { refreshState() })
+            SetupStep.Nickname -> NicknameSetupScreen(
+                initialNickname = WearMeshService.getOrCreate(applicationContext).nickname
+            ) { name ->
+                WearMeshService.getOrCreate(applicationContext).setNickname(name)
+                getSharedPreferences("bitchat_watch_prefs", Context.MODE_PRIVATE)
+                    .edit().putBoolean("nickname_chosen", true).apply()
+                nicknameChosen = true
+            }
+            SetupStep.Notifications -> NotificationPermissionScreen(
+                onResult = { granted ->
+                    notificationPromptDismissed = !granted
+                    refreshState()
+                },
+                onSkip = { notificationPromptDismissed = true }
+            )
         }
     }
 

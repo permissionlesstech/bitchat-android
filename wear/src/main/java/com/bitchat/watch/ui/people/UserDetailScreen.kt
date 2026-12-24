@@ -1,5 +1,6 @@
 package com.bitchat.watch.ui.people
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,9 +29,13 @@ import androidx.wear.compose.material3.Text
 import com.bitchat.android.model.PeerIdentity
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
+import com.bitchat.watch.ui.WearReveal
+import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.theme.ChatVisualTokens
+import com.bitchat.watch.ui.wearTween
 
 @Composable
 fun UserDetailScreen(
@@ -47,6 +52,11 @@ fun UserDetailScreen(
     val listState = rememberScalingLazyListState()
     val palette = LocalBitchatPalette.current
     val favoriteLit = identity.isFavorite || identity.theyFavoritedUs
+    val favoriteTint by animateColorAsState(
+        targetValue = if (favoriteLit) palette.accentOrange else palette.textTertiary,
+        animationSpec = wearTween(BitchatMotion.STANDARD_MS),
+        label = "favoriteTint"
+    )
 
     ScreenScaffold(scrollState = listState) { scaffoldPadding ->
         ScalingLazyColumn(
@@ -91,34 +101,41 @@ fun UserDetailScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     icon = {
-                        Icon(
-                            painter = painterResource(
-                                if (identity.isFavorite) {
-                                    R.drawable.ic_spec_star_filled
-                                } else {
-                                    R.drawable.ic_spec_star
-                                }
-                            ),
-                            contentDescription = null,
-                            tint = if (favoriteLit) palette.accentOrange else palette.textTertiary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    secondaryLabel = favoriteSubtitle(identity)?.let { subtitle ->
-                        {
-                            Text(
-                                text = subtitle,
-                                style = ChatVisualTokens.SystemActionStyle,
-                                color = palette.accentOrange,
-                                maxLines = 1
+                        WearSwap(identity.isFavorite) { isFavorite ->
+                            Icon(
+                                painter = painterResource(
+                                    if (isFavorite) {
+                                        R.drawable.ic_spec_star_filled
+                                    } else {
+                                        R.drawable.ic_spec_star
+                                    }
+                                ),
+                                contentDescription = null,
+                                tint = favoriteTint,
+                                modifier = Modifier.size(20.dp)
                             )
+                        }
+                    },
+                    // Always there, as a line that comes or goes moves the label above it.
+                    secondaryLabel = {
+                        WearReveal(favoriteSubtitle(identity)) { subtitle ->
+                            WearSwap(subtitle, alignment = Alignment.TopStart) {
+                                Text(
+                                    text = it,
+                                    style = ChatVisualTokens.SystemActionStyle,
+                                    color = palette.accentOrange,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 ) {
-                    Text(
-                        text = if (identity.isFavorite) "Favorited" else "Favorite",
-                        maxLines = 1
-                    )
+                    WearSwap(identity.isFavorite, alignment = Alignment.TopStart) { isFavorite ->
+                        Text(
+                            text = if (isFavorite) "Favorited" else "Favorite",
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 

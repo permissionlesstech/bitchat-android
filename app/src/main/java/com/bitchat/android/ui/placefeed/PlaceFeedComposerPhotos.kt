@@ -32,11 +32,12 @@ internal fun PendingAttachmentPill(
     label: String,
     sizeKb: Int?,
     removeEnabled: Boolean,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
     Row(
-        modifier = Modifier
+        modifier = modifier
             .height(PlaceFeedChipHeight)
             .background(palette.sunken, PlaceFeedControlShape)
             .padding(start = 12.dp),

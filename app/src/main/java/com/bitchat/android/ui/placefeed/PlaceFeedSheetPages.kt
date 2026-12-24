@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -29,7 +30,10 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedDrafts
 
 /** Shows the [navigator]'s current page, sliding the way the last move went. */
 @Composable
-internal fun PlaceFeedPageHost(navigator: PlaceFeedNavigator, page: @Composable (PlaceFeedRoute) -> Unit) {
+internal fun PlaceFeedPageHost(
+    navigator: PlaceFeedNavigator,
+    page: @Composable (route: PlaceFeedRoute, isLeaving: Boolean) -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -48,6 +52,9 @@ internal fun PlaceFeedPageHost(navigator: PlaceFeedNavigator, page: @Composable 
             },
             label = "placeFeedRoute"
         ) { route ->
+            // A page on its way out keeps showing what it showed: blocking an author takes effect
+            // at once and would empty the page about them while it slides away.
+            val isLeaving = route != navigator.currentRoute
             // A composer stays above the navigation bar; a plain list runs on behind it.
             val hasComposer = route == PlaceFeedRoute.Feed || route is PlaceFeedRoute.Thread
             Box(
@@ -55,7 +62,7 @@ internal fun PlaceFeedPageHost(navigator: PlaceFeedNavigator, page: @Composable 
                     if (hasComposer) WindowInsets.ime.union(WindowInsets.navigationBars) else WindowInsets.ime
                 )
             ) {
-                page(route)
+                page(route, isLeaving)
             }
         }
     }
@@ -106,17 +113,21 @@ internal fun PlaceFeedThreadPage(
     sheet: PlaceFeedSheetState,
     view: PlaceFeedReaderView,
     rootId: String,
+    isLeaving: Boolean,
     drafts: PlaceFeedDrafts,
     ui: PlaceFeedUi,
     onSendReply: (root: PlaceFeedPost, draft: PlaceFeedDraft, replyingTo: PlaceFeedPost?) -> Unit,
     onClose: () -> Unit
 ) {
-    val root = sheet.feed.posts.firstOrNull { it.id.equals(rootId, ignoreCase = true) }
-        ?.takeIf { it.pubkey.lowercase() !in view.blocked }
+    val root = heldWhile(
+        isLeaving,
+        sheet.feed.posts.firstOrNull { it.id.equals(rootId, ignoreCase = true) }
+            ?.takeIf { it.pubkey.lowercase() !in view.blocked }
+    )
     // Looked up by this route's root (not the current route), so the view stays
     // bound to its own draft while animating out.
     val threadDraft = drafts.thread(rootId)
-    val replies = view.visibleReplies(rootId)
+    val replies = heldWhile(isLeaving, view.visibleReplies(rootId))
     // The chosen reply, if it is still in the thread; otherwise reply to the root.
     val replyTarget = threadDraft.replyTargetId?.let { id ->
         replies.firstOrNull { it.id.equals(id, ignoreCase = true) }
@@ -130,7 +141,7 @@ internal fun PlaceFeedThreadPage(
         error = sheet.feed.error,
         onDismissError = sheet.manager::clearError,
         onReplyTargetChange = { threadDraft.replyTargetId = it?.id },
-        onSend = { root?.let { onSendReply(it, threadDraft, replyTarget) } },
+        onSend = { if (!isLeaving) root?.let { onSendReply(it, threadDraft, replyTarget) } },
         onBack = sheet.navigator::pop,
         onClose = onClose
     )
@@ -141,6 +152,7 @@ internal fun PlaceFeedAuthorPage(
     sheet: PlaceFeedSheetState,
     view: PlaceFeedReaderView,
     route: PlaceFeedRoute.Author,
+    isLeaving: Boolean,
     nowSeconds: Long,
     onUnblock: () -> Unit,
     onClose: () -> Unit
@@ -153,8 +165,11 @@ internal fun PlaceFeedAuthorPage(
         nickname = route.nickname,
         trust = view.trustOf(route.pubkey),
         isOwn = sheet.feed.isOwn(route.pubkey),
-        isBlocked = lower in view.blocked,
-        postsHere = sheet.feed.posts.filter { it.pubkey.equals(lower, ignoreCase = true) },
+        isBlocked = heldWhile(isLeaving, lower in view.blocked),
+        postsHere = heldWhile(
+            isLeaving,
+            sheet.feed.posts.filter { it.pubkey.equals(lower, ignoreCase = true) }
+        ),
         nowSeconds = nowSeconds,
         onCopyNpub = { copyToClipboard(context, npubCopiedLabel, it) },
         onBlock = {
@@ -196,4 +211,12 @@ internal fun PlaceFeedPickerPage(
         onClose = onClose,
         embedded = embedded
     )
+}
+
+/** [value], or while [isHeld] the last one from before that. */
+@Composable
+private fun <T> heldWhile(isHeld: Boolean, value: T): T {
+    val held = remember { mutableListOf(value) }
+    if (!isHeld) held[0] = value
+    return held[0]
 }

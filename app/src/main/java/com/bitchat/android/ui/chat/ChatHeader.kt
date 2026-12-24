@@ -36,6 +36,9 @@ import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.QuickTapSlop
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.ui.people.OwnAvatar
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -54,17 +57,14 @@ fun ChatHeaderContent(
     avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit
 ) {
-    when {
-        currentChannel != null -> {
-            // Channel header
+    PaperSwap(currentChannel) { channel ->
+        if (channel != null) {
             ChannelHeader(
-                channel = currentChannel,
+                channel = channel,
                 onBackClick = onBackClick,
                 onTitleClick = onMessagesClick
             )
-        }
-        else -> {
-            // Main header
+        } else {
             MainHeader(
                 nickname = nickname,
                 onProfileClick = onProfileClick,
@@ -189,6 +189,61 @@ private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
             .height(HeaderTapTarget)
             .padding(horizontal = 6.dp)
     ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.weight(1f, fill = false)
+        ) {
+            PaperSwap(
+                state = geohash,
+                modifier = Modifier.weight(1f, fill = false),
+                alignment = Alignment.CenterStart
+            ) { shown -> ChannelName(shown) }
+            // Right after the name, as in Place Feed: there are others to choose from.
+            Icon(
+                imageVector = PaperIcons.ChevronDown,
+                contentDescription = null,
+                tint = palette.inkFaint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(R.drawable.ic_spec_people),
+                contentDescription = stringResource(
+                    if (geohash != null) R.string.cd_geohash_participants else R.string.cd_connected_peers
+                ),
+                modifier = Modifier.padding(end = 5.dp).size(16.dp),
+                tint = peopleTint
+            )
+            AnimatedCount(count = peopleCount, style = HeaderCountStyle, color = peopleTint)
+            PaperReveal(bridgedCount.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
+                Row(
+                    modifier = Modifier.padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = PaperIcons.Mesh,
+                        contentDescription = stringResource(R.string.cd_bridged_peers, count),
+                        modifier = Modifier.size(15.dp),
+                        tint = palette.accentPurple
+                    )
+                    AnimatedCount(count = count, style = HeaderCountStyle, color = palette.accentPurple)
+                }
+            }
+        }
+    }
+}
+
+/** The mark and name of a location channel, or of the mesh where [geohash] is null. */
+@Composable
+private fun ChannelName(geohash: String?) {
+    val palette = LocalPaperPalette.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         if (geohash != null) {
             // Location channels run over the internet, so their globe carries the state of Tor.
             val torVisual = rememberTorConnectionVisual(normal = palette.ink)
@@ -206,54 +261,13 @@ private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
                 tint = palette.accentGreen
             )
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        Text(
+            text = if (geohash != null) "#$geohash" else stringResource(R.string.section_nearby),
+            style = if (geohash != null) HeaderGeohashStyle else HeaderTitleStyle,
+            color = palette.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
-        ) {
-            Text(
-                text = if (geohash != null) "#$geohash" else stringResource(R.string.section_nearby),
-                style = if (geohash != null) HeaderGeohashStyle else HeaderTitleStyle,
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            // Right after the name, as in Place Feed: there are others to choose from.
-            Icon(
-                imageVector = PaperIcons.ChevronDown,
-                contentDescription = null,
-                tint = palette.inkFaint,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_spec_people),
-                contentDescription = stringResource(
-                    if (geohash != null) R.string.cd_geohash_participants else R.string.cd_connected_peers
-                ),
-                modifier = Modifier.size(16.dp),
-                tint = peopleTint
-            )
-            AnimatedCount(count = peopleCount, style = HeaderCountStyle, color = peopleTint)
-        }
-        if (bridgedCount > 0) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = PaperIcons.Mesh,
-                    contentDescription = stringResource(R.string.cd_bridged_peers, bridgedCount),
-                    modifier = Modifier.size(15.dp),
-                    tint = palette.accentPurple
-                )
-                AnimatedCount(count = bridgedCount, style = HeaderCountStyle, color = palette.accentPurple)
-            }
-        }
+        )
     }
 }

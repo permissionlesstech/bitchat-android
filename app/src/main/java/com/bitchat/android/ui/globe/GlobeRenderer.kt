@@ -32,10 +32,8 @@ internal class GlobeRenderer {
     private val landPath = Path()
     private val invertedLandPath = Path()
 
-    private val neighborFillPath = Path()
-    private val selectedFillPath = Path()
-    private val neighborStrokePath = SegmentPath()
-    private val selectedStrokePath = SegmentPath()
+    private val cellFillPath = Path()
+    private val cellStrokePath = SegmentPath()
 
     /**
      * Skia's edge rasterizer loses precision with path coordinates beyond ~32767px, which
@@ -146,9 +144,12 @@ internal class GlobeRenderer {
         drawPath(borderPath.path, color, style = Stroke(width = width))
     }
 
-    /** The selected cell and its neighbors; the selection is drawn last so it stays on top. */
+    /**
+     * The selected cell and its neighbors, and those still fading out; the selection is drawn last
+     * so it stays on top.
+     */
     fun DrawScope.drawGeohashGrid(
-        selected: String,
+        cells: List<GlobeCell>,
         projector: GlobeMath.PreciseProjector,
         cx: Float,
         cy: Float,
@@ -156,35 +157,47 @@ internal class GlobeRenderer {
         accent: Color,
         grid: Color
     ) {
-        neighborFillPath.rewind()
-        selectedFillPath.rewind()
-        neighborStrokePath.reset()
-        selectedStrokePath.reset()
-
-        addCell(selected, projector, cx, cy, r, selectedFillPath, selectedStrokePath)
-        for (cell in Geohash.neighborsSamePrecision(selected)) {
-            if (cell != selected) {
-                addCell(cell, projector, cx, cy, r, neighborFillPath, neighborStrokePath)
-            }
+        // Those that are fully there share one path, so a border between two is not drawn twice.
+        beginCells()
+        for (index in cells.indices) {
+            if (cells[index].neighborFrame == 1f) addCell(cells[index].bounds, projector, cx, cy, r)
         }
+        drawNeighborCells(grid, 1f)
+        for (index in cells.indices) {
+            val alpha = cells[index].neighborFrame
+            if (alpha <= 0f || alpha >= 1f) continue
+            beginCells()
+            addCell(cells[index].bounds, projector, cx, cy, r)
+            drawNeighborCells(grid, alpha)
+        }
+        for (index in cells.indices) {
+            val alpha = cells[index].selectedFrame
+            if (alpha <= 0f) continue
+            beginCells()
+            addCell(cells[index].bounds, projector, cx, cy, r)
+            drawPath(cellFillPath, accent.copy(alpha = 0.20f * alpha))
+            drawPath(cellStrokePath.path, accent.copy(alpha = 0.35f * alpha), style = SelectedGlow)
+            drawPath(cellStrokePath.path, accent.copy(alpha = accent.alpha * alpha), style = SelectedFrame)
+        }
+    }
 
-        drawPath(neighborFillPath, grid.copy(alpha = 0.05f))
-        drawPath(neighborStrokePath.path, grid, style = Stroke(width = 1.6f))
-        drawPath(selectedFillPath, accent.copy(alpha = 0.20f))
-        drawPath(selectedStrokePath.path, accent.copy(alpha = 0.35f), style = Stroke(width = 7f))
-        drawPath(selectedStrokePath.path, accent, style = Stroke(width = 3.2f))
+    private fun beginCells() {
+        cellFillPath.rewind()
+        cellStrokePath.reset()
+    }
+
+    private fun DrawScope.drawNeighborCells(grid: Color, alpha: Float) {
+        drawPath(cellFillPath, grid.copy(alpha = 0.05f * alpha))
+        drawPath(cellStrokePath.path, grid.copy(alpha = grid.alpha * alpha), style = NeighborFrame)
     }
 
     private fun addCell(
-        cell: String,
+        b: Geohash.Bounds,
         projector: GlobeMath.PreciseProjector,
         cx: Float,
         cy: Float,
-        r: Float,
-        fillPath: Path,
-        strokePath: SegmentPath
+        r: Float
     ) {
-        val b = Geohash.decodeToBounds(cell)
         val spanLat = b.latMax - b.latMin
         val spanLon = b.lonMax - b.lonMin
         val steps = ceil(spanLat / 1.5).toInt().coerceIn(4, 48)
@@ -208,14 +221,18 @@ internal class GlobeRenderer {
 
         buildFillPolygon(projected, count, cx, cy, r, polygon)
         val clipped = clipPolygon(polygon, clip, clipBufferA, clipBufferB)
-        if (clipped.size >= 3) fillPath.addPolygon(clipped, counterClockwise = true)
-        strokePath.addProjectedLine(projected, count, closed = true, cx, cy, r, clip)
+        if (clipped.size >= 3) cellFillPath.addPolygon(clipped, counterClockwise = true)
+        cellStrokePath.addProjectedLine(projected, count, closed = true, cx, cy, r, clip)
     }
 
     private fun ensureProjected(points: Int) {
         if (projected.size < points * 3) projected = FloatArray(points * 3)
     }
 }
+
+private val NeighborFrame = Stroke(width = 1.6f)
+private val SelectedGlow = Stroke(width = 7f)
+private val SelectedFrame = Stroke(width = 3.2f)
 
 /** A point counts as on the near side once it has turned this far toward the viewer. */
 internal const val FRONT_COS = 0.005f

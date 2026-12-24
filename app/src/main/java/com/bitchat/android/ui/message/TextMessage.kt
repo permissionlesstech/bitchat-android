@@ -13,10 +13,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.ui.composer.CashuPaymentChip
 import com.bitchat.android.ui.replies.QuotedMessagePreview
 import com.bitchat.android.ui.replies.ShownQuote
@@ -104,12 +104,13 @@ private fun PaperTextMessage(
     val palette = LocalPaperPalette.current
     // A few emoji alone need no card. A reply keeps it for its quote, a failed send for its frame.
     val emojiSize = remember(displayMessage.content) { emojiOnlySize(displayMessage.content) }
-    val isBareEmoji = emojiSize != null && quoteBlock == null &&
-        message.deliveryStatus !is DeliveryStatus.Failed
+    val isBareEmoji = emojiSize != null && quoteBlock == null
     // Matches PaperMessageFrame: a failed send sits on a plain card, so its text uses card colours.
     // So do bare emoji, which lie on the paper: some are drawn in the colour of the text.
-    val onInk = isSelf && !isBareEmoji && message.deliveryStatus !is DeliveryStatus.Failed
-    val style = remember(palette, onInk) { paperBubbleStyle(palette, onInk) }
+    val onInk = isSelf && !isBareEmoji
+    val failedFraction = failedFraction(message, isSelf)
+    val style = remember(palette, onInk, failedFraction) { paperBubbleStyle(palette, onInk, failedFraction) }
+    val cardPresence = if (isBareEmoji) failedFraction else 1f
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val bodyText = remember(displayMessage, currentUserNickname, palette, style, mentionPeerIdentities) {
@@ -134,19 +135,16 @@ private fun PaperTextMessage(
         onNicknameClick = onNicknameClick,
         onLongPress = onLongPress,
         modifier = modifier,
-        card = (hasBody || quoteBlock != null) && !isBareEmoji,
+        card = hasBody || quoteBlock != null,
+        cardOnlyOnceFailed = isBareEmoji,
         below = below,
     ) {
         // A payment with no words has no card: an empty padded column would push its ticket down.
         if (hasBody || quoteBlock != null) Column(
-            modifier = if (isBareEmoji) {
-                Modifier.padding(horizontal = 4.dp)
-            } else {
-                Modifier.padding(
-                    horizontal = ChatVisualTokens.BubblePaddingHorizontal,
-                    vertical = ChatVisualTokens.BubblePaddingVertical,
-                )
-            },
+            modifier = Modifier.padding(
+                horizontal = lerp(4.dp, ChatVisualTokens.BubblePaddingHorizontal, cardPresence),
+                vertical = lerp(0.dp, ChatVisualTokens.BubblePaddingVertical, cardPresence),
+            ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             quoteBlock?.invoke()

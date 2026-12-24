@@ -58,6 +58,8 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -90,7 +92,8 @@ internal fun NetworkCardRow(
 
 /**
  * The one row layout of the network sheet: an avatar, a [title] line and optional [details].
- * Avatars share one slot, so names line up across the whole sheet.
+ * Avatars share one slot, so names line up across the whole sheet. What comes and goes in the
+ * [details] brings its own gap to the rest.
  */
 @Composable
 internal fun NetworkRow(
@@ -118,20 +121,17 @@ internal fun NetworkRow(
         horizontalArrangement = Arrangement.spacedBy(AvatarGutter)
     ) {
         Box(modifier = Modifier.width(PeerAvatarSize), contentAlignment = Alignment.Center) { avatar() }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = title
             )
-            if (details != null) {
+            PaperReveal(details) { shown ->
                 Row(
+                    modifier = Modifier.padding(top = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    content = details
+                    content = shown
                 )
             }
         }
@@ -162,9 +162,9 @@ internal fun RowScope.NetworkName(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
-        if (suffix.isNotEmpty()) {
+        PaperReveal(suffix.takeIf { it.isNotEmpty() }, style = PaperRevealStyle.Inline) { shown ->
             Text(
-                text = suffix,
+                text = shown,
                 style = suffixStyle,
                 color = LocalPaperPalette.current.inkFaint,
                 maxLines = 1,

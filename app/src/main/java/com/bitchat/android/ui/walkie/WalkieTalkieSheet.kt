@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,9 +77,10 @@ fun WalkieTalkieContent(
     val channel = channels.getOrElse(selectedIndex) { target }
 
     // The chip under the centre of the rail, which runs ahead of the tuned one while dragging.
-    var focusIndex by remember { mutableIntStateOf(selectedIndex) }
-    LaunchedEffect(selectedIndex) { focusIndex = selectedIndex }
-    val focus = channels.getOrElse(focusIndex) { channel }
+    // Kept by its key, as someone coming into range moves the others along.
+    var focusKey by remember { mutableStateOf(channel.channelKey) }
+    LaunchedEffect(channel.channelKey) { focusKey = channel.channelKey }
+    val focus = channels.firstOrNull { it.channelKey == focusKey } ?: channel
 
     TunedGroupEffects(channel, around, viewModel, onDismiss)
     val status = walkieChannelStatus(channel, around, liveVoiceEnabled, viewModel)
@@ -134,7 +134,7 @@ fun WalkieTalkieContent(
                     hold.outcome = null
                 }
             },
-            onFocus = { focusIndex = it }
+            onFocus = { index -> channels.getOrNull(index)?.let { focusKey = it.channelKey } }
         )
 
         Spacer(Modifier.height(12.dp))

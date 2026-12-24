@@ -48,6 +48,7 @@ internal class ComposerRecordingState {
         isLive = live
         isFull = false
         elapsedMs = 0L
+        amplitude = 0
     }
 
     fun measure(amplitude: Int, elapsedMs: Long) {
@@ -59,9 +60,12 @@ internal class ComposerRecordingState {
         isFull = true
     }
 
+    /**
+     * The time and the mark for live stay as they are while they fade out. The next recording
+     * starts them anew.
+     */
     fun finish() {
         isRecording = false
-        isLive = false
     }
 
     /**
@@ -70,9 +74,6 @@ internal class ComposerRecordingState {
      */
     fun cancel() {
         isRecording = false
-        isLive = false
-        amplitude = 0
-        elapsedMs = 0L
     }
 
     fun isOverCancel(position: Offset, density: Density): Boolean {

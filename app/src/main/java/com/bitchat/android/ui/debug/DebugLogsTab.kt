@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.debug
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,10 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
@@ -27,12 +32,14 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
+import com.bitchat.android.core.ui.component.paper.itemMotion
 import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorLogLine
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.ui.settings.torStatusDisplay
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import java.text.SimpleDateFormat
@@ -71,10 +78,11 @@ internal fun LazyListScope.debugLogsTab(
     onSelectSource: (DebugLogSource) -> Unit,
     lines: List<DebugLogLine>,
     emptyText: String,
+    arranged: ArrangedItems<*>,
     formatTime: (Long) -> String
 ) {
     item(key = "log_source") {
-        Box(Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = PaperSpacing.Group)) {
+        Box(itemMotion(arranged).padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = PaperSpacing.Group)) {
             PaperSegmented(
                 options = DebugLogSource.entries,
                 selected = source,
@@ -89,31 +97,34 @@ internal fun LazyListScope.debugLogsTab(
         }
     }
     item(key = "log_control:$source") {
-        Box(Modifier.padding(top = 12.dp)) {
+        Box(itemMotion(arranged).padding(top = 12.dp)) {
             when (source) {
                 DebugLogSource.MESH -> VerboseLoggingCard(manager)
                 DebugLogSource.TOR -> TorStatusCard()
             }
         }
     }
-    item(key = "log_header:$source") {
-        DebugSectionHeader(
-            label = stringResource(R.string.debug_debug_console),
-            actionLabel = stringResource(R.string.debug_clear),
-            actionEnabled = lines.isNotEmpty(),
-            onAction = {
-                when (source) {
-                    DebugLogSource.MESH -> manager.clearDebugMessages()
-                    DebugLogSource.TOR -> ArtiTorManager.getInstance().log.clear()
+    item(key = "log_header") {
+        Box(itemMotion(arranged)) {
+            DebugSectionHeader(
+                label = stringResource(R.string.debug_debug_console),
+                actionLabel = stringResource(R.string.debug_clear),
+                actionEnabled = lines.isNotEmpty(),
+                onAction = {
+                    when (source) {
+                        DebugLogSource.MESH -> manager.clearDebugMessages()
+                        DebugLogSource.TOR -> ArtiTorManager.getInstance().log.clear()
+                    }
                 }
-            }
-        )
+            )
+        }
     }
     debugCardItems(
         keyPrefix = "log:$source",
         items = lines,
         key = { it.id },
-        emptyText = emptyText
+        emptyText = emptyText,
+        arranged = arranged
     ) { index, line ->
         LogRow(line, isFirst = index == 0, isLast = index == lines.lastIndex, formatTime = formatTime)
     }
@@ -175,15 +186,13 @@ private fun LogRow(
     formatTime: (Long) -> String
 ) {
     val palette = LocalPaperPalette.current
+    val spec = tween<Dp>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+    val top by animateDpAsState(if (isFirst) 14.dp else 3.dp, spec, label = "logRowTop")
+    val bottom by animateDpAsState(if (isLast) 14.dp else 3.dp, spec, label = "logRowBottom")
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                start = PaperSpacing.Card,
-                end = PaperSpacing.Card,
-                top = if (isFirst) 14.dp else 3.dp,
-                bottom = if (isLast) 14.dp else 3.dp
-            ),
+            .padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = top, bottom = bottom),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(

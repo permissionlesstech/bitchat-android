@@ -36,6 +36,7 @@ import com.bitchat.android.core.ui.ComposerIconSize
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.animatePaperColorAsState
@@ -215,12 +216,14 @@ internal fun BridgeScopeButton(
                 role = Role.Button
             ) { isMenuOpen = true }
         ) { tint ->
-            Icon(
-                imageVector = if (nearbyOnly) PaperIcons.RadioTower else PaperIcons.Mesh,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(ComposerIconSize)
-            )
+            PaperSwap(nearbyOnly) { shown ->
+                Icon(
+                    imageVector = if (shown) PaperIcons.RadioTower else PaperIcons.Mesh,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(ComposerIconSize)
+                )
+            }
         }
         PaperDropdownMenu(
             expanded = isMenuOpen,

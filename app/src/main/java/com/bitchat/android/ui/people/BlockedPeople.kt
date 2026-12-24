@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.people
 
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -26,6 +28,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -97,13 +100,14 @@ internal fun rememberBlockedPeople(viewModel: ChatViewModel): List<BlockedPerson
 /** The people we blocked, each with the way to unblock them. Nothing at all while there is nobody. */
 internal fun LazyListScope.blockedPeopleItems(
     people: List<BlockedPerson>,
+    arranged: ArrangedItems<*>,
     onUnblock: (BlockedPerson) -> Unit
 ) {
     if (people.isEmpty()) return
     item(key = "blocked") {
         PaperSectionHeader(
             text = stringResource(R.string.place_feed_settings_blocked),
-            modifier = Modifier
+            modifier = itemMotion(arranged)
                 .padding(horizontal = PaperSpacing.Screen)
                 .padding(top = PaperSpacing.Group)
         )
@@ -112,10 +116,12 @@ internal fun LazyListScope.blockedPeopleItems(
         PaperCardSlice(
             isFirst = index == 0,
             isLast = index == people.lastIndex,
-            modifier = Modifier.animateItem()
+            modifier = itemMotion(arranged)
         ) {
             Column {
-                if (index > 0) PaperDivider(startInset = PaperSpacing.Card + PeerAvatarSize + 14.dp)
+                PaperReveal(index > 0) {
+                    PaperDivider(startInset = PaperSpacing.Card + PeerAvatarSize + 14.dp)
+                }
                 BlockedPersonRow(person, onUnblock = { onUnblock(person) })
             }
         }

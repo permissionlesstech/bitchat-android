@@ -36,12 +36,14 @@ internal fun GroupSheetButton(text: String, isEnabled: Boolean, onClick: () -> U
 internal fun GroupSheet(
     @StringRes title: Int,
     onDismiss: () -> Unit,
+    isOpen: Boolean = true,
     /** Stays below the list, above the keyboard. */
     bottomBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
     BitchatBottomSheet(
         onDismissRequest = onDismiss,
+        isOpen = isOpen,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         TitledList(title, onDismiss, bottomBar, content = content)

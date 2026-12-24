@@ -57,6 +57,7 @@ internal fun EmojiCell(
     isMine: Boolean,
     tones: SkinTonePopupState,
     onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
@@ -77,7 +78,7 @@ internal fun EmojiCell(
     }
 
     Box(
-        Modifier
+        modifier
             .aspectRatio(1f)
             .padding(1.dp)
             .onPlaced { placement[0] = it }

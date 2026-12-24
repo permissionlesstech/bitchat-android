@@ -44,6 +44,8 @@ import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
+import com.bitchat.watch.ui.WearSwap
+import com.bitchat.watch.ui.easedCountWidth
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import kotlin.math.PI
 import kotlin.math.sin
@@ -121,12 +123,15 @@ internal fun WalkieChannelLine(
                         style = ChatVisualTokens.SystemActionStyle,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
+                        modifier = Modifier.easedCountWidth(),
                     )
                 }
             }
         }
     }
 }
+
+private data class WalkieDetail(val text: String, val isClock: Boolean)
 
 /** Headline and detail under the pad: what the radio is doing, and the clock while on air. */
 @Composable
@@ -192,14 +197,20 @@ internal fun WalkieStatus(
                 )
             }
         }
-        Text(
-            text = detail,
-            style = ChatVisualTokens.TimestampStyle,
-            color = if (transmitting) colors.onSurface.copy(alpha = 0.8f) else palette.textTertiary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
+        WearSwap(
+            state = WalkieDetail(detail, isClock = transmitting),
             modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
-        )
+            // The clock ticks in place.
+            contentKey = { if (it.isClock) null else it.text },
+        ) { shown ->
+            Text(
+                text = shown.text,
+                style = ChatVisualTokens.TimestampStyle,
+                color = if (shown.isClock) colors.onSurface.copy(alpha = 0.8f) else palette.textTertiary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }
 

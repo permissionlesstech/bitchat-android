@@ -18,7 +18,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.people.PeerAvatar
 import com.bitchat.android.ui.people.PeerAvatarSize
 import com.bitchat.android.ui.people.groupMemberColor
@@ -53,10 +56,7 @@ internal fun GroupPersonRow(
             color = if (isSelf) palette.accentOrange else groupMemberColor(fingerprint, palette),
             modifier = Modifier.clearAndSetSemantics { }
         )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
@@ -64,13 +64,15 @@ internal fun GroupPersonRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (details.isNotEmpty()) {
+            PaperReveal(details.ifEmpty { null }) { shown ->
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(top = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (detailDot != null) PaperDot(color = detailDot, size = 6.dp)
-                    MonoLabel(text = details)
+                    PaperReveal(detailDot, style = PaperRevealStyle.Inline) { color ->
+                        PaperDot(color = color, modifier = Modifier.padding(end = 6.dp), size = 6.dp)
+                    }
+                    PaperSwap(shown) { MonoLabel(text = it) }
                 }
             }
         }

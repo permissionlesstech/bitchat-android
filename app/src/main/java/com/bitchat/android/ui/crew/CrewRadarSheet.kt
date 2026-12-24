@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +49,6 @@ import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.crew.CrewCheckInStatus
-import com.bitchat.android.groups.crew.CrewRadarStore
 import com.bitchat.android.groups.crew.CrewShareDuration
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
@@ -69,7 +69,9 @@ internal fun CrewRadarSheet(
     group: BitchatGroup,
     myFingerprint: String,
     accessPrompts: AccessPromptsViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Set to false to close it from the outside: it slides down, then calls [onDismiss]. */
+    isOpen: Boolean = true
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as Application
@@ -107,7 +109,7 @@ internal fun CrewRadarSheet(
     var confirming by remember { mutableStateOf<CrewCheckInStatus?>(null) }
     // Asked after a call for help has gone out, so that it never holds one back.
     var offersSharing by rememberSaveable(group.peerID) { mutableStateOf(false) }
-    val listState = rememberCrewAlertListState(CrewRadarStore.urgent(pins, myFingerprint).map { it.fingerprint })
+    val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     val state = CrewRadarState(
@@ -174,6 +176,7 @@ internal fun CrewRadarSheet(
 
     BitchatBottomSheet(
         onDismissRequest = onDismiss,
+        isOpen = isOpen,
         // The list runs on behind the navigation bar and pads itself.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
@@ -192,8 +195,7 @@ internal fun CrewRadarSheet(
                     end = PaperSpacing.Screen,
                     top = 8.dp,
                     bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                )
             ) {
                 crewRadarItems(state, center, actions, heading = { heading.value })
             }

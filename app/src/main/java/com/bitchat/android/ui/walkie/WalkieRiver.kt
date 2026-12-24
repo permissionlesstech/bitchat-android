@@ -3,8 +3,10 @@ package com.bitchat.android.ui.walkie
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -12,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.currentCoroutineContext
 
 /**
  * How one voice looks on the river: its colour and the name on the flag planted at the start of
@@ -52,16 +55,21 @@ internal fun WalkieRiver(
         TextStyle(fontFamily = colors.nameFont, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
     }
     val flags = remember(labelStyle) { RiverFlags(labelStyle) }
+    val tags = remember(buffer) { RiverTags() }
+    LaunchedEffect(tags) { tags.durationScale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f }
 
     // Offscreen, so overlapping voices add up against each other rather than against the screen.
     Canvas(modifier = modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-        val frame = RiverFrame(this, buffer, styleOf, frameTimeMs(), colors)
+        val now = frameTimeMs()
+        val frame = RiverFrame(this, buffer, styleOf, now, colors)
         val idle = idleAlpha().coerceIn(0f, 1f)
         frame.drawSilence(idle)
+        tags.begin(now)
         if (buffer.newestColumn >= 0) {
             val oldestVisible = frame.drawVoices()
-            frame.drawFlags(flags, textMeasurer, oldestVisible)
+            frame.drawFlags(flags, tags, textMeasurer, oldestVisible)
         }
+        tags.end()
         frame.drawNow(nowColor(), idle)
     }
 }

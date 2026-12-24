@@ -45,7 +45,7 @@ internal fun DrawScope.drawKey(
     cancel: Float,
     level: Float,
     progress: Float,
-    ringsOn: Float,
+    ring: Float,
     breath: Float,
     climb: Float,
     sent: Float,
@@ -106,10 +106,10 @@ internal fun DrawScope.drawKey(
             center = center,
             style = Stroke(width = RingThickness.toPx())
         )
-        val remaining = 360f * (1f - progress) * ringsOn * (1f - cancel)
-        if (remaining > 0.5f) {
+        val remaining = 360f * (1f - progress) * (1f - cancel)
+        if (remaining > 0.5f && ring > 0f) {
             drawArc(
-                color = accent,
+                color = accent.copy(alpha = accent.alpha * ring),
                 startAngle = -90f + 360f * progress,
                 sweepAngle = remaining,
                 useCenter = false,

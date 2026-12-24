@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.walkie
 
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -87,46 +89,52 @@ internal fun ChannelLine(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (showName || detail.isNotEmpty()) {
+        PaperReveal(visible = showName || detail.isNotEmpty(), style = PaperRevealStyle.Inline) {
             Box(
                 Modifier
+                    .padding(end = 8.dp)
                     .size(6.dp)
                     .graphicsLayer { alpha = dotAlpha }
                     .clip(CircleShape)
                     .background(dotColor)
             )
-            Spacer(Modifier.width(8.dp))
         }
-        if (showName) {
-            AnimatedContent(
-                targetState = Triple(name, color, isPrivate),
-                transitionSpec = {
-                    (fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 }) togetherWith
-                        (fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 }) using
-                        SizeTransform(clip = false)
-                },
-                label = "walkieChannelName"
-            ) { (label, tint, locked) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = label,
-                        style = style,
-                        fontFamily = walkieDeckColors().nameFont,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (locked) {
-                        Spacer(Modifier.width(4.dp))
-                        Canvas(Modifier.size(8.dp, 10.dp)) {
-                            drawLock(tertiary, left = (size.width - 7.dp.toPx()) / 2f, centerY = size.height / 2f + 1.dp.toPx())
+        PaperReveal(Triple(name, color, isPrivate).takeIf { showName }, style = PaperRevealStyle.Inline) { shown ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedContent(
+                    targetState = shown,
+                    transitionSpec = {
+                        (fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 }) togetherWith
+                            (fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 }) using
+                            SizeTransform(clip = false)
+                    },
+                    label = "walkieChannelName"
+                ) { (label, tint, locked) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = label,
+                            style = style,
+                            fontFamily = walkieDeckColors().nameFont,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (locked) {
+                            Spacer(Modifier.width(4.dp))
+                            Canvas(Modifier.size(8.dp, 10.dp)) {
+                                drawLock(
+                                    tertiary,
+                                    left = (size.width - 7.dp.toPx()) / 2f,
+                                    centerY = size.height / 2f + 1.dp.toPx()
+                                )
+                            }
                         }
                     }
                 }
-            }
-            if (detail.isNotEmpty()) {
-                Text(" · ", style = style, fontFamily = BitchatFontFamily, color = tertiary)
+                PaperReveal(visible = detail.isNotEmpty(), style = PaperRevealStyle.Inline) {
+                    Text(" · ", style = style, fontFamily = BitchatFontFamily, color = tertiary)
+                }
             }
         }
         AnimatedContent(

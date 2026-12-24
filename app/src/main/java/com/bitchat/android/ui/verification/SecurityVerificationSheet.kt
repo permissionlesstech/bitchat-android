@@ -2,8 +2,10 @@ package com.bitchat.android.ui.verification
 
 import com.bitchat.android.conversations.ContactDirectory
 import com.bitchat.android.core.ui.ConfirmationDialog
+import androidx.compose.animation.core.tween
 import com.bitchat.android.core.ui.component.paper.onHold
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,14 +54,17 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.people.conversationSecurityLabel
 import com.bitchat.android.ui.people.isFailedSession
 import com.bitchat.android.ui.people.resolveConversationSessionState
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 
 private data class SecurityStatusInfo(
     val text: String,
@@ -201,6 +205,9 @@ private fun SecurityStatusCard(
     statusInfo: SecurityStatusInfo
 ) {
     val palette = LocalPaperPalette.current
+    val iconTint by animatePaperColorAsState(
+        statusInfo.tint, tween(BitchatMotion.STANDARD_MS), "securityStatusIcon"
+    )
     PaperCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -210,7 +217,7 @@ private fun SecurityStatusCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            PaperRowIcon(icon = statusInfo.icon, tint = statusInfo.tint)
+            PaperRowIcon(icon = statusInfo.icon, tint = iconTint)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -222,10 +229,12 @@ private fun SecurityStatusCard(
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
-                MonoLabel(
-                    text = statusInfo.text,
-                    color = if (statusInfo.emphasized) statusInfo.tint else palette.inkFaint
-                )
+                PaperSwap(statusInfo, contentKey = { it.text }) { shown ->
+                    MonoLabel(
+                        text = shown.text,
+                        color = if (shown.emphasized) shown.tint else palette.inkFaint
+                    )
+                }
             }
         }
     }
@@ -244,69 +253,72 @@ private fun SecurityVerificationActions(
     val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (canStartHandshake) {
+        PaperReveal(canStartHandshake) {
             PaperButton(
                 text = stringResource(R.string.fingerprint_start_handshake),
-                onClick = onStartHandshake,
+                onClick = { if (canStartHandshake) onStartHandshake() },
                 style = PaperButtonStyle.Primary,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
             )
         }
 
-        if (isVerified) {
-            VerificationStatusRow(
-                icon = PaperIcons.BadgeCheck,
-                tint = palette.accentGreen,
-                text = stringResource(R.string.fingerprint_verified_label),
-                textTint = palette.accentGreen,
-            )
-            Text(
-                text = stringResource(R.string.fingerprint_verified_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.inkMuted,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            PaperButton(
-                text = stringResource(R.string.verify_remove),
-                onClick = { fingerprint?.let(onUnverify) },
-                style = PaperButtonStyle.Destructive,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            VerificationStatusRow(
-                icon = PaperIcons.ShieldAlert,
-                tint = palette.inkMuted,
-                text = stringResource(R.string.fingerprint_not_verified_label),
-                textTint = palette.ink,
-            )
-            Text(
-                text = stringResource(R.string.fingerprint_not_verified_message_fmt, displayName),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.inkMuted,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                textAlign = TextAlign.Center
-            )
-            if (fingerprint != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                PaperButton(
-                    text = stringResource(R.string.fingerprint_mark_verified),
-                    onClick = { onVerify(fingerprint) },
-                    style = PaperButtonStyle.Primary,
-                    leadingIcon = PaperIcons.BadgeCheck,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        // The buttons do nothing any more once their side is on its way out.
+        PaperSwap(isVerified) { shown ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (shown) {
+                    VerificationStatusRow(
+                        icon = PaperIcons.BadgeCheck,
+                        tint = palette.accentGreen,
+                        text = stringResource(R.string.fingerprint_verified_label),
+                        textTint = palette.accentGreen,
+                    )
+                    VerificationExplanation(stringResource(R.string.fingerprint_verified_message))
+                    PaperButton(
+                        text = stringResource(R.string.verify_remove),
+                        onClick = { if (isVerified) fingerprint?.let(onUnverify) },
+                        style = PaperButtonStyle.Destructive,
+                        modifier = Modifier.fillMaxWidth().padding(top = VerificationButtonGap)
+                    )
+                } else {
+                    VerificationStatusRow(
+                        icon = PaperIcons.ShieldAlert,
+                        tint = palette.inkMuted,
+                        text = stringResource(R.string.fingerprint_not_verified_label),
+                        textTint = palette.ink,
+                    )
+                    VerificationExplanation(
+                        stringResource(R.string.fingerprint_not_verified_message_fmt, displayName)
+                    )
+                    PaperReveal(fingerprint) { theirs ->
+                        PaperButton(
+                            text = stringResource(R.string.fingerprint_mark_verified),
+                            onClick = { if (!isVerified && fingerprint != null) onVerify(theirs) },
+                            style = PaperButtonStyle.Primary,
+                            leadingIcon = PaperIcons.BadgeCheck,
+                            modifier = Modifier.fillMaxWidth().padding(top = VerificationButtonGap)
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+private val VerificationButtonGap = 28.dp
+
+@Composable
+private fun VerificationExplanation(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalPaperPalette.current.inkMuted,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = 12.dp),
+        textAlign = TextAlign.Center
+    )
 }
 
 /** Asks first: getting the verification back takes comparing or scanning the codes again. */
@@ -364,58 +376,60 @@ private fun FingerprintBlock(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         MonoLabel(text = title, style = PaperType.monoSection)
-        if (fingerprint != null) {
-            Box {
-                Text(
-                    text = formatFingerprint(fingerprint),
-                    style = PaperType.monoValue.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
-                        letterSpacing = 0.04.em,
-                        // A line of digits only would otherwise read right to left in RTL.
-                        textDirection = TextDirection.Ltr
-                    ),
-                    color = palette.ink,
-                    textAlign = TextAlign.Center,
+        PaperSwap(fingerprint) { shown ->
+            if (shown != null) {
+                Box {
+                    Text(
+                        text = formatFingerprint(shown),
+                        style = PaperType.monoValue.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 22.sp,
+                            letterSpacing = 0.04.em,
+                            // A line of digits only would otherwise read right to left in RTL.
+                            textDirection = TextDirection.Ltr
+                        ),
+                        color = palette.ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(palette.sunken, PaperShapes.Well)
+                            .onHold { showMenu = true }
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                    )
+                    PaperDropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        actions = listOf(
+                            PaperMenuAction(
+                                title = stringResource(R.string.fingerprint_copy),
+                                icon = PaperIcons.Copy,
+                                onClick = { clipboardManager.setText(AnnotatedString(shown)) }
+                            )
+                        )
+                    )
+                }
+            } else {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.sunken, PaperShapes.Well)
-                        .onHold { showMenu = true }
                         .padding(horizontal = 12.dp, vertical = 14.dp),
-                )
-                PaperDropdownMenu(
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false },
-                    actions = listOf(
-                        PaperMenuAction(
-                            title = stringResource(R.string.fingerprint_copy),
-                            icon = PaperIcons.Copy,
-                            onClick = { clipboardManager.setText(AnnotatedString(fingerprint)) }
-                        )
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = PaperIcons.RefreshCw,
+                        contentDescription = null,
+                        tint = palette.inkMuted,
+                        modifier = Modifier.size(16.dp)
                     )
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.sunken, PaperShapes.Well)
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = PaperIcons.RefreshCw,
-                    contentDescription = null,
-                    tint = palette.inkMuted,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = stringResource(R.string.fingerprint_pending),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.inkMuted
-                )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.fingerprint_pending),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkMuted
+                    )
+                }
             }
         }
     }

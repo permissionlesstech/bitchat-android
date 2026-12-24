@@ -88,7 +88,7 @@ internal fun WalkieOutcomeFeedback(transmitter: WalkieTransmitter, hold: WalkieH
     }
 }
 
-/** Runs the clock of the current hold, and winds it back once nothing is on air. */
+/** Runs the clock of the current hold, and disarms its cancel once nothing is on air. */
 @Composable
 internal fun WalkieHoldClock(transmitState: WalkieTransmitState, hold: WalkieHoldState) {
     val context = LocalContext.current
@@ -101,9 +101,6 @@ internal fun WalkieHoldClock(transmitState: WalkieTransmitState, hold: WalkieHol
         }
     }
     LaunchedEffect(transmitState) {
-        if (transmitState == WalkieTransmitState.Idle) {
-            hold.cancelArmed = false
-            hold.elapsedMs = 0L
-        }
+        if (transmitState == WalkieTransmitState.Idle) hold.cancelArmed = false
     }
 }

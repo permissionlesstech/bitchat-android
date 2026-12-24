@@ -1,6 +1,8 @@
 package com.bitchat.android.ui.walkie
 
 import androidx.compose.ui.platform.LocalDensity
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.features.walkie.WalkieTalkieRules
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.Animatable
@@ -145,7 +147,10 @@ internal fun WalkieKey(
                 )
             }
     ) {
+        // What was left of the ring stays while it fades out.
+        val lastProgress = remember { floatArrayOf(0f) }
         Canvas(Modifier.fillMaxWidth().height(WalkieKeyHeight)) {
+            if (transmitting) lastProgress[0] = progress().coerceIn(0f, 1f)
             drawKey(
                 colors = colors,
                 accent = motion.accent.value,
@@ -153,8 +158,8 @@ internal fun WalkieKey(
                 lit = motion.lit.value,
                 cancel = motion.cancel.value,
                 level = motion.level.value,
-                progress = if (transmitting) progress().coerceIn(0f, 1f) else 0f,
-                ringsOn = if (transmitting) 1f else 0f,
+                progress = lastProgress[0],
+                ring = motion.ring.value,
                 breath = if (mode == KeyMode.IDLE && !fingerDown) motion.breath.value else 1f,
                 climb = motion.climb.value,
                 sent = sentPulse(),
@@ -205,6 +210,7 @@ private data class KeyMotion(
     val cancel: State<Float>,
     val accent: State<Color>,
     val level: State<Float>,
+    val ring: State<Float>,
     val breath: State<Float>,
     val climb: State<Float>
 )
@@ -258,6 +264,12 @@ private fun rememberKeyMotion(
         }
     }
 
+    val ring = animateFloatAsState(
+        targetValue = if (mode != KeyMode.IDLE) 1f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "walkieKeyRing"
+    )
+
     // At rest the microphone breathes, inviting a press; when cancel is armed the chevrons climb.
     val clock = rememberInfiniteTransition(label = "walkieKeyClock")
     val breath = clock.animateFloat(
@@ -272,7 +284,7 @@ private fun rememberKeyMotion(
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
         label = "walkieKeyClimb"
     )
-    return KeyMotion(travel.asState(), lit, cancel, glowColor, meter.asState(), breath, climb)
+    return KeyMotion(travel.asState(), lit, cancel, glowColor, meter.asState(), ring, breath, climb)
 }
 
 /** Follows one hold after another; [onRelease] ends every hold whose [onPress] returned true. */
@@ -329,9 +341,9 @@ private fun Readout(readout: KeyReadout, valueColor: Color, colors: WalkieDeckCo
             .clearAndSetSemantics { },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (readout.value.isNotEmpty()) {
+        PaperReveal(readout.value.takeIf { it.isNotEmpty() }, style = PaperRevealStyle.Overlay) { value ->
             Text(
-                text = readout.value,
+                text = value,
                 fontFamily = BitchatFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp,
