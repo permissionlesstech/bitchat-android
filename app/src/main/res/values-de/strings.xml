@@ -997,19 +997,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">bitchat herunterladen</string>
-    <string name="hotspot_page_subtitle">Sichere Nachrichten über das Mesh</string>
-    <string name="hotspot_page_version">Version</string>
-    <string name="hotspot_page_version_unknown">Unbekannt</string>
-    <string name="hotspot_page_size">Größe</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">Installationsanleitung</string>
-    <string name="hotspot_page_step_1">Tippe oben auf den Download-Button</string>
-    <string name="hotspot_page_step_2">Warte, bis der Download abgeschlossen ist</string>
-    <string name="hotspot_page_step_3">Öffne die heruntergeladene APK-Datei</string>
-    <string name="hotspot_page_step_4">Falls du dazu aufgefordert wirst, erlaube deinem Browser das „Installieren unbekannter Apps“</string>
-    <string name="hotspot_page_step_5">Folge den Anweisungen zur Installation</string>
-    <string name="hotspot_page_note_title">Hinweis:</string>
-    <string name="hotspot_page_note_body">Falls du bitchat schon installiert hast, musst du es vor der Installation dieser Version eventuell erst deinstallieren. Sichere bei Bedarf vorher deine Daten.</string>
+    <string name="hotspot_page_offline">Ganz ohne Internet</string>
+    <string name="hotspot_page_steps_title">Nach dem Download</string>
+    <string name="hotspot_page_step_1_title">Öffne die Datei</string>
+    <string name="hotspot_page_step_1_body">Du findest sie in den Downloads deines Browsers.</string>
+    <string name="hotspot_page_step_2_title">Erlaube es, falls Android fragt</string>
+    <string name="hotspot_page_step_2_body">Aktiviere „Installieren unbekannter Apps“ für deinen Browser.</string>
+    <string name="hotspot_page_step_3_title">Tippe auf „Installieren“</string>
+    <string name="hotspot_page_step_3_body">Öffne dann bitchat und sag hi.</string>
+    <string name="hotspot_page_note_title">Hast du bitchat schon?</string>
+    <string name="hotspot_page_note_body">Eventuell musst du es erst deinstallieren. Dabei werden die Nachrichten darin gelöscht.</string>
     <string name="hotspot_page_apk_missing">APK-Datei nicht gefunden</string>
 
     <!-- Offline app sharing over a hotspot -->

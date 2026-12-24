@@ -986,19 +986,17 @@
 
     <!-- The page a visitor downloads the app from over the hotspot -->
     <string name="hotspot_page_download">bitchat 다운로드</string>
-    <string name="hotspot_page_subtitle">안전한 메시 메신저</string>
-    <string name="hotspot_page_version">버전</string>
-    <string name="hotspot_page_version_unknown">알 수 없음</string>
-    <string name="hotspot_page_size">크기</string>
     <string name="hotspot_page_size_mb">%1$d MB</string>
-    <string name="hotspot_page_steps_title">설치 안내</string>
-    <string name="hotspot_page_step_1">위의 다운로드 버튼을 탭하세요</string>
-    <string name="hotspot_page_step_2">다운로드가 끝날 때까지 기다리세요</string>
-    <string name="hotspot_page_step_3">다운로드한 APK 파일을 여세요</string>
-    <string name="hotspot_page_step_4">안내가 나타나면 브라우저에 대해 \'알 수 없는 앱 설치\'를 허용하세요</string>
-    <string name="hotspot_page_step_5">화면의 설치 안내를 따르세요</string>
-    <string name="hotspot_page_note_title">참고:</string>
-    <string name="hotspot_page_note_body">bitchat이 이미 설치되어 있다면 이 버전을 설치하기 전에 먼저 제거해야 할 수 있습니다. 필요하면 데이터를 백업해 두세요.</string>
+    <string name="hotspot_page_offline">인터넷 필요 없음</string>
+    <string name="hotspot_page_steps_title">다운로드한 후</string>
+    <string name="hotspot_page_step_1_title">파일 열기</string>
+    <string name="hotspot_page_step_1_body">브라우저의 다운로드 목록에 있습니다.</string>
+    <string name="hotspot_page_step_2_title">Android에서 물으면 허용하기</string>
+    <string name="hotspot_page_step_2_body">브라우저에 대해 \'알 수 없는 앱 설치\'를 켜세요.</string>
+    <string name="hotspot_page_step_3_title">\'설치\' 탭하기</string>
+    <string name="hotspot_page_step_3_body">그런 다음 bitchat을 열고 인사해 보세요.</string>
+    <string name="hotspot_page_note_title">bitchat이 이미 있나요?</string>
+    <string name="hotspot_page_note_body">먼저 제거해야 할 수 있습니다. 제거하면 메시지가 삭제됩니다.</string>
     <string name="hotspot_page_apk_missing">APK 파일을 찾을 수 없습니다</string>
 
     <!-- Offline app sharing over a hotspot -->
