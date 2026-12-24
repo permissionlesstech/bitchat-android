@@ -176,7 +176,7 @@ gesture.
 | Current hold: microphone, clock, outcome | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHoldState.kt`, `WalkieHoldEffects.kt`, `WalkieHoldKey.kt` |
 | Channel chips (rail / flicks and settling / layout and drawing) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTuner.kt`, `WalkieTunerMotion.kt`, `WalkieTunerChips.kt` |
 | Empty-state radar | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRadar.kt` |
-| Shared waveform (drawing / voices and takes / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieTape.kt`, `WalkieTapeEffects.kt`, `WalkieRiverBuffer.kt` |
+| Shared waveform (drawing / voices and takes / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieRiverFrame.kt`, `WalkieTape.kt`, `WalkieTapeEffects.kt`, `WalkieRiverBuffer.kt` |
 | Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt`, `WalkieKeyDrawing.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
