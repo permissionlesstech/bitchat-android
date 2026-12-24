@@ -12,4 +12,3 @@
 750 app/src/main/java/com/bitchat/android/ui/ChatHeader.kt
 737 wear/src/main/java/com/bitchat/watch/MainActivity.kt
 728 app/src/main/java/com/bitchat/android/ui/reactions/emoji/EmojiPickerSheet.kt
-721 core/mesh/src/main/java/com/bitchat/android/mesh/PeerManager.kt
