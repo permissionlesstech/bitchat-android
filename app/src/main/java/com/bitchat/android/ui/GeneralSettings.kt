@@ -39,7 +39,6 @@ import kotlin.math.roundToInt
 @Composable
 internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
     val context = LocalContext.current
-    val palette = LocalPaperPalette.current
 
     LaunchedEffect(Unit) { PoWPreferenceManager.init(context) }
     val powEnabled by PoWPreferenceManager.powEnabled.collectAsState()
@@ -98,63 +97,7 @@ internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
             checked = powEnabled,
             onCheckedChange = { PoWPreferenceManager.setPowEnabled(it) }
         )
-        RowDetail(visible = powEnabled) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.sunken, PaperShapes.Well)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Wraps as a whole: with large text the value takes its own line instead of
-                // breaking the word beside it.
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.about_difficulty),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = palette.ink,
-                        modifier = Modifier.padding(end = 12.dp)
-                    )
-                    AnimatedCountLabel(
-                        count = powDifficulty,
-                        text = stringResource(
-                            R.string.about_difficulty_value,
-                            powDifficulty,
-                            NostrProofOfWork.estimateMiningTime(powDifficulty)
-                                ?: stringResource(R.string.pow_under_a_second)
-                        ),
-                        style = PaperType.monoValue,
-                        color = palette.inkMuted
-                    )
-                }
-
-                PaperSlider(
-                    value = powDifficulty.toFloat(),
-                    onValueChange = { PoWPreferenceManager.setPowDifficulty(it.roundToInt()) },
-                    valueRange = 0f..32f,
-                    steps = 31
-                )
-
-                AnimatedCountLabel(
-                    count = powDifficulty,
-                    text = when {
-                        powDifficulty == 0 -> stringResource(R.string.about_pow_desc_none)
-                        powDifficulty <= 8 -> stringResource(R.string.about_pow_desc_very_low)
-                        powDifficulty <= 12 -> stringResource(R.string.about_pow_desc_low)
-                        powDifficulty <= 16 -> stringResource(R.string.about_pow_desc_medium)
-                        powDifficulty <= 20 -> stringResource(R.string.about_pow_desc_high)
-                        powDifficulty <= 24 -> stringResource(R.string.about_pow_desc_very_high)
-                        else -> stringResource(R.string.about_pow_desc_extreme)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted
-                )
-            }
-        }
+        RowDetail(visible = powEnabled) { ProofOfWorkDifficulty(powDifficulty) }
 
         PaperDivider(startInset = PaperRowDividerInset)
 
@@ -165,6 +108,67 @@ internal fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
             subtitle = stringResource(R.string.about_spam_filter_desc),
             checked = spamFilterEnabled,
             onCheckedChange = { SpamFilterPreferences.setEnabled(it) }
+        )
+    }
+}
+
+/** How much work goes into each message: the value, a slider for it, and what it means. */
+@Composable
+private fun ProofOfWorkDifficulty(difficulty: Int) {
+    val palette = LocalPaperPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.sunken, PaperShapes.Well)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        // Wraps as a whole: with large text the value takes its own line instead of
+        // breaking the word beside it.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.about_difficulty),
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.ink,
+                modifier = Modifier.padding(end = 12.dp)
+            )
+            AnimatedCountLabel(
+                count = difficulty,
+                text = stringResource(
+                    R.string.about_difficulty_value,
+                    difficulty,
+                    NostrProofOfWork.estimateMiningTime(difficulty)
+                        ?: stringResource(R.string.pow_under_a_second)
+                ),
+                style = PaperType.monoValue,
+                color = palette.inkMuted
+            )
+        }
+
+        PaperSlider(
+            value = difficulty.toFloat(),
+            onValueChange = { PoWPreferenceManager.setPowDifficulty(it.roundToInt()) },
+            valueRange = 0f..32f,
+            steps = 31
+        )
+
+        AnimatedCountLabel(
+            count = difficulty,
+            text = when {
+                difficulty == 0 -> stringResource(R.string.about_pow_desc_none)
+                difficulty <= 8 -> stringResource(R.string.about_pow_desc_very_low)
+                difficulty <= 12 -> stringResource(R.string.about_pow_desc_low)
+                difficulty <= 16 -> stringResource(R.string.about_pow_desc_medium)
+                difficulty <= 20 -> stringResource(R.string.about_pow_desc_high)
+                difficulty <= 24 -> stringResource(R.string.about_pow_desc_very_high)
+                else -> stringResource(R.string.about_pow_desc_extreme)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkMuted
         )
     }
 }

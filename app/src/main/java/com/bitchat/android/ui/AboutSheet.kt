@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -96,10 +97,10 @@ internal fun AboutSheet(
         label = "topBarAlpha"
     )
 
-    val palette = LocalPaperPalette.current
     var selectedTab by rememberSaveable { mutableStateOf(AboutTab.Settings) }
     var showLanguagePage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isPresented) { if (!isPresented) showLanguagePage = false }
+    val openLanguages = { showLanguagePage = true }
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -143,93 +144,20 @@ internal fun AboutSheet(
                         )
                     }
 
-                    if (selectedTab == AboutTab.Info) {
-                        // What the app is, then how to drive it. Both are reference material a
-                        // new user reads once, so they belong on the same tab.
-                        item(key = "features") {
-                            Column {
-                                AboutSectionLabel(text = stringResource(R.string.about_section_about))
-                                AboutFeatureCard()
-                            }
-                        }
-
-                        item(key = "how_to_use") {
-                            AboutHowToUseSection()
-                        }
-                    }
+                    if (selectedTab == AboutTab.Info) infoItems()
 
                     if (selectedTab == AboutTab.Settings) {
-                        item(key = "missing_access") { MissingAccessSection(accessPrompts) }
-
-                        item(key = "appearance") {
-                            AppearanceGroup()
-                        }
-
-                        item(key = "language") {
-                            LanguageGroup(onOpen = { showLanguagePage = true })
-                        }
-
-                        item(key = "settings") {
-                            GeneralSettingsGroup(onBackgroundModeChanged = accessPrompts::refresh)
-                        }
-
-                        item(key = "network") {
-                            NetworkGroup()
-                        }
-
-                        item(key = "share") {
-                            ShareAppGroup()
-                        }
-
-                        blockedPeopleItems(blockedPeople, onUnblock)
-
-                        item(key = "erase") {
-                            PaperGroup(
-                                modifier = Modifier
-                                    .padding(horizontal = AboutHorizontalPadding)
-                                    .padding(top = PaperSpacing.Group)
-                            ) {
-                                PaperRow(
-                                    title = stringResource(R.string.erase_everything),
-                                    titleColor = palette.accentRed,
-                                    leading = {
-                                        PaperRowIcon(icon = PaperIcons.Trash, tint = palette.accentRed)
-                                    },
-                                    onClick = onEraseEverything
-                                )
-                            }
-                        }
+                        settingsItems(
+                            accessPrompts = accessPrompts,
+                            blockedPeople = blockedPeople,
+                            onUnblock = onUnblock,
+                            onOpenLanguages = openLanguages,
+                            onEraseEverything = onEraseEverything
+                        )
                     }
 
-                    // Footer
                     item(key = "footer") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = AboutHorizontalPadding,
-                                    end = AboutHorizontalPadding,
-                                    top = 28.dp
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            if (selectedTab == AboutTab.Settings && onShowDebug != null) {
-                                PaperButton(
-                                    text = stringResource(R.string.about_debug_settings),
-                                    onClick = onShowDebug,
-                                    style = PaperButtonStyle.Tonal,
-                                    leadingIcon = PaperIcons.Bug,
-                                    compact = true
-                                )
-                            }
-                            MonoLabel(
-                                text = stringResource(R.string.about_footer),
-                                maxLines = 2,
-                                style = PaperType.monoLabel.copy(textAlign = TextAlign.Center)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
+                        AboutFooter(onShowDebug = onShowDebug.takeIf { selectedTab == AboutTab.Settings })
                     }
                 }
 
@@ -245,5 +173,109 @@ internal fun AboutSheet(
             }
           }
         }
+    }
+}
+
+/**
+ * What the app is, then how to drive it. Both are reference material a new user reads once, so
+ * they belong on the same tab.
+ */
+private fun LazyListScope.infoItems() {
+    item(key = "features") {
+        Column {
+            AboutSectionLabel(text = stringResource(R.string.about_section_about))
+            AboutFeatureCard()
+        }
+    }
+
+    item(key = "how_to_use") {
+        AboutHowToUseSection()
+    }
+}
+
+private fun LazyListScope.settingsItems(
+    accessPrompts: AccessPromptsViewModel,
+    blockedPeople: List<BlockedPerson>,
+    onUnblock: (BlockedPerson) -> Unit,
+    onOpenLanguages: () -> Unit,
+    onEraseEverything: () -> Unit
+) {
+    item(key = "missing_access") { MissingAccessSection(accessPrompts) }
+
+    item(key = "appearance") {
+        AppearanceGroup()
+    }
+
+    item(key = "language") {
+        LanguageGroup(onOpen = onOpenLanguages)
+    }
+
+    item(key = "settings") {
+        GeneralSettingsGroup(onBackgroundModeChanged = accessPrompts::refresh)
+    }
+
+    item(key = "network") {
+        NetworkGroup()
+    }
+
+    item(key = "share") {
+        ShareAppGroup()
+    }
+
+    blockedPeopleItems(blockedPeople, onUnblock)
+
+    item(key = "erase") {
+        EraseEverythingGroup(onEraseEverything)
+    }
+}
+
+@Composable
+private fun EraseEverythingGroup(onEraseEverything: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    PaperGroup(
+        modifier = Modifier
+            .padding(horizontal = AboutHorizontalPadding)
+            .padding(top = PaperSpacing.Group)
+    ) {
+        PaperRow(
+            title = stringResource(R.string.erase_everything),
+            titleColor = palette.accentRed,
+            leading = {
+                PaperRowIcon(icon = PaperIcons.Trash, tint = palette.accentRed)
+            },
+            onClick = onEraseEverything
+        )
+    }
+}
+
+/** The closing line, below the way into the debug settings where [onShowDebug] offers one. */
+@Composable
+private fun AboutFooter(onShowDebug: (() -> Unit)?) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = AboutHorizontalPadding,
+                end = AboutHorizontalPadding,
+                top = 28.dp
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (onShowDebug != null) {
+            PaperButton(
+                text = stringResource(R.string.about_debug_settings),
+                onClick = onShowDebug,
+                style = PaperButtonStyle.Tonal,
+                leadingIcon = PaperIcons.Bug,
+                compact = true
+            )
+        }
+        MonoLabel(
+            text = stringResource(R.string.about_footer),
+            maxLines = 2,
+            style = PaperType.monoLabel.copy(textAlign = TextAlign.Center)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
