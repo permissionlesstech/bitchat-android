@@ -10,7 +10,9 @@ import kotlinx.coroutines.runBlocking
  * Private-message admission is authoritative: a duplicate or a message rejected while panic mode
  * is wiping state must not continue to UI delegates, unread tracking, haptics, or notifications.
  * Public and channel messages retain their existing best-effort behavior if state reflection fails,
- * and are refused (no timeline row, no UI callback) when the spam filter hides them.
+ * and are refused (no timeline row, no UI callback) when the spam filter hides them. The public
+ * mesh chat also refuses repetitions, which may come long after the app was started again, and
+ * blocked senders. The file of a refused message is deleted.
  */
 internal object IncomingMessageAdmission {
     fun admitToAppState(message: BitchatMessage): Boolean = try {
@@ -26,7 +28,10 @@ internal object IncomingMessageAdmission {
                 }
             }
 
-            isHiddenAsSpam(message) -> false
+            isHiddenAsSpam(message) -> {
+                if (message.channel == null) AppStateStore.discardRefusedMedia(message)
+                false
+            }
 
             message.channel != null -> {
                 val channel = message.channel ?: return false
@@ -35,8 +40,10 @@ internal object IncomingMessageAdmission {
             }
 
             else -> {
-                AppStateStore.addPublicMessage(message)
-                true
+                AppStateStore.awaitNearbyHistory()
+                AppStateStore.addPublicMessage(message).also { isAdmitted ->
+                    if (!isAdmitted) AppStateStore.discardRefusedMedia(message)
+                }
             }
         }
     } catch (_: Exception) {
