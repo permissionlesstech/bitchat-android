@@ -6,15 +6,17 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Row
+import android.content.Context
 import android.os.SystemClock
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraSelector
@@ -24,6 +26,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -44,8 +47,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +60,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
@@ -83,8 +83,6 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import kotlinx.coroutines.flow.MutableStateFlow
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -393,66 +391,37 @@ private fun ScanTabContent(
     }
 }
 
+/**
+ * The camera belongs to this view: one coroutine gets it, reads from it and lets go of it. Leaving
+ * the view ends that at any point, also while the camera is still being got ready.
+ */
 @Composable
-private fun ScannerView(
+internal fun ScannerView(
     onScan: (String) -> Unit,
-    onUnavailable: () -> Unit
+    onUnavailable: () -> Unit,
+    awaitCameraProvider: suspend (Context) -> ProcessCameraProvider = {
+        ProcessCameraProvider.awaitInstance(it)
+    }
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val repeats = remember { ScanRepeats() }
-    val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
-    val cameraExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
-    val surfaceRequests = remember { MutableStateFlow<SurfaceRequest?>(null) }
-    val surfaceRequest by surfaceRequests.collectAsState(initial = null)
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
-
+    var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
     val onCodeState = rememberUpdatedState(onScan)
     val onUnavailableState = rememberUpdatedState(onUnavailable)
-    val analyzer = remember {
-        QRCodeAnalyzer { text ->
-            mainHandler.post {
-                if (repeats.isNews(text, SystemClock.elapsedRealtime())) onCodeState.value(text)
-            }
-        }
-    }
 
-    DisposableEffect(Unit) {
-        val executor = ContextCompat.getMainExecutor(context)
-        var cameraProvider: ProcessCameraProvider? = null
-
-        cameraProviderFuture.addListener(
-            {
-                val preview = Preview.Builder().build().also {
-                    it.setSurfaceProvider { request -> surfaceRequests.value = request }
-                }
-                val analysis = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-                    .also { it.setAnalyzer(cameraExecutor, analyzer) }
-
-                runCatching {
-                    val provider = cameraProviderFuture.get()
-                    cameraProvider = provider
-                    provider.unbindAll()
-                    provider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        analysis
-                    )
-                }.onFailure {
-                    Log.w("VerificationSheet", "Failed to bind camera: ${it.message}")
-                    onUnavailableState.value()
-                }
-            },
-            executor
-        )
-
-        onDispose {
-            surfaceRequests.value = null
-            runCatching { cameraProvider?.unbindAll() }
-            cameraExecutor.shutdown()
+    LaunchedEffect(lifecycleOwner) {
+        try {
+            readCodes(
+                provider = awaitCameraProvider(context),
+                lifecycleOwner = lifecycleOwner,
+                onSurfaceRequest = { surfaceRequest = it },
+                onCode = { onCodeState.value(it) }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("VerificationSheet", "Failed to bind camera: ${e.message}")
+            onUnavailableState.value()
         }
     }
 
@@ -462,6 +431,39 @@ private fun ScannerView(
             implementationMode = ImplementationMode.EMBEDDED,
             modifier = Modifier.fillMaxSize()
         )
+    }
+}
+
+/** Holds the camera and reports what it reads until cancelled. */
+private suspend fun readCodes(
+    provider: ProcessCameraProvider,
+    lifecycleOwner: LifecycleOwner,
+    onSurfaceRequest: (SurfaceRequest?) -> Unit,
+    onCode: (String) -> Unit
+) {
+    val codes = Channel<String>(Channel.CONFLATED)
+    val repeats = ScanRepeats()
+    val executor = Executors.newSingleThreadExecutor()
+    val preview = Preview.Builder().build().also { it.setSurfaceProvider(onSurfaceRequest) }
+    val analysis = ImageAnalysis.Builder()
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
+        .also { it.setAnalyzer(executor, QRCodeAnalyzer { text -> codes.trySend(text) }) }
+    try {
+        provider.unbindAll()
+        provider.bindToLifecycle(
+            lifecycleOwner,
+            CameraSelector.DEFAULT_BACK_CAMERA,
+            preview,
+            analysis
+        )
+        for (text in codes) {
+            if (repeats.isNews(text, SystemClock.elapsedRealtime())) onCode(text)
+        }
+    } finally {
+        provider.unbind(preview, analysis)
+        onSurfaceRequest(null)
+        executor.shutdown()
     }
 }
 

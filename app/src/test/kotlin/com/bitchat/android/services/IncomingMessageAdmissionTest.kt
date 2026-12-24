@@ -323,16 +323,11 @@ class IncomingMessageAdmissionTest {
     }
 
     @Test
-    fun `local system notices are never spam filtered`() {
+    fun `app notices are never spam filtered`() {
         val run = UUID.randomUUID().toString()
         val admitted = (1..10).map { index ->
             IncomingMessageAdmission.admitToAppState(
-                BitchatMessage(
-                    id = "notice-$run-$index",
-                    sender = "system",
-                    content = "peer$index favorited you — favorite back to continue DMs later.",
-                    timestamp = Date()
-                )
+                BitchatMessage.appNotice("peer$index favorited you — $run")
             )
         }
 

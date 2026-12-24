@@ -149,10 +149,9 @@ class ConversationDirectory @Inject constructor(
     private val baseConversations = combine(
         state.unreadPrivateMessages,
         state.privateChats,
-        state.nickname,
         conversationLiveIdentityState,
         AppStateStore.unreadPrivateMessageCounts
-    ) { unreadConversationIDs, chats, currentNickname, liveIdentity, unreadCounts ->
+    ) { unreadConversationIDs, chats, liveIdentity, unreadCounts ->
         val connectedPeerByIdentity = buildMap {
             liveIdentity.connectedPeerIDs.forEach { peerID ->
                 val identities = runCatching {
@@ -169,7 +168,7 @@ class ConversationDirectory @Inject constructor(
                 GroupIds.isGroup(it)
             },
             privateChats = chats.filterKeys { !GroupIds.isGroup(it) },
-            currentUserIdentifiers = setOf(currentNickname, meshAccess.myPeerID),
+            myPeerID = meshAccess.myPeerID,
             canonicalize = ContactDirectory::canonicalConversationId,
             isMessageRead = { message ->
                 AppStateStore.isPrivateMessageRead(message.id) ||
@@ -240,9 +239,8 @@ class ConversationDirectory @Inject constructor(
         ),
         state.unreadPrivateMessages,
         state.privateChats,
-        state.nickname,
         AppStateStore.unreadPrivateMessageCounts
-    ) { (groups, newGroupIDs, addedAtMs, crewPins), unreadIDs, chats, nickname, unreadCounts ->
+    ) { (groups, newGroupIDs, addedAtMs, crewPins), unreadIDs, chats, unreadCounts ->
         buildGroupConversationSummaries(
             groups = groups,
             newGroupIDs = newGroupIDs,
@@ -250,7 +248,6 @@ class ConversationDirectory @Inject constructor(
             unreadConversationIDs = unreadIDs,
             privateChats = chats,
             myPeerID = meshAccess.myPeerID,
-            myNickname = nickname,
             persistedUnreadCounts = unreadCounts,
             crewPins = crewPins,
             myFingerprint = if (crewPins.isEmpty()) "" else meshAccess.unified.getIdentityFingerprint()

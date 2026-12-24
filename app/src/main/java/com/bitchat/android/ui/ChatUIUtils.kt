@@ -307,7 +307,7 @@ internal fun buildMentionCandidates(
 
     messages
         .asSequence()
-        .filterNot { it.sender == "system" }
+        .filterNot(BitchatMessage::isAppNotice)
         .forEach { add(it.sender, peerIdentityForMessage(it)) }
     knownPeers.forEach { (displayName, identity) -> add(displayName, identity) }
 

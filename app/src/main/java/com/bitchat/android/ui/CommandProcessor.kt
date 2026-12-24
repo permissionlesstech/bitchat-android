@@ -5,10 +5,11 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
+import com.bitchat.android.ui.session.launchSend
 import com.bitchat.android.util.RtlBidiHelper.isolateLtr
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * Session callbacks required by [CommandProcessor] without coupling it to a ViewModel.
@@ -26,6 +27,9 @@ interface CommandHost {
     fun groupCommandsMeshOnlyMessage(): String
 }
 
+/** Sends a public message a command wrote: its text, mentions, channel, time and result callback. */
+typealias CommandMessageSender = (String, List<String>, String?, Long, (Boolean) -> Unit) -> Unit
+
 /**
  * Handles processing of IRC-style commands
  */
@@ -38,13 +42,18 @@ class CommandProcessor(
     private val coroutineScope: CoroutineScope? = null
 ) {
     // MARK: - Command Processing
-    
+
+    /**
+     * Runs [command]. [onAccepted] gets false if it was to send a message that did not go out, so
+     * that what was typed is not lost; the chat then says why. Any other command counts as done.
+     */
     fun processCommand(
         command: String,
         meshService: MeshService,
         myPeerID: String,
-        onSendMessage: (String, List<String>, String?, Long) -> Unit,
-        host: CommandHost? = null
+        onSendMessage: CommandMessageSender,
+        host: CommandHost? = null,
+        onAccepted: (Boolean) -> Unit = {}
     ): Boolean {
         if (!command.startsWith("/")) return false
         val trimmed = command.trim()
@@ -54,21 +63,34 @@ class CommandProcessor(
             else -> trimmed.split(Regex("\\s+"))
         }
         when (cmd) {
+            "/m", "/msg" -> {
+                handleMessageCommand(parts, meshService, host, onAccepted)
+                return true
+            }
+            "/pay" -> {
+                handlePayCommand(command, meshService, myPeerID, onSendMessage, host, onAccepted)
+                return true
+            }
+            "/hug" -> {
+                handleActionCommand(parts, "gives", "a warm hug 🫂", meshService, myPeerID, onSendMessage, host, onAccepted)
+                return true
+            }
+            "/slap" -> {
+                handleActionCommand(parts, "slaps", "around a bit with a large trout 🐟", meshService, myPeerID, onSendMessage, host, onAccepted)
+                return true
+            }
             "/j", "/join" -> handleJoinCommand(parts, myPeerID)
-            "/m", "/msg" -> handleMessageCommand(parts, meshService, host)
-            "/pay" -> handlePayCommand(command, meshService, myPeerID, onSendMessage, host)
             "/w" -> handleWhoCommand(meshService)
             "/clear" -> handleClearCommand()
             "/pass" -> handlePassCommand(parts, myPeerID)
             "/block", "/ban" -> handleBlockCommand(parts, meshService, host)
             "/unblock" -> handleUnblockCommand(parts, meshService, host)
-            "/hug" -> handleActionCommand(parts, "gives", "a warm hug 🫂", meshService, myPeerID, onSendMessage, host)
-            "/slap" -> handleActionCommand(parts, "slaps", "around a bit with a large trout 🐟", meshService, myPeerID, onSendMessage, host)
             "/channels" -> handleChannelsCommand()
             "/group" -> handleGroupCommand(parts, host)
             else -> handleUnknownCommand(cmd)
         }
 
+        onAccepted(true)
         return true
     }
 
@@ -96,10 +118,8 @@ class CommandProcessor(
         if (destination != null) {
             messageManager.addPrivateMessage(
                 destination,
-                BitchatMessage(
-                    sender = "system",
+                BitchatMessage.appNotice(
                     content = message,
-                    timestamp = Date(),
                     isPrivate = true
                 )
             )
@@ -122,7 +142,13 @@ class CommandProcessor(
         }
     }
     
-    private fun handleMessageCommand(parts: List<String>, meshService: MeshService, host: CommandHost?) {
+    private fun handleMessageCommand(
+        parts: List<String>,
+        meshService: MeshService,
+        host: CommandHost?,
+        onAccepted: (Boolean) -> Unit
+    ) {
+        val hasMessage = parts.size > 2
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
             when (val resolved = resolvePeerIDForNickname(targetName, meshService.getPeerNicknames())) {
@@ -136,7 +162,7 @@ class CommandProcessor(
                         // visible on their destination, so notify the host to open it.
                         state.setPrivateChatSheetPeer(selectedPeer)
                         host?.onOpenPrivateChat(selectedPeer)
-                        if (parts.size > 2) {
+                        if (hasMessage) {
                             val messageContent = parts.drop(2).joinToString(" ")
                             val recipientNickname = getPeerNickname(peerID, meshService)
                             sendPrivateMessage(
@@ -146,11 +172,12 @@ class CommandProcessor(
                                 state.getNicknameValue(),
                                 getMyPeerID(meshService),
                                 meshService,
-                                host
+                                host,
+                                onAccepted
                             )
-                        } else {
-                            reply(strings.get(R.string.cmd_chat_started, targetName))
+                            return
                         }
+                        reply(strings.get(R.string.cmd_chat_started, targetName))
                     }
                 }
                 NicknameResolution.Ambiguous -> {
@@ -163,6 +190,7 @@ class CommandProcessor(
         } else {
             reply(usage("/msg <nickname> [message]"))
         }
+        onAccepted(!hasMessage)
     }
 
     private fun handleWhoCommand(meshService: MeshService) {
@@ -281,8 +309,9 @@ class CommandProcessor(
         object_: String,
         meshService: MeshService,
         myPeerID: String,
-        onSendMessage: (String, List<String>, String?, Long) -> Unit,
-        host: CommandHost?
+        onSendMessage: CommandMessageSender,
+        host: CommandHost?,
+        onAccepted: (Boolean) -> Unit
     ) {
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
@@ -302,14 +331,18 @@ class CommandProcessor(
                     state.getNicknameValue(),
                     myPeerID,
                     meshService,
-                    host
+                    host,
+                    onAccepted
                 )
             } else if (isInLocationChannel) {
                 // Let the transport layer add the echo; just send it out
-                onSendMessage(actionMessage, emptyList(), null, System.currentTimeMillis())
+                onSendMessage(actionMessage, emptyList(), null, System.currentTimeMillis(), onAccepted)
             } else {
                 state.getCurrentChannelValue()?.let { channel ->
-                    if (channelManager.refuseSendIfPasswordProtected(channel)) return
+                    if (channelManager.refuseSendIfPasswordProtected(channel)) {
+                        onAccepted(false)
+                        return
+                    }
                 }
                 val message = BitchatMessage(
                     sender = state.getNicknameValue() ?: myPeerID,
@@ -317,19 +350,21 @@ class CommandProcessor(
                     timestamp = Date(),
                     isRelay = false,
                     senderPeerID = myPeerID,
-                    channel = state.getCurrentChannelValue()
+                    channel = state.getCurrentChannelValue(),
+                    author = MessageAuthor.Me
                 )
                 
                 if (state.getCurrentChannelValue() != null) {
                     channelManager.addChannelMessage(state.getCurrentChannelValue()!!, message, myPeerID)
-                    onSendMessage(actionMessage, emptyList(), state.getCurrentChannelValue(), message.timestamp.time)
+                    onSendMessage(actionMessage, emptyList(), state.getCurrentChannelValue(), message.timestamp.time, onAccepted)
                 } else {
                     messageManager.addMessage(message)
-                    onSendMessage(actionMessage, emptyList(), null, message.timestamp.time)
+                    onSendMessage(actionMessage, emptyList(), null, message.timestamp.time, onAccepted)
                 }
             }
         } else {
             reply(usage("/${parts[0].removePrefix("/")} <nickname>"))
+            onAccepted(true)
         }
     }
     
@@ -348,12 +383,14 @@ class CommandProcessor(
         command: String,
         meshService: MeshService,
         myPeerID: String,
-        onSendMessage: (String, List<String>, String?, Long) -> Unit,
-        host: CommandHost?
+        onSendMessage: CommandMessageSender,
+        host: CommandHost?,
+        onAccepted: (Boolean) -> Unit
     ) {
         val args = command.trim().split(Regex("\\s+")).drop(1)
         if (args.isEmpty()) {
             reply(usage("/pay <cashu token> [public]"))
+            onAccepted(true)
             return
         }
 
@@ -363,28 +400,30 @@ class CommandProcessor(
         val info = token?.let { CashuTokenDecoder.decode(it, strict = true) }
         if (token == null || info == null) {
             reply(strings.get(R.string.cmd_pay_invalid))
+            onAccepted(false)
             return
         }
 
+        val onSent = { accepted: Boolean ->
+            if (accepted) addCashuSentMessage(info)
+            onAccepted(accepted)
+        }
         val selectedPeer = state.getSelectedPrivateChatPeerValue()
-        if (selectedPeer != null && GroupIds.isGroup(selectedPeer)) {
-            host?.sendGroupMessage(token, selectedPeer) { accepted ->
-                if (accepted) addCashuSentMessage(info)
-            }
-            return
-        } else if (selectedPeer != null) {
-            privateChatManager.sendPrivateMessage(
+        if (selectedPeer != null) {
+            sendPrivateMessage(
                 token,
                 selectedPeer,
                 getPeerNickname(selectedPeer, meshService),
                 state.getNicknameValue(),
-                myPeerID
-            ) { content, peerID, recipientNickname, messageId ->
-                sendPrivateMessageVia(meshService, content, peerID, recipientNickname, messageId, host)
-            }
+                myPeerID,
+                meshService,
+                host,
+                onSent
+            )
         } else {
             if (!publicConfirmed) {
                 reply(strings.get(R.string.cmd_pay_confirm, isolateLtr("/pay <token> public")))
+                onAccepted(false)
                 return
             }
             val sentAt = Date()
@@ -393,7 +432,10 @@ class CommandProcessor(
                     state.selectedLocationChannel.value is com.bitchat.android.geohash.ChannelID.Location
             if (!isLocationChannel) {
                 state.getCurrentChannelValue()?.let { channel ->
-                    if (channelManager.refuseSendIfPasswordProtected(channel)) return
+                    if (channelManager.refuseSendIfPasswordProtected(channel)) {
+                        onAccepted(false)
+                        return
+                    }
                 }
                 val message = BitchatMessage(
                     sender = state.getNicknameValue() ?: myPeerID,
@@ -401,16 +443,15 @@ class CommandProcessor(
                     timestamp = sentAt,
                     isRelay = false,
                     senderPeerID = myPeerID,
-                    channel = state.getCurrentChannelValue()
+                    channel = state.getCurrentChannelValue(),
+                    author = MessageAuthor.Me
                 )
                 val channel = state.getCurrentChannelValue()
                 if (channel != null) channelManager.addChannelMessage(channel, message, myPeerID)
                 else messageManager.addMessage(message)
             }
-            onSendMessage(token, emptyList(), state.getCurrentChannelValue(), sentAt.time)
+            onSendMessage(token, emptyList(), state.getCurrentChannelValue(), sentAt.time, onSent)
         }
-
-        addCashuSentMessage(info)
     }
 
     private fun addCashuSentMessage(info: CashuTokenDecoder.TokenInfo) {
@@ -449,10 +490,11 @@ class CommandProcessor(
         senderNickname: String?,
         myPeerID: String,
         meshService: MeshService,
-        host: CommandHost?
+        host: CommandHost?,
+        onAccepted: (Boolean) -> Unit
     ) {
         if (GroupIds.isGroup(peerID)) {
-            host?.sendGroupMessage(content, peerID)
+            if (host != null) host.sendGroupMessage(content, peerID, onAccepted) else onAccepted(false)
             return
         }
         val send: (String, String, String, String) -> Unit =
@@ -468,16 +510,18 @@ class CommandProcessor(
             }
         val scope = coroutineScope
         if (scope == null) {
-            privateChatManager.sendPrivateMessage(
-                content,
-                peerID,
-                recipientNickname,
-                senderNickname,
-                myPeerID,
-                send
+            onAccepted(
+                privateChatManager.sendPrivateMessage(
+                    content,
+                    peerID,
+                    recipientNickname,
+                    senderNickname,
+                    myPeerID,
+                    send
+                )
             )
         } else {
-            scope.launch {
+            scope.launchSend(onAccepted) {
                 privateChatManager.sendPrivateMessageDurably(
                     content,
                     peerID,

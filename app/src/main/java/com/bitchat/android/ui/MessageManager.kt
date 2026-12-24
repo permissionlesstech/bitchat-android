@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
@@ -30,25 +31,12 @@ class MessageManager(private val state: ChatState) {
 
     // Log a system message into the main chat (visible to user)
     fun addSystemMessage(text: String) {
-        val sys = BitchatMessage(
-            sender = "system",
-            content = text,
-            timestamp = Date(),
-            isRelay = false
-        )
-        addMessage(sys)
+        addMessage(BitchatMessage.appNotice(text))
     }
     
     /** Adds a system message to whichever conversation the user is currently looking at. */
     fun addSystemMessageToActiveTimeline(content: String) {
-        addCommandReply(
-            BitchatMessage(
-                sender = "system",
-                content = content,
-                timestamp = Date(),
-                isRelay = false
-            )
-        )
+        addCommandReply(BitchatMessage.appNotice(content))
     }
 
     /** Local command feedback belongs to the conversation currently being viewed. */
@@ -193,7 +181,7 @@ class MessageManager(private val state: ChatState) {
             !forceRead &&
             !MessageReactionCodec.isReaction(message) &&
             selectedConversationID != conversationID &&
-            message.sender != state.getNicknameValue()
+            message.author == MessageAuthor.Other
         ) {
             val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
             currentUnread.add(conversationID)

@@ -38,7 +38,6 @@ private val CHAT_IMAGE_CARD_WIDTH = 300.dp
 fun ImageMessageItem(
     message: BitchatMessage,
     messages: List<BitchatMessage>,
-    currentUserNickname: String,
     meshService: MeshService,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
@@ -89,7 +88,6 @@ fun ImageMessageItem(
 
     MediaBubbleShell(
         message = message,
-        currentUserNickname = currentUserNickname,
         myPeerID = meshService.myPeerID,
         showSender = showSender,
         timeFormatter = timeFormatter,
@@ -100,7 +98,7 @@ fun ImageMessageItem(
     ) {
         ImageMessageCard(
             message = message,
-            currentUserNickname = currentUserNickname,
+            isSelf = message.isFromSelf(meshService.myPeerID),
             path = path,
             bmp = bmp,
             bounds = bounds,
@@ -121,7 +119,7 @@ private const val PLACEHOLDER_ASPECT = 4f / 3f
 @Composable
 private fun ImageMessageCard(
     message: BitchatMessage,
-    currentUserNickname: String,
+    isSelf: Boolean,
     path: String,
     bmp: android.graphics.Bitmap?,
     bounds: ImageUtils.ImageBounds?,
@@ -149,8 +147,8 @@ private fun ImageMessageCard(
         is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered -> if (st.total > 0) st.reached.toFloat() / st.total.toFloat() else 0f
         else -> null
     }
-    val sending = progressFraction != null && progressFraction < 1f && message.sender == currentUserNickname
-    val showCancel = message.sender == currentUserNickname &&
+    val sending = progressFraction != null && progressFraction < 1f && isSelf
+    val showCancel = isSelf &&
         message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered
     // A photo decoded after the bubble appeared fades up out of its well instead of popping in.
     val reveal = remember(path) { Animatable(if (bmp != null) 1f else 0f) }

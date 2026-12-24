@@ -26,8 +26,6 @@ object MessageGrouping {
      */
     const val GROUPING_WINDOW_MS: Long = 5 * 60 * 1000L
 
-    private const val SYSTEM_SENDER = "system"
-
     /**
      * Whether [current] should be rendered as a continuation of [previous], hiding its sender
      * label.
@@ -39,8 +37,8 @@ object MessageGrouping {
     fun shouldGroup(previous: BitchatMessage?, current: BitchatMessage): Boolean {
         if (previous == null) return false
 
-        // System/action lines never participate in grouping in either direction: they are
-        // narration, and folding a real message into them would attribute it to "system".
+        // App notices and action lines never participate in grouping in either direction: they are
+        // narration, and folding a real message into them would attribute it to the app.
         if (isNarration(previous) || isNarration(current)) return false
 
         // Never group across the public/private boundary or between different channels.
@@ -69,7 +67,7 @@ object MessageGrouping {
     }
 
     private fun isNarration(message: BitchatMessage): Boolean =
-        message.sender == SYSTEM_SENDER || actionLineOf(message) != null
+        message.isAppNotice || actionLineOf(message) != null
 
     /** Top padding for a message given whether it continues the previous author's run. */
     fun topSpacingFor(isGrouped: Boolean, isFirstInList: Boolean): Dp = when {

@@ -35,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -93,7 +94,6 @@ class MessageAccessibilityTest {
             selectIncomingAnnouncementTarget(
                 messages = listOf(ownRenamed),
                 enteringIds = setOf(ownRenamed.id),
-                currentUserNickname = "alex",
                 myPeerId = myPeerId,
             ),
         )
@@ -101,7 +101,6 @@ class MessageAccessibilityTest {
         val selected = selectIncomingAnnouncementTarget(
             messages = listOf(ownRenamed, peerWithSameNick),
             enteringIds = setOf(ownRenamed.id, peerWithSameNick.id),
-            currentUserNickname = "alex",
             myPeerId = myPeerId,
         )
         assertEquals(peerWithSameNick.id, selected?.id)
@@ -116,26 +115,26 @@ class MessageAccessibilityTest {
             content = "my geohash post",
             timestamp = Date(3_000L),
             senderPeerID = "geohash:s0000",
+            author = MessageAuthor.Me,
         )
         val earlierPeer = BitchatMessage(
             id = "g-peer-1",
             sender = "sam#5678",
             content = "first",
             timestamp = Date(1_000L),
-            senderPeerID = "geohash:s0000",
+            senderPeerID = "nostr:synthetic",
         )
         val latestPeer = BitchatMessage(
             id = "g-peer-2",
             sender = "sam#5678",
             content = "second",
             timestamp = Date(2_000L),
-            senderPeerID = "geohash:s0000",
+            senderPeerID = "nostr:synthetic",
         )
 
         val selected = selectIncomingAnnouncementTarget(
             messages = listOf(earlierPeer, latestPeer, geohashSelf),
             enteringIds = setOf(earlierPeer.id, latestPeer.id, geohashSelf.id),
-            currentUserNickname = "alex",
             myPeerId = myPeerId,
         )
         assertEquals(latestPeer.id, selected?.id)

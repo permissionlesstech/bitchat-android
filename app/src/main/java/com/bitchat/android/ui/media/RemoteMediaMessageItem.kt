@@ -46,7 +46,6 @@ import java.text.SimpleDateFormat
 @Composable
 internal fun RemoteMediaMessageItem(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
@@ -63,7 +62,6 @@ internal fun RemoteMediaMessageItem(
 
     MediaBubbleShell(
         message = message,
-        currentUserNickname = currentUserNickname,
         myPeerID = myPeerID,
         showSender = showSender,
         timeFormatter = timeFormatter,

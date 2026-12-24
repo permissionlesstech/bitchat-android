@@ -37,7 +37,6 @@ private sealed interface FileHeaderState {
 @Composable
 fun PaperFileMessage(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     showSender: Boolean,
     timeFormatter: SimpleDateFormat,
@@ -71,11 +70,10 @@ fun PaperFileMessage(
     val sendProgress = (status as? DeliveryStatus.PartiallyDelivered)
         ?.takeIf { it.total > 0 && it.reached < it.total }
         ?.let { it.reached.toFloat() / it.total }
-    val showCancel = message.sender == currentUserNickname && status is DeliveryStatus.PartiallyDelivered
+    val showCancel = message.isFromSelf(myPeerID) && status is DeliveryStatus.PartiallyDelivered
 
     MediaBubbleShell(
         message = message,
-        currentUserNickname = currentUserNickname,
         myPeerID = myPeerID,
         showSender = showSender,
         timeFormatter = timeFormatter,

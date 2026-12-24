@@ -79,8 +79,8 @@ class MeshDelegateHandler(
             if (!isReaction) onHapticFeedback()
 
             if (message.isPrivate) {
-                if (message.sender == "system") {
-                    // System notices (e.g. "x favorited you"): no unread badge, read receipt or push
+                if (message.isAppNotice) {
+                    // App notices (e.g. "x favorited you"): no unread badge, read receipt or push
                     privateChatManager.handleIncomingPrivateMessage(message, suppressUnread = true)
                 } else {
                     // Private message

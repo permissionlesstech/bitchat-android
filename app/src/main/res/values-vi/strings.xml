@@ -81,6 +81,7 @@
     <string name="group_cannot_demote_creator">người tạo nhóm luôn là quản trị viên</string>
     <string name="group_unavailable">nhóm riêng tư này không khả dụng</string>
     <string name="group_send_failed">không thể mã hóa tin nhắn</string>
+    <string name="group_message_too_long">chưa gửi: tin nhắn quá dài đối với nhóm riêng tư</string>
     <string name="message_not_delivered_retry">Chưa gửi được · Chạm để thử lại</string>
     <string name="media_retry_file_gone">Không thể gửi lại: tệp không còn trên điện thoại này.</string>
     <string name="group_message_not_delivered">Chưa gửi được</string>
@@ -1095,6 +1096,7 @@
     <string name="cmd_unknown">lệnh không rõ: %1$s. nhập / để xem mọi lệnh</string>
     <string name="channel_join_protected">không thể tham gia %1$s: kênh có mật khẩu chưa hoạt động</string>
     <string name="channel_send_protected">chưa gửi: chưa thể viết trong kênh có mật khẩu</string>
+    <string name="geohash_not_sent_location">chưa gửi: không còn dùng được vị trí của bạn. hãy bật vị trí hoặc dịch chuyển đến nơi đó để viết ở đó</string>
     <string name="chat_blocked_person">bạn đã chặn %1$s. hãy bỏ chặn để nhắn tin</string>
     <string name="cmd_blocked">đã chặn %1$s</string>
     <string name="cmd_unblocked">đã bỏ chặn %1$s</string>

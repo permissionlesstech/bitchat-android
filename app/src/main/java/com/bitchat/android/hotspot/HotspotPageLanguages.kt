@@ -37,7 +37,7 @@ internal class HotspotPageLanguages(private val context: Context) {
     )
 
     private fun appLanguages(): List<ULocale> {
-        // Up to Android 12 the application context doesn't know the language chosen in the app.
+        // Finds the language chosen in the app from any context, also up to Android 12.
         val locales = ContextCompat.getContextForLanguage(context).resources.configuration.locales
         return List(locales.size()) { ULocale.forLocale(locales[it]) }
     }

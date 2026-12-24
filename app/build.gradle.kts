@@ -244,6 +244,9 @@ dependencies {
 // Robolectric resolves Android runtime jars itself (outside Gradle dependency resolution).
 // Its legacy repo1 endpoint rejects cold GitHub-hosted runners with HTTP 403.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    // Robolectric keeps every Android version it has run in memory. The tests need more than
+    // Gradle's 512 MB, and near that limit they are slow enough to run into their timeouts.
+    maxHeapSize = "2g"
     systemProperty(
         "robolectric.dependency.repo.url",
         "https://repo.maven.apache.org/maven2"

@@ -48,13 +48,45 @@ class TimelineDraftsTest {
         drafts["timeline:mesh"] = TextFieldValue("half a thought", TextRange(4))
         drafts["timeline:geo:s00"] = TextFieldValue("another", TextRange(0, 7))
 
-        val restored = with(TimelineDrafts.Saver) {
-            restore(SaverScope { true }.save(drafts)!!)!!
-        }
+        val restored = TimelineDrafts().also { it.restore(saved()) }
 
         assertEquals(TextFieldValue("half a thought", TextRange(4)), restored["timeline:mesh"])
         assertEquals(TextFieldValue("another", TextRange(0, 7)), restored["timeline:geo:s00"])
     }
+
+    @Test
+    fun `a screen that is made again does not undo what happened to its drafts since`() {
+        drafts["timeline:mesh"] = TextFieldValue("on its way out")
+        val saved = saved()
+        drafts.take("timeline:mesh")
+
+        drafts.restore(saved)
+
+        assertEquals("", drafts["timeline:mesh"].text)
+    }
+
+    @Test
+    fun `sending takes the text out of the field`() {
+        drafts["timeline:mesh"] = TextFieldValue("hello")
+
+        assertEquals("hello", drafts.take("timeline:mesh"))
+        assertEquals("", drafts.take("timeline:mesh"))
+    }
+
+    @Test
+    fun `text that was refused returns above what was typed since`() {
+        drafts["timeline:mesh"] = TextFieldValue("next", TextRange(2))
+
+        drafts.putBack("timeline:mesh", "refused")
+        drafts.putBack("timeline:geo:s00", "also refused")
+
+        assertEquals(TextFieldValue("refused\nnext", TextRange(10)), drafts["timeline:mesh"])
+        assertEquals(TextFieldValue("also refused", TextRange(12)), drafts["timeline:geo:s00"])
+    }
+
+    private fun saved(): Any = with(drafts.saver()) { SaverScope { true }.save(drafts)!! }
+
+    private fun TimelineDrafts.restore(saved: Any) = saver().restore(saved)
 
     @Test
     fun `only the latest are kept`() {

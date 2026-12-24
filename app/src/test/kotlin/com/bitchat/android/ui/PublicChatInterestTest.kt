@@ -1,7 +1,6 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageReactionCodec
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Date
@@ -23,14 +22,14 @@ class PublicChatInterestTest {
     }
 
     @Test
-    fun `our own messages and system lines are nobody talking`() {
+    fun `our own messages and app notices are nobody talking`() {
         assertEquals(
             PublicChatInterest.NONE,
             interest(
                 message("one"),
                 message("two"),
                 message("@me", sender = "me", peerID = me),
-                message("@me joined", sender = MessageReactionCodec.SYSTEM_SENDER, peerID = null)
+                BitchatMessage.appNotice("@me joined")
             )
         )
     }

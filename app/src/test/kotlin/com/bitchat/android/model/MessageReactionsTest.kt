@@ -84,8 +84,8 @@ class MessageReactionsTest {
     }
 
     @Test
-    fun `system lines and media are never reactions`() {
-        assertFalse(MessageReactionCodec.isReaction(message("[react:abcd1234:👍]", sender = "system")))
+    fun `app notices and media are never reactions`() {
+        assertFalse(MessageReactionCodec.isReaction(BitchatMessage.appNotice("[react:abcd1234:👍]")))
         assertFalse(
             MessageReactionCodec.isReaction(
                 message("[react:abcd1234:👍]").copy(type = BitchatMessageType.File)
@@ -192,15 +192,14 @@ class MessageReactionsTest {
             reaction("👍", "grp-1", "00000000000000dd", "r3")
                 .copy(isPrivate = true, sender = "me"),
         )
-        val groupOwn = OwnMessages.matcher(me, nickname = null)
 
-        val summary = ReactionAggregator().summarize(messages, groupOwn, isGroup = true)
+        val summary = ReactionAggregator().summarize(messages, isOwn, isGroup = true)
 
         assertEquals(listOf(MessageReaction("👍", 3, false)), summary.byMessageID["grp-1"])
         val upToBob = messages.take(3)
-        assertFalse(ReactionHistory.isRemoval(messages[2], upToBob, groupOwn, isGroup = true))
+        assertFalse(ReactionHistory.isRemoval(messages[2], upToBob, isOwn, isGroup = true))
         // Outside a group, Bob's reaction would take back Alice's.
-        assertTrue(ReactionHistory.isRemoval(messages[2], upToBob, groupOwn))
+        assertTrue(ReactionHistory.isRemoval(messages[2], upToBob, isOwn))
     }
 
     @Test
@@ -227,16 +226,6 @@ class MessageReactionsTest {
     }
 
     @Test
-    fun `own messages are known by peer ID, location echo, or nickname in private only`() {
-        val isMine = OwnMessages.matcher(me, "me-nick")
-
-        assertTrue(isMine(message("x", senderPeerID = me.uppercase())))
-        assertTrue(isMine(message("x", senderPeerID = "geohash:u4pruyd")))
-        assertTrue(isMine(message("x", sender = "me-nick", senderPeerID = "0000000000000099").copy(isPrivate = true)))
-        assertFalse(isMine(message("x", sender = "me-nick", senderPeerID = bob)))
-    }
-
-    @Test
     fun `the timeline drops reaction messages and keeps the rest in order`() {
         val first = message("one", senderPeerID = alice, id = "m1")
         val second = message("two", senderPeerID = bob, id = "m2")
@@ -250,7 +239,7 @@ class MessageReactionsTest {
         assertEquals(listOf(MessageReaction("👍", 1, false)), timeline.summary.byMessageID["m1"])
     }
 
-    private val isOwn = OwnMessages.matcher(me, null)
+    private val isOwn = { message: BitchatMessage -> message.isFromSelf(me) }
 
     private fun summarize(vararg messages: BitchatMessage) =
         ReactionAggregator().summarize(messages.toList(), isOwn)

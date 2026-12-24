@@ -136,7 +136,7 @@ class PanicClear internal constructor(
             messageManager.clearAllMessages()
             channelManager.clearAllChannels()
             privateChatManager.clearAllPrivateChats()
-            messageSender.clearAllReplies()
+            messageSender.clearForPanic()
             conversationDirectory.clearDeletionNotice()
         },
         blankFrame = {
