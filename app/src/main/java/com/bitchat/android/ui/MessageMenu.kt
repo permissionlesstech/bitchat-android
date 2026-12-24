@@ -14,7 +14,6 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import com.bitchat.android.ui.replies.QuotedReplies
@@ -26,12 +25,15 @@ internal class MessageUserActions(
 ) {
     val nickname: String = splitSuffix(message.sender).first
 
+    /** The chat [message] is from. Another one can be open by the time a question is answered. */
+    private val channel: ChannelID? = viewModel.selectedLocationChannel.value
+
     val canSendPrivateMessage: Boolean
         get() = canSendPrivateMessageFor(message)
 
     fun sendPrivateMessage() {
         dispatchPrivateMessageAction(
-            selectedChannel = viewModel.selectedLocationChannel.value,
+            selectedChannel = channel,
             nickname = nickname,
             message = message,
             resolveMeshPeerId = viewModel::getPeerIDForNickname,
@@ -45,14 +47,14 @@ internal class MessageUserActions(
     /** False while we know no identity that a block could hold on to. */
     val canBlock: Boolean
         get() = when {
-            message.isBridged -> !message.senderNostrPubkey.isNullOrBlank()
-            viewModel.selectedLocationChannel.value is ChannelID.Location -> true
+            // Only our own messages in a location channel come without a key.
+            message.isBridged || channel is ChannelID.Location -> !message.senderNostrPubkey.isNullOrBlank()
             else -> message.senderPeerID?.let(viewModel::canBlock) == true
         }
 
     fun block() {
         dispatchBlockAction(
-            selectedChannel = viewModel.selectedLocationChannel.value,
+            selectedChannel = channel,
             nickname = nickname,
             message = message,
             onBlockBridged = viewModel::blockBridgedUser,
@@ -167,7 +169,7 @@ internal fun messageMenuActions(
     ) else null
     val myNickname by viewModel.nickname.collectAsState()
     if (onBlock == null ||
-        message.sender == MessageReactionCodec.SYSTEM_SENDER ||
+        message.isStatusLine ||
         message.isFromSelf(myNickname, viewModel.myPeerID)
     ) {
         return listOfNotNull(reply, copy, save)

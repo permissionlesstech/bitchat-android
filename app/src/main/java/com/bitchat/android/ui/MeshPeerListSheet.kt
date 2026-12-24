@@ -728,6 +728,10 @@ fun PrivateChatSheet(
                     if (resolved != messageText) {
                         messageText = resolved
                     }
+                    viewModel.conversationDrafts.collect {
+                        draftWithAddedText(messageText, viewModel.conversationDraft(peerID))
+                            ?.let { messageText = it }
+                    }
                 }
 
                 val acceptsMedia = if (isGroupConversation) group != null else person.acceptsMedia

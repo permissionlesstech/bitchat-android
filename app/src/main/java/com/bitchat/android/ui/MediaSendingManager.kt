@@ -536,7 +536,9 @@ class MediaSendingManager(
     }
 
     fun cancelLegacyPrivateMedia(requestId: String) {
-        consumePendingConsent(requestId)
+        consumePendingConsent(requestId)?.let {
+            returnToComposer(it.conversationID, it.filePath, it.messageType)
+        }
     }
 
     fun clearPendingPrivateMediaConsent() {
@@ -694,6 +696,7 @@ class MediaSendingManager(
                     pending.conversationID,
                     "Private media was not sent: ${preparation.reason}"
                 )
+                returnToComposer(pending.conversationID, pending.filePath, pending.messageType)
             }
         }
     }

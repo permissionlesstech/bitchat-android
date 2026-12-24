@@ -1655,6 +1655,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      */
     override fun getPeerInfo(peerID: String): PeerInfo? = meshCore.getPeerInfo(peerID)
 
+    override fun getHistoricalPeerInfo(peerID: String): PeerInfo? = meshCore.getHistoricalPeerInfo(peerID)
+
     /**
      * Updates local metadata for a peer and returns whether the change was applied.
      *

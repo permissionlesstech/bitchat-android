@@ -384,7 +384,7 @@ Files:
 - The “+” button at the start of the composer offers Camera, Photos and File. File is left out where only photos and voice notes can be delivered: groups, and people reached over the internet.
 - Nothing is sent when a photo is picked. It is downscaled to 512 px longest edge and shown above the text field, with the name of the chat it will go to and a button that removes it. Send delivers it, followed by the typed text, if any, as its own message.
 - A photo that cannot be read, a camera that cannot be opened, a file above the size limit, and a blocked permission are each explained above the text field.
-- While a private photo waits for a secure session, the chat says who it is connecting to. If that times out, the photo is back above the text field.
+- While a private photo waits for a secure session, the chat says who it is connecting to. If that times out, is refused, or is called off when the app asks about an older client, the photo is back above the text field.
 - A photo that failed stays in the chat with “Tap to retry” under it, in public as in private chats.
 - Progress visualization
   - Instead of a linear progress bar, we reveal the image block‑by‑block (modem‑era homage).
