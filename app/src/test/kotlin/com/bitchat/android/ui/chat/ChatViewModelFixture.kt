@@ -1,7 +1,6 @@
 package com.bitchat.android.ui.chat
 
 import android.app.Application
-import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
@@ -121,10 +120,7 @@ internal fun createChatViewModelForTest(
         routerAccess = routerAccess,
         coroutineScope = scope
     )
-    val notificationManager = NotificationManager(
-        application.applicationContext,
-        NotificationManagerCompat.from(application.applicationContext)
-    )
+    val notificationManager = NotificationManager.create(application.applicationContext)
     val verificationHandler = VerificationHandler(
         context = application.applicationContext,
         scope = scope,

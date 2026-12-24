@@ -1,7 +1,6 @@
 package com.bitchat.android.groups
 
 import android.content.Context
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.conversations.AppStateStore
@@ -49,9 +48,7 @@ internal class AndroidGroupEnvironment(
 ) : GroupEnvironment {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val relays by lazy { NostrRelayManager.getInstance(context) }
-    private val notifications by lazy {
-        NotificationManager(context, NotificationManagerCompat.from(context))
-    }
+    private val notifications by lazy { NotificationManager.create(context) }
     private val preferences by lazy { DataManager(context) }
     private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
     private var blockListGeneration: Long? = null

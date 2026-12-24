@@ -18,7 +18,6 @@ import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
@@ -74,12 +73,7 @@ internal class NostrBackgroundEventProcessor(
         favoritesAccess = FavoritesAccess(application),
         trackUnreadMessages = false
     )
-    private val notifications by lazy {
-        NotificationManager(
-            application.applicationContext,
-            NotificationManagerCompat.from(application.applicationContext)
-        )
-    }
+    private val notifications by lazy { NotificationManager.create(application.applicationContext) }
     private val geohashMessageHandler = GeohashMessageHandler(
         application = application,
         repo = geohashRepository,

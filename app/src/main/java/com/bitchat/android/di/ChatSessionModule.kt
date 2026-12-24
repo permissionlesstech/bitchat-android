@@ -2,7 +2,6 @@ package com.bitchat.android.di
 
 import android.app.Application
 import android.content.Context
-import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.chat.ChannelManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.ChatViewModelUtils
@@ -158,7 +157,7 @@ object ChatSessionModule {
     @Provides
     @ActivityRetainedScoped
     fun provideNotificationManager(@ApplicationContext context: Context): NotificationManager =
-        NotificationManager(context, NotificationManagerCompat.from(context))
+        NotificationManager.create(context)
 
     @Provides
     @ActivityRetainedScoped

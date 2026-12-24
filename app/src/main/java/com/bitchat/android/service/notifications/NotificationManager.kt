@@ -49,6 +49,13 @@ class NotificationManager(
         const val ACTION_MARK_CONVERSATION_READ = NotificationContract.ACTION_MARK_CONVERSATION_READ
         const val KEY_TEXT_REPLY = NotificationContract.KEY_TEXT_REPLY
 
+        /**
+         * A new manager that posts to the system. Each part of the app that notifies keeps one of
+         * its own, as a manager remembers what it posted and which screen it was told is open.
+         */
+        fun create(context: Context): NotificationManager =
+            NotificationManager(context, NotificationManagerCompat.from(context))
+
         /** The radar of [conversationID] is on screen: it shows every check-in by itself. */
         fun onCrewRadarShown(context: Context, conversationID: String) {
             val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
@@ -106,8 +113,7 @@ class NotificationManager(
             val managers = synchronized(liveManagers) { liveManagers.toList() }
             managers.forEach { it.unread.pendingNotifications.remove(canonicalID) }
             reconcileDmSummary(managers)
-            val manager = managers.firstOrNull()
-                ?: NotificationManager(context.applicationContext, NotificationManagerCompat.from(context))
+            val manager = managers.firstOrNull() ?: create(context.applicationContext)
             manager.conversations.showReplyNotSent(canonicalID, nickname, reply)
         }
 

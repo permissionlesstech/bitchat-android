@@ -1,7 +1,6 @@
 package com.bitchat.android.mesh
 
 import android.content.Context
-import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.chat.notice
 import com.bitchat.android.conversations.NotificationTextUtils
 import com.bitchat.android.conversations.ReactionNotificationPolicy
@@ -25,10 +24,7 @@ internal class PhoneMeshHooks(
     private val peerNickname: (peerID: String) -> String?,
     private val peerFingerprint: (peerID: String) -> String?
 ) {
-    private val notifications = NotificationManager(
-        context.applicationContext,
-        NotificationManagerCompat.from(context.applicationContext)
-    )
+    private val notifications = NotificationManager.create(context.applicationContext)
 
     fun create() = MeshHooks(
         onMessageReceived = ::admit,
