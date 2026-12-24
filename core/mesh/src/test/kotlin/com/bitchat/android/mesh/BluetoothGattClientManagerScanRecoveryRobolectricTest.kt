@@ -85,7 +85,7 @@ class BluetoothGattClientManagerScanRecoveryRobolectricTest {
         val callback = startedCallback()
 
         callback.onScanFailed(ScanCallback.SCAN_FAILED_ALREADY_STARTED)
-        allowNextScanStart()
+        manager.allowNextScanStart()
         scheduler.advanceTimeBy(ALREADY_STARTED_RETRY_MS + 1)
 
         inOrder(scanner) {
@@ -100,7 +100,7 @@ class BluetoothGattClientManagerScanRecoveryRobolectricTest {
         val first = startedCallback()
 
         manager.onScanStateChanged(false)
-        allowNextScanStart()
+        manager.allowNextScanStart()
         manager.onScanStateChanged(true)
 
         val started = argumentCaptor<ScanCallback>()
@@ -121,14 +121,6 @@ class BluetoothGattClientManagerScanRecoveryRobolectricTest {
         val started = argumentCaptor<ScanCallback>()
         verify(scanner).startScan(any<List<ScanFilter>>(), any(), started.capture())
         return started.firstValue
-    }
-
-    /** The rate limit reads the wall clock, so clear the last start instead of sleeping past it. */
-    private fun allowNextScanStart() {
-        BluetoothGattClientManager::class.java
-            .getDeclaredField("lastScanStartTime")
-            .apply { isAccessible = true }
-            .setLong(manager, 0L)
     }
 
     private companion object {

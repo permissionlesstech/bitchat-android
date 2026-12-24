@@ -188,3 +188,13 @@ internal fun fakePowerManager(profile: StateFlow<PowerManager.RuntimePerformance
     on { getAdvertiseSettings() } doReturn AdvertiseSettings.Builder().build()
     on { getRSSIThreshold() } doReturn -95
 }
+
+/** The scan rate limit reads the wall clock, which virtual time does not move: forget the last start. */
+internal fun BluetoothGattClientManager.allowNextScanStart() {
+    val scanner = BluetoothGattClientManager::class.java.getDeclaredField("scanner")
+        .apply { isAccessible = true }
+        .get(this)
+    BluetoothMeshScanner::class.java.getDeclaredField("lastScanStartTime")
+        .apply { isAccessible = true }
+        .setLong(scanner, 0L)
+}

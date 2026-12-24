@@ -411,10 +411,7 @@ class BluetoothMeshRecoveryTest {
 
     private fun settle() {
         shadowOf(Looper.getMainLooper()).idle()
-        // The scan rate limit reads the wall clock, which virtual time does not move.
-        BluetoothGattClientManager::class.java.getDeclaredField("lastScanStartTime")
-            .apply { isAccessible = true }
-            .setLong(manager.part("clientManager"), 0L)
+        (manager.part("clientManager") as BluetoothGattClientManager).allowNextScanStart()
         scheduler.advanceTimeBy(6_000L)
         scheduler.runCurrent()
     }
