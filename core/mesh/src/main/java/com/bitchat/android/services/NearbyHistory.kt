@@ -11,13 +11,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Date
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /** What was stored of the public mesh chat, in the order it arrived. */
 data class NearbySnapshot(
     val messages: List<BitchatMessage>,
     /** Everything that must not appear again although a peer may still send it. See [PublicMessageKeys]. */
-    val forgottenKeys: Set<String>
+    val forgottenKeys: Set<String>,
+    /** False if something is stored that could not be read, now at least. */
+    val isComplete: Boolean = true
 )
 
 internal class NearbyChange(
@@ -31,7 +38,11 @@ internal class NearbyChange(
  *
  * One rule decides how long anything is kept: [RETENTION_MS] after it was sent, the time for which
  * peers pass public messages on. The message and its file go together. Everything but the ID, the
- * time and the size of a message is encrypted.
+ * time, the size and a hash of the file path of a message is encrypted.
+ *
+ * The key for that is stored here as well, encrypted by the key of the conversation database.
+ * Unlocking one key at the start instead of a thousand messages keeps the start fast, because
+ * [storageCipher] works in the secure hardware of the device. Without that key this one is lost too.
  *
  * Runs on the writer thread of [ConversationRepository], which deletes the files returned here
  * once the transaction that gave them up is committed.
@@ -46,21 +57,34 @@ internal class NearbyHistory(
 
         private const val FUTURE_SKEW_MS = BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS
         private const val EXPIRED_MEDIA_PREFIX = "nearby:"
+        private const val GCM_IV_BYTES = 12
+        private const val GCM_TAG_BITS = 128
+        private val KEY_AAD = "nearby-key".toByteArray(Charsets.UTF_8)
 
         /** Why a message that was under way when the app ended is shown as failed. */
         const val INTERRUPTED = "interrupted"
 
-        fun isRetained(message: BitchatMessage, nowMs: Long): Boolean =
-            message.timestamp.time in (nowMs - RETENTION_MS)..(nowMs + FUTURE_SKEW_MS)
+        fun isRetained(sentAt: Long, nowMs: Long): Boolean =
+            sentAt in (nowMs - RETENTION_MS)..(nowMs + FUTURE_SKEW_MS)
     }
 
     private class Row(
         val id: String,
+        val sentAt: Long,
+        /** Null if it cannot be read. */
         val message: BitchatMessage?,
         val pathHash: ByteArray?
     )
 
+    /** Only ever set to what the database holds. */
+    private var cachedKey: SecretKey? = null
+
+    /** Places in the order of arrival of streams that are not stored before they end. */
+    private val reservedSequences = mutableMapOf<String, Long>()
+
     fun createTables(db: SQLiteDatabase) {
+        cachedKey = null
+        db.execSQL("CREATE TABLE IF NOT EXISTS nearby_key (key_ciphertext BLOB NOT NULL)")
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS nearby_messages (
@@ -94,36 +118,49 @@ internal class NearbyHistory(
     }
 
     fun deleteAllLocked(db: SQLiteDatabase) {
+        cachedKey = null
+        reservedSequences.clear()
+        db.delete("nearby_key", null, null)
         db.delete("nearby_messages", null, null)
         db.delete("nearby_forgotten", null, null)
         db.delete("nearby_upgrade", null, null)
     }
 
     /**
-     * Everything still worth showing. What expired or cannot be read is deleted. Transfers live in
-     * memory, so one that was under way in an earlier process has failed.
+     * Everything still worth showing. What expired is deleted. What cannot be read waits for that
+     * too, as the next start may succeed. Transfers live in memory, so one that was under way in an
+     * earlier process has failed.
      */
     fun load(nowMs: Long): Pair<NearbySnapshot, NearbyChange> =
         database.writableDatabase.inTransaction {
-            delete("nearby_forgotten", "expires_at <= ?", arrayOf(nowMs.toString()))
-            val (usable, unusable) = rows(this).partition {
-                it.message != null && isRetained(it.message, nowMs)
-            }
-            val surplus = usable.dropLast(AppStateStore.MAX_PUBLIC_TIMELINE_MESSAGES)
+            forgetExpiredKeysLocked(this, nowMs)
+            val (current, expired) = rows(this).partition { isRetained(it.sentAt, nowMs) }
+            val readable = current.filter { it.message != null }
+            val surplus = readable.dropLast(AppStateStore.MAX_PUBLIC_TIMELINE_MESSAGES)
             forgetLocked(this, surplus.flatMap { PublicMessageKeys.of(it.message!!) }, nowMs)
-            val orphans = deleteLocked(this, unusable + surplus)
-            val messages = usable.drop(surplus.size).mapNotNull(Row::message).map { message ->
+            val orphans = deleteLocked(this, expired + surplus)
+            val isUsable = hasUsableKeyLocked(this)
+            val messages = readable.drop(surplus.size).mapNotNull(Row::message).map { message ->
                 if (!message.deliveryStatus.isUnderWay()) return@map message
                 message.copy(deliveryStatus = DeliveryStatus.Failed(INTERRUPTED))
                     .also { putLocked(this, it) }
             }
-            NearbySnapshot(messages, forgottenKeys(this)) to NearbyChange(orphans)
+            NearbySnapshot(
+                messages,
+                forgottenKeys(this),
+                isComplete = isUsable && readable.size == current.size
+            ) to NearbyChange(orphans)
         }
+
+    /** Keeps the place in the order of arrival for a stream that [record] stores once it ended. */
+    fun reserve(messageID: String) {
+        reservedSequences[messageID] = nextSequence(database.writableDatabase)
+    }
 
     /** Adds [message], or replaces the one with its ID where it is. */
     fun record(message: BitchatMessage, nowMs: Long): NearbyChange =
         database.writableDatabase.inTransaction {
-            if (!isRetained(message, nowMs)) return@inTransaction NearbyChange()
+            if (!isRetained(message.timestamp.time, nowMs)) return@inTransaction NearbyChange()
             val replaced = rows(this, "message_id = ?", arrayOf(message.id))
             val size = putLocked(this, message)
             val evicted = if (size > 0) evictMediaLocked(this, message.id, nowMs) else emptyList()
@@ -136,6 +173,7 @@ internal class NearbyHistory(
     /** Removes [messageIDs] with their files. [forgottenKeys] stay unwelcome while peers may repeat them. */
     fun forget(messageIDs: Set<String>, forgottenKeys: Set<String>, nowMs: Long): NearbyChange =
         database.writableDatabase.inTransaction {
+            reservedSequences.keys.removeAll(messageIDs)
             forgetLocked(this, forgottenKeys, nowMs)
             val stored = messageIDs.flatMap { rows(this, "message_id = ?", arrayOf(it)) }
             NearbyChange(deleteLocked(this, stored) + expiredMediaLocked(this, messageIDs))
@@ -144,6 +182,7 @@ internal class NearbyHistory(
     /** Removes everything. [forgottenKeys] name what was on screen without being stored. */
     fun clear(forgottenKeys: Set<String>, nowMs: Long): NearbyChange =
         database.writableDatabase.inTransaction {
+            reservedSequences.clear()
             val stored = rows(this)
             forgetLocked(
                 this,
@@ -158,11 +197,10 @@ internal class NearbyHistory(
      * for [forget], [clear] or the next start.
      */
     fun expire(nowMs: Long) = database.writableDatabase.inTransaction {
+        forgetExpiredKeysLocked(this, nowMs)
         val expired = rows(this, "sent_at < ?", arrayOf((nowMs - RETENTION_MS).toString()))
-        expired.forEach { row ->
-            mediaPath(row)?.let {
-                database.rememberPendingMediaDeletionLocked(this, EXPIRED_MEDIA_PREFIX + row.id, it)
-            }
+        filesOf(expired).forEach { (row, path) ->
+            database.rememberPendingMediaDeletionLocked(this, EXPIRED_MEDIA_PREFIX + row.id, path)
         }
         deleteLocked(this, expired)
         Unit
@@ -174,13 +212,17 @@ internal class NearbyHistory(
      */
     fun importArchived(messages: List<BitchatMessage>, nowMs: Long): List<BitchatMessage> =
         database.writableDatabase.inTransaction {
+            delete("nearby_upgrade", "upgraded_at < ?", arrayOf((nowMs - RETENTION_MS).toString()))
             val upgradedAt = rawQuery("SELECT MAX(upgraded_at) FROM nearby_upgrade", null).use {
                 if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
             } ?: return@inTransaction emptyList()
+            val older = messages.filter {
+                it.timestamp.time <= upgradedAt && isRetained(it.timestamp.time, nowMs)
+            }
+            if (older.isEmpty()) return@inTransaction emptyList()
             val known = forgottenKeys(this) +
                 rows(this).mapNotNull(Row::message).flatMap(PublicMessageKeys::of)
-            val new = messages
-                .filter { it.timestamp.time <= upgradedAt && isRetained(it, nowMs) }
+            val new = older
                 .filter { message -> PublicMessageKeys.of(message).none { it in known } }
                 .sortedBy { it.timestamp.time }
             val first = rawQuery("SELECT MIN(arrival_sequence) FROM nearby_messages", null).use {
@@ -196,7 +238,7 @@ internal class NearbyHistory(
     fun unusedMedia(message: BitchatMessage): NearbyChange = NearbyChange(
         unreferencedLocked(
             database.writableDatabase,
-            listOf(Row(message.id, message, pathHash(message)))
+            listOf(Row(message.id, message.timestamp.time, message, pathHash(message)))
         )
     )
 
@@ -208,15 +250,27 @@ internal class NearbyHistory(
             put("sent_at", message.timestamp.time)
             put("path_hash", path?.let(::sha256))
             put("byte_size", size)
-            put("payload_ciphertext", encrypt(message))
+            put("payload_ciphertext", encrypt(message, dataKey(db)))
         }
         val updated = db.update("nearby_messages", values, "message_id = ?", arrayOf(message.id))
         if (updated == 0) {
             values.put("message_id", message.id)
-            sequence?.let { values.put("arrival_sequence", it) }
+            values.put(
+                "arrival_sequence",
+                sequence ?: reservedSequences[message.id] ?: nextSequence(db)
+            )
             db.insertOrThrow("nearby_messages", null, values)
         }
+        reservedSequences.remove(message.id)
         return size
+    }
+
+    private fun nextSequence(db: SQLiteDatabase): Long {
+        val stored = db.rawQuery("SELECT IFNULL(MAX(arrival_sequence), 0) FROM nearby_messages", null).use {
+            it.moveToFirst()
+            it.getLong(0)
+        }
+        return maxOf(stored, reservedSequences.values.maxOrNull() ?: 0L) + 1
     }
 
     private fun rows(
@@ -228,13 +282,15 @@ internal class NearbyHistory(
         arrayOf("message_id", "sent_at", "path_hash", "payload_ciphertext"),
         selection, args, null, null, "arrival_sequence ASC"
     ).use { cursor ->
+        val key by lazy { runCatching { dataKey(db) } }
         buildList {
             while (cursor.moveToNext()) {
                 val id = cursor.getString(0)
+                val sentAt = cursor.getLong(1)
                 val message = runCatching {
-                    decrypt(id, Date(cursor.getLong(1)), cursor.getBlob(3))
+                    decrypt(id, Date(sentAt), cursor.getBlob(3), key.getOrThrow())
                 }.getOrNull()
-                add(Row(id, message, if (cursor.isNull(2)) null else cursor.getBlob(2)))
+                add(Row(id, sentAt, message, if (cursor.isNull(2)) null else cursor.getBlob(2)))
             }
         }
     }
@@ -273,11 +329,19 @@ internal class NearbyHistory(
     private fun unreferencedLocked(db: SQLiteDatabase, rows: List<Row>): Set<String> =
         database.unreferencedAttachmentPathsLocked(
             db,
-            rows.mapNotNull { row ->
-                val path = mediaPath(row) ?: return@mapNotNull null
-                AttachmentCandidate(row.pathHash ?: sha256(path), path)
-            }
+            filesOf(rows).map { (row, path) -> AttachmentCandidate(row.pathHash ?: sha256(path), path) }
         )
+
+    /** The files of [rows]. For a message that cannot be read, the hash of the path finds it. */
+    private fun filesOf(rows: List<Row>): List<Pair<Row, String>> {
+        val unreadable = rows.filter { it.message == null && it.pathHash != null }
+        val pathsByHash = if (unreadable.isEmpty()) emptyMap()
+        else database.appOwnedFiles().associateBy { sha256(it).toList() }
+        return rows.mapNotNull { row ->
+            val path = row.message?.let(::pathOf) ?: pathsByHash[row.pathHash?.toList()]
+            path?.let { row to it }
+        }
+    }
 
     /** The files [expire] left for [messageIDs], or all of them if null. */
     private fun expiredMediaLocked(db: SQLiteDatabase, messageIDs: Set<String>?): Set<String> {
@@ -293,6 +357,10 @@ internal class NearbyHistory(
         }
     }
 
+    private fun forgetExpiredKeysLocked(db: SQLiteDatabase, nowMs: Long) {
+        db.delete("nearby_forgotten", "expires_at <= ?", arrayOf(nowMs.toString()))
+    }
+
     private fun forgetLocked(db: SQLiteDatabase, keys: Collection<String>, nowMs: Long) {
         if (keys.isEmpty()) return
         val expiresAt = nowMs + RETENTION_MS + FUTURE_SKEW_MS
@@ -303,9 +371,10 @@ internal class NearbyHistory(
                 put("expires_at", expiresAt)
                 put(
                     "keys_ciphertext",
-                    storageCipher.encrypt(
+                    seal(
                         JSONArray(keys.toSet()).toString().toByteArray(Charsets.UTF_8),
-                        forgottenAad(expiresAt)
+                        forgottenAad(expiresAt),
+                        dataKey(db)
                     )
                 )
             }
@@ -317,17 +386,16 @@ internal class NearbyHistory(
             "nearby_forgotten", arrayOf("expires_at", "keys_ciphertext"),
             null, null, null, null, "forgotten_id ASC"
         ).use { cursor ->
+            val key by lazy { runCatching { dataKey(db) } }
             buildSet {
                 while (cursor.moveToNext()) {
                     runCatching {
-                        val json = storageCipher.decrypt(cursor.getBlob(1), forgottenAad(cursor.getLong(0)))
+                        val json = open(cursor.getBlob(1), forgottenAad(cursor.getLong(0)), key.getOrThrow())
                         addAll(JSONArray(json.toString(Charsets.UTF_8)).strings())
                     }
                 }
             }
         }
-
-    private fun mediaPath(row: Row): String? = row.message?.let(::pathOf)
 
     private fun pathOf(message: BitchatMessage): String? =
         message.takeIf { it.type in MEDIA_MESSAGE_TYPES }
@@ -341,10 +409,60 @@ internal class NearbyHistory(
     private fun DeliveryStatus?.isUnderWay(): Boolean =
         this is DeliveryStatus.Sending || this is DeliveryStatus.PartiallyDelivered
 
+    // MARK: - Encryption
+
+    /** Creates the key if there is none. Throws if there is one that cannot be unlocked. */
+    private fun dataKey(db: SQLiteDatabase): SecretKey {
+        cachedKey?.let { return it }
+        val stored = db.query("nearby_key", arrayOf("key_ciphertext"), null, null, null, null, null).use {
+            if (it.moveToFirst()) it.getBlob(0) else null
+        }
+        if (stored != null) {
+            return SecretKeySpec(storageCipher.decrypt(stored, KEY_AAD), "AES").also { cachedKey = it }
+        }
+        // Not cached yet, as the transaction may still fail.
+        val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
+        db.insertOrThrow(
+            "nearby_key", null,
+            ContentValues().apply { put("key_ciphertext", storageCipher.encrypt(bytes, KEY_AAD)) }
+        )
+        return SecretKeySpec(bytes, "AES")
+    }
+
+    /** Replaces a key that cannot be unlocked once nothing is left that needs it. */
+    private fun hasUsableKeyLocked(db: SQLiteDatabase): Boolean {
+        if (runCatching { dataKey(db) }.isSuccess) return true
+        val isUnused = listOf("nearby_messages", "nearby_forgotten").all { table ->
+            db.rawQuery("SELECT NOT EXISTS (SELECT 1 FROM $table)", null).use {
+                it.moveToFirst() && it.getInt(0) == 1
+            }
+        }
+        if (!isUnused) return false
+        db.delete("nearby_key", null, null)
+        return runCatching { dataKey(db) }.isSuccess
+    }
+
+    private fun seal(plaintext: ByteArray, associatedData: ByteArray, key: SecretKey): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        check(cipher.iv.size == GCM_IV_BYTES) { "Unexpected AES-GCM IV length" }
+        cipher.updateAAD(associatedData)
+        return cipher.iv + cipher.doFinal(plaintext)
+    }
+
+    private fun open(envelope: ByteArray, associatedData: ByteArray, key: SecretKey): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, envelope, 0, GCM_IV_BYTES)
+        )
+        cipher.updateAAD(associatedData)
+        return cipher.doFinal(envelope, GCM_IV_BYTES, envelope.size - GCM_IV_BYTES)
+    }
+
     private fun messageAad(messageID: String) = "nearby:$messageID".toByteArray(Charsets.UTF_8)
     private fun forgottenAad(expiresAt: Long) = "nearby-forgotten:$expiresAt".toByteArray(Charsets.UTF_8)
 
-    private fun encrypt(message: BitchatMessage): ByteArray {
+    private fun encrypt(message: BitchatMessage, key: SecretKey): ByteArray {
         val json = JSONObject()
             .put("type", message.type.name)
             .put("sender", message.sender)
@@ -360,13 +478,16 @@ internal class NearbyHistory(
             .putOpt("wire_message_id", message.wireMessageID)
             .putOpt("bridge_radio_message_id_hint", message.bridgeRadioMessageIdHint)
             .putOpt("delivery", message.deliveryStatus?.let(::deliveryJson))
-        return storageCipher.encrypt(json.toString().toByteArray(Charsets.UTF_8), messageAad(message.id))
+        return seal(json.toString().toByteArray(Charsets.UTF_8), messageAad(message.id), key)
     }
 
-    private fun decrypt(messageID: String, sentAt: Date, ciphertext: ByteArray): BitchatMessage {
-        val json = JSONObject(
-            storageCipher.decrypt(ciphertext, messageAad(messageID)).toString(Charsets.UTF_8)
-        )
+    private fun decrypt(
+        messageID: String,
+        sentAt: Date,
+        ciphertext: ByteArray,
+        key: SecretKey
+    ): BitchatMessage {
+        val json = JSONObject(open(ciphertext, messageAad(messageID), key).toString(Charsets.UTF_8))
         return BitchatMessage(
             id = messageID,
             sender = json.getString("sender"),
@@ -412,10 +533,15 @@ internal class NearbyHistory(
 
 /** By what a public message is recognised when it arrives again, possibly under another ID. */
 internal object PublicMessageKeys {
-    private val RECORDING = Regex("^(?:voice|video)_(?:live_)?([0-9a-fA-F]{16})[_.].*")
+    /** Tells a digest from an ID, which may be a hash as well. */
+    private const val DIGEST_PREFIX = "#"
+
+    fun isDigest(key: String): Boolean = key.startsWith(DIGEST_PREFIX)
+
+    private val RECORDING = Regex("^(?:voice|video)_(?:live_)?([0-9a-fA-F]{16})(?:[_.]| \\(\\d+\\)).*")
 
     fun of(message: BitchatMessage): Set<String> =
-        setOfNotNull(message.id, content(message), recording(message).takeIf { isReconstructed(message) })
+        setOfNotNull(message.id, content(message), recording(message))
 
     /**
      * Radio copies of one message may carry different IDs. Bridged ones are told apart by the ID of
@@ -453,5 +579,5 @@ internal object PublicMessageKeys {
     private fun digest(vararg parts: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(parts.joinToString("\u001F").toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("", prefix = DIGEST_PREFIX) { "%02x".format(it) }
 }

@@ -9,6 +9,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MeshMessageIdentity
 import com.bitchat.android.model.MessageAuthor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,7 +28,25 @@ import java.util.UUID
 class NearbyHistoryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val databaseName = "nearby-test-${UUID.randomUUID()}.db"
-    private val storageCipher = InMemoryConversationStorageCipher()
+    private val storageCipher = object : ConversationStorageCipher {
+        private val cipher = InMemoryConversationStorageCipher()
+        var isLocked = false
+        var uses = 0
+
+        override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray =
+            use { cipher.encrypt(plaintext, associatedData) }
+
+        override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+            use { cipher.decrypt(envelope, associatedData) }
+
+        override fun destroyKey() = cipher.destroyKey()
+
+        private fun <T> use(block: () -> T): T {
+            check(!isLocked) { "The key is locked" }
+            uses++
+            return block()
+        }
+    }
     private val incoming = File(context.cacheDir, "files/incoming").apply { mkdirs() }
     private val outgoing = File(context.filesDir, "images/outgoing").apply { mkdirs() }
     private lateinit var repository: ConversationRepository
@@ -201,6 +220,57 @@ class NearbyHistoryTest {
     }
 
     @Test
+    fun `what need not be remembered any longer is deleted while the app runs`() {
+        repeat(AppStateStore.MAX_PUBLIC_TIMELINE_MESSAGES + 3) {
+            AppStateStore.addPublicMessage(message(content = "text $it"))
+        }
+        assertEquals(3, storedRows("nearby_forgotten"))
+
+        now += 2 * NearbyHistory.RETENTION_MS
+        openDatabase().closing { it.nearby.expire(now) }
+
+        assertEquals(0, storedRows("nearby_forgotten"))
+    }
+
+    @Test
+    fun `a history that cannot be read is kept for the next start, but no longer than any other`() {
+        val messages = listOf(message(content = "text"), message(type = BitchatMessageType.Image))
+        messages.forEach { AppStateStore.addPublicMessage(it) }
+
+        storageCipher.isLocked = true
+        restart()
+        assertEquals(emptyList<BitchatMessage>(), shown())
+        // The archive is better than nothing.
+        AppStateStore.restorePublicMessages(messages.take(1))
+        assertEquals(messages.take(1), shown())
+        storageCipher.isLocked = false
+        restart()
+        assertEquals(messages, shown())
+
+        storageCipher.destroyKey()
+        now += NearbyHistory.RETENTION_MS + 1_000
+        restart()
+        assertEquals(0, storedRows())
+        assertEquals(emptyList<File>(), files())
+        val later = message(content = "later")
+        AppStateStore.addPublicMessage(later)
+        restart()
+        assertEquals(listOf(later), shown())
+    }
+
+    @Test
+    fun `the start unlocks one key, however long the history is`() {
+        repeat(50) { AppStateStore.addPublicMessage(message(content = "text $it")) }
+        end()
+        storageCipher.uses = 0
+
+        start()
+
+        assertEquals(50, shown().size)
+        assertEquals(1, storageCipher.uses)
+    }
+
+    @Test
     fun `too many files push out the oldest, never the newest and never private messages`() {
         val private = message(type = BitchatMessageType.Image).copy(isPrivate = true)
         val photos = List(3) { message(type = BitchatMessageType.Image, bytes = 60) }
@@ -346,6 +416,44 @@ class NearbyHistoryTest {
     }
 
     @Test
+    fun `late packets of a stream do not show it again next to its finished recording`() {
+        listOf(BitchatMessageType.Audio to "voice", BitchatMessageType.Video to "video").forEach { (type, kind) ->
+            fun live() = message(type = type, fileName = "${kind}_live_${STREAM}_${PEER}_mesh.bin")
+            val final = message(type = type, fileName = "${kind}_$STREAM.bin")
+            val first = live()
+            AppStateStore.addPublicMessage(first, isLive = true)
+            assertFalse(AppStateStore.refusesPublicStream(PEER, type, STREAM))
+
+            assertTrue(AppStateStore.absorbPublicRecording(first.id, final))
+
+            repeat(2) {
+                assertTrue(AppStateStore.refusesPublicStream(PEER, type, STREAM))
+                assertFalse(AppStateStore.addPublicMessage(live(), isLive = true))
+                assertEquals(1, shown().size)
+                restart()
+            }
+            AppStateStore.clearPublicMessages()
+        }
+    }
+
+    @Test
+    fun `a stream keeps the place where it began`() {
+        val before = message(content = "before")
+        val live = message(type = BitchatMessageType.Audio, fileName = "voice_live_${STREAM}_${PEER}_mesh.aac")
+        val during = message(content = "during")
+        AppStateStore.addPublicMessage(before)
+        AppStateStore.addPublicMessage(live, isLive = true)
+        AppStateStore.addPublicMessage(during)
+        val ended = live.copy(content = file("voice_${STREAM}_${PEER}_mesh.aac").path)
+        AppStateStore.upsertPublicMessage(ended)
+        assertEquals(listOf(before, ended, during), shown())
+
+        restart()
+
+        assertEquals(listOf(before, ended, during), shown())
+    }
+
+    @Test
     fun `an absorbed recording is recognised after a restart`() {
         val live = message(type = BitchatMessageType.Audio, fileName = "voice_live_${STREAM}_${PEER}_mesh.aac")
         AppStateStore.addPublicMessage(live, isLive = true)
@@ -369,7 +477,9 @@ class NearbyHistoryTest {
         assertTrue(AppStateStore.refusesPublicStream(PEER, BitchatMessageType.Video, STREAM))
         restart()
         assertTrue(AppStateStore.refusesPublicStream(PEER, BitchatMessageType.Video, STREAM))
-        assertFalse(AppStateStore.addPublicMessage(message(type = BitchatMessageType.Video, fileName = "video_$STREAM.mp4")))
+        listOf("video_$STREAM.mp4", "video_$STREAM (1).mp4").forEach {
+            assertFalse(it, AppStateStore.addPublicMessage(message(type = BitchatMessageType.Video, fileName = it)))
+        }
         assertEquals(emptyList<BitchatMessage>(), shown())
     }
 
@@ -411,6 +521,68 @@ class NearbyHistoryTest {
         assertFalse(AppStateStore.addPublicMessage(message))
         restart()
         assertEquals(emptyList<BitchatMessage>(), shown())
+    }
+
+    @Test
+    fun `what could not be deleted when the chat was cleared is deleted at the next start`() {
+        val photo = message(type = BitchatMessageType.Image)
+        AppStateStore.addPublicMessage(photo)
+        sql("CREATE TRIGGER fail BEFORE DELETE ON nearby_messages BEGIN SELECT RAISE(ABORT, 'full'); END")
+        AppStateStore.clearPublicMessages()
+        assertEquals(1, storedRows())
+        sql("DROP TRIGGER fail")
+
+        restart()
+
+        assertEquals(emptyList<BitchatMessage>(), shown())
+        assertEquals(0, storedRows())
+        assertFalse(File(photo.content).exists())
+        val later = message(content = "later")
+        AppStateStore.addPublicMessage(later)
+        restart()
+        assertEquals(listOf(later), shown())
+    }
+
+    @Test
+    fun `a cleared message that arrives before the history is back goes again`() {
+        val bridged = message(content = "bridged").copy(isBridged = true, senderPeerID = "bridge:abc")
+        AppStateStore.addPublicMessage(bridged)
+        AppStateStore.clearPublicMessages()
+        end()
+        val steps = mutableListOf<Runnable>()
+        start(object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                steps += block
+            }
+        })
+        AppStateStore.addPublicMessage(bridged)
+
+        while (steps.isNotEmpty()) steps.removeAt(0).run()
+
+        assertEquals(emptyList<BitchatMessage>(), shown())
+        assertEquals(0, storedRows())
+    }
+
+    @Test
+    fun `waiting for the history works while another thread reads it`() {
+        val photo = message(type = BitchatMessageType.Image)
+        AppStateStore.addPublicMessage(photo)
+        end()
+        val mayRead = java.util.concurrent.CountDownLatch(1)
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        executor.execute { mayRead.await() }
+        start(executor.asCoroutineDispatcher())
+        val again = java.util.concurrent.CompletableFuture.supplyAsync {
+            AppStateStore.awaitNearbyHistory()
+            AppStateStore.addPublicMessage(photo)
+        }
+
+        mayRead.countDown()
+
+        assertFalse(again.get(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(listOf(photo), shown())
+        runBlocking { AppStateStore.awaitConversationPersistence() }
+        executor.shutdown()
     }
 
     @Test
@@ -478,7 +650,7 @@ class NearbyHistoryTest {
         runBlocking { AppStateStore.panicClearPrivateConversations() }
         AppStateStore.addPublicMessage(message(content = "too late"))
 
-        listOf("nearby_messages", "nearby_forgotten", "nearby_upgrade").forEach {
+        listOf("nearby_messages", "nearby_forgotten", "nearby_upgrade", "nearby_key").forEach {
             assertEquals(it, 0, storedRows(it))
         }
         AppStateStore.resumePrivateConversationsAfterPanic()
@@ -496,7 +668,7 @@ class NearbyHistoryTest {
         openDatabase().closing { database ->
             database.upsertMessage(PEER, setOf(PEER), "alice", private, true)
             database.writableDatabase.run {
-                listOf("nearby_messages", "nearby_forgotten", "nearby_upgrade").forEach { execSQL("DROP TABLE $it") }
+                listOf("nearby_messages", "nearby_forgotten", "nearby_upgrade", "nearby_key").forEach { execSQL("DROP TABLE $it") }
                 version = 5
             }
         }
@@ -517,9 +689,19 @@ class NearbyHistoryTest {
         // From now on the archive only serves peers.
         AppStateStore.restorePublicMessages(archived + message(content = "later", sentAt = now + 60_000))
         assertEquals(archived + live, shown())
+
+        now += NearbyHistory.RETENTION_MS + 60_000
+        restart()
+        AppStateStore.restorePublicMessages(archived)
+        assertEquals(emptyList<BitchatMessage>(), shown())
+        assertEquals("the update is over", 0, storedRows("nearby_upgrade"))
     }
 
     // MARK: - Helpers
+
+    private fun sql(statement: String) = SQLiteDatabase.openDatabase(
+        context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE
+    ).use { it.execSQL(statement) }
 
     private fun message(
         type: BitchatMessageType = BitchatMessageType.Message,

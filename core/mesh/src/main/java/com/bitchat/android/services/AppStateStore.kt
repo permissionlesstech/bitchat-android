@@ -282,7 +282,12 @@ object AppStateStore {
         }
         rememberPublicMessageLocked(msg)
         appendToPublicTimeline(msg)
-        if (isLive) livePublicMessageIds.add(msg.id) else recordNearbyLocked(msg)
+        if (isLive) {
+            livePublicMessageIds.add(msg.id)
+            if (!privateConversationWritesSuspended) conversationRepository?.reserveNearby(msg.id)
+        } else {
+            recordNearbyLocked(msg)
+        }
         true
     }
 
@@ -290,8 +295,8 @@ object AppStateStore {
         msg.author == MessageAuthor.Other && isPublicSenderBlocked(msg)
 
     /**
-     * Whether a live stream must not show up in the public chat, because its sender is blocked or
-     * the user cleared the chat while it ran. Whoever is nearby may still want it passed on.
+     * Whether a live stream must not show up in the public chat, because its sender is blocked, the
+     * user cleared the chat while it ran, or its finished recording is already there. Whoever is nearby may still want it passed on.
      */
     fun refusesPublicStream(senderPeerID: String, type: BitchatMessageType, streamID: String): Boolean =
         synchronized(this) {
@@ -317,6 +322,10 @@ object AppStateStore {
     private fun rememberPublicMessageLocked(msg: BitchatMessage) {
         rememberPublicMessageID(msg.id)
         PublicMessageKeys.content(msg)?.let(::rememberPublicMessageKey)
+        // Packets of the stream may still come in after the finished recording, which has it all.
+        if (!PublicMessageKeys.isReconstructed(msg)) {
+            PublicMessageKeys.recording(msg)?.let(::rememberPublicMessageKey)
+        }
     }
 
     private fun reconstructedRowOfLocked(msg: BitchatMessage): BitchatMessage? {
@@ -378,11 +387,15 @@ object AppStateStore {
     private fun applyNearbyHistory(restore: NearbyRestore, snapshot: NearbySnapshot) {
         synchronized(this) {
             if (nearbyRestore !== restore || privateConversationWritesSuspended) return
-            // IDs and content keys never look alike, so there is no need to tell them apart here.
             snapshot.forgottenKeys.forEach {
-                rememberPublicMessageID(it)
-                rememberPublicMessageKey(it)
+                if (PublicMessageKeys.isDigest(it)) rememberPublicMessageKey(it) else rememberPublicMessageID(it)
             }
+            // Not every transport waits for the history, so something forgotten may have come in.
+            deletePublicRowsLocked(
+                _publicMessages.value.filter { row ->
+                    PublicMessageKeys.of(row).any { it in snapshot.forgottenKeys }
+                }
+            )
             if (restore.isCleared) {
                 snapshot.messages.forEach(::rememberPublicMessageLocked)
                 return
@@ -514,7 +527,7 @@ object AppStateStore {
         dropPublicRowsLocked(ids)
         rows.forEach { row ->
             seenMessageIds.remove(row.id)
-            PublicMessageKeys.content(row)?.let(seenPublicMessageKeys::remove)
+            seenPublicMessageKeys.removeAll(PublicMessageKeys.of(row))
         }
         forgetNearbyLocked(ids)
     }
@@ -542,7 +555,7 @@ object AppStateStore {
      */
     fun absorbPublicRecording(rowID: String, msg: BitchatMessage): Boolean = synchronized(this) {
         // Peers may still repeat the recording under its own ID.
-        rememberPublicMessageID(msg.id)
+        rememberPublicMessageLocked(msg)
         forgetKeysLocked(setOf(msg.id))
         upsertPublicMessage(msg.copy(id = rowID))
     }

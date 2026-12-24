@@ -101,6 +101,10 @@ class ConversationRepository constructor(
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val initialized = AtomicBoolean(false)
     private var nearbyRetentionJob: Job? = null
+    private var isNearbyComplete = false
+
+    /** Exists while something the user removed from the public chat may still be stored. */
+    private val unfinishedRemoval = File(applicationContext.noBackupFilesDir, "$databaseName.nearby-removal")
     private val _storeState =
         MutableStateFlow<ConversationStoreState>(ConversationStoreState.Loading)
     val storeState: StateFlow<ConversationStoreState> = _storeState.asStateFlow()
@@ -429,6 +433,7 @@ class ConversationRepository constructor(
     suspend fun clearAllAndWait(): Boolean = withContext(dispatcher) {
         try {
             database.clearAll()
+            unfinishedRemoval.delete()
             _storeState.value = ConversationStoreState.Ready
             true
         } catch (error: Exception) {
@@ -446,14 +451,29 @@ class ConversationRepository constructor(
     /** Reads the stored public chat. Always calls [onLoaded], with nothing if it cannot be read. */
     fun loadNearby(onLoaded: (NearbySnapshot) -> Unit) {
         scope.launch {
-            var snapshot = NearbySnapshot(emptyList(), emptySet())
+            var snapshot = NearbySnapshot(emptyList(), emptySet(), isComplete = false)
             changeNearby("load") {
+                if (unfinishedRemoval.exists()) {
+                    deleteStoredMedia(clear(emptySet(), now()).orphanedMediaPaths)
+                    unfinishedRemoval.delete()
+                }
                 val (loaded, change) = load(now())
                 snapshot = loaded
                 change
             }
+            isNearbyComplete = snapshot.isComplete
             onLoaded(snapshot)
             keepNearbyRetention()
+        }
+    }
+
+    /** Keeps the place in the order of arrival for a stream that is stored once it ended. */
+    fun reserveNearby(messageID: String) {
+        scope.launch {
+            changeNearby("reserve") {
+                reserve(messageID)
+                NearbyChange()
+            }
         }
     }
 
@@ -467,17 +487,21 @@ class ConversationRepository constructor(
 
     /** Removes messages and their files. [forgottenKeys] stay hidden if a peer sends them again. */
     fun forgetNearby(messageIDs: Set<String>, forgottenKeys: Set<String> = emptySet()) {
-        scope.launch { changeNearby("remove") { forget(messageIDs, forgottenKeys, now()) } }
+        scope.launch { removeNearby { forget(messageIDs, forgottenKeys, now()) } }
     }
 
     fun clearNearby(forgottenKeys: Set<String>) {
-        scope.launch { changeNearby("clear") { clear(forgottenKeys, now()) } }
+        scope.launch { removeNearby { clear(forgottenKeys, now()) } }
     }
 
+    /**
+     * Hands the messages of the sync archive to [onImported] that the history takes over. While
+     * the history cannot be read, that is all of them, so that at least they are shown.
+     */
     fun importNearby(messages: List<BitchatMessage>, onImported: (List<BitchatMessage>) -> Unit) {
         scope.launch {
-            var imported = emptyList<BitchatMessage>()
-            changeNearby("import") {
+            var imported = if (isNearbyComplete) emptyList() else messages
+            if (isNearbyComplete) changeNearby("import") {
                 imported = importArchived(messages, now())
                 NearbyChange()
             }
@@ -488,6 +512,14 @@ class ConversationRepository constructor(
     /** Deletes the file of a message that was not let in, unless a stored one uses it as well. */
     fun deleteUnusedMedia(message: BitchatMessage) {
         scope.launch { changeNearby("clean up") { unusedMedia(message) } }
+    }
+
+    /** What the user removed must not return, so if it cannot be deleted the next start clears all. */
+    private inline fun removeNearby(change: NearbyHistory.() -> NearbyChange) {
+        if (changeNearby("remove", change) == null) {
+            runCatching { unfinishedRemoval.createNewFile() }
+                .onFailure { Log.e(TAG, "Unable to note a removal: ${it.message}") }
+        }
     }
 
     private inline fun changeNearby(
@@ -1963,12 +1995,18 @@ internal class ConversationDatabase(
         }
     }
 
+    private fun appOwnedRoots(): List<File> =
+        listOf(applicationContext.filesDir, applicationContext.cacheDir)
+            .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+
+    /** The canonical paths of all files of the app. Only for what cannot be found otherwise. */
+    internal fun appOwnedFiles(): List<String> =
+        appOwnedRoots().flatMap { root -> root.walkTopDown().filter(File::isFile).map(File::getPath) }
+
     internal fun appOwnedCanonicalPath(value: String): String? {
         val file = runCatching { File(value.trim()).canonicalFile }.getOrNull() ?: return null
-        val roots = listOf(applicationContext.filesDir, applicationContext.cacheDir)
-            .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
         return file.path.takeIf { path ->
-            roots.any { root ->
+            appOwnedRoots().any { root ->
                 path == root.path || path.startsWith(root.path + File.separator)
             }
         }
