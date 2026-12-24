@@ -23,7 +23,11 @@ class VoiceNotePlaybackTest {
         var isStarted = false
         var isReleased = false
         override fun start() { isStarted = true }
-        override fun seekTo(positionMs: Int) { this.positionMs = positionMs }
+        var hasFailed = false
+        override fun seekTo(positionMs: Int) {
+            check(!hasFailed)
+            this.positionMs = positionMs
+        }
         override fun release() { isReleased = true }
     }
 
@@ -31,7 +35,9 @@ class VoiceNotePlaybackTest {
     private val speakerLost = mutableListOf<() -> Unit>()
     private var speakersTaken = 0
 
-    private fun TestScope.playback(openingMs: Long = 0) = VoiceNotePlayback(
+    private fun TestScope.playback(openingMs: Long = 0) = playback { openingMs }
+
+    private fun TestScope.playback(openingMs: (String) -> Long) = VoiceNotePlayback(
         scope = backgroundScope,
         speaker = { onLost ->
             speakerLost += onLost
@@ -39,7 +45,7 @@ class VoiceNotePlaybackTest {
             ({ speakersTaken-- })
         },
         open = { path ->
-            delay(openingMs)
+            delay(openingMs(path))
             if (path == "broken") throw IOException("not a sound")
             FakeSound().also { sounds.getOrPut(path, ::mutableListOf) += it }
         },
@@ -146,5 +152,49 @@ class VoiceNotePlaybackTest {
         playback.toggle("note")
         runCurrent()
         assertEquals("note", playback.playing)
+    }
+
+    @Test
+    fun `a stopped note that then cannot be opened leaves the next one playing`() = runTest {
+        val playback = playback(openingMs = 200)
+        playback.toggle("broken")
+        runCurrent()
+        playback.toggle("note")
+        advanceTimeBy(500)
+
+        assertEquals("note", playback.playing)
+        assertTrue(latest("note").isStarted)
+        assertFalse(playback.isUnplayable("broken"))
+    }
+
+    @Test
+    fun `a stopped note that opens late does not take the next one's sound away`() = runTest {
+        val playback = playback { path -> if (path == "slow") 500 else 0 }
+        playback.toggle("slow")
+        runCurrent()
+        playback.toggle("skipped")
+        runCurrent()
+        playback.toggle("note")
+        runCurrent()
+        assertTrue(latest("note").isStarted)
+        advanceTimeBy(600)
+        assertTrue(latest("slow").isReleased)
+
+        playback.seek("note", 0.9f)
+        assertEquals(900, latest("note").positionMs)
+    }
+
+    @Test
+    fun `moving a note whose player has just failed does no harm`() = runTest {
+        val playback = playback()
+        playback.toggle("note")
+        runCurrent()
+        latest("note").hasFailed = true
+        playback.seek("note", 0.5f)
+        latest("note").ended.completeExceptionally(IOException("lost"))
+        runCurrent()
+
+        assertTrue(playback.isUnplayable("note"))
+        assertNull(playback.playing)
     }
 }

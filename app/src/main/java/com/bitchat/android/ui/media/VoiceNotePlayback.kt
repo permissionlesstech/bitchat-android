@@ -86,7 +86,9 @@ class VoiceNotePlayback internal constructor(
     /** Moves the note at [path] to [fraction] of its length, whether or not it is playing. */
     fun seek(path: String, fraction: Float) {
         positions[path] = fraction.coerceIn(0f, 1f)
-        if (playing == path) sound?.let { it.seekTo((position(path) * it.durationMs).toInt()) }
+        if (playing != path) return
+        // A player that has just failed refuses to be moved; its error is on the way.
+        runCatching { sound?.let { it.seekTo((position(path) * it.durationMs).toInt()) } }
     }
 
     fun pause() {
@@ -123,11 +125,13 @@ class VoiceNotePlayback internal constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            // Opening is not interrupted, so it can also fail for a note that was already stopped.
+            currentCoroutineContext().ensureActive()
             positions.remove(path)
             unplayable[path] = Unit
             playing = null
         } finally {
-            sound = null
+            if (sound === opened) sound = null
             runCatching { opened?.release() }
             leaveSpeaker?.invoke()
         }
