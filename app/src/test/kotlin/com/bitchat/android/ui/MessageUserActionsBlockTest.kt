@@ -4,10 +4,14 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.model.BitchatMessage
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import java.util.Date
 
 class MessageUserActionsBlockTest {
@@ -27,7 +31,7 @@ class MessageUserActionsBlockTest {
 
         val bridgedCalls = mutableListOf<Pair<String, String>>()
         val geohashCalls = mutableListOf<Pair<String, String?>>()
-        val meshCalls = mutableListOf<String>()
+        val meshCalls = mutableListOf<Pair<String, String>>()
 
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Mesh,
@@ -35,7 +39,7 @@ class MessageUserActionsBlockTest {
             message = bridged,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
 
         assertEquals(listOf("alice" to pubkey), bridgedCalls)
@@ -57,7 +61,7 @@ class MessageUserActionsBlockTest {
 
         val bridgedCalls = mutableListOf<Pair<String, String>>()
         val geohashCalls = mutableListOf<Pair<String, String?>>()
-        val meshCalls = mutableListOf<String>()
+        val meshCalls = mutableListOf<Pair<String, String>>()
 
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Mesh,
@@ -65,7 +69,7 @@ class MessageUserActionsBlockTest {
             message = bridgedWithoutKey,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
 
         assertTrue(bridgedCalls.isEmpty())
@@ -95,7 +99,7 @@ class MessageUserActionsBlockTest {
 
         val bridgedCalls = mutableListOf<Pair<String, String>>()
         val geohashCalls = mutableListOf<Pair<String, String?>>()
-        val meshCalls = mutableListOf<String>()
+        val meshCalls = mutableListOf<Pair<String, String>>()
 
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Mesh,
@@ -103,7 +107,7 @@ class MessageUserActionsBlockTest {
             message = meshMsg,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
         MessageUserActions.dispatchBlockAction(
             selectedChannel = ChannelID.Location(
@@ -113,12 +117,12 @@ class MessageUserActionsBlockTest {
             message = geoMsg,
             onBlockBridged = { nick, pk -> bridgedCalls += nick to pk },
             onBlockGeohash = { nick, pk -> geohashCalls += nick to pk },
-            onBlockMesh = { nick -> meshCalls += nick }
+            onBlockMesh = { nick, peerID -> meshCalls += nick to peerID }
         )
 
         assertTrue(bridgedCalls.isEmpty())
         assertEquals(listOf("bob" to geoPubkey), geohashCalls)
-        assertEquals(listOf("alice"), meshCalls)
+        assertEquals(listOf("alice" to "1122334455667788"), meshCalls)
     }
 
     @Test
@@ -263,4 +267,45 @@ class MessageUserActionsBlockTest {
         assertTrue(geohashShortIds.isEmpty())
         assertTrue(geohashNicknames.isEmpty())
     }
+
+    @Test
+    fun `a block goes by the chat of the message, also if another one opened meanwhile`() {
+        val pubkey = "ab".repeat(32)
+        val channel = MutableStateFlow<ChannelID?>(location)
+        val viewModel = mock<ChatViewModel> { on { selectedLocationChannel } doReturn channel }
+        val actions = MessageUserActions(
+            viewModel,
+            message("bob#abab", senderPeerID = "nostr:$pubkey", senderNostrPubkey = pubkey)
+        )
+        channel.value = ChannelID.Mesh
+
+        actions.block()
+
+        verify(viewModel).blockUserInGeohash("bob", pubkey)
+    }
+
+    @Test
+    fun `our own message under an earlier name offers no block`() {
+        val channel = MutableStateFlow<ChannelID?>(location)
+        val viewModel = mock<ChatViewModel> { on { selectedLocationChannel } doReturn channel }
+
+        assertFalse(MessageUserActions(viewModel, message("old-name", "geohash:u4pruy")).canBlock)
+    }
+
+    @Test
+    fun `someone who goes by system is not taken for a status line`() {
+        assertTrue(message("system", senderPeerID = null).isStatusLine)
+        assertFalse(message("system", senderPeerID = "1122334455667788").isStatusLine)
+    }
+
+    private val location = ChannelID.Location(GeohashChannel(GeohashChannelLevel.NEIGHBORHOOD, "u4pruy"))
+
+    private fun message(sender: String, senderPeerID: String?, senderNostrPubkey: String? = null) =
+        BitchatMessage(
+            sender = sender,
+            content = "synthetic",
+            timestamp = Date(1_700_000_000_000L),
+            senderPeerID = senderPeerID,
+            senderNostrPubkey = senderNostrPubkey
+        )
 }

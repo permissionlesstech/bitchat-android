@@ -1,6 +1,6 @@
 package com.bitchat.android.ui.reactions.emoji
 
-import androidx.compose.foundation.layout.heightIn
+import com.bitchat.android.ui.SearchField
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -13,8 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,14 +49,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
@@ -75,9 +68,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -87,7 +78,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -101,8 +91,6 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -198,14 +186,15 @@ internal fun EmojiPicker(
     Column(modifier.fillMaxWidth()) {
         // The sheet already draws its grip; leave a breath of paper under it.
         Spacer(Modifier.height(10.dp))
-        EmojiSearchField(
+        SearchField(
             query = query,
             onQueryChange = {
                 tones.close()
                 query = it
             },
+            placeholder = stringResource(R.string.emoji_search_hint),
             onFocused = onSearchFocused,
-            modifier = Modifier.padding(horizontal = PaperSpacing.Screen),
+            modifier = Modifier.padding(horizontal = PaperSpacing.Screen).testTag(EMOJI_SEARCH_TAG),
         )
         AnimatedVisibility(
             visible = results == null && content != null,
@@ -310,95 +299,6 @@ private val EmojiSize = 28.dp
 /** Your own reactions sit in a sunken well with a faint ink rim, like a key held down. */
 private val CellShape = RoundedCornerShape(14.dp)
 
-@Composable
-private fun EmojiSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onFocused: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalPaperPalette.current
-    val focusManager = LocalFocusManager.current
-    var focused by remember { mutableStateOf(false) }
-    // A white pill lifted off the paper; focus draws a fine ink rim around it.
-    val outline by animatePaperColorAsState(
-        if (focused) palette.action.copy(alpha = 0.65f) else palette.action.copy(alpha = 0f),
-        tween(BitchatMotion.QUICK_MS),
-        label = "searchOutline",
-    )
-    val textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.ink)
-    val shape = PaperShapes.Pill
-
-    BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        textStyle = textStyle,
-        cursorBrush = SolidColor(palette.action),
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
-            imeAction = ImeAction.Search,
-        ),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 46.dp)
-            .testTag(EMOJI_SEARCH_TAG)
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            },
-        decorationBox = { field ->
-            Row(
-                Modifier
-                    // Its content's height, at least the field's: filling the size would let the
-                    // field take every bit of height it is offered.
-                    .fillMaxWidth()
-                    .heightIn(min = 46.dp)
-                    .paperSurface(palette, shape, palette.card, PaperElevation.Raised)
-                    .border(1.dp, outline, shape)
-                    .padding(start = 16.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    PaperIcons.Search,
-                    contentDescription = null,
-                    tint = palette.inkFaint,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(stringResource(R.string.emoji_search_hint), style = textStyle, color = palette.inkFaint)
-                    }
-                    field()
-                }
-                AnimatedVisibility(
-                    visible = query.isNotEmpty(),
-                    enter = fadeIn(tween(BitchatMotion.QUICK_MS)) + scaleIn(initialScale = 0.6f),
-                    exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(targetScale = 0.6f),
-                ) {
-                    Box(
-                        Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .clickable(onClickLabel = stringResource(R.string.cd_clear_search)) { onQueryChange("") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            PaperIcons.Close,
-                            contentDescription = stringResource(R.string.cd_clear_search),
-                            tint = palette.inkMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        },
-    )
-}
-
 /**
  * One tab per section. The highlight follows the grid as it scrolls and jumps with a tap; while
  * a tap's scroll is under way it stays on the tapped tab instead of passing every one in between.
@@ -423,9 +323,9 @@ private fun CategoryTabs(
         Modifier
             .fillMaxWidth()
             .padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = 12.dp, bottom = 8.dp)
-            .height(42.dp)
+            .height(48.dp)
             .background(palette.sunken, PaperShapes.Pill)
-            .padding(4.dp)
+            .padding(horizontal = 4.dp)
     ) {
         val tabWidth = maxWidth / content.categories.size
         val pillX by animateDpAsState(
@@ -438,6 +338,8 @@ private fun CategoryTabs(
                 .offset { IntOffset(pillX.roundToPx(), 0) }
                 .size(tabWidth, maxHeight)
                 .align(Alignment.CenterStart)
+                // A tab answers across the whole track; only its card keeps clear of the edge.
+                .padding(vertical = 4.dp)
                 .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Raised)
         )
         Row(Modifier.fillMaxSize()) {

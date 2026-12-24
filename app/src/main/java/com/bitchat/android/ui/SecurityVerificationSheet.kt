@@ -98,6 +98,7 @@ fun SecurityVerificationSheet(
             )
         } else {
             val selectedPeerID = peerID!!
+            var removing by remember { mutableStateOf<String?>(null) }
             val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
             val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)
             val isVerified = fingerprint != null && verifiedFingerprints.contains(fingerprint)
@@ -127,6 +128,14 @@ fun SecurityVerificationSheet(
                     statusInfo = statusInfo
                 )
 
+                removing?.let { fp ->
+                    RemoveVerificationDialog(
+                        name = displayName,
+                        onConfirm = { viewModel.unverifyFingerprintValue(fp) },
+                        onDismiss = { removing = null }
+                    )
+                }
+
                 PaperCard(modifier = Modifier.fillMaxWidth()) {
                     FingerprintBlock(
                         title = stringResource(R.string.fingerprint_their),
@@ -146,7 +155,7 @@ fun SecurityVerificationSheet(
                     canStartHandshake = fingerprint == null && selectedPeerID.matches(peerHexRegex),
                     onStartHandshake = { viewModel.initiateMeshHandshake(selectedPeerID) },
                     onVerify = { fp -> viewModel.verifyFingerprintValue(fp) },
-                    onUnverify = { fp -> viewModel.unverifyFingerprintValue(fp) }
+                    onUnverify = { removing = it }
                 )
             }
         }
@@ -293,6 +302,18 @@ private fun SecurityVerificationActions(
             }
         }
     }
+}
+
+/** Asks first: getting the verification back takes comparing or scanning the codes again. */
+@Composable
+internal fun RemoveVerificationDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmationDialog(
+        title = stringResource(R.string.verify_remove_title),
+        text = stringResource(R.string.verify_remove_text, name),
+        confirm = R.string.verify_remove,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
 }
 
 @Composable

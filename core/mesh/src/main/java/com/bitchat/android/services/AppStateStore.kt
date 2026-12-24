@@ -361,6 +361,31 @@ object AppStateStore {
         }
     }
 
+    /** Records how far a public or channel message of ours got, such as a photo on its way out. */
+    fun setTimelineMessageStatus(messageID: String, status: DeliveryStatus?) {
+        fun List<BitchatMessage>.withStatus() =
+            map { if (it.id == messageID) it.copy(deliveryStatus = status) else it }
+        synchronized(this) {
+            if (_publicMessages.value.any { it.id == messageID }) {
+                _publicMessages.value = _publicMessages.value.withStatus()
+            }
+            val channel = _channelMessages.value.entries
+                .firstOrNull { (_, messages) -> messages.any { it.id == messageID } }
+            if (channel != null) {
+                _channelMessages.value += (channel.key to channel.value.withStatus())
+            }
+        }
+    }
+
+    fun removeChannelMessage(messageID: String) {
+        synchronized(this) {
+            val channel = _channelMessages.value.entries
+                .firstOrNull { (_, messages) -> messages.any { it.id == messageID } } ?: return
+            _channelMessages.value += (channel.key to channel.value.filterNot { it.id == messageID })
+            seenMessageIds.remove(messageID)
+        }
+    }
+
     fun removePublicMessage(messageID: String) {
         synchronized(this) {
             val existing = _publicMessages.value.firstOrNull { it.id == messageID } ?: return

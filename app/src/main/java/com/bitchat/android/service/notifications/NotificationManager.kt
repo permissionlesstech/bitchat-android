@@ -72,6 +72,7 @@ class NotificationManager(
         private const val GROUP_EVENT_NOTIFICATION_REQUEST_CODE = 8000
         private const val FAVORITE_NOTIFICATION_REQUEST_CODE = 9000
         private const val PLACE_FEED_NOTIFICATION_REQUEST_CODE = 9500
+        private const val REPLY_NOT_SENT_NOTIFICATION_REQUEST_CODE = 9700
         private const val SUMMARY_NOTIFICATION_ID = 999
         private const val GEOHASH_SUMMARY_NOTIFICATION_ID = 998
         internal const val PLACE_FEED_NOTIFICATION_ID = 4001
@@ -130,6 +131,26 @@ class NotificationManager(
                 managers.forEach { it.clearNotificationsForSenderLocal(canonicalID) }
                 reconcileDmSummary(managers)
             }
+        }
+
+        /**
+         * Turns the notification of a conversation into one that says [reply] was not sent. It has
+         * to be the same one: Android keeps a notification that was replied to, with the reply in
+         * it as if it had been sent. It lets go only for an update, and not if we cancel first.
+         */
+        fun showReplyNotSent(
+            context: Context,
+            conversationID: String,
+            nickname: String?,
+            reply: String
+        ) {
+            val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+            val managers = synchronized(liveManagers) { liveManagers.toList() }
+            managers.forEach { it.pendingNotifications.remove(canonicalID) }
+            reconcileDmSummary(managers)
+            val manager = managers.firstOrNull()
+                ?: NotificationManager(context.applicationContext, NotificationManagerCompat.from(context))
+            manager.showReplyNotSent(canonicalID, nickname, reply)
         }
 
         private fun reconcileDmSummary(managers: List<NotificationManager>) {
@@ -505,6 +526,42 @@ class NotificationManager(
         notifySafely(notificationId, builder.build())
 
         Log.d(TAG, "Displayed notification for $contentTitle with ID $notificationId")
+    }
+
+    /** Opens the chat, where the reply waits to be sent again. */
+    private fun showReplyNotSent(conversationID: String, nickname: String?, reply: String) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_PRIVATE_CHAT, true)
+            putExtra(EXTRA_PEER_ID, conversationID)
+            putExtra(EXTRA_SENDER_NICKNAME, nickname)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            REPLY_NOT_SENT_NOTIFICATION_REQUEST_CODE + conversationID.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val name = PeerNickname.clean(nickname) ?: text(R.string.unknown)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text(R.string.notification_reply_not_sent_title, name))
+            .setContentText(reply)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reply))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(text(R.string.group_message_not_delivered))
+                    .setContentText(text(R.string.notification_content_hidden))
+                    .build()
+            )
+            .build()
+        notifySafely(conversationID.hashCode(), notification)
     }
 
     private fun conversationShortcutID(conversationID: String): String =
@@ -1308,17 +1365,18 @@ class NotificationManager(
             val latestNotification = notifications.last()
             val geohashDisplay = latestNotification.locationName?.let { "$it (#$geohash)" } ?: "#$geohash"
             val extraCount = messageCount - attentionCount
+            val heading = when {
+                attentionCount == 0 -> text(R.string.notification_messages_in, geohashDisplay)
+                mentionCount == 0 && replyCount == 1 -> text(R.string.notification_geohash_reply_in, geohashDisplay)
+                mentionCount == 0 -> text(R.string.notification_geohash_replies_in_plural, replyCount, geohashDisplay)
+                replyCount == 0 && mentionCount == 1 -> text(R.string.notification_mentions_in, geohashDisplay)
+                replyCount == 0 -> text(R.string.notification_mentions_in_plural, mentionCount, geohashDisplay)
+                else -> text(R.string.notification_geohash_attention_in_plural, attentionCount, geohashDisplay)
+            }
             val line = when {
-                replyCount > 0 && mentionCount == 0 && extraCount == 0 ->
-                    if (replyCount == 1) "$geohashDisplay: 1 reply" else "$geohashDisplay: $replyCount replies"
-                attentionCount > 0 && extraCount > 0 ->
-                    "$geohashDisplay: $attentionCount mentions/replies (+$extraCount more)"
-                mentionCount > 0 && replyCount == 0 ->
-                    if (mentionCount == 1) "$geohashDisplay: 1 mention" else "$geohashDisplay: $mentionCount mentions"
-                attentionCount > 0 ->
-                    "$geohashDisplay: $attentionCount replies and mentions"
-                messageCount == 1 -> "$geohashDisplay: 1 message"
-                else -> "$geohashDisplay: $messageCount messages"
+                attentionCount == 0 -> "$heading ($messageCount)"
+                extraCount > 0 -> "$heading (+$extraCount)"
+                else -> heading
             }
             style.addLine(line)
         }

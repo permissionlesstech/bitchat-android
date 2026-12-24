@@ -1,5 +1,6 @@
 package com.bitchat.android.services
 
+import com.bitchat.android.ui.EnglishStrings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
@@ -157,7 +158,8 @@ class IncomingMessageAdmissionTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
-            noiseSessionDelegate = testNoiseDelegate()
+            noiseSessionDelegate = testNoiseDelegate(),
+            strings = EnglishStrings
         )
         var callbackInvoked = false
 
@@ -193,7 +195,8 @@ class IncomingMessageAdmissionTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
-            noiseSessionDelegate = testNoiseDelegate()
+            noiseSessionDelegate = testNoiseDelegate(),
+            strings = EnglishStrings
         )
 
         runBlocking {
@@ -257,7 +260,8 @@ class IncomingMessageAdmissionTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
-            noiseSessionDelegate = testNoiseDelegate()
+            noiseSessionDelegate = testNoiseDelegate(),
+            strings = EnglishStrings
         )
         var callbackInvoked = false
 

@@ -354,7 +354,7 @@ class NotificationManagerTest {
         )
         val meshNotif = shadowOf(systemManager).getNotification(4000)
         assertNotNull(meshNotif)
-        assertEquals("Reply in Mesh Chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Reply in mesh chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("alice: yes, five minutes", meshNotif.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Notification.VISIBILITY_PRIVATE, meshNotif.visibility)
         assertEquals(
@@ -562,7 +562,7 @@ class NotificationManagerTest {
         )
         val meshNotif = shadowOf(systemManager).getNotification(4000)
         assertNotNull(meshNotif)
-        assertEquals("Reply in Mesh Chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Reply in mesh chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("alice: yes, right here", meshNotif.extras.getString(Notification.EXTRA_TEXT))
 
         // Blocked / panic-suspended mesh favorite -> suppressed
@@ -723,5 +723,65 @@ class NotificationManagerTest {
         val notification = shadowOf(systemManager).getNotification(dmPeerID.hashCode())
         assertNotNull(notification)
         assertEquals("alice", notification.extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test
+    fun `a reply that was not sent takes the place of its conversation, hidden on the lock screen`() {
+        manager.showPrivateMessageNotification(dmPeerID, "alice", "are you there?")
+        val opened = shadowOf(systemManager).size()
+        assertTrue(opened > 0)
+
+        NotificationManager.showReplyNotSent(application, dmPeerID, "alice", "on my way")
+
+        val conversationID = ContactDirectory.canonicalConversationId(dmPeerID)
+        val id = conversationID.hashCode()
+        assertEquals(1, shadowOf(systemManager).size())
+        val notification = shadowOf(systemManager).getNotification(id)
+        assertEquals("Reply to alice not sent", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("on my way", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+        val public = notification.publicVersion.extras
+        assertFalse(public.getString(Notification.EXTRA_TITLE)!!.contains("alice"))
+        assertFalse(public.getString(Notification.EXTRA_TEXT)!!.contains("on my way"))
+        val launchIntent = shadowOf(notification.contentIntent).savedIntent
+        assertTrue(launchIntent.getBooleanExtra(NotificationManager.EXTRA_OPEN_PRIVATE_CHAT, false))
+        assertEquals(conversationID, launchIntent.getStringExtra(NotificationManager.EXTRA_PEER_ID))
+
+        manager.clearNotificationsForSender(dmPeerID)
+        assertNull(shadowOf(systemManager).getNotification(id))
+    }
+
+    @Test
+    fun `the summary of several places says in full what happened in each`() {
+        fun show(geohash: String, isMention: Boolean = false, isReply: Boolean = false) =
+            manager.showGeohashNotification(
+                geohash = geohash,
+                senderNickname = "alice",
+                messageContent = "synthetic",
+                isMention = isMention,
+                isReply = isReply,
+                isFirstMessage = false
+            )
+        show("s0000", isMention = true)
+        show("s0000")
+        show("s0001", isReply = true)
+        show("s0002")
+
+        val lines = systemManager.activeNotifications.map { it.notification }
+            .single {
+                it.extras.getString(Notification.EXTRA_TITLE_BIG) ==
+                    resolveShippedString(R.string.notification_new_location_messages)
+            }
+            .extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            .orEmpty().map(CharSequence::toString)
+
+        assertEquals(
+            setOf(
+                resolveShippedString(R.string.notification_mentions_in, "#s0000") + " (+1)",
+                resolveShippedString(R.string.notification_geohash_reply_in, "#s0001"),
+                resolveShippedString(R.string.notification_messages_in, "#s0002") + " (1)"
+            ),
+            lines.toSet()
+        )
     }
 }

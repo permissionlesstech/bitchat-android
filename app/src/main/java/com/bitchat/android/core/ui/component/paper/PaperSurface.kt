@@ -4,10 +4,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -320,6 +325,44 @@ internal fun Modifier.onHold(action: () -> Unit): Modifier {
         // One stop for a screen reader, with everything inside it, as with a clickable.
         .semantics(mergeDescendants = true) {
             onLongClick {
+                currentAction()
+                true
+            }
+        }
+}
+
+/**
+ * Like [onHold], but also where a child takes taps of its own, such as a link: holding runs
+ * [action], and letting go then does not count as a tap on the child.
+ */
+@Composable
+internal fun Modifier.onHoldAnywhere(label: String, action: () -> Unit): Modifier {
+    val currentAction by rememberUpdatedState(action)
+    val haptic = LocalHapticFeedback.current
+    return this
+        .pointerInput(haptic) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val isHeld = try {
+                    withTimeout(viewConfiguration.longPressTimeoutMillis) {
+                        // Null as well when a scroll takes over.
+                        waitForUpOrCancellation(PointerEventPass.Initial)
+                    }
+                    false
+                } catch (_: PointerEventTimeoutCancellationException) {
+                    true
+                }
+                if (!isHeld) return@awaitEachGesture
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                currentAction()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+        .semantics(mergeDescendants = true) {
+            onLongClick(label) {
                 currentAction()
                 true
             }

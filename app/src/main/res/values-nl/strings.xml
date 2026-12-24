@@ -240,6 +240,8 @@
     <string name="command_pass_next">Typ een nieuw wachtwoord en verzend</string>
     <string name="erase_everything">Alles wissen</string>
     <string name="chat_empty_mesh">Nog niemand in de buurt</string>
+    <string name="chat_empty_mesh_next">Vraag iemand in de buurt om bitchat te openen, of chat via internet in een kanaal.</string>
+    <string name="chat_empty_mesh_channels">Kanalen openen</string>
     <string name="chat_empty">Nog geen berichten</string>
     <string name="chat_empty_private">Zeg hoi</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -325,8 +327,8 @@
     <string name="cd_delivery_partial">Bericht wordt verzonden, %1$d van %2$d delen bezorgd</string>
     <string name="a11y_incoming_message">Nieuw bericht van %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Spraakbericht</string>
-    <string name="offline_not_in_mesh">Offline · niet in mesh</string>
-    <string name="offline_reachable_via_nostr">Niet in mesh · bereikbaar via Nostr</string>
+    <string name="offline_not_in_mesh">Niet in de buurt</string>
+    <string name="offline_reachable_via_nostr">Via internet</string>
     <string name="delete">Verwijderen</string>
     <string name="clear">Leegmaken</string>
     <string name="loading_conversations">Privégesprekken laden…</string>
@@ -406,14 +408,12 @@
     <string name="wipe_incomplete_retrying">Wissen…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Openen / Opslaan</string>
-    <string name="pick_image">Afbeelding kiezen</string>
     <string name="cd_save_current_image">Huidige afbeelding opslaan</string>
+    <string name="cd_share_photo">Foto delen</string>
     <string name="cd_close">Sluiten</string>
-    <string name="toast_image_saved">Afbeelding opgeslagen in Downloads</string>
-    <string name="toast_failed_to_save_image">Afbeelding opslaan mislukt</string>
+    <string name="toast_saved_to_downloads">Opgeslagen in Downloads</string>
+    <string name="toast_not_saved">Niet opgeslagen. Probeer het opnieuw.</string>
     <string name="cd_image_index_of">Afbeelding %1$d van %2$d</string>
-    <string name="cd_pick_file">Bestand kiezen</string>
 
     <!-- About sheet -->
     <string name="about_tagline">De chat voor kleine clubjes</string>
@@ -477,7 +477,6 @@
     <string name="about_debug_settings">Debuginstellingen</string>
     <string name="about_footer">Open source • Privacy voorop • Gedecentraliseerd</string>
     <string name="close_plain">Sluiten</string>
-    <string name="cancel_lower">Annuleren</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat delen</string>
@@ -495,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Klaar om te delen • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% gedownload</string>
-    <string name="prepare_apk_source_installed">Bron: deze geïnstalleerde APK</string>
-    <string name="prepare_apk_source_installed_arm64">Bron: deze geïnstalleerde APK • alleen voor ARM64-apparaten</string>
-    <string name="prepare_apk_source_downloaded">Bron: gecontroleerde, gedownloade universele APK</string>
-    <string name="prepare_apk_update_available">Versie %1$s is beschikbaar. Je kunt deze APK blijven delen of de update downloaden.</string>
+    <string name="prepare_apk_source_installed">De versie op deze telefoon</string>
+    <string name="prepare_apk_source_installed_arm64">De versie op deze telefoon, alleen voor nieuwere telefoons</string>
+    <string name="prepare_apk_source_downloaded">Gedownloade versie, voor elke telefoon</string>
+    <string name="prepare_apk_update_available">Versie %1$s is beschikbaar. Je kunt deze blijven delen of de update downloaden.</string>
     <string name="prepare_apk_update_warning">Nieuwe versie beschikbaar</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Universele APK downloaden</string>
+    <string name="prepare_apk_get_universal">Versie voor elke telefoon downloaden</string>
     <string name="prepare_apk_retry">Download opnieuw proberen</string>
     <string name="prepare_apk_status_downloading">Downloaden… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -513,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">Handtekening controleren…</string>
     <string name="prepare_apk_stop">Download stoppen</string>
     <string name="prepare_apk_button_delete">Verwijderen</string>
-    <string name="prepare_apk_dialog_title">Universele APK downloaden?</string>
-    <string name="prepare_apk_update_dialog_title">Nieuwere universele APK downloaden?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Hiermee download je een gecontroleerde universele APK van een ingestelde bron. Dit hoef je maar één keer te doen.</string>
-    <string name="prepare_apk_update_dialog_message">Versie %1$s is beschikbaar op GitHub (%2$d MB). Je kunt je huidige APK tijdens het downloaden blijven delen.</string>
+    <string name="prepare_apk_dialog_title">App downloaden?</string>
+    <string name="prepare_apk_update_dialog_title">Nieuwe versie downloaden?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Dit downloadt de versie van bitchat die op elke telefoon werkt. Je hoeft dit maar één keer te doen.</string>
+    <string name="prepare_apk_update_dialog_message">Versie %1$s is beschikbaar op GitHub (%2$d MB). Tijdens het downloaden kun je je huidige versie blijven delen.</string>
     <string name="prepare_apk_dialog_confirm">Downloaden</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -524,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s beperkt tijdelijk het aantal verzoeken. Probeer het later opnieuw.</string>
-    <string name="prepare_apk_error_no_universal">%1$s heeft nu geen universele APK.</string>
+    <string name="prepare_apk_error_no_universal">%1$s biedt de app nu niet aan om te downloaden.</string>
     <string name="prepare_apk_error_http">Download van %1$s mislukt: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Download mislukt. Probeer het opnieuw.</string>
     <string name="prepare_apk_error_storage_needed">Te weinig opslagruimte: %1$s MB nodig, %2$s MB vrij.</string>
-    <string name="prepare_apk_error_no_sources">Er zijn geen downloadbronnen voor de APK ingesteld.</string>
     <string name="prepare_apk_error_tor_connecting">Tor maakt nog verbinding. Probeer het opnieuw als Tor klaar is.</string>
-    <string name="prepare_apk_error_no_url">%1$s heeft geen bruikbare APK-URL.</string>
     <string name="prepare_apk_error_unreachable">%1$s is niet bereikbaar.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s verwees door naar een onveilige URL.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s weigerde de opgeslagen downloadpositie. Bij de volgende poging begint de download opnieuw.</string>
     <string name="prepare_apk_error_incomplete">De download van %1$s stopte voordat alles binnen was. Je kunt de download hervatten.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s gaf een ongeldig antwoord bij het hervatten. Bij de volgende poging begint de download opnieuw.</string>
-    <string name="prepare_apk_error_untrusted_key">De APK van %1$s is niet ondertekend met een vertrouwde sleutel van bitchat.</string>
-    <string name="prepare_apk_error_not_universal">%1$s gaf een APK voor één architectuur, niet de vereiste universele APK.</string>
-    <string name="prepare_apk_error_apk_unreadable">De gedownloade APK kon niet worden gelezen.</string>
-    <string name="prepare_apk_error_not_bitchat">Het gedownloade bestand is geen APK van bitchat.</string>
-    <string name="prepare_apk_error_no_version">De gedownloade APK bevat geen versie-informatie.</string>
+    <string name="prepare_apk_error_untrusted_key">Het bestand van %1$s is niet ondertekend door bitchat.</string>
+    <string name="prepare_apk_error_unusable">Het gedownloade bestand is niet bruikbaar.</string>
     <string name="prepare_apk_error_source_failed">Download van %1$s mislukt.</string>
-    <string name="prepare_apk_error_all_sources">Alle ingestelde APK-bronnen zijn mislukt.</string>
-    <string name="prepare_apk_delete_confirm">Opgeslagen APK verwijderen?</string>
+    <string name="prepare_apk_error_all_sources">De app kon niet worden gedownload. Probeer het later opnieuw.</string>
+    <string name="prepare_apk_delete_confirm">Gedownloade app verwijderen?</string>
     <string name="prepare_apk_delete_message">Hiermee maak je ongeveer %1$d MB opslagruimte vrij.</string>
     <string name="prepare_apk_download_interrupted">Download onderbroken</string>
     <string name="prepare_apk_download_cancelled">Download geannuleerd</string>
-    <string name="apk_download_notification_title">Universele APK wordt gedownload</string>
-    <string name="apk_download_channel_name">APK-downloads</string>
+    <string name="apk_download_notification_title">bitchat downloaden</string>
+    <string name="apk_download_channel_name">App-downloads</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Delen via hotspot</string>
@@ -560,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">Verbreken en starten</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Rechtstreeks via Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Rechtstreeks via Bluetooth</string>
-    <string name="cd_routed_mesh">Doorgestuurd via mesh</string>
+    <string name="cd_direct_wifi_aware">In de buurt via Wi-Fi</string>
+    <string name="cd_direct_bluetooth">In de buurt via Bluetooth</string>
+    <string name="cd_routed_mesh">In de buurt via andere telefoons</string>
     <string name="cd_open_map">Kaart openen</string>
     <string name="cd_remove_bookmark">Bladwijzer verwijderen</string>
     <string name="notification_action_quit_bitchat">bitchat afsluiten</string>
@@ -577,7 +571,6 @@
     <string name="cd_cancel">Annuleren</string>
     <string name="cd_link">Link</string>
     <string name="cd_record_voice">Spraakbericht opnemen</string>
-    <string name="cd_pick_media">Media kiezen</string>
 
     <string name="image_unavailable">Afbeelding niet beschikbaar</string>
     <string name="remote_media_photo">Foto</string>
@@ -600,8 +593,6 @@
     <string name="unknown">Onbekend</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Kies een actie voor dit bericht of deze persoon</string>
-    <string name="choose_action_user">Kies een actie voor deze persoon</string>
     <string name="action_reply_title">Antwoorden</string>
     <string name="reply_banner_title">Antwoord op @%1$s</string>
     <string name="cd_cancel_reply">Antwoord annuleren</string>
@@ -613,12 +604,11 @@
     <string name="reply_preview_voice">Spraakbericht</string>
     <string name="reply_preview_file">Bestand</string>
     <string name="action_save_photo_title">Foto opslaan</string>
+    <string name="action_save_file_title">Bestand opslaan</string>
+    <string name="action_view_profile">Profiel bekijken</string>
     <string name="action_copy_message_title">Bericht kopiëren</string>
-    <string name="action_copy_message_subtitle">Kopieer dit bericht naar het klembord</string>
     <string name="action_block_title">%1$s blokkeren</string>
-    <string name="action_block_subtitle">Blokkeer alle berichten van deze persoon</string>
     <string name="action_private_message_title">Bericht sturen naar %1$s</string>
-    <string name="action_private_message_subtitle">Stuur een privébericht</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanalen</string>
@@ -746,7 +736,7 @@
     <string name="place_feed_picker_bookmarks">Met bladwijzer</string>
     <string name="place_feed_picker_custom">Een andere geohash</string>
     <string name="place_feed_picker_invalid">Geen geldige geohash</string>
-    <string name="place_feed_picker_open">Openen</string>
+    <string name="action_open">Openen</string>
     <string name="place_feed_enable_location">Mijn locatie gebruiken</string>
     <string name="place_feed_enable_location_desc">Blijft op dit apparaat</string>
     <string name="place_feed_settings_title">Instellingen</string>
@@ -837,6 +827,7 @@
     <string name="verify_tab_my_qr">Mijn QR-code</string>
     <string name="verify_tab_scan">Scannen</string>
     <string name="verify_my_qr_title">Scan om mij te verifiëren</string>
+    <string name="qr_enlarge">Tik om te vergroten</string>
     <string name="verify_scan_prompt_friend">Scan de QR-code van iemand anders</string>
     <string name="verify_scan_someone">Scan de QR-code van iemand anders</string>
     <string name="verify_remove">Verificatie verwijderen</string>
@@ -884,8 +875,6 @@
     <string name="you_suffix">" (jij)"</string>
     <string name="type_a_message_placeholder">Typ een bericht…</string>
     <string name="mention">Vermelden</string>
-    <string name="media_type_image">Afbeelding</string>
-    <string name="media_type_file">Bestand</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reactie: %1$s</string>
@@ -921,7 +910,7 @@
     <string name="cancel">Annuleren</string>
     <string name="tor_not_available_in_this_build">Tor is niet beschikbaar in deze versie</string>
     <string name="checking">Controleren…</string>
-    <string name="apk_not_ready_please_prepare_it_first">De APK is niet klaar. Maak deze eerst klaar.</string>
+    <string name="apk_not_ready_please_prepare_it_first">De app is nog niet klaar om te delen. Download hem eerst.</string>
 
     <!-- Plurals -->
 
@@ -970,6 +959,7 @@
     <string name="walkie_a11y_next_channel">Volgend kanaal</string>
     <string name="walkie_a11y_previous_channel">Vorig kanaal</string>
     <string name="walkie_alone_title">Nog niemand binnen bereik</string>
+    <string name="walkie_alone_hint">Vraag iemand in de buurt om bitchat te openen. Je kunt praten zodra diegene verschijnt.</string>
     <string name="nearby_card_title">Chat in de buurt aanzetten</string>
     <string name="nearby_card_body">Stuur berichten naar mensen om je heen via Bluetooth. Zonder internet.</string>
     <string name="nearby_card_location_note">Android heeft ook locatietoegang nodig om Bluetooth-apparaten te vinden. bitchat volgt je nooit.</string>
@@ -993,7 +983,7 @@
     <string name="background_restricted">Android kan bitchat stoppen als het gesloten is</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Meshbrug</string>
-    <string name="about_mesh_bridge_desc">Verbindt mesheilanden in de buurt via internet en geeft mensen die offline zijn internet voor locatiekanalen</string>
+    <string name="about_mesh_bridge_desc">Verbindt groepen telefoons in de buurt via internet en laat telefoons zonder internet locatiekanalen gebruiken</string>
     <string name="about_mesh_bridge_cell">Rendez-vouscel: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Nog geen rendez-vouscel – locatietoegang of een brug in de buurt nodig</string>
     <string name="bridge_people_section_title">Aan de andere kant van de brug</string>
@@ -1055,10 +1045,86 @@
     <string name="hotspot_instructions_2">Open een webbrowser op je apparaat</string>
     <string name="hotspot_instructions_3">Ga naar de URL hierboven of scan de QR-code</string>
     <string name="hotspot_instructions_4">Tik op ‘Download bitchat’</string>
-    <string name="hotspot_instructions_5">Installeer de gedownloade APK</string>
+    <string name="hotspot_instructions_5">Installeer de gedownloade app</string>
     <string name="hotspot_error_title">Fout</string>
     <string name="cd_cancel_recording">Opname annuleren</string>
-    <string name="voice_slide_to_cancel">schuif om te annuleren</string>
     <string name="voice_live_label">live</string>
     <string name="file_too_large_to_send">kan %1$s niet verzenden: bestand is te groot (%2$d MB, max. %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Camera</string>
+    <string name="cd_attach">Bijvoegen</string>
+    <string name="attachment_to">Aan %1$s</string>
+    <string name="attachment_to_nearby">Aan iedereen in de buurt</string>
+    <string name="media_waiting_for">Verbinden met %1$s…</string>
+    <string name="media_not_sent">Dat kon niet worden verzonden. Probeer het opnieuw.</string>
+    <string name="voice_seconds_left">nog %1$d s</string>
+    <string name="voice_recording_full">Vol. Laat los om te sturen</string>
+    <string name="voice_hold_to_record">Houd vast om op te nemen</string>
+    <string name="composer_photo_unreadable">Deze foto kan niet worden geopend.</string>
+    <string name="composer_camera_unavailable">De camera kan niet worden geopend.</string>
+    <string name="composer_camera_blocked">Cameratoegang staat uit.</string>
+    <string name="composer_file_unreadable">Dit bestand kan niet worden geopend.</string>
+    <string name="composer_file_too_large">Dit bestand is te groot. De limiet is %1$d MB.</string>
+    <string name="composer_microphone_blocked">Microfoontoegang staat uit.</string>
+    <string name="composer_recording_failed">De opname is niet gelukt. Probeer het opnieuw.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s verlaten?</string>
+    <string name="channel_leave_text">De berichten worden van dit apparaat verwijderd. Je kunt later weer meedoen.</string>
+    <string name="verify_remove_title">Verificatie verwijderen?</string>
+    <string name="verify_remove_text">%1$s staat dan niet meer als geverifieerd. Om dit terug te draaien moet je opnieuw verifiëren.</string>
+    <string name="cd_messages_alert">Berichten, iemand heeft hulp nodig</string>
+    <string name="notification_reply_not_sent_title">Antwoord aan %1$s niet verzonden</string>
+    <string name="place_feed_photo_open">Foto openen</string>
+    <string name="place_feed_copy_text">Tekst kopiëren</string>
+    <string name="place_feed_error_not_posted">Dit is niet geplaatst. Je tekst staat er nog.</string>
+    <string name="place_feed_error_pow">De proof of work duurde te lang. Probeer een lagere moeilijkheid.</string>
+    <string name="place_feed_error_reaction">Je reactie is niet verzonden.</string>
+    <string name="place_feed_error_not_deleted">Dit is niet verwijderd.</string>
+    <string name="place_feed_offline_title">Je bent offline</string>
+    <string name="place_feed_offline_body">Berichten laden zodra je verbinding hebt met internet.</string>
+    <string name="location_not_found_yet">Je locatie is nog niet gevonden.</string>
+    <string name="verify_scan_not_a_code">Dit is geen geldige bitchat-code.</string>
+    <string name="verify_scan_expired">Deze code is verlopen. Werkt een nieuwe ook niet, controleer dan de tijd op beide telefoons.</string>
+    <string name="verify_scan_own_code">Dit is je eigen code.</string>
+    <string name="verify_scan_not_connected">%1$s is niet met je verbonden. Kom dichterbij en scan opnieuw.</string>
+    <string name="verify_scan_checking">Code van %1$s controleren…</string>
+    <string name="verify_scan_no_answer">%1$s antwoordde niet. Scan de code opnieuw.</string>
+    <string name="cmd_usage">gebruik: %1$s</string>
+    <string name="cmd_joined_channel">je zit nu in kanaal %1$s</string>
+    <string name="cmd_chat_started">privéchat met %1$s gestart</string>
+    <string name="cmd_name_ambiguous">meerdere mensen heten ‘%1$s’; zet er de #xxxx achter die in de personenlijst staat</string>
+    <string name="cmd_who">nu hier: %1$s</string>
+    <string name="cmd_who_nobody">er is nu niemand anders</string>
+    <string name="cmd_pass_no_channel">open eerst een kanaal om het wachtwoord in te stellen</string>
+    <string name="cmd_pass_not_creator">alleen wie het kanaal heeft gemaakt, kan het wachtwoord instellen</string>
+    <string name="cmd_pass_changed">wachtwoord van kanaal %1$s gewijzigd</string>
+    <string name="cmd_no_channels">je zit in geen enkel kanaal</string>
+    <string name="cmd_channels">je kanalen: %1$s</string>
+    <string name="cmd_pay_invalid">dat is geen geldig cashu-token en is dus niet verzonden</string>
+    <string name="cmd_pay_confirm">iedereen hier kan dit cashu-token innen. typ om het toch te verzenden: %1$s</string>
+    <string name="cmd_pay_sent">%1$s verzonden. wie het als eerste int, krijgt het</string>
+    <string name="cmd_unknown">onbekende opdracht: %1$s. typ / om alle opdrachten te zien</string>
+    <string name="channel_join_protected">kan niet deelnemen aan %1$s: kanalen met een wachtwoord werken nog niet</string>
+    <string name="channel_send_protected">niet verzonden: je kunt nog niet schrijven in kanalen met een wachtwoord</string>
+    <string name="chat_blocked_person">je hebt %1$s geblokkeerd. hef de blokkering op om te schrijven</string>
+    <string name="cmd_blocked">%1$s geblokkeerd</string>
+    <string name="cmd_unblocked">blokkering van %1$s opgeheven</string>
+    <string name="cmd_not_blocked">%1$s is niet geblokkeerd</string>
+    <string name="cmd_blocked_count">geblokkeerde mensen: %1$d</string>
+    <string name="favorite_removed_notice">%1$s heeft je niet meer als favoriet. Berichten via Nostr staan stil tot jullie elkaar weer als favoriet hebben.</string>
+    <string name="media_error_unreachable">Niet verzonden. Deze persoon is niet in de buurt en niet bereikbaar via internet.</string>
+    <string name="media_error_busy">Niet verzonden. Er is nog een ander bestand onderweg. Probeer het zo opnieuw.</string>
+    <string name="media_error_too_large_nearby">Niet verzonden. Dit bestand is te groot om zonder internet te verzenden.</string>
+    <string name="media_error_not_encrypted">Niet verzonden. De app van deze persoon kan nu geen versleutelde bestanden ontvangen.</string>
+    <string name="private_media_legacy_warning">Telefoons die dit bestand doorgeven, kunnen het openen.</string>
+    <string name="hotspot_error_unsupported">Deze telefoon kan de app niet via een hotspot delen.</string>
+    <string name="hotspot_error_permission">bitchat mist een toestemming voor de hotspot. Sta die toe en probeer het opnieuw.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct is in gebruik. Probeer het zo opnieuw.</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct is niet beschikbaar. Zet wifi uit en weer aan en probeer het dan opnieuw.</string>
+    <string name="hotspot_error_failed">De hotspot kon niet starten. Probeer het opnieuw.</string>
+    <string name="startup_error_failed">bitchat kon niet starten. Probeer het opnieuw.</string>
+    <string name="composer_talking_now">%1$s praat nu</string>
+    <string name="cd_mention_person">%1$s vermelden</string>
 </resources>

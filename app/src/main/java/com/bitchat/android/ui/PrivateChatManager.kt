@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
@@ -39,6 +40,7 @@ class PrivateChatManager(
     private val messageManager: MessageManager,
     private val dataManager: DataManager,
     private val noiseSessionDelegate: NoiseSessionDelegate,
+    private val strings: AppStrings,
     private val trackUnreadMessages: Boolean = true,
     private val hasReadReceiptBeenSent: (messageID: String) -> Boolean = { false },
     private val markMessageReadLocally: (messageID: String) -> Unit = {}
@@ -66,13 +68,7 @@ class PrivateChatManager(
 
         if (isPeerBlocked(peerID)) {
             val peerNickname = route.displayName ?: getPeerNickname(peerID, meshService)
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "cannot start chat with $peerNickname: user is blocked.",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            replyToCommand(strings.get(R.string.chat_blocked_person, peerNickname))
             return false
         }
 
@@ -112,13 +108,7 @@ class PrivateChatManager(
     ): Boolean {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         if (isPeerBlocked(peerID)) {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "cannot send message to $recipientNickname: user is blocked.",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            replyToCommand(strings.get(R.string.chat_blocked_person, recipientNickname ?: strings.get(R.string.unknown)))
             return false
         }
 
@@ -155,13 +145,7 @@ class PrivateChatManager(
     ): Boolean {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         if (isPeerBlocked(peerID)) {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "cannot send message to $recipientNickname: user is blocked.",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            replyToCommand(strings.get(R.string.chat_blocked_person, recipientNickname ?: strings.get(R.string.unknown)))
             return false
         }
 
@@ -293,6 +277,7 @@ class PrivateChatManager(
             ?: runCatching { ContactDirectory.resolve(peerID).noisePublicKey }.getOrNull()?.let {
                 ContactIdentityResolver.fingerprintHex(it)
             }
+            ?: ContactDirectory.noiseKeyOfAbsentPeer(peerID)?.let(ContactIdentityResolver::fingerprintHex)
             ?: if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
                 ContactIdentityResolver.bytesFromHex(peerID)?.let {
                     ContactIdentityResolver.fingerprintHex(it)
@@ -329,13 +314,7 @@ class PrivateChatManager(
 
             if (announces) {
                 val peerNickname = getPeerNickname(peerID, meshService)
-                val systemMessage = BitchatMessage(
-                    sender = "system",
-                    content = "blocked user $peerNickname",
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addCommandReply(systemMessage)
+                replyToCommand(strings.get(R.string.cmd_blocked, peerNickname))
             }
 
             // End private chat if currently in one with this peer
@@ -359,13 +338,7 @@ class PrivateChatManager(
 
             if (announces) {
                 val peerNickname = getPeerNickname(peerID, meshService)
-                val systemMessage = BitchatMessage(
-                    sender = "system",
-                    content = "unblocked user $peerNickname",
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addCommandReply(systemMessage)
+                replyToCommand(strings.get(R.string.cmd_unblocked, peerNickname))
             }
             return true
         }
@@ -380,12 +353,12 @@ class PrivateChatManager(
     ): Boolean {
         val peerID = getPeerIDForNickname(targetName, meshService)
         if (peerID == null) {
-            replyToCommand("user '$targetName' not found")
+            replyToCommand(strings.get(R.string.group_user_not_found, targetName))
             return false
         }
         val nickname = getPeerNickname(peerID, meshService)
         if (!block(peerID)) return false
-        replyToCommand("blocked user $nickname")
+        replyToCommand(strings.get(R.string.cmd_blocked, nickname))
         return true
     }
 
@@ -397,28 +370,26 @@ class PrivateChatManager(
     ): Boolean {
         val peerID = getPeerIDForNickname(targetName, meshService)
         if (peerID == null) {
-            replyToCommand("user '$targetName' not found")
+            replyToCommand(strings.get(R.string.group_user_not_found, targetName))
             return false
         }
         val nickname = getPeerNickname(peerID, meshService)
         if (!unblock(peerID)) {
-            replyToCommand("user '$targetName' is not blocked")
+            replyToCommand(strings.get(R.string.cmd_not_blocked, targetName))
             return false
         }
-        replyToCommand("unblocked user $nickname")
+        replyToCommand(strings.get(R.string.cmd_unblocked, nickname))
         return true
     }
 
-    private fun replyToCommand(text: String) = messageManager.addCommandReply(
-        BitchatMessage(sender = "system", content = text, timestamp = Date(), isRelay = false)
-    )
+    private fun replyToCommand(text: String) = messageManager.addSystemMessageToActiveTimeline(text)
 
     fun listBlockedUsers(): String {
         val blockedCount = dataManager.blockedUsers.size
         return if (blockedCount == 0) {
-            "no blocked users"
+            strings.get(R.string.place_feed_settings_blocked_empty)
         } else {
-            "blocked users: $blockedCount fingerprints"
+            strings.get(R.string.cmd_blocked_count, blockedCount)
         }
     }
 

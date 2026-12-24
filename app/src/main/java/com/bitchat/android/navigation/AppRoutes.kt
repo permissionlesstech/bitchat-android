@@ -61,12 +61,6 @@ data class VerificationRoute(
 ) : AppRoute
 
 @Serializable
-data class ChatUserRoute(
-    val nickname: String,
-    val messageID: String? = null
-) : AppRoute, SheetRoute
-
-@Serializable
 data class SecurityVerificationRoute(val conversationID: String) : AppRoute, SheetRoute
 
 @Serializable
@@ -96,7 +90,6 @@ object AppRouteCodec {
         LocationChannelsRoute -> "location_channels"
         PlaceFeedRoute -> "place_feed"
         is VerificationRoute -> "verification$SEP${route.peerID.orEmpty()}$SEP${if (route.scans) "scan" else ""}"
-        is ChatUserRoute -> "chat_user$SEP${route.nickname}$SEP${route.messageID.orEmpty()}"
         is SecurityVerificationRoute -> "security_verification$SEP${route.conversationID}"
         is WalkieTalkieRoute -> if (route.peerID == null) {
             "walkie_talkie"
@@ -127,9 +120,6 @@ object AppRouteCodec {
                 peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty),
                 scans = parts.getOrNull(2) == "scan"
             )
-            "chat_user" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let { nick ->
-                ChatUserRoute(nick, parts.getOrNull(2)?.takeIf(String::isNotEmpty))
-            }
             "security_verification" ->
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::SecurityVerificationRoute)
             "walkie_talkie" -> {

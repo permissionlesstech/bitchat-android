@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
@@ -95,14 +94,7 @@ fun ProfileScreen(
 
                 if (qrString.isNotBlank()) {
                     Spacer(Modifier.height(PaperSpacing.Group))
-                    QrCard(data = qrString, size = 190.dp)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.verify_my_qr_title),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.inkMuted,
-                        textAlign = TextAlign.Center
-                    )
+                    QrCard(data = qrString, nickname = nickname)
                 }
 
                 Spacer(Modifier.height(PaperSpacing.Group))
