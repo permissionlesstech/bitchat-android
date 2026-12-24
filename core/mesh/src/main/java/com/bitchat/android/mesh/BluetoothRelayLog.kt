@@ -28,49 +28,38 @@ internal class BluetoothRelayLog {
     /**
      * Debug logging helper - can be easily removed/disabled for production
      */
-    fun logPacketRelay(
-        typeName: String,
-        senderPeerID: String,
-        senderNick: String?,
-        incomingPeer: String?,
-        incomingAddr: String?,
-        toPeer: String?,
-        toDeviceAddress: String,
-        ttl: UByte,
-        packetVersion: UByte = 1u,
-        routeInfo: String? = null
-    ) {
+    fun log(packet: BluetoothRelayLogContext, toPeer: String?, toDeviceAddress: String) {
         try {
             val manager = DebugSettingsManager.getInstance()
             val verbose = manager.verboseLoggingEnabled.value
             val toNick = if (verbose) toPeer?.let { nicknameResolver?.invoke(it) } else null
             // Always log outgoing for the actual transmission target
             manager.logOutgoing(
-                packetType = typeName,
+                packetType = packet.typeName,
                 toPeerID = toPeer,
                 toNickname = toNick,
                 toDeviceAddress = toDeviceAddress,
-                previousHopPeerID = incomingPeer,
-                packetVersion = packetVersion,
-                routeInfo = routeInfo
+                previousHopPeerID = packet.incomingPeer,
+                packetVersion = packet.packetVersion,
+                routeInfo = packet.routeInfo
             )
             // Keep the verbose relay message for human readability
             if (verbose) {
-                val fromNick = incomingPeer?.let { nicknameResolver?.invoke(it) }
+                val fromNick = packet.incomingPeer?.let { nicknameResolver?.invoke(it) }
                 manager.logPacketRelayDetailed(
-                    packetType = typeName,
-                    senderPeerID = senderPeerID,
-                    senderNickname = senderNick,
-                    fromPeerID = incomingPeer,
+                    packetType = packet.typeName,
+                    senderPeerID = packet.senderPeerID,
+                    senderNickname = packet.senderNick,
+                    fromPeerID = packet.incomingPeer,
                     fromNickname = fromNick,
-                    fromDeviceAddress = incomingAddr,
+                    fromDeviceAddress = packet.incomingAddr,
                     toPeerID = toPeer,
                     toNickname = toNick,
                     toDeviceAddress = toDeviceAddress,
-                    ttl = ttl,
+                    ttl = packet.ttl,
                     isRelay = true,
-                    packetVersion = packetVersion,
-                    routeInfo = routeInfo
+                    packetVersion = packet.packetVersion,
+                    routeInfo = packet.routeInfo
                 )
             }
         } catch (_: Exception) { 

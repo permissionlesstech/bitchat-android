@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattServer
 import android.util.Log
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.MessageType
@@ -67,6 +68,7 @@ class BluetoothPacketBroadcaster(
     private val relayLog = BluetoothRelayLog()
     private val peerLinks = BluetoothPeerLinkSelector(connectionTracker)
     private val sendQueue = BluetoothLinkSendQueue(connectionScope, connectionTracker, onDeadLink)
+    private val flooder = BluetoothPacketFlooder(myPeerID, connectionTracker, peerLinks, sendQueue, relayLog)
 
     fun setNicknameResolver(resolver: (String) -> String?) {
         relayLog.setNicknameResolver(resolver)
@@ -210,25 +212,13 @@ class BluetoothPacketBroadcaster(
         fun tryClient(): Boolean {
             val target = clientTarget ?: return false
             if (!sendQueue.writeToDeviceConn(target, data, deadlineNs)) return false
-            val addr = target.device.address
-            val toPeer = target.observedPeerID ?: connectionTracker.getObservedPeerForAddress(addr)
-            relayLog.logPacketRelay(
-                logCtx.typeName, logCtx.senderPeerID, logCtx.senderNick,
-                logCtx.incomingPeer, logCtx.incomingAddr, toPeer, addr,
-                logCtx.ttl, logCtx.packetVersion, logCtx.routeInfo
-            )
+            relayLog.log(logCtx, toPeer = peerLinks.observedPeerOf(target), toDeviceAddress = target.device.address)
             return true
         }
         fun tryServer(): Boolean {
             val target = serverTarget ?: return false
             if (!sendQueue.notifyDeviceConn(target, data, gattServer, characteristic, deadlineNs)) return false
-            val addr = target.device.address
-            val toPeer = target.observedPeerID ?: connectionTracker.getObservedPeerForAddress(addr)
-            relayLog.logPacketRelay(
-                logCtx.typeName, logCtx.senderPeerID, logCtx.senderNick,
-                logCtx.incomingPeer, logCtx.incomingAddr, toPeer, addr,
-                logCtx.ttl, logCtx.packetVersion, logCtx.routeInfo
-            )
+            relayLog.log(logCtx, toPeer = peerLinks.observedPeerOf(target), toDeviceAddress = target.device.address)
             return true
         }
         return if (peerLinks.isClientFirst(clientTarget, serverTarget, preferClient)) {
@@ -244,30 +234,9 @@ class BluetoothPacketBroadcaster(
         gattServer: BluetoothGattServer?,
         characteristic: BluetoothGattCharacteristic?
     ): Boolean {
-        val packet = routed.packet
-        // Live media skips 512-byte BLE padding to avoid wasting radio airtime on constant-rate streams.
-        val padForBLE = !routed.liveMedia && BLEPacketPaddingPolicy.shouldPadForBLE(packet.type)
-        val data = packet.toBinaryData(padding = padForBLE) ?: return false
-        val typeName = MessageType.fromValue(packet.type)?.name ?: packet.type.toString()
-        val senderPeerID = routed.peerID ?: packet.senderID.toHexString()
-        val incomingAddr = routed.relayAddress
-        val incomingPeer = incomingAddr?.let { connectionTracker.getObservedPeerForAddress(it) }
-        val senderNick = relayLog.nicknameOf(senderPeerID)
-        val route = packet.route
-        val routeInfo = if (!route.isNullOrEmpty()) "routed: ${route.size} hops" else null
-        val logCtx = BluetoothRelayLogContext(
-            typeName = typeName,
-            senderPeerID = senderPeerID,
-            senderNick = senderNick,
-            incomingPeer = incomingPeer,
-            incomingAddr = incomingAddr,
-            ttl = packet.ttl,
-            packetVersion = packet.version,
-            routeInfo = routeInfo
-        )
-        val liveMedia = routed.liveMedia || MessageType.fromValue(packet.type).let {
-            it == MessageType.VOICE_FRAME || it == MessageType.VIDEO_FRAME
-        }
+        val data = encode(routed) ?: return false
+        val logCtx = logContextOf(routed, withDetails = true)
+        val liveMedia = isLiveMedia(routed)
         val deadlineNs = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
         return sendDirectToPeer(
             targetPeerID,
@@ -280,7 +249,34 @@ class BluetoothPacketBroadcaster(
         )
     }
 
-    
+    private fun encode(routed: RoutedPacket): ByteArray? {
+        // Live media skips 512-byte BLE padding to avoid wasting radio airtime on constant-rate streams.
+        val padForBLE = !routed.liveMedia && BLEPacketPaddingPolicy.shouldPadForBLE(routed.packet.type)
+        return routed.packet.toBinaryData(padding = padForBLE)
+    }
+
+    private fun isLiveMedia(routed: RoutedPacket): Boolean =
+        routed.liveMedia || MessageType.fromValue(routed.packet.type).let {
+            it == MessageType.VOICE_FRAME || it == MessageType.VIDEO_FRAME
+        }
+
+    /** The sender's nickname and the route are looked up only [withDetails]. */
+    private fun logContextOf(routed: RoutedPacket, withDetails: Boolean): BluetoothRelayLogContext {
+        val packet = routed.packet
+        val senderPeerID = routed.peerID ?: packet.senderID.toHexString()
+        val route = packet.route
+        return BluetoothRelayLogContext(
+            typeName = MessageType.fromValue(packet.type)?.name ?: packet.type.toString(),
+            senderPeerID = senderPeerID,
+            senderNick = if (withDetails) relayLog.nicknameOf(senderPeerID) else null,
+            incomingPeer = routed.relayAddress?.let { connectionTracker.getObservedPeerForAddress(it) },
+            incomingAddr = routed.relayAddress,
+            ttl = packet.ttl,
+            packetVersion = packet.version,
+            routeInfo = if (withDetails && !route.isNullOrEmpty()) "routed: ${route.size} hops" else null
+        )
+    }
+
     /**
      * Public entry point for broadcasting - submits request to actor for serialization
      */
@@ -357,34 +353,16 @@ class BluetoothPacketBroadcaster(
         characteristic: BluetoothGattCharacteristic?
     ): Boolean {
         val packet = routed.packet
-        // Live media skips 512-byte BLE padding to avoid wasting radio airtime on constant-rate streams.
-        val padForBLE = !routed.liveMedia && BLEPacketPaddingPolicy.shouldPadForBLE(packet.type)
-        val data = packet.toBinaryData(padding = padForBLE) ?: return false
-        val typeName = MessageType.fromValue(packet.type)?.name ?: packet.type.toString()
-        val packetSenderHex = packet.senderID.toHexString()
-        val senderPeerID = routed.peerID ?: packetSenderHex
-        val incomingAddr = routed.relayAddress
-        val incomingPeer = incomingAddr?.let { connectionTracker.getObservedPeerForAddress(it) }
+        val data = encode(routed) ?: return false
         val verbose = try {
-            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().verboseLoggingEnabled.value
+            DebugSettingsManager.getInstance().verboseLoggingEnabled.value
         } catch (_: Exception) { false }
-        val senderNick = if (verbose) relayLog.nicknameOf(senderPeerID) else null
-        val route = packet.route
-        val routeInfo = if (verbose && !route.isNullOrEmpty()) "routed: ${route.size} hops" else null
-        val logCtx = BluetoothRelayLogContext(
-            typeName = typeName,
-            senderPeerID = senderPeerID,
-            senderNick = senderNick,
-            incomingPeer = incomingPeer,
-            incomingAddr = incomingAddr,
-            ttl = packet.ttl,
-            packetVersion = packet.version,
-            routeInfo = routeInfo
-        )
+        val logCtx = logContextOf(routed, withDetails = verbose)
 
         // Source Routing for Originating Packets
         // If we are the sender and a source route is defined, we must send ONLY to the first hop.
-        if (packetSenderHex == myPeerID && !route.isNullOrEmpty()) {
+        val route = packet.route
+        if (packet.senderID.toHexString() == myPeerID && !route.isNullOrEmpty()) {
             val firstHop = route[0].toHexString()
             if (sendDirectToPeer(firstHop, data, gattServer, characteristic, logCtx)) {
                 return true
@@ -395,10 +373,8 @@ class BluetoothPacketBroadcaster(
         // Live voice/video saturate the radio: two phones usually share a client and a server
         // link, so send each live packet once per peer, over the client link where this side
         // controls the connection interval. Other traffic keeps the redundant fan-out.
-        val liveMedia = routed.liveMedia || MessageType.fromValue(packet.type).let {
-            it == MessageType.VOICE_FRAME || it == MessageType.VIDEO_FRAME
-        }
-        val deadline = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
+        val liveMedia = isLiveMedia(routed)
+        val deadlineNs = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
 
         if (packet.recipientID != SpecialRecipients.BROADCAST) {
             val recipientID = packet.recipientID?.toHexString() ?: ""
@@ -409,7 +385,7 @@ class BluetoothPacketBroadcaster(
                     characteristic,
                     logCtx,
                     preferClient = liveMedia,
-                    deadlineNs = deadline
+                    deadlineNs = deadlineNs
                 )
             ) {
                 return true
@@ -417,128 +393,7 @@ class BluetoothPacketBroadcaster(
         }
 
         // Else, continue with broadcasting to all devices
-        val subscribedServers = connectionTracker.getSubscribedServerConnections()
-        val clientConnections = connectionTracker.getClientConnections()
-        val isAnnounce = packet.type == MessageType.ANNOUNCE.value
-        val sentAddresses = HashSet<String>()
-
-        val senderID = packetSenderHex
-        var accepted = false
-        val servedPeers = mutableSetOf<String>()
-        // Relaying live video to a neighbor that hears the origin directly only spends airtime
-        // on a duplicate, so those neighbors are pruned (mesh graph from verified announcements).
-        val pruneOriginNeighbors = MessageType.fromValue(packet.type) == MessageType.VIDEO_FRAME &&
-            senderID != myPeerID
-        fun prunable(peer: String?): Boolean = pruneOriginNeighbors && peer != null &&
-            com.bitchat.android.services.meshgraph.MeshGraphService.getInstance().isConfirmedNeighbor(senderID, peer)
-        val prunedClients = if (pruneOriginNeighbors) mutableListOf<BluetoothConnectionTracker.DeviceConnection>() else null
-        val prunedServers = if (pruneOriginNeighbors) mutableListOf<BluetoothConnectionTracker.DeviceConnection>() else null
-        if (liveMedia) {
-            val freshestServerByPeer = mutableMapOf<String, Long>()
-            subscribedServers.forEach { serverConn ->
-                val address = serverConn.device.address
-                if (address == routed.relayAddress || peerLinks.matchesPeer(serverConn, senderID)) return@forEach
-                val peer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address) ?: return@forEach
-                val prev = freshestServerByPeer[peer]
-                if (prev == null || serverConn.freshnessAt > prev) {
-                    freshestServerByPeer[peer] = serverConn.freshnessAt
-                }
-            }
-            clientConnections.sortedByDescending { it.freshnessAt }.forEach { deviceConn ->
-                if (!deviceConn.isReady) return@forEach
-                val address = deviceConn.device.address
-                if (address == routed.relayAddress || peerLinks.matchesPeer(deviceConn, senderID)) return@forEach
-                val peer = deviceConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                if (peer != null && peer in servedPeers) return@forEach
-                // Defer to a significantly fresher subscribed server link for the same peer so an
-                // orphaned client connection from before a peer restart cannot shadow the live link.
-                val serverFreshness = peer?.let { freshestServerByPeer[it] }
-                if (serverFreshness != null && serverFreshness > deviceConn.freshnessAt + BluetoothPeerLinkSelector.STALE_PREFERRED_LINK_GAP_MS) {
-                    return@forEach
-                }
-                if (prunable(peer)) {
-                    prunedClients?.add(deviceConn)
-                    return@forEach
-                }
-                if (sendQueue.writeToDeviceConn(deviceConn, data, deadline)) {
-                    accepted = true
-                    sentAddresses += address
-                    peer?.let(servedPeers::add)
-                    relayLog.logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, peer, address, packet.ttl, packet.version, routeInfo)
-                }
-            }
-        }
-
-        // Send to server connections (devices connected to our GATT server)
-        val orderedServers = if (liveMedia) subscribedServers.sortedByDescending { it.freshnessAt } else subscribedServers
-        orderedServers.forEach { serverConn ->
-            val address = serverConn.device.address
-            if (address == routed.relayAddress || peerLinks.matchesPeer(serverConn, senderID)) {
-                return@forEach
-            }
-            if (liveMedia) {
-                if (address in sentAddresses) return@forEach
-                val peer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                if (prunable(peer)) {
-                    prunedServers?.add(serverConn)
-                    return@forEach
-                }
-                if (peer != null && !servedPeers.add(peer)) return@forEach
-            }
-            if (sendQueue.notifyDeviceConn(serverConn, data, gattServer, characteristic, deadline)) {
-                accepted = true
-                sentAddresses += address
-                val toPeer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                relayLog.logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, toPeer, address, packet.ttl, packet.version, routeInfo)
-            }
-        }
-
-        // If neighbor pruning suppressed every remaining forwarding path (for example, a direct
-        // sender-viewer link dropped before mesh-graph announcements refreshed), keep relaying.
-        if (!accepted && pruneOriginNeighbors) {
-            prunedClients?.forEach { deviceConn ->
-                val address = deviceConn.device.address
-                val peer = deviceConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                if (address in sentAddresses || (peer != null && peer in servedPeers)) return@forEach
-                if (sendQueue.writeToDeviceConn(deviceConn, data, deadline)) {
-                    accepted = true
-                    sentAddresses += address
-                    peer?.let(servedPeers::add)
-                    relayLog.logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, peer, address, packet.ttl, packet.version, routeInfo)
-                }
-            }
-            prunedServers?.forEach { serverConn ->
-                val address = serverConn.device.address
-                val peer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                if (address in sentAddresses || (peer != null && !servedPeers.add(peer))) return@forEach
-                if (sendQueue.notifyDeviceConn(serverConn, data, gattServer, characteristic, deadline)) {
-                    accepted = true
-                    sentAddresses += address
-                    relayLog.logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, peer, address, packet.ttl, packet.version, routeInfo)
-                }
-            }
-        }
-
-        // Send to client connections (GATT servers we are connected to).
-        // Deduplicate non-ANNOUNCE broadcasts per address so dual-role peers do not receive
-        // duplicate data/fragment traffic over the same physical BLE ACL, while ANNOUNCE still
-        // warms peer observations across both directions.
-        if (!liveMedia) clientConnections.forEach { deviceConn ->
-            if (!deviceConn.isReady) return@forEach
-            val address = deviceConn.device.address
-            if (address == routed.relayAddress || peerLinks.matchesPeer(deviceConn, senderID)) {
-                return@forEach
-            }
-            if (!isAnnounce && address in sentAddresses) {
-                return@forEach
-            }
-            if (sendQueue.writeToDeviceConn(deviceConn, data)) {
-                accepted = true
-                val toPeer = deviceConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                relayLog.logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, toPeer, address, packet.ttl, packet.version, routeInfo)
-            }
-        }
-        return accepted
+        return flooder.flood(routed, data, gattServer, characteristic, logCtx, liveMedia, deadlineNs)
     }
 
     /** Deepest per-link GATT queue plus queued actor requests: drives live media congestion control. */

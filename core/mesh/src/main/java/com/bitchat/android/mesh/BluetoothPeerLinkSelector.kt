@@ -2,6 +2,9 @@ package com.bitchat.android.mesh
 
 /** Finds the links that lead to a peer, and which of them to use. */
 internal class BluetoothPeerLinkSelector(private val connectionTracker: BluetoothConnectionTracker) {
+    fun observedPeerOf(conn: BluetoothConnectionTracker.DeviceConnection): String? =
+        conn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(conn.device.address)
+
     fun matchesPeer(
         conn: BluetoothConnectionTracker.DeviceConnection,
         targetPeerID: String

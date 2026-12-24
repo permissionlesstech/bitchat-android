@@ -174,66 +174,10 @@ internal class BluetoothLinkSendQueue(
         return if (startNow) startHead(key) else true
     }
 
-    @Suppress("DEPRECATION")
-    @SuppressLint("MissingPermission", "ObsoleteSdkInt")
     private fun startHead(key: SendKey): Boolean {
-        val request = synchronized(sendLock) {
-            val state = sendStates[key] ?: return false
-            // Live frames that waited past their deadline would only arrive stale: drop them so
-            // the queue (and the stream's latency) drains instead of growing.
-            val now = System.nanoTime()
-            while (true) {
-                val head = state.pending.peekFirst() ?: break
-                if (head.deadlineNs == 0L || now <= head.deadlineNs) break
-                state.pending.removeFirst()
-                state.pendingBytes -= head.data.size
-                if (head.isLive) state.pendingLiveSends--
-                expiredLiveSends++
-            }
-            state.backlog.value = state.pending.size
-            if (state.pending.isEmpty()) {
-                state.inFlight = false
-                dropSendState(key)
-                return false
-            }
-            state.pending.peekFirst()
-        } ?: return false
+        val request = nextToStart(key) ?: return false
         val outcome = try {
-            val accepted = when (key.direction) {
-                SendDirection.CLIENT_WRITE -> {
-                    val gatt = request.gatt
-                    if (gatt == null) {
-                        false
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        gatt.writeCharacteristic(
-                            request.characteristic,
-                            request.data,
-                            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                        ) == BluetoothStatusCodes.SUCCESS
-                    } else {
-                        request.characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                        request.characteristic.value = request.data
-                        gatt.writeCharacteristic(request.characteristic)
-                    }
-                }
-                SendDirection.SERVER_NOTIFICATION -> {
-                    val server = request.gattServer
-                    if (server == null) {
-                        false
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        server.notifyCharacteristicChanged(
-                            request.device,
-                            request.characteristic,
-                            false,
-                            request.data
-                        ) == BluetoothStatusCodes.SUCCESS
-                    } else {
-                        request.characteristic.value = request.data
-                        server.notifyCharacteristicChanged(request.device, request.characteristic, false)
-                    }
-                }
-            }
-            if (accepted) StartOutcome.ACCEPTED else StartOutcome.RETRYABLE_FAILURE
+            if (submit(key.direction, request)) StartOutcome.ACCEPTED else StartOutcome.RETRYABLE_FAILURE
         } catch (error: Throwable) {
             if (error.isDeadObject()) {
                 Log.w(TAG, "BLE ${key.direction} binder dead; dropping pending sends: ${error.message}")
@@ -252,6 +196,67 @@ internal class BluetoothLinkSendQueue(
                 synchronized(sendLock) { dropSendState(key) }
                 onDeadLink?.invoke(key.deviceAddress, key.linkID)
                 false
+            }
+        }
+    }
+
+    /** The first send that is still worth starting, or null when nothing is left. */
+    private fun nextToStart(key: SendKey): PendingSend? = synchronized(sendLock) {
+        val state = sendStates[key] ?: return null
+        // Live frames that waited past their deadline would only arrive stale: drop them so
+        // the queue (and the stream's latency) drains instead of growing.
+        val now = System.nanoTime()
+        while (true) {
+            val head = state.pending.peekFirst() ?: break
+            if (head.deadlineNs == 0L || now <= head.deadlineNs) break
+            state.pending.removeFirst()
+            state.pendingBytes -= head.data.size
+            if (head.isLive) state.pendingLiveSends--
+            expiredLiveSends++
+        }
+        state.backlog.value = state.pending.size
+        if (state.pending.isEmpty()) {
+            state.inFlight = false
+            dropSendState(key)
+            return null
+        }
+        state.pending.peekFirst()
+    }
+
+    /** Hands [request] to Android, and returns whether it was accepted. */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission", "ObsoleteSdkInt")
+    private fun submit(direction: SendDirection, request: PendingSend): Boolean = when (direction) {
+        SendDirection.CLIENT_WRITE -> {
+            val gatt = request.gatt
+            if (gatt == null) {
+                false
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                gatt.writeCharacteristic(
+                    request.characteristic,
+                    request.data,
+                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                ) == BluetoothStatusCodes.SUCCESS
+            } else {
+                request.characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                request.characteristic.value = request.data
+                gatt.writeCharacteristic(request.characteristic)
+            }
+        }
+        SendDirection.SERVER_NOTIFICATION -> {
+            val server = request.gattServer
+            if (server == null) {
+                false
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                server.notifyCharacteristicChanged(
+                    request.device,
+                    request.characteristic,
+                    false,
+                    request.data
+                ) == BluetoothStatusCodes.SUCCESS
+            } else {
+                request.characteristic.value = request.data
+                server.notifyCharacteristicChanged(request.device, request.characteristic, false)
             }
         }
     }
