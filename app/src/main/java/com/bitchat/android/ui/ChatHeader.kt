@@ -1,443 +1,44 @@
 package com.bitchat.android.ui
 
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.ui.draw.scale
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Column
-import com.bitchat.android.chat.ConversationSummary
-import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import com.bitchat.android.util.RtlBidiHelper
-import com.bitchat.android.ui.theme.animatePaperColorAsState
-import androidx.compose.ui.text.TextStyle
-import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.ui.theme.PaperSansFamily
-import com.bitchat.android.ui.theme.PaperType
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
+import android.os.SystemClock
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import android.os.SystemClock
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import androidx.annotation.DrawableRes
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.QuickTapSlop
 import com.bitchat.android.core.ui.component.button.QuickTaps
-import com.bitchat.android.core.ui.component.paper.PaperElevation
-import com.bitchat.android.core.ui.component.paper.paperSurface
-import com.bitchat.android.net.ArtiTorManager
-import com.bitchat.android.net.TorMode
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-
-/**
- * Header components for ChatScreen
- * Extracted from ChatScreen.kt for better organization
- */
-
-/** Height of the chat top bar: the one all pages use, so 44.dp tap targets fit properly. */
-val ChatHeaderHeight = PageHeaderHeight
-
-/**
- * The single visible glyph size used by every icon in the top bar.
- *
- * The Figma header pairs 16 px icons with compact labels. At our 17sp header scale, 19dp preserves
- * that icon-to-cap-height relationship without affecting the surrounding 44dp touch targets.
- */
-internal val HeaderIconSize = 19.dp
-
-/**
- * Text size for the top bar's titles.
- *
- * A step up from the 15.sp body scale. The bar is the app's primary status readout and was
- * noticeably harder to read than the messages below it; the extra point costs nothing because
- * the bar's height is driven by [HeaderTapTarget], not by the text.
- */
-private val HeaderTextSize = 17.sp
-
-/** Header titles: sans, semibold. Names come in any script, so no letter spacing. */
-private val HeaderTitleStyle = TextStyle(
-    fontFamily = PaperSansFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = HeaderTextSize,
-    lineHeight = 22.sp,
-)
-
-/** Counts in the header cluster: machine values, so mono. */
-private val HeaderCountStyle = TextStyle(
-    fontFamily = BitchatFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 13.sp,
-    lineHeight = 16.sp,
-)
-
-/** Minimum tap target for every interactive element in the header. */
-private val HeaderTapTarget = 44.dp
-
-/** What a [BackButton] takes too. */
-private val HeaderButtonTarget = 48.dp
-
-/** Corner radius for the header's tappable label+icon clusters. */
-private val HeaderClusterShape = RoundedCornerShape(8.dp)
-
-/**
- * Edge insets for the bar.
- *
- * Asymmetric because the leading glyph sits in a 44.dp tap target whose padding already supplies
- * some optical inset, while the trailing action's does the same on the other side.
- */
-internal val HeaderInsetStart = 12.dp
-internal val HeaderInsetEnd = 8.dp
-
-/**
- * A header action: the paper disc of [BackButton] and every other header button, for content that
- * is more than a single glyph.
- */
-@Composable
-private fun HeaderIconButton(
-    onClick: () -> Unit,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .size(HeaderButtonTarget)
-            .pressScaleClickable(onClick = onClick, role = Role.Button)
-            .semantics { contentDescription?.let { this.contentDescription = it } },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .paperSurface(LocalPaperPalette.current, CircleShape, elevation = PaperElevation.Raised),
-            contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
-    }
-}
-
-/**
- * Tor health for location-channel header glyphs.
- *
- * Status colours are heavily muted (blended into [normal]) so they read as a soft signal
- * rather than an alarm. Connecting / not-yet-running also drives the progress arc.
- */
-internal data class TorConnectionVisual(
-    val tint: Color,
-    /** True while Tor is enabled but not connected — drives the progress arc. */
-    val isProgress: Boolean,
-)
-
-@Composable
-internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
-    val palette = LocalPaperPalette.current
-    val colorScheme = MaterialTheme.colorScheme
-    val torStatus by remember { ArtiTorManager.getInstance() }.statusFlow.collectAsState()
-
-    // ~28% of the loud accent mixed into the base tint keeps the hue without intensity.
-    val mutedConnecting = lerp(normal, palette.accentOrange, 0.28f)
-    val mutedFailed = lerp(normal, colorScheme.error, 0.30f)
-
-    val target = when {
-        torStatus.mode == TorMode.OFF -> TorConnectionVisual(normal, isProgress = false)
-        torStatus.isConnected -> TorConnectionVisual(normal, isProgress = false)
-        torStatus.running && torStatus.state != ArtiTorManager.TorState.ERROR ->
-            TorConnectionVisual(mutedConnecting, isProgress = true)
-        else -> TorConnectionVisual(mutedFailed, isProgress = true)
-    }
-
-    val animatedTint by animatePaperColorAsState(
-        targetValue = target.tint,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "torConnectionTint"
-    )
-    return TorConnectionVisual(tint = animatedTint, isProgress = target.isProgress)
-}
-
-/**
- * Header glyph with a connection state. While [isProgress] the glyph breathes softly inside a thin
- * turning arc; the arc is drawn past the icon's bounds, so layout never shifts. Its strength
- * cross-fades, so starting and stopping never pops.
- */
-@Composable
-internal fun TorAwareHeaderIcon(
-    imageVector: ImageVector,
-    tint: Color,
-    isProgress: Boolean,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-) = TorAwareHeaderIcon(
-    painter = rememberVectorPainter(imageVector),
-    tint = tint,
-    isProgress = isProgress,
-    contentDescription = contentDescription,
-    modifier = modifier,
-)
-
-/** Painter-resource counterpart used by the extracted Figma SVG family. */
-@Composable
-internal fun TorAwareHeaderIcon(
-    painter: Painter,
-    tint: Color,
-    isProgress: Boolean,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-) {
-    val progressFade by animateFloatAsState(
-        targetValue = if (isProgress) 1f else 0f,
-        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
-        label = "headerProgressFade"
-    )
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.size(HeaderIconSize)
-    ) {
-        val glyphAlpha = if (progressFade > 0.01f) {
-            val transition = rememberInfiniteTransition(label = "headerProgress")
-            val turn = transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(tween(durationMillis = 1600, easing = LinearEasing)),
-                label = "headerProgressTurn"
-            )
-            val breath = transition.animateFloat(
-                initialValue = 0.6f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "headerProgressBreath"
-            )
-            Canvas(
-                Modifier
-                    .requiredSize(HeaderIconSize + 12.dp)
-                    .graphicsLayer {
-                        rotationZ = turn.value
-                        alpha = progressFade
-                    }
-            ) {
-                val stroke = 1.5.dp.toPx()
-                drawArc(
-                    color = tint,
-                    startAngle = -90f,
-                    sweepAngle = 80f,
-                    useCenter = false,
-                    topLeft = Offset(stroke / 2f, stroke / 2f),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    style = Stroke(width = stroke, cap = StrokeCap.Round),
-                )
-            }
-            breath
-        } else {
-            null
-        }
-        Icon(
-            painter = painter,
-            contentDescription = contentDescription,
-            modifier = Modifier
-                .size(HeaderIconSize)
-                .graphicsLayer {
-                    // Idle = solid; in progress = breathing opacity, lerped by [progressFade].
-                    alpha = 1f - progressFade * (1f - (glyphAlpha?.value ?: 1f))
-                },
-            tint = tint
-        )
-    }
-}
-
-/**
- * Reachability glyph for a conversation, drawn from the same spec set the main header uses.
- *
- * Mirrors the main header's channel button: a globe for anything reached over the internet, the
- * range mark for the local mesh, and the more specific transport glyph when we know it.
- */
-@DrawableRes
-internal fun conversationTransportIcon(
-    isReachedOverInternet: Boolean,
-    isWifiAware: Boolean,
-    isDirect: Boolean
-): Int = when {
-    isReachedOverInternet -> R.drawable.ic_spec_globe
-    isWifiAware -> R.drawable.ic_spec_wifi
-    isDirect -> R.drawable.ic_spec_bluetooth
-    else -> R.drawable.ic_spec_routed
-}
-
-/**
- * The shared chrome for a conversation header — private chats and channels alike.
- *
- * Deliberately built from the same tokens as [MainHeader] rather than from `TopAppBar`: identical
- * height, identical 12/8.dp edge insets, the leading glyph in a [HeaderTapTarget]-sized slot so it
- * lands exactly where our avatar does, and the same [HeaderTextSize]. Anything less and the header visibly shifts as you
- * move between the main timeline and a conversation.
- *
- * Actions are right-aligned and unweighted, so a long title yields space to them rather than
- * pushing them off screen.
- */
-@Composable
-fun ConversationHeader(
-    title: String,
-    leading: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    /** Opens what stands behind the conversation: a person's profile or the group. */
-    onTitleClick: (() -> Unit)? = null,
-    /** Says where [onTitleClick] leads, for screen readers. */
-    onTitleClickLabel: String? = null,
-    /** A back control placed before the leading glyph, for a conversation shown as a page. */
-    navigation: (@Composable () -> Unit)? = null,
-    /**
-     * A quiet second line under the title, such as a group's member count. It stays readable on
-     * a narrow screen, where it would be the first thing cut from a single long title.
-     */
-    subtitle: String? = null,
-    actions: @Composable RowScope.() -> Unit = {}
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            // Taller only where large text needs it for its two lines.
-            .heightIn(min = ChatHeaderHeight)
-            .padding(start = HeaderInsetStart, end = HeaderInsetEnd),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            navigation?.invoke()
-
-            // The avatar and the name are one target, which reaches to the actions: a short name
-            // would otherwise be a small thing to hit.
-            val interactionSource = remember { MutableInteractionSource() }
-            val pressScale = rememberPressScale(interactionSource)
-            Row(
-                modifier = if (onTitleClick != null) {
-                    Modifier
-                        .weight(1f)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClickLabel = onTitleClickLabel,
-                            role = Role.Button,
-                            onClick = onTitleClick
-                        )
-                        .wrapContentWidth(Alignment.Start)
-                        .scale(pressScale)
-                } else {
-                    Modifier
-                },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(modifier = Modifier.size(HeaderTapTarget), contentAlignment = Alignment.Center) {
-                    leading()
-                }
-                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    Text(
-                        text = title,
-                        style = HeaderTitleStyle,
-                        color = LocalPaperPalette.current.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
-                            color = LocalPaperPalette.current.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            content = actions
-        )
-    }
-}
-
-/** A bare glyph for the leading slot of a [ConversationHeader]. */
-@Composable
-fun HeaderGlyph(@DrawableRes iconRes: Int, tint: Color) {
-    Icon(
-        painter = painterResource(iconRes),
-        contentDescription = null,
-        modifier = Modifier.size(HeaderIconSize),
-        tint = tint
-    )
-}
-
-/** An action slot in a [ConversationHeader], matching the main header's icon buttons. */
-@Composable
-fun ConversationHeaderAction(
-    onClick: () -> Unit,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) = HeaderIconButton(
-    onClick = onClick,
-    contentDescription = contentDescription,
-    modifier = modifier,
-    content = content
-)
-
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import com.bitchat.android.util.RtlBidiHelper
 
 @Composable
 fun ChatHeaderContent(
@@ -472,8 +73,6 @@ fun ChatHeaderContent(
         }
     }
 }
-
-
 
 @Composable
 private fun ChannelHeader(
@@ -551,99 +150,6 @@ private fun AvatarButton(nickname: String, taps: QuickTaps, onClick: () -> Unit)
         OwnAvatar(name = nickname, size = 32.dp)
     }
 }
-
-/** What waits behind the messages button. */
-internal enum class MessagesMark { NONE, UNREAD, ALERT }
-
-/**
- * Someone asking for help in a group outranks everything until it ends, also in a muted group.
- * Apart from that muted conversations stay quiet.
- */
-internal fun messagesMark(
-    conversations: List<ConversationSummary>,
-    joinedChannels: Set<String>,
-    unreadChannelMessages: Map<String, Int>
-): MessagesMark = when {
-    conversations.any { it.crewAlerts.isNotEmpty() } -> MessagesMark.ALERT
-    conversations.any { !it.isMuted && (it.unreadCount > 0 || it.isNewGroup) } ||
-        joinedChannels.any { (unreadChannelMessages[it] ?: 0) > 0 } -> MessagesMark.UNREAD
-    else -> MessagesMark.NONE
-}
-
-@Composable
-private fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    val description = stringResource(
-        when (mark) {
-            MessagesMark.ALERT -> R.string.cd_messages_alert
-            MessagesMark.UNREAD -> R.string.cd_messages_unread
-            MessagesMark.NONE -> R.string.messages_title
-        }
-    )
-    HeaderIconButton(onClick = onClick, contentDescription = description) {
-        Box {
-            Icon(
-                imageVector = PaperIcons.MessagesSquare,
-                contentDescription = null,
-                modifier = Modifier.size(HeaderIconSize),
-                tint = palette.ink
-            )
-            // The ring of paper keeps the dot apart from the strokes it sits on.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = mark == MessagesMark.UNREAD,
-                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(tween(BitchatMotion.STANDARD_MS)),
-                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(tween(BitchatMotion.QUICK_MS)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 4.dp, y = (-4).dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .background(palette.paper, CircleShape)
-                        .padding(2.dp)
-                        .background(palette.accentOrange, CircleShape)
-                )
-            }
-            if (mark == MessagesMark.ALERT) AlertMark(Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp))
-        }
-    }
-}
-
-/** Bigger than the unread dot and with a `!`, so that it is not only the colour that differs. */
-@Composable
-private fun AlertMark(modifier: Modifier) {
-    val palette = LocalPaperPalette.current
-    Box(
-        modifier = modifier
-            .size(18.dp)
-            .background(palette.paper, CircleShape)
-            .padding(2.dp)
-            .background(palette.accentRed, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(width = 2.dp, height = 8.dp)) {
-            val stroke = size.width
-            drawLine(
-                color = palette.onAccentRed,
-                start = Offset(stroke / 2, stroke / 2),
-                end = Offset(stroke / 2, size.height * 0.55f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round
-            )
-            drawCircle(palette.onAccentRed, radius = stroke / 2, center = Offset(stroke / 2, size.height - stroke / 2))
-        }
-    }
-}
-
-/** Geohashes in the header are machine values, so mono. */
-private val HeaderGeohashStyle = PaperType.monoValue.copy(
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 16.sp,
-    lineHeight = 22.sp,
-    // `#u4pr` reads left to right in every language.
-    textDirection = TextDirection.Ltr,
-)
 
 /** The current channel and how many people are in it. Opens the list of channels. */
 @Composable
