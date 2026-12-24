@@ -1047,4 +1047,19 @@
     <string name="verify_remove_text">%1$s tidak lagi ditanda sebagai disahkan. Untuk membatalkannya, anda perlu mengesahkan semula.</string>
     <string name="cd_messages_alert">Mesej, seseorang memerlukan bantuan</string>
     <string name="notification_reply_not_sent_title">Balasan kepada %1$s tidak dihantar</string>
+    <string name="place_feed_photo_open">Buka foto</string>
+    <string name="place_feed_copy_text">Salin teks</string>
+    <string name="place_feed_error_not_posted">Ini tidak disiarkan. Teks anda masih ada di sini.</string>
+    <string name="place_feed_error_pow">Bukti kerja mengambil masa terlalu lama. Cuba tahap kesukaran yang lebih rendah.</string>
+    <string name="place_feed_error_reaction">Reaksi anda tidak dihantar.</string>
+    <string name="place_feed_error_not_deleted">Ini tidak dipadamkan.</string>
+    <string name="place_feed_offline_title">Anda di luar talian</string>
+    <string name="place_feed_offline_body">Siaran dimuatkan apabila anda bersambung ke internet.</string>
+    <string name="location_not_found_yet">Lokasi anda belum ditemui.</string>
+    <string name="verify_scan_not_a_code">Ini bukan kod bitchat yang sah.</string>
+    <string name="verify_scan_expired">Kod ini sudah tamat tempoh. Jika kod baharu juga gagal, semak masa pada kedua-dua telefon.</string>
+    <string name="verify_scan_own_code">Ini kod anda sendiri.</string>
+    <string name="verify_scan_not_connected">%1$s tidak bersambung dengan anda. Dekatkan diri dan imbas semula.</string>
+    <string name="verify_scan_checking">Menyemak kod %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s tidak menjawab. Imbas kod itu semula.</string>
 </resources>

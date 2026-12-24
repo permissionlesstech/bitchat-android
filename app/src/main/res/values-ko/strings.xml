@@ -1047,4 +1047,19 @@
     <string name="verify_remove_text">%1$s님이 더 이상 확인됨으로 표시되지 않습니다. 되돌리려면 다시 확인해야 합니다.</string>
     <string name="cd_messages_alert">메시지, 도움이 필요한 사람이 있음</string>
     <string name="notification_reply_not_sent_title">%1$s님에게 답장을 보내지 못함</string>
+    <string name="place_feed_photo_open">사진 열기</string>
+    <string name="place_feed_copy_text">텍스트 복사</string>
+    <string name="place_feed_error_not_posted">게시되지 않았습니다. 작성한 글은 그대로 있습니다.</string>
+    <string name="place_feed_error_pow">작업증명이 너무 오래 걸렸습니다. 난이도를 낮춰 보세요.</string>
+    <string name="place_feed_error_reaction">반응이 전송되지 않았습니다.</string>
+    <string name="place_feed_error_not_deleted">삭제되지 않았습니다.</string>
+    <string name="place_feed_offline_title">오프라인 상태입니다</string>
+    <string name="place_feed_offline_body">인터넷에 연결되면 게시물을 불러옵니다.</string>
+    <string name="location_not_found_yet">아직 위치를 찾지 못했습니다.</string>
+    <string name="verify_scan_not_a_code">올바른 bitchat 코드가 아닙니다.</string>
+    <string name="verify_scan_expired">만료된 코드입니다. 새 코드도 안 되면 두 휴대폰의 시간을 확인하세요.</string>
+    <string name="verify_scan_own_code">내 코드입니다.</string>
+    <string name="verify_scan_not_connected">%1$s님과 연결되어 있지 않습니다. 가까이 가서 다시 스캔하세요.</string>
+    <string name="verify_scan_checking">%1$s님의 코드 확인 중…</string>
+    <string name="verify_scan_no_answer">%1$s님이 응답하지 않았습니다. 코드를 다시 스캔하세요.</string>
 </resources>

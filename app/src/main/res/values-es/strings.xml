@@ -1069,4 +1069,19 @@
     <string name="verify_remove_text">%1$s dejará de aparecer como verificado. Para deshacerlo, tendrás que verificar de nuevo.</string>
     <string name="cd_messages_alert">Mensajes, alguien necesita ayuda</string>
     <string name="notification_reply_not_sent_title">No se envió la respuesta a %1$s</string>
+    <string name="place_feed_photo_open">Abrir foto</string>
+    <string name="place_feed_copy_text">Copiar texto</string>
+    <string name="place_feed_error_not_posted">No se ha publicado. Tu texto sigue aquí.</string>
+    <string name="place_feed_error_pow">La prueba de trabajo tardó demasiado. Prueba con una dificultad menor.</string>
+    <string name="place_feed_error_reaction">No se envió tu reacción.</string>
+    <string name="place_feed_error_not_deleted">No se ha eliminado.</string>
+    <string name="place_feed_offline_title">Estás sin conexión</string>
+    <string name="place_feed_offline_body">Las publicaciones se cargarán cuando te conectes a internet.</string>
+    <string name="location_not_found_yet">Aún no se ha encontrado tu ubicación.</string>
+    <string name="verify_scan_not_a_code">Este no es un código válido de bitchat.</string>
+    <string name="verify_scan_expired">Este código ha caducado. Si uno nuevo tampoco funciona, comprueba la hora en los dos teléfonos.</string>
+    <string name="verify_scan_own_code">Este es tu propio código.</string>
+    <string name="verify_scan_not_connected">%1$s no está conectado contigo. Acércate y escanea de nuevo.</string>
+    <string name="verify_scan_checking">Comprobando el código de %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s no ha respondido. Escanea el código de nuevo.</string>
 </resources>

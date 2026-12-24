@@ -1,5 +1,19 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.ui.media.ViewerPhoto
+import com.bitchat.android.ui.splitTrailingUrlPunctuation
+import com.bitchat.android.ui.openMessageUrl
+import com.bitchat.android.ui.MessageSpecialParser
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalContext
+import com.bitchat.android.core.ui.component.paper.onHoldAnywhere
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.text.style.TextDirection
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.foundation.layout.offset
@@ -90,14 +104,17 @@ internal class PlaceFeedPostActions(
     val onToggleReaction: (String) -> Unit,
     val onDelete: (() -> Unit)?,
     val onBlock: (() -> Unit)?,
-    val onCopyNpub: () -> Unit
+    val onCopyText: () -> Unit,
+    val onCopyNpub: () -> Unit,
+    val onOpenPhoto: (PlaceFeedPhoto) -> Unit
 )
 
 /**
  * A top-level Place Feed post, set like a Soft Paper chat card: a white card on the paper, the
  * author's name beside their identity dot, metadata as whispered mono labels, the post in the
  * reading sans, and a quiet footer of reactions and the reply count. The whole card opens the
- * thread; the author line, chips and overflow are their own targets.
+ * thread, and its menu when held; the author line, links, photos, chips and overflow are their own
+ * targets.
  */
 @Composable
 internal fun PlaceFeedPostCard(
@@ -112,6 +129,7 @@ internal fun PlaceFeedPostCard(
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, pressedScale = 0.985f)
     val openThread = actions.onOpenThread
+    val menu = remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -121,6 +139,7 @@ internal fun PlaceFeedPostCard(
                 // The root of an open thread floats a step above its replies.
                 elevation = if (emphasized) PaperElevation.Floating else PaperElevation.Raised
             )
+            .onHoldAnywhere(stringResource(R.string.place_feed_more_actions)) { menu.value = true }
             .then(
                 if (openThread != null) {
                     Modifier.clickable(
@@ -141,11 +160,13 @@ internal fun PlaceFeedPostCard(
             meta = meta,
             actions = actions,
             nowSeconds = nowSeconds,
-            avatarSize = 30
+            avatarSize = 30,
+            menu = menu
         )
         PlaceFeedPostBody(
             post = post,
             autoLoadMedia = autoLoadMedia,
+            onOpenPhoto = actions.onOpenPhoto,
             modifier = Modifier.padding(end = 8.dp)
         )
         PlaceFeedPostFooter(
@@ -167,7 +188,8 @@ internal fun PlaceFeedAuthorLine(
     meta: PlaceFeedPostMeta,
     actions: PlaceFeedPostActions,
     nowSeconds: Long,
-    avatarSize: Int
+    avatarSize: Int,
+    menu: MutableState<Boolean>
 ) {
     val palette = LocalPaperPalette.current
     val tint = authorTint(post, meta.isOwn)
@@ -212,7 +234,7 @@ internal fun PlaceFeedAuthorLine(
                 maxLines = 1,
                 modifier = Modifier.padding(start = 8.dp)
             )
-            PlaceFeedOverflowMenu(meta = meta, actions = actions)
+            PlaceFeedOverflowMenu(post = post, meta = meta, actions = actions, menu = menu)
         }
         PlaceFeedMetaLine(
             items = postMetaItems(post = post, meta = meta, nowSeconds = nowSeconds),
@@ -248,9 +270,14 @@ private fun postMetaItems(
 }
 
 @Composable
-private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPostActions) {
+private fun PlaceFeedOverflowMenu(
+    post: PlaceFeedPost,
+    meta: PlaceFeedPostMeta,
+    actions: PlaceFeedPostActions,
+    menu: MutableState<Boolean>
+) {
     val palette = LocalPaperPalette.current
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by menu
     Box {
         Box(
             modifier = Modifier
@@ -276,6 +303,15 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
                 actions.onReply?.let {
                     PaperMenuAction(stringResource(R.string.place_feed_action_reply), PaperIcons.Reply, onClick = it)
                 },
+                if (post.content.isNotBlank()) {
+                    PaperMenuAction(
+                        title = stringResource(R.string.place_feed_copy_text),
+                        icon = PaperIcons.Copy,
+                        onClick = actions.onCopyText
+                    )
+                } else {
+                    null
+                },
                 PaperMenuAction(
                     title = stringResource(R.string.place_feed_view_author),
                     icon = PaperIcons.User,
@@ -283,7 +319,7 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
                 ),
                 PaperMenuAction(
                     title = stringResource(R.string.place_feed_copy_npub),
-                    icon = PaperIcons.Copy,
+                    icon = PaperIcons.Fingerprint,
                     onClick = actions.onCopyNpub
                 ),
                 if (meta.isOwn) {
@@ -304,26 +340,58 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
     }
 }
 
-/** Post text in the reading sans, then its photos. */
+/** Post text in the reading sans with its links, then its photos. */
 @Composable
 internal fun PlaceFeedPostBody(
     post: PlaceFeedPost,
     autoLoadMedia: Boolean,
+    onOpenPhoto: (PlaceFeedPhoto) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (post.content.isNotBlank()) {
+            val context = LocalContext.current
+            val palette = LocalPaperPalette.current
+            val text = remember(post.content, palette.link, context) {
+                postTextWithLinks(post.content, palette.link) { openMessageUrl(context, it) }
+            }
             Text(
-                text = post.content,
+                text = text,
                 style = ChatVisualTokens.MessageBodyStyle,
-                color = LocalPaperPalette.current.ink
+                color = palette.ink
             )
         }
         post.attachments.forEach { attachment ->
-            PlaceFeedAttachment(attachment = attachment, autoLoad = autoLoadMedia)
+            PlaceFeedAttachment(
+                attachment = attachment,
+                autoLoad = autoLoadMedia,
+                onOpen = onOpenPhoto
+            )
         }
     }
 }
+
+/**
+ * [content] with every web address as a link, styled as in the chats. Taps beside a link still
+ * reach the card.
+ */
+internal fun postTextWithLinks(content: String, linkColor: Color, onOpen: (String) -> Unit): AnnotatedString =
+    buildAnnotatedString {
+        val styles = TextLinkStyles(
+            SpanStyle(color = linkColor, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)
+        )
+        var end = 0
+        MessageSpecialParser.findUrls(content).forEach { match ->
+            val url = splitTrailingUrlPunctuation(match.url).first
+            if (match.start < end || url.isEmpty()) return@forEach
+            append(content, end, match.start)
+            withLink(LinkAnnotation.Clickable(url, styles) { onOpen(url) }) {
+                append(RtlBidiHelper.isolateLtr(url))
+            }
+            end = match.start + url.length
+        }
+        append(content, end, content.length)
+    }
 
 /** Reaction chips, the add-reaction control, and the reply count. */
 @Composable
@@ -477,11 +545,13 @@ private fun PlaceFeedAddReaction(
 /**
  * A Blossom photo. Nothing is fetched until the user taps (or opts into auto-load in settings);
  * the download goes over Tor and is rejected unless its SHA-256 matches the post's `imeta` tag.
+ * The card shows a crop; once loaded, a tap shows the whole photo.
  */
 @Composable
 private fun PlaceFeedAttachment(
     attachment: NostrProtocol.MediaAttachment,
-    autoLoad: Boolean
+    autoLoad: Boolean,
+    onOpen: (PlaceFeedPhoto) -> Unit
 ) {
     val palette = LocalPaperPalette.current
     val aspect = remember(attachment.dimensions) { aspectRatioOf(attachment.dimensions) }
@@ -489,6 +559,7 @@ private fun PlaceFeedAttachment(
         mutableStateOf(autoLoad || PlaceFeedMediaService.getCachedBytes(attachment.sha256Hex) != null)
     }
     var bitmap by remember(attachment.id) { mutableStateOf<Bitmap?>(null) }
+    var photo by remember(attachment.id) { mutableStateOf<PlaceFeedPhoto?>(null) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
     var attempt by remember(attachment.id) { mutableIntStateOf(0) }
 
@@ -498,6 +569,7 @@ private fun PlaceFeedAttachment(
         failed = false
         bitmap = runCatching {
             val bytes = PlaceFeedMediaService.downloadAttachment(attachment)
+            photo = PlaceFeedPhoto(attachment, bytes)
             withContext(Dispatchers.Default) { decodeSampled(bytes, maxDimension = 1280) }
         }.getOrNull()
         failed = bitmap == null
@@ -511,12 +583,17 @@ private fun PlaceFeedAttachment(
             .clip(shape)
             .background(palette.sunken, shape)
             .then(
-                if (bitmap == null && (!requested || failed)) {
-                    Modifier.clickable(onClickLabel = stringResource(R.string.place_feed_photo_load)) {
+                when {
+                    bitmap != null -> Modifier.clickable(
+                        onClickLabel = stringResource(R.string.place_feed_photo_open),
+                        onClick = { photo?.let(onOpen) }
+                    )
+                    !requested || failed -> Modifier.clickable(
+                        onClickLabel = stringResource(R.string.place_feed_photo_load)
+                    ) {
                         if (failed) attempt++ else requested = true
                     }
-                } else {
-                    Modifier
+                    else -> Modifier
                 }
             ),
         contentAlignment = Alignment.Center
@@ -603,6 +680,29 @@ private fun parseImageDimension(raw: String): Int? {
     if (raw.isEmpty() || raw.length > 6 || !raw.all { it in '0'..'9' }) return null
     return raw.toIntOrNull()?.takeIf { it in 1..MAX_IMAGE_DIMENSION }
 }
+
+/** A photo that was loaded. It keeps its bytes: the cache may have let go of them by the time it is opened. */
+internal class PlaceFeedPhoto(val attachment: NostrProtocol.MediaAttachment, private val bytes: ByteArray) {
+    fun forViewer(): ViewerPhoto {
+        val type = when (attachment.mimeType) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        return ViewerPhoto(
+            name = "bitchat_${attachment.sha256Hex.take(12)}.$type",
+            decode = { decodeSampled(bytes, maxDimension = 2560) },
+            open = { bytes.inputStream() }
+        )
+    }
+}
+
+/** Every photo of [post] that was loaded, [opened] among them, for the full-screen viewer. */
+internal fun loadedPhotosOf(post: PlaceFeedPost, opened: PlaceFeedPhoto): List<PlaceFeedPhoto> =
+    post.attachments.mapNotNull { attachment ->
+        if (attachment.id == opened.attachment.id) return@mapNotNull opened
+        PlaceFeedMediaService.getCachedBytes(attachment.sha256Hex)?.let { PlaceFeedPhoto(attachment, it) }
+    }
 
 private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

@@ -1058,4 +1058,19 @@
     <string name="verify_remove_text">%1$s ez da gehiago egiaztatuta agertuko. Desegiteko, berriro egiaztatu beharko duzu.</string>
     <string name="cd_messages_alert">Mezuak, norbaitek laguntza behar du</string>
     <string name="notification_reply_not_sent_title">%1$s: erantzuna ez da bidali</string>
+    <string name="place_feed_photo_open">Ireki argazkia</string>
+    <string name="place_feed_copy_text">Kopiatu testua</string>
+    <string name="place_feed_error_not_posted">Hau ez da argitaratu. Zure testua hemen dago oraindik.</string>
+    <string name="place_feed_error_pow">Lan-frogak luzeegi jo du. Saiatu zailtasun txikiago batekin.</string>
+    <string name="place_feed_error_reaction">Zure erreakzioa ez da bidali.</string>
+    <string name="place_feed_error_not_deleted">Hau ez da ezabatu.</string>
+    <string name="place_feed_offline_title">Konexiorik gabe zaude</string>
+    <string name="place_feed_offline_body">Argitalpenak Internetera konektatzean kargatuko dira.</string>
+    <string name="location_not_found_yet">Zure kokapena ez da oraindik aurkitu.</string>
+    <string name="verify_scan_not_a_code">Hau ez da baliozko bitchat kode bat.</string>
+    <string name="verify_scan_expired">Kode hau iraungi da. Berri batek ere ez badu balio, begiratu bi telefonoetako ordua.</string>
+    <string name="verify_scan_own_code">Hau zure kodea da.</string>
+    <string name="verify_scan_not_connected">%1$s ez dago zurekin konektatuta. Hurbildu eta eskaneatu berriro.</string>
+    <string name="verify_scan_checking">%1$s: kodea egiaztatzen…</string>
+    <string name="verify_scan_no_answer">%1$s: ez dago erantzunik. Eskaneatu kodea berriro.</string>
 </resources>

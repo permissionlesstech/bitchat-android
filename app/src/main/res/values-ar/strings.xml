@@ -1102,4 +1102,19 @@
     <string name="verify_remove_text">لن يظهر %1$s كموثّق بعد الآن. للتراجع عليك التحقق من جديد.</string>
     <string name="cd_messages_alert">الرسائل، هناك من يحتاج إلى مساعدة</string>
     <string name="notification_reply_not_sent_title">لم يُرسل الرد إلى %1$s</string>
+    <string name="place_feed_photo_open">فتح الصورة</string>
+    <string name="place_feed_copy_text">نسخ النص</string>
+    <string name="place_feed_error_not_posted">لم يُنشر هذا. ما زال نصّك هنا.</string>
+    <string name="place_feed_error_pow">استغرق إثبات العمل وقتًا طويلًا. جرّب صعوبة أقل.</string>
+    <string name="place_feed_error_reaction">لم يُرسل تفاعلك.</string>
+    <string name="place_feed_error_not_deleted">لم يُحذف هذا.</string>
+    <string name="place_feed_offline_title">أنت غير متصل</string>
+    <string name="place_feed_offline_body">تُحمَّل المنشورات عند اتصالك بالإنترنت.</string>
+    <string name="location_not_found_yet">لم يُعثر على موقعك بعد.</string>
+    <string name="verify_scan_not_a_code">هذا ليس رمز bitchat صالحًا.</string>
+    <string name="verify_scan_expired">انتهت صلاحية هذا الرمز. إذا لم يعمل رمز جديد أيضًا، فتحقق من الوقت على الهاتفين.</string>
+    <string name="verify_scan_own_code">هذا رمزك أنت.</string>
+    <string name="verify_scan_not_connected">%1$s غير متصل بك. اقترب ثم امسح الرمز مرة أخرى.</string>
+    <string name="verify_scan_checking">جارٍ التحقق من رمز %1$s…</string>
+    <string name="verify_scan_no_answer">لم يصل رد من %1$s. امسح الرمز مرة أخرى.</string>
 </resources>

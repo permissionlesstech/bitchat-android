@@ -1058,4 +1058,19 @@
     <string name="verify_remove_text">%1$s دیگر تأییدشده نشان داده نمی‌شود. برای بازگرداندن باید دوباره تأیید کنید.</string>
     <string name="cd_messages_alert">پیام‌ها، کسی کمک لازم دارد</string>
     <string name="notification_reply_not_sent_title">پاسخ به %1$s ارسال نشد</string>
+    <string name="place_feed_photo_open">باز کردن عکس</string>
+    <string name="place_feed_copy_text">کپی متن</string>
+    <string name="place_feed_error_not_posted">این منتشر نشد. متن شما هنوز اینجاست.</string>
+    <string name="place_feed_error_pow">اثبات کار خیلی طول کشید. سختی کمتری را امتحان کنید.</string>
+    <string name="place_feed_error_reaction">واکنش شما ارسال نشد.</string>
+    <string name="place_feed_error_not_deleted">این حذف نشد.</string>
+    <string name="place_feed_offline_title">آفلاین هستید</string>
+    <string name="place_feed_offline_body">با اتصال به اینترنت، پست‌ها بارگذاری می‌شوند.</string>
+    <string name="location_not_found_yet">موقعیت شما هنوز پیدا نشده است.</string>
+    <string name="verify_scan_not_a_code">این کد معتبر bitchat نیست.</string>
+    <string name="verify_scan_expired">این کد منقضی شده است. اگر کد جدید هم کار نکرد، ساعت هر دو گوشی را بررسی کنید.</string>
+    <string name="verify_scan_own_code">این کد خود شماست.</string>
+    <string name="verify_scan_not_connected">%1$s به شما متصل نیست. نزدیک‌تر بروید و دوباره اسکن کنید.</string>
+    <string name="verify_scan_checking">در حال بررسی کد %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s پاسخ نداد. کد را دوباره اسکن کنید.</string>
 </resources>

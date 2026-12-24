@@ -1,5 +1,9 @@
 package com.bitchat.android.hotspot
 
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.animation.core.updateTransition
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.Presentation
@@ -139,6 +143,7 @@ class HotspotActivity : ComponentActivity() {
 /** Side QR size, shared by both QR codes so they render at the same scale. */
 private val QrSize = 260.dp
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun HotspotScreen(
     viewModel: HotspotViewModel,
@@ -153,9 +158,10 @@ fun HotspotScreen(
         contentColor = palette.ink,
         topBar = { HotspotTopBar(onClose = onClose) }
     ) { padding ->
-        Crossfade(
-            targetState = state,
-            label = "HotspotStateCrossfade",
+        // Only another screen fades in. A changed detail, such as one more friend connected, stays
+        // on the screen it is on, with its tab and scroll position.
+        updateTransition(state, label = "HotspotState").Crossfade(
+            contentKey = { it::class },
             modifier = Modifier.padding(padding)
         ) { currentState ->
             when (currentState) {
@@ -297,20 +303,8 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             )
 
             // Permission rationale (if needed)
-            if (permission.wasDenied) {
-                PaperCallout(
-                    icon = PaperIcons.Info,
-                    title = stringResource(R.string.hotspot_permission_title),
-                    iconTint = palette.ink,
-                    body = when {
-                        Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
-                            stringResource(R.string.hotspot_permission_nearby_and_network)
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                            stringResource(R.string.hotspot_permission_nearby)
-                        else ->
-                            stringResource(R.string.hotspot_permission_location)
-                    }
-                )
+            if (permission.wasDenied && !permission.isBlocked) {
+                HotspotPermissionCallout()
             }
 
             PaperCallout(
@@ -318,6 +312,15 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                 title = stringResource(R.string.hotspot_note_title),
                 body = stringResource(R.string.hotspot_note_body),
                 iconTint = palette.accentOrange
+            )
+        }
+
+        // Right above the button: it is the answer to the tap on it.
+        if (permission.isBlocked) {
+            HotspotPermissionCallout(
+                Modifier
+                    .padding(horizontal = PaperSpacing.Screen)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
 
@@ -332,13 +335,32 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                 // A refusal Android no longer asks about opens settings instead.
                 if (permission.isGranted) onStartHotspot() else permission.request()
             },
-            leadingIcon = PaperIcons.Wifi,
+            leadingIcon = if (permission.isBlocked) null else PaperIcons.Wifi,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PaperSpacing.Screen, vertical = PaperSpacing.Screen)
                 .heightIn(min = 52.dp)
         )
     }
+}
+
+/** Why the hotspot needs the permission that is missing. */
+@Composable
+private fun HotspotPermissionCallout(modifier: Modifier = Modifier) {
+    PaperCallout(
+        icon = PaperIcons.Info,
+        title = stringResource(R.string.hotspot_permission_title),
+        iconTint = LocalPaperPalette.current.ink,
+        body = stringResource(
+            when {
+                Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
+                    R.string.hotspot_permission_nearby_and_network
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> R.string.hotspot_permission_nearby
+                else -> R.string.hotspot_permission_location
+            }
+        ),
+        modifier = modifier
+    )
 }
 
 @Composable

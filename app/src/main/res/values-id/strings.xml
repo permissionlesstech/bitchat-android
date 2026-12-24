@@ -1047,4 +1047,19 @@
     <string name="verify_remove_text">%1$s tidak lagi ditandai terverifikasi. Untuk membatalkannya, kamu harus memverifikasi ulang.</string>
     <string name="cd_messages_alert">Pesan, ada yang butuh bantuan</string>
     <string name="notification_reply_not_sent_title">Balasan ke %1$s tidak terkirim</string>
+    <string name="place_feed_photo_open">Buka foto</string>
+    <string name="place_feed_copy_text">Salin teks</string>
+    <string name="place_feed_error_not_posted">Ini tidak terposting. Teksmu masih ada di sini.</string>
+    <string name="place_feed_error_pow">Proof of work terlalu lama. Coba tingkat kesulitan yang lebih rendah.</string>
+    <string name="place_feed_error_reaction">Reaksimu tidak terkirim.</string>
+    <string name="place_feed_error_not_deleted">Ini tidak terhapus.</string>
+    <string name="place_feed_offline_title">Kamu sedang offline</string>
+    <string name="place_feed_offline_body">Postingan dimuat setelah kamu terhubung ke internet.</string>
+    <string name="location_not_found_yet">Lokasimu belum ditemukan.</string>
+    <string name="verify_scan_not_a_code">Ini bukan kode bitchat yang valid.</string>
+    <string name="verify_scan_expired">Kode ini sudah kedaluwarsa. Jika kode baru juga gagal, periksa jam di kedua ponsel.</string>
+    <string name="verify_scan_own_code">Ini kodemu sendiri.</string>
+    <string name="verify_scan_not_connected">%1$s tidak terhubung denganmu. Mendekatlah lalu pindai lagi.</string>
+    <string name="verify_scan_checking">Memeriksa kode %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s tidak menjawab. Pindai kodenya lagi.</string>
 </resources>

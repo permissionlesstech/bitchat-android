@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.core.ui.component.paper.onHoldAnywhere
+import androidx.compose.runtime.mutableStateOf
+import com.bitchat.android.nostr.placefeed.PlaceFeedError
 import androidx.compose.ui.zIndex
 import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
 import androidx.compose.foundation.background
@@ -58,6 +61,8 @@ internal fun PlaceFeedThreadView(
     ui: PlaceFeedUi,
     draft: PlaceFeedDraft,
     replyTarget: PlaceFeedPost?,
+    error: PlaceFeedError?,
+    onDismissError: () -> Unit,
     onReplyTargetChange: (PlaceFeedPost?) -> Unit,
     onSend: () -> Unit,
     onBack: () -> Unit,
@@ -152,6 +157,8 @@ internal fun PlaceFeedThreadView(
             isSending = ui.isSending,
             isMining = ui.isMining,
             onSend = onSend,
+            error = error,
+            onDismissError = onDismissError,
             replyingTo = "@${target.displayName}",
             onCancelReply = if (replyTarget != null) ({ onReplyTargetChange(null) }) else null
         )
@@ -175,6 +182,7 @@ private fun ReplyRow(
     val palette = LocalPaperPalette.current
     val meta = ui.metaFor(reply, parent?.let { "@${it.shortAuthorName}" })
     val actions = ui.actionsFor(reply, onReply, false)
+    val menu = remember { mutableStateOf(false) }
     val parentTint = parent?.let { authorTint(it, ui.metaFor(it, null).isOwn) }
 
     Row(
@@ -198,6 +206,7 @@ private fun ReplyRow(
                 .then(
                     if (isTarget) Modifier.border(1.5.dp, palette.ink, PaperShapes.CardSmall) else Modifier
                 )
+                .onHoldAnywhere(stringResource(R.string.place_feed_more_actions)) { menu.value = true }
                 .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -206,11 +215,13 @@ private fun ReplyRow(
                 meta = meta,
                 actions = actions,
                 nowSeconds = ui.nowSeconds,
-                avatarSize = 24
+                avatarSize = 24,
+                menu = menu
             )
             PlaceFeedPostBody(
                 post = reply,
                 autoLoadMedia = ui.autoLoadMedia,
+                onOpenPhoto = actions.onOpenPhoto,
                 modifier = Modifier.padding(end = 10.dp)
             )
             PlaceFeedPostFooter(

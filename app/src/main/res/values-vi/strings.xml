@@ -1047,4 +1047,19 @@
     <string name="verify_remove_text">%1$s sẽ không còn được đánh dấu là đã xác minh. Để hoàn tác, bạn phải xác minh lại.</string>
     <string name="cd_messages_alert">Tin nhắn, có người cần giúp đỡ</string>
     <string name="notification_reply_not_sent_title">Chưa gửi được câu trả lời cho %1$s</string>
+    <string name="place_feed_photo_open">Mở ảnh</string>
+    <string name="place_feed_copy_text">Sao chép văn bản</string>
+    <string name="place_feed_error_not_posted">Chưa đăng được. Nội dung của bạn vẫn còn đây.</string>
+    <string name="place_feed_error_pow">Bằng chứng công việc mất quá nhiều thời gian. Hãy thử độ khó thấp hơn.</string>
+    <string name="place_feed_error_reaction">Chưa gửi được cảm xúc của bạn.</string>
+    <string name="place_feed_error_not_deleted">Chưa xóa được.</string>
+    <string name="place_feed_offline_title">Bạn đang ngoại tuyến</string>
+    <string name="place_feed_offline_body">Bài đăng sẽ tải khi bạn kết nối internet.</string>
+    <string name="location_not_found_yet">Chưa tìm thấy vị trí của bạn.</string>
+    <string name="verify_scan_not_a_code">Đây không phải mã bitchat hợp lệ.</string>
+    <string name="verify_scan_expired">Mã này đã hết hạn. Nếu mã mới cũng không dùng được, hãy kiểm tra giờ trên cả hai điện thoại.</string>
+    <string name="verify_scan_own_code">Đây là mã của chính bạn.</string>
+    <string name="verify_scan_not_connected">%1$s chưa kết nối với bạn. Hãy lại gần và quét lại.</string>
+    <string name="verify_scan_checking">Đang kiểm tra mã của %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s không trả lời. Hãy quét lại mã.</string>
 </resources>

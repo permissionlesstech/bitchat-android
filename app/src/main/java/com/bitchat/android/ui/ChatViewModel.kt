@@ -581,8 +581,9 @@ class ChatViewModel @Inject constructor(
     }
 
     fun unverifyFingerprint(peerID: String) = verificationHandler.unverifyFingerprint(peerID)
-    fun beginQRVerification(qr: VerificationService.VerificationQR): Boolean =
-        verificationHandler.beginQRVerification(qr)
+    val qrScan: StateFlow<QrScan?> = verificationHandler.qrScan
+    fun scanQR(code: String) = verificationHandler.scanQR(code)
+    fun clearQrScan() = verificationHandler.clearQrScan()
     fun getPeerFingerprintForDisplay(peerID: String): String? =
         verificationHandler.getPeerFingerprintForDisplay(peerID)
     fun getMyFingerprint(): String = verificationHandler.getMyFingerprint()

@@ -1058,4 +1058,19 @@
     <string name="verify_remove_text">%1$s gilt dann nicht mehr als verifiziert. Um das rückgängig zu machen, musst du die Person neu verifizieren.</string>
     <string name="cd_messages_alert">Nachrichten, jemand braucht Hilfe</string>
     <string name="notification_reply_not_sent_title">Antwort an %1$s nicht gesendet</string>
+    <string name="place_feed_photo_open">Foto öffnen</string>
+    <string name="place_feed_copy_text">Text kopieren</string>
+    <string name="place_feed_error_not_posted">Das wurde nicht gepostet. Dein Text ist noch da.</string>
+    <string name="place_feed_error_pow">Der Proof of Work hat zu lange gedauert. Versuch es mit einer niedrigeren Schwierigkeit.</string>
+    <string name="place_feed_error_reaction">Deine Reaktion wurde nicht gesendet.</string>
+    <string name="place_feed_error_not_deleted">Das wurde nicht gelöscht.</string>
+    <string name="place_feed_offline_title">Du bist offline</string>
+    <string name="place_feed_offline_body">Beiträge werden geladen, sobald du mit dem Internet verbunden bist.</string>
+    <string name="location_not_found_yet">Dein Standort wurde noch nicht gefunden.</string>
+    <string name="verify_scan_not_a_code">Das ist kein gültiger bitchat-Code.</string>
+    <string name="verify_scan_expired">Dieser Code ist abgelaufen. Falls auch ein neuer nicht funktioniert, prüfe die Uhrzeit auf beiden Handys.</string>
+    <string name="verify_scan_own_code">Das ist dein eigener Code.</string>
+    <string name="verify_scan_not_connected">%1$s ist nicht mit dir verbunden. Geh näher heran und scanne noch einmal.</string>
+    <string name="verify_scan_checking">Code von %1$s wird geprüft…</string>
+    <string name="verify_scan_no_answer">%1$s hat nicht geantwortet. Scanne den Code noch einmal.</string>
 </resources>

@@ -1047,4 +1047,19 @@
     <string name="verify_remove_text">%1$s 將不再標示為已驗證。若要復原，必須重新驗證。</string>
     <string name="cd_messages_alert">訊息，有人需要幫忙</string>
     <string name="notification_reply_not_sent_title">給 %1$s 的回覆未送出</string>
+    <string name="place_feed_photo_open">開啟照片</string>
+    <string name="place_feed_copy_text">複製文字</string>
+    <string name="place_feed_error_not_posted">未能發布。你的文字還在這裡。</string>
+    <string name="place_feed_error_pow">工作量證明花太久了。請試試較低的難度。</string>
+    <string name="place_feed_error_reaction">你的回應未送出。</string>
+    <string name="place_feed_error_not_deleted">未能刪除。</string>
+    <string name="place_feed_offline_title">你已離線</string>
+    <string name="place_feed_offline_body">連上網際網路後會載入貼文。</string>
+    <string name="location_not_found_yet">尚未找到你的位置。</string>
+    <string name="verify_scan_not_a_code">這不是有效的 bitchat QR 碼。</string>
+    <string name="verify_scan_expired">此 QR 碼已過期。如果新的也不行，請檢查兩支手機的時間。</string>
+    <string name="verify_scan_own_code">這是你自己的 QR 碼。</string>
+    <string name="verify_scan_not_connected">%1$s 未與你連線。請靠近後重新掃描。</string>
+    <string name="verify_scan_checking">正在檢查 %1$s 的 QR 碼…</string>
+    <string name="verify_scan_no_answer">%1$s 沒有回應。請重新掃描 QR 碼。</string>
 </resources>

@@ -76,7 +76,6 @@ import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.AboutSheet
 import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
@@ -503,6 +502,15 @@ class MainActivity : OrientationAwareActivity() {
                         }
 
                         entry<VerificationRoute> { route ->
+                            DisposableEffect(Unit) {
+                                // Not when the page is only rebuilt, or a code opened from another
+                                // app has just replaced it: how that scan goes is still to be said.
+                                onDispose {
+                                    if (navigator.backStack.none { it is VerificationRoute }) {
+                                        chatViewModel.clearQrScan()
+                                    }
+                                }
+                            }
                             VerificationSheet(
                                 isPresented = true,
                                 onDismiss = { navigator.remove(route) },
@@ -762,10 +770,7 @@ class MainActivity : OrientationAwareActivity() {
         // cannot bleed into an external verification deep link.
         if (!navigator.popTo(ChatRoute)) return
         navigator.goTo(VerificationRoute(peerID = null))
-        val qr = VerificationService.verifyScannedQR(uri.toString())
-        if (qr != null) {
-            chatViewModel.beginQRVerification(qr)
-        }
+        chatViewModel.scanQR(uri.toString())
     }
 
     companion object {

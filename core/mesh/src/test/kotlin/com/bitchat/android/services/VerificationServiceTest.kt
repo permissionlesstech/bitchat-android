@@ -3,6 +3,7 @@ package com.bitchat.android.services
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.crypto.EncryptionService
+import com.bitchat.android.services.VerificationService.ScannedQR
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import org.junit.Assert.assertArrayEquals
@@ -56,28 +57,44 @@ class VerificationServiceTest {
     }
 
     @Test
-    fun `verifyScannedQR rejects signed extreme timestamps`() {
-        assertNull(VerificationService.verifyScannedQR(signedQr(Long.MIN_VALUE), maxAgeSeconds = 60))
-        assertNull(VerificationService.verifyScannedQR(signedQr(Long.MAX_VALUE), maxAgeSeconds = 60))
+    fun `readScannedQR rejects signed extreme timestamps`() {
+        assertEquals(ScannedQR.Expired, VerificationService.readScannedQR(signedQr(Long.MIN_VALUE), maxAgeSeconds = 60))
+        assertEquals(ScannedQR.Expired, VerificationService.readScannedQR(signedQr(Long.MAX_VALUE), maxAgeSeconds = 60))
     }
 
     @Test
-    fun `verifyScannedQR accepts a freshly signed payload`() {
-        val qr = VerificationService.buildMyQRString(nickname = "alice", npub = null)
-        assertNotNull(qr)
-        assertNotNull(VerificationService.verifyScannedQR(qr!!, maxAgeSeconds = 60))
+    fun `readScannedQR accepts a freshly signed payload`() {
+        val qr = VerificationService.buildMyQRString(nickname = "alice", npub = null)!!
+        val scanned = VerificationService.readScannedQR(qr, maxAgeSeconds = 60)
+        assertEquals("alice", (scanned as ScannedQR.Valid).qr.nickname)
     }
 
     @Test
-    fun `verifyScannedQR rejects a future-dated payload`() {
+    fun `readScannedQR calls a future-dated payload expired`() {
         val qr = signedQr(ts = (System.currentTimeMillis() / 1000L) + 3_600L)
-        assertNull(VerificationService.verifyScannedQR(qr, maxAgeSeconds = 60))
+        assertEquals(ScannedQR.Expired, VerificationService.readScannedQR(qr, maxAgeSeconds = 60))
     }
 
     @Test
-    fun `verifyScannedQR rejects an expired payload`() {
+    fun `readScannedQR calls an old payload expired`() {
         val qr = signedQr(ts = (System.currentTimeMillis() / 1000L) - 3_600L)
-        assertNull(VerificationService.verifyScannedQR(qr, maxAgeSeconds = 60))
+        assertEquals(ScannedQR.Expired, VerificationService.readScannedQR(qr, maxAgeSeconds = 60))
+    }
+
+    @Test
+    fun `readScannedQR never calls a tampered payload expired or valid`() {
+        val now = System.currentTimeMillis() / 1000L
+        for (ts in listOf(now, now - 3_600L)) {
+            val tampered = signedQr(ts).replace(Regex("nick=[^&]*"), "nick=mallory")
+            assertEquals(ScannedQR.Invalid, VerificationService.readScannedQR(tampered, maxAgeSeconds = 60))
+        }
+    }
+
+    @Test
+    fun `readScannedQR rejects text that is not a verification code`() {
+        for (text in listOf("", "hello", "https://example.com", "bitchat://verify", "bitchat://verify?v=1&noise=00")) {
+            assertEquals(ScannedQR.Invalid, VerificationService.readScannedQR(text))
+        }
     }
 
     @Test

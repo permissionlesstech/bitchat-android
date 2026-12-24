@@ -190,6 +190,10 @@ read as a second family.
   call for help. Muted conversations never raise the dot. Three taps on the avatar still ask to erase everything.
 - **Your profile** holds your nickname, your QR code, the scanner and Settings. "Erase everything" is
   the last row of Settings, in red.
+- **The scanner always answers.** A code that is not ours, has expired, is your own or belongs to
+  someone who is not around says so in a card (`QrScanCard`), as do the check of a good one, its
+  result, and 20 seconds without an answer. A camera or hotspot permission that Android no longer
+  asks for leads to the system settings.
 - In a private chat the avatar and name are one target, which reaches to the actions on the right.
   It opens the overview, a page of its own: a large avatar, the name and one line of state
   (`OverviewHero`), then round buttons for what to do now (`OverviewActions`): Message (a person
@@ -222,8 +226,8 @@ read as a second family.
 - **Reply.** Dragging a message to the left, wherever in its row, replies to it. The arrow behind it
   turns to ink, with a knock, once letting go is enough. The long-press menu offers the same.
 - **Knock.** Every long press that opens something knocks once (`HapticFeedbackType.LongPress`).
-  `combinedClickable`, `Modifier.onHold` and `AnnotatedClickableText` do this themselves, so callers
-  add none. Where a long press would open nothing, there is none.
+  `combinedClickable`, `Modifier.onHold`, `Modifier.onHoldAnywhere` and `AnnotatedClickableText` do
+  this themselves, so callers add none. Where a long press would open nothing, there is none.
 - **Composer.** Every chat has the same `ChatInputSection`: `@` suggests who can be mentioned there
   and `/` the commands that work there (`ComposerSuggestions.kt`). A chat passes who can be
   mentioned; it keeps no suggestions of its own. "+" and microphone are missing only where no
@@ -259,6 +263,9 @@ read as a second family.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
 - Place Feed is a row of this page, not a header button.
+- **No endless spinner.** A search for the location says after 15 seconds that it found nothing yet
+  and offers "Try again" (`LocationSearchRow`). Without internet, Place Feed says "You're offline"
+  instead of "Connecting…" (`Waiting.kt`).
 - On the map, city names keep clear of each other, of every city dot, activity circle and control,
   of the crosshair and of the selected cell's frame: the more important city keeps its name. A name
   that has no room on the right of its dot goes to its left. The zoom buttons move up above the
@@ -271,6 +278,11 @@ read as a second family.
   switches identity.
 - A post has one left edge: the identity dot, the line under the name, the text and the reactions
   start at the same point. Reactions are the chat's `ReactionChip`, sunken on the white card.
+- Holding a post anywhere, also on a link, opens the menu behind its "⋯" (`Modifier.onHoldAnywhere`).
+  Links open the browser, a loaded photo opens full screen, and "Copy text" is in the menu.
+- Every place keeps its unsent post and every thread its unsent reply until they are sent, and a
+  panic wipe clears them. What went wrong shows in a card above the field, in the feed and in a
+  thread.
 - The message field is the chat's: centred text, the same focus outline, a shadow nothing clips.
 - Filters scroll clear of the sort button; "teleported" is never the part of the title that gets cut.
 

@@ -1047,4 +1047,19 @@
     <string name="verify_remove_text">%1$s 将不再标记为已验证。要恢复，需要重新验证。</string>
     <string name="cd_messages_alert">消息，有人需要帮助</string>
     <string name="notification_reply_not_sent_title">未能发送给 %1$s 的回复</string>
+    <string name="place_feed_photo_open">打开照片</string>
+    <string name="place_feed_copy_text">复制文本</string>
+    <string name="place_feed_error_not_posted">未能发布。你的文字还在这里。</string>
+    <string name="place_feed_error_pow">工作量证明耗时太长。请尝试较低的难度。</string>
+    <string name="place_feed_error_reaction">你的回应未发送。</string>
+    <string name="place_feed_error_not_deleted">未能删除。</string>
+    <string name="place_feed_offline_title">你已离线</string>
+    <string name="place_feed_offline_body">连接互联网后会加载帖子。</string>
+    <string name="location_not_found_yet">尚未找到你的位置。</string>
+    <string name="verify_scan_not_a_code">这不是有效的 bitchat 二维码。</string>
+    <string name="verify_scan_expired">此二维码已过期。如果新的也不行，请检查两部手机的时间。</string>
+    <string name="verify_scan_own_code">这是你自己的二维码。</string>
+    <string name="verify_scan_not_connected">%1$s 未与你连接。请靠近后重新扫描。</string>
+    <string name="verify_scan_checking">正在检查 %1$s 的二维码…</string>
+    <string name="verify_scan_no_answer">%1$s 没有回应。请重新扫描二维码。</string>
 </resources>

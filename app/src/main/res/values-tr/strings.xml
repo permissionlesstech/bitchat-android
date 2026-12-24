@@ -1058,4 +1058,19 @@
     <string name="verify_remove_text">%1$s artık doğrulanmış olarak görünmez. Geri almak için yeniden doğrulaman gerekir.</string>
     <string name="cd_messages_alert">Mesajlar, birinin yardıma ihtiyacı var</string>
     <string name="notification_reply_not_sent_title">%1$s için yanıt gönderilmedi</string>
+    <string name="place_feed_photo_open">Fotoğrafı aç</string>
+    <string name="place_feed_copy_text">Metni kopyala</string>
+    <string name="place_feed_error_not_posted">Bu gönderilmedi. Metnin hâlâ burada.</string>
+    <string name="place_feed_error_pow">İş kanıtı çok uzun sürdü. Daha düşük bir zorluk dene.</string>
+    <string name="place_feed_error_reaction">Tepkin gönderilmedi.</string>
+    <string name="place_feed_error_not_deleted">Bu silinmedi.</string>
+    <string name="place_feed_offline_title">Çevrimdışısın</string>
+    <string name="place_feed_offline_body">İnternete bağlandığında gönderiler yüklenir.</string>
+    <string name="location_not_found_yet">Konumun henüz bulunamadı.</string>
+    <string name="verify_scan_not_a_code">Bu geçerli bir bitchat kodu değil.</string>
+    <string name="verify_scan_expired">Bu kodun süresi doldu. Yenisi de çalışmazsa iki telefonun saatini kontrol et.</string>
+    <string name="verify_scan_own_code">Bu senin kendi kodun.</string>
+    <string name="verify_scan_not_connected">%1$s sana bağlı değil. Yaklaş ve yeniden tara.</string>
+    <string name="verify_scan_checking">%1$s için kod kontrol ediliyor…</string>
+    <string name="verify_scan_no_answer">%1$s yanıt vermedi. Kodu yeniden tara.</string>
 </resources>

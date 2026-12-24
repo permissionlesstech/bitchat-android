@@ -1047,4 +1047,19 @@
     <string name="verify_remove_text">%1$s จะไม่แสดงว่ายืนยันแล้วอีกต่อไป หากต้องการกลับมา ต้องยืนยันใหม่อีกครั้ง</string>
     <string name="cd_messages_alert">ข้อความ มีคนต้องการความช่วยเหลือ</string>
     <string name="notification_reply_not_sent_title">ส่งคำตอบถึง %1$s ไม่สำเร็จ</string>
+    <string name="place_feed_photo_open">เปิดรูปภาพ</string>
+    <string name="place_feed_copy_text">คัดลอกข้อความ</string>
+    <string name="place_feed_error_not_posted">ยังไม่ได้โพสต์ ข้อความของคุณยังอยู่ที่นี่</string>
+    <string name="place_feed_error_pow">Proof of Work ใช้เวลานานเกินไป ลองลดระดับความยาก</string>
+    <string name="place_feed_error_reaction">ส่งความรู้สึกของคุณไม่สำเร็จ</string>
+    <string name="place_feed_error_not_deleted">ลบไม่สำเร็จ</string>
+    <string name="place_feed_offline_title">คุณออฟไลน์อยู่</string>
+    <string name="place_feed_offline_body">โพสต์จะโหลดเมื่อคุณเชื่อมต่ออินเทอร์เน็ต</string>
+    <string name="location_not_found_yet">ยังไม่พบตำแหน่งของคุณ</string>
+    <string name="verify_scan_not_a_code">นี่ไม่ใช่รหัส bitchat ที่ถูกต้อง</string>
+    <string name="verify_scan_expired">รหัสนี้หมดอายุแล้ว หากรหัสใหม่ยังใช้ไม่ได้ ให้ตรวจสอบเวลาบนโทรศัพท์ทั้งสองเครื่อง</string>
+    <string name="verify_scan_own_code">นี่คือรหัสของคุณเอง</string>
+    <string name="verify_scan_not_connected">%1$s ไม่ได้เชื่อมต่อกับคุณ ขยับเข้าไปใกล้แล้วสแกนอีกครั้ง</string>
+    <string name="verify_scan_checking">กำลังตรวจสอบรหัสของ %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s ไม่ตอบกลับ สแกนรหัสอีกครั้ง</string>
 </resources>

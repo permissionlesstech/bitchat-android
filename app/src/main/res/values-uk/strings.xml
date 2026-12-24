@@ -1080,4 +1080,19 @@
     <string name="verify_remove_text">%1$s більше не матиме позначки «Перевірено». Щоб повернути її, перевірку доведеться пройти знову.</string>
     <string name="cd_messages_alert">Повідомлення, комусь потрібна допомога</string>
     <string name="notification_reply_not_sent_title">Відповідь для %1$s не надіслано</string>
+    <string name="place_feed_photo_open">Відкрити фото</string>
+    <string name="place_feed_copy_text">Скопіювати текст</string>
+    <string name="place_feed_error_not_posted">Це не опубліковано. Ваш текст досі тут.</string>
+    <string name="place_feed_error_pow">Доказ роботи тривав надто довго. Спробуйте меншу складність.</string>
+    <string name="place_feed_error_reaction">Реакцію не надіслано.</string>
+    <string name="place_feed_error_not_deleted">Це не видалено.</string>
+    <string name="place_feed_offline_title">Немає з’єднання з інтернетом</string>
+    <string name="place_feed_offline_body">Дописи завантажаться, коли з’явиться інтернет.</string>
+    <string name="location_not_found_yet">Ваше місцезнаходження ще не знайдено.</string>
+    <string name="verify_scan_not_a_code">Це не дійсний код bitchat.</string>
+    <string name="verify_scan_expired">Термін дії коду минув. Якщо й новий не спрацює, перевірте час на обох телефонах.</string>
+    <string name="verify_scan_own_code">Це ваш власний код.</string>
+    <string name="verify_scan_not_connected">Немає зв’язку з %1$s. Підійдіть ближче й відскануйте ще раз.</string>
+    <string name="verify_scan_checking">Перевіряємо код %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s не відповідає. Відскануйте код ще раз.</string>
 </resources>

@@ -1058,4 +1058,19 @@
     <string name="verify_remove_text">%1$s আর যাচাই করা হিসেবে দেখাবে না। ফেরাতে হলে আবার যাচাই করতে হবে।</string>
     <string name="cd_messages_alert">বার্তা, কারও সাহায্য দরকার</string>
     <string name="notification_reply_not_sent_title">%1$s-কে উত্তর পাঠানো যায়নি</string>
+    <string name="place_feed_photo_open">ছবি খুলুন</string>
+    <string name="place_feed_copy_text">লেখা কপি করুন</string>
+    <string name="place_feed_error_not_posted">এটি পোস্ট হয়নি। আপনার লেখা এখানেই আছে।</string>
+    <string name="place_feed_error_pow">প্রুফ অফ ওয়ার্কে বেশি সময় লেগেছে। কম কঠিন মাত্রা বেছে দেখুন।</string>
+    <string name="place_feed_error_reaction">আপনার প্রতিক্রিয়া পাঠানো যায়নি।</string>
+    <string name="place_feed_error_not_deleted">এটি মোছা যায়নি।</string>
+    <string name="place_feed_offline_title">আপনি অফলাইনে আছেন</string>
+    <string name="place_feed_offline_body">ইন্টারনেটে যুক্ত হলেই পোস্টগুলো লোড হবে।</string>
+    <string name="location_not_found_yet">আপনার অবস্থান এখনও পাওয়া যায়নি।</string>
+    <string name="verify_scan_not_a_code">এটি সঠিক bitchat কোড নয়।</string>
+    <string name="verify_scan_expired">এই কোডের মেয়াদ শেষ। নতুন কোডও কাজ না করলে দুই ফোনের সময় মিলিয়ে দেখুন।</string>
+    <string name="verify_scan_own_code">এটি আপনার নিজের কোড।</string>
+    <string name="verify_scan_not_connected">%1$s আপনার সঙ্গে যুক্ত নেই। কাছে গিয়ে আবার স্ক্যান করুন।</string>
+    <string name="verify_scan_checking">%1$s-এর কোড যাচাই করা হচ্ছে…</string>
+    <string name="verify_scan_no_answer">%1$s-এর কাছ থেকে সাড়া আসেনি। কোডটি আবার স্ক্যান করুন।</string>
 </resources>

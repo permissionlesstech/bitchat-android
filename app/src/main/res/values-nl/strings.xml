@@ -1058,4 +1058,19 @@
     <string name="verify_remove_text">%1$s staat dan niet meer als geverifieerd. Om dit terug te draaien moet je opnieuw verifiëren.</string>
     <string name="cd_messages_alert">Berichten, iemand heeft hulp nodig</string>
     <string name="notification_reply_not_sent_title">Antwoord aan %1$s niet verzonden</string>
+    <string name="place_feed_photo_open">Foto openen</string>
+    <string name="place_feed_copy_text">Tekst kopiëren</string>
+    <string name="place_feed_error_not_posted">Dit is niet geplaatst. Je tekst staat er nog.</string>
+    <string name="place_feed_error_pow">De proof of work duurde te lang. Probeer een lagere moeilijkheid.</string>
+    <string name="place_feed_error_reaction">Je reactie is niet verzonden.</string>
+    <string name="place_feed_error_not_deleted">Dit is niet verwijderd.</string>
+    <string name="place_feed_offline_title">Je bent offline</string>
+    <string name="place_feed_offline_body">Berichten laden zodra je verbinding hebt met internet.</string>
+    <string name="location_not_found_yet">Je locatie is nog niet gevonden.</string>
+    <string name="verify_scan_not_a_code">Dit is geen geldige bitchat-code.</string>
+    <string name="verify_scan_expired">Deze code is verlopen. Werkt een nieuwe ook niet, controleer dan de tijd op beide telefoons.</string>
+    <string name="verify_scan_own_code">Dit is je eigen code.</string>
+    <string name="verify_scan_not_connected">%1$s is niet met je verbonden. Kom dichterbij en scan opnieuw.</string>
+    <string name="verify_scan_checking">Code van %1$s controleren…</string>
+    <string name="verify_scan_no_answer">%1$s antwoordde niet. Scan de code opnieuw.</string>
 </resources>
