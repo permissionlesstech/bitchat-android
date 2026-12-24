@@ -1,6 +1,5 @@
 # Source files over the limit in FileSizeTest, with the size they may not exceed.
 # Shrink or split a file instead of raising its number.
-2484 app/src/main/java/com/bitchat/android/nostr/NostrRelayManager.kt
 2346 app/src/main/java/com/bitchat/android/nostr/placefeed/PlaceFeedManager.kt
 2330 app/src/main/java/com/bitchat/android/ui/CrewRadarSheet.kt
 1973 app/src/main/java/com/bitchat/android/services/MessageRouter.kt
@@ -11,7 +10,6 @@
 1473 app/src/debug/java/com/bitchat/android/testhook/TestHookDriver.kt
 1287 app/src/main/java/com/bitchat/android/ui/InputComponents.kt
 1267 app/src/main/java/com/bitchat/android/ui/AboutSheet.kt
-1262 app/src/main/java/com/bitchat/android/nostr/NostrProtocol.kt
 1186 core/mesh/src/main/java/com/bitchat/android/features/voice/LiveVoiceManager.kt
 1107 app/src/main/java/com/bitchat/android/chat/MediaSendingManager.kt
 1071 app/src/main/java/com/bitchat/android/bridge/BridgeRuntime.kt
@@ -41,9 +39,7 @@
 735 app/src/main/java/com/bitchat/android/ui/globe/GlobeView.kt
 728 app/src/main/java/com/bitchat/android/ui/reactions/emoji/EmojiPickerSheet.kt
 724 app/src/main/java/com/bitchat/android/ui/globe/GlobeRenderer.kt
-722 app/src/main/java/com/bitchat/android/nostr/NostrTransport.kt
 716 app/src/main/java/com/bitchat/android/ui/placefeed/PlaceFeedPostCard.kt
-715 app/src/main/java/com/bitchat/android/nostr/NostrDirectMessageHandler.kt
 710 core/mesh/src/main/java/com/bitchat/android/diagnostics/DebugSettingsManager.kt
 692 app/src/main/java/com/bitchat/android/geohash/LocationChannelManager.kt
 688 app/src/main/java/com/bitchat/android/hotspot/HotspotActivity.kt
