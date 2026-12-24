@@ -146,54 +146,24 @@ internal fun GroupInfoPage(
         item {
             PaperSectionHeader(stringResource(R.string.group_members))
             PaperCard(modifier = Modifier.fillMaxWidth()) {
-                group.members.forEachIndexed { index, member ->
-                    if (index > 0) PaperDivider(startInset = GroupPersonDividerInset)
-                    MemberRow(
-                        member = member,
-                        isSelf = member.fingerprint == myFingerprint,
-                        role = when {
-                            member.fingerprint == group.creatorFingerprint -> R.string.group_creator
-                            group.isAdmin(member.fingerprint) -> R.string.group_co_admin
-                            else -> null
-                        },
-                        route = routes[member.fingerprint],
-                        canManage = canManage && !isBusy &&
-                            member.fingerprint != group.creatorFingerprint &&
-                            member.fingerprint != myFingerprint,
-                        isAdmin = group.isAdmin(member.fingerprint),
-                        onSetAdmin = { isAdmin ->
-                            change { setAdmin(group.peerID, member.fingerprint, isAdmin) }
-                        },
-                        onRemove = { removing = member },
-                        onOpen = { onOpenMember(member) }
-                    )
-                }
-                if (canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
-                    PaperDivider(startInset = GroupPersonDividerInset)
-                    AddMembersRow(onClick = { isAdding = true })
-                }
+                GroupMemberRows(
+                    group = group,
+                    myFingerprint = myFingerprint,
+                    routes = routes,
+                    canManage = canManage,
+                    isBusy = isBusy,
+                    onSetAdmin = { member, isAdmin ->
+                        change { setAdmin(group.peerID, member.fingerprint, isAdmin) }
+                    },
+                    onRemove = { removing = it },
+                    onOpen = onOpenMember,
+                    onAdd = { isAdding = true }
+                )
             }
         }
         item {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
-                PaperRow(
-                    title = stringResource(R.string.group_leave),
-                    titleColor = palette.accentRed,
-                    enabled = !isBusy,
-                    leading = {
-                        // As wide as the avatars above, so the text lines up with their names.
-                        Box(
-                            modifier = Modifier.width(PeerAvatarSize - 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PaperRowIcon(
-                                icon = PaperIcons.LogOut,
-                                tint = palette.accentRed
-                            )
-                        }
-                    },
-                    onClick = { isLeaving = true }
-                )
+                LeaveGroupRow(isEnabled = !isBusy, onClick = { isLeaving = true })
             }
         }
     }
@@ -236,6 +206,69 @@ internal fun GroupInfoPage(
             onDismiss = { isLeaving = false }
         )
     }
+}
+
+/** The roster, with a way to add someone below it for admins of a group that is not full. */
+@Composable
+private fun GroupMemberRows(
+    group: BitchatGroup,
+    myFingerprint: String,
+    routes: Map<String, MemberRoute>,
+    canManage: Boolean,
+    /** Another change is on its way, so the members cannot be managed right now. */
+    isBusy: Boolean,
+    onSetAdmin: (GroupMember, Boolean) -> Unit,
+    onRemove: (GroupMember) -> Unit,
+    onOpen: (GroupMember) -> Unit,
+    onAdd: () -> Unit
+) {
+    group.members.forEachIndexed { index, member ->
+        if (index > 0) PaperDivider(startInset = GroupPersonDividerInset)
+        MemberRow(
+            member = member,
+            isSelf = member.fingerprint == myFingerprint,
+            role = when {
+                member.fingerprint == group.creatorFingerprint -> R.string.group_creator
+                group.isAdmin(member.fingerprint) -> R.string.group_co_admin
+                else -> null
+            },
+            route = routes[member.fingerprint],
+            canManage = canManage && !isBusy &&
+                member.fingerprint != group.creatorFingerprint &&
+                member.fingerprint != myFingerprint,
+            isAdmin = group.isAdmin(member.fingerprint),
+            onSetAdmin = { isAdmin -> onSetAdmin(member, isAdmin) },
+            onRemove = { onRemove(member) },
+            onOpen = { onOpen(member) }
+        )
+    }
+    if (canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
+        PaperDivider(startInset = GroupPersonDividerInset)
+        AddMembersRow(onClick = onAdd)
+    }
+}
+
+@Composable
+private fun LeaveGroupRow(isEnabled: Boolean, onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    PaperRow(
+        title = stringResource(R.string.group_leave),
+        titleColor = palette.accentRed,
+        enabled = isEnabled,
+        leading = {
+            // As wide as the avatars above, so the text lines up with their names.
+            Box(
+                modifier = Modifier.width(PeerAvatarSize - 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                PaperRowIcon(
+                    icon = PaperIcons.LogOut,
+                    tint = palette.accentRed
+                )
+            }
+        },
+        onClick = onClick
+    )
 }
 
 @Composable
