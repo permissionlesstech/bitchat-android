@@ -36,6 +36,7 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             var unsentReply: String? = null
+            var isInChat = false
             try {
                 var acknowledged = false
                 when (intent.action) {
@@ -78,6 +79,7 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                             msg = message,
                             forceRead = true
                         )
+                        isInChat = persisted
                         if (persisted) {
                             val router = MessageRouter.getInstance(context.applicationContext, mesh)
                             val route = router.sendPrivate(
@@ -106,9 +108,6 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                             // Stays unread after a failure, so that Messages leads to it.
                             acknowledged = unsentReply == null &&
                                 AppStateStore.setPrivateConversationRead(conversationID, true)
-                        } else if (!isWiped()) {
-                            // Not in the chat, so it waits in the message field instead.
-                            keepAsDraft(context, conversationID, reply)
                         }
                     }
                 }
@@ -119,6 +118,11 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                 Log.e(TAG, "Notification action failed", error)
             } finally {
                 unsentReply?.takeUnless { isWiped() }?.let {
+                    // Not in the chat, so it waits in the message field instead.
+                    if (!isInChat) {
+                        ConversationListPreferences.getInstance(context.applicationContext)
+                            .addToDraft(conversationID, it)
+                    }
                     NotificationManager.showReplyNotSent(
                         context,
                         conversationID,
@@ -137,11 +141,6 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
             AppStateStore.setNickname(DataManager(context.applicationContext).loadNickname())
         }
         return AppStateStore.nickname.value
-    }
-
-    private fun keepAsDraft(context: Context, conversationID: String, reply: String) {
-        val preferences = ConversationListPreferences.getInstance(context.applicationContext)
-        if (preferences.draftFor(conversationID).isNullOrBlank()) preferences.setDraft(conversationID, reply)
     }
 
     private companion object {

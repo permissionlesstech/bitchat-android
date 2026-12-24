@@ -46,6 +46,20 @@ internal fun countUnseenBelow(
     return 0
 }
 
+/**
+ * [lastSeenID], or the message before it that is still there if it was removed, as when its sender
+ * was blocked. What was read before must not count as news then.
+ */
+internal fun lastSeenStillThere(
+    before: List<BitchatMessage>,
+    now: List<BitchatMessage>,
+    lastSeenID: String?
+): String? {
+    if (lastSeenID == null || now.asReversed().any { it.id == lastSeenID }) return lastSeenID
+    val ids = now.mapTo(HashSet()) { it.id }
+    return before.takeWhile { it.id != lastSeenID }.lastOrNull { it.id in ids }?.id ?: lastSeenID
+}
+
 /** Whether [candidateID] is in [messages] and newer than [lastSeenID]. */
 internal fun isNewer(messages: List<BitchatMessage>, candidateID: String, lastSeenID: String?): Boolean {
     for (index in messages.indices.reversed()) {

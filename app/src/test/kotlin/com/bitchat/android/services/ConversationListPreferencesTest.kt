@@ -51,6 +51,18 @@ class ConversationListPreferencesTest {
     }
 
     @Test
+    fun `text added to a draft goes below it, once`() {
+        val preferences = preferences()
+        preferences.addToDraft("contact_alice", "on my way")
+        assertEquals("on my way", preferences.draftFor("contact_alice"))
+
+        preferences.setDraft("contact_alice", "half a thought ")
+        preferences.addToDraft("contact_alice", "on my way")
+        preferences.addToDraft("contact_alice", "on my way")
+        assertEquals("half a thought\non my way", preferences().draftFor("contact_alice"))
+    }
+
+    @Test
     fun `draft persistence is globally bounded and panic clear is durable`() {
         val preferences = preferences()
         repeat(60) { index ->

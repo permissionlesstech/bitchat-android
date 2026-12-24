@@ -152,6 +152,9 @@ class VoiceNotePlaybackTest {
         playback.toggle("note")
         runCurrent()
         assertEquals("note", playback.playing)
+
+        playback.retryUnplayable()
+        assertFalse(playback.isUnplayable("broken"))
     }
 
     @Test

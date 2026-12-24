@@ -70,6 +70,9 @@ class VoiceNotePlayback internal constructor(
 
     fun isUnplayable(path: String): Boolean = path in unplayable
 
+    /** Gives notes that failed another chance, since the fault may have been the media service's. */
+    fun retryUnplayable() = unplayable.clear()
+
     fun toggle(path: String) = if (playing == path) pause() else play(path)
 
     fun play(path: String) {

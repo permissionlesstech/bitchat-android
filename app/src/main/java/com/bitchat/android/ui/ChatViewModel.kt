@@ -689,7 +689,7 @@ class ChatViewModel @Inject constructor(
     fun sendComposerMessage(
         composer: String,
         text: String,
-        timeline: PublicTimeline = currentPublicTimeline(),
+        timeline: PublicTimeline? = null,
         onAccepted: (Boolean) -> Unit = {}
     ) = messageSender.sendComposerMessage(composer, text, timeline, onAccepted)
 

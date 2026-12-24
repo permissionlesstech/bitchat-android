@@ -18,8 +18,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import java.io.File
 import com.bitchat.android.ui.media.PhotoCaption
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -76,6 +78,27 @@ class SharedMediaStripTest {
         media = listOf(photo("readable", Color.BLUE))
 
         waitForTiles(Color.BLUE)
+    }
+
+    @Test
+    fun `an open photo stays when it or another one is deleted`() {
+        val older = photo("older", Color.RED)
+        val newer = photo("newer", Color.BLUE)
+        var media by mutableStateOf(listOf(newer, older))
+        lateinit var opener: SharedMediaOpener
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides labelResources()) {
+                opener = rememberSharedMediaOpener(media)
+            }
+        }
+        compose.runOnIdle { opener.open(older) }
+        compose.waitForIdle()
+
+        media = listOf(newer)
+        compose.waitForIdle()
+
+        compose.onAllNodesWithContentDescription("label").onFirst().assertExists()
+        assertEquals(older, opener.openedPhoto)
     }
 
     private fun show(media: () -> List<SharedMediaItem>) = compose.setContent {

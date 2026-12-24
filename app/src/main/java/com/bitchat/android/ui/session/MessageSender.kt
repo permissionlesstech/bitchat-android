@@ -227,7 +227,7 @@ class MessageSender @Inject constructor(
     /**
      * Sends [text] typed into the timeline [composer], quoting the message it replies to.
      * The reply ends once the message is accepted. It always goes to the public timeline, also
-     * while a private chat that was just left is still selected.
+     * while a private chat that was just left is still selected. The same is true for commands.
      *
      * [timeline] is where the text belongs. Pass the one that was on screen when Send was pressed
      * if the message has to wait for something, such as its photo.
@@ -235,7 +235,7 @@ class MessageSender @Inject constructor(
     fun sendComposerMessage(
         composer: String,
         text: String,
-        timeline: PublicTimeline = currentPublicTimeline(),
+        timeline: PublicTimeline? = null,
         onAccepted: (Boolean) -> Unit = {}
     ) {
         val target = replyTargets.value[composer]
@@ -247,10 +247,15 @@ class MessageSender @Inject constructor(
         when {
             payload.isEmpty() -> onResult(false)
             // A command acts on the conversation on screen, so it does not follow one that was left.
-            payload.startsWith("/") ->
-                if (timeline == currentPublicTimeline()) sendMessage(payload, onResult)
-                else onResult(false)
-            else -> onResult(sendPublicTimelineMessage(payload, timeline))
+            payload.startsWith("/") -> {
+                val hasLeft = timeline != null &&
+                    (timeline != currentPublicTimeline() || state.getSelectedPrivateChatPeerValue() != null)
+                if (hasLeft) return onResult(false)
+                // Commands act on the selected private chat: `/clear` would delete the one just left.
+                privateChatManager.endPrivateChat()
+                sendMessage(payload, onResult)
+            }
+            else -> onResult(sendPublicTimelineMessage(payload, timeline ?: currentPublicTimeline()))
         }
     }
 

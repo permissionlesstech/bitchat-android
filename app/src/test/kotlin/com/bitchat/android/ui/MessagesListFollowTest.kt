@@ -150,6 +150,22 @@ class MessagesListFollowTest {
     }
 
     @Test
+    fun `nothing counts as new because the newest message was removed`() {
+        setContent()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(TimelineSize - 1)
+        compose.waitForIdle()
+
+        // As when its sender is blocked.
+        messages = messages.dropLast(2)
+        compose.waitForIdle()
+        assertEquals(0, unseen)
+
+        messages = messages + msg(TimelineSize)
+        compose.waitForIdle()
+        assertEquals(1, unseen)
+    }
+
+    @Test
     fun `a multi-message burst flood keeps following when the reader is at the latest message`() {
         setContent()
 

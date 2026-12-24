@@ -106,7 +106,6 @@ fun VerificationSheet(
     // Their code is read: now they need ours, and this page says how the check goes.
     val isCodeRead = scan is QrScan.Checking
     LaunchedEffect(isCodeRead) { if (isCodeRead) selectedTab = 0 }
-    DisposableEffect(viewModel) { onDispose(viewModel::clearQrScan) }
 
     BitchatScreenContainer(
         modifier = modifier

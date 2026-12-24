@@ -44,6 +44,18 @@ internal class PlaceFeedDraft {
         replyTargetId = null
     }
 
+    /**
+     * For the end of a send that starts now. The page may be left, and come back to, while the post
+     * is on its way: newer text and photos stay.
+     */
+    fun clearOnceSent(): (Boolean) -> Unit {
+        val sentText = text
+        val sentAttachments = attachments.toList()
+        return { isSent ->
+            if (isSent && text == sentText && attachments.toList() == sentAttachments && !isUploading) clear()
+        }
+    }
+
     /** An untouched draft follows the defaults; one with words in it keeps what was chosen for it. */
     fun applyDefaultsIfEmpty() {
         if (!isEmpty) return

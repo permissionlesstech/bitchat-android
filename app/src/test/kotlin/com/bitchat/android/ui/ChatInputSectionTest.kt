@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import android.content.res.Resources
+import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
@@ -23,12 +24,17 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.bitchat.android.features.voice.VoiceRecorder
+import java.io.File
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,10 +42,16 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 
 /** The one composer of every chat, given nothing but who can be mentioned in it. */
 @RunWith(RobolectricTestRunner::class)
@@ -53,6 +65,7 @@ class ChatInputSectionTest {
         .outerRule(object : ExternalResource() {
             override fun before() {
                 val app = RuntimeEnvironment.getApplication()
+                shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
                 shadowOf(app.packageManager)
                     .addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
             }
@@ -61,6 +74,8 @@ class ChatInputSectionTest {
 
     private var text by mutableStateOf(TextFieldValue(""))
     private var showMediaButtons = false
+    private var attachment by mutableStateOf<ComposerAttachment?>(null)
+    private val voiceNotes = mutableListOf<String?>()
 
     /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */
     private fun labelResources(): Resources {
@@ -68,26 +83,32 @@ class ChatInputSectionTest {
         @Suppress("DEPRECATION")
         return object : Resources(base.assets, base.displayMetrics, base.configuration) {
             override fun getText(id: Int): CharSequence =
-                if (id == R.string.mention_suggestion_at) "@%1\$s" else "label"
+                when (id) {
+                    R.string.mention_suggestion_at -> "@%1\$s"
+                    R.string.cd_record_voice -> "microphone"
+                    else -> "label"
+                }
         }
     }
 
     @Composable
-    private fun Composer() {
+    private fun Composer(recorder: VoiceRecorder? = null) {
         CompositionLocalProvider(LocalResources provides labelResources()) {
             Box(Modifier.size(360.dp, 640.dp)) {
                 ChatInputSection(
                     messageText = text,
                     onMessageTextChange = { text = it },
                     onSend = {},
-                    onSendVoiceNote = { _, _, _ -> },
+                    onSendVoiceNote = { peer, _, _ -> voiceNotes += peer },
+                    attachment = attachment,
+                    recorderFactory = recorder?.let { { _, _ -> it } },
                     commandContext = CommandContext(isPrivate = true),
                     mentionCandidates = { listOf("alice", "bob") },
                     selectedPrivatePeer = "synthetic-peer",
                     currentChannel = null,
                     nickname = "me",
                     colorScheme = MaterialTheme.colorScheme,
-                    showMediaButtons = showMediaButtons
+                    showMediaButtons = showMediaButtons || recorder != null
                 )
             }
         }
@@ -160,5 +181,36 @@ class ChatInputSectionTest {
             assertTrue("$it", it.width >= minimum - 1 && it.height >= minimum - 1)
         }
         assertTrue(found[0].right <= found[1].left + 1)
+    }
+
+    @Test
+    fun `a photo that gets ready does not end the recording`() {
+        val note = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a")
+        val recorder = mock<VoiceRecorder> {
+            on { start() } doReturn note
+            on { stop(any()) } doReturn note
+        }
+        compose.setContent { Composer(recorder) }
+        compose.waitForIdle()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        val microphone = compose.onNodeWithContentDescription("microphone", useUnmergedTree = true)
+        microphone.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
+            move()
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+
+        compose.runOnIdle { attachment = ComposerAttachment("photo.jpg", AttachmentKind.Photo) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        verify(recorder, never()).stop(any())
+
+        microphone.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        verify(recorder).stop(false)
+        assertEquals(listOf<String?>("synthetic-peer"), voiceNotes)
+        compose.onNodeWithContentDescription("microphone", useUnmergedTree = true).assertDoesNotExist()
     }
 }

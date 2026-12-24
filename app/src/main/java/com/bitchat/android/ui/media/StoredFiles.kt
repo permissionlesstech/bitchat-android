@@ -17,6 +17,7 @@ import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import java.io.File
 import java.io.InputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,6 +60,8 @@ internal suspend fun sharePhoto(context: Context, photo: ViewerPhoto) {
     try {
         val file = photo.file ?: withContext(Dispatchers.IO) { copyForSharing(context, photo) }
         share(context, uriForOtherApps(context, file), FileUtils.getMimeTypeFromExtension(photo.name))
+    } catch (cancelled: CancellationException) {
+        throw cancelled // The viewer was closed.
     } catch (error: Exception) {
         Log.w(TAG, "Unable to share photo: ${error.javaClass.simpleName}")
         Toast.makeText(context, R.string.image_unavailable, Toast.LENGTH_SHORT).show()

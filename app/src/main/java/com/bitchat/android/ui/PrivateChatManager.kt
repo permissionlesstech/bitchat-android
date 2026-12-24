@@ -277,6 +277,7 @@ class PrivateChatManager(
             ?: runCatching { ContactDirectory.resolve(peerID).noisePublicKey }.getOrNull()?.let {
                 ContactIdentityResolver.fingerprintHex(it)
             }
+            ?: ContactDirectory.noiseKeyOfAbsentPeer(peerID)?.let(ContactIdentityResolver::fingerprintHex)
             ?: if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
                 ContactIdentityResolver.bytesFromHex(peerID)?.let {
                     ContactIdentityResolver.fingerprintHex(it)

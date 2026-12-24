@@ -651,6 +651,25 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
+    fun `a photo that was rejected or declined waits above the field again`() {
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.Rejected("no transport"))
+            .thenReturn(PrivateMediaPreparation.RequiresLegacyConsent("relay-visible warning"))
+        val photo = ComposerAttachment(file.absolutePath, AttachmentKind.Photo)
+        val waiting = mapOf(attachmentChat(peerID, null) to photo)
+        manager.attach(peerID, null, photo)
+
+        manager.sendAttachment(peerID, null) {}
+        assertEquals(waiting, manager.attachments.value)
+
+        manager.sendAttachment(peerID, null) {}
+        assertTrue(manager.attachments.value.isEmpty())
+        manager.cancelLegacyPrivateMedia(manager.legacyPrivateMediaConsent.value!!.requestId)
+        assertEquals(waiting, manager.attachments.value)
+        assertTrue(file.exists())
+    }
+
+    @Test
     fun `file the internet route refuses is explained and not echoed`() {
         whenever(internetMedia.canReach(peerID)).thenReturn(true)
         whenever(internetMedia.rejectionReason(any())).thenReturn("unsupported")

@@ -341,6 +341,10 @@ class UnifiedMeshService(
         return mergeTransportPeerInfo(primary, secondary)
     }
 
+    override fun getHistoricalPeerInfo(peerID: String): PeerInfo? =
+        try { bluetooth.getHistoricalPeerInfo(peerID) } catch (_: Exception) { null }
+            ?: try { wifiService()?.getHistoricalPeerInfo(peerID) } catch (_: Exception) { null }
+
     override fun updatePeerInfo(
         peerID: String,
         nickname: String,
