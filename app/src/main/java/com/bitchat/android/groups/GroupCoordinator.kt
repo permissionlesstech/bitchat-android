@@ -350,6 +350,15 @@ internal class GroupCoordinator(
             if (step !in 0..BitchatGroup.MAX_EPOCH_STEP) return
             // Two admins changed the group at once. Everyone keeps the smaller key.
             if (step == 0L && key > existing.key) return
+            // A repeat with the same epoch and key cannot alter membership, admins, or metadata.
+            if (step == 0L && key == existing.key) {
+                if (senderFingerprint in existing.pending &&
+                    existing.group.matchesSameKeyState(state.group)
+                ) {
+                    store.update(conversationID) { it.copy(pending = it.pending - senderFingerprint) }
+                }
+                return
+            }
         } else {
             val departedEpoch = store.departedEpoch(conversationID)
             if (departedEpoch != null &&
@@ -372,14 +381,14 @@ internal class GroupCoordinator(
             }
             return
         }
+        // Reserved exclusively for removal notices so an active state can never collide with one.
+        if (key == GroupKeyDelivery.REMOVAL_NOTICE_KEY) return
 
         val candidate = state.group.copy(
             name = state.group.name.trim(),
             members = environment.withKnownRoutes(state.group.members, existing)
         )
-        // Admins repeat the state on every new session. A repeat needs no write.
-        val accepted = if (existing?.group == candidate && existing.key == key) existing
-        else store.accept(candidate, key) ?: return
+        val accepted = store.accept(candidate, key) ?: return
         if (existing != null && existing.group.epoch == accepted.group.epoch &&
             existing.key != key
         ) {
@@ -413,6 +422,7 @@ internal class GroupCoordinator(
             conversationID, accepted.group.members.mapTo(HashSet()) { it.fingerprint }
         )
         inbox.onStateAccepted(conversationID)
+        keys.onRosterChanged(accepted.group)
         keys.flush(conversationID)
         messages.flush()
     }
@@ -450,6 +460,7 @@ internal class GroupCoordinator(
         crewRadar.retainMembers(
             rotated.group.peerID, rotated.group.members.mapTo(HashSet()) { it.fingerprint }
         )
+        keys.onRosterChanged(rotated.group)
         keys.flush(rotated.group.peerID)
         messages.flush()
         return rotated
@@ -507,6 +518,17 @@ internal class GroupCoordinator(
 
     private fun error(id: Int, vararg arguments: Any) =
         GroupCommandResult(false, environment.text(id, *arguments))
+
+    private fun BitchatGroup.matchesSameKeyState(other: BitchatGroup): Boolean =
+        name == other.name.trim() &&
+            adminFingerprints == other.adminFingerprints &&
+            crewModeEnabled == other.crewModeEnabled &&
+            members.size == other.members.size &&
+            members.zip(other.members).all { (a, b) ->
+                a.fingerprint == b.fingerprint &&
+                    a.signingKey.contentEquals(b.signingKey) &&
+                    a.nickname == b.nickname
+            }
 
     private companion object {
         const val MAX_DEFERRED = 64

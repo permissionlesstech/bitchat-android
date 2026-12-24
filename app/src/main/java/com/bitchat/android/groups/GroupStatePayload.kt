@@ -104,7 +104,9 @@ class GroupStatePayload private constructor(
 
             val groupID = values[FIELD_GROUP_ID] ?: return null
             val name = values[FIELD_NAME]?.let(GroupTlv::strictUtf8) ?: return null
-            val key = values[FIELD_KEY]?.takeIf { it.size == BitchatGroup.KEY_LENGTH } ?: return null
+            val key = values[FIELD_KEY]
+                ?.takeIf { it.size == BitchatGroup.KEY_LENGTH && it.any { byte -> byte != 0.toByte() } }
+                ?: return null
             val epoch = values[FIELD_EPOCH]?.let(GroupTlv::epoch) ?: return null
             val creator = values[FIELD_CREATOR]?.takeIf { it.size == 32 }?.hexEncodedString()
                 ?: return null

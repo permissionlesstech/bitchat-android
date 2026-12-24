@@ -67,7 +67,7 @@ Signature v3 is the signer's Ed25519 signature over:
 
 A receiver accepts a state only if all of this holds:
 
-1. It decodes, and no known field is repeated.
+1. It decodes, no known field is repeated, and the group key is non-zero.
 2. The signer is the person who sent it, as proven by the Noise session or by the
    seal of the gift wrap.
 3. The signer is an admin. For a known group, they must be an admin **of the stored
@@ -75,11 +75,16 @@ A receiver accepts a state only if all of this holds:
    author any rights.
 4. The founder is unchanged.
 5. The epoch is not older than the stored one and not more than 1,024 ahead.
+   Same-epoch states carrying the current key cannot alter membership, admins,
+   routes or metadata.
 6. After leaving or being removed, only an invite with a higher epoch counts.
 
 If the receiver is not in the new roster, they have been removed, and the group and
-its messages are deleted. The notice to a removed member contains a random key that
-is used for nothing else.
+its messages are deleted. The notice to a removed member is frozen at the removal
+epoch with only the founder and signer (no other members, no Nostr routes, and Crew
+Mode off) and carries the reserved smallest non-zero key (`00…01`), which is rejected
+for active membership states so a frozen notice still settles concurrent same-epoch
+rotations without revealing the group key or later roster changes.
 
 ### Group message
 
@@ -137,7 +142,7 @@ seconds for the answer.
 
 An admin answers each request that is newer than the last one they answered from that
 person, with at most six answers a minute for each person. Someone removed since the
-admin's app started gets their removal notice as the answer.
+admin's app started gets their frozen removal-epoch notice as the answer.
 
 ### Older iOS signatures
 
