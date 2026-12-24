@@ -114,6 +114,45 @@ class NostrPendingEventQueueTest {
         )
     }
 
+    @Test
+    fun `expired entries are pruned before delivery and rejected on enqueue`() {
+        var nowMonoMs = 1_000L
+        val queue = NostrPendingEventQueue(capacity = 4, monotonicClockMs = { nowMonoMs })
+
+        assertNull(
+            queue.enqueue(
+                event("already-expired"),
+                listOf("relay"),
+                liveLocationToken = null,
+                expiresAtMonoMs = 1_000L
+            )
+        )
+        queue.enqueue(
+            event("short-lived"),
+            listOf("relay"),
+            liveLocationToken = null,
+            expiresAtMonoMs = 5_000L
+        )
+        queue.enqueue(
+            event("long-lived"),
+            listOf("relay"),
+            liveLocationToken = null,
+            expiresAtMonoMs = 20_000L
+        )
+
+        assertEquals(2, queue.size())
+        nowMonoMs = 5_000L
+        assertEquals(
+            listOf("long-lived"),
+            queue.pendingForRelay("relay").map { it.event.content }
+        )
+        assertEquals(1, queue.size())
+
+        nowMonoMs = 20_000L
+        assertEquals(false, queue.hasPendingFor("relay"))
+        assertEquals(0, queue.size())
+    }
+
     private fun event(content: String): NostrEvent {
         val privateKey = "0".repeat(63) + "1"
         return NostrEvent(

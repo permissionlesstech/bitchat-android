@@ -1,163 +1,128 @@
 package com.bitchat.android.ui.media
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.core.content.FileProvider
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.file.FileUtils
-import com.bitchat.android.model.BitchatFilePacket
-import kotlinx.coroutines.launch
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import java.io.File
 
 /**
- * Dialog for handling received file messages in modern chat style
+ * Dialog for the file stored at [path]: what it is, and a way to open or keep it.
+ *
+ * Soft Paper: a paper dialog with the file shown as a card-in-card (a glyph, the name in
+ * sans, size and type as a whispered mono caption) and one ink action.
  */
 @Composable
 fun FileViewerDialog(
-    packet: BitchatFilePacket,
-    onDismiss: () -> Unit,
-    onSaveToDevice: (ByteArray, String) -> Unit
+    path: String,
+    fileSize: Long,
+    onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
+    val palette = LocalPaperPalette.current
+    val fileName = File(path).name
+    val mimeType = FileUtils.getMimeTypeFromExtension(fileName)
 
-    Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+    PaperAlertDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.cd_file),
+        confirm = PaperDialogAction(
+            text = stringResource(R.string.file_viewer_open_save).withoutLeadingSymbols(),
+            onClick = {
+                openStoredFile(context, path, mimeType)
+                onDismiss()
+            }
+        ),
+        dismiss = PaperDialogAction(
+            text = stringResource(R.string.close_plain),
+            onClick = onDismiss,
+            style = PaperButtonStyle.Text
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(palette.sunken, PaperShapes.CardSmall)
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            PaperRowIcon(icon = PaperIcons.File)
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                // File received header
                 Text(
-                    text = stringResource(R.string.file_viewer_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    text = fileName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = palette.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-
-                // File info
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = stringResource(R.string.file_viewer_name, packet.fileName),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.file_viewer_size, FileUtils.formatFileSize(packet.fileSize)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = stringResource(R.string.file_viewer_type, packet.mimeType),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Action buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Open/Save button
-                    Button(
-                        onClick = {
-                            coroutineScope.launch {
-                                // Try to save to Downloads first
-                                try {
-                                    onSaveToDevice(packet.content, packet.fileName)
-                                    onDismiss()
-                                } catch (e: Exception) {
-                                    // If save fails, try to open directly
-                                    tryOpenFile(context, packet)
-                                    onDismiss()
-                                }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Text(stringResource(R.string.file_viewer_open_save))
-                    }
-
-                    // Dismiss button
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary
-                        )
-                    ) {
-                        Text(stringResource(R.string.close_with_emoji))
-                    }
-                }
+                MonoLabel(
+                    text = "${FileUtils.formatFileSize(fileSize)} · ${mimeType}",
+                    maxLines = 2
+                )
             }
         }
     }
-} 
+}
+
+/** Drops the decorative emoji the older strings lead with ("📎 File Received" → "File Received"). */
+private fun String.withoutLeadingSymbols(): String =
+    trimStart { !it.isLetterOrDigit() }.ifEmpty { this }
 
 /**
- * Attempts to open a file using system viewers or save to device
+ * Opens the file at [path] in another app. Where none can show it, offers the apps that can take
+ * it instead, such as a file manager to save it with.
  */
-private fun tryOpenFile(context: Context, packet: BitchatFilePacket) {
+private fun openStoredFile(context: Context, path: String, mimeType: String) {
     try {
-        // First try to save to temp file and open
-        val tempFile = File.createTempFile("bitchat_", ".${packet.fileName.substringAfterLast(".")}", context.cacheDir)
-        tempFile.writeBytes(packet.content)
-        tempFile.deleteOnExit()
-
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            tempFile
-        )
-
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, packet.mimeType)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(path))
+        val view = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, mimeType)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
-            context.startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            // No app can handle this file type - just show a message
-            // In a real app, you'd show a toast or snackbar
+            context.startActivity(view)
+        } catch (_: ActivityNotFoundException) {
+            val send = Intent(Intent.ACTION_SEND)
+                .setType(mimeType)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // The chooser hands on the permission only for what the clip data names.
+            send.clipData = ClipData.newRawUri("", uri)
+            context.startActivity(Intent.createChooser(send, null))
         }
-    } catch (e: Exception) {
-        // Handle any errors gracefully
+    } catch (error: Exception) {
+        Log.w("FileViewerDialog", "Unable to open file: ${error.javaClass.simpleName}")
+        Toast.makeText(context, R.string.file_unavailable, Toast.LENGTH_SHORT).show()
     }
 }

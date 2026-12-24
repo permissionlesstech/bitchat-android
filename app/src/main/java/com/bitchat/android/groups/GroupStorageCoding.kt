@@ -63,6 +63,7 @@ internal object GroupStorageCoding {
         })
         addProperty("unsolicited", record.isUnsolicited)
         addProperty("unseen", record.isUnseen)
+        addProperty("addedAt", record.addedAtMs)
     }
 
     private fun decodeRecord(json: JsonObject): GroupRecord? {
@@ -98,7 +99,8 @@ internal object GroupStorageCoding {
             json["unsolicited"].asBoolean,
             json["unseen"].asBoolean,
             pending,
-            routes
+            routes,
+            json["addedAt"]?.asLong ?: 0
         )
     }
 

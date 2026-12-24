@@ -7,7 +7,8 @@ package com.bitchat.android.nostr
  * intentionally published more than once with different relay sets or privacy provenance.
  */
 internal class NostrPendingEventQueue(
-    private val capacity: Int
+    private val capacity: Int,
+    private val monotonicClockMs: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
     init {
         require(capacity > 0)
@@ -27,7 +28,8 @@ internal class NostrPendingEventQueue(
         val pendingRelayUrls: MutableSet<String>,
         val liveLocationToken: Long?,
         val owner: String? = null,
-        val deliveryGuard: (() -> Boolean)? = null
+        val deliveryGuard: (() -> Boolean)? = null,
+        val expiresAtMonoMs: Long? = null
     )
 
     private val lock = Any()
@@ -39,12 +41,16 @@ internal class NostrPendingEventQueue(
         relayUrls: Collection<String>,
         liveLocationToken: Long?,
         owner: String? = null,
-        deliveryGuard: (() -> Boolean)? = null
+        deliveryGuard: (() -> Boolean)? = null,
+        expiresAtMonoMs: Long? = null
     ): Long? {
         val pendingRelays = relayUrls.filterTo(linkedSetOf()) { it.isNotBlank() }
         if (pendingRelays.isEmpty()) return null
 
         return synchronized(lock) {
+            val nowMono = monotonicClockMs()
+            pruneExpiredLocked(nowMono)
+            if (expiresAtMonoMs != null && expiresAtMonoMs <= nowMono) return null
             if (entries.size >= capacity) entries.removeFirst()
             val queueId = nextQueueId++
             entries.addLast(
@@ -54,7 +60,8 @@ internal class NostrPendingEventQueue(
                     pendingRelayUrls = pendingRelays,
                     liveLocationToken = liveLocationToken,
                     owner = owner,
-                    deliveryGuard = deliveryGuard
+                    deliveryGuard = deliveryGuard,
+                    expiresAtMonoMs = expiresAtMonoMs
                 )
             )
             queueId
@@ -62,6 +69,7 @@ internal class NostrPendingEventQueue(
     }
 
     fun pendingForRelay(relayUrl: String): List<Delivery> = synchronized(lock) {
+        pruneExpiredLocked(monotonicClockMs())
         entries
             .asSequence()
             .filter { relayUrl in it.pendingRelayUrls }
@@ -78,6 +86,7 @@ internal class NostrPendingEventQueue(
     }
 
     fun hasPendingFor(relayUrl: String): Boolean = synchronized(lock) {
+        pruneExpiredLocked(monotonicClockMs())
         entries.any { relayUrl in it.pendingRelayUrls }
     }
 
@@ -106,6 +115,22 @@ internal class NostrPendingEventQueue(
         }
     }
 
+    /** Removes [relayUrl] from pending deliveries owned by any owner in [owners]. */
+    fun removeRelayForOwners(relayUrl: String, owners: Set<String>) {
+        if (owners.isEmpty()) return
+        synchronized(lock) {
+            val iterator = entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                val entryOwner = entry.owner ?: ""
+                if (entryOwner in owners) {
+                    entry.pendingRelayUrls.remove(relayUrl)
+                    if (entry.pendingRelayUrls.isEmpty()) iterator.remove()
+                }
+            }
+        }
+    }
+
     fun removeLiveLocationEvents() {
         synchronized(lock) {
             entries.removeAll { it.liveLocationToken != null }
@@ -118,5 +143,15 @@ internal class NostrPendingEventQueue(
         }
     }
 
-    internal fun size(): Int = synchronized(lock) { entries.size }
+    internal fun size(): Int = synchronized(lock) {
+        pruneExpiredLocked(monotonicClockMs())
+        entries.size
+    }
+
+    private fun pruneExpiredLocked(nowMonoMs: Long) {
+        entries.removeAll { entry ->
+            val expiresAt = entry.expiresAtMonoMs
+            expiresAt != null && expiresAt <= nowMonoMs
+        }
+    }
 }

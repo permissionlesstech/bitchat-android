@@ -306,22 +306,16 @@ class FileTransferTest {
             id = "test1",
             sender = "alice",
             senderPeerID = "1234abcd",
-            content = "📷 sent an image", // This would be the result of the utility function
+            content = "Sent an image",
             type = BitchatMessageType.Image,
             timestamp = Date(System.currentTimeMillis()),
             isPrivate = true
         )
 
-        // When: Building preview (this would call NotificationTextUtils.buildPrivateMessagePreview)
-        val preview = imageMessage.content // In actual code, this would be generated
+        val preview = com.bitchat.android.service.notifications.NotificationTextUtils
+            .buildPrivateMessagePreview(imageMessage)
 
-        // Then: Should provide user-friendly preview
-        assertEquals("📷 sent an image", preview)
-
-        // Additional assertions would test different file types
-        // Audio: "🎤 sent a voice message"
-        // File with specific extension: "📄 document.pdf"
-        // Generic file: "📎 sent a file"
+        assertEquals("Sent an image", preview)
     }
 
     @Test

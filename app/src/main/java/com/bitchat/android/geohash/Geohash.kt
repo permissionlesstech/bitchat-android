@@ -8,8 +8,22 @@ package com.bitchat.android.geohash
  */
 object Geohash {
     
+    const val MAX_LENGTH = 12
     private val base32Chars = "0123456789bcdefghjkmnpqrstuvwxyz".toCharArray()
     private val charToValue: Map<Char, Int> = base32Chars.withIndex().associate { it.value to it.index }
+
+    /** True when [ch] is a lowercase base32 geohash character. */
+    fun isValidChar(ch: Char): Boolean = charToValue.containsKey(ch)
+
+    /** True when [value] is 1..[maxLength] lowercase base32 geohash characters. */
+    fun isValidLowercase(value: String, maxLength: Int = MAX_LENGTH): Boolean =
+        value.length in 1..maxLength && value.all(::isValidChar)
+
+    /** Trims, lowercases, and validates length 1..[maxLength] against the base32 geohash alphabet. */
+    fun canonicalize(raw: String?, maxLength: Int = MAX_LENGTH): String? {
+        val candidate = raw?.trim()?.lowercase() ?: return null
+        return candidate.takeIf { isValidLowercase(it, maxLength) }
+    }
 
     data class Bounds(val latMin: Double, val latMax: Double, val lonMin: Double, val lonMax: Double)
 

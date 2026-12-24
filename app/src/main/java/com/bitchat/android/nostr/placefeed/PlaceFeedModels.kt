@@ -53,14 +53,13 @@ enum class PostingIdentityMode(val storageKey: String) {
  */
 enum class PostExpiry(
     val storageKey: String,
-    val durationSeconds: Long?,
-    val shortLabel: String
+    val durationSeconds: Long?
 ) {
-    HOURS_1("1h", 1L * 60 * 60, "1h"),
-    HOURS_6("6h", 6L * 60 * 60, "6h"),
-    HOURS_24("24h", 24L * 60 * 60, "24h"),
-    DAYS_7("7d", 7L * 24 * 60 * 60, "7d"),
-    PERMANENT("permanent", null, "∞");
+    HOURS_1("1h", 1L * 60 * 60),
+    HOURS_6("6h", 6L * 60 * 60),
+    HOURS_24("24h", 24L * 60 * 60),
+    DAYS_7("7d", 7L * 24 * 60 * 60),
+    PERMANENT("permanent", null);
 
     val isPermanent: Boolean get() = this == PERMANENT
 
@@ -150,16 +149,13 @@ data class PlaceFeedPost(
  * Shared validation & sanitization helpers for Place Feed geohashes and author metadata.
  */
 object PlaceFeedValidation {
-    private const val GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
     const val MAX_CONTENT_CHARS = 16_000
     const val MAX_COMPOSER_BYTES = 512
     const val MAX_NICKNAME_UTF8_BYTES = 32
 
     /** Matches iOS `Geohash.isValidGeohash` (1..12 valid base32 chars). */
-    fun isValidGeohash(raw: String): Boolean {
-        val norm = raw.trim().lowercase()
-        return norm.length in 1..12 && norm.all { it in GEOHASH_ALPHABET }
-    }
+    fun isValidGeohash(raw: String): Boolean =
+        com.bitchat.android.geohash.Geohash.canonicalize(raw) != null
 
     /** Strips control chars/newlines and caps nickname to [MAX_NICKNAME_UTF8_BYTES] UTF-8 bytes. */
     fun sanitizeNickname(raw: String?): String? {

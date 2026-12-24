@@ -5,10 +5,10 @@ This document specifies the gossip-based synchronization feature for BitChat, in
 ## Overview
 
 - Each node maintains bounded rolling sets of public BitChat packets it has seen recently, separated by packet category:
-  - Identity announcements (`MessageType.ANNOUNCE`): latest per sender peer ID, retained for up to `STALE_PEER_TIMEOUT_MS` (3 minutes).
-  - Public broadcast messages (`MessageType.MESSAGE` with broadcast/null recipient): retained for up to 6 hours (with 2-minute future-skew tolerance), bounded by `seenCapacity()` (default 500). Phone clients additionally archive fresh signed broadcast messages locally in `noBackupFilesDir/sync/public-messages.bin` (capped at 500 packets / 4 MiB) so 6-hour public history survives app restarts; Wear OS disables disk archiving by default.
+  - Identity announcements (`MessageType.ANNOUNCE`): latest per sender peer ID, retained as live presence announcements for up to `STALE_PEER_TIMEOUT_MS` (3 minutes). When a sender has fresh 6-hour public `MESSAGE` packets, their latest verified `ANNOUNCE` is additionally retained as an offline historical key-bearing announcement (for up to 6 hours + 3 minutes grace) so peers catching up on departed senders can verify Ed25519 signatures without marking those senders online.
+  - Public broadcast messages (`MessageType.MESSAGE` with broadcast/null recipient): retained for up to 6 hours (with 2-minute future-skew tolerance), bounded by `seenCapacity()` (default 500). Phone clients additionally archive fresh signed broadcast messages and their senders' latest signed announcements locally in `noBackupFilesDir/sync/public-messages.bin` (v2 format, backward-compatible with v1, capped at 500 messages / 4 MiB) so 6-hour public history survives app restarts and silently hydrates `#mesh` after fail-closed verification; Wear OS disables disk archiving by default.
   - Private-group ciphertext (`MessageType.GROUP_MESSAGE` with broadcast/null recipient): retained for up to 6 hours (with 2-minute future-skew tolerance), bounded to 200 packets / 4 MiB.
-  - Broadcast fragments (`MessageType.FRAGMENT`) and broadcast file transfers (`MessageType.FILE_TRANSFER`): retained for up to 15 minutes (with 2-minute future-skew tolerance), bounded to 600 fragments / 4 MiB and 200 file transfers / 4 MiB.
+  - Broadcast fragments (`MessageType.FRAGMENT`) and broadcast file transfers (`MessageType.FILE_TRANSFER`): retained for up to 15 minutes (with 2-minute future-skew tolerance), bounded to 600 fragments / 4 MiB and 200 file transfers / 4 MiB. Broadcast `FRAGMENT` packets are admitted only after decoding their 13-byte `FragmentPayload` header and verifying `originalType` is a syncable public type (`ANNOUNCE`, `MESSAGE`, `FILE_TRANSFER`, or `GROUP_MESSAGE`); fragmented `NOSTR_CARRIER`, `VOICE_FRAME`, nested `FRAGMENT`, non-syncable, or malformed fragments are rejected fail-closed.
 - Nodes compute a GCS filter on demand when sending a `REQUEST_SYNC` rather than maintaining a rolling Bloom filter.
 - Sync rounds are type-scoped so fragment bursts cannot crowd out public or group messages:
   - **Primary round**: `ANNOUNCE | MESSAGE | GROUP_MESSAGE` (sent every periodic tick and on initial per-peer sync).
@@ -80,28 +80,34 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 - Per-peer rate limiting: allow at most **8 sync responses per 30 seconds** per requesting peer ID so a noisy peer cannot starve sync responses for other peers.
 - Decode the `REQUEST_SYNC` payload (rejecting `P !in 1..32`, `M <= 0`, or `data.size > 1024`) and reconstruct the sorted set of mapped values.
 - Determine `requestedTypes = request.types ?: SyncTypeFlags.PUBLIC_MESSAGES`.
-- Build the bounded candidate snapshot for `requestedTypes`.
-- For each candidate packet in that snapshot:
-  - If `request.sinceTimestamp != null` and `packet.type != ANNOUNCE` and `packet.timestamp < request.sinceTimestamp`, skip it. Fresh `ANNOUNCE` packets remain exempt so signing keys are always delivered.
+- Enumerate all fresh servable candidates matching `requestedTypes` up to each store's own category capacities — **not** truncated by the responder's own local GCS filter budget (`gcsMaxBytes` / `gcsTargetFpr`) and without building a GCS filter for the response.
+- For each candidate non-announce packet:
+  - If `request.sinceTimestamp != null` and `packet.timestamp < request.sinceTimestamp`, skip it.
   - Compute `h64(ID) % M` (mapping `0` to `1`) and check membership in the reconstructed GCS set; if absent, queue it for transmission.
+  - If `requestedTypes` includes `ANNOUNCE` and a missing `MESSAGE` has no cached sender `ANNOUNCE` available on the responder (e.g. legacy v1 archive), cap unannounced retries per `(requesterPeerID, packetId)` to 2 until an `ANNOUNCE` for that sender is observed.
+- For `ANNOUNCE` packets (when `requestedTypes` includes `ANNOUNCE`):
+  - Include missing fresh live announcements (`<= STALE_PEER_TIMEOUT_MS`) that either fall within `request.sinceTimestamp` (`sinceTimestamp == null || timestamp >= sinceTimestamp`) or belong to a sender with a missing `MESSAGE` being served in this response.
+  - Include missing historical key-bearing announcements (`> STALE_PEER_TIMEOUT_MS`, up to 6 hours + 3 minutes grace) **only** when at least one `MESSAGE` from that sender is missing and being served in this response.
 - Send missing `ANNOUNCE` packets before non-announce packets, ordered chronologically (ascending timestamp, packet ID breaks ties), with `TTL = 0` directly to the requester.
-- Pace response packets at least 20 ms apart. Serve one response batch at a time; cancel active response work on `stop()` or `clear()`.
+- On the receiver, a `TTL = 0` `ANNOUNCE` older than `STALE_PEER_TIMEOUT_MS` (up to 6 hours + 3 minutes grace) undergoes full Ed25519 signature, Noise-key-to-peerID, and key-conflict validation and records the sender's verified key and nickname only in an offline historical key store (never marking the departed peer online, never updating the active peer roster, and never re-broadcasting).
+- Pace response packets at least 20 ms apart, and no faster than the link to the requester carries them, so that a response never fills the send queue that live traffic (handshakes, DMs) shares. Over BLE that means 100 ms of air time per frame and no response packet while the link has a backlog. Serve one response batch at a time per requesting peer, so a slow link delays only its own responses; cancel active response work on `stop()` or `clear()`.
 
 ### Retention, Hygiene, and Age Bounds
 
 - **Broadcast ingress bounds** (`BroadcastPacketPolicy`, enforced in `PacketProcessor`, `MessageHandler`, and `GossipSyncManager`):
   - Broadcast `MESSAGE` and `GROUP_MESSAGE`: drop packets older than 6 hours or more than 2 minutes in the future.
   - Broadcast `FRAGMENT` and `FILE_TRANSFER`: drop packets older than 15 minutes or more than 2 minutes in the future.
-- **Announcement staleness**:
-  - Store only the most recent `ANNOUNCE` per peer ID within `STALE_PEER_TIMEOUT_MS` (3 minutes).
-  - Pruning or removing a stale `ANNOUNCE` does **not** delete that peer's 6-hour public `MESSAGE` history, allowing peers to catch up on recent public mesh messages after brief disconnects.
+- **Announcement staleness & historical key retention**:
+  - Store the most recent live `ANNOUNCE` per peer ID within `STALE_PEER_TIMEOUT_MS` (3 minutes).
+  - Pruning or removing a stale `ANNOUNCE` does **not** delete that peer's 6-hour public `MESSAGE` history; instead, their latest verified `ANNOUNCE` is retained as a historical key-bearing prerequisite while any fresh 6-hour `MESSAGE` from that peer remains cached, allowing peers to verify departed senders' public history without resurrecting offline peers in the online roster.
 - **User hygiene & panic wipe**:
-  - Blocking a peer calls `removePublicMessagesFrom(peerID)`, removing their cached public messages, fragments, file transfers, and announcement and persisting the pruned archive immediately.
-  - `/clear` on the main mesh timeline calls `removeAllPublicMessages()`, clearing cached public messages and wiping the archive file immediately.
-  - Ordinary service shutdown (`MeshForegroundService` stop / `MeshServiceHolder.clear()`) persists dirty public messages and drops in-memory caches (`GossipSyncManager.clear(wipeArchive = false)`) without deleting the on-disk archive, so 6-hour history survives background-mode toggles and restarts.
+  - Blocking a peer calls `removePublicMessagesFrom(peerID)`, removing their cached public messages, fragments, file transfers, and live/historical announcements and persisting the pruned archive immediately.
+  - `/clear` on the main mesh timeline calls `removeAllPublicMessages()`, clearing cached public messages and historical sender announcements and wiping the archive file immediately.
+  - Ordinary service shutdown (`MeshForegroundService` stop / `MeshServiceHolder.clear()`) persists dirty public messages and sender announcements and drops in-memory caches (`GossipSyncManager.clear(wipeArchive = false)`) without deleting the on-disk archive, so 6-hour history survives background-mode toggles and restarts.
   - Panic wipe clears all in-memory sync caches and wipes the archive (`GossipSyncManager.clear(wipeArchive = true)` and `GossipMessageArchive.wipeDefault(context)`), contributing to `wipeComplete`.
-- **Archive persistence**:
-  - Phone clients restore fresh archived signed public broadcast messages asynchronously on `ioDispatcher` at startup, coalesce writes on periodic maintenance ticks, and flush via `persistNow()` on stop or power-profile/background transitions.
+- **Archive persistence & silent `#mesh` hydration**:
+  - Phone clients store v2 archives (`public-messages.bin`) containing fresh signed broadcast `MESSAGE` packets and their senders' latest signed `ANNOUNCE` packets (backward-compatible reader for v1 archives).
+  - At startup, phone clients load the archive asynchronously on `ioDispatcher`, verify every announcement and message signature fail-closed (checking Noise-key-to-peerID bindings, persisted authenticated keys, and the blocked-user list), record offline historical sender keys in `PeerManager`, admit verified packets into `GossipSyncManager`, and silently merge verified messages into `AppStateStore.publicMessages` in chronological order (deduplicated, without notifications, haptics, or mention alerts). Writes coalesce on periodic maintenance ticks and flush via `persistNow()` on stop or power-profile/background transitions.
 
 ## Android Integration
 

@@ -5,33 +5,55 @@ import android.content.Intent
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
+import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.features.voice.LiveVoiceEvent
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.LiveVoiceCapture
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.groups.MemberRoute
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.TransferProgressManager
+import com.bitchat.android.mesh.UnifiedMeshService
+import com.bitchat.android.wifiaware.WifiAwareController
+import com.bitchat.android.wifiaware.WifiAwareMeshService
 import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.RoutedPacket
+import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.noise.NoiseSession
+import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.PrivateMediaRecipientResolver
 import com.bitchat.android.util.AppConstants
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,6 +61,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.util.Date
+import java.util.UUID
 
 /**
  * Headless engine behind [TestHookReceiver]. Drives the public [MeshService] API and
@@ -89,9 +113,12 @@ object TestHookDriver {
             "file_cancel" -> fileCancel(context, intent.requiredString("transfer_id"))
             "ptt_send" -> pttSend(context, intent)
             "ptt_recv" -> pttRecv(context, intent)
+            "walkie_tune" -> walkieTune(context, intent)
+            "nostr_status" -> nostrStatus(context, intent)
             "raw_send" -> rawSend(context, intent)
             "ble" -> setBle(intent.getBooleanExtra("enabled", true))
             "inject_peers" -> injectPeers(intent.getStringExtra("peers"))
+            "inject_synthetic_peer" -> injectSyntheticPeer(context, intent)
             "state" -> state(context)
             "clear_results" -> clearResults(context)
             else -> GroupTestHook.execute(context, cmd, intent)
@@ -171,6 +198,170 @@ object TestHookDriver {
             .distinct()
         AppStateStore.setPeers(peers)
         return ok("inject_peers").put("peers", JSONArray(peers))
+    }
+
+    /**
+     * Debug-only synthetic peer for single-device UI testing: nickname, optional mesh timeline
+     * message, and optional private conversation thread (see issue #856).
+     *
+     * Extras: [name] (required unless clearing), [peer] (optional id), [mesh_message],
+     * [private_message]. Pass an empty [name] or set extra [clear]=true to remove the synthetic
+     * peer from mesh state and [AppStateStore], along with its injected messages.
+     */
+    private fun injectSyntheticPeer(context: Context, intent: Intent): JSONObject =
+        executeInjectSyntheticPeer(mesh(context), intent)
+
+    internal fun executeInjectSyntheticPeer(mesh: MeshService, intent: Intent): JSONObject {
+        val defaultPeerId = "debug-synthetic-peer"
+        val peerID = intent.getStringExtra("peer")?.trim().orEmpty().ifBlank { defaultPeerId }
+        val clearing = intent.getBooleanExtra("clear", false) ||
+            intent.getStringExtra("name")?.trim()?.isEmpty() == true
+
+        if (clearing) {
+            return clearSyntheticPeer(mesh, peerID)
+        }
+
+        val name = intent.getStringExtra("name")?.trim().orEmpty()
+        if (name.isEmpty()) {
+            return err("inject_synthetic_peer", "missing required extra: name")
+        }
+
+        val (noiseKey, signingKey) = syntheticPeerKeys(peerID)
+        mesh.updatePeerInfo(
+            peerID = peerID,
+            nickname = name,
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            isVerified = true
+        )
+
+        val peers = (AppStateStore.peers.value + peerID).distinct()
+        AppStateStore.setPeers(peers)
+
+        val meshMessage = intent.getStringExtra("mesh_message")?.trim().orEmpty()
+        if (meshMessage.isNotEmpty()) {
+            val msgId = syntheticMeshMessageId(peerID)
+            AppStateStore.removePublicMessage(msgId)
+            AppStateStore.addPublicMessage(
+                BitchatMessage(
+                    id = msgId,
+                    sender = name,
+                    content = meshMessage,
+                    timestamp = Date(),
+                    senderPeerID = peerID,
+                )
+            )
+        }
+
+        val privateMessage = intent.getStringExtra("private_message")?.trim().orEmpty()
+        if (privateMessage.isNotEmpty()) {
+            val msgId = syntheticPrivateMessageId(peerID)
+            AppStateStore.removePrivateMessage(msgId)
+            AppStateStore.addPrivateMessage(
+                peerID,
+                BitchatMessage(
+                    id = msgId,
+                    sender = name,
+                    content = privateMessage,
+                    timestamp = Date(),
+                    senderPeerID = peerID,
+                    isPrivate = true,
+                ),
+                forceRead = false
+            )
+        }
+
+        return ok("inject_synthetic_peer")
+            .put("peer", peerID)
+            .put("name", name)
+            .put("peers", JSONArray(peers))
+            .put("mesh_message", meshMessage.ifEmpty { JSONObject.NULL })
+            .put("private_message", privateMessage.ifEmpty { JSONObject.NULL })
+    }
+
+    private fun clearSyntheticPeer(mesh: MeshService, peerID: String): JSONObject {
+        val meshMsgId = syntheticMeshMessageId(peerID)
+        val dmMsgId = syntheticPrivateMessageId(peerID)
+
+        val hadPublicMessage = AppStateStore.hasPublicMessageById(meshMsgId)
+        AppStateStore.removePublicMessage(meshMsgId)
+
+        // Delete the private thread while mesh still resolves peerID -> fingerprint so canonical
+        // contact_<fingerprint> conversations, display names, and unread counts are all cleaned up.
+        val deletedPrivateMessageIds = AppStateStore.deletePrivateConversation(peerID)
+        val hadPrivateMessage = dmMsgId in deletedPrivateMessageIds ||
+            AppStateStore.privateMessages.value.values.any { list -> list.any { it.id == dmMsgId } }
+        AppStateStore.removePrivateMessage(dmMsgId)
+
+        val remaining = AppStateStore.peers.value.filter { it != peerID }
+        val removedFromMesh = removePeerFromMesh(mesh, peerID)
+        AppStateStore.setPeers(remaining)
+
+        return ok("inject_synthetic_peer")
+            .put("cleared", true)
+            .put("peer", peerID)
+            .put("peers", JSONArray(remaining))
+            .put("mesh_peer_removed", removedFromMesh)
+            .put("public_message_removed", hadPublicMessage)
+            .put("private_message_removed", hadPrivateMessage)
+            .put("nickname", mesh.getPeerNicknames()[peerID] ?: JSONObject.NULL)
+    }
+
+    private fun removePeerFromMesh(mesh: MeshService, peerID: String): Boolean {
+        var removed = false
+        val bluetooth = when (mesh) {
+            is UnifiedMeshService -> runCatching {
+                UnifiedMeshService::class.java.getDeclaredField("bluetooth").run {
+                    isAccessible = true
+                    get(mesh) as? BluetoothMeshService
+                }
+            }.getOrNull() ?: MeshServiceHolder.meshService
+            else -> MeshServiceHolder.meshService
+        }
+        if (bluetooth != null) {
+            val peerManager = runCatching {
+                BluetoothMeshService::class.java.getDeclaredField("peerManager").run {
+                    isAccessible = true
+                    get(bluetooth) as? PeerManager
+                }
+            }.getOrNull()
+            if (peerManager != null) {
+                val existed = peerManager.getPeerInfo(peerID) != null ||
+                    peerManager.getPeerNickname(peerID) != null
+                peerManager.removePeer(peerID)
+                removed = removed || existed
+            }
+        }
+
+        val wifi = (mesh as? WifiAwareMeshService)
+            ?: runCatching { WifiAwareController.getService() }.getOrNull()
+        if (wifi != null) {
+            val meshCore = runCatching {
+                WifiAwareMeshService::class.java.getDeclaredField("meshCore").run {
+                    isAccessible = true
+                    get(wifi) as? MeshCore
+                }
+            }.getOrNull()
+            if (meshCore != null) {
+                val existed = meshCore.getPeerInfo(peerID) != null ||
+                    meshCore.getPeerNickname(peerID) != null
+                meshCore.removePeer(peerID)
+                removed = removed || existed
+            }
+        }
+
+        return removed
+    }
+
+    private fun syntheticMeshMessageId(peerID: String): String = "testhook-synthetic-mesh-$peerID"
+
+    private fun syntheticPrivateMessageId(peerID: String): String = "testhook-synthetic-dm-$peerID"
+
+    private fun syntheticPeerKeys(peerID: String): Pair<ByteArray, ByteArray> {
+        val seed = MessageDigest.getInstance("SHA-256").digest("testhook-synthetic:$peerID".toByteArray())
+        val noiseKey = seed.copyOfRange(0, 32)
+        val signingKey = MessageDigest.getInstance("SHA-256").digest(noiseKey)
+        return noiseKey to signingKey
     }
 
     private suspend fun connect(peerID: String, intent: Intent): JSONObject {
@@ -498,10 +689,14 @@ object TestHookDriver {
 
     private suspend fun pttSend(context: Context, intent: Intent): JSONObject {
         val requestedPeer = intent.getStringExtra("peer")
-        val durationMs = intent.getIntExtra("duration_ms", 1_500).toLong().coerceIn(700L, 10_000L)
+        val durationMs = intent.longOrIntExtra("duration_ms", 1_500L).coerceIn(700L, 10_000L)
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
+        val allowInternetFallback = intent.getBooleanExtra("allow_internet_fallback", false)
         val mesh = mesh(context)
         LiveVoicePreferences.setEnabled(context, true)
+        intent.getStringExtra("group")?.let { group ->
+            return pttSendToGroup(context, group, durationMs, timeoutMs, allowInternetFallback)
+        }
         val recipient = requestedPeer?.let {
             PrivateMediaRecipientResolver.resolve(it, mesh)
                 ?: return err("ptt_send", "no active mesh route for private conversation")
@@ -511,26 +706,9 @@ object TestHookDriver {
             if (handshake.optString("status") != "ok") return handshake.put("cmd", "ptt_send")
         }
         val target = LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipient?.meshPeerID, payload) }
-        val recorder = LiveVoiceCapture(
-            File(context.filesDir, "voicenotes/outgoing"),
-            target,
-            syntheticPcm = true
-        )
-        val pendingFile = recorder.start() ?: return err("ptt_send", "live codec failed to start")
-        delay(durationMs)
-        val finalFile = recorder.stop(canceled = false)
-            ?: return err("ptt_send", "capture did not produce a finalized note")
-        val captureStats = recorder.stats()
-        if (finalFile != pendingFile || !finalFile.isFile) {
-            return err("ptt_send", "finalized note is unavailable")
-        }
-        val content = withContext(Dispatchers.IO) { finalFile.readBytes() }
-        val packet = BitchatFilePacket(
-            fileName = finalFile.name,
-            fileSize = content.size.toLong(),
-            mimeType = "audio/mp4",
-            content = content
-        )
+        val burst = captureTone(context, target, durationMs)
+            ?: return err("ptt_send", "live codec did not produce a finalized note")
+        val packet = burst.note
         val encoded = packet.encode() ?: return err("ptt_send", "failed to encode finalized note")
         val transferId = sha256Hex(encoded)
         return coroutineScope {
@@ -553,71 +731,373 @@ object TestHookDriver {
             val event = withTimeoutOrNull(timeoutMs) { completion.await() }
                 ?: return@coroutineScope err("ptt_send", "timeout waiting for finalized note transfer")
             if (event.failed) return@coroutineScope err("ptt_send", "finalized note transfer failed")
-            ok("ptt_send")
-                .put("live", true)
-                .put("scope", if (recipient == null) "public" else "dm")
-                .put("duration_ms", durationMs)
-                .put("burst_id", LiveVoiceManager.burstIDFromVoiceFileName(finalFile.name))
-                .put("bytes", content.size)
-                .put("queued_pcm_frames", captureStats.queuedPcmFrames)
-                .put("encoded_frames", captureStats.encodedFrames)
-                .put("data_packets", captureStats.dataPackets)
-                .put("dropped_oversize_frames", captureStats.droppedOversizeFrames)
-                .put("outbound_packets", captureStats.outboundPackets)
-                .put("delivered_packets", captureStats.deliveredPackets)
+            burst.result(if (recipient == null) "public" else "dm", durationMs)
         }
+    }
+
+    /** A finished synthetic hold: what was streamed live, and the note that follows it. */
+    private class ToneBurst(
+        val file: File,
+        val note: BitchatFilePacket,
+        private val capture: LiveVoiceCapture
+    ) {
+        val encodedDurationMs: Long get() = capture.lastDurationMs
+
+        fun result(scope: String, durationMs: Long): JSONObject {
+            val stats = capture.stats()
+            return ok("ptt_send")
+                .put("live", true)
+                .put("scope", scope)
+                .put("duration_ms", durationMs)
+                .put("burst_id", LiveVoiceManager.burstIDFromVoiceFileName(file.name))
+                .put("bytes", note.content.size)
+                .put("queued_pcm_frames", stats.queuedPcmFrames)
+                .put("encoded_frames", stats.encodedFrames)
+                .put("data_packets", stats.dataPackets)
+                .put("dropped_oversize_frames", stats.droppedOversizeFrames)
+                .put("outbound_packets", stats.outboundPackets)
+                .put("delivered_packets", stats.deliveredPackets)
+        }
+    }
+
+    /** Streams a synthetic tone, never the microphone, to [target]. */
+    private suspend fun captureTone(
+        context: Context,
+        target: LiveVoiceTarget,
+        durationMs: Long
+    ): ToneBurst? {
+        val capture = LiveVoiceCapture(
+            File(context.filesDir, "voicenotes/outgoing"),
+            target,
+            syntheticPcm = true
+        )
+        val pendingFile = capture.start() ?: return null
+        delay(durationMs)
+        val file = capture.stop(canceled = false)
+        if (file != pendingFile || !file.isFile) return null
+        val content = withContext(Dispatchers.IO) { file.readBytes() }
+        val note = BitchatFilePacket(
+            fileName = file.name,
+            fileSize = content.size.toLong(),
+            mimeType = "audio/mp4",
+            content = content
+        )
+        return ToneBurst(file, note, capture)
+    }
+
+    /**
+     * Speaks live to the group members in range (or falls back to internet-only encoding when
+     * [allowInternetFallback] is set and Nostr group routes are available), then uploads the note
+     * over Blossom. `note_status` is how that went; the live part does not depend on it.
+     */
+    private suspend fun pttSendToGroup(
+        context: Context,
+        group: String,
+        durationMs: Long,
+        timeoutMs: Long,
+        allowInternetFallback: Boolean = false
+    ): JSONObject {
+        val groups = GroupRuntime.getInstance(context)
+        val listeners = groups.liveListenerCount(group)
+        val internetListeners = groups.internetListenerCount(group)
+        val meshTarget = groups.liveVoiceTarget(group)
+        val target = meshTarget ?: run {
+            val hasKnownInternetRoute = allowInternetFallback && groups.isMember(group) &&
+                groups.memberRoutes(group).values.any { it == MemberRoute.NOSTR }
+            if (!hasKnownInternetRoute) {
+                return err("ptt_send", "no group member in range")
+            }
+            val rawGroupID = GroupIds.groupID(group)
+                ?: return err("ptt_send", "invalid group id")
+            object : LiveVoiceTarget {
+                override val groupID: ByteArray = rawGroupID
+                override fun send(packet: ByteArray) = Unit
+            }
+        }
+        val usedMesh = meshTarget != null
+        val burst = captureTone(context, target, durationMs)
+            ?: return err("ptt_send", "live codec did not produce a finalized note")
+        val messageID = UUID.randomUUID().toString().uppercase()
+        val shown = AppStateStore.addPrivateMessageDurably(
+            group,
+            BitchatMessage(
+                id = messageID,
+                sender = AppStateStore.nickname.value.orEmpty(),
+                content = burst.file.absolutePath,
+                type = BitchatMessageType.Audio,
+                timestamp = Date(),
+                isPrivate = true,
+                senderPeerID = mesh(context).myPeerID,
+                deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
+                wireMessageID = messageID
+            ),
+            forceRead = true
+        )
+        if (!shown) return err("ptt_send", "the note could not be saved to the group")
+        val burstIdHex = LiveVoiceManager.burstIDFromVoiceFileName(burst.file.name)
+        val encodedDurationMs = burst.encodedDurationMs.takeIf { it > 0L } ?: durationMs
+        val walkiePtt = burstIdHex?.let { WalkiePttPayload.fromBurstIdHex(it, encodedDurationMs) }
+        RemoteMediaService.getInstance(context).send(
+            group,
+            "",
+            messageID,
+            burst.note,
+            WalkieMediaSendOptions(walkiePtt = walkiePtt, streamedLiveOverMesh = usedMesh)
+        )
+        val status = withTimeoutOrNull(timeoutMs) {
+            AppStateStore.privateMessages
+                .mapNotNull { chats ->
+                    chats[group].orEmpty().firstOrNull { it.id == messageID }?.deliveryStatus
+                }
+                .first {
+                    it !is DeliveryStatus.PartiallyDelivered &&
+                        (usedMesh || it !is DeliveryStatus.Sending)
+                }
+        }
+        return burst.result("group", durationMs)
+            .put("live", usedMesh)
+            .put("transport", if (usedMesh) "mesh+internet" else "internet")
+            .put("listeners", listeners)
+            .put("internet_listeners", groups.internetListenerCount(group).coerceAtLeast(internetListeners))
+            .put("note_status", status?.javaClass?.simpleName)
     }
 
     private suspend fun pttRecv(context: Context, intent: Intent): JSONObject {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
         val fromPeer = intent.getStringExtra("peer")
-        val expectedScope = if (intent.getStringExtra("scope") == "public") {
-            LiveVoiceScope.PUBLIC_MESH
-        } else {
-            LiveVoiceScope.DIRECT_MESSAGE
+        val scopeName = intent.getStringExtra("scope") ?: "dm"
+        val expectTransport = (intent.getStringExtra("expect_transport") ?: "mesh").lowercase()
+        val defaultSettleMs = if (expectTransport == "mesh") 0L else 2_500L
+        val settleMs = intent.longOrIntExtra("settle_ms", defaultSettleMs).coerceAtLeast(0L)
+        val expectedScope = when (scopeName) {
+            "public" -> LiveVoiceScope.PUBLIC_MESH
+            "group" -> LiveVoiceScope.GROUP
+            else -> LiveVoiceScope.DIRECT_MESSAGE
         }
         LiveVoicePreferences.setEnabled(context, true)
+
+        val stateLock = Any()
         var finished: LiveVoiceEvent.Finished? = null
+        var absorbed: LiveVoiceEvent.Absorbed? = null
+        var internetPlayed: LiveVoiceEvent.InternetPlayed? = null
         var liveSnapshot: File? = null
-        val absorbed = withTimeoutOrNull(timeoutMs) {
-            LiveVoiceManager.getInstance(context).events.first { event ->
-                val matches = event.scope == expectedScope &&
-                    (fromPeer == null || event.peerID == fromPeer)
-                if (matches && event is LiveVoiceEvent.Finished) {
-                    finished = event
-                    liveSnapshot = runCatching {
-                        File(context.cacheDir, "testhook/ptt-${event.burstID}.aac").also { snapshot ->
-                            snapshot.parentFile?.mkdirs()
-                            File(event.path).copyTo(snapshot, overwrite = true)
+        var internetSnapshot: File? = null
+        val startedCounts = mutableMapOf<String, Int>()
+        val finishedCounts = mutableMapOf<String, Int>()
+        val internetPlayedCounts = mutableMapOf<String, Int>()
+
+        val primarySignal = CompletableDeferred<LiveVoiceEvent>()
+        coroutineScope {
+            val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+                LiveVoiceManager.getInstance(context).events.collect { event ->
+                    val matches = event.scope == expectedScope &&
+                        (fromPeer == null || event.peerID.equals(fromPeer, ignoreCase = true))
+                    if (!matches) return@collect
+                    var triggerPrimary = false
+                    synchronized(stateLock) {
+                        when (event) {
+                            is LiveVoiceEvent.Started -> {
+                                startedCounts[event.burstID] = (startedCounts[event.burstID] ?: 0) + 1
+                            }
+                            is LiveVoiceEvent.Finished -> {
+                                finishedCounts[event.burstID] = (finishedCounts[event.burstID] ?: 0) + 1
+                                if (finished == null) {
+                                    finished = event
+                                    liveSnapshot = copyPttSnapshot(
+                                        context,
+                                        event.path,
+                                        "ptt-${event.burstID}.aac"
+                                    )
+                                }
+                            }
+                            is LiveVoiceEvent.Absorbed -> {
+                                if (absorbed == null) absorbed = event
+                                if (expectTransport != "internet") triggerPrimary = true
+                            }
+                            is LiveVoiceEvent.InternetPlayed -> {
+                                internetPlayedCounts[event.burstID] =
+                                    (internetPlayedCounts[event.burstID] ?: 0) + 1
+                                if (internetPlayed == null) {
+                                    internetPlayed = event
+                                    internetSnapshot = copyPttSnapshot(
+                                        context,
+                                        event.path,
+                                        "ptt-inet-${event.burstID}.m4a"
+                                    )
+                                }
+                                if (expectTransport != "mesh") triggerPrimary = true
+                            }
+                            is LiveVoiceEvent.Canceled -> Unit
                         }
-                    }.getOrNull()
+                    }
+                    if (triggerPrimary) primarySignal.complete(event)
                 }
-                matches && event is LiveVoiceEvent.Absorbed
-            } as LiveVoiceEvent.Absorbed
-        } ?: return err("ptt_recv", "timeout waiting for live burst and finalized note")
-        val analysis = liveSnapshot?.let { snapshot ->
-            try {
-                withContext(Dispatchers.IO) { PttTestAudioAnalyzer.analyze(snapshot) }
-            } finally {
-                snapshot.delete()
             }
-        } ?: return err("ptt_recv", "live AAC snapshot was unavailable")
-        return ok("ptt_recv")
-            .put("live_observed", finished != null)
-            .put("scope", if (expectedScope == LiveVoiceScope.PUBLIC_MESH) "public" else "dm")
-            .put("from", absorbed.peerID)
-            .put("burst_id", absorbed.burstID)
-            .put("frames", finished?.frames ?: 0)
-            .put("data_packets", finished?.dataPackets ?: 0)
-            .put("bytes", finished?.bytes ?: 0)
-            .put("expected_packets", finished?.expectedPackets ?: 0)
-            .put("missing_packets", finished?.missingPackets ?: 0)
-            .put("decoded_samples", analysis.decodedSamples)
-            .put("rms", analysis.rms)
-            .put("silent_block_fraction", analysis.silentBlockFraction)
-            .put("longest_silent_block_run", analysis.longestSilentBlockRun)
-            .put("zero_crossings_per_second", analysis.zeroCrossingsPerSecond)
+            val primary = withTimeoutOrNull(timeoutMs) { primarySignal.await() }
+            if (primary != null && settleMs > 0L) {
+                delay(settleMs)
+            }
+            collector.cancelAndJoin()
+        }
+
+        val finalFinished: LiveVoiceEvent.Finished?
+        val finalAbsorbed: LiveVoiceEvent.Absorbed?
+        val finalInternetPlayed: LiveVoiceEvent.InternetPlayed?
+        val finalLiveSnapshot: File?
+        val finalInternetSnapshot: File?
+        val finalStartedCounts: Map<String, Int>
+        val finalFinishedCounts: Map<String, Int>
+        val finalInternetPlayedCounts: Map<String, Int>
+        synchronized(stateLock) {
+            finalFinished = finished
+            finalAbsorbed = absorbed
+            finalInternetPlayed = internetPlayed
+            finalLiveSnapshot = liveSnapshot
+            finalInternetSnapshot = internetSnapshot
+            finalStartedCounts = startedCounts.toMap()
+            finalFinishedCounts = finishedCounts.toMap()
+            finalInternetPlayedCounts = internetPlayedCounts.toMap()
+        }
+
+        try {
+            // A group's note needs the internet, so what was heard live counts without it.
+            val heard: LiveVoiceEvent = when (expectTransport) {
+                "internet" -> finalInternetPlayed
+                "any" -> finalAbsorbed ?: finalInternetPlayed
+                    ?: finalFinished?.takeIf { expectedScope == LiveVoiceScope.GROUP }
+                else -> finalAbsorbed ?: finalFinished?.takeIf { expectedScope == LiveVoiceScope.GROUP }
+            } ?: return err(
+                "ptt_recv",
+                if (expectTransport == "internet") "timeout waiting for internet walkie playback"
+                else "timeout waiting for live burst and finalized note"
+            )
+
+            val analyzeInternet = finalInternetPlayed != null &&
+                (expectTransport == "internet" || finalLiveSnapshot == null)
+            val analysisTarget = if (analyzeInternet) {
+                finalInternetSnapshot ?: File(finalInternetPlayed.path).takeIf(File::isFile)
+            } else {
+                finalLiveSnapshot
+            }
+            val analysis = analysisTarget?.let { targetFile ->
+                withContext(Dispatchers.IO) { PttTestAudioAnalyzer.analyze(targetFile) }
+            } ?: return err(
+                "ptt_recv",
+                if (analyzeInternet) "internet walkie audio file was unavailable"
+                else "live AAC snapshot was unavailable, ${finalFinished?.missingPackets} packets missing"
+            )
+
+            val burstId = heard.burstID
+            return ok("ptt_recv")
+                .put("live_observed", finalFinished != null)
+                .put("scope", scopeName)
+                .put("from", heard.peerID)
+                .put("burst_id", burstId)
+                .put("note_absorbed", finalAbsorbed != null)
+                .put("internet_played", finalInternetPlayed != null)
+                .put("transport", if (finalInternetPlayed != null) "internet" else "mesh")
+                .put("internet_duration_ms", finalInternetPlayed?.durationMs ?: 0L)
+                .put("started_count", finalStartedCounts[burstId] ?: 0)
+                .put("finished_count", finalFinishedCounts[burstId] ?: 0)
+                .put("internet_played_count", finalInternetPlayedCounts[burstId] ?: 0)
+                .put("conversations", conversationsShowing(burstId))
+                .put("frames", finalFinished?.frames ?: 0)
+                .put("data_packets", finalFinished?.dataPackets ?: 0)
+                .put("bytes", finalFinished?.bytes ?: 0)
+                .put("expected_packets", finalFinished?.expectedPackets ?: 0)
+                .put("missing_packets", finalFinished?.missingPackets ?: 0)
+                .put("decoded_samples", analysis.decodedSamples)
+                .put("rms", analysis.rms)
+                .put("silent_block_fraction", analysis.silentBlockFraction)
+                .put("longest_silent_block_run", analysis.longestSilentBlockRun)
+                .put("zero_crossings_per_second", analysis.zeroCrossingsPerSecond)
+        } finally {
+            finalLiveSnapshot?.delete()
+            finalInternetSnapshot?.delete()
+        }
     }
+
+    private fun copyPttSnapshot(context: Context, sourcePath: String, snapshotName: String): File? =
+        runCatching {
+            File(context.cacheDir, "testhook/$snapshotName").also { snapshot ->
+                snapshot.parentFile?.mkdirs()
+                File(sourcePath).copyTo(snapshot, overwrite = true)
+            }
+        }.getOrNull()
+
+    private fun walkieTune(context: Context, intent: Intent): JSONObject {
+        val scopeName = (intent.getStringExtra("scope") ?: "group").lowercase()
+        val peer = intent.getStringExtra("peer")
+        val clear = intent.getBooleanExtra("clear", false)
+        val foreground = intent.getBooleanExtra("foreground", true)
+        val liveVoice = LiveVoiceManager.getInstance(context)
+        liveVoice.setAppForeground(foreground)
+        LiveVoicePreferences.setEnabled(context, true)
+        if (clear) {
+            liveVoice.clearWalkieTuning()
+            return ok("walkie_tune")
+                .put("tuned_scope", JSONObject.NULL)
+                .put("tuned_peer", JSONObject.NULL)
+                .put("cleared", true)
+                .put("foreground", foreground)
+        }
+        val liveScope = when (scopeName) {
+            "public" -> LiveVoiceScope.PUBLIC_MESH
+            "dm" -> LiveVoiceScope.DIRECT_MESSAGE
+            "group" -> LiveVoiceScope.GROUP
+            else -> return err("walkie_tune", "invalid scope: $scopeName")
+        }
+        if (liveScope != LiveVoiceScope.PUBLIC_MESH && peer.isNullOrBlank()) {
+            return err("walkie_tune", "missing required extra: peer")
+        }
+        val targetPeer = if (liveScope == LiveVoiceScope.PUBLIC_MESH) null else peer
+        liveVoice.tuneWalkie(liveScope, targetPeer)
+        return ok("walkie_tune")
+            .put("tuned_scope", scopeName)
+            .put("tuned_peer", targetPeer ?: JSONObject.NULL)
+            .put("cleared", false)
+            .put("foreground", foreground)
+    }
+
+    private suspend fun nostrStatus(context: Context, intent: Intent): JSONObject {
+        val waitConnected = intent.getBooleanExtra("wait_connected", false)
+        val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_RECV_TIMEOUT_MS)
+        val relays = NostrRelayManager.getInstance(context)
+        if (waitConnected && !relays.isDirectMessageRelayConnected) {
+            withTimeoutOrNull(timeoutMs) {
+                relays.relays.first { relays.isDirectMessageRelayConnected(it) }
+            }
+        }
+        val snapshot = relays.relays.value
+        val dmConnected = relays.isDirectMessageRelayConnected(snapshot)
+        val connectedCount = snapshot.count { it.isConnected }
+        val totalCount = snapshot.size
+        val hasIdentity = runCatching {
+            NostrIdentityBridge.getCurrentNostrIdentity(context)?.publicKeyHex != null
+        }.getOrDefault(false)
+        val result = if (waitConnected && !dmConnected) {
+            err("nostr_status", "timeout waiting for Nostr DM relay connection")
+        } else {
+            ok("nostr_status")
+        }
+        return result
+            .put("dm_relay_connected", dmConnected)
+            .put("connected_relays", connectedCount)
+            .put("total_relays", totalCount)
+            .put("has_identity", hasIdentity)
+    }
+
+    /** The conversations that show this burst, one entry for each row. */
+    private fun conversationsShowing(burstID: String): JSONArray = JSONArray(
+        AppStateStore.privateMessages.value.flatMap { (conversationID, messages) ->
+            messages
+                .filter {
+                    it.content.contains(burstID, ignoreCase = true) ||
+                        it.mediaFileName.contains(burstID, ignoreCase = true)
+                }
+                .map { conversationID }
+        }
+    )
 
     // MARK: - Raw packet injection
 
@@ -708,6 +1188,16 @@ object TestHookDriver {
 
     private fun Intent.requiredString(name: String): String =
         getStringExtra(name) ?: throw IllegalArgumentException("missing required extra: $name")
+
+    @Suppress("DEPRECATION")
+    private fun Intent.longOrIntExtra(name: String, default: Long): Long {
+        val raw = extras?.get(name)
+        return when (raw) {
+            is Number -> raw.toLong()
+            is String -> raw.toLongOrNull() ?: default
+            else -> default
+        }
+    }
 
     private fun sha256Hex(data: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(data).toHex()

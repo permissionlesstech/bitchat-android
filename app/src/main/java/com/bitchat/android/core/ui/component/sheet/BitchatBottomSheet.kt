@@ -1,8 +1,13 @@
 package com.bitchat.android.core.ui.component.sheet
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -15,7 +20,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -31,6 +39,22 @@ import kotlinx.coroutines.launch
  * `onDismiss` directly.
  */
 val LocalSheetDismiss = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** How a destination is presented, which decides how its header offers the way out. */
+enum class Presentation {
+    /** Slides up over what is beneath it: a close (X) at the end of its header. */
+    Sheet,
+
+    /** Pushed full screen and slid in from the side: a back arrow at the start of its header. */
+    Page,
+}
+
+/**
+ * The presentation of the nearest enclosing container. [BitchatBottomSheet] provides
+ * [Presentation.Sheet] and the full-screen page container provides [Presentation.Page], so a
+ * sheet opened from inside a page still gets its close button.
+ */
+val LocalPresentation = staticCompositionLocalOf { Presentation.Sheet }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,17 +83,39 @@ fun BitchatBottomSheet(
         }
     }
 
+    val palette = LocalPaperPalette.current
+    // Soft Paper: the sheet is a fresh sheet of the same paper, laid over a warm ink scrim, with a
+    // short hairline grip so it reads as something you can pull down.
     ModalBottomSheet(
-        modifier = modifier.statusBarsPadding(),
+        modifier = modifier.windowInsetsPadding(WindowInsets.pageTop),
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        dragHandle = null,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        dragHandle = { PaperSheetGrip() },
+        shape = PaperShapes.Sheet,
+        containerColor = palette.paper,
+        contentColor = palette.ink,
+        scrimColor = palette.shadow.copy(alpha = if (palette.isDark) 0.6f else 0.32f),
+        tonalElevation = 0.dp,
         contentWindowInsets = contentWindowInsets,
     ) {
-        CompositionLocalProvider(LocalSheetDismiss provides animatedDismiss) {
+        CompositionLocalProvider(
+            LocalSheetDismiss provides animatedDismiss,
+            LocalPresentation provides Presentation.Sheet,
+        ) {
             content()
         }
+    }
+}
+
+/** The grip at the top of every sheet. */
+@Composable
+fun PaperSheetGrip(modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
+    Box(modifier = modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(width = 36.dp, height = 4.dp)
+                .background(if (palette.isDark) palette.hairline else palette.inkFaint.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
+        )
     }
 }

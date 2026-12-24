@@ -5,7 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +62,26 @@ class GeohashNicknameLookupTest {
     fun `pubkey suffix disambiguates a shared nickname`() {
         assertEquals(secondAlice, repo.findPubkeyByNickname("fixture-alice#2222"))
         assertEquals(firstAlice, repo.findPubkeyByNickname("fixture-alice#1111"))
+    }
+
+    @Test
+    fun `shared pubkey prefix does not pick a dm target`() {
+        val one = "abcdef01" + "a".repeat(56)
+        val two = "abcdef01" + "b".repeat(56)
+        store.cacheNickname(one, "prefix-one")
+        store.cacheNickname(two, "prefix-two")
+        assertNull(repo.findPubkeyByShortId("abcdef01"))
+        assertNull(repo.findPubkeyByShortId("   "))
+        assertEquals(one, repo.findPubkeyByShortId(one))
+    }
+
+    @Test
+    fun `same pubkey with mixed hex case across maps deduplicates cleanly`() {
+        val lower = "1234abcd" + "e".repeat(56)
+        val upper = lower.uppercase()
+        store.cacheNickname(upper, "mixed-case-user")
+        store.updateParticipant("0000", lower, 0)
+        assertEquals(lower, repo.findPubkeyByShortId("1234ABCD"))
     }
 
     @Test

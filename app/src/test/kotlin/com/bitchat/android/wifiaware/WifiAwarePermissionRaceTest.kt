@@ -182,7 +182,7 @@ class WifiAwarePermissionRaceTest {
             mockConstruction(EncryptionService::class.java) { crypto, _ ->
                 whenever(crypto.getIdentityFingerprint()).thenReturn("1111222233334444")
             }.use {
-                mockConstruction(com.bitchat.android.ui.NotificationManager::class.java).use {
+                mockConstruction(com.bitchat.android.service.notifications.NotificationManager::class.java).use {
                     mockConstruction(MeshCore::class.java) { core, _ ->
                         whenever(core.fragmentManager).thenReturn(FragmentManager())
                     }.use { cores ->

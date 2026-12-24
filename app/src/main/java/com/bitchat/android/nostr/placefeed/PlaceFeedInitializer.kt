@@ -2,9 +2,14 @@ package com.bitchat.android.nostr.placefeed
 
 import android.content.Context
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.services.DataManager
 
 /**
  * Wires [PlaceFeedManager] and [PlaceFeedPreferences] with live Android dependencies.
@@ -17,6 +22,11 @@ object PlaceFeedInitializer {
         val appContext = context.applicationContext
         return try {
             PlaceFeedPreferences.init(appContext)
+            val dataManager by lazy { DataManager(appContext) }
+            var loadedBlockListGeneration = -1L
+            val notifications by lazy {
+                NotificationManager(appContext, NotificationManagerCompat.from(appContext))
+            }
             PlaceFeedManager.getInstance().initialize(
                 PlaceFeedDependencies(
                     relayLookup = { geohash, count ->
@@ -74,6 +84,41 @@ object PlaceFeedInitializer {
                     },
                     relayConnectedFlow = {
                         NostrRelayManager.getInstance(appContext).isConnected
+                    },
+                    canUplinkViaMesh = {
+                        BridgeRuntime.tryGetInstance()?.canUplinkViaGateway() == true
+                    },
+                    uplinkViaMesh = { event, geohash, liveLocationToken ->
+                        if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                            BridgeRuntime.tryGetInstance()
+                                ?.uplinkGeohashViaMeshSuspend(event, geohash, liveLocationToken) == true
+                        } else {
+                            false
+                        }
+                    },
+                    onRelayEventForGateway = { event, geohash, liveLocationToken ->
+                        if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                            BridgeRuntime.tryGetInstance()
+                                ?.onRelayPlaceFeedEvent(event, geohash, liveLocationToken)
+                        }
+                    },
+                    isPubkeyBlocked = { pubkeyHex ->
+                        val generation = DataManager.blockListGeneration()
+                        if (loadedBlockListGeneration != generation) {
+                            dataManager.loadGeohashBlockedUsers()
+                            loadedBlockListGeneration = generation
+                        }
+                        dataManager.isGeohashUserBlocked(pubkeyHex)
+                    },
+                    onOwnPostEngagement = { engagement ->
+                        notifications.syncFocusFromApp()
+                        notifications.showPlaceFeedNotification(
+                            placeLabel = engagement.placeLabel,
+                            senderNickname = engagement.senderNickname,
+                            body = engagement.body,
+                            isReaction = engagement.isReaction,
+                            reactionText = engagement.reactionText
+                        )
                     }
                 )
             )

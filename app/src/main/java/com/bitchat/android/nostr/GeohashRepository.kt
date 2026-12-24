@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import android.app.Application
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.GeoPerson
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +18,7 @@ import java.util.Date
 class GeohashRepository(
     private val application: Application,
     private val state: ChatState,
-    private val dataManager: com.bitchat.android.ui.DataManager,
+    private val dataManager: com.bitchat.android.services.DataManager,
     private val scope: CoroutineScope,
     private val participantStore: GeohashParticipantStore = GeohashParticipantStore()
 ) {
@@ -98,17 +99,17 @@ class GeohashRepository(
 
     @Synchronized
     fun findPubkeyByShortId(shortId: String): String? {
-        // First check cached nicknames (fastest)
-        var found = geoNicknames.keys.firstOrNull { it.startsWith(shortId, ignoreCase = true) }
-        if (found != null) return found
-
-        // If not found in nicknames (e.g. anon user), check all known participants across all geohashes
-        for (participants in geohashParticipants.values) {
-            found = participants.keys.firstOrNull { it.startsWith(shortId, ignoreCase = true) }
-            if (found != null) return found
+        val needle = shortId.trim().lowercase()
+        if (needle.isEmpty()) return null
+        // An 8-hex sender id is only a prefix. Two participants can share it, and the
+        // first map hit would open a DM with the wrong person. Normalize hex case before
+        // deduplicating so the same key stored in different cases counts once.
+        val keys = LinkedHashSet<String>()
+        geoNicknames.keys.forEach { keys.add(it.lowercase()) }
+        geohashParticipants.values.forEach { participants ->
+            participants.keys.forEach { keys.add(it.lowercase()) }
         }
-        
-        return null
+        return keys.filter { it.startsWith(needle) }.singleOrNull()
     }
 
     // peerID alias -> nostr pubkey mapping for geohash DMs and temp aliases
@@ -141,8 +142,10 @@ class GeohashRepository(
         currentGeohash = null
     }
 
+    /** Remembers the name someone gave in a channel. One with nothing to see counts as none. */
     @Synchronized
-    fun cacheNickname(pubkeyHex: String, nickname: String) {
+    fun cacheNickname(pubkeyHex: String, rawNickname: String) {
+        val nickname = PeerNickname.clean(rawNickname) ?: return
         val lower = pubkeyHex.lowercase()
         val previous = geoNicknames[lower]
         participantStore.cacheNickname(lower, nickname)

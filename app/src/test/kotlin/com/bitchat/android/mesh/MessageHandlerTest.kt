@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,6 +31,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -65,13 +67,14 @@ class MessageHandlerTest {
         whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(true)
         whenever(
             delegate.updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
             )
         ).thenReturn(true)
     }
 
     @After
     fun tearDown() {
+        MeshBridgeTraffic.handler = null
         MeshGraphService.resetForTesting()
     }
 
@@ -84,7 +87,7 @@ class MessageHandlerTest {
 
             assertTrue("Announce within clock skew tolerance should still store peer identity", result)
             verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
-                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull()
+                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -98,7 +101,7 @@ class MessageHandlerTest {
 
             assertTrue("Future announce within clock skew tolerance should still store peer identity", result)
             verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
-                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull()
+                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -121,7 +124,23 @@ class MessageHandlerTest {
                 any(),
                 eq(true),
                 eq(capabilities),
-                anyOrNull()
+                anyOrNull(),
+                eq(packet.timestamp.toLong())
+            )
+        }
+    }
+
+    @Test
+    fun `handleAnnounce names a peer that announced nothing to see after its ID`() {
+        runBlocking {
+            for (blank in listOf("", "   ", "\u200B")) {
+                val packet = announcePacket(ageMs = 0, nickname = blank)
+                assertTrue(handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link")))
+            }
+
+            verify(delegate, times(3)).updatePeerInfoFromVerifiedAnnouncement(
+                eq(peerID), eq("anon${peerID.take(4)}"), any(), any(), eq(true),
+                anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -135,7 +154,7 @@ class MessageHandlerTest {
 
             assertFalse("Announce older than clock skew tolerance should not store peer identity", result)
             verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -150,7 +169,7 @@ class MessageHandlerTest {
 
             assertFalse(result)
             verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -365,7 +384,7 @@ class MessageHandlerTest {
         assertFalse("A valid self-signature cannot bind an attacker key to a victim ID", result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -380,7 +399,7 @@ class MessageHandlerTest {
         assertFalse(result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -395,7 +414,7 @@ class MessageHandlerTest {
         assertFalse(result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -410,7 +429,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -425,7 +444,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -439,7 +458,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -589,7 +608,8 @@ class MessageHandlerTest {
         ageMs: Long,
         ttl: UByte = (AppConstants.MESSAGE_TTL_HOPS.toInt() - 1).toUByte(),
         capabilities: PeerCapabilities? = null,
-        noisePublicKey: ByteArray = noiseKey
+        noisePublicKey: ByteArray = noiseKey,
+        nickname: String = this.nickname
     ): BitchatPacket {
         val announcement = IdentityAnnouncement(
             nickname = nickname,
@@ -701,5 +721,397 @@ class MessageHandlerTest {
             peerID
         )
         assertFalse(handler.handleMessage(staleFile))
+    }
+
+    @Test
+    fun `handleNostrCarrier obeys Wear OS strict TLV and geohash rules when bridge handler is null`() = runBlocking {
+        MeshBridgeTraffic.handler = null
+        fun routedCarrier(payload: ByteArray, recipientID: ByteArray = SpecialRecipients.BROADCAST) = RoutedPacket(
+            BitchatPacket(
+                version = 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = recipientID,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = 5u
+            ),
+            peerID
+        )
+
+        val validBroadcast = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.FROM_BRIDGE,
+                "u4pruy",
+                """{"id":"ok"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertTrue(handler.handleNostrCarrier(routedCarrier(validBroadcast), directedToUs = false))
+        assertFalse(handler.handleNostrCarrier(routedCarrier(validBroadcast, myPeerID.hexToBytes()), directedToUs = true))
+
+        val directedInBroadcast = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                """{"id":"bad"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertFalse(handler.handleNostrCarrier(routedCarrier(directedInBroadcast), directedToUs = false))
+
+        val badBridgeGeohash = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.FROM_BRIDGE,
+                "u4pru",
+                """{"id":"bad-gh"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertFalse(handler.handleNostrCarrier(routedCarrier(badBridgeGeohash), directedToUs = false))
+
+        assertFalse(handler.handleNostrCarrier(routedCarrier(byteArrayOf(0x01, 0x00, 0x05)), directedToUs = false))
+
+        // Directed-to-other relay path on Wear OS (handler == null): strict TLV + directed + geohash.
+        val otherGateway = "9999888877776666".hexToBytes()
+        assertTrue(handler.handleNostrCarrierForRelay(routedCarrier(directedInBroadcast, otherGateway)))
+        assertFalse(handler.handleNostrCarrierForRelay(routedCarrier(validBroadcast, otherGateway)))
+        val badDirectedBridge = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.TO_BRIDGE,
+                "u4pru",
+                """{"id":"bad-bridge-gh"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertFalse(handler.handleNostrCarrierForRelay(routedCarrier(badDirectedBridge, otherGateway)))
+        assertFalse(handler.handleNostrCarrierForRelay(routedCarrier(byteArrayOf(0x01, 0x00, 0x05), otherGateway)))
+    }
+
+    @Test
+    fun `handleNostrCarrier awaits suspending bridge handler verification verdict`() = runBlocking {
+        var verdict = false
+        var relayVerdict = false
+        MeshBridgeTraffic.handler = object : MeshBridgeTrafficHandler {
+            override fun runtimeCapabilities(): PeerCapabilities = PeerCapabilities.NONE
+            override fun advertisedBridgeCell(): String? = null
+            override fun captureOutboundPolicy(): BridgeOutboundPolicy = BridgeOutboundPolicy.DENIED
+            override fun onOutgoingPublicMeshMessage(
+                content: String,
+                senderPeerID: String,
+                timestampMs: Long,
+                nickname: String?,
+                policyAtSend: BridgeOutboundPolicy
+            ) = Unit
+            override fun onAuthenticatedRadioMessage(stableMessageID: String) = Unit
+            override fun onVerifiedAnnouncement(peerID: String, announcement: IdentityAnnouncement) = Unit
+            override suspend fun onNostrCarrier(
+                payload: ByteArray,
+                fromPeerID: String,
+                directedToUs: Boolean
+            ): Boolean {
+                kotlinx.coroutines.yield()
+                return verdict
+            }
+            override suspend fun verifyDirectedNostrCarrierForRelay(
+                payload: ByteArray,
+                fromPeerID: String
+            ): Boolean {
+                kotlinx.coroutines.yield()
+                return relayVerdict
+            }
+        }
+
+        val payload = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.FROM_GATEWAY,
+                "u4pruy",
+                """{"id":"evt"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        val routed = RoutedPacket(
+            BitchatPacket(
+                version = 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = 5u
+            ),
+            peerID
+        )
+
+        assertFalse(handler.handleNostrCarrier(routed, directedToUs = false))
+        verdict = true
+        assertTrue(handler.handleNostrCarrier(routed, directedToUs = false))
+
+        val directedPayload = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                """{"id":"evt-dir"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        val directedRouted = RoutedPacket(
+            BitchatPacket(
+                version = 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = "9999888877776666".hexToBytes(),
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = directedPayload,
+                signature = null,
+                ttl = 5u
+            ),
+            peerID
+        )
+        assertFalse(handler.handleNostrCarrierForRelay(directedRouted))
+        relayVerdict = true
+        assertTrue(handler.handleNostrCarrierForRelay(directedRouted))
+    }
+
+    @Test
+    fun `handleAnnounce plumbs signed packet timestamp as announcementAtMs rather than local clock`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        val signedPacketTs = nowMs - 45_000L
+        handler.clockMs = { nowMs }
+        val announce = IdentityAnnouncement(
+            nickname = nickname,
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            capabilities = PeerCapabilities.BRIDGE,
+            bridgeGeohash = "u4pruy"
+        )
+        val packet = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = signedPacketTs.toULong(),
+            payload = announce.encode()!!,
+            signature = signature,
+            ttl = 5u
+        )
+
+        assertTrue(handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link")))
+        verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
+            eq(peerID),
+            eq(nickname),
+            any(),
+            any(),
+            eq(true),
+            eq(PeerCapabilities.BRIDGE),
+            eq("u4pruy"),
+            eq(signedPacketTs)
+        )
+        Unit
+    }
+
+    @Test
+    fun `historical TTL-0 sync announce records offline key without marking peer online`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(
+            delegate.recordHistoricalPeerFromVerifiedAnnouncement(any(), any(), any(), any(), any(), any())
+        ).thenReturn(true)
+
+        val twoHoursMs = 2 * 60 * 60 * 1_000L
+        val announce = IdentityAnnouncement(
+            nickname = nickname,
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey
+        )
+        val syncPacket = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = (nowMs - twoHoursMs).toULong(),
+            payload = announce.encode()!!,
+            signature = signature,
+            ttl = AppConstants.SYNC_TTL_HOPS
+        )
+
+        val result = handler.handleAnnounceWithResult(RoutedPacket(syncPacket, peerID, "sync-link"))
+
+        assertEquals(AnnounceHandlingResult.HistoricalAccepted, result)
+        verify(delegate).recordHistoricalPeerFromVerifiedAnnouncement(
+            eq(peerID),
+            eq(nickname),
+            any(),
+            any(),
+            eq(nowMs - twoHoursMs),
+            eq(false)
+        )
+        verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
+        )
+
+        // Same 2-hour-old announce with TTL > 0 (relayed/live) must still be rejected.
+        val relayedStale = syncPacket.copy(ttl = 1u)
+        assertEquals(
+            AnnounceHandlingResult.Rejected,
+            handler.handleAnnounceWithResult(RoutedPacket(relayedStale, peerID, "relay-link"))
+        )
+    }
+
+    @Test
+    fun `broadcast message from departed sender verifies via historical key without promoting peer online`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        val historicalInfo = verifiedPeerInfo().copy(isConnected = false, isDirectConnection = false)
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(null)
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(null)
+        whenever(delegate.getHistoricalPeerInfo(peerID)).thenReturn(historicalInfo)
+
+        val msgPacket = BitchatPacket(
+            version = 1u,
+            type = MessageType.MESSAGE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = (nowMs - 2 * 60 * 60 * 1_000L).toULong(),
+            payload = "from-departed-peer".toByteArray(),
+            signature = signature,
+            ttl = AppConstants.SYNC_TTL_HOPS
+        )
+
+        assertTrue(handler.handleMessage(RoutedPacket(msgPacket, peerID, "sync-link")))
+        argumentCaptor<com.bitchat.android.model.BitchatMessage>().apply {
+            verify(delegate).onMessageReceived(capture())
+            assertEquals(nickname, firstValue.sender)
+            assertEquals("from-departed-peer", firstValue.content)
+        }
+        verify(delegate, never()).updatePeerNickname(any(), any())
+    }
+
+    @Test
+    fun `authenticated Noise PEER_STATE Ed25519 key overrides stale poisoned historical and live peer end-to-end`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            val staleAttackerEdKey = ByteArray(32) { 0xEE.toByte() }
+            val authenticatedEdKey = ByteArray(32) { 0x44 }
+            var persistedAuthKey: ByteArray? = null
+
+            handler.clockMs = { nowMs }
+            whenever(delegate.getPeerInfo(any())).thenAnswer { inv -> pm.getPeerInfo(inv.getArgument(0)) }
+            whenever(delegate.getHistoricalPeerInfo(any())).thenAnswer { inv -> pm.getHistoricalPeerInfo(inv.getArgument(0)) }
+            whenever(delegate.getAuthenticatedSigningKey(any())).thenAnswer { inv ->
+                val key = inv.getArgument<ByteArray>(0)
+                if (key.contentEquals(noiseKey)) persistedAuthKey else null
+            }
+            whenever(
+                delegate.recordHistoricalPeerFromVerifiedAnnouncement(any(), any(), any(), any(), any(), any())
+            ).thenAnswer { inv ->
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = inv.getArgument(0),
+                    nickname = inv.getArgument(1),
+                    noisePublicKey = inv.getArgument(2),
+                    signingPublicKey = inv.getArgument(3),
+                    announcedAtMs = inv.getArgument(4),
+                    forceReplace = inv.getArgument(5)
+                )
+            }
+            whenever(
+                delegate.updatePeerInfoFromVerifiedAnnouncement(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any())
+            ).thenAnswer { inv ->
+                pm.updatePeerInfoFromVerifiedAnnouncement(
+                    peerID = inv.getArgument(0),
+                    nickname = inv.getArgument(1),
+                    noisePublicKey = inv.getArgument(2),
+                    signingPublicKey = inv.getArgument(3),
+                    isVerified = inv.getArgument(4),
+                    capabilities = inv.getArgument(5),
+                    bridgeGeohash = inv.getArgument(6),
+                    announcementAtMs = inv.getArgument(7)
+                )
+            }
+
+            // 1. Poison historicalPeers with an attacker Ed25519 key for peerID.
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "spoofed",
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = staleAttackerEdKey,
+                    announcedAtMs = nowMs - 2 * 60 * 60 * 1_000L
+                )
+            )
+            assertTrue(pm.getHistoricalPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(staleAttackerEdKey))
+
+            val authAnnouncePayload = IdentityAnnouncement(
+                nickname = "real-alice",
+                noisePublicKey = noiseKey,
+                signingPublicKey = authenticatedEdKey
+            ).encode()!!
+            val historicalAuthPacket = BitchatPacket(
+                version = 1u,
+                type = MessageType.ANNOUNCE.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = (nowMs - 60 * 60 * 1_000L).toULong(),
+                payload = authAnnouncePayload,
+                signature = signature,
+                ttl = AppConstants.SYNC_TTL_HOPS
+            )
+            val liveAuthPacket = historicalAuthPacket.copy(
+                timestamp = nowMs.toULong(),
+                ttl = 5u
+            )
+
+            // 2. Without persisted authenticated Noise PEER_STATE proof, replacement is rejected.
+            assertEquals(
+                AnnounceHandlingResult.Rejected,
+                handler.handleAnnounceWithResult(RoutedPacket(historicalAuthPacket, peerID, "sync-link"))
+            )
+            assertEquals(
+                AnnounceHandlingResult.Rejected,
+                handler.handleAnnounceWithResult(RoutedPacket(liveAuthPacket, peerID, "direct-link"))
+            )
+
+            // 3. With persisted authenticated Ed25519 key, historical TTL=0 sync announce overrides
+            // the poisoned historicalPeers entry via forceReplace = true.
+            persistedAuthKey = authenticatedEdKey
+            assertEquals(
+                AnnounceHandlingResult.HistoricalAccepted,
+                handler.handleAnnounceWithResult(RoutedPacket(historicalAuthPacket, peerID, "sync-link"))
+            )
+            assertTrue(pm.getHistoricalPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(authenticatedEdKey))
+            assertEquals("real-alice", pm.getHistoricalPeerInfo(peerID)!!.nickname)
+
+            // 4. Re-poison both historicalPeers and live peers, then deliver a live verified
+            // ANNOUNCE matching persisted authenticated Ed25519 key -> must override live peer,
+            // purge conflicting stale historicalPeers, and retain authenticatedEdKey on removePeer.
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "spoofed-2",
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = staleAttackerEdKey,
+                    announcedAtMs = nowMs - 30 * 60 * 1_000L,
+                    forceReplace = true
+                )
+            )
+            pm.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = "spoofed-live",
+                noisePublicKey = noiseKey,
+                signingPublicKey = staleAttackerEdKey,
+                isVerified = true,
+                capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+                announcementAtMs = nowMs - 10_000L
+            )
+            val liveResult = handler.handleAnnounceWithResult(RoutedPacket(liveAuthPacket, peerID, "direct-link"))
+            assertTrue("Expected live authenticated announce to be accepted", liveResult is AnnounceHandlingResult.Accepted)
+            assertTrue(pm.getPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(authenticatedEdKey))
+            assertNull("Stale conflicting historical entry must be purged on verified live update", pm.getHistoricalPeerInfo(peerID))
+
+            pm.removePeer(peerID)
+            val retained = pm.getHistoricalPeerInfo(peerID)!!
+            assertTrue(retained.signingPublicKey!!.contentEquals(authenticatedEdKey))
+            assertEquals("real-alice", retained.nickname)
+        } finally {
+            pm.shutdown()
+        }
     }
 }

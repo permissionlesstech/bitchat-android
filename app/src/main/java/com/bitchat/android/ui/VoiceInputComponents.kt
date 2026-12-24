@@ -1,12 +1,10 @@
 package com.bitchat.android.ui
 
-import android.Manifest
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
@@ -20,25 +18,20 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.VoiceRecorder
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
+import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-
-/**
- * How long the button must be held before a recording starts.
- *
- * Push-to-talk should require intent. Firing on raw pointer-down meant a stray touch started a
- * recording, and it also made the control impossible to defend against pointer events it should
- * never have seen (see [ArmDelayMs]).
- */
-private const val HoldToRecordMs = 220L
 
 /**
  * How long the button ignores presses after entering composition.
@@ -58,7 +51,13 @@ private const val MaxRecordingMs = 10_000L
 /** Tail kept after release so the last syllable is not clipped. */
 private const val ReleaseTailMs = 500L
 
-@OptIn(ExperimentalPermissionsApi::class)
+/**
+ * The composer's microphone: tap for the walkie-talkie, long-press to record inline.
+ *
+ * A press becomes a recording at the platform's long-press timeout, which also honours the
+ * user's touch-and-hold accessibility setting. Anything shorter is a tap, so an unhurried tap
+ * never sends a stray voice note.
+ */
 @Composable
 fun VoiceRecordButton(
     modifier: Modifier = Modifier,
@@ -81,6 +80,8 @@ fun VoiceRecordButton(
      * cancel target); null once the gesture ends.
      */
     onTrackFinger: (Offset?) -> Unit = {},
+    /** Opens the walkie-talkie on a tap; null where the conversation has no live voice route. */
+    onOpenWalkieTalkie: (() -> Unit)? = null,
     onStart: (isLive: Boolean) -> Unit,
     onAmplitude: (amplitude: Int, elapsedMs: Long) -> Unit,
     onFinish: (filePath: String) -> Unit,
@@ -93,9 +94,10 @@ fun VoiceRecordButton(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
-    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+    val micPermission = rememberPermissionRequester(MicrophonePermission)
 
     var isCapturing by remember { mutableStateOf(false) }
+    var isPressed by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
     var recordedFilePath by remember { mutableStateOf<String?>(null) }
     var recordingStart by remember { mutableStateOf(0L) }
@@ -112,10 +114,11 @@ fun VoiceRecordButton(
     val latestShouldCancel = rememberUpdatedState(shouldCancel)
     val latestOnTrackFinger = rememberUpdatedState(onTrackFinger)
     val latestRecorderFactory = rememberUpdatedState(recorderFactory)
+    val latestOnOpenWalkieTalkie = rememberUpdatedState(onOpenWalkieTalkie)
 
     // Set when this instance was composed, so presses inherited from whatever occupied this spot
     // beforehand can be rejected.
-    val composedAt = remember { System.currentTimeMillis() }
+    val composedAt = remember { SystemClock.uptimeMillis() }
 
     fun buzz() {
         try {
@@ -142,38 +145,66 @@ fun VoiceRecordButton(
         }
     }
 
+    val openWalkieLabel = stringResource(com.bitchat.android.R.string.cd_open_walkie)
+
     // Same disc, same sizing and the same press feedback as the camera and send buttons.
     ComposerActionSurface(
         isActive = isRecording || isCapturing || courtesyActive,
-        isPressed = isCapturing,
+        isPressed = isPressed || isCapturing,
         activeColor = if (courtesyActive && !isRecording && !isCapturing) {
-            androidx.compose.ui.graphics.Color(0xFFFFB300)
+            com.bitchat.android.ui.theme.LocalPaperPalette.current.accentOrange
+        } else if (isRecording || isCapturing) {
+            com.bitchat.android.ui.theme.LocalPaperPalette.current.accentRed
         } else androidx.compose.ui.graphics.Color.Unspecified,
         modifier = modifier
             .onGloballyPositioned { buttonCoords = it }
+            // The gesture below is invisible to screen readers, so the tap is declared here too.
+            .semantics(mergeDescendants = true) {
+                if (onOpenWalkieTalkie != null) {
+                    role = Role.Button
+                    onClick(label = openWalkieLabel) {
+                        onOpenWalkieTalkie()
+                        true
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     // Guard 1: ignore anything arriving before the swap animation settled.
-                    if (System.currentTimeMillis() - composedAt < ArmDelayMs) {
+                    if (SystemClock.uptimeMillis() - composedAt < ArmDelayMs) {
                         return@awaitEachGesture
                     }
                     // Guard 2: never start a second capture on top of a live one.
                     if (isCapturing) return@awaitEachGesture
 
-                    if (micPermission.status !is PermissionStatus.Granted) {
-                        micPermission.launchPermissionRequest()
+                    // Acknowledge the finger landing, before it is known to be a tap or a hold.
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+
+                    // Guard 3: recording requires a deliberate hold. An up inside the window is a
+                    // tap, a stolen pointer is nothing at all; only the timeout means the finger
+                    // is still down.
+                    var stolenDuringArm = false
+                    isPressed = true
+                    val releasedEarly = try {
+                        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            waitForUpOrCancellation().also { if (it == null) stolenDuringArm = true }
+                        }
+                    } finally {
+                        isPressed = false
+                    }
+                    if (stolenDuringArm) return@awaitEachGesture
+                    val openWalkieTalkie = latestOnOpenWalkieTalkie.value
+                    if (releasedEarly != null && openWalkieTalkie != null) {
+                        // The walkie-talkie asks for the microphone itself, when its key is held.
+                        openWalkieTalkie()
                         return@awaitEachGesture
                     }
-
-                    // Guard 3: require a deliberate hold. An up (or a stolen pointer) inside the
-                    // arm window means the press was never a hold; only the timeout means the
-                    // finger is still down.
-                    var stolenDuringArm = false
-                    val releasedEarly = withTimeoutOrNull(HoldToRecordMs) {
-                        waitForUpOrCancellation().also { if (it == null) stolenDuringArm = true }
+                    if (!micPermission.isGranted) {
+                        micPermission.request()
+                        return@awaitEachGesture
                     }
-                    if (releasedEarly != null || stolenDuringArm) return@awaitEachGesture
+                    if (releasedEarly != null) return@awaitEachGesture
 
                     val rec = latestRecorderFactory.value?.invoke() ?: VoiceRecorder(context)
                     val startedFile = rec.start()
@@ -228,7 +259,7 @@ fun VoiceRecordButton(
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                        finalPos = buttonCoords?.localToRoot(change.position)
+                        finalPos = buttonCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
                         finalPos?.let { latestOnTrackFinger.value(it) }
                         if (!change.pressed) break
                     }
@@ -270,7 +301,7 @@ fun VoiceRecordButton(
             }
     ) { tint ->
         Icon(
-            imageVector = Icons.Filled.Mic,
+            imageVector = PaperIcons.Mic,
             contentDescription = stringResource(com.bitchat.android.R.string.cd_record_voice),
             tint = tint,
             modifier = Modifier.size(ComposerIconSize)

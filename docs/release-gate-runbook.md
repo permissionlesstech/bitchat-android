@@ -306,6 +306,8 @@ python3 tools/release_gate/mesh_lab.py scenario all \
 | `broadcast_spam` | spam filter on B: two near-copies from A shown, the third hidden, A's next ordinary message shown (B needs the filter on, default limits, debug bypass off) |
 | `ptt_dm` | Noise-encrypted 440 Hz PTT in both directions; asserts real-time capture, zero sequence gaps, decoded PCM duration/energy/continuity, and finalized-note absorption |
 | `ptt_broadcast` | signed public 440 Hz PTT with the same bidirectional packet and decoded-audio quality assertions |
+| `ptt_group` | the same 440 Hz PTT live into a private group in both directions, shown once in the group and not in the DM; after B is removed neither phone speaks live. The finalized note is uploaded, so `note_absorbed` is reported but only expected with internet on both phones |
+| `walkie_internet_fallback` | private-group walkie-talkie across three phases: (1) BLE + Internet baseline with zero double playback and bidirectional Nostr route learning, (2) BLE disabled on B with bidirectional Internet fallback via Nostr + Blossom and 440 Hz decoded-audio verification, and (3) BLE re-enabled on B with zero duplicate replay and seamless return to live BLE. Requires internet/Nostr + Blossom connectivity on both lab phones (run standalone, not part of offline `all`) |
 | `file` | 1 KB broadcast file, receiver SHA-256 matches fixture |
 | `file_oversize` | broadcast file past the framed-file ceiling (`large_2m.bin`) is rejected sender-side, receiver sees nothing |
 | `file_private` | Noise-encrypted private file, digest match |
@@ -313,8 +315,10 @@ python3 tools/release_gate/mesh_lab.py scenario all \
 | `raw` | raw packet injection is accepted by the mesh |
 | `session_recovery` | force-stop B mid-session: identity persists, re-handshake, DMs flow again |
 | `identity_reset` | pm clear B mid-session: new identity, rediscovery, handshake, DMs |
+| `group` | private group invite, bidirectional messages, co-admin promote/demote, offline delivery, restart persistence, removal |
+| `crew` | Crew Mode over physical BLE (synthetic coordinates near 0°/0° only, never reading device GPS): silent unfragmented pins, offline pinless check-in queueing vs offline pin non-queueing/non-gossip, bidirectional SOS/At-meetup check-ins with pins, 15-pin burst without chat pollution, memory-only wipe on restart, and removal cleanup |
 | `bridge_gateway` | live BLE GATEWAY/BRIDGE capabilities & TLV `0x06` discovery, `TO_GATEWAY`/`FROM_GATEWAY` channel delivery, passive `FROM_BRIDGE` `#mesh` delivery, peer-cell adoption, `TO_BRIDGE` uplink, and disable teardown (synthetic geohash only) |
-| `all` | every scenario above in sequence |
+| `all` | every offline-capable scenario above in sequence (excludes `walkie_internet_fallback`) |
 
 Each run writes `<scenario>-evidence.json` to `--out` (digests, timings,
 session states, logcat excerpts on failure) and exits non-zero on failure.
@@ -343,8 +347,8 @@ See `TestHookDriver.kt` for the full command set (`ping`, `start`, `stop`,
 `whoami`, `set_nickname`, `scan`, `peers`, `connect`, `handshake`, `session`,
 `announce`, `broadcast_msg`, `dm_send`, `dm_recv`, `msg_recv`, `favorite_set`,
 `favorite_status`, `verification_set`, `verification_status`, `file_send`,
-`file_recv`, `file_cancel`, `ptt_send`, `ptt_recv`, `raw_send`, `ble`, `state`,
-`clear_results`).
+`file_recv`, `file_cancel`, `ptt_send`, `ptt_recv`, `walkie_tune`, `nostr_status`,
+`group_routes`, `raw_send`, `ble`, `state`, `clear_results`).
 
 ### Troubleshooting
 

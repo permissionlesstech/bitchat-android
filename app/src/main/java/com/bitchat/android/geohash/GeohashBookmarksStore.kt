@@ -48,11 +48,10 @@ class GeohashBookmarksStore private constructor(
         internal fun createForTest(context: Context): GeohashBookmarksStore =
             GeohashBookmarksStore(context.applicationContext, resolveNames = false)
 
-        private val allowedChars = "0123456789bcdefghjkmnpqrstuvwxyz".toSet()
         fun normalize(raw: String): String {
             return raw.trim().lowercase(Locale.US)
                 .replace("#", "")
-                .filter { allowedChars.contains(it) }
+                .filter(Geohash::isValidChar)
         }
     }
 
@@ -143,20 +142,6 @@ class GeohashBookmarksStore private constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load bookmark names")
         }
-    }
-
-    private fun persist() {
-        try {
-            val json = gson.toJson(_bookmarks.value)
-            prefs.edit().putString(STORE_KEY, json).apply()
-        } catch (_: Exception) {}
-    }
-
-    private fun persistNames() {
-        try {
-            val json = gson.toJson(_bookmarkNames.value)
-            prefs.edit().putString(NAMES_STORE_KEY, json).apply()
-        } catch (_: Exception) {}
     }
 
     // MARK: - Destructive Reset
