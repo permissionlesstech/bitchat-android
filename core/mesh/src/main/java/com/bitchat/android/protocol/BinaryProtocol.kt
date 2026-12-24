@@ -262,11 +262,6 @@ object BinaryProtocol {
                 return null
             }
 
-            // Per-type ceiling on the decoded payload, compressed or not, checked
-            // before any allocation: see PacketPayloadLimits for why one
-            // frame-wide cap is not enough.
-            val maxPayloadSize = PacketPayloadLimits.maxPayloadBytes(type)
-
             var expectedSize = headerSize + SENDER_ID_SIZE + payloadLength.toInt()
             if (hasRecipient) expectedSize += RECIPIENT_ID_SIZE
             var routeCount = 0
@@ -316,74 +311,12 @@ object BinaryProtocol {
                 }
             } else null
 
-            // Payload
-            // Kept so the packet can be re-encoded byte-identically (see WirePayload).
-            var receivedCompressed: ByteArray? = null
-            val payload = if (isCompressed) {
-                val lengthFieldBytes = if (version >= 2u.toUByte()) 4 else 2
-                if (payloadLength.toInt() < lengthFieldBytes) return null
-                
-                val originalSize = if (version >= 2u.toUByte()) {
-                    buffer.getInt()
-                } else {
-                    buffer.getShort().toUShort().toInt()
-                }
-
-                if (originalSize <= 0 || originalSize > maxPayloadSize) {
-                    Log.w(
-                        "BinaryProtocol",
-                        "Expanded payload size $originalSize for type $type is outside the allowed range 1..$maxPayloadSize"
-                    )
-                    return null
-                }
-                
-                // Compressed payload
-                val compressedSize = payloadLength.toInt() - lengthFieldBytes
-                if (compressedSize == 0) {
-                    Log.w("BinaryProtocol", "Compressed payload has no deflate bytes")
-                    return null
-                }
-                // Security check: Compression bomb protection
-                val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(type)
-                if (originalSize.toLong() > compressedSize.toLong() * maxDeflateRatio) {
-                    Log.w(
-                        "BinaryProtocol",
-                        "🚫 Impossible compression ratio for type $type: " +
-                            "$originalSize bytes from $compressedSize (max ${maxDeflateRatio}x)"
-                    )
-                    return null
-                }
-                
-                // Reserve the compressed copy plus expanded output before either allocation.
-                // Small packets share the memory pool; packets wait only while its budget is full.
-                val resourceBytes = compressedSize.toLong() + originalSize.toLong()
-                val expandedPayload = CompressionUtil.withDecompressionResources(resourceBytes) {
-                    val compressedPayload = ByteArray(compressedSize)
-                    buffer.get(compressedPayload)
-                    // Captured here so the allocation stays inside the reservation.
-                    receivedCompressed = compressedPayload
-                    decompress(compressedPayload, originalSize)
-                } ?: return null
-                if (expandedPayload.size != originalSize) {
-                    Log.w(
-                        "BinaryProtocol",
-                        "Expanded payload size ${expandedPayload.size} did not match declared size $originalSize"
-                    )
-                    return null
-                }
-                expandedPayload
+            val wirePayload = if (isCompressed) {
+                readCompressedPayload(buffer, version, type, payloadLength.toInt(), decompress)
             } else {
-                // Uncompressed payloads get the same ceiling, or a large frame
-                // could arrive as small compressed fragments and be reassembled.
-                if (payloadLength > maxPayloadSize.toUInt()) {
-                    Log.w("BinaryProtocol", "Payload for type $type is $payloadLength bytes (cap $maxPayloadSize)")
-                    return null
-                }
-                val payloadBytes = ByteArray(payloadLength.toInt())
-                buffer.get(payloadBytes)
-                payloadBytes
-            }
-            
+                readPlainPayload(buffer, type, payloadLength)
+            } ?: return null
+
             // Signature
             val signature = if (hasSignature) {
                 val signatureBytes = ByteArray(SIGNATURE_SIZE)
@@ -397,20 +330,99 @@ object BinaryProtocol {
                 senderID = senderID,
                 recipientID = recipientID,
                 timestamp = timestamp,
-                payload = payload,
+                payload = wirePayload.forPayload,
                 signature = signature,
                 ttl = ttl,
                 route = route,
-                wirePayload = WirePayload(
-                    bytes = receivedCompressed ?: payload,
-                    compressed = receivedCompressed != null,
-                    forPayload = payload
-                )
+                wirePayload = wirePayload
             )
             
         } catch (e: Exception) {
             Log.e("BinaryProtocol", "Error decoding packet: ${e.message}")
             return null
         }
+    }
+
+    /**
+     * Reads and inflates a compressed payload, or returns null when it breaks a limit.
+     *
+     * Every check runs before any allocation: see [PacketPayloadLimits] for why one frame-wide cap
+     * is not enough.
+     */
+    private fun readCompressedPayload(
+        buffer: ByteBuffer,
+        version: UByte,
+        type: UByte,
+        payloadLength: Int,
+        decompress: (ByteArray, Int) -> ByteArray?
+    ): WirePayload? {
+        val maxPayloadSize = PacketPayloadLimits.maxPayloadBytes(type)
+        val lengthFieldBytes = if (version >= 2u.toUByte()) 4 else 2
+        if (payloadLength < lengthFieldBytes) return null
+
+        val originalSize = if (version >= 2u.toUByte()) {
+            buffer.getInt()
+        } else {
+            buffer.getShort().toUShort().toInt()
+        }
+
+        if (originalSize <= 0 || originalSize > maxPayloadSize) {
+            Log.w(
+                "BinaryProtocol",
+                "Expanded payload size $originalSize for type $type is outside the allowed range 1..$maxPayloadSize"
+            )
+            return null
+        }
+
+        val compressedSize = payloadLength - lengthFieldBytes
+        if (compressedSize == 0) {
+            Log.w("BinaryProtocol", "Compressed payload has no deflate bytes")
+            return null
+        }
+        // Security check: Compression bomb protection
+        val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(type)
+        if (originalSize.toLong() > compressedSize.toLong() * maxDeflateRatio) {
+            Log.w(
+                "BinaryProtocol",
+                "🚫 Impossible compression ratio for type $type: " +
+                    "$originalSize bytes from $compressedSize (max ${maxDeflateRatio}x)"
+            )
+            return null
+        }
+
+        // Reserve the compressed copy plus expanded output before either allocation.
+        // Small packets share the memory pool; packets wait only while its budget is full.
+        val resourceBytes = compressedSize.toLong() + originalSize.toLong()
+        val payload = CompressionUtil.withDecompressionResources(resourceBytes) {
+            val compressedPayload = ByteArray(compressedSize)
+            buffer.get(compressedPayload)
+            decompress(compressedPayload, originalSize)?.let { expanded ->
+                // The received bytes are kept so the packet can be re-encoded byte-identically.
+                WirePayload(bytes = compressedPayload, compressed = true, forPayload = expanded)
+            }
+        } ?: return null
+        if (payload.forPayload.size != originalSize) {
+            Log.w(
+                "BinaryProtocol",
+                "Expanded payload size ${payload.forPayload.size} did not match declared size $originalSize"
+            )
+            return null
+        }
+        return payload
+    }
+
+    /**
+     * Uncompressed payloads get the same per-type ceiling, or a large frame could arrive as small
+     * compressed fragments and be reassembled.
+     */
+    private fun readPlainPayload(buffer: ByteBuffer, type: UByte, payloadLength: UInt): WirePayload? {
+        val maxPayloadSize = PacketPayloadLimits.maxPayloadBytes(type)
+        if (payloadLength > maxPayloadSize.toUInt()) {
+            Log.w("BinaryProtocol", "Payload for type $type is $payloadLength bytes (cap $maxPayloadSize)")
+            return null
+        }
+        val payload = ByteArray(payloadLength.toInt())
+        buffer.get(payload)
+        return WirePayload(bytes = payload, compressed = false, forPayload = payload)
     }
 }
