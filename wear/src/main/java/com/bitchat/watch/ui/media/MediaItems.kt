@@ -160,21 +160,14 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
     val liveIDs by com.bitchat.android.features.voice.LiveVoiceManager
         .getInstance(context).liveMessageIDs.collectAsState()
     val isLive = messageID != null && messageID in liveIDs
-    var samples by remember { mutableStateOf(VoiceWaveformCache.get(path)) }
+    var samples by remember(path) { mutableStateOf(VoiceWaveformCache.get(path)) }
     var progress by remember(path) { mutableFloatStateOf(0f) }
     val player = remember(path) { VoiceNotePlayer(context) }
     val playing = player.isPlaying
     val durationMs = player.durationMs
 
     LaunchedEffect(path) {
-        if (samples == null) {
-            AudioWaveformExtractor.extractAsync(path) { extracted ->
-                if (extracted != null) {
-                    VoiceWaveformCache.put(path, extracted)
-                    samples = extracted
-                }
-            }
-        }
+        if (samples == null) samples = AudioWaveformExtractor.read(path)
     }
 
     DisposableEffect(player) {

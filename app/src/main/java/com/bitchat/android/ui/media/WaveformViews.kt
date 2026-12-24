@@ -8,11 +8,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
@@ -69,36 +70,15 @@ fun WaveformPreview(
     playedColor: Color = (LocalPaperBubbleStyle.current?.content ?: MaterialTheme.colorScheme.onSurface),
     sendingColor: Color = playedColor,
     bars: Int = 36,
-    onLoaded: ((FloatArray) -> Unit)? = null,
     onSeek: ((Float) -> Unit)? = null,
     onLongPress: (() -> Unit)? = null
 ) {
-    val cached = remember(path) { VoiceWaveformCache.get(path) }
-    // Filled at once from the cache, so a note seen before never flashes empty.
-    val stateSamples = remember(path) {
-        mutableStateListOf<Float>().apply { cached?.let { addAll(it.atMost120().toList()) } }
-    }
+    val samples = rememberWaveform(path)
     val progress = (sendProgress ?: playbackProgress)?.coerceIn(0f, 1f) ?: 0f
-    LaunchedEffect(cached) {
-        if (cached != null) {
-            val normalized = cached.atMost120().toList()
-            if (stateSamples.toList() != normalized) {
-                stateSamples.clear(); stateSamples.addAll(normalized)
-            }
-        } else {
-            AudioWaveformExtractor.extractAsync(path, sampleCount = 120) { arr ->
-                if (arr != null) {
-                    VoiceWaveformCache.put(path, arr)
-                    stateSamples.clear(); stateSamples.addAll(arr.toList())
-                    onLoaded?.invoke(arr)
-                }
-            }
-        }
-    }
     WaveformCanvas(
         modifier = modifier,
-        samples = stateSamples,
-        fillProgress = if (stateSamples.isEmpty()) 0f else progress,
+        samples = samples,
+        fillProgress = if (samples.isEmpty()) 0f else progress,
         baseColor = baseColor,
         fillColor = when {
             sendProgress != null -> sendingColor
@@ -108,6 +88,23 @@ fun WaveformPreview(
         onSeek = onSeek,
         onLongPress = onLongPress
     )
+}
+
+/**
+ * The waveform of the note at [path], empty until it is known. A row can change files: a live note
+ * moves from the file it streams into to its recording, and then to the finished note.
+ */
+@Composable
+internal fun rememberWaveform(
+    path: String,
+    read: suspend (String) -> FloatArray? = AudioWaveformExtractor::read,
+): List<Float> {
+    // Filled at once from the cache, so a note seen before never flashes empty.
+    var samples by remember(path) { mutableStateOf(VoiceWaveformCache.get(path)) }
+    LaunchedEffect(path) {
+        if (samples == null) samples = read(path)
+    }
+    return remember(samples) { samples?.atMost120()?.asList().orEmpty() }
 }
 
 private fun FloatArray.atMost120(): FloatArray = if (size != 120) resampleWave(this, 120) else this
