@@ -325,10 +325,6 @@ object NostrBackgroundRuntime {
                     },
                     liveLocationToken = liveLocationToken
                 )
-                GeohashAliasRegistry.put(
-                    "nostr_${identity.publicKeyHex.take(16)}",
-                    identity.publicKeyHex
-                )
             }
 
             if (liveLocationToken == null) {

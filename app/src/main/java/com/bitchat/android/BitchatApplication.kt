@@ -81,6 +81,12 @@ class BitchatApplication : Application() {
             com.bitchat.android.favorites.FavoritesPersistenceService.initialize(this)
         } catch (_: Exception) { }
 
+        // Restoring conversations looks up who location-channel DMs are with, and drops the records
+        // of those that are gone.
+        try {
+            com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
+        } catch (_: Exception) { }
+
         // Restore private conversations before background transports can deliver new messages.
         // AppStateStore merges any in-flight arrivals by message ID, so startup cannot replace
         // newer transport state with an older database snapshot.
@@ -111,10 +117,8 @@ class BitchatApplication : Application() {
             com.bitchat.android.wifiaware.WifiAwareController.initialize(this, enabled)
         } catch (_: Exception) { }
 
-        // Initialize Geohash Registries and encrypted Nostr peer interop store for persistence
+        // Initialize the encrypted Nostr peer interop store for persistence
         try {
-            com.bitchat.android.nostr.GeohashAliasRegistry.initialize(this)
-            com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
             com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }
 

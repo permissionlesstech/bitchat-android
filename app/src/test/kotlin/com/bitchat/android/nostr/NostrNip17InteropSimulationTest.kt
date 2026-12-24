@@ -77,7 +77,6 @@ class NostrNip17InteropSimulationTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         AppStateStore.clear()
-        GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
 
         val app = RuntimeEnvironment.getApplication()
@@ -104,7 +103,6 @@ class NostrNip17InteropSimulationTest {
         MessageRouter.disableSchedulerForTesting = false
         NostrPeerInteropStore.shared.resetForTesting()
         ContactDirectory.accountDmPubkeyProvider = { null }
-        GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
         AppStateStore.clear()
         AppStateStore.setConversationRepositoryForTest(null)
@@ -202,7 +200,7 @@ class NostrNip17InteropSimulationTest {
         )
         // Must NOT contaminate geohash registries!
         assertNull(GeohashConversationRegistry.get(expectedConvKey))
-        assertFalse(GeohashAliasRegistry.contains(expectedConvKey))
+        assertNull(GeohashConversationRegistry.pubkey(expectedConvKey))
         // Zero BitChat DELIVERED / READ ACKs sent!
         assertTrue(accountOutbound.isEmpty())
         assertTrue(geohashOutbound.isEmpty())
@@ -481,7 +479,7 @@ class NostrNip17InteropSimulationTest {
 
         val convKey = "nostr_${geoSender.publicKeyHex.take(16)}"
         assertEquals("zzzzzz", GeohashConversationRegistry.get(convKey))
-        assertEquals(geoSender.publicKeyHex, GeohashAliasRegistry.get(convKey))
+        assertEquals(geoSender.publicKeyHex, GeohashConversationRegistry.pubkey(convKey))
         assertEquals("hello geo nip44", state.getPrivateChatsValue()[convKey]?.single()?.content)
         // Account interop store must remain completely untouched!
         assertNull(NostrPeerInteropStore.shared.mode(geoSender.publicKeyHex))
@@ -576,8 +574,7 @@ class NostrNip17InteropSimulationTest {
         // Geohash DM with a source geohash routes over geohash Nostr path
         val geoPeer = NostrIdentity.generate()
         val geoConvKey = "nostr_${geoPeer.publicKeyHex.take(16)}"
-        GeohashAliasRegistry.put(geoConvKey, geoPeer.publicKeyHex)
-        GeohashConversationRegistry.set(geoConvKey, "zzzzzz")
+        GeohashConversationRegistry.set(geoConvKey, "zzzzzz", geoPeer.publicKeyHex)
         val geoRoute = router.sendPrivate("hello geo", geoConvKey, "GeoPeer", "msg-geo-1")
         assertEquals(MessageRouter.RouteResult.NOSTR, geoRoute)
         assertFalse(router.canReachOverInternet(geoConvKey))

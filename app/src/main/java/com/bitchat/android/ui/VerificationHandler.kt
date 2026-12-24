@@ -11,7 +11,7 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.noise.NoiseSession
-import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.util.dataFromHexString
@@ -289,7 +289,7 @@ class VerificationHandler(
                     favorite?.peerNoisePublicKey?.let { fingerprintFromNoiseBytes(it) }
                 }
                 peerID.startsWith("nostr_") -> {
-                    val pubHex = GeohashAliasRegistry.get(peerID)
+                    val pubHex = GeohashConversationRegistry.pubkey(peerID)
                     val noiseKey = pubHex?.let {
                         FavoritesPersistenceService.shared.findNoiseKey(it)
                     }
@@ -301,14 +301,9 @@ class VerificationHandler(
                 peerID.startsWith("nostr:") -> {
                     val prefix = peerID.removePrefix("nostr:").trim().lowercase()
                     if (prefix.isEmpty()) return null
-                    val pubHex = GeohashAliasRegistry
-                        .snapshot()
-                        .values
-                        .asSequence()
-                        .map { it.lowercase() }
-                        .filter { it.startsWith(prefix) }
-                        .distinct()
-                        .singleOrNull()
+                    val pubHex = GeohashConversationRegistry
+                        .pubkeys()
+                        .singleOrNull { it.startsWith(prefix) }
                     val noiseKey = pubHex?.let(findNoiseKeyByNostrPubkey)
                     noiseKey?.let {
                         val noiseHex = it.hexEncodedString()

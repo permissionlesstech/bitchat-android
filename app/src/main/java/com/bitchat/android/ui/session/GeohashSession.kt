@@ -14,7 +14,6 @@ import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.GeohashMessageHandler
 import com.bitchat.android.nostr.GeohashRepository
@@ -156,7 +155,6 @@ class GeohashSession @Inject constructor(
      */
     fun panicReleaseRelays() {
         repo.clearAll()
-        GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
         runCatching { com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic() }
         runCatching { com.bitchat.android.nostr.DmRelayListPublisher.getInstance(application).clear() }
@@ -294,14 +292,15 @@ class GeohashSession @Inject constructor(
     fun isPersonTeleported(pubkeyHex: String): Boolean = repo.isPersonTeleported(pubkeyHex)
 
     fun startGeohashDM(pubkeyHex: String, onStartPrivateChat: (String) -> Unit) {
-        val convKey = "nostr_${pubkeyHex.take(16)}"
-        repo.putNostrKeyMapping(convKey, pubkeyHex)
+        val normalizedPubkey = pubkeyHex.lowercase()
+        val convKey = "nostr_${normalizedPubkey.take(16)}"
+        repo.putNostrKeyMapping(convKey, normalizedPubkey)
         val current = state.selectedLocationChannel.value
         val gh = (current as? ChannelID.Location)?.channel?.geohash
         if (!gh.isNullOrEmpty()) {
             repo.setConversationGeohash(convKey, gh)
-            GeohashConversationRegistry.set(convKey, gh)
         }
+        GeohashConversationRegistry.set(convKey, gh, normalizedPubkey)
         onStartPrivateChat(convKey)
         Log.d(TAG, "🗨️ Started geohash DM")
     }

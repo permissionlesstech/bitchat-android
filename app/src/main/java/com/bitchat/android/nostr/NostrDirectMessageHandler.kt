@@ -382,9 +382,8 @@ class NostrDirectMessageHandler(
         }
 
         repo.putNostrKeyMapping(convKey, senderPubkey)
-        GeohashAliasRegistry.put(convKey, senderPubkey)
         repo.setConversationGeohash(convKey, geohash)
-        GeohashConversationRegistry.set(convKey, geohash)
+        GeohashConversationRegistry.set(convKey, geohash, senderPubkey)
 
         // Ensure sender appears in geohash people list even if they haven't posted publicly yet
         val cached = repo.getCachedNickname(senderPubkey)

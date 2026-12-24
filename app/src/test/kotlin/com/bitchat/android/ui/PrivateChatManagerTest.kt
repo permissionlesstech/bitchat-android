@@ -8,7 +8,6 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrPeerInteropStore
@@ -74,7 +73,6 @@ class PrivateChatManagerTest {
         runCatching { FavoritesPersistenceService.resetForTesting() }
         NostrPeerInteropStore.shared.resetForTesting()
         GeohashConversationRegistry.clear()
-        GeohashAliasRegistry.clear()
         PeerFingerprintManager.getInstance().clearAllFingerprints()
         DataManager(RuntimeEnvironment.getApplication()).clearAllData()
         AppStateStore.clear()
@@ -408,7 +406,7 @@ class PrivateChatManagerTest {
 
         val geoIdentity = NostrIdentity.generate()
         val geoAlias = "nostr_${geoIdentity.publicKeyHex.take(16)}"
-        GeohashAliasRegistry.put(geoAlias, geoIdentity.publicKeyHex)
+        GeohashConversationRegistry.set(geoAlias, "zzzzzz", geoIdentity.publicKeyHex)
 
         val accountIdentity = NostrIdentity.generate()
         val accountAlias = "nostr_${accountIdentity.publicKeyHex.take(16)}"
@@ -433,7 +431,7 @@ class PrivateChatManagerTest {
         dataManager.addGeohashBlockedUser(favNostrIdentity.publicKeyHex)
         dataManager.addGeohashBlockedUser(directIdentity.publicKeyHex)
 
-        assertTrue("GeohashAliasRegistry alias must report blocked", manager.isPeerBlocked(geoAlias))
+        assertTrue("Geohash DM alias must report blocked", manager.isPeerBlocked(geoAlias))
         assertTrue("AccountNostrConversations alias must report blocked", manager.isPeerBlocked(accountAlias))
         assertTrue("ContactDirectory nostrPubkey must report blocked", manager.isPeerBlocked(favContactID))
         assertTrue("Direct 64-hex Nostr pubkey must report blocked", manager.isPeerBlocked(directIdentity.publicKeyHex))

@@ -6,6 +6,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,7 +85,13 @@ object AppStateStore {
     fun initializeConversationPersistence(context: Context) {
         val repository = ConversationRepository.getInstance(context.applicationContext)
         conversationRepository = repository
-        repository.initialize(::restorePrivateConversations)
+        repository.initialize { snapshot ->
+            GeohashConversationRegistry.retainStored(
+                snapshot.chats.keys,
+                ContactDirectory::canonicalConversationId
+            )
+            restorePrivateConversations(snapshot)
+        }
     }
 
     /**

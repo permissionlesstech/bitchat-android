@@ -13,7 +13,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.nostr.AccountNostrConversations
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
@@ -113,7 +112,7 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
     val unknownName = stringResource(R.string.unknown)
     val name = remember(peerID, peerNicknames, contact, favoriteName, geohash, unknownName) {
         if (geohash != null) {
-            GeohashAliasRegistry.get(peerID)?.takeIf(String::isNotEmpty)
+            GeohashConversationRegistry.pubkey(peerID)?.takeIf(String::isNotEmpty)
                 ?.let { viewModel.displayNameForGeohashConversation(it, geohash) }
                 ?: peerNicknames[peerID]
                 ?: unknownName
@@ -153,7 +152,7 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
         fingerprint = fingerprint,
         name = name,
         title = if (geohash != null) RtlBidiHelper.isolateLtr("#$geohash/@$name") else name,
-        identity = (accountNostrPubkey ?: GeohashAliasRegistry.get(peerID)?.takeIf { isNostrPeer })
+        identity = (accountNostrPubkey ?: GeohashConversationRegistry.pubkey(peerID)?.takeIf { isNostrPeer })
             ?.let(viewModel::peerIdentityForNostrPubkey)
             ?: viewModel.peerIdentityForMeshPeer(peerID),
         isNostrPeer = isNostrPeer,
