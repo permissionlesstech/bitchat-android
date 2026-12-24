@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,15 +51,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.features.voice.VoiceWaveformCache
+import com.bitchat.android.features.voice.resampleWave
 import com.bitchat.watch.ui.theme.ChatVisualTokens
+import com.bitchat.watch.ui.WearReveal
+import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.roundFitSize
+import com.bitchat.watch.ui.wearTween
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.delay
@@ -170,6 +177,12 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
         if (samples == null) samples = AudioWaveformExtractor.read(path)
     }
 
+    // Outlives the path, which changes when a live note is complete: the bars it had stay until
+    // the new ones are read.
+    val wave = remember { EasedWave(samples) }
+    val waveSpec = wearTween<Float>(BitchatMotion.STANDARD_MS)
+    LaunchedEffect(samples) { samples?.let { wave.easeTo(it, waveSpec) } }
+
     DisposableEffect(player) {
         player.open(path)
         onDispose(player::release)
@@ -192,7 +205,7 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isLive) {
+        WearReveal(isLive, style = PaperRevealStyle.Inline) {
             Text(
                 text = "LIVE",
                 color = palette.accentOrange,
@@ -208,15 +221,17 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
                 .clickable(onClick = player::toggle),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = if (playing) "Pause" else "Play",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(16.dp)
-            )
+            WearSwap(playing) {
+                Icon(
+                    imageVector = if (it) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (it) "Pause" else "Play",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
-        WaveformBars(
-            samples = samples,
+        WaveformCanvas(
+            bar = wave::bar,
             progress = progress,
             modifier = Modifier
                 .padding(start = 6.dp)
@@ -242,13 +257,49 @@ fun WaveformBars(
     activeColor: Color,
     inactiveColor: Color
 ) {
+    val values = remember(samples) { waveBars(samples) }
+    WaveformCanvas({ values[it] }, progress, modifier, activeColor, inactiveColor)
+}
+
+private const val WAVE_BARS = 32
+
+/** As many bars as are drawn; all alike until there are [samples]. */
+private fun waveBars(samples: FloatArray?): FloatArray =
+    samples?.let { resampleWave(it, WAVE_BARS) } ?: FloatArray(WAVE_BARS) { 0.3f }
+
+/** A voice note's bars, easing from what they show to what was read from the file. */
+internal class EasedWave(samples: FloatArray?) {
+    private var from = waveBars(samples)
+    private var to = from
+    private val progress = Animatable(1f)
+
+    /** Read while drawing only, so that easing recomposes nothing. */
+    fun bar(index: Int): Float = lerp(from[index], to[index], progress.value)
+
+    suspend fun easeTo(samples: FloatArray, spec: FiniteAnimationSpec<Float>) {
+        val next = waveBars(samples)
+        if (next.contentEquals(to)) return
+        val shown = FloatArray(WAVE_BARS, ::bar)
+        progress.snapTo(0f)
+        from = shown
+        to = next
+        progress.animateTo(1f, spec)
+    }
+}
+
+@Composable
+private fun WaveformCanvas(
+    bar: (Int) -> Float,
+    progress: Float,
+    modifier: Modifier,
+    activeColor: Color,
+    inactiveColor: Color
+) {
     Canvas(modifier = modifier) {
-        val bars = 32
-        val values = samples?.let { com.bitchat.android.features.voice.resampleWave(it, bars) }
-            ?: FloatArray(bars) { 0.3f }
+        val bars = WAVE_BARS
         val barWidth = size.width / (bars * 2 - 1)
         for (i in 0 until bars) {
-            val v = values.getOrElse(i) { 0f }.coerceIn(0.08f, 1f)
+            val v = bar(i).coerceIn(0.08f, 1f)
             val barHeight = size.height * v
             val x = i * barWidth * 2
             drawRoundRect(
