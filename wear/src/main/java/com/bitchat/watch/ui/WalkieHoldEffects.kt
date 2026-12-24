@@ -13,14 +13,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.bitchat.android.ui.walkie.WalkieOutcome
+import com.bitchat.android.ui.walkie.WalkieTalkieRules
 import com.bitchat.android.ui.walkie.WalkieTransmitState
 import com.bitchat.android.ui.walkie.WalkieTransmitter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-private const val OUTCOME_VISIBLE_MS = 1_400L
 
 /** The microphone never outlives the page, the screen, or the app being in front. */
 @Composable
@@ -82,7 +81,7 @@ internal fun WalkieOutcomeFeedback(transmitter: WalkieTransmitter, hold: WalkieH
                     }
                 }
             }
-            delay(OUTCOME_VISIBLE_MS)
+            delay(WalkieTalkieRules.OUTCOME_VISIBLE_MS)
             hold.outcome = null
         }
     }

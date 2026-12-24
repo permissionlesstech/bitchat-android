@@ -45,6 +45,17 @@ class WalkieTalkieRulesTest {
     }
 
     @Test
+    fun holdStreamsLiveOnlyWhileALiveRecordingIsOnAirOrInItsTail() {
+        assertTrue(WalkieTalkieRules.isStreamingLive(WalkieTransmitState.OnAir(startedAtMs = 1L, isLive = true)))
+        assertTrue(WalkieTalkieRules.isStreamingLive(WalkieTransmitState.Sending(isLive = true)))
+
+        assertFalse(WalkieTalkieRules.isStreamingLive(WalkieTransmitState.OnAir(startedAtMs = 1L, isLive = false)))
+        assertFalse(WalkieTalkieRules.isStreamingLive(WalkieTransmitState.Sending(isLive = false)))
+        assertFalse(WalkieTalkieRules.isStreamingLive(WalkieTransmitState.Starting))
+        assertFalse(WalkieTalkieRules.isStreamingLive(WalkieTransmitState.Idle))
+    }
+
+    @Test
     fun publicMeshListensOnlyToPublicBursts() {
         val talkers = listOf(
             LiveTalker("aabbccddeeff0011", "alice", LiveVoiceScope.DIRECT_MESSAGE),

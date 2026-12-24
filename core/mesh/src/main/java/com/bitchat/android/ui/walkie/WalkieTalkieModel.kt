@@ -70,6 +70,9 @@ object WalkieTalkieRules {
     /** The final stretch in which the progress ring warns that the cap is near. */
     const val WARNING_WINDOW_MS = 10_000L
 
+    /** How long an outcome ("sent", "canceled") stays on screen before the status returns. */
+    const val OUTCOME_VISIBLE_MS = 1_400L
+
     @JvmOverloads
     fun readiness(
         liveVoiceEnabled: Boolean,
@@ -80,6 +83,13 @@ object WalkieTalkieRules {
         canStreamLive -> WalkieReadiness.LIVE
         canReachInternet -> WalkieReadiness.INTERNET
         else -> WalkieReadiness.VOICE_NOTE
+    }
+
+    /** True while a hold streams to listeners as it is spoken, its release tail included. */
+    fun isStreamingLive(state: WalkieTransmitState): Boolean = when (state) {
+        is WalkieTransmitState.OnAir -> state.isLive
+        is WalkieTransmitState.Sending -> state.isLive
+        else -> false
     }
 
     /** The person currently talking into [target], if any. The newest talker wins. */

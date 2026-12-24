@@ -21,9 +21,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** How long an outcome ("sent", "canceled") stays on screen before the status returns. */
-private const val OUTCOME_VISIBLE_MS = 1_400L
-
 /** The transmitter of the tuned [channel]: retuning makes a new one. */
 @Composable
 internal fun rememberWalkieTransmitter(
@@ -116,7 +113,7 @@ internal fun WalkieOutcomeFeedback(
                     }
                 }
             }
-            delay(OUTCOME_VISIBLE_MS)
+            delay(WalkieTalkieRules.OUTCOME_VISIBLE_MS)
             hold.outcome = null
         }
     }

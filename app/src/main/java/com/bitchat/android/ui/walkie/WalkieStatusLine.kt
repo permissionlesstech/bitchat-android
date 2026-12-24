@@ -23,11 +23,7 @@ internal fun walkieStatusLine(
 ): WalkieStatusLine {
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalPaperPalette.current
-    val isLive = when (transmitState) {
-        is WalkieTransmitState.OnAir -> transmitState.isLive
-        is WalkieTransmitState.Sending -> transmitState.isLive
-        else -> false
-    }
+    val isLive = WalkieTalkieRules.isStreamingLive(transmitState)
     val readiness = status.readiness
     val talker = status.talker
     val headline: Pair<String, Color>? = when {

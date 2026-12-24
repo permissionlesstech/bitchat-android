@@ -21,7 +21,6 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.walkie.WalkieReadiness
 import com.bitchat.android.ui.walkie.WalkieTalkieRules
 import com.bitchat.android.ui.walkie.WalkieTarget
-import com.bitchat.android.ui.walkie.WalkieTransmitState
 import com.bitchat.android.ui.walkie.WalkieTransmitter
 import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -81,11 +80,7 @@ fun WalkieTalkieScreen(
     WalkieOutcomeFeedback(transmitter, hold)
     WalkieHoldClock(transmitState, hold)
 
-    val isLive = when (val state = transmitState) {
-        is WalkieTransmitState.OnAir -> state.isLive
-        is WalkieTransmitState.Sending -> state.isLive
-        else -> false
-    }
+    val isLive = WalkieTalkieRules.isStreamingLive(transmitState)
     val mode = hold.mode(transmitState, someoneTalking = talker != null)
     val nearLimit = mode == WalkieMode.ON_AIR && hold.pastWarning
     val accent = when (mode) {
