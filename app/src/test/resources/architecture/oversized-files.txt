@@ -37,7 +37,6 @@
 728 app/src/main/java/com/bitchat/android/ui/reactions/emoji/EmojiPickerSheet.kt
 724 app/src/main/java/com/bitchat/android/ui/globe/GlobeRenderer.kt
 716 app/src/main/java/com/bitchat/android/ui/placefeed/PlaceFeedPostCard.kt
-710 core/mesh/src/main/java/com/bitchat/android/diagnostics/DebugSettingsManager.kt
 692 app/src/main/java/com/bitchat/android/geohash/LocationChannelManager.kt
 687 app/src/main/java/com/bitchat/android/chat/PrivateChatManager.kt
 685 app/src/main/java/com/bitchat/android/ui/LocationChannelsSheet.kt
