@@ -1,4 +1,3 @@
 # Source files over the limit in FileSizeTest, with the size they may not exceed.
 # Shrink or split a file instead of raising its number.
-1036 app/src/main/java/com/bitchat/android/ui/MeshPeerListSheet.kt
 1030 app/src/main/java/com/bitchat/android/core/ui/component/paper/PaperIcons.kt
