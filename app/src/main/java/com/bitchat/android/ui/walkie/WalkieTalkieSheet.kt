@@ -4,47 +4,21 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
-import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.animatePaperColorAsState
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,40 +26,23 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -100,8 +57,8 @@ import com.bitchat.android.onboarding.NearbyStatus
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.NearbyOffCard
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.media.VoiceNotePlayback
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
@@ -109,31 +66,22 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.exp
 
 /** How long an outcome ("sent", "canceled") stays on screen before the status returns. */
 private const val OUTCOME_VISIBLE_MS = 1_400L
 
-/** After the last sound the tape keeps scrolling this long, so it drains off screen, then rests. */
-private const val RIVER_DRAIN_MS = 30_000L
-
-/** Roughly how long a sound stays visible on the tape before it scrolls off the left edge. */
-private const val RIVER_VISIBLE_MS = 12_000L
-
-/** A discarded take shows as a grey ghost this long, then fades away over [GHOST_FADE_MS]. */
-private const val GHOST_HOLD_MS = 900L
-private const val GHOST_FADE_MS = 700
-
-/** Level smoothing for the tape: quick to rise with a syllable, slower to fall after it. */
-private const val ATTACK_MS = 30f
-private const val RELEASE_MS = 140f
-
-/** Each of your takes is its own voice on the tape, so a discarded one can fade on its own. */
-private const val TAKE_VOICE_PREFIX = "self:"
-
-/** The light beside the channel name: a live link, a voice-note-only link, or still looking. */
-private enum class LinkLamp { LIVE, NOTE, SEARCHING }
-
+/**
+ * The phone's walkie-talkie, styled as a piece of radio hardware.
+ *
+ * A rail of glass chips across the top switches between `#mesh`, the private groups and every
+ * nearby person, a
+ * recessed screen shows one shared waveform where each voice draws in its own colour as it is
+ * heard (or a radar sweep while no one is in range), and a round transmit puck across the bottom
+ * is the talk key. Hold it to talk: audio streams to listeners as it is spoken (when a live route
+ * exists) and the finished note lands in that conversation on release, exactly as from the
+ * composer's microphone. Slide up off the key before letting go to cancel. Incoming live voice on
+ * the tuned channel plays aloud and draws onto the waveform.
+ */
 @Composable
 fun WalkieTalkieContent(
     initialTarget: WalkieTarget,
@@ -250,8 +198,7 @@ fun WalkieTalkieContent(
         )
     }
     val transmitState by transmitter.state.collectAsStateWithLifecycle()
-    var cancelArmed by remember { mutableStateOf(false) }
-    var outcome by remember { mutableStateOf<WalkieOutcome?>(null) }
+    val hold = remember { WalkieHoldState() }
 
     // Never leave the microphone open behind a closed sheet or a retuned channel.
     DisposableEffect(transmitter) {
@@ -276,60 +223,37 @@ fun WalkieTalkieContent(
         onDispose { view.keepScreenOn = previous }
     }
 
-    // ---- The shared waveform: one strip per channel, recorded only while it is tuned. ----
-    val rivers = remember { HashMap<String, WalkieRiverBuffer>() }
-    val river = rivers.getOrPut(channel.channelKey) { WalkieRiverBuffer() }
-    val riverStyles = remember { HashMap<String, RiverVoiceStyle>() }
-
-    // The take on air now, or the last one until its outcome arrives.
-    val take = remember { arrayOfNulls<String>(1) }
-    (transmitState as? WalkieTransmitState.OnAir)?.let { take[0] = TAKE_VOICE_PREFIX + it.startedAtMs }
-    val currentTake = take[0]
-
-    // Thrown-away takes: grey ghosts fading out (1 to 0), then wiped from the tape.
-    val ghosts = remember { mutableStateMapOf<String, Float>() }
-    fun discardTake(voice: String) {
-        if (voice in ghosts) return
-        ghosts[voice] = 1f
-        scope.launch {
-            delay(GHOST_HOLD_MS)
-            animate(1f, 0f, animationSpec = tween(GHOST_FADE_MS)) { value, _ -> ghosts[voice] = value }
-            rivers.values.forEach { it.erase(it.voiceId(voice)) }
-            ghosts.remove(voice)
-        }
-    }
-    fun eraseTake(voice: String) {
-        rivers.values.forEach { it.erase(it.voiceId(voice)) }
-    }
+    // ---- The shared waveform ----
+    val tape = remember { WalkieTape(scope) }
+    val river = tape.riverOf(channel.channelKey)
+    (transmitState as? WalkieTransmitState.OnAir)?.let { tape.startTake(it.startedAtMs) }
+    val currentTake = tape.currentTake
 
     // Outcome feedback: a haptic now, a ripple or a shake on the key, and a short-lived status.
     // A hold too short to send leaves no words and no trace on the tape, only the double tick.
-    val sentPulse = remember { Animatable(1f) }
-    val shake = remember { Animatable(0f) }
     LaunchedEffect(transmitter) {
-        take[0] = null
+        tape.finishTake()
         transmitter.outcomes.collectLatest { result ->
-            val finished = take[0]
-            take[0] = null
-            outcome = result.takeUnless { it == WalkieOutcome.TOO_SHORT }
+            val finished = tape.finishTake()
+            hold.outcome = result.takeUnless { it == WalkieOutcome.TOO_SHORT }
             when (result) {
                 WalkieOutcome.SENT, WalkieOutcome.SENT_AT_LIMIT -> {
                     haptics.perform(WalkieHaptic.SENT)
                     launch {
-                        sentPulse.snapTo(0f)
-                        sentPulse.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+                        hold.sentPulse.snapTo(0f)
+                        hold.sentPulse.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
                     }
                 }
                 WalkieOutcome.CANCELED -> {
                     haptics.perform(WalkieHaptic.REJECT)
-                    finished?.let(::discardTake)
+                    finished?.let(tape::discardTake)
                 }
                 WalkieOutcome.TOO_SHORT, WalkieOutcome.FAILED -> {
                     haptics.perform(WalkieHaptic.REJECT)
-                    finished?.let(::eraseTake)
+                    finished?.let(tape::eraseTake)
                     launch {
-                        shake.snapTo(0f)
-                        shake.animateTo(
+                        hold.shake.snapTo(0f)
+                        hold.shake.animateTo(
                             0f,
                             keyframes {
                                 durationMillis = 360
@@ -344,25 +268,23 @@ fun WalkieTalkieContent(
                 }
             }
             delay(OUTCOME_VISIBLE_MS)
-            outcome = null
+            hold.outcome = null
         }
     }
 
-    // Elapsed time drives the time ring every frame, but the readouts change only once a second.
-    var elapsedMs by remember { mutableLongStateOf(0L) }
     val onAir = transmitState as? WalkieTransmitState.OnAir
     LaunchedEffect(onAir?.startedAtMs) {
         if (onAir == null) return@LaunchedEffect
         // The second half of the key's two-stage feel: the microphone is open now.
         haptics.perform(WalkieHaptic.MIC_OPEN)
         while (isActive) {
-            withFrameMillis { elapsedMs = System.currentTimeMillis() - onAir.startedAtMs }
+            withFrameMillis { hold.elapsedMs = System.currentTimeMillis() - onAir.startedAtMs }
         }
     }
     LaunchedEffect(transmitState) {
         if (transmitState == WalkieTransmitState.Idle) {
-            cancelArmed = false
-            elapsedMs = 0L
+            hold.cancelArmed = false
+            hold.elapsedMs = 0L
         }
     }
 
@@ -374,13 +296,11 @@ fun WalkieTalkieContent(
     val isTransmitting = transmitState != WalkieTransmitState.Idle
     val keyMode = when {
         transmitState is WalkieTransmitState.Sending -> KeyMode.SENDING
-        transmitState is WalkieTransmitState.OnAir && cancelArmed -> KeyMode.CANCEL_ARMED
+        transmitState is WalkieTransmitState.OnAir && hold.cancelArmed -> KeyMode.CANCEL_ARMED
         transmitState is WalkieTransmitState.OnAir -> KeyMode.ON_AIR
         else -> KeyMode.IDLE
     }
-    val elapsedSeconds by remember { derivedStateOf { elapsedMs / 1_000L } }
-    val pastWarning by remember { derivedStateOf { WalkieTalkieRules.isNearLimit(elapsedMs) } }
-    val nearLimit = keyMode == KeyMode.ON_AIR && pastWarning
+    val nearLimit = keyMode == KeyMode.ON_AIR && hold.pastWarning
     val accent = when {
         keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
         // In Paper the key records in red, like the message field; in Matrix it is the channel.
@@ -406,21 +326,20 @@ fun WalkieTalkieContent(
     SideEffect {
         if (isTransmitting && currentTake != null) {
             // Your take turns red while letting go would throw it away.
-            riverStyles[currentTake] = RiverVoiceStyle(if (cancelArmed) colorScheme.error else palette.accentOrange, youLabel)
+            tape.setStyle(
+                currentTake,
+                RiverVoiceStyle(if (hold.cancelArmed) colorScheme.error else palette.accentOrange, youLabel)
+            )
         }
         if (talkerVoice != null && talkerColor != null && talkerLabel != null) {
-            riverStyles[talkerVoice] = RiverVoiceStyle(talkerColor, talkerLabel)
+            tape.setStyle(talkerVoice, RiverVoiceStyle(talkerColor, talkerLabel))
         }
     }
     val ghostColor = deck.ghost
     val styleOf: (String) -> RiverVoiceStyle? = remember(ghostColor, youLabel) {
-        { voice ->
-            val fade = ghosts[voice]
-            if (fade != null) RiverVoiceStyle(ghostColor, youLabel, ghost = true, alpha = fade) else riverStyles[voice]
-        }
+        { voice -> tape.styleOf(voice, ghostColor, youLabel) }
     }
 
-    var frameMs by remember { mutableLongStateOf(0L) }
     val latestTalkerVoice by rememberUpdatedState(talkerVoice)
     val latestTake by rememberUpdatedState(currentTake)
     val latestSpeaking by rememberUpdatedState(
@@ -429,34 +348,14 @@ fun WalkieTalkieContent(
     val latestTransmitter by rememberUpdatedState(transmitter)
     val riverActive = isTransmitting || talker != null
     LaunchedEffect(river, riverActive) {
-        var self = 0f
-        var peer = 0f
-        var last = 0L
-        var lastSelf: String? = null
-        var lastVoice: String? = null
-        while (isActive) {
-            val now = withFrameMillis { it }
-            val dt = if (last == 0L) 16f else (now - last).coerceIn(1L, 100L).toFloat()
-            val selfVoice = if (latestSpeaking) latestTake else null
-            val voice = latestTalkerVoice
-            self = smoothLevel(self, if (selfVoice != null) latestTransmitter.micLevel.value else 0f, dt)
-            peer = smoothLevel(peer, if (voice != null) liveVoice.playbackLevel.value else 0f, dt)
-            // A voice that was already on at the last frame covers every column since then.
-            if (selfVoice != null) {
-                val id = river.voiceId(selfVoice)
-                if (selfVoice == lastSelf && last != 0L) river.recordSpan(last, now, id, self) else river.record(now, id, self)
-            }
-            if (voice != null) {
-                val id = river.voiceId(voice)
-                if (voice == lastVoice && last != 0L) river.recordSpan(last, now, id, peer) else river.record(now, id, peer)
-            }
-            river.advance(now)
-            lastSelf = selfVoice
-            lastVoice = voice
-            last = now
-            frameMs = now
-            if (!riverActive && river.isQuiet(now, RIVER_DRAIN_MS)) break
-        }
+        tape.record(
+            river = river,
+            active = riverActive,
+            ownVoice = { if (latestSpeaking) latestTake else null },
+            ownLevel = { latestTransmitter.micLevel.value },
+            peerVoice = { latestTalkerVoice },
+            peerLevel = { liveVoice.playbackLevel.value }
+        )
     }
     val nowColor by animatePaperColorAsState(
         targetValue = when {
@@ -470,7 +369,7 @@ fun WalkieTalkieContent(
     )
 
     // While no one is in range the screen is a radar; it steps back behind anything on the tape.
-    val tapeShowing by remember(river) { derivedStateOf { !river.isQuiet(frameMs, RIVER_VISIBLE_MS) } }
+    val tapeShowing by remember(river) { derivedStateOf { tape.isShowing(river) } }
     val access by accessPrompts.state.collectAsStateWithLifecycle()
     // With nearby chat off nothing is being looked for, and the card above says so.
     val isSearching = alone && access.nearby == NearbyStatus.READY
@@ -480,7 +379,7 @@ fun WalkieTalkieContent(
         else -> 1f
     }
     val radarAlpha by animateFloatAsState(radarTarget, tween(600, easing = FastOutSlowInEasing), label = "walkieRadarAlpha")
-    val showAloneCopy = isSearching && !isTransmitting && !tapeShowing && outcome == null
+    val showAloneCopy = isSearching && !isTransmitting && !tapeShowing && hold.outcome == null
     val aloneShown by animateFloatAsState(
         targetValue = if (showAloneCopy) 1f else 0f,
         animationSpec = tween(if (showAloneCopy) 420 else 180, easing = FastOutSlowInEasing),
@@ -496,7 +395,7 @@ fun WalkieTalkieContent(
         keyMode == KeyMode.ON_AIR -> stringResource(
             if (isLive || readiness == WalkieReadiness.INTERNET) R.string.walkie_on_air else R.string.walkie_recording
         ) to colorScheme.onSurface
-        outcome != null -> outcomeText(outcome!!, palette.accentGreen, colorScheme.error)
+        hold.outcome != null -> outcomeText(hold.outcome!!, palette.accentGreen, colorScheme.error)
         talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: palette.accentGreen)
         alone -> null
         // Streaming live is the normal case and needs no words; only say so when it will not.
@@ -508,7 +407,7 @@ fun WalkieTalkieContent(
     }
     val lamp = when {
         keyMode == KeyMode.ON_AIR -> accent
-        keyMode == KeyMode.IDLE && outcome == null && talker != null -> talkerColor
+        keyMode == KeyMode.IDLE && hold.outcome == null && talker != null -> talkerColor
         else -> null
     }
     val statusEnd = when {
@@ -516,9 +415,9 @@ fun WalkieTalkieContent(
         else -> ""
     }
     val locale = LocalConfiguration.current.locales[0]
-    val elapsedLabel = WalkieTalkieRules.clockLabel(elapsedSeconds * 1_000L)
+    val elapsedLabel = WalkieTalkieRules.clockLabel(hold.elapsedSeconds * 1_000L)
     val remainingLabel = WalkieTalkieRules.clockLabel(
-        (WalkieTalkieRules.MAX_TRANSMISSION_MS - elapsedSeconds * 1_000L).coerceAtLeast(0L)
+        (WalkieTalkieRules.MAX_TRANSMISSION_MS - hold.elapsedSeconds * 1_000L).coerceAtLeast(0L)
     )
     val startReadout = if (isTransmitting) {
         KeyReadout(value = elapsedLabel, caption = "")
@@ -526,7 +425,7 @@ fun WalkieTalkieContent(
         KeyReadout(value = "", caption = "")
     }
     // The countdown appears only for the last ten seconds, when it matters.
-    val endReadout = if (isTransmitting && pastWarning) {
+    val endReadout = if (isTransmitting && hold.pastWarning) {
         KeyReadout(remainingLabel, caption = "")
     } else {
         KeyReadout(value = "", caption = "")
@@ -557,7 +456,7 @@ fun WalkieTalkieContent(
             onSelect = { index ->
                 channels.getOrNull(index)?.let {
                     target = it
-                    outcome = null
+                    hold.outcome = null
                 }
             },
             onFocus = { focusIndex = it },
@@ -634,7 +533,7 @@ fun WalkieTalkieContent(
                 WalkieRiver(
                     buffer = river,
                     styleOf = styleOf,
-                    frameTimeMs = { frameMs },
+                    frameTimeMs = { tape.frameMs },
                     nowColor = { nowColor },
                     colors = deck,
                     modifier = Modifier
@@ -665,12 +564,12 @@ fun WalkieTalkieContent(
             mode = keyMode,
             accent = accent,
             level = transmitter.micLevel,
-            progress = { WalkieTalkieRules.progress(elapsedMs) },
+            progress = { WalkieTalkieRules.progress(hold.elapsedMs) },
             start = startReadout,
             end = endReadout,
             hint = holdLabel.uppercase(locale),
-            sentPulse = { sentPulse.value },
-            shakeOffset = { shake.value },
+            sentPulse = { hold.sentPulse.value },
+            shakeOffset = { hold.shake.value },
             colors = deck,
             haptics = haptics,
             a11yLabel = holdLabel,
@@ -682,28 +581,23 @@ fun WalkieTalkieContent(
                     micPermission.request()
                     false
                 } else {
-                    outcome = null
+                    hold.outcome = null
                     transmitter.press()
                 }
             },
             onCancelArmedChange = { armed ->
-                cancelArmed = armed
+                hold.cancelArmed = armed
                 haptics.perform(if (armed) WalkieHaptic.CANCEL_ARMED else WalkieHaptic.CANCEL_DISARMED)
             },
             onRelease = { cancel ->
                 // Grey the take out the moment it is let go, before the recorder has even stopped.
-                if (cancel && transmitState is WalkieTransmitState.OnAir) take[0]?.let(::discardTake)
+                if (cancel && transmitState is WalkieTransmitState.OnAir) tape.currentTake?.let(tape::discardTake)
                 transmitter.release(cancel)
             },
             modifier = Modifier.padding(horizontal = 12.dp)
         )
         Spacer(Modifier.height(16.dp))
     }
-}
-
-private fun smoothLevel(current: Float, target: Float, dtMs: Float): Float {
-    val tau = if (target > current) ATTACK_MS else RELEASE_MS
-    return current + (target - current) * (1f - exp(-dtMs / tau))
 }
 
 @Composable
@@ -717,279 +611,4 @@ private fun outcomeText(
     // The ghosted take says it was thrown away; a hold that was too short leaves no trace.
     WalkieOutcome.CANCELED, WalkieOutcome.TOO_SHORT -> null
     WalkieOutcome.FAILED -> stringResource(R.string.walkie_failed) to error
-}
-
-/** What the empty state is waiting for, and how to end it; the radar says the rest. */
-@Composable
-private fun AloneCopy() {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = stringResource(R.string.walkie_alone_title),
-            fontFamily = walkieDeckColors().nameFont,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = stringResource(R.string.walkie_alone_hint),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp).widthIn(max = 280.dp)
-        )
-    }
-}
-
-/**
- * "● detail" under the rail: a link lamp and, for #mesh, how many people are nearby. While the rail
- * is dragged the name of the chip under the centre appears, so you can read where you will land
- * before letting go. A lamp with no words beside it would say nothing, so while no one is around
- * the line stays empty and the screen above does the telling.
- */
-@Composable
-private fun ChannelLine(
-    name: String,
-    color: Color,
-    isPrivate: Boolean,
-    detail: String,
-    lamp: LinkLamp,
-    showName: Boolean
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalPaperPalette.current
-    val tertiary = palette.inkFaint
-    val dotColor by animatePaperColorAsState(
-        targetValue = when (lamp) {
-            LinkLamp.LIVE -> palette.accentGreen
-            LinkLamp.SEARCHING -> palette.accentOrange
-            LinkLamp.NOTE -> tertiary
-        },
-        animationSpec = tween(180),
-        label = "walkieLinkDot"
-    )
-    val pulse = rememberInfiniteTransition(label = "walkieLinkPulse")
-    val dotAlpha by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = if (lamp == LinkLamp.NOTE) 1f else 0.35f,
-        animationSpec = infiniteRepeatable(tween(1_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "walkieLinkDotAlpha"
-    )
-    val style = MaterialTheme.typography.labelSmall
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .heightIn(min = 18.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (showName || detail.isNotEmpty()) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .graphicsLayer { alpha = dotAlpha }
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Spacer(Modifier.width(8.dp))
-        }
-        if (showName) {
-            AnimatedContent(
-                targetState = Triple(name, color, isPrivate),
-                transitionSpec = {
-                    (fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 }) togetherWith
-                        (fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 }) using
-                        SizeTransform(clip = false)
-                },
-                label = "walkieChannelName"
-            ) { (label, tint, locked) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = label,
-                        style = style,
-                        fontFamily = walkieDeckColors().nameFont,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (locked) {
-                        Spacer(Modifier.width(4.dp))
-                        Canvas(Modifier.size(8.dp, 10.dp)) {
-                            drawLock(tertiary, left = (size.width - 7.dp.toPx()) / 2f, centerY = size.height / 2f + 1.dp.toPx())
-                        }
-                    }
-                }
-            }
-            if (detail.isNotEmpty()) {
-                Text(" · ", style = style, fontFamily = BitchatFontFamily, color = tertiary)
-            }
-        }
-        AnimatedContent(
-            targetState = detail,
-            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
-            label = "walkieChannelDetail"
-        ) { text ->
-            Text(
-                text = text,
-                style = style,
-                fontFamily = BitchatFontFamily,
-                color = tertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/**
- * The instrument screen: a panel recessed into the sheet, shaded at its top lip, with faint
- * scanlines and a thin lit rim, like the display on a radio.
- */
-@Composable
-private fun WalkieScreen(
-    colors: WalkieDeckColors,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .drawBehind {
-                val radius = CornerRadius(20.dp.toPx())
-                drawRoundRect(
-                    brush = Brush.verticalGradient(listOf(colors.screenTop, colors.screenBottom)),
-                    cornerRadius = radius
-                )
-                if (colors.isFlat) {
-                    drawRoundRect(color = colors.screenRim, cornerRadius = radius, style = Stroke(width = 1.dp.toPx()))
-                    return@drawBehind
-                }
-                // A soft pool of light off-centre, as if the panel were lit from behind.
-                drawRect(
-                    brush = Brush.radialGradient(
-                        listOf(colors.screenRim.copy(alpha = colors.screenRim.alpha * 0.6f), Color.Transparent),
-                        center = Offset(size.width * 0.7f, size.height * 0.5f),
-                        radius = size.maxDimension * 0.7f
-                    )
-                )
-                var y = 0f
-                val gap = 3.dp.toPx()
-                while (y < size.height) {
-                    drawRect(colors.scanline, topLeft = Offset(0f, y), size = Size(size.width, 1f))
-                    y += gap
-                }
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to colors.screenShadow,
-                        1f to Color.Transparent,
-                        startY = 0f,
-                        endY = 18.dp.toPx()
-                    ),
-                    size = Size(size.width, 18.dp.toPx())
-                )
-                drawRoundRect(color = colors.screenRim, cornerRadius = radius, style = Stroke(width = 1.dp.toPx()))
-            },
-        content = content
-    )
-}
-
-/** The screen's top line: what is happening now, with a small hint or state on the right. */
-@Composable
-private fun ScreenStatus(headline: Pair<String, Color>?, lamp: Color?, end: String) {
-    val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 2.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AnimatedContent(
-            targetState = headline to lamp,
-            contentAlignment = Alignment.CenterStart,
-            transitionSpec = {
-                (fadeIn(tween(180)) + slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 3 }) togetherWith
-                    (fadeOut(tween(120)) + slideOutVertically(tween(120)) { -it / 3 }) using
-                    SizeTransform(clip = false)
-            },
-            modifier = Modifier.weight(1f),
-            label = "walkieHeadline"
-        ) { (line, light) ->
-            if (line != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (light != null) {
-                        BlinkingDot(light)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = line.first,
-                        fontFamily = walkieDeckColors().nameFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = line.second,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-        // A plain crossfade: AnimatedContent's size animation could leave the hint clipped
-        // at a narrower width than the text needs.
-        Crossfade(targetState = end, animationSpec = tween(180), label = "walkieStatusEnd") { text ->
-            Text(
-                text = text,
-                fontFamily = BitchatFontFamily,
-                fontSize = 10.sp,
-                color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-    }
-}
-
-/**
- * Saves the tuned channel as plain strings: `[]` for `#mesh`, `[conversationID, name]` for a group,
- * `[peerID, meshPeerID, name]` for a DM.
- */
-private val WalkieTargetSaver = listSaver<WalkieTarget, String>(
-    save = { t ->
-        when (t) {
-            WalkieTarget.PublicMesh -> emptyList()
-            is WalkieTarget.Direct -> listOf(t.peerID, t.meshPeerID, t.displayName)
-            is WalkieTarget.Group -> listOf(t.conversationID, t.name)
-        }
-    },
-    restore = { v ->
-        when (v.size) {
-            3 -> WalkieTarget.Direct(peerID = v[0], meshPeerID = v[1], displayName = v[2])
-            2 -> WalkieTarget.Group(conversationID = v[0], name = v[1])
-            else -> WalkieTarget.PublicMesh
-        }
-    }
-)
-
-/** A small lamp that blinks, like the tally light on a studio door. */
-@Composable
-private fun BlinkingDot(color: Color) {
-    val blink = rememberInfiniteTransition(label = "walkieBlink")
-    val alpha by blink.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(tween(600, easing = LinearEasing), RepeatMode.Reverse),
-        label = "walkieBlinkAlpha"
-    )
-    Box(
-        Modifier
-            .size(7.dp)
-            .graphicsLayer { this.alpha = alpha }
-            .clip(CircleShape)
-            .background(color)
-    )
 }
