@@ -137,6 +137,11 @@ playing mid-way.
   closes the microphone and drops the audio. A touch gesture torn down mid-hold
   drops it too. The screen stays awake while open. Screen readers get a
   tap-to-start, tap-to-send action because they cannot hold.
+- **Headphones.** Without headphones the walkie-talkie plays out loud, by design.
+  When they are unplugged or go out of range, the voice being heard and anything
+  waiting to play fall silent instead of moving to the loudspeaker: a live voice
+  cannot be paused. It is still received and can be played from the conversation.
+  Whoever speaks next is heard out loud.
 
 ## Haptics
 
