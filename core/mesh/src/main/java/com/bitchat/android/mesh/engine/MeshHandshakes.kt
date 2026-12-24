@@ -53,7 +53,11 @@ internal class MeshHandshakes(
     private fun start(peerID: String) {
         try {
             // A timeout owns one automatic retry, as on iOS.
-            val message = encryptionService.initiateHandshake(peerID, retryOnTimeout = true) ?: return
+            val message = encryptionService.initiateHandshake(peerID, retryOnTimeout = true)
+            if (message == null) {
+                Log.w(TAG, "No Noise handshake to send to $peerID")
+                return
+            }
             send(peerID, message)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initiate Noise handshake with $peerID: ${e.message}")
