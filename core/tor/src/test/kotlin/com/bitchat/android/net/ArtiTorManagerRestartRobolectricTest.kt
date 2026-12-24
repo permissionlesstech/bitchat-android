@@ -160,7 +160,7 @@ class ArtiTorManagerRestartRobolectricTest {
         manager.makeBootstrapLookInactive()
         // Each line arms the watchdog anew. Two of them asking is what a lost cancellation causes.
         repeat(2) {
-            manager.setField("inactivityJob", null)
+            manager.loseWatchdogJob()
             manager.logListener().onLogLine("synthetic progress")
             manager.makeBootstrapLookInactive()
         }
@@ -284,6 +284,14 @@ class ArtiTorManagerRestartRobolectricTest {
         val field = ArtiTorManager::class.java.getDeclaredField("artiLogListener")
         field.isAccessible = true
         return field.get(this) as ArtiLogListener
+    }
+
+    private fun ArtiTorManager.loseWatchdogJob() {
+        val watchdog = ArtiTorManager::class.java.getDeclaredField("bootstrapWatchdog")
+        watchdog.isAccessible = true
+        val job = ArtiBootstrapWatchdog::class.java.getDeclaredField("inactivityJob")
+        job.isAccessible = true
+        job.set(watchdog.get(this), null)
     }
 
     private fun ArtiTorManager.setField(name: String, value: Any?) {
