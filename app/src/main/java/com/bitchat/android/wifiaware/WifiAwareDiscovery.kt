@@ -38,67 +38,7 @@ internal class WifiAwareDiscovery(
                 .setServiceName(SERVICE_NAME)
                 .setServiceSpecificInfo(myPeerID.toByteArray())
                 .build(),
-            object : DiscoverySessionCallback() {
-                override fun onPublishStarted(pub: PublishDiscoverySession) {
-                    if (!state.isCurrentSession(generation)) {
-                        pub.close()
-                        return
-                    }
-                    sessions.publish = pub
-                    Log.d(TAG, "Wi-Fi Aware publish started")
-                    try { DebugSettingsManager.getInstance().addDebugMessage(DebugMessage.SystemMessage("Wi-Fi Aware Publish Started")) } catch (_: Exception) {}
-                }
-
-                override fun onServiceDiscovered(
-                    peerHandle: PeerHandle,
-                    serviceSpecificInfo: ByteArray,
-                    matchFilter: List<ByteArray>
-                ) {
-                    if (!state.isCurrentSession(generation)) return
-                    val peerId = try { String(serviceSpecificInfo) } catch (_: Exception) { "" }
-                    directory.setPeerId(peerHandle, peerId)
-                    if (peerId.isNotBlank()) {
-                        directory.rememberDiscovered(peerId)
-                        directory.setPublishHandle(peerId, peerHandle)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            serverDataPath.offerServerPathIfAppropriate(peerId, peerHandle)
-                        }
-                    }
-                }
-
-                @RequiresApi(Build.VERSION_CODES.Q)
-                override fun onMessageReceived(
-                    peerHandle: PeerHandle,
-                    message: ByteArray
-                ) {
-                    if (!state.isCurrentSession(generation)) return
-                    if (message.isEmpty()) return
-                    val subscriberId = try { String(message) } catch (_: Exception) { "" }
-                    WifiAwareDiscoveryMessages.roleReversalRequester(subscriberId)?.let { requesterId ->
-                        roles.handleRoleReversalRequest(peerHandle, requesterId)
-                        return
-                    }
-                    if (subscriberId == myPeerID) return
-
-                    directory.setPeerId(peerHandle, subscriberId)
-                    if (subscriberId.isNotBlank()) {
-                        directory.rememberDiscovered(subscriberId)
-                        directory.setPublishHandle(subscriberId, peerHandle)
-                    }
-                    serverDataPath.handleSubscriberPing(sessions.publish!!, peerHandle)
-                }
-
-                override fun onSessionTerminated() {
-                    if (!state.isCurrentSession(generation)) return
-                    sessions.publish = null
-                    val shouldRestart = state.isActive && WifiAwareController.enabled.value
-                    Log.w(TAG, "Wi-Fi Aware publish session terminated (restart=$shouldRestart)")
-                    onSessionLost(generation)
-                    if (shouldRestart) {
-                        WifiAwareController.restartIfStillEnabled(2000)
-                    }
-                }
-            },
+            PublishCallback(generation),
             Handler(Looper.getMainLooper())
         )
 
@@ -108,55 +48,119 @@ internal class WifiAwareDiscovery(
                 .setServiceName(SERVICE_NAME)
                 .setServiceSpecificInfo(myPeerID.toByteArray(Charsets.UTF_8))
                 .build(),
-            object : DiscoverySessionCallback() {
-                override fun onSubscribeStarted(sub: SubscribeDiscoverySession) {
-                    if (!state.isCurrentSession(generation)) {
-                        sub.close()
-                        return
-                    }
-                    sessions.subscribe = sub
-                    Log.d(TAG, "Wi-Fi Aware subscribe started")
-                    try { DebugSettingsManager.getInstance().addDebugMessage(DebugMessage.SystemMessage("Wi-Fi Aware Subscribe Started")) } catch (_: Exception) {}
-                }
-
-                override fun onServiceDiscovered(
-                    peerHandle: PeerHandle,
-                    serviceSpecificInfo: ByteArray,
-                    matchFilter: List<ByteArray>
-                ) {
-                    if (!state.isCurrentSession(generation)) return
-                    val peerId = try { String(serviceSpecificInfo) } catch (_: Exception) { "" }
-                    directory.setPeerId(peerHandle, peerId)
-                    // This handle came from the subscribe session, so it is valid for
-                    // subscribeSession.sendMessage() (used by maintenance reconnection).
-                    if (peerId.isNotBlank()) directory.setSubscribeHandle(peerId, peerHandle)
-                    roles.sendSubscribePing(peerId, peerHandle, "discovery")
-                    if (peerId.isNotBlank()) directory.rememberDiscovered(peerId)
-                }
-
-                @RequiresApi(Build.VERSION_CODES.Q)
-                override fun onMessageReceived(
-                    peerHandle: PeerHandle,
-                    message: ByteArray
-                ) {
-                    if (!state.isCurrentSession(generation)) return
-                    if (message.isEmpty()) return
-                    clientDataPath.handleServerReady(peerHandle, message)
-                }
-
-                override fun onSessionTerminated() {
-                    if (!state.isCurrentSession(generation)) return
-                    sessions.subscribe = null
-                    val shouldRestart = state.isActive && WifiAwareController.enabled.value
-                    Log.w(TAG, "Wi-Fi Aware subscribe session terminated (restart=$shouldRestart)")
-                    onSessionLost(generation)
-                    if (shouldRestart) {
-                        WifiAwareController.restartIfStillEnabled(2000)
-                    }
-                }
-            },
+            SubscribeCallback(generation),
             Handler(Looper.getMainLooper())
         )
+    }
+
+    private inner class PublishCallback(private val generation: Int) : DiscoverySessionCallback() {
+        override fun onPublishStarted(pub: PublishDiscoverySession) {
+            if (!state.isCurrentSession(generation)) {
+                pub.close()
+                return
+            }
+            sessions.publish = pub
+            Log.d(TAG, "Wi-Fi Aware publish started")
+            try { DebugSettingsManager.getInstance().addDebugMessage(DebugMessage.SystemMessage("Wi-Fi Aware Publish Started")) } catch (_: Exception) {}
+        }
+
+        override fun onServiceDiscovered(
+            peerHandle: PeerHandle,
+            serviceSpecificInfo: ByteArray,
+            matchFilter: List<ByteArray>
+        ) {
+            if (!state.isCurrentSession(generation)) return
+            val peerId = try { String(serviceSpecificInfo) } catch (_: Exception) { "" }
+            directory.setPeerId(peerHandle, peerId)
+            if (peerId.isNotBlank()) {
+                directory.rememberDiscovered(peerId)
+                directory.setPublishHandle(peerId, peerHandle)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    serverDataPath.offerServerPathIfAppropriate(peerId, peerHandle)
+                }
+            }
+        }
+
+        @RequiresApi(Build.VERSION_CODES.Q)
+        override fun onMessageReceived(
+            peerHandle: PeerHandle,
+            message: ByteArray
+        ) {
+            if (!state.isCurrentSession(generation)) return
+            if (message.isEmpty()) return
+            val subscriberId = try { String(message) } catch (_: Exception) { "" }
+            WifiAwareDiscoveryMessages.roleReversalRequester(subscriberId)?.let { requesterId ->
+                roles.handleRoleReversalRequest(peerHandle, requesterId)
+                return
+            }
+            if (subscriberId == myPeerID) return
+
+            directory.setPeerId(peerHandle, subscriberId)
+            if (subscriberId.isNotBlank()) {
+                directory.rememberDiscovered(subscriberId)
+                directory.setPublishHandle(subscriberId, peerHandle)
+            }
+            serverDataPath.handleSubscriberPing(sessions.publish!!, peerHandle)
+        }
+
+        override fun onSessionTerminated() {
+            if (!state.isCurrentSession(generation)) return
+            sessions.publish = null
+            val shouldRestart = state.isActive && WifiAwareController.enabled.value
+            Log.w(TAG, "Wi-Fi Aware publish session terminated (restart=$shouldRestart)")
+            onSessionLost(generation)
+            if (shouldRestart) {
+                WifiAwareController.restartIfStillEnabled(2000)
+            }
+        }
+    }
+
+    private inner class SubscribeCallback(private val generation: Int) : DiscoverySessionCallback() {
+        override fun onSubscribeStarted(sub: SubscribeDiscoverySession) {
+            if (!state.isCurrentSession(generation)) {
+                sub.close()
+                return
+            }
+            sessions.subscribe = sub
+            Log.d(TAG, "Wi-Fi Aware subscribe started")
+            try { DebugSettingsManager.getInstance().addDebugMessage(DebugMessage.SystemMessage("Wi-Fi Aware Subscribe Started")) } catch (_: Exception) {}
+        }
+
+        override fun onServiceDiscovered(
+            peerHandle: PeerHandle,
+            serviceSpecificInfo: ByteArray,
+            matchFilter: List<ByteArray>
+        ) {
+            if (!state.isCurrentSession(generation)) return
+            val peerId = try { String(serviceSpecificInfo) } catch (_: Exception) { "" }
+            directory.setPeerId(peerHandle, peerId)
+            // This handle came from the subscribe session, so it is valid for
+            // subscribeSession.sendMessage() (used by maintenance reconnection).
+            if (peerId.isNotBlank()) directory.setSubscribeHandle(peerId, peerHandle)
+            roles.sendSubscribePing(peerId, peerHandle, "discovery")
+            if (peerId.isNotBlank()) directory.rememberDiscovered(peerId)
+        }
+
+        @RequiresApi(Build.VERSION_CODES.Q)
+        override fun onMessageReceived(
+            peerHandle: PeerHandle,
+            message: ByteArray
+        ) {
+            if (!state.isCurrentSession(generation)) return
+            if (message.isEmpty()) return
+            clientDataPath.handleServerReady(peerHandle, message)
+        }
+
+        override fun onSessionTerminated() {
+            if (!state.isCurrentSession(generation)) return
+            sessions.subscribe = null
+            val shouldRestart = state.isActive && WifiAwareController.enabled.value
+            Log.w(TAG, "Wi-Fi Aware subscribe session terminated (restart=$shouldRestart)")
+            onSessionLost(generation)
+            if (shouldRestart) {
+                WifiAwareController.restartIfStillEnabled(2000)
+            }
+        }
     }
 
     private companion object {

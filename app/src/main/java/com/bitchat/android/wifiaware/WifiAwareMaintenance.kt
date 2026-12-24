@@ -33,72 +33,61 @@ internal class WifiAwareMaintenance(
                 delay(schedule.connectionMaintenanceMs)
                 if (!state.isCurrentSession(generation)) break
 
-                val now = System.currentTimeMillis()
-
-                // 0. Prune stale discovery entries.
-                directory.forgetStale(schedule.discoveryStaleMs, now, connectionTracker::isConnected)
-
-                // 1. Identify peers that are discovered (recently seen) but not currently connected
-                val recentDiscovered = directory.seenWithin(schedule.discoveryStaleMs, now)
-
-                // 2. Filter out those who are already connected
-                val disconnectedPeers = recentDiscovered.filter { peerId ->
-                    !connectionTracker.isConnected(peerId)
-                }
-
-                // 3. Attempt reconnection. Aware discovery is not always symmetrical:
-                // subscribe handles can disappear while publish handles still see the peer.
-                var attemptedReconnect = false
-                var missingUsableHandle = false
-                for (peerId in disconnectedPeers) {
-                    if (roles.amIServerFor(peerId)) {
-                        val handle = directory.publishHandleOf(peerId)
-                        if (handle == null) {
-                            missingUsableHandle = true
-                            continue
-                        }
-                        if (!connectionTracker.isConnectionAttemptAllowed(peerId)) continue
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            serverDataPath.offerServerPathIfAppropriate(peerId, handle)
-                            attemptedReconnect = true
-                        }
-                        continue
-                    }
-
-                    // Use a subscribe-session-scoped handle. A publish-scoped handle would be
-                    // invalid for subscribeSession.sendMessage() and silently fail.
-                    val handle = directory.subscribeHandleOf(peerId)
-                    if (handle == null) {
-                        missingUsableHandle = true
-                        continue
-                    }
-
-                    // Check tracker policy
-                    if (!connectionTracker.isConnectionAttemptAllowed(peerId)) continue
-
-                    roles.sendSubscribePing(peerId, handle, "maintenance")
-                    attemptedReconnect = true
-                }
-
-                val noActiveDataPath = connectionTracker.getConnectionCount() == 0 &&
-                    !connectionTracker.hasPendingDataPathRequest()
-                if (noActiveDataPath) {
-                    val idleFor = now - directory.lastActivityAt
-                    when {
-                        disconnectedPeers.isNotEmpty() && missingUsableHandle && !attemptedReconnect -> {
-                            refreshDiscoverySessions("missing peer handle", now)
-                        }
-                        recentDiscovered.isEmpty() && idleFor >= schedule.discoveryIdleRefreshMs -> {
-                            refreshDiscoverySessions("idle discovery", now)
-                        }
-                    }
-                }
+                maintain(schedule)
             } catch (e: CancellationException) {
                 break
             } catch (e: Exception) {
                 Log.e(TAG, "Error in connection maintenance: ${e.message}")
             }
         }
+    }
+
+    private fun maintain(schedule: PowerManager.WifiAwareSchedule) {
+        val now = System.currentTimeMillis()
+        directory.forgetStale(schedule.discoveryStaleMs, now, connectionTracker::isConnected)
+
+        val recentDiscovered = directory.seenWithin(schedule.discoveryStaleMs, now)
+        val disconnectedPeers = recentDiscovered.filter { peerId ->
+            !connectionTracker.isConnected(peerId)
+        }
+        val reconnects = disconnectedPeers.map(::reconnect)
+
+        val noActiveDataPath = connectionTracker.getConnectionCount() == 0 &&
+            !connectionTracker.hasPendingDataPathRequest()
+        if (noActiveDataPath) {
+            val idleFor = now - directory.lastActivityAt
+            when {
+                Reconnect.NO_HANDLE in reconnects && Reconnect.ATTEMPTED !in reconnects -> {
+                    refreshDiscoverySessions("missing peer handle", now)
+                }
+                recentDiscovered.isEmpty() && idleFor >= schedule.discoveryIdleRefreshMs -> {
+                    refreshDiscoverySessions("idle discovery", now)
+                }
+            }
+        }
+    }
+
+    private enum class Reconnect { ATTEMPTED, NO_HANDLE, NOT_NOW }
+
+    /**
+     * Aware discovery is not always symmetrical: subscribe handles can disappear while publish
+     * handles still see the peer.
+     */
+    private fun reconnect(peerId: String): Reconnect {
+        if (roles.amIServerFor(peerId)) {
+            val handle = directory.publishHandleOf(peerId) ?: return Reconnect.NO_HANDLE
+            if (!connectionTracker.isConnectionAttemptAllowed(peerId)) return Reconnect.NOT_NOW
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Reconnect.NOT_NOW
+            serverDataPath.offerServerPathIfAppropriate(peerId, handle)
+            return Reconnect.ATTEMPTED
+        }
+
+        // Use a subscribe-session-scoped handle. A publish-scoped handle would be
+        // invalid for subscribeSession.sendMessage() and silently fail.
+        val handle = directory.subscribeHandleOf(peerId) ?: return Reconnect.NO_HANDLE
+        if (!connectionTracker.isConnectionAttemptAllowed(peerId)) return Reconnect.NOT_NOW
+        roles.sendSubscribePing(peerId, handle, "maintenance")
+        return Reconnect.ATTEMPTED
     }
 
     private fun refreshDiscoverySessions(reason: String, now: Long) {

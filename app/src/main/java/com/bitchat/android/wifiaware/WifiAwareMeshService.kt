@@ -182,6 +182,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     )
     private val attachment = WifiAwareAttachment(
         context = context,
+        awareManager = awareManager,
         state = state,
         sessions = sessions,
         discovery = WifiAwareDiscovery(
@@ -232,28 +233,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     ])
     override fun startServices() {
         if (state.isPanicSuspended() || state.isActive) return
-        if (!WifiAwareSupport.hasDiscoveryPermission(context)) {
-            Log.i(TAG, "Wi-Fi Aware discovery permission unavailable; not starting")
-            return
-        }
-        if (!WifiAwareController.enabled.value) {
-            Log.i(TAG, "Wi-Fi Aware transport disabled by debug settings; not starting")
-            return
-        }
-        val supportStatus = WifiAwareSupport.evaluate(context)
-        if (!supportStatus.supported) {
-            Log.i(TAG, "Wi-Fi Aware unsupported on this device; not starting (${supportStatus.reason})")
-            return
-        }
-        if (!supportStatus.available) {
-            Log.i(TAG, "Wi-Fi Aware unavailable right now; not starting (${supportStatus.reason})")
-            return
-        }
-        val manager = awareManager
-        if (manager == null || !manager.isAvailable) {
-            Log.w(TAG, "Wi-Fi Aware manager unavailable; not starting")
-            return
-        }
+        val manager = attachment.findManager() ?: return
         val generation = state.begin() ?: return
         val startTime = System.currentTimeMillis()
         directory.onDiscoveryStarted(startTime)

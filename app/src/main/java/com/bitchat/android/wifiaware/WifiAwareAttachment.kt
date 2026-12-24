@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Attaches to Wi-Fi Aware, starts discovery on the session, and reports when either is lost. */
 internal class WifiAwareAttachment(
     private val context: Context,
+    private val awareManager: WifiAwareManager?,
     private val state: WifiAwareServiceState,
     private val sessions: WifiAwareSessions,
     private val discovery: WifiAwareDiscovery,
@@ -20,6 +21,33 @@ internal class WifiAwareAttachment(
     private val onSessionLost: (generation: Int, restartDelayMs: Long) -> Unit
 ) {
     private val consecutiveAttachFailures = AtomicInteger(0)
+
+    /** Null, with the reason logged, while Wi-Fi Aware cannot or must not be used. */
+    fun findManager(): WifiAwareManager? {
+        if (!WifiAwareSupport.hasDiscoveryPermission(context)) {
+            Log.i(TAG, "Wi-Fi Aware discovery permission unavailable; not starting")
+            return null
+        }
+        if (!WifiAwareController.enabled.value) {
+            Log.i(TAG, "Wi-Fi Aware transport disabled by debug settings; not starting")
+            return null
+        }
+        val supportStatus = WifiAwareSupport.evaluate(context)
+        if (!supportStatus.supported) {
+            Log.i(TAG, "Wi-Fi Aware unsupported on this device; not starting (${supportStatus.reason})")
+            return null
+        }
+        if (!supportStatus.available) {
+            Log.i(TAG, "Wi-Fi Aware unavailable right now; not starting (${supportStatus.reason})")
+            return null
+        }
+        val manager = awareManager
+        if (manager == null || !manager.isAvailable) {
+            Log.w(TAG, "Wi-Fi Aware manager unavailable; not starting")
+            return null
+        }
+        return manager
+    }
 
     /** The answer arrives on the main thread. Throws when the permission is already gone. */
     @SuppressLint("MissingPermission")

@@ -72,70 +72,7 @@ internal class WifiAwareClientDataPath(
             .setPskPassphrase(WifiAwareDataPathRequest.PSK)
             .build()
         val req = WifiAwareDataPathRequest.build(spec)
-
-        val cb = object : ConnectivityManager.NetworkCallback() {
-            @Volatile private var activeSocket: SyncedSocket? = null
-            private val connectStarted = AtomicBoolean(false)
-
-            override fun onAvailable(network: Network) {
-                // Do not bind process for Aware; use per-socket binding instead
-            }
-
-            override fun onUnavailable() {
-                Log.e(TAG, "CLIENT: failed to acquire Aware network for ${peerId.take(8)}")
-                roles.onClientFailed(peerId)
-                peerCleanup.handleNetworkFailure(peerId)
-            }
-
-            override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
-                if (connectionTracker.peerSockets.containsKey(peerId)) return
-                val info = (nc.transportInfo as? WifiAwareNetworkInfo) ?: return
-                val addr = info.peerIpv6Addr as? Inet6Address ?: return
-                val connectPort = if (info.port > 0) info.port else port
-                // onCapabilitiesChanged can fire multiple times; only connect once
-                if (!connectStarted.compareAndSet(false, true)) return
-
-                val lp = cm.getLinkProperties(network)
-                val iface = lp?.interfaceName
-
-                // Offload the blocking connect() off the callback thread.
-                listenerExec.execute {
-                    try {
-                        // Use scoped IPv6 if interface name is available
-                        val scopedAddr = if (iface != null && addr.scopeId == 0) {
-                            try {
-                                Inet6Address.getByAddress(null, addr.address, NetworkInterface.getByName(iface))
-                            } catch (e: Exception) {
-                                addr
-                            }
-                        } else {
-                            addr
-                        }
-
-                        val sock = connectAwareClientSocket(network, scopedAddr, connectPort, peerId)
-                        Log.i(TAG, "Connected to ${peerId.take(8)} (client)")
-
-                        val synced = SyncedSocket(sock)
-                        activeSocket = synced
-                        connectionTracker.onClientConnected(peerId, synced)
-                        publishSnapshot()
-                        roles.onClientConnected(peerId)
-                        linkStarter.start(synced, peerId) { msgId ->
-                            sessions.subscribe?.sendMessage(peerHandle, msgId, ByteArray(0))
-                        }
-                    } catch (ioe: IOException) {
-                        Log.e(TAG, "CLIENT: socket connect failed to ${peerId.take(8)}", ioe)
-                        roles.onClientFailed(peerId)
-                        peerCleanup.handleNetworkFailure(peerId)
-                    }
-                }
-            }
-
-            override fun onLost(network: Network) {
-                peerCleanup.handlePeerDisconnection(peerId, activeSocket)
-                Log.i(TAG, "Disconnected from ${peerId.take(8)} (client: network lost)")
-            }
-        }
+        val cb = ConnectCallback(peerHandle, peerId, port)
 
         connectionTracker.addNetworkCallback(peerId, cb)
         try {
@@ -158,6 +95,16 @@ internal class WifiAwareClientDataPath(
         directory.setSubscribeHandle(peerId, peerHandle)
         directory.rememberDiscovered(peerId)
         return peerId
+    }
+
+    /** Use scoped IPv6 if interface name is available */
+    private fun withScope(addr: Inet6Address, iface: String?): Inet6Address {
+        if (iface == null || addr.scopeId != 0) return addr
+        return try {
+            Inet6Address.getByAddress(null, addr.address, NetworkInterface.getByName(iface))
+        } catch (e: Exception) {
+            addr
+        }
     }
 
     private fun connectAwareClientSocket(
@@ -195,6 +142,66 @@ internal class WifiAwareClientDataPath(
         }
 
         throw lastFailure ?: IOException("Wi-Fi Aware socket connect failed without an exception")
+    }
+
+    /** Connects to the peer once the network is up and its address is known. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private inner class ConnectCallback(
+        private val peerHandle: PeerHandle,
+        private val peerId: String,
+        /** The port of the offer, for networks that do not state one. */
+        private val port: Int
+    ) : ConnectivityManager.NetworkCallback() {
+        @Volatile private var activeSocket: SyncedSocket? = null
+        private val connectStarted = AtomicBoolean(false)
+
+        override fun onAvailable(network: Network) {
+            // Do not bind process for Aware; use per-socket binding instead
+        }
+
+        override fun onUnavailable() {
+            Log.e(TAG, "CLIENT: failed to acquire Aware network for ${peerId.take(8)}")
+            roles.onClientFailed(peerId)
+            peerCleanup.handleNetworkFailure(peerId)
+        }
+
+        override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
+            if (connectionTracker.peerSockets.containsKey(peerId)) return
+            val info = (nc.transportInfo as? WifiAwareNetworkInfo) ?: return
+            val addr = info.peerIpv6Addr as? Inet6Address ?: return
+            val connectPort = if (info.port > 0) info.port else port
+            // onCapabilitiesChanged can fire multiple times; only connect once
+            if (!connectStarted.compareAndSet(false, true)) return
+
+            val lp = cm.getLinkProperties(network)
+            val iface = lp?.interfaceName
+
+            // Offload the blocking connect() off the callback thread.
+            listenerExec.execute {
+                try {
+                    val sock = connectAwareClientSocket(network, withScope(addr, iface), connectPort, peerId)
+                    Log.i(TAG, "Connected to ${peerId.take(8)} (client)")
+
+                    val synced = SyncedSocket(sock)
+                    activeSocket = synced
+                    connectionTracker.onClientConnected(peerId, synced)
+                    publishSnapshot()
+                    roles.onClientConnected(peerId)
+                    linkStarter.start(synced, peerId) { msgId ->
+                        sessions.subscribe?.sendMessage(peerHandle, msgId, ByteArray(0))
+                    }
+                } catch (ioe: IOException) {
+                    Log.e(TAG, "CLIENT: socket connect failed to ${peerId.take(8)}", ioe)
+                    roles.onClientFailed(peerId)
+                    peerCleanup.handleNetworkFailure(peerId)
+                }
+            }
+        }
+
+        override fun onLost(network: Network) {
+            peerCleanup.handlePeerDisconnection(peerId, activeSocket)
+            Log.i(TAG, "Disconnected from ${peerId.take(8)} (client: network lost)")
+        }
     }
 
     private companion object {
