@@ -155,6 +155,7 @@ class AppNavigatorTest {
     fun `every sealed AppRoute subtype round-trips through AppRouteCodec`() {
         val sampleRoutes: List<AppRoute> = listOf(
             StartupErrorRoute,
+            WelcomeRoute,
             ChatRoute,
             MeshPeerListRoute,
             PrivateChatRoute("conv-1"),

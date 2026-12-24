@@ -246,6 +246,25 @@
     <string name="channels_nearby_wifi">Bluetooth اور Wi-Fi</string>
     <string name="channels_teleport_subtitle">نقشے پر جگہ چنیں یا geohash لکھیں</string>
 
+    <string name="skip">ابھی نہیں</string>
+    <string name="first_hop_no_signal">سگنل نہیں</string>
+    <string name="first_hop_hi">سلام</string>
+    <string name="first_hop_reply">سلام!</string>
+    <string name="first_hop_hops">4 ہاپ ✓✓</string>
+    <string name="first_hop_send_title">سگنل نہیں؟\nپھر بھی سلام کہیں۔</string>
+    <string name="first_hop_send_body">آپ کے آس پاس فون موجود ہیں۔</string>
+    <string name="first_hop_send_keep_holding">بٹن بھرنے تک دبائے رکھیں۔</string>
+    <string name="first_hop_sending">ایک فون سے دوسرے فون تک جا رہا ہے۔</string>
+    <string name="first_hop_send_action">بھیجنے کے لیے دبائے رکھیں</string>
+    <string name="first_hop_delivered_title">انٹرنیٹ کے بغیر\nپہنچ گیا۔</string>
+    <string name="first_hop_delivered_body">آپ کے آس پاس کے فونز نے اسے آگے پہنچایا۔</string>
+    <string name="first_hop_next">اگلا</string>
+    <string name="first_hop_name_title">لوگ آپ کو کس نام سے پکاریں؟</string>
+    <string name="first_hop_name_body">نہ فون نمبر، نہ اکاؤنٹ۔</string>
+    <string name="first_hop_name_action">یہ میں ہوں</string>
+    <string name="first_hop_live_title">اب سچ مچ آزمائیں</string>
+    <string name="first_hop_live_body">bitchat آپ کے آس پاس کے فون ڈھونڈنے کے لیے Bluetooth استعمال کرتا ہے۔</string>
+    <string name="first_hop_live_action">قریبی چیٹ آن کریں</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">پیغامات: %1$d · لوگ: %2$d</string>

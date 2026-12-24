@@ -1,6 +1,7 @@
 package com.bitchat.android.navigation
 
 import android.content.Intent
+import com.bitchat.android.onboarding.AppPhase
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
 
@@ -15,6 +16,13 @@ object LaunchIntentPolicy {
         alreadyHandledInRetainedSession: Boolean,
         launchedFromHistory: Boolean = false
     ): Boolean = hasSavedInstanceState || alreadyHandledInRetainedSession || launchedFromHistory
+
+    /**
+     * Whether a pending intent can be opened now. It waits for startup and for the welcome, whose
+     * back stack has no chat to open it on; it is delivered once both are done.
+     */
+    fun canDeliver(phase: AppPhase, welcomeDue: Boolean): Boolean =
+        phase == AppPhase.READY && !welcomeDue
 }
 
 /**

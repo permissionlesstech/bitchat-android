@@ -11,8 +11,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -102,6 +104,20 @@ class AccessPromptsViewModel internal constructor(
         if (prompt != AccessPrompt.NEARBY) answeredThisVisit = true
         refresh()
     }
+
+    /**
+     * Set when the welcome ends on "Turn on nearby chat". Chat makes the request, as it owns the
+     * dialogs and outlives the welcome, so their answers are never lost.
+     */
+    private val _nearbyRequested = MutableStateFlow(false)
+    val nearbyRequested: StateFlow<Boolean> = _nearbyRequested.asStateFlow()
+
+    fun requestNearby() {
+        _nearbyRequested.value = true
+    }
+
+    /** Returns whether a request was waiting, and clears it. */
+    fun takeNearbyRequest(): Boolean = _nearbyRequested.getAndUpdate { false }
 
     fun nearbyStatus(): NearbyStatus = readiness.nearbyStatus()
 

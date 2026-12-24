@@ -246,6 +246,25 @@
     <string name="channels_nearby_wifi">Bluetooth und Wi-Fi</string>
     <string name="channels_teleport_subtitle">Wähle einen Ort auf der Karte oder gib einen Geohash ein</string>
 
+    <string name="skip">Überspringen</string>
+    <string name="first_hop_no_signal">Kein Netz</string>
+    <string name="first_hop_hi">hi</string>
+    <string name="first_hop_reply">hey!</string>
+    <string name="first_hop_hops">4 Sprünge ✓✓</string>
+    <string name="first_hop_send_title">Kein Netz?\nSag trotzdem hi.</string>
+    <string name="first_hop_send_body">Überall um dich herum sind Handys.</string>
+    <string name="first_hop_send_keep_holding">Halte gedrückt, bis der Button voll ist.</string>
+    <string name="first_hop_sending">Wandert von Handy zu Handy.</string>
+    <string name="first_hop_send_action">Zum Senden halten</string>
+    <string name="first_hop_delivered_title">Angekommen,\nganz ohne Internet.</string>
+    <string name="first_hop_delivered_body">Die Handys um dich herum haben es weitergegeben.</string>
+    <string name="first_hop_next">Weiter</string>
+    <string name="first_hop_name_title">Wie sollen dich andere nennen?</string>
+    <string name="first_hop_name_body">Keine Telefonnummer, kein Konto.</string>
+    <string name="first_hop_name_action">Das bin ich</string>
+    <string name="first_hop_live_title">Jetzt in echt</string>
+    <string name="first_hop_live_body">bitchat findet über Bluetooth die Handys um dich herum.</string>
+    <string name="first_hop_live_action">Chat in der Nähe einschalten</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d Nachrichten von %2$d Personen</string>

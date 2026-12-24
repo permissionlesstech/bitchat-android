@@ -246,6 +246,25 @@
     <string name="channels_nearby_wifi">Bluetooth eta Wi-Fi</string>
     <string name="channels_teleport_subtitle">Aukeratu leku bat mapan edo idatzi geohash bat</string>
 
+    <string name="skip">Saltatu</string>
+    <string name="first_hop_no_signal">Seinalerik ez</string>
+    <string name="first_hop_hi">kaixo</string>
+    <string name="first_hop_reply">aupa!</string>
+    <string name="first_hop_hops">4 jauzi ✓✓</string>
+    <string name="first_hop_send_title">Seinalerik ez?\nAgurtu hala ere.</string>
+    <string name="first_hop_send_body">Telefonoak dituzu inguruan.</string>
+    <string name="first_hop_send_keep_holding">Eduki sakatuta botoia bete arte.</string>
+    <string name="first_hop_sending">Telefonoz telefono doa.</string>
+    <string name="first_hop_send_action">Eduki sakatuta bidaltzeko</string>
+    <string name="first_hop_delivered_title">Iritsi da\ninternetik gabe.</string>
+    <string name="first_hop_delivered_body">Inguruko telefonoek eraman dute.</string>
+    <string name="first_hop_next">Hurrengoa</string>
+    <string name="first_hop_name_title">Nola deitu behar dizute?</string>
+    <string name="first_hop_name_body">Telefono-zenbakirik ez, konturik ez.</string>
+    <string name="first_hop_name_action">Hori naiz ni</string>
+    <string name="first_hop_live_title">Orain, benetan</string>
+    <string name="first_hop_live_body">bitchat-ek Bluetooth erabiltzen du inguruko telefonoak aurkitzeko.</string>
+    <string name="first_hop_live_action">Aktibatu inguruko txata</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mezu %2$d pertsonarengandik</string>

@@ -13,6 +13,10 @@ sealed interface AppRoute : NavKey
 @Serializable
 data object StartupErrorRoute : AppRoute
 
+/** The First Hop welcome, once, on a fresh install. */
+@Serializable
+data object WelcomeRoute : AppRoute
+
 @Serializable
 data object ChatRoute : AppRoute
 
@@ -80,6 +84,7 @@ object AppRouteCodec {
 
     fun encode(route: NavKey): String? = when (route) {
         StartupErrorRoute -> "startup_error"
+        WelcomeRoute -> "welcome"
         ChatRoute -> "chat"
         MeshPeerListRoute -> "mesh_peer_list"
         is PrivateChatRoute -> "private_chat$SEP${route.conversationID}"
@@ -105,6 +110,7 @@ object AppRouteCodec {
         val parts = encoded.split(SEP)
         return when (parts.firstOrNull()) {
             "startup_error" -> StartupErrorRoute
+            "welcome" -> WelcomeRoute
             "chat" -> ChatRoute
             "mesh_peer_list" -> MeshPeerListRoute
             "private_chat" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::PrivateChatRoute)
@@ -143,6 +149,12 @@ object AppRouteCodec {
     }
 }
 
-/** Everyone starts in chat, before anything is granted; only a failed start shows something else. */
-fun rootRouteFor(phase: AppPhase): AppRoute =
-    if (phase == AppPhase.INIT_FAILED) StartupErrorRoute else ChatRoute
+/**
+ * Everyone starts in chat, before anything is granted; a fresh install after the welcome. Only a
+ * failed start shows something else.
+ */
+fun rootRouteFor(phase: AppPhase, welcomeDue: Boolean = false): AppRoute = when {
+    phase == AppPhase.INIT_FAILED -> StartupErrorRoute
+    welcomeDue -> WelcomeRoute
+    else -> ChatRoute
+}

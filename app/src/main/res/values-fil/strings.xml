@@ -246,6 +246,25 @@
     <string name="channels_nearby_wifi">Bluetooth at Wi-Fi</string>
     <string name="channels_teleport_subtitle">Pumili ng lugar sa mapa o mag-type ng geohash</string>
 
+    <string name="skip">Laktawan</string>
+    <string name="first_hop_no_signal">Walang signal</string>
+    <string name="first_hop_hi">hi</string>
+    <string name="first_hop_reply">hey!</string>
+    <string name="first_hop_hops">4 na talon ✓✓</string>
+    <string name="first_hop_send_title">Walang signal?\nMag-hi ka pa rin.</string>
+    <string name="first_hop_send_body">May mga telepono sa paligid mo.</string>
+    <string name="first_hop_send_keep_holding">Pindutin nang matagal hanggang mapuno ang button.</string>
+    <string name="first_hop_sending">Ipinapasa sa bawat telepono.</string>
+    <string name="first_hop_send_action">Pindutin nang matagal para ipadala</string>
+    <string name="first_hop_delivered_title">Nakarating ito\nnang walang internet.</string>
+    <string name="first_hop_delivered_body">Ipinasa ito ng mga telepono sa paligid mo.</string>
+    <string name="first_hop_next">Susunod</string>
+    <string name="first_hop_name_title">Ano ang itatawag sa iyo ng mga tao?</string>
+    <string name="first_hop_name_body">Walang numero ng telepono, walang account.</string>
+    <string name="first_hop_name_action">Ako iyan</string>
+    <string name="first_hop_live_title">Subukan na natin nang totoo</string>
+    <string name="first_hop_live_body">Gumagamit ang bitchat ng Bluetooth para mahanap ang mga telepono sa paligid mo.</string>
+    <string name="first_hop_live_action">I-on ang chat sa malapit</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mensahe mula sa %2$d tao</string>

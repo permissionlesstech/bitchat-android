@@ -165,7 +165,7 @@ internal fun OnboardingTitle(text: String, modifier: Modifier = Modifier) {
 
 /** The bitchat wordmark, the same at the top of every step. */
 @Composable
-private fun OnboardingWordmark(modifier: Modifier = Modifier) {
+internal fun OnboardingWordmark(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.app_name),
         style = PaperType.display,

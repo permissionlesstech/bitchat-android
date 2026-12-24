@@ -238,6 +238,25 @@
     <string name="channels_nearby_wifi">Bluetooth dan Wi-Fi</string>
     <string name="channels_teleport_subtitle">Pilih tempat di peta atau ketik geohash</string>
 
+    <string name="skip">Lewati</string>
+    <string name="first_hop_no_signal">Tidak ada sinyal</string>
+    <string name="first_hop_hi">hai</string>
+    <string name="first_hop_reply">hei!</string>
+    <string name="first_hop_hops">4 lompatan ✓✓</string>
+    <string name="first_hop_send_title">Tidak ada sinyal?\nTetap sapa saja.</string>
+    <string name="first_hop_send_body">Ada banyak ponsel di sekitar Anda.</string>
+    <string name="first_hop_send_keep_holding">Tahan terus sampai tombol terisi penuh.</string>
+    <string name="first_hop_sending">Diteruskan dari ponsel ke ponsel.</string>
+    <string name="first_hop_send_action">Tahan untuk mengirim</string>
+    <string name="first_hop_delivered_title">Pesan sampai\ntanpa internet.</string>
+    <string name="first_hop_delivered_body">Ponsel di sekitar Anda meneruskannya.</string>
+    <string name="first_hop_next">Berikutnya</string>
+    <string name="first_hop_name_title">Anda ingin dipanggil apa?</string>
+    <string name="first_hop_name_body">Tanpa nomor telepon, tanpa akun.</string>
+    <string name="first_hop_name_action">Itu saya</string>
+    <string name="first_hop_live_title">Sekarang coba sungguhan</string>
+    <string name="first_hop_live_body">bitchat memakai Bluetooth untuk menemukan ponsel di sekitar Anda.</string>
+    <string name="first_hop_live_action">Aktifkan obrolan sekitar</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d pesan dari %2$d orang</string>

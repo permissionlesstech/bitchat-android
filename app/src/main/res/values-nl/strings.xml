@@ -246,6 +246,25 @@
     <string name="channels_nearby_wifi">Bluetooth en Wi-Fi</string>
     <string name="channels_teleport_subtitle">Kies een plek op de kaart of typ een geohash</string>
 
+    <string name="skip">Overslaan</string>
+    <string name="first_hop_no_signal">Geen bereik</string>
+    <string name="first_hop_hi">hoi</string>
+    <string name="first_hop_reply">hey!</string>
+    <string name="first_hop_hops">4 hops ✓✓</string>
+    <string name="first_hop_send_title">Geen bereik?\nZeg toch hoi.</string>
+    <string name="first_hop_send_body">Er zijn overal telefoons om je heen.</string>
+    <string name="first_hop_send_keep_holding">Houd vast tot de knop vol is.</string>
+    <string name="first_hop_sending">Gaat van telefoon naar telefoon.</string>
+    <string name="first_hop_send_action">Houd vast om te sturen</string>
+    <string name="first_hop_delivered_title">Aangekomen\nzonder internet.</string>
+    <string name="first_hop_delivered_body">De telefoons om je heen hebben het doorgegeven.</string>
+    <string name="first_hop_next">Volgende</string>
+    <string name="first_hop_name_title">Hoe mogen mensen je noemen?</string>
+    <string name="first_hop_name_body">Geen telefoonnummer, geen account.</string>
+    <string name="first_hop_name_action">Dat ben ik</string>
+    <string name="first_hop_live_title">Nu in het echt</string>
+    <string name="first_hop_live_body">bitchat gebruikt Bluetooth om de telefoons om je heen te vinden.</string>
+    <string name="first_hop_live_action">Chat in de buurt aanzetten</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d berichten van %2$d mensen</string>
