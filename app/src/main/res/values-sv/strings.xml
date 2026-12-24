@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu-betalning</string>
     <string name="cashu_copy_token">Kopiera token</string>
     <string name="cashu_redeem_wallet">Lös in i plånbok</string>
-    <string name="cashu_redeem_web">Lös in på webben</string>
+    <string name="cashu_no_wallet_title">Ingen Cashu-plånbok hittades</string>
+    <string name="cashu_no_wallet_message">Installera en plånboksapp som stöder Cashu, eller kopiera token och lös in den någon annanstans. Alla som har token kan använda den.</string>
     <string name="cashu_ticket_label">Ecash</string>
     <string name="nickname_hint">Smeknamn</string>
     <string name="channel_password_hint">Lösenord</string>
@@ -95,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s skickade SOS</string>
     <string name="crew_alert_need_help">%1$s behöver hjälp</string>
-    <string name="crew_alert_share_to_see">Dela din plats för att se vägen.</string>
+    <string name="crew_alert_show_position">Visa min position för att se vägen</string>
+    <string name="crew_show_position">Visa min position</string>
+    <string name="crew_show_position_note">Bara på den här telefonen. Delas inte.</string>
+    <string name="crew_offer_share_title">Dela din plats?</string>
+    <string name="crew_offer_share_text">Så att #%1$s kan hitta dig. Du kan sluta när som helst.</string>
+    <string name="crew_offer_share_confirm">Dela</string>
+    <string name="crew_location_needs_precise">Exakt plats krävs.</string>
     <string name="crew_alert_battery">batteri %1$d %%</string>
     <string name="crew_compass">Kompass</string>
     <string name="cd_crew_compass">Kompass, vrider radarn med telefonen</string>
-    <string name="crew_radar_one_pin">Bara %1$s delar sin plats. Dela din för att se avstånd.</string>
+    <string name="crew_radar_one_pin">Bara %1$s delar sin plats.</string>
     <string name="crew_radar_center_local">Du i mitten · delas inte</string>
     <string name="crew_radar_center_member">Avstånd från %1$s</string>
     <string name="crew_radar_center_middle">Crewet i mitten</string>
@@ -242,6 +249,24 @@
     <string name="channels_teleport_subtitle">Välj en plats på kartan eller skriv en geohash</string>
 
     <string name="skip">Hoppa över</string>
+    <string name="first_hop_no_signal">Ingen täckning</string>
+    <string name="first_hop_hi">hej</string>
+    <string name="first_hop_reply">hallå!</string>
+    <string name="first_hop_hops">4 hopp ✓✓</string>
+    <string name="first_hop_send_title">Ingen täckning?\nSäg hej ändå.</string>
+    <string name="first_hop_send_body">Det finns telefoner runt omkring dig.</string>
+    <string name="first_hop_send_keep_holding">Håll kvar tills knappen är fylld.</string>
+    <string name="first_hop_sending">Skickas från telefon till telefon.</string>
+    <string name="first_hop_send_action">Håll för att skicka</string>
+    <string name="first_hop_delivered_title">Det kom fram\nutan internet.</string>
+    <string name="first_hop_delivered_body">Telefonerna runt dig skickade det vidare.</string>
+    <string name="first_hop_next">Nästa</string>
+    <string name="first_hop_name_title">Vad ska folk kalla dig?</string>
+    <string name="first_hop_name_body">Inget telefonnummer, inget konto.</string>
+    <string name="first_hop_name_action">Det är jag</string>
+    <string name="first_hop_live_title">Prova nu på riktigt</string>
+    <string name="first_hop_live_body">bitchat använder Bluetooth för att hitta telefonerna runt dig.</string>
+    <string name="first_hop_live_action">Slå på chatt i närheten</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d meddelanden från %2$d personer</string>
@@ -598,14 +623,12 @@
     <string name="section_on_location">På plats</string>
     <string name="section_teleported_in">Teleporterade hit</string>
 
-    <string name="location_permission_denied">Platsbehörighet nekad. Aktivera den i inställningarna för att använda platskanaler.</string>
 
     <string name="finding_nearby_channels">Söker kanaler i närheten…</string>
     <string name="bookmarked">Bokmärkta</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleportera</string>
     <string name="disable_location_services">Ta bort platsåtkomst</string>
-    <string name="enable_location_services">Aktivera platstjänster</string>
     <string name="location_level_block">Kvarter</string>
     <string name="location_level_neighborhood">Stadsdel</string>
     <string name="location_level_city">Stad</string>
@@ -845,17 +868,10 @@
     <string name="debug_role_client">Som klient (vi ansluter)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">Välj ”Tillåt alltid” på nästa skärm.</string>
     <string name="open_location_settings">Öppna platsinställningar</string>
-    <string name="location_services_unavailable">Platstjänster är inte tillgängliga</string>
-    <string name="enable_bluetooth">Aktivera Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth stöds inte</string>
-    <string name="continue_btn">Fortsätt</string>
-    <string name="initializing_mesh_network">Startar meshnätverket</string>
     <string name="setup_not_complete">Konfigurationen är inte klar</string>
     <string name="try_again">Försök igen</string>
     <string name="open_settings">Öppna inställningar</string>
-    <string name="grant_permissions">Ge behörigheter</string>
     <string name="you_suffix">" (du)"</string>
     <string name="type_a_message_placeholder">Skriv ett meddelande…</string>
     <string name="mention">Nämn</string>
@@ -885,20 +901,6 @@
     <string name="cd_pause_voice">Pausa</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Ingen spårning. Bluetooth-chattar förblir offline; geohashchattar använder internet.</string>
-    <string name="location_privacy_note">bitchat spårar aldrig din plats.</string>
-    <string name="perm_granted">Beviljad</string>
-    <string name="perm_nearby_devices_desc">Chatta med folk i närheten via Bluetooth.</string>
-    <string name="perm_location_desc">Android kräver det för att söka efter Bluetooth-enheter.</string>
-    <string name="perm_wifi_aware_desc">Chatta med folk i närheten via Wi-Fi.</string>
-    <string name="perm_background_location_desc">Hitta folk när appen är stängd.</string>
-    <string name="perm_notifications_desc">Få veta när du får ett privat meddelande.</string>
-    <string name="perm_background_activity_desc">Behåll meshanslutningar när appen är stängd.</string>
-    <string name="perm_type_nearby_devices">Enheter i närheten</string>
-    <string name="perm_type_precise_location">Exakt plats</string>
-    <string name="perm_type_background_location">Plats i bakgrunden</string>
-    <string name="perm_type_notifications">Aviseringar</string>
-    <string name="perm_type_background_activity">Bakgrundsaktivitet</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Ange kanalens lösenord</string>
@@ -917,7 +919,6 @@
         <item quantity="other">%d personer</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth rekommenderas</string>
     <string name="about_language">Språk</string>
     <string name="about_app_language">Appspråk</string>
     <string name="about_system_default">Systemstandard</string>
@@ -959,6 +960,27 @@
     <string name="walkie_a11y_previous_channel">Föregående kanal</string>
     <string name="walkie_alone_title">Ingen inom räckhåll än</string>
     <string name="walkie_alone_hint">Be någon i närheten öppna bitchat. Du kan prata så snart personen dyker upp.</string>
+    <string name="nearby_card_title">Slå på chatt i närheten</string>
+    <string name="nearby_card_body">Skriv till folk omkring dig via Bluetooth. Inget internet behövs.</string>
+    <string name="nearby_card_location_note">Android behöver också platsåtkomst för att hitta Bluetooth-enheter. bitchat spårar dig aldrig.</string>
+    <string name="nearby_off">Chatt i närheten är av</string>
+    <string name="nearby_bluetooth_off">Bluetooth är av</string>
+    <string name="nearby_location_off">Plats är av</string>
+    <string name="turn_on">Slå på</string>
+    <string name="location_use_precise">Använd exakt plats</string>
+    <string name="location_approximate_desc">Platsen är ungefärlig, så små kanaler kan bli fel.</string>
+    <string name="not_now">Inte nu</string>
+    <string name="prompt_notifications">Vill du veta när %1$s svarar?</string>
+    <string name="prompt_notifications_group">Vill du veta när någon skriver i %1$s?</string>
+    <string name="prompt_notifications_messages">Vill du veta när %1$s skriver till dig?</string>
+    <string name="prompt_notifications_mentions">Vill du veta när någon nämner dig?</string>
+    <string name="prompt_notifications_crew">Vill du veta när någon i %1$s behöver hjälp?</string>
+    <string name="prompt_background_activity">Vara nåbar när bitchat är stängt?</string>
+    <string name="location_find_chats_desc">Hitta chattar omkring dig</string>
+    <string name="permissions_title">Behörigheter</string>
+    <string name="permission_settings_hint">Tryck på Behörigheter och sedan på %1$s</string>
+    <string name="notifications_off">Aviseringar är av</string>
+    <string name="background_restricted">Android kan stoppa bitchat när appen är stängd</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Meshbrygga</string>
     <string name="about_mesh_bridge_desc">Kopplar ihop grupper av telefoner i närheten över internet och låter telefoner utan internet använda platskanaler</string>
@@ -1031,9 +1053,6 @@
     <string name="composer_recording_failed">Inspelningen misslyckades. Försök igen.</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">Platstjänsten är av</string>
-    <string name="location_off_text">Nya personer i närheten kan inte hittas.</string>
-    <string name="location_turn_on">Slå på</string>
     <string name="channel_leave_title">Lämna %1$s?</string>
     <string name="channel_leave_text">Meddelandena raderas från den här enheten. Du kan gå med igen senare.</string>
     <string name="verify_remove_title">Ta bort verifieringen?</string>

@@ -10,19 +10,25 @@ import org.junit.Test
 class NavigationPolicyTest {
 
     @Test
-    fun `rootRouteFor keeps returning users on ChatRoute while checking or initializing`() {
-        assertEquals(ChatRoute, rootRouteFor(AppPhase.CHECKING, firstLaunch = false, retrying = false))
-        assertEquals(ChatRoute, rootRouteFor(AppPhase.INITIALIZING, firstLaunch = false, retrying = false))
-        assertEquals(ChatRoute, rootRouteFor(AppPhase.READY, firstLaunch = false, retrying = false))
+    fun `everyone starts in chat and only a failed start leaves it`() {
+        assertEquals(ChatRoute, rootRouteFor(AppPhase.STARTING))
+        assertEquals(ChatRoute, rootRouteFor(AppPhase.READY))
+        assertEquals(StartupErrorRoute, rootRouteFor(AppPhase.INIT_FAILED))
     }
 
     @Test
-    fun `rootRouteFor sends first-time, onboarding, retrying, and init-failed users to OnboardingRoute`() {
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.CHECKING, firstLaunch = true, retrying = false))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.INITIALIZING, firstLaunch = true, retrying = false))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.INITIALIZING, firstLaunch = false, retrying = true))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.ONBOARDING, firstLaunch = false, retrying = false))
-        assertEquals(OnboardingRoute, rootRouteFor(AppPhase.INIT_FAILED, firstLaunch = false, retrying = false))
+    fun `a fresh install sees the welcome first, unless the app failed to start`() {
+        assertEquals(WelcomeRoute, rootRouteFor(AppPhase.STARTING, welcomeDue = true))
+        assertEquals(WelcomeRoute, rootRouteFor(AppPhase.READY, welcomeDue = true))
+        assertEquals(StartupErrorRoute, rootRouteFor(AppPhase.INIT_FAILED, welcomeDue = true))
+    }
+
+    @Test
+    fun `intents wait for startup and for the welcome`() {
+        assertTrue(LaunchIntentPolicy.canDeliver(AppPhase.READY, welcomeDue = false))
+        assertFalse(LaunchIntentPolicy.canDeliver(AppPhase.READY, welcomeDue = true))
+        assertFalse(LaunchIntentPolicy.canDeliver(AppPhase.STARTING, welcomeDue = false))
+        assertFalse(LaunchIntentPolicy.canDeliver(AppPhase.INIT_FAILED, welcomeDue = false))
     }
 
     @Test

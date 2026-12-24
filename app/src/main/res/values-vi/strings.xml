@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Thanh toán Cashu</string>
     <string name="cashu_copy_token">Sao chép token</string>
     <string name="cashu_redeem_wallet">Đổi vào ví</string>
-    <string name="cashu_redeem_web">Đổi trên web</string>
+    <string name="cashu_no_wallet_title">Không tìm thấy ví Cashu</string>
+    <string name="cashu_no_wallet_message">Cài đặt ứng dụng ví hỗ trợ Cashu, hoặc sao chép token và đổi ở nơi khác. Bất kỳ ai có token đều có thể tiêu nó.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Biệt danh</string>
     <string name="channel_password_hint">Mật khẩu</string>
@@ -93,11 +94,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s đã gửi SOS</string>
     <string name="crew_alert_need_help">%1$s cần giúp đỡ</string>
-    <string name="crew_alert_share_to_see">Chia sẻ vị trí của bạn để xem đường đi.</string>
+    <string name="crew_alert_show_position">Hiện vị trí của tôi để xem đường đi</string>
+    <string name="crew_show_position">Hiện vị trí của tôi</string>
+    <string name="crew_show_position_note">Chỉ trên điện thoại này. Không chia sẻ.</string>
+    <string name="crew_offer_share_title">Chia sẻ vị trí của bạn?</string>
+    <string name="crew_offer_share_text">Để #%1$s có thể tìm thấy bạn. Bạn có thể dừng bất cứ lúc nào.</string>
+    <string name="crew_offer_share_confirm">Chia sẻ</string>
+    <string name="crew_location_needs_precise">Cần vị trí chính xác.</string>
     <string name="crew_alert_battery">pin %1$d%%</string>
     <string name="crew_compass">La bàn</string>
     <string name="cd_crew_compass">La bàn, xoay radar theo điện thoại của bạn</string>
-    <string name="crew_radar_one_pin">Chỉ có %1$s đang chia sẻ. Hãy chia sẻ vị trí của bạn để xem khoảng cách.</string>
+    <string name="crew_radar_one_pin">Chỉ có %1$s đang chia sẻ.</string>
     <string name="crew_radar_center_local">Lấy bạn làm tâm · không chia sẻ</string>
     <string name="crew_radar_center_member">Khoảng cách tính từ %1$s</string>
     <string name="crew_radar_center_middle">Lấy nhóm bạn làm tâm</string>
@@ -234,6 +241,24 @@
     <string name="channels_teleport_subtitle">Chọn một nơi trên bản đồ hoặc nhập geohash</string>
 
     <string name="skip">Bỏ qua</string>
+    <string name="first_hop_no_signal">Không có sóng</string>
+    <string name="first_hop_hi">chào</string>
+    <string name="first_hop_reply">chào nhé!</string>
+    <string name="first_hop_hops">4 chặng ✓✓</string>
+    <string name="first_hop_send_title">Không có sóng?\nCứ chào một tiếng.</string>
+    <string name="first_hop_send_body">Có nhiều điện thoại quanh bạn.</string>
+    <string name="first_hop_send_keep_holding">Giữ cho đến khi nút đầy.</string>
+    <string name="first_hop_sending">Đang chuyển từ máy này sang máy khác.</string>
+    <string name="first_hop_send_action">Giữ để gửi</string>
+    <string name="first_hop_delivered_title">Đã đến nơi\nmà không cần internet.</string>
+    <string name="first_hop_delivered_body">Các điện thoại quanh bạn đã chuyển tiếp.</string>
+    <string name="first_hop_next">Tiếp</string>
+    <string name="first_hop_name_title">Mọi người nên gọi bạn là gì?</string>
+    <string name="first_hop_name_body">Không cần số điện thoại, không cần tài khoản.</string>
+    <string name="first_hop_name_action">Là tôi đây</string>
+    <string name="first_hop_live_title">Giờ hãy thử thật</string>
+    <string name="first_hop_live_body">bitchat dùng Bluetooth để tìm các điện thoại quanh bạn.</string>
+    <string name="first_hop_live_action">Bật trò chuyện lân cận</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d tin nhắn từ %2$d người</string>
@@ -589,14 +614,12 @@
     <string name="section_on_location">Đang có mặt</string>
     <string name="section_teleported_in">Dịch chuyển đến</string>
 
-    <string name="location_permission_denied">Quyền vị trí bị từ chối. Hãy bật trong cài đặt để dùng kênh vị trí.</string>
 
     <string name="finding_nearby_channels">Đang tìm các kênh ở gần…</string>
     <string name="bookmarked">Đã đánh dấu</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Dịch chuyển</string>
     <string name="disable_location_services">Gỡ quyền truy cập vị trí</string>
-    <string name="enable_location_services">Bật dịch vụ vị trí</string>
     <string name="location_level_block">Dãy phố</string>
     <string name="location_level_neighborhood">Khu phố</string>
     <string name="location_level_city">Thành phố</string>
@@ -835,17 +858,10 @@
     <string name="debug_role_client">Là máy khách (thiết bị này kết nối đi)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">Chọn “Luôn cho phép” ở màn hình tiếp theo.</string>
     <string name="open_location_settings">Mở cài đặt vị trí</string>
-    <string name="location_services_unavailable">Dịch vụ vị trí không khả dụng</string>
-    <string name="enable_bluetooth">Bật Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth không được hỗ trợ</string>
-    <string name="continue_btn">Tiếp tục</string>
-    <string name="initializing_mesh_network">Đang khởi tạo mạng mesh</string>
     <string name="setup_not_complete">Thiết lập chưa hoàn tất</string>
     <string name="try_again">Thử lại</string>
     <string name="open_settings">Mở cài đặt</string>
-    <string name="grant_permissions">Cấp quyền</string>
     <string name="you_suffix">" (bạn)"</string>
     <string name="type_a_message_placeholder">Nhập tin nhắn…</string>
     <string name="mention">Nhắc đến</string>
@@ -875,20 +891,6 @@
     <string name="cd_pause_voice">Tạm dừng</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Không theo dõi. Trò chuyện qua Bluetooth luôn ngoại tuyến; trò chuyện geohash dùng internet.</string>
-    <string name="location_privacy_note">bitchat không bao giờ theo dõi vị trí của bạn.</string>
-    <string name="perm_granted">Đã cấp</string>
-    <string name="perm_nearby_devices_desc">Trò chuyện với người ở gần qua Bluetooth.</string>
-    <string name="perm_location_desc">Android yêu cầu quyền này để quét thiết bị Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Trò chuyện với người ở gần qua Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Tìm người khi ứng dụng đã đóng.</string>
-    <string name="perm_notifications_desc">Biết khi bạn nhận được tin nhắn riêng tư.</string>
-    <string name="perm_background_activity_desc">Giữ kết nối mesh khi ứng dụng đã đóng.</string>
-    <string name="perm_type_nearby_devices">Thiết bị ở gần</string>
-    <string name="perm_type_precise_location">Vị trí chính xác</string>
-    <string name="perm_type_background_location">Vị trí trong nền</string>
-    <string name="perm_type_notifications">Thông báo</string>
-    <string name="perm_type_background_activity">Hoạt động trong nền</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Nhập mật khẩu kênh</string>
@@ -906,7 +908,6 @@
         <item quantity="other">%d người</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Nên bật Bluetooth</string>
     <string name="about_language">Ngôn ngữ</string>
     <string name="about_app_language">Ngôn ngữ ứng dụng</string>
     <string name="about_system_default">Mặc định của hệ thống</string>
@@ -948,6 +949,27 @@
     <string name="walkie_a11y_previous_channel">Kênh trước</string>
     <string name="walkie_alone_title">Chưa có ai trong phạm vi</string>
     <string name="walkie_alone_hint">Hãy nhờ ai đó ở gần mở bitchat. Bạn có thể nói ngay khi họ xuất hiện.</string>
+    <string name="nearby_card_title">Bật trò chuyện gần đây</string>
+    <string name="nearby_card_body">Nhắn tin cho người xung quanh qua Bluetooth. Không cần internet.</string>
+    <string name="nearby_card_location_note">Android cũng cần quyền vị trí để tìm thiết bị Bluetooth. bitchat không bao giờ theo dõi bạn.</string>
+    <string name="nearby_off">Trò chuyện gần đây đang tắt</string>
+    <string name="nearby_bluetooth_off">Bluetooth đang tắt</string>
+    <string name="nearby_location_off">Vị trí đang tắt</string>
+    <string name="turn_on">Bật</string>
+    <string name="location_use_precise">Dùng vị trí chính xác</string>
+    <string name="location_approximate_desc">Vị trí chỉ là gần đúng nên các kênh nhỏ có thể bị lệch.</string>
+    <string name="not_now">Để sau</string>
+    <string name="prompt_notifications">Bạn muốn biết khi %1$s trả lời?</string>
+    <string name="prompt_notifications_group">Bạn muốn biết khi có người viết trong %1$s?</string>
+    <string name="prompt_notifications_messages">Bạn muốn biết khi %1$s nhắn tin cho bạn?</string>
+    <string name="prompt_notifications_mentions">Bạn muốn biết khi có người nhắc đến bạn?</string>
+    <string name="prompt_notifications_crew">Bạn muốn biết khi có người trong %1$s cần giúp đỡ?</string>
+    <string name="prompt_background_activity">Vẫn giữ liên lạc khi đóng bitchat?</string>
+    <string name="location_find_chats_desc">Tìm cuộc trò chuyện quanh bạn</string>
+    <string name="permissions_title">Quyền</string>
+    <string name="permission_settings_hint">Nhấn vào Quyền, rồi %1$s</string>
+    <string name="notifications_off">Thông báo đang tắt</string>
+    <string name="background_restricted">Android có thể dừng bitchat khi ứng dụng đã đóng</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Cầu nối mesh</string>
     <string name="about_mesh_bridge_desc">Kết nối các nhóm điện thoại ở gần qua internet và cho phép điện thoại không có internet dùng kênh vị trí</string>
@@ -1020,9 +1042,6 @@
     <string name="composer_recording_failed">Ghi âm không thành công. Hãy thử lại.</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">Vị trí đang tắt</string>
-    <string name="location_off_text">Không thể tìm thấy người mới ở gần.</string>
-    <string name="location_turn_on">Bật</string>
     <string name="channel_leave_title">Rời %1$s?</string>
     <string name="channel_leave_text">Tin nhắn của kênh sẽ bị xóa khỏi thiết bị này. Bạn có thể tham gia lại sau.</string>
     <string name="verify_remove_title">Gỡ xác minh?</string>

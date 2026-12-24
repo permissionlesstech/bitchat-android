@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu भुगतान</string>
     <string name="cashu_copy_token">टोकन कॉपी करें</string>
     <string name="cashu_redeem_wallet">वॉलेट में भुनाएँ</string>
-    <string name="cashu_redeem_web">वेब पर भुनाएँ</string>
+    <string name="cashu_no_wallet_title">कोई Cashu वॉलेट नहीं मिला</string>
+    <string name="cashu_no_wallet_message">Cashu का समर्थन करने वाला वॉलेट ऐप इंस्टॉल करें, या टोकन कॉपी करके कहीं और भुनाएँ। जिसके पास टोकन है, वह इसे खर्च कर सकता है।</string>
     <string name="cashu_ticket_label">ई-कैश</string>
     <string name="nickname_hint">उपनाम</string>
     <string name="channel_password_hint">पासवर्ड</string>
@@ -95,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s ने SOS भेजा</string>
     <string name="crew_alert_need_help">%1$s को मदद चाहिए</string>
-    <string name="crew_alert_share_to_see">रास्ता देखने के लिए अपनी लोकेशन शेयर करें।</string>
+    <string name="crew_alert_show_position">रास्ता देखने के लिए मेरी स्थिति दिखाएँ</string>
+    <string name="crew_show_position">मेरी स्थिति दिखाएँ</string>
+    <string name="crew_show_position_note">सिर्फ़ इसी फ़ोन पर। शेयर नहीं होती।</string>
+    <string name="crew_offer_share_title">अपनी लोकेशन शेयर करें?</string>
+    <string name="crew_offer_share_text">ताकि #%1$s आपको ढूँढ सके। आप कभी भी रोक सकते हैं।</string>
+    <string name="crew_offer_share_confirm">शेयर करें</string>
+    <string name="crew_location_needs_precise">सटीक लोकेशन चाहिए।</string>
     <string name="crew_alert_battery">बैटरी %1$d%%</string>
     <string name="crew_compass">कंपास</string>
     <string name="cd_crew_compass">कंपास, रडार को आपके फ़ोन के साथ घुमाता है</string>
-    <string name="crew_radar_one_pin">केवल %1$s शेयर कर रहे हैं। दूरी देखने के लिए अपनी लोकेशन भी शेयर करें।</string>
+    <string name="crew_radar_one_pin">केवल %1$s शेयर कर रहे हैं।</string>
     <string name="crew_radar_center_local">केंद्र में आप · शेयर नहीं हो रही</string>
     <string name="crew_radar_center_member">%1$s से दूरी</string>
     <string name="crew_radar_center_middle">केंद्र में पूरी टोली</string>
@@ -242,6 +249,24 @@
     <string name="channels_teleport_subtitle">नक्शे पर जगह चुनें या geohash लिखें</string>
 
     <string name="skip">अभी नहीं</string>
+    <string name="first_hop_no_signal">सिग्नल नहीं</string>
+    <string name="first_hop_hi">हाय</string>
+    <string name="first_hop_reply">हे!</string>
+    <string name="first_hop_hops">4 हॉप ✓✓</string>
+    <string name="first_hop_send_title">सिग्नल नहीं है?\nफिर भी हाय कहें।</string>
+    <string name="first_hop_send_body">आपके चारों ओर फ़ोन हैं।</string>
+    <string name="first_hop_send_keep_holding">बटन भरने तक दबाए रखें।</string>
+    <string name="first_hop_sending">एक फ़ोन से दूसरे फ़ोन तक जा रहा है।</string>
+    <string name="first_hop_send_action">भेजने के लिए दबाए रखें</string>
+    <string name="first_hop_delivered_title">बिना इंटरनेट के\nपहुँच गया।</string>
+    <string name="first_hop_delivered_body">आपके आसपास के फ़ोन ने इसे आगे पहुँचाया।</string>
+    <string name="first_hop_next">आगे</string>
+    <string name="first_hop_name_title">लोग आपको किस नाम से बुलाएँ?</string>
+    <string name="first_hop_name_body">न फ़ोन नंबर, न अकाउंट।</string>
+    <string name="first_hop_name_action">यही मेरा नाम है</string>
+    <string name="first_hop_live_title">अब सच में आज़माएँ</string>
+    <string name="first_hop_live_body">bitchat आपके आसपास के फ़ोन ढूँढने के लिए Bluetooth का इस्तेमाल करता है।</string>
+    <string name="first_hop_live_action">आसपास की चैट चालू करें</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">संदेश: %1$d · लोग: %2$d</string>
@@ -598,14 +623,12 @@
     <string name="section_on_location">इसी जगह पर</string>
     <string name="section_teleported_in">टेलीपोर्ट होकर आए</string>
 
-    <string name="location_permission_denied">लोकेशन की अनुमति नहीं दी गई। लोकेशन चैनल इस्तेमाल करने के लिए सेटिंग में अनुमति दें।</string>
 
     <string name="finding_nearby_channels">आस-पास के चैनल ढूँढे जा रहे हैं…</string>
     <string name="bookmarked">बुकमार्क किए हुए</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">टेलीपोर्ट</string>
     <string name="disable_location_services">लोकेशन की अनुमति हटाएँ</string>
-    <string name="enable_location_services">लोकेशन सेवाएँ चालू करें</string>
     <string name="location_level_block">ब्लॉक</string>
     <string name="location_level_neighborhood">मोहल्ला</string>
     <string name="location_level_city">शहर</string>
@@ -845,17 +868,10 @@
     <string name="debug_role_client">क्लाइंट के रूप में (हम कनेक्ट करते हैं)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">अगली स्क्रीन पर “हर समय अनुमति दें” चुनें।</string>
     <string name="open_location_settings">लोकेशन सेटिंग खोलें</string>
-    <string name="location_services_unavailable">लोकेशन सेवाएँ उपलब्ध नहीं</string>
-    <string name="enable_bluetooth">Bluetooth चालू करें</string>
-    <string name="bluetooth_not_supported">Bluetooth इस डिवाइस पर नहीं चलता</string>
-    <string name="continue_btn">जारी रखें</string>
-    <string name="initializing_mesh_network">मेश नेटवर्क शुरू हो रहा है</string>
     <string name="setup_not_complete">सेटअप पूरा नहीं हुआ</string>
     <string name="try_again">फिर कोशिश करें</string>
     <string name="open_settings">सेटिंग खोलें</string>
-    <string name="grant_permissions">अनुमतियाँ दें</string>
     <string name="you_suffix">" (आप)"</string>
     <string name="type_a_message_placeholder">संदेश लिखें…</string>
     <string name="mention">ज़िक्र करें</string>
@@ -885,20 +901,6 @@
     <string name="cd_pause_voice">रोकें</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">कोई ट्रैकिंग नहीं। Bluetooth चैट ऑफ़लाइन रहती हैं; geohash चैट इंटरनेट इस्तेमाल करती हैं।</string>
-    <string name="location_privacy_note">bitchat कभी आपकी लोकेशन ट्रैक नहीं करता।</string>
-    <string name="perm_granted">अनुमति मिली</string>
-    <string name="perm_nearby_devices_desc">Bluetooth पर आस-पास के लोगों से चैट करें।</string>
-    <string name="perm_location_desc">Bluetooth डिवाइस स्कैन करने के लिए Android को इसकी ज़रूरत है।</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi पर आस-पास के लोगों से चैट करें।</string>
-    <string name="perm_background_location_desc">ऐप बंद होने पर भी लोगों को ढूँढें।</string>
-    <string name="perm_notifications_desc">निजी संदेश आने पर पता चले।</string>
-    <string name="perm_background_activity_desc">ऐप बंद होने पर भी मेश कनेक्शन बनाए रखें।</string>
-    <string name="perm_type_nearby_devices">आस-पास के डिवाइस</string>
-    <string name="perm_type_precise_location">सटीक लोकेशन</string>
-    <string name="perm_type_background_location">बैकग्राउंड लोकेशन</string>
-    <string name="perm_type_notifications">सूचनाएँ</string>
-    <string name="perm_type_background_activity">बैकग्राउंड गतिविधि</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">चैनल का पासवर्ड डालें</string>
@@ -917,7 +919,6 @@
         <item quantity="other">%d लोग</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth चालू रखना बेहतर है</string>
     <string name="about_language">भाषा</string>
     <string name="about_app_language">ऐप की भाषा</string>
     <string name="about_system_default">सिस्टम डिफ़ॉल्ट</string>
@@ -959,6 +960,27 @@
     <string name="walkie_a11y_previous_channel">पिछला चैनल</string>
     <string name="walkie_alone_title">अभी कोई रेंज में नहीं</string>
     <string name="walkie_alone_hint">आस-पास किसी से bitchat खोलने को कहें। उनके दिखते ही आप बात कर सकते हैं।</string>
+    <string name="nearby_card_title">आस-पास की चैट चालू करें</string>
+    <string name="nearby_card_body">ब्लूटूथ से अपने आस-पास के लोगों को संदेश भेजें। इंटरनेट की ज़रूरत नहीं।</string>
+    <string name="nearby_card_location_note">ब्लूटूथ डिवाइस ढूँढने के लिए Android को लोकेशन की अनुमति भी चाहिए। bitchat आपको कभी ट्रैक नहीं करता।</string>
+    <string name="nearby_off">आस-पास की चैट बंद है</string>
+    <string name="nearby_bluetooth_off">ब्लूटूथ बंद है</string>
+    <string name="nearby_location_off">लोकेशन बंद है</string>
+    <string name="turn_on">चालू करें</string>
+    <string name="location_use_precise">सटीक लोकेशन इस्तेमाल करें</string>
+    <string name="location_approximate_desc">लोकेशन अनुमानित है, इसलिए छोटे चैनल गलत हो सकते हैं।</string>
+    <string name="not_now">अभी नहीं</string>
+    <string name="prompt_notifications">जानना चाहते हैं कि %1$s कब जवाब दे?</string>
+    <string name="prompt_notifications_group">जानना चाहते हैं कि %1$s में कोई कब लिखे?</string>
+    <string name="prompt_notifications_messages">जानना चाहते हैं कि %1$s आपको कब मैसेज करे?</string>
+    <string name="prompt_notifications_mentions">जानना चाहते हैं कि कोई आपका ज़िक्र कब करे?</string>
+    <string name="prompt_notifications_crew">जानना चाहते हैं कि %1$s में किसी को मदद कब चाहिए?</string>
+    <string name="prompt_background_activity">bitchat बंद होने पर भी उपलब्ध रहें?</string>
+    <string name="location_find_chats_desc">अपने आस-पास की चैट खोजें</string>
+    <string name="permissions_title">अनुमतियां</string>
+    <string name="permission_settings_hint">अनुमतियां पर टैप करें, फिर %1$s</string>
+    <string name="notifications_off">सूचनाएं बंद हैं</string>
+    <string name="background_restricted">बंद होने पर Android bitchat को रोक सकता है</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">मेश ब्रिज</string>
     <string name="about_mesh_bridge_desc">आस-पास के फ़ोन के समूहों को इंटरनेट से जोड़ता है और बिना इंटरनेट वाले फ़ोन को लोकेशन चैनल इस्तेमाल करने देता है</string>
@@ -1031,9 +1053,6 @@
     <string name="composer_recording_failed">रिकॉर्डिंग नहीं हो पाई। फिर कोशिश करें।</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">लोकेशन बंद है</string>
-    <string name="location_off_text">आस-पास के नए लोग नहीं मिल सकते।</string>
-    <string name="location_turn_on">चालू करें</string>
     <string name="channel_leave_title">%1$s छोड़ें?</string>
     <string name="channel_leave_text">इसके संदेश इस डिवाइस से मिटा दिए जाएँगे। आप बाद में फिर जुड़ सकते हैं।</string>
     <string name="verify_remove_title">सत्यापन हटाएँ?</string>

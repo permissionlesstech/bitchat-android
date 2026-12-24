@@ -43,6 +43,7 @@ class GroupRuntime private constructor(private val context: Context) {
     private val environment: AndroidGroupEnvironment
     private val coordinator: GroupCoordinator
     private val crewRadar = CrewRadarStore(scope)
+    private val crewPosition = CrewPositionSetting(context)
     private val crewLocatorDelegate: Lazy<CrewPinLocator> = lazy {
         CrewPinLocator(context).also { it.setAllowed(crewConsent.allowsReading) }
     }
@@ -55,9 +56,9 @@ class GroupRuntime private constructor(private val context: Context) {
     private val crewConsent: CrewLocationConsent = CrewLocationConsent(
         locator = { if (crewLocatorDelegate.isInitialized()) crewLocator else null },
         isSharing = { crewRadar.sharing.value.isNotEmpty() },
-        appLocationOn = { LiveLocationPrivacyGate.isEnabled },
+        showsPosition = { crewPosition.isOn.value },
         isSuspended = { isSuspended },
-        canUseDeviceLocation = { hasLocationPermission(context) && isSystemLocationEnabled(context) }
+        canUseDeviceLocation = { hasPreciseLocationPermission(context) && isSystemLocationEnabled(context) }
     )
     private val crewSharer: CrewPinSharer
 
@@ -94,8 +95,8 @@ class GroupRuntime private constructor(private val context: Context) {
                 CrewSharingNotificationState.update(snapshot.activeCount, snapshot.groupNames)
             }
         }
-        // Turning the app's location setting off, or losing the permission or device location.
-        LiveLocationPrivacyGate.addRevocationListener(crewConsent::onAppLocationChanged)
+        // Runs when the permission or device location is lost, among other things.
+        LiveLocationPrivacyGate.addRevocationListener(crewConsent::sync)
         crewSharer = CrewPinSharer(
             scope = scope,
             radar = crewRadar,
@@ -202,9 +203,17 @@ class GroupRuntime private constructor(private val context: Context) {
         syncCrewLocationAccess()
     }
 
+    /** Whether crew radars show our own position, without sharing it. */
+    val crewShowsPosition: StateFlow<Boolean> get() = crewPosition.isOn
+
+    fun setCrewShowsPosition(on: Boolean) {
+        crewPosition.set(on)
+        syncCrewLocationAccess()
+    }
+
     /**
      * Our own position for the radar while collected, read on this device only and never sent:
-     * while we share with some group, or while the app's location setting is on.
+     * while we share with some group, or while [crewShowsPosition].
      */
     internal fun crewOwnPosition(): Flow<CrewFix?> = crewConsent.ownPosition { crewLocator }
 

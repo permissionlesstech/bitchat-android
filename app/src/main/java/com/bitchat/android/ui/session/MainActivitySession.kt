@@ -5,6 +5,7 @@ import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.LaunchIntentState
 import com.bitchat.android.onboarding.AppStartupGate
 import com.bitchat.android.onboarding.ReadinessSource
+import com.bitchat.android.onboarding.WelcomeHistory
 import com.bitchat.android.service.notifications.NotificationManager
 import javax.inject.Inject
 
@@ -26,5 +27,6 @@ class MainActivitySession @Inject constructor(
     val privateChatSession: PrivateChatSession,
     val chatSessionStartup: ChatSessionStartup,
     val liveVoiceManager: LiveVoiceManager,
-    val notificationManager: NotificationManager
+    val notificationManager: NotificationManager,
+    val welcomeHistory: WelcomeHistory
 )

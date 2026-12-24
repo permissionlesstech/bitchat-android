@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu 결제</string>
     <string name="cashu_copy_token">토큰 복사</string>
     <string name="cashu_redeem_wallet">지갑에서 받기</string>
-    <string name="cashu_redeem_web">웹에서 받기</string>
+    <string name="cashu_no_wallet_title">Cashu 지갑을 찾을 수 없음</string>
+    <string name="cashu_no_wallet_message">Cashu를 지원하는 지갑 앱을 설치하거나, 토큰을 복사해 다른 곳에서 받으세요. 토큰을 가진 사람은 누구나 사용할 수 있습니다.</string>
     <string name="cashu_ticket_label">전자 현금</string>
     <string name="nickname_hint">닉네임</string>
     <string name="channel_password_hint">비밀번호</string>
@@ -93,11 +94,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s님이 SOS를 보냈습니다</string>
     <string name="crew_alert_need_help">%1$s님에게 도움이 필요합니다</string>
-    <string name="crew_alert_share_to_see">가는 길을 보려면 내 위치를 공유하세요.</string>
+    <string name="crew_alert_show_position">내 위치를 표시해 가는 길 보기</string>
+    <string name="crew_show_position">내 위치 표시</string>
+    <string name="crew_show_position_note">이 휴대전화에만 표시되며 공유되지 않습니다.</string>
+    <string name="crew_offer_share_title">내 위치를 공유할까요?</string>
+    <string name="crew_offer_share_text">#%1$s에서 나를 찾을 수 있도록 합니다. 언제든지 중지할 수 있습니다.</string>
+    <string name="crew_offer_share_confirm">공유</string>
+    <string name="crew_location_needs_precise">정확한 위치가 필요합니다.</string>
     <string name="crew_alert_battery">배터리 %1$d%%</string>
     <string name="crew_compass">나침반</string>
     <string name="cd_crew_compass">나침반, 휴대전화 방향에 맞춰 레이더 회전</string>
-    <string name="crew_radar_one_pin">%1$s님만 공유 중입니다. 거리를 보려면 내 위치도 공유하세요.</string>
+    <string name="crew_radar_one_pin">%1$s님만 공유 중입니다.</string>
     <string name="crew_radar_center_local">내 위치 중심 · 공유 안 됨</string>
     <string name="crew_radar_center_member">%1$s님 기준 거리</string>
     <string name="crew_radar_center_middle">일행의 중간 지점 기준</string>
@@ -234,6 +241,24 @@
     <string name="channels_teleport_subtitle">지도에서 장소를 고르거나 geohash를 입력하세요</string>
 
     <string name="skip">건너뛰기</string>
+    <string name="first_hop_no_signal">신호 없음</string>
+    <string name="first_hop_hi">안녕</string>
+    <string name="first_hop_reply">안녕!</string>
+    <string name="first_hop_hops">4홉 ✓✓</string>
+    <string name="first_hop_send_title">신호가 없나요?\n그래도 인사해 보세요.</string>
+    <string name="first_hop_send_body">주변에 휴대폰이 많이 있어요.</string>
+    <string name="first_hop_send_keep_holding">버튼이 다 찰 때까지 길게 누르세요.</string>
+    <string name="first_hop_sending">휴대폰에서 휴대폰으로 전달하는 중이에요.</string>
+    <string name="first_hop_send_action">길게 눌러 보내기</string>
+    <string name="first_hop_delivered_title">인터넷 없이\n도착했어요.</string>
+    <string name="first_hop_delivered_body">주변 휴대폰들이 전달해 줬어요.</string>
+    <string name="first_hop_next">다음</string>
+    <string name="first_hop_name_title">어떤 이름으로 불리고 싶나요?</string>
+    <string name="first_hop_name_body">전화번호도 계정도 필요 없어요.</string>
+    <string name="first_hop_name_action">이걸로 할게요</string>
+    <string name="first_hop_live_title">이제 진짜로 해 보세요</string>
+    <string name="first_hop_live_body">bitchat은 Bluetooth로 주변 휴대폰을 찾아요.</string>
+    <string name="first_hop_live_action">주변 채팅 켜기</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d명이 보낸 메시지 %1$d개</string>
@@ -589,14 +614,12 @@
     <string name="section_on_location">현장에 있음</string>
     <string name="section_teleported_in">텔레포트로 들어옴</string>
 
-    <string name="location_permission_denied">위치 권한이 거부되었습니다. 위치 채널을 사용하려면 설정에서 허용하세요.</string>
 
     <string name="finding_nearby_channels">근처 채널을 찾는 중…</string>
     <string name="bookmarked">북마크됨</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">텔레포트</string>
     <string name="disable_location_services">위치 액세스 해제</string>
-    <string name="enable_location_services">위치 서비스 사용</string>
     <string name="location_level_block">블록</string>
     <string name="location_level_neighborhood">동네</string>
     <string name="location_level_city">도시</string>
@@ -835,17 +858,10 @@
     <string name="debug_role_client">클라이언트 역할(이 기기가 연결)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">다음 화면에서 \'항상 허용\'을 선택하세요.</string>
     <string name="open_location_settings">위치 설정 열기</string>
-    <string name="location_services_unavailable">위치 서비스를 사용할 수 없음</string>
-    <string name="enable_bluetooth">Bluetooth 켜기</string>
-    <string name="bluetooth_not_supported">Bluetooth가 지원되지 않음</string>
-    <string name="continue_btn">계속</string>
-    <string name="initializing_mesh_network">메시 네트워크 초기화 중</string>
     <string name="setup_not_complete">설정이 완료되지 않음</string>
     <string name="try_again">다시 시도</string>
     <string name="open_settings">설정 열기</string>
-    <string name="grant_permissions">권한 허용</string>
     <string name="you_suffix">" (나)"</string>
     <string name="type_a_message_placeholder">메시지 입력…</string>
     <string name="mention">멘션</string>
@@ -875,20 +891,6 @@
     <string name="cd_pause_voice">일시중지</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">추적하지 않습니다. Bluetooth 채팅은 오프라인으로 유지되고, geohash 채팅은 인터넷을 사용합니다.</string>
-    <string name="location_privacy_note">bitchat은 위치를 절대 추적하지 않습니다.</string>
-    <string name="perm_granted">허용됨</string>
-    <string name="perm_nearby_devices_desc">Bluetooth로 근처 사람들과 채팅합니다.</string>
-    <string name="perm_location_desc">Android에서 Bluetooth 기기를 검색하려면 필요합니다.</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi로 근처 사람들과 채팅합니다.</string>
-    <string name="perm_background_location_desc">앱이 닫혀 있어도 사람을 찾습니다.</string>
-    <string name="perm_notifications_desc">비공개 메시지가 오면 알려줍니다.</string>
-    <string name="perm_background_activity_desc">앱이 닫혀 있어도 메시 연결을 유지합니다.</string>
-    <string name="perm_type_nearby_devices">근처 기기</string>
-    <string name="perm_type_precise_location">정확한 위치</string>
-    <string name="perm_type_background_location">백그라운드 위치</string>
-    <string name="perm_type_notifications">알림</string>
-    <string name="perm_type_background_activity">백그라운드 활동</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">채널 비밀번호 입력</string>
@@ -906,7 +908,6 @@
         <item quantity="other">%d명</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth 권장</string>
     <string name="about_language">언어</string>
     <string name="about_app_language">앱 언어</string>
     <string name="about_system_default">시스템 기본값</string>
@@ -948,6 +949,27 @@
     <string name="walkie_a11y_previous_channel">이전 채널</string>
     <string name="walkie_alone_title">아직 범위 안에 아무도 없음</string>
     <string name="walkie_alone_hint">근처 사람에게 bitchat을 열어 달라고 하세요. 상대가 나타나면 바로 말할 수 있습니다.</string>
+    <string name="nearby_card_title">주변 채팅 켜기</string>
+    <string name="nearby_card_body">Bluetooth로 주변 사람에게 메시지를 보내세요. 인터넷이 필요 없습니다.</string>
+    <string name="nearby_card_location_note">Android에서는 Bluetooth 기기를 찾으려면 위치 접근 권한도 필요합니다. bitchat은 절대 사용자를 추적하지 않습니다.</string>
+    <string name="nearby_off">주변 채팅이 꺼져 있음</string>
+    <string name="nearby_bluetooth_off">Bluetooth가 꺼져 있음</string>
+    <string name="nearby_location_off">위치가 꺼져 있음</string>
+    <string name="turn_on">켜기</string>
+    <string name="location_use_precise">정확한 위치 사용</string>
+    <string name="location_approximate_desc">대략적인 위치라서 좁은 범위의 채널은 맞지 않을 수 있습니다.</string>
+    <string name="not_now">나중에</string>
+    <string name="prompt_notifications">%1$s님이 답장하면 알려 드릴까요?</string>
+    <string name="prompt_notifications_group">%1$s에 새 메시지가 올라오면 알려 드릴까요?</string>
+    <string name="prompt_notifications_messages">%1$s님이 메시지를 보내면 알려 드릴까요?</string>
+    <string name="prompt_notifications_mentions">누군가 나를 멘션하면 알려 드릴까요?</string>
+    <string name="prompt_notifications_crew">%1$s에서 누군가 도움이 필요하면 알려 드릴까요?</string>
+    <string name="prompt_background_activity">bitchat을 닫아도 연락을 받으시겠어요?</string>
+    <string name="location_find_chats_desc">주변 채팅 찾기</string>
+    <string name="permissions_title">권한</string>
+    <string name="permission_settings_hint">권한을 탭한 다음 %1$s을(를) 탭하세요</string>
+    <string name="notifications_off">알림이 꺼져 있습니다</string>
+    <string name="background_restricted">bitchat이 닫혀 있으면 Android가 중지할 수 있습니다</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">메시 브리지</string>
     <string name="about_mesh_bridge_desc">근처 휴대전화 그룹들을 인터넷으로 연결하고, 인터넷이 없는 휴대전화도 위치 채널을 쓸 수 있게 합니다</string>
@@ -1020,9 +1042,6 @@
     <string name="composer_recording_failed">녹음하지 못했습니다. 다시 시도하세요.</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">위치가 꺼져 있습니다</string>
-    <string name="location_off_text">주변의 새로운 사람을 찾을 수 없습니다.</string>
-    <string name="location_turn_on">켜기</string>
     <string name="channel_leave_title">%1$s에서 나갈까요?</string>
     <string name="channel_leave_text">메시지가 이 기기에서 삭제됩니다. 나중에 다시 참여할 수 있습니다.</string>
     <string name="verify_remove_title">확인을 취소할까요?</string>

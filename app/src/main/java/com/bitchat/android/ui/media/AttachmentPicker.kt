@@ -1,8 +1,6 @@
 package com.bitchat.android.ui.media
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,15 +16,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.onboarding.CameraPermission
+import com.bitchat.android.onboarding.PermissionRequester
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.AttachmentKind
 import com.bitchat.android.ui.ComposerAttachment
 import com.bitchat.android.ui.ComposerProblem
-import com.bitchat.android.ui.placefeed.findActivity
 import com.bitchat.android.util.AppConstants
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -134,15 +132,14 @@ internal fun rememberAttachmentPicker(
             latestOnProblem(ComposerProblem.CameraUnavailable)
         }
     }
-    val cameraPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+    lateinit var cameraPermission: PermissionRequester
+    cameraPermission = rememberPermissionRequester(CameraPermission) { isGranted ->
         when {
             isGranted -> openCamera()
-            context.isPermissionBlocked(Manifest.permission.CAMERA) ->
-                latestOnProblem(ComposerProblem.CameraBlocked)
+            cameraPermission.isBlocked -> latestOnProblem(ComposerProblem.CameraBlocked)
         }
     }
+    val latestCameraPermission by rememberUpdatedState(cameraPermission)
 
     fun <I> open(launcher: ActivityResultLauncher<I>, input: I, problem: ComposerProblem) {
         forPeerID = latestPeerID
@@ -160,26 +157,13 @@ internal fun rememberAttachmentPicker(
             takePhoto = {
                 forPeerID = latestPeerID
                 forChannel = latestChannel
-                val permission = Manifest.permission.CAMERA
-                if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
-                    openCamera()
-                } else {
-                    cameraPermission.launch(permission)
-                }
+                val permission = latestCameraPermission
+                if (permission.isGranted) openCamera() else permission.request()
             },
             pickPhoto = { open(photos, "image/*", ComposerProblem.PhotoUnreadable) },
             pickFile = { open(files, arrayOf("*/*"), ComposerProblem.FileUnreadable) }
         ).also { pickerRef[0] = it }
     }
-}
-
-/**
- * Whether Android no longer asks for [permission], right after it was refused. Only the system
- * settings can turn it on then.
- */
-internal fun Context.isPermissionBlocked(permission: String): Boolean {
-    val activity = findActivity() ?: return false
-    return !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
 }
 
 private fun preparePickedPhoto(context: Context, uri: Uri): PreparedAttachment =

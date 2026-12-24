@@ -17,8 +17,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
-import android.net.Uri
 import android.view.accessibility.AccessibilityManager
+import androidx.core.net.toUri
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -84,6 +84,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -135,6 +136,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -1265,7 +1269,13 @@ internal fun CashuPaymentChip(
     val primaryLabel = listOfNotNull(info?.displayAmount?.let(RtlBidiHelper::isolateLtr), info?.mintHost)
         .joinToString(" · ")
         .ifEmpty { stringResource(R.string.cashu_pay_via) }
-    var showMenu by remember { mutableStateOf(false) }
+    var showMenu by remember(token) { mutableStateOf(false) }
+    var showNoWallet by remember(token) { mutableStateOf(false) }
+    val redeem = { showNoWallet = !openInCashuWallet(token, context::startActivity) }
+    val copyToken = {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Cashu token", token))
+    }
 
     val palette = LocalPaperPalette.current
     val ticketLabel = stringResource(R.string.cashu_ticket_label)
@@ -1285,14 +1295,34 @@ internal fun CashuPaymentChip(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MonoLabel(text = ticketLabel, color = palette.accentOrange)
-            Text(
-                text = primaryLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            Row(modifier = Modifier.weight(1f, fill = false)) {
+                val mintHost = info?.mintHost
+                val amount = info?.displayAmount?.let(RtlBidiHelper::isolateLtr)
+                val style = MaterialTheme.typography.labelLarge
+                if (amount != null || mintHost == null) {
+                    Text(
+                        text = when {
+                            amount == null -> primaryLabel
+                            mintHost == null -> amount
+                            else -> "$amount · "
+                        },
+                        style = style,
+                        color = palette.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // The ₿ can come from a taller fallback font, which moves the line down.
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
+                if (mintHost != null) {
+                    CashuMintHost(
+                        host = mintHost,
+                        style = style,
+                        color = palette.ink,
+                        modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+                    )
+                }
+            }
             if (onClear != null) {
                 Box(
                     modifier = Modifier
@@ -1322,7 +1352,7 @@ internal fun CashuPaymentChip(
                 .height(IntrinsicSize.Min)
                 .paperSurface(palette = palette, shape = PaperShapes.CardSmall, elevation = PaperElevation.Raised)
                 .combinedClickable(
-                    onClick = onClick ?: { redeemCashu(context, token, preferWallet = true) },
+                    onClick = onClick ?: redeem,
                     onLongClick = { showMenu = true }
                 )
                 .semantics {
@@ -1359,12 +1389,10 @@ internal fun CashuPaymentChip(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(
-                    text = info?.mintHost ?: stringResource(R.string.cashu_pay_via),
+                CashuMintHost(
+                    host = info?.mintHost,
                     style = PaperType.monoValue,
                     color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 info?.memo?.let {
                     Text(
@@ -1392,24 +1420,56 @@ internal fun CashuPaymentChip(
                 PaperMenuAction(
                     title = stringResource(R.string.cashu_copy_token),
                     icon = PaperIcons.Copy,
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Cashu token", token))
-                    }
+                    onClick = copyToken
                 ),
                 PaperMenuAction(
                     title = stringResource(R.string.cashu_redeem_wallet),
                     icon = PaperIcons.Download,
-                    onClick = { redeemCashu(context, token, preferWallet = true) }
-                ),
-                PaperMenuAction(
-                    title = stringResource(R.string.cashu_redeem_web),
-                    icon = PaperIcons.Globe,
-                    onClick = { redeemCashu(context, token, preferWallet = false) }
+                    onClick = redeem
                 )
             )
         )
+        if (showNoWallet) {
+            PaperAlertDialog(
+                onDismissRequest = { showNoWallet = false },
+                title = stringResource(R.string.cashu_no_wallet_title),
+                text = stringResource(R.string.cashu_no_wallet_message),
+                confirm = PaperDialogAction(
+                    text = stringResource(R.string.cashu_copy_token),
+                    onClick = {
+                        showNoWallet = false
+                        copyToken()
+                    }
+                ),
+                dismiss = PaperDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showNoWallet = false },
+                    style = PaperButtonStyle.Text
+                )
+            )
+        }
     }
+}
+
+/**
+ * The mint of a token on one line. The end of a host name says who owns it, so a name that is too
+ * long loses its start: anybody can put a trusted name in front of their own.
+ */
+@Composable
+private fun CashuMintHost(
+    host: String?,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = host ?: stringResource(R.string.cashu_pay_via),
+        style = if (host == null) style else style.copy(textDirection = TextDirection.Ltr),
+        color = color,
+        maxLines = 1,
+        overflow = if (host == null) TextOverflow.Ellipsis else TextOverflow.StartEllipsis,
+        modifier = modifier,
+    )
 }
 
 /** Vertical dotted rule between a ticket's stub and body. */
@@ -1432,19 +1492,15 @@ private fun CashuPerforation(color: Color) {
     }
 }
 
-private fun redeemCashu(context: Context, token: String, preferWallet: Boolean) {
-    val wallet = CashuTokenDecoder.walletUri(token)
-    val web = CashuTokenDecoder.webRedeemUri(token) ?: return
-    if (preferWallet && wallet != null) {
-        val walletIntent = Intent(Intent.ACTION_VIEW, Uri.parse(wallet))
-        try {
-            context.startActivity(walletIntent)
-            return
-        } catch (_: ActivityNotFoundException) {
-            // No wallet registered for cashu:, so use the explicit web fallback.
-        }
+/** Opens [token] in a wallet app. Returns false if none is installed that can take it. */
+internal fun openInCashuWallet(token: String, startActivity: (Intent) -> Unit): Boolean {
+    val wallet = CashuTokenDecoder.walletUri(token) ?: return false
+    return try {
+        startActivity(Intent(Intent.ACTION_VIEW, wallet.toUri()))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web))) }
 }
 
 /**
