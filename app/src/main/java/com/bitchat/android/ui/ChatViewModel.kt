@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Date
 import javax.inject.Inject
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
@@ -135,6 +135,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 dataManager = dataManager,
                 coroutineScope = scope,
+                strings = application.appStrings(),
                 onSwitchToMeshLocation = {
                     runCatching { locationChannelManagerLazy.get().select(ChannelID.Mesh) }
                 }
@@ -158,6 +159,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 dataManager = dataManager,
                 noiseSessionDelegate = noiseDelegate,
+                strings = application.appStrings(),
                 hasReadReceiptBeenSent = { seenMessageStore.hasReadReceiptBeenSent(it) },
                 markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
             )
@@ -166,6 +168,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 channelManager = channelManager,
                 privateChatManager = privateChatManager,
+                strings = application.appStrings(),
                 coroutineScope = scope
             )
             val notificationManager = NotificationManager(
@@ -187,7 +190,7 @@ class ChatViewModel @Inject constructor(
                 channelManager = channelManager,
                 scope = scope,
                 internetMedia = remoteMediaService,
-                getString = application::getString,
+                getString = application.appStrings()::get,
                 getMeshService = { meshAccess.unified }
             )
             val meshDelegateHandler = MeshDelegateHandler(
@@ -202,6 +205,7 @@ class ChatViewModel @Inject constructor(
                 },
                 getMyPeerID = { meshAccess.myPeerID },
                 getMeshService = { meshAccess.unified },
+                strings = application.appStrings(),
                 markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
             )
             val geohashSession = GeohashSession(
@@ -831,19 +835,14 @@ class ChatViewModel @Inject constructor(
     fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
         if (pubkeyHex.isBlank()) return
         geohashSession.blockPubkey(pubkeyHex)
-        messageManager.addSystemMessage("blocked $targetNickname")
+        messageManager.addSystemMessage(getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname))
     }
 
     /** Blocks whoever wrote from [peerID], also once they are gone, and says so in the chat. */
     internal fun blockMeshUser(targetNickname: String, peerID: String) {
         if (!blockConversation(peerID)) return
-        messageManager.addCommandReply(
-            BitchatMessage(
-                sender = "system",
-                content = "blocked user $targetNickname",
-                timestamp = Date(),
-                isRelay = false
-            )
+        messageManager.addSystemMessageToActiveTimeline(
+            getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname)
         )
     }
 

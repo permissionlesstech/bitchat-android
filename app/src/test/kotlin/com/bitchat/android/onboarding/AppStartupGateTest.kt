@@ -1,5 +1,6 @@
 package com.bitchat.android.onboarding
 
+import com.bitchat.android.R
 import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.rootRouteFor
 import kotlinx.coroutines.CoroutineScope
@@ -141,7 +142,7 @@ class AppStartupGateTest {
         gate.startIfNeeded()
         runCurrent()
         assertEquals(AppPhase.INIT_FAILED, gate.phase.value)
-        assertTrue(gate.initError.value.orEmpty().contains("simulated init boom"))
+        assertEquals(R.string.startup_error_failed, gate.initError.value)
 
         fail = false
         gate.retry()
@@ -165,7 +166,7 @@ class AppStartupGateTest {
         runCurrent()
         assertEquals(AppPhase.INIT_FAILED, gate.phase.value)
         assertEquals(false, gate.retrying.value)
-        assertTrue(gate.initError.value.orEmpty().contains("boom 2"))
+        assertEquals(R.string.startup_error_failed, gate.initError.value)
     }
 
     @Test

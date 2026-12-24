@@ -233,7 +233,10 @@ private val ComposerMinHeight = 52.dp
 private val ComposerShape = RoundedCornerShape(ComposerMinHeight / 2)
 
 /** Tap target for every button inside the pill. */
-private val ComposerButtonSize = 40.dp
+private val ComposerButtonSize = 48.dp
+
+/** Between a button's tap target and the pill's edge. */
+private val ComposerButtonInset = 2.dp
 
 /** Diameter of the visible disc inside that tap target. */
 private val ComposerButtonDisc = 36.dp
@@ -416,7 +419,7 @@ fun MessageInput(
     var cancelBounds by remember { mutableStateOf<Rect?>(null) }
     var cancelFinger by remember { mutableStateOf<Offset?>(null) }
     val density = LocalDensity.current
-    val cancelSlackPx = with(density) { 8.dp.toPx() }
+    val cancelSlackPx = with(density) { 4.dp.toPx() }
     val cancelHover = cancelFinger != null &&
         cancelBounds?.inflate(cancelSlackPx)?.contains(cancelFinger!!) == true
     val cancelCenter = cancelBounds?.center
@@ -491,7 +494,7 @@ fun MessageInput(
                 BridgeScopeButton(
                     nearbyOnly = bridgeNearbyOnly,
                     onNearbyOnlyChange = onBridgeNearbyOnlyChange,
-                    modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)
+                    modifier = Modifier.padding(start = ComposerButtonInset, bottom = ComposerButtonInset)
                 )
             }
             Box(
@@ -571,7 +574,8 @@ fun MessageInput(
                         text = when {
                             showsHoldHint -> stringResource(R.string.voice_hold_to_record)
                             selectedPrivatePeer == null && currentChannel == null &&
-                                activePublicTalker != null -> "$activePublicTalker is live"
+                                activePublicTalker != null ->
+                                stringResource(R.string.composer_talking_now, activePublicTalker)
                             else -> stringResource(R.string.type_a_message_placeholder)
                         },
                         style = ComposerTextStyle,
@@ -644,7 +648,7 @@ fun MessageInput(
                 AttachButton(
                     picker = attachmentPicker,
                     canSendFiles = canSendFiles,
-                    modifier = Modifier.padding(bottom = 6.dp)
+                    modifier = Modifier.padding(bottom = ComposerButtonInset)
                 )
             }
 
@@ -676,7 +680,7 @@ fun MessageInput(
                         tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
                     }
                 },
-                modifier = Modifier.padding(end = 6.dp, bottom = 6.dp),
+                modifier = Modifier.padding(end = ComposerButtonInset, bottom = ComposerButtonInset),
                 label = "composerActions"
             ) { showSend ->
                 if (showSend) {
@@ -708,7 +712,7 @@ fun MessageInput(
                                         pull = cancelPull,
                                         onBounds = { cancelBounds = it }
                                     )
-                                    Spacer(Modifier.width(24.dp))
+                                    Spacer(Modifier.width(16.dp))
                                 }
                             }
 
@@ -1120,7 +1124,7 @@ fun CommandSuggestionItem(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (suggestion.isChosen) Modifier else Modifier.clickable { onClick() })
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

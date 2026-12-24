@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.mesh.BluetoothMeshDelegate
 import com.bitchat.android.services.ReactionNotificationPolicy
 import com.bitchat.android.mesh.MeshService
@@ -34,6 +35,7 @@ class MeshDelegateHandler(
     private val onHapticFeedback: () -> Unit,
     private val getMyPeerID: () -> String,
     private val getMeshService: () -> MeshService,
+    private val strings: AppStrings,
     private val markMessageReadLocally: (messageID: String) -> Unit = {},
     private val reconciliationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BluetoothMeshDelegate {
@@ -95,7 +97,7 @@ class MeshDelegateHandler(
                     }?.let { senderPeerID ->
                         // Use nickname if available, fall back to sender or senderPeerID
                         val senderNickname = message.sender.takeIf { it != senderPeerID } ?: senderPeerID
-                        val preview = NotificationTextUtils.buildPrivateMessagePreview(message)
+                        val preview = NotificationTextUtils.buildPrivateMessagePreview(message, messagePreviewLabels(strings))
                         notificationManager.showPrivateMessageNotification(
                             senderPeerID = senderPeerID,
                             senderNickname = senderNickname,

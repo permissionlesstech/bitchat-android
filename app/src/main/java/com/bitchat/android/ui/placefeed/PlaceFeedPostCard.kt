@@ -153,7 +153,7 @@ internal fun PlaceFeedPostCard(
                     Modifier
                 }
             )
-            .padding(start = PaperSpacing.Card, end = 8.dp, top = 12.dp, bottom = 8.dp),
+            .padding(start = PaperSpacing.Card, end = 8.dp, top = 8.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         PlaceFeedAuthorLine(
@@ -282,7 +282,7 @@ private fun PlaceFeedOverflowMenu(
     Box {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .pressScaleClickable(
                     onClick = { expanded = true },
@@ -438,7 +438,7 @@ internal fun PlaceFeedPostFooter(
             val hasReplies = meta.replyCount > 0
             Row(
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(PlaceFeedControlShape)
                     .clickable(onClickLabel = stringResource(R.string.place_feed_open_thread)) {
                         actions.onOpenThread.invoke()
@@ -476,15 +476,15 @@ internal fun PlaceFeedPostFooter(
                 modifier = Modifier
                     .clip(PlaceFeedControlShape)
                     .clickable { actions.onReply.invoke() }
-                    .heightIn(min = 40.dp)
-                    .padding(horizontal = 12.dp, vertical = 11.dp)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp, vertical = 15.dp)
             )
         }
     }
 }
 
 /** Space between the add-reaction button's edge and its glyph. */
-private val AddReactionGlyphInset = (40.dp - 18.dp) / 2
+private val AddReactionGlyphInset = (48.dp - 18.dp) / 2
 
 @Composable
 private fun PlaceFeedAddReaction(
@@ -497,7 +497,7 @@ private fun PlaceFeedAddReaction(
     Box(modifier) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .pressScaleClickable(
                     onClick = { expanded = true },
@@ -519,14 +519,13 @@ private fun PlaceFeedAddReaction(
             shape = PlaceFeedPillShape
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                modifier = Modifier.padding(horizontal = 6.dp)
             ) {
                 MessageReactionCodec.QUICK_REACTIONS.forEach { emoji ->
                     val selected = emoji in existing
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(if (selected) palette.sunken else palette.card, CircleShape)
                             .pressScaleClickable(onClick = {

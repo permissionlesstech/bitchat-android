@@ -821,7 +821,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 if (!changed) return
 
                 val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
-                val notice = control.notice(peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
+                val notice = delegate?.favoriteNotice(control, peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
+                    ?: return
                 val sys = com.bitchat.android.model.BitchatMessage(
                     sender = "system",
                     content = notice,
@@ -943,4 +944,7 @@ interface MessageHandlerDelegate {
     ) {}
     fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {}
     fun onPeerFavoritedUs(conversationID: String, senderNickname: String, isMutual: Boolean) {}
+    /** The chat line that says [peerName] favorited us, or no longer does. */
+    fun favoriteNotice(control: FavoriteControlMessage, peerName: String, weFavoriteThem: Boolean): String =
+        control.notice(peerName, weFavoriteThem)
 }

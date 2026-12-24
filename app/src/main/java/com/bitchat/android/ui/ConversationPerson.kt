@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.res.stringResource
+import com.bitchat.android.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -108,12 +110,13 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
 
     val isLocationContact = isNostrPeer && accountNostrPubkey == null
     val geohash = if (isLocationContact) GeohashConversationRegistry.get(peerID) ?: "geohash" else null
-    val name = remember(peerID, peerNicknames, contact, favoriteName, geohash) {
+    val unknownName = stringResource(R.string.unknown)
+    val name = remember(peerID, peerNicknames, contact, favoriteName, geohash, unknownName) {
         if (geohash != null) {
             GeohashAliasRegistry.get(peerID)?.takeIf(String::isNotEmpty)
                 ?.let { viewModel.displayNameForGeohashConversation(it, geohash) }
                 ?: peerNicknames[peerID]
-                ?: "Unknown"
+                ?: unknownName
         } else {
             val known = contact.displayName ?: favoriteName
             val account = accountNostrPubkey?.let { known ?: AccountNostrConversations.shortNpub(it) }

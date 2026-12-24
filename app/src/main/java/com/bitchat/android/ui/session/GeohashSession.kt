@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.session
 
+import com.bitchat.android.R
+import com.bitchat.android.ui.appStrings
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -361,9 +363,9 @@ class GeohashSession @Inject constructor(
             ?: geohash?.let { repo.findPubkeyForGeohashBlock(it, targetNickname) }
         val feedback = if (pubkey != null) {
             blockPubkey(pubkey)
-            "blocked $targetNickname in geohash channels"
+            application.appStrings().get(R.string.cmd_blocked, targetNickname)
         } else {
-            "peer '$targetNickname' not found or ambiguous in this geohash"
+            application.appStrings().get(R.string.group_user_not_found, targetNickname)
         }
         val message = com.bitchat.android.model.BitchatMessage(
             sender = "system",

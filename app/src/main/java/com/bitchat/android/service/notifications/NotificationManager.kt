@@ -1365,17 +1365,18 @@ class NotificationManager(
             val latestNotification = notifications.last()
             val geohashDisplay = latestNotification.locationName?.let { "$it (#$geohash)" } ?: "#$geohash"
             val extraCount = messageCount - attentionCount
+            val heading = when {
+                attentionCount == 0 -> text(R.string.notification_messages_in, geohashDisplay)
+                mentionCount == 0 && replyCount == 1 -> text(R.string.notification_geohash_reply_in, geohashDisplay)
+                mentionCount == 0 -> text(R.string.notification_geohash_replies_in_plural, replyCount, geohashDisplay)
+                replyCount == 0 && mentionCount == 1 -> text(R.string.notification_mentions_in, geohashDisplay)
+                replyCount == 0 -> text(R.string.notification_mentions_in_plural, mentionCount, geohashDisplay)
+                else -> text(R.string.notification_geohash_attention_in_plural, attentionCount, geohashDisplay)
+            }
             val line = when {
-                replyCount > 0 && mentionCount == 0 && extraCount == 0 ->
-                    if (replyCount == 1) "$geohashDisplay: 1 reply" else "$geohashDisplay: $replyCount replies"
-                attentionCount > 0 && extraCount > 0 ->
-                    "$geohashDisplay: $attentionCount mentions/replies (+$extraCount more)"
-                mentionCount > 0 && replyCount == 0 ->
-                    if (mentionCount == 1) "$geohashDisplay: 1 mention" else "$geohashDisplay: $mentionCount mentions"
-                attentionCount > 0 ->
-                    "$geohashDisplay: $attentionCount replies and mentions"
-                messageCount == 1 -> "$geohashDisplay: 1 message"
-                else -> "$geohashDisplay: $messageCount messages"
+                attentionCount == 0 -> "$heading ($messageCount)"
+                extraCount > 0 -> "$heading (+$extraCount)"
+                else -> heading
             }
             style.addLine(line)
         }

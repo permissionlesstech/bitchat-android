@@ -32,6 +32,7 @@ import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.onboarding.MicrophonePermission
 import com.bitchat.android.onboarding.PermissionRequester
 import com.bitchat.android.onboarding.rememberPermissionRequester
+import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -60,6 +61,7 @@ private const val TooShortMs = 1_000L
 
 /** How wide the ring around the button is that fills up as the recording does. */
 private val LimitRingWidth = 2.5.dp
+private val LimitRingSize = 40.dp
 
 /** Tail kept after release so the last syllable is not clipped. */
 private const val ReleaseTailMs = 500L
@@ -192,8 +194,9 @@ fun VoiceRecordButton(
             .drawBehind {
                 if (!isCapturing) return@drawBehind
                 val width = LimitRingWidth.toPx()
-                val arc = Size(size.width - width, size.height - width)
-                val corner = Offset(width / 2, width / 2)
+                val diameter = LimitRingSize.toPx() - width
+                val arc = Size(diameter, diameter)
+                val corner = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
                 drawArc(ringColor.copy(alpha = 0.2f), 0f, 360f, false, corner, arc, style = Stroke(width))
                 drawArc(
                     ringColor, -90f, 360f * usedUp, false, corner, arc,
@@ -251,6 +254,8 @@ fun VoiceRecordButton(
                         return@awaitEachGesture
                     }
 
+                    // Or the microphone would pick up the note that is playing.
+                    VoiceNotePlayback.getInstance(context).pause()
                     val rec = latestRecorderFactory.value?.invoke() ?: VoiceRecorder(context)
                     val startedFile = rec.start()
                     if (startedFile == null) {

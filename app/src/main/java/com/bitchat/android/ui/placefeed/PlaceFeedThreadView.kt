@@ -207,7 +207,7 @@ private fun ReplyRow(
                     if (isTarget) Modifier.border(1.5.dp, palette.ink, PaperShapes.CardSmall) else Modifier
                 )
                 .onHoldAnywhere(stringResource(R.string.place_feed_more_actions)) { menu.value = true }
-                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
+                .padding(start = 14.dp, end = 6.dp, top = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PlaceFeedAuthorLine(

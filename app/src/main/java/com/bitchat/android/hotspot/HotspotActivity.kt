@@ -1,5 +1,6 @@
 package com.bitchat.android.hotspot
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -424,7 +425,9 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         PaperDot(color = palette.accentGreen, size = 6.dp)
-                        MonoLabel(text = "${state.connectedPeers} device(s) connected")
+                        MonoLabel(
+                            text = "${stringResource(R.string.debug_connected_devices)}: ${state.connectedPeers}"
+                        )
                     }
                 }
             }
@@ -634,7 +637,7 @@ private fun CredentialRow(
 
 @Composable
 fun ErrorScreen(
-    message: String,
+    @StringRes message: Int,
     onRetry: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -659,7 +662,7 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = message,
+            text = stringResource(message),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = palette.inkMuted

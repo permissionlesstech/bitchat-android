@@ -61,7 +61,8 @@ class PrivateChatManagerTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = dataManager,
-            noiseSessionDelegate = mock()
+            noiseSessionDelegate = mock(),
+            strings = EnglishStrings
         )
     }
 
@@ -108,7 +109,8 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
-            trackUnreadMessages = false
+            trackUnreadMessages = false,
+            strings = EnglishStrings
         )
         val message = BitchatMessage(
             id = "background-nostr-message",
@@ -214,7 +216,8 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
-            hasReadReceiptBeenSent = { it == oldMessage.id }
+            hasReadReceiptBeenSent = { it == oldMessage.id },
+            strings = EnglishStrings
         )
         state.setNickname("bob")
         state.setPrivateChats(mapOf(conversationID to listOf(oldMessage, unreadMessage)))

@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -363,7 +364,7 @@ class MainActivity : OrientationAwareActivity() {
                             val initError by startupGate.initError.collectAsState()
                             val retrying by startupGate.retrying.collectAsState()
                             StartupErrorScreen(
-                                errorMessage = initError.orEmpty(),
+                                errorMessage = initError?.let { stringResource(it) }.orEmpty(),
                                 retrying = retrying,
                                 onRetry = startupGate::retry
                             )
