@@ -47,10 +47,14 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.nostr.Bech32
 import com.bitchat.android.nostr.hexToByteArray
@@ -181,9 +185,19 @@ internal fun PlaceFeedAvatar(
     }
 }
 
-/** Trust mark shown after an author's name. Nothing at all for unknown authors. */
+/**
+ * Trust mark shown after an author's name, with the gap before it. Nothing at all for unknown
+ * authors, and for others until they are looked up.
+ */
 @Composable
 internal fun PlaceFeedTrustMark(trust: PlaceFeedAuthorTrust, size: Dp = 13.dp) {
+    PaperReveal(trust.takeIf { it != PlaceFeedAuthorTrust.NONE }, style = PaperRevealStyle.Inline) { shown ->
+        Box(Modifier.padding(start = 6.dp)) { TrustIcon(shown, size) }
+    }
+}
+
+@Composable
+private fun TrustIcon(trust: PlaceFeedAuthorTrust, size: Dp) {
     val palette = LocalPaperPalette.current
     when (trust) {
         // Verified is a positive, earned state: the one green on the author line.
@@ -212,7 +226,6 @@ internal class PlaceFeedMetaItem(val text: String, val color: Color? = null)
  */
 @Composable
 internal fun PlaceFeedMetaLine(items: List<PlaceFeedMetaItem>, modifier: Modifier = Modifier) {
-    if (items.isEmpty()) return
     val palette = LocalPaperPalette.current
     val text = buildAnnotatedString {
         items.forEachIndexed { index, item ->
@@ -225,7 +238,7 @@ internal fun PlaceFeedMetaLine(items: List<PlaceFeedMetaItem>, modifier: Modifie
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
-        modifier = modifier
+        modifier = modifier.easedTextHeight()
     )
 }
 
@@ -291,12 +304,14 @@ internal fun PlaceFeedChip(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (iconRes != null) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(15.dp)
-            )
+            PaperSwap(iconRes) { shown ->
+                Icon(
+                    painter = painterResource(shown),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
@@ -305,13 +320,16 @@ internal fun PlaceFeedChip(
                 modifier = Modifier.size(16.dp)
             )
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = content,
-            maxLines = 1
-        )
+        // The heavier text of a selected chip is also wider.
+        PaperSwap(text to selected) { (shown, isHeavy) ->
+            Text(
+                text = shown,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isHeavy) FontWeight.SemiBold else FontWeight.Medium,
+                color = content,
+                maxLines = 1
+            )
+        }
     }
 }
 

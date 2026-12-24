@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -50,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -67,9 +69,12 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -78,6 +83,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
 import com.bitchat.android.ui.levelName
 import com.bitchat.android.ui.GeohashPickerActivity
 import com.bitchat.android.ui.LocationSearchRow
+import com.bitchat.android.ui.lastShown
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -167,8 +173,10 @@ internal fun PlaceFeedPlacePicker(
                 .imePadding(),
             contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
         ) {
-            if (activeChannel != null) {
-                item(key = "active") {
+            // Every section is always an item and folds away inside it, gap included, so that all
+            // of the page moves on one clock with the nearby places.
+            item(key = "active") {
+                PaperReveal(activeChannel) { activeChannel ->
                     PlaceFeedSection(
                         label = stringResource(R.string.place_feed_picker_active),
                         modifier = Modifier.selectableGroup()
@@ -189,43 +197,55 @@ internal fun PlaceFeedPlacePicker(
                     label = stringResource(R.string.place_feed_picker_nearby),
                     modifier = Modifier.selectableGroup()
                 ) {
-                    when {
-                        !locationAvailable -> EnableLocationRow(
-                            title = stringResource(R.string.place_feed_enable_location),
-                            subtitle = stringResource(locationBlocker.description),
-                            onClick = onEnableLocation
-                        )
-                        nearby.isEmpty() -> LocationSearchRow(
-                            text = stringResource(R.string.place_feed_picker_locating),
-                            onRetry = onRetryLocation
-                        )
-                        else -> nearby.forEachIndexed { index, channel ->
-                            if (index > 0) PlaceFeedRowDivider()
-                            val name = locationNames[channel.level]
-                            PlaceRow(
-                                title = name ?: levelName(channel.level),
-                                subtitle = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
-                                caption = if (name != null) levelName(channel.level) else null,
-                                icon = PaperIcons.MapPin,
-                                selected = current?.geohash == channel.geohash,
-                                onClick = {
-                                    onPick(
-                                        PlaceFeedTarget(
-                                            geohash = channel.geohash,
-                                            locationName = name,
-                                            isLiveDerived = true,
-                                            isTeleported = false
-                                        )
+                    val block = when {
+                        !locationAvailable -> NearbyBlock.ASK
+                        nearby.isEmpty() -> NearbyBlock.SEARCHING
+                        else -> NearbyBlock.PLACES
+                    }
+                    val shownBlocker = lastShown(locationBlocker.takeIf { block == NearbyBlock.ASK })
+                    val shownPlaces = lastShown(nearby.takeIf { it.isNotEmpty() }).orEmpty()
+                    val shownNames = lastShown(locationNames.takeIf { it.isNotEmpty() }).orEmpty()
+                    PaperSwap(block) { shown ->
+                        Column {
+                            when (shown) {
+                                NearbyBlock.ASK -> EnableLocationRow(
+                                    title = stringResource(R.string.place_feed_enable_location),
+                                    subtitle = stringResource((shownBlocker ?: locationBlocker).description),
+                                    onClick = onEnableLocation
+                                )
+                                NearbyBlock.SEARCHING -> LocationSearchRow(
+                                    text = stringResource(R.string.place_feed_picker_locating),
+                                    onRetry = onRetryLocation
+                                )
+                                NearbyBlock.PLACES -> shownPlaces.forEachIndexed { index, channel ->
+                                    if (index > 0) PlaceFeedRowDivider()
+                                    val name = shownNames[channel.level]
+                                    PlaceRow(
+                                        title = name ?: levelName(channel.level),
+                                        subtitle = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
+                                        caption = if (name != null) levelName(channel.level) else null,
+                                        icon = PaperIcons.MapPin,
+                                        selected = current?.geohash == channel.geohash,
+                                        onClick = {
+                                            onPick(
+                                                PlaceFeedTarget(
+                                                    geohash = channel.geohash,
+                                                    locationName = name,
+                                                    isLiveDerived = true,
+                                                    isTeleported = false
+                                                )
+                                            )
+                                        }
                                     )
                                 }
-                            )
+                            }
                         }
                     }
                 }
             }
 
-            if (bookmarks.isNotEmpty()) {
-                item(key = "bookmarks") {
+            item(key = "bookmarks") {
+                PaperReveal(bookmarks.takeIf { it.isNotEmpty() }) { bookmarks ->
                     PlaceFeedSection(
                         label = stringResource(R.string.place_feed_picker_bookmarks),
                         modifier = Modifier.selectableGroup()
@@ -285,6 +305,9 @@ internal fun PlaceFeedPlacePicker(
     }
 }
 
+/** What the nearby section has to show. */
+private enum class NearbyBlock { ASK, SEARCHING, PLACES }
+
 /**
  * A place to read: a glyph, a sans title, and the geohash as a mono value. The selected place's
  * glyph turns ink, its title bold, and it carries a check, the mark every pick-one list here uses.
@@ -310,16 +333,18 @@ private fun PlaceRow(
     ) {
         PaperRowIcon(icon = icon, tint = if (selected) palette.ink else palette.inkMuted)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else null,
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            PaperSwap(title) { shown ->
+                Text(
+                    text = shown,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else null,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (subtitle != null || caption != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
@@ -329,18 +354,25 @@ private fun PlaceRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (caption != null) MonoLabel(text = caption)
+                    PaperReveal(caption, style = PaperRevealStyle.Inline) { shown ->
+                        MonoLabel(text = shown, modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }
-        if (selected) {
-            Icon(
-                imageVector = PaperIcons.Check,
-                contentDescription = null,
-                tint = palette.ink,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        val checkAlpha by animateFloatAsState(
+            targetValue = if (selected) 1f else 0f,
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            label = "placeCheck"
+        )
+        Icon(
+            imageVector = PaperIcons.Check,
+            contentDescription = null,
+            tint = palette.ink,
+            modifier = Modifier
+                .size(20.dp)
+                .graphicsLayer { alpha = checkAlpha }
+        )
     }
 }
 

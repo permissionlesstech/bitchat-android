@@ -127,6 +127,7 @@ internal class SkinTonePopupState {
 
     /** Tracks the finger, in [host] coordinates. True when it moved to another variant. */
     fun hover(position: Offset): Boolean {
+        if (!isOpen) return false
         val layout = layout ?: return false
         val metrics = metrics ?: return false
         val next = layout.variantNear(position, metrics)
@@ -142,10 +143,8 @@ internal class SkinTonePopupState {
         return variant
     }
 
+    /** The rest of it stays, for the popup to draw while it goes away. */
     fun close() {
         choice = null
-        current = null
-        layout = null
-        hovered = -1
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,12 +63,16 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.ChannelID
@@ -171,6 +176,17 @@ fun LocationChannelsSheet(
     val showNearbyLoading = nearbyChannels.isEmpty() &&
         permissionState == LocationChannelManager.PermissionState.AUTHORIZED &&
         locationServicesEnabled
+    // A nearby channel from the last time is only outside the list until the first fix fills it.
+    val teleportedChannel = selectedChannelOutsideNearby?.takeUnless {
+        showNearbyLoading && locationManager.isSelectedChannelLiveDerived(it)
+    }
+    val locationBlock = when {
+        !locationServicesEnabled ||
+            permissionState != LocationChannelManager.PermissionState.AUTHORIZED -> LocationBlock.ASK
+        showNearbyLoading -> LocationBlock.SEARCHING
+        else -> LocationBlock.CHANNELS
+    }
+    val shownChannels = lastShown(nearbyChannels.takeIf { it.isNotEmpty() }).orEmpty()
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -184,9 +200,11 @@ fun LocationChannelsSheet(
                     contentPadding = PaddingValues(
                         top = PageHeaderHeight + 8.dp,
                         bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
+                    )
                 ) {
+                    // Every card is always an item and folds away inside it, gap included. So all
+                    // of the page moves on one clock; animateItem() would trail behind the cards
+                    // that change size.
                     item(key = "nearby_card") {
                         PaperCard(modifier = SectionModifier) {
                             ChannelOptionRow(
@@ -205,12 +223,12 @@ fun LocationChannelsSheet(
                         }
                     }
 
-                    selectedChannelOutsideNearby?.let { channel ->
-                        item(key = "teleported_card") {
-                            val isBookmarked = bookmarksStore.isBookmarked(channel.geohash)
+                    item(key = "teleported_card") {
+                        PaperReveal(teleportedChannel) { channel ->
+                            val isBookmarked = channel.geohash.lowercase() in bookmarks
 
                             PaperGroup(
-                                modifier = SectionModifier,
+                                modifier = SectionBelowModifier,
                                 title = stringResource(R.string.cd_teleported)
                             ) {
                                 ChannelOptionRow(
@@ -218,7 +236,7 @@ fun LocationChannelsSheet(
                                     titleIsGeohash = true,
                                     subtitle = bookmarkNames[channel.geohash]
                                         ?: levelName(channel.level),
-                                    isSelected = true,
+                                    isSelected = channel == teleportedChannel,
                                     participantCount = geohashParticipantCounts[channel.geohash] ?: 0,
                                     trailingContent = {
                                         ChannelBookmarkButton(
@@ -239,31 +257,13 @@ fun LocationChannelsSheet(
 
                     // Nearby location channels and the control for teleporting somewhere new.
                     item(key = "channels_card") {
-                        Column(modifier = SectionModifier) {
+                        Column(modifier = SectionBelowModifier) {
                             PaperSectionHeader(
                                 text = stringResource(R.string.location_channels_heading)
                             )
                             PaperCard(modifier = Modifier.fillMaxWidth()) {
-                                if (!locationServicesEnabled ||
-                                    permissionState != LocationChannelManager.PermissionState.AUTHORIZED
-                                ) {
-                                    // Location is asked for here, by the feature that needs it.
-                                    PaperRow(
-                                        title = stringResource(R.string.place_feed_enable_location),
-                                        subtitle = stringResource(
-                                            if (locationAccess.blocker == PlaceFeedLocationBlocker.NONE) {
-                                                R.string.location_find_chats_desc
-                                            } else {
-                                                locationAccess.blocker.description
-                                            }
-                                        ),
-                                        leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
-                                        trailing = { RowChevron() },
-                                        onClick = locationAccess.request
-                                    )
-                                    ChannelDivider()
-                                } else {
-                                    if (locationAccess.isApproximate) {
+                                PaperReveal(locationBlock != LocationBlock.ASK && locationAccess.isApproximate) {
+                                    Column {
                                         PaperRow(
                                             title = stringResource(R.string.location_use_precise),
                                             subtitle = stringResource(R.string.location_approximate_desc),
@@ -273,34 +273,59 @@ fun LocationChannelsSheet(
                                         )
                                         ChannelDivider()
                                     }
-                                    nearbyChannels.forEach { channel ->
-                                        val geohash = channel.geohash
-                                        val isBookmarked = bookmarksStore.isBookmarked(geohash)
-                                        ChannelOptionRow(
-                                            title = levelName(channel.level),
-                                            subtitle = locationNames[channel.level] ?: geohashTitle(geohash),
-                                            isSelected = isChannelSelected(channel, selectedChannel),
-                                            participantCount = geohashParticipantCounts[geohash] ?: 0,
-                                            trailingContent = {
-                                                ChannelBookmarkButton(
-                                                    bookmarked = isBookmarked,
-                                                    onClick = { bookmarksStore.toggle(geohash) }
-                                                )
-                                            },
-                                            onClick = {
-                                                if (locationManager.selectNearby(channel)) {
-                                                    onDismiss()
-                                                }
-                                            }
-                                        )
-                                        ChannelDivider()
+                                }
+                                val askReason = lastShown(
+                                    when {
+                                        locationBlock != LocationBlock.ASK -> null
+                                        locationAccess.blocker == PlaceFeedLocationBlocker.NONE ->
+                                            R.string.location_find_chats_desc
+                                        else -> locationAccess.blocker.description
                                     }
-                                    if (showNearbyLoading) {
-                                        LocationSearchRow(
-                                            text = stringResource(R.string.finding_nearby_channels),
-                                            onRetry = locationManager::refreshChannels
-                                        )
-                                        ChannelDivider()
+                                )
+                                val shownNames = lastShown(locationNames.takeIf { it.isNotEmpty() }).orEmpty()
+                                PaperSwap(locationBlock) { block ->
+                                    Column {
+                                        when (block) {
+                                            // Location is asked for here, by the feature that needs it.
+                                            LocationBlock.ASK -> {
+                                                PaperRow(
+                                                    title = stringResource(R.string.place_feed_enable_location),
+                                                    subtitle = askReason?.let { stringResource(it) },
+                                                    leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
+                                                    trailing = { RowChevron() },
+                                                    onClick = locationAccess.request
+                                                )
+                                                ChannelDivider()
+                                            }
+                                            LocationBlock.SEARCHING -> {
+                                                LocationSearchRow(
+                                                    text = stringResource(R.string.finding_nearby_channels),
+                                                    onRetry = locationManager::refreshChannels
+                                                )
+                                                ChannelDivider()
+                                            }
+                                            LocationBlock.CHANNELS -> shownChannels.forEach { channel ->
+                                                val geohash = channel.geohash
+                                                ChannelOptionRow(
+                                                    title = levelName(channel.level),
+                                                    subtitle = shownNames[channel.level] ?: geohashTitle(geohash),
+                                                    isSelected = isChannelSelected(channel, selectedChannel),
+                                                    participantCount = geohashParticipantCounts[geohash] ?: 0,
+                                                    trailingContent = {
+                                                        ChannelBookmarkButton(
+                                                            bookmarked = geohash in bookmarks,
+                                                            onClick = { bookmarksStore.toggle(geohash) }
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        if (locationManager.selectNearby(channel)) {
+                                                            onDismiss()
+                                                        }
+                                                    }
+                                                )
+                                                ChannelDivider()
+                                            }
+                                        }
                                     }
                                 }
                                 PaperRow(
@@ -322,14 +347,13 @@ fun LocationChannelsSheet(
                         }
                     }
 
-                    if (otherBookmarks.isNotEmpty()) {
-                        item(key = "bookmarks_card") {
+                    item(key = "bookmarks_card") {
+                        PaperReveal(otherBookmarks.takeIf { it.isNotEmpty() }) { shown ->
                             PaperGroup(
-                                modifier = SectionModifier,
+                                modifier = SectionBelowModifier,
                                 title = stringResource(R.string.bookmarked)
                             ) {
-                                otherBookmarks.forEachIndexed { index, gh ->
-                                    if (index > 0) ChannelDivider()
+                                PaperRevealRows(shown, itemKey = { it }, dividerInset = ChannelDividerInset) { gh ->
                                     val level = geohashLevelForLength(gh.length)
                                     val channel = GeohashChannel(level = level, geohash = gh)
                                     ChannelOptionRow(
@@ -340,7 +364,8 @@ fun LocationChannelsSheet(
                                         participantCount = geohashParticipantCounts[gh] ?: 0,
                                         trailingContent = {
                                             ChannelBookmarkButton(
-                                                bookmarked = true,
+                                                // Tapped again on its way out, the row comes back.
+                                                bookmarked = gh in bookmarks,
                                                 onClick = { bookmarksStore.toggle(gh) }
                                             )
                                         },
@@ -365,7 +390,7 @@ fun LocationChannelsSheet(
                     }
 
                     item(key = "place_feed") {
-                        PaperCard(modifier = SectionModifier) {
+                        PaperCard(modifier = SectionBelowModifier) {
                             PaperRow(
                                 title = stringResource(R.string.place_feed_title),
                                 subtitle = stringResource(R.string.place_feed_channels_subtitle),
@@ -376,12 +401,12 @@ fun LocationChannelsSheet(
                         }
                     }
 
-                    if (appLocationEnabled) {
-                        item(key = "location_toggle") {
+                    item(key = "location_toggle") {
+                        PaperReveal(appLocationEnabled) {
                             // Removing access is legitimate but rarely wanted: a quiet card row in
                             // red, not a solid red button that would dominate the sheet.
                             PaperCard(
-                                modifier = SectionModifier
+                                modifier = SectionBelowModifier
                             ) {
                                 PaperRow(
                                     title = stringResource(R.string.disable_location_services),
@@ -464,6 +489,14 @@ private val SectionModifier = Modifier
     .fillMaxWidth()
     .padding(horizontal = PaperSpacing.Screen)
 
+/** For every card but the first: the gap above it comes and goes with the card. */
+private val SectionBelowModifier = Modifier
+    .padding(top = PaperSpacing.Group)
+    .then(SectionModifier)
+
+/** What the channels card has for the places around the user. */
+private enum class LocationBlock { ASK, SEARCHING, CHANNELS }
+
 /** Width of a row's leading mark (radio or glyph), matching [PaperRowIcon]. */
 private val ChannelLeadingSize = PaperRowIconSlot
 
@@ -514,10 +547,7 @@ private fun ChannelOptionRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     style = if (titleIsGeohash) {
@@ -532,14 +562,13 @@ private fun ChannelOptionRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 // Zero often means that nobody has been heard yet, so only people are counted.
-                if (participantCount > 0) {
+                PaperReveal(participantCount.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
                     AnimatedCountLabel(
-                        count = participantCount,
-                        text = pluralStringResource(
-                            R.plurals.people_count, participantCount, participantCount
-                        ),
+                        count = count,
+                        text = pluralStringResource(R.plurals.people_count, count, count),
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.accentGreen
+                        color = palette.accentGreen,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
             }
@@ -580,13 +609,21 @@ private fun ChannelRadio(selected: Boolean) {
             .background(fill, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .background(palette.onAction, CircleShape)
-            )
-        }
+        val dot by animateFloatAsState(
+            targetValue = if (selected) 1f else 0f,
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            label = "channelRadioDot"
+        )
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .graphicsLayer {
+                    scaleX = dot
+                    scaleY = dot
+                    alpha = dot
+                }
+                .background(palette.onAction, CircleShape)
+        )
     }
 }
 
@@ -603,20 +640,22 @@ private fun ChannelBookmarkButton(
             .pressScaleClickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(
-                if (bookmarked) {
-                    R.drawable.ic_spec_bookmark_filled
-                } else {
-                    R.drawable.ic_spec_bookmark_outline
-                }
-            ),
-            contentDescription = stringResource(
-                if (bookmarked) R.string.cd_remove_bookmark else R.string.cd_add_bookmark
-            ),
-            tint = if (bookmarked) palette.ink else palette.inkFaint,
-            modifier = Modifier.size(20.dp)
-        )
+        PaperSwap(bookmarked) { isFilled ->
+            Icon(
+                painter = painterResource(
+                    if (isFilled) {
+                        R.drawable.ic_spec_bookmark_filled
+                    } else {
+                        R.drawable.ic_spec_bookmark_outline
+                    }
+                ),
+                contentDescription = stringResource(
+                    if (isFilled) R.string.cd_remove_bookmark else R.string.cd_add_bookmark
+                ),
+                tint = if (isFilled) palette.ink else palette.inkFaint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

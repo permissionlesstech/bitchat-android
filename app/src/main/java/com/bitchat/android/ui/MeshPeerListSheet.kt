@@ -1,5 +1,17 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.bridge.BridgedParticipant
+import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import com.bitchat.android.model.BitchatMessage
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +67,33 @@ import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
 import kotlinx.coroutines.launch
 import com.bitchat.android.services.ConversationStoreState
+
+private enum class NetworkNoticeKind { LOADING, ERROR, NO_RESULTS, EMPTY }
+
+/** What [MeshPeerListSheet] lists. */
+private data class NetworkEntries(
+    val hasNearbyCard: Boolean,
+    val notice: NetworkNoticeKind?,
+    val conversations: List<ConversationSummary>,
+    val favorites: List<NetworkPerson>,
+    val channels: List<String>,
+    val geohashPeople: GeohashPeople?,
+    val others: List<NetworkPerson>,
+    val bridged: List<BridgedParticipant>
+) {
+    /** Which items there are and in what order, whatever they show. */
+    fun arrangement(): List<Any?> = buildList {
+        add(hasNearbyCard)
+        add(notice)
+        add(conversations.map { it.conversationID })
+        add(favorites.map { it.peerID })
+        add(channels)
+        add(geohashPeople?.sections?.onLocation?.map { it.id })
+        add(geohashPeople?.sections?.teleportedIn?.map { it.id })
+        add(others.map { it.peerID })
+        add(bridged.map { it.pubkey })
+    }
+}
 
 /**
  * Everyone we can talk to: conversations and favorites in one list, then the rest of the mesh or
@@ -120,6 +159,25 @@ fun MeshPeerListSheet(
         bridgedPeople.size + (geohashPeople?.count ?: people?.others?.size ?: 0)
     val shownCount = shownConversations.size + shownFavorites.size + shownChannels.size +
         shownOthers.size + shownBridged.size + (shownGeohashPeople?.count ?: 0)
+    val arranged = rememberArrangedItems(
+        NetworkEntries(
+            hasNearbyCard = !isLocationChannel,
+            notice = when {
+                conversations.isEmpty() && storeState is ConversationStoreState.Loading -> NetworkNoticeKind.LOADING
+                conversations.isEmpty() && storeState is ConversationStoreState.Error -> NetworkNoticeKind.ERROR
+                isSearching && shownCount == 0 -> NetworkNoticeKind.NO_RESULTS
+                entryCount == 0 && people != null -> NetworkNoticeKind.EMPTY
+                else -> null
+            },
+            conversations = shownConversations,
+            favorites = shownFavorites,
+            channels = shownChannels,
+            geohashPeople = shownGeohashPeople,
+            others = shownOthers,
+            bridged = shownBridged
+        ),
+        NetworkEntries::arrangement
+    )
 
     var showsNewGroup by rememberSaveable { mutableStateOf(false) }
     var leaving by remember { mutableStateOf<ConversationSummary?>(null) }
@@ -185,8 +243,8 @@ fun MeshPeerListSheet(
         ) {
             // Also in a short list: as a fixed first item it keeps the list at the top when a
             // conversation moves up or people are added.
-            if (entryCount > 0 || isSearching) {
-                item(key = "search", contentType = "search") {
+            item(key = "search", contentType = "search") {
+                PaperReveal(visible = entryCount > 0 || isSearching) {
                     SearchField(
                         query = query,
                         onQueryChange = { query = it },
@@ -198,55 +256,63 @@ fun MeshPeerListSheet(
                 }
             }
 
-            if (!isLocationChannel && !isSearching) {
+            val shown = arranged.current
+            if (shown.hasNearbyCard) {
                 item(key = "nearby_off") {
                     NearbyOffCard(
                         accessPrompts,
-                        Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 12.dp)
+                        Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 12.dp),
+                        isWanted = !isSearching
                     )
                 }
             }
 
-            when {
-                conversations.isEmpty() && storeState is ConversationStoreState.Loading ->
+            when (shown.notice) {
+                null -> Unit
+
+                NetworkNoticeKind.LOADING ->
                     item(key = "loading") {
                         NetworkNotice(
                             icon = PaperIcons.MessageCircle,
                             title = stringResource(R.string.loading_conversations),
+                            modifier = itemMotion(arranged),
                             isLoading = true
                         )
                     }
 
-                conversations.isEmpty() && storeState is ConversationStoreState.Error ->
+                NetworkNoticeKind.ERROR ->
                     item(key = "error") {
                         NetworkNotice(
                             icon = PaperIcons.TriangleAlert,
-                            title = stringResource(R.string.conversation_storage_error)
+                            title = stringResource(R.string.conversation_storage_error),
+                            modifier = itemMotion(arranged)
                         )
                     }
 
-                isSearching && shownCount == 0 ->
+                NetworkNoticeKind.NO_RESULTS ->
                     item(key = "no_results") {
                         NetworkNotice(
                             icon = PaperIcons.SearchX,
-                            title = stringResource(R.string.network_no_results)
+                            title = stringResource(R.string.network_no_results),
+                            modifier = itemMotion(arranged)
                         )
                     }
 
-                entryCount == 0 && people != null ->
+                NetworkNoticeKind.EMPTY ->
                     item(key = "empty") {
                         NetworkNotice(
                             icon = PaperIcons.MessagesSquare,
                             title = stringResource(R.string.no_one_connected),
+                            modifier = itemMotion(arranged),
                             text = stringResource(R.string.no_conversations_yet)
                         )
                     }
             }
 
             // Conversations and favorites share one card.
-            val firstCardRows = shownConversations.size + shownFavorites.size
+            val firstCardRows = shown.conversations.size + shown.favorites.size
             itemsIndexed(
-                items = shownConversations,
+                items = shown.conversations,
                 key = { _, conversation -> "conversation:${conversation.conversationID}" },
                 contentType = { _, _ -> "conversation" }
             ) { index, conversation ->
@@ -259,19 +325,19 @@ fun MeshPeerListSheet(
                     actions = conversationActions,
                     isFirst = index == 0,
                     isLast = index == firstCardRows - 1,
-                    modifier = Modifier.animateItem()
+                    modifier = itemMotion(arranged)
                 )
             }
             itemsIndexed(
-                items = shownFavorites,
+                items = shown.favorites,
                 key = { _, person -> "favorite:${person.peerID}" },
                 contentType = { _, _ -> "person" }
             ) { index, person ->
-                val row = shownConversations.size + index
+                val row = shown.conversations.size + index
                 NetworkCardRow(
                     isFirst = row == 0,
                     isLast = row == firstCardRows - 1,
-                    modifier = Modifier.animateItem()
+                    modifier = itemMotion(arranged)
                 ) {
                     NetworkPersonRow(
                         person = person,
@@ -281,19 +347,19 @@ fun MeshPeerListSheet(
                 }
             }
 
-            if (shownChannels.isNotEmpty()) {
+            if (shown.channels.isNotEmpty()) {
                 item(key = "channels_label", contentType = "label") {
-                    NetworkSectionLabel(stringResource(R.string.channels))
+                    NetworkSectionLabel(stringResource(R.string.channels), itemMotion(arranged))
                 }
                 itemsIndexed(
-                    items = shownChannels,
+                    items = shown.channels,
                     key = { _, channel -> "channel:$channel" },
                     contentType = { _, _ -> "channel" }
                 ) { index, channel ->
                     NetworkCardRow(
                         isFirst = index == 0,
-                        isLast = index == shownChannels.lastIndex,
-                        modifier = Modifier.animateItem()
+                        isLast = index == shown.channels.lastIndex,
+                        modifier = itemMotion(arranged)
                     ) {
                         ChannelRow(
                             channel = channel,
@@ -316,30 +382,32 @@ fun MeshPeerListSheet(
                 }
             }
 
-            if (shownGeohashPeople != null) {
+            shown.geohashPeople?.let { geohashPeople ->
                 geohashPeopleItems(
-                    people = shownGeohashPeople,
+                    people = geohashPeople,
+                    arranged = arranged,
                     viewModel = viewModel,
                     onOpen = { person -> viewModel.startGeohashDM(person.id) }
                 )
             }
-            if (shownOthers.isNotEmpty()) {
+            if (shown.others.isNotEmpty()) {
                 item(key = "people_label", contentType = "label") {
                     NetworkSectionLabel(
                         text = stringResource(R.string.section_nearby),
-                        count = shownOthers.size,
-                        countDescription = stringResource(R.string.people_count_title, shownOthers.size)
+                        modifier = itemMotion(arranged),
+                        count = shown.others.size,
+                        countDescription = stringResource(R.string.people_count_title, shown.others.size)
                     )
                 }
                 itemsIndexed(
-                    items = shownOthers,
+                    items = shown.others,
                     key = { _, person -> "person:${person.peerID}" },
                     contentType = { _, _ -> "person" }
                 ) { index, person ->
                     NetworkCardRow(
                         isFirst = index == 0,
-                        isLast = index == shownOthers.lastIndex,
-                        modifier = Modifier.animateItem()
+                        isLast = index == shown.others.lastIndex,
+                        modifier = itemMotion(arranged)
                     ) {
                         NetworkPersonRow(
                             person = person,
@@ -349,19 +417,25 @@ fun MeshPeerListSheet(
                     }
                 }
             }
-            if (shownBridged.isNotEmpty()) {
+            if (shown.bridged.isNotEmpty()) {
                 item(key = "bridged_label", contentType = "label") {
                     NetworkSectionLabel(
                         text = stringResource(R.string.bridge_people_section_title),
-                        count = shownBridged.size,
+                        modifier = itemMotion(arranged),
+                        count = shown.bridged.size,
                         dotColor = palette.accentPurple
                     )
                 }
                 itemsIndexed(
-                    items = shownBridged,
+                    items = shown.bridged,
+                    key = { _, participant -> "bridged:${participant.pubkey}" },
                     contentType = { _, _ -> "bridged" }
                 ) { index, participant ->
-                    NetworkCardRow(isFirst = index == 0, isLast = index == shownBridged.lastIndex) {
+                    NetworkCardRow(
+                        isFirst = index == 0,
+                        isLast = index == shown.bridged.lastIndex,
+                        modifier = itemMotion(arranged)
+                    ) {
                         BridgedPersonRow(participant)
                     }
                 }
@@ -398,19 +472,27 @@ fun MeshPeerListSheet(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (!isSearching) {
+            PaperReveal(visible = !isSearching, style = PaperRevealStyle.Overlay) {
                 NewGroupButton(isExpanded = !isScrolled, onClick = { showsNewGroup = true })
             }
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    shape = PaperShapes.CardSmall,
-                    containerColor = palette.ink,
-                    contentColor = palette.onInk,
-                    actionColor = palette.onInk,
-                    actionContentColor = palette.onInk,
-                    dismissActionContentColor = palette.onInk.copy(alpha = 0.7f)
+            // The bar itself only fades, at the bottom of the room that opens for it.
+            Box(
+                Modifier.easedHeight(
+                    tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    Alignment.Bottom
                 )
+            ) {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = PaperShapes.CardSmall,
+                        containerColor = palette.ink,
+                        contentColor = palette.onInk,
+                        actionColor = palette.onInk,
+                        actionContentColor = palette.onInk,
+                        dismissActionContentColor = palette.onInk.copy(alpha = 0.7f)
+                    )
+                }
             }
         }
     }
@@ -516,13 +598,15 @@ private fun ChannelRow(
         },
         onClick = onClick
     ) {
-        Row(modifier = Modifier.weight(1f)) {
-            NetworkName(
-                name = channel.removePrefix("#"),
-                isEmphasized = isSelected || unreadCount > 0
-            )
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.weight(1f)) {
+                NetworkName(
+                    name = channel.removePrefix("#"),
+                    isEmphasized = isSelected || unreadCount > 0
+                )
+            }
+            PeerUnreadBadge(count = unreadCount, gap = 6.dp)
         }
-        PeerUnreadBadge(count = unreadCount)
         PaperIconButton(
             icon = PaperIcons.Close,
             contentDescription = stringResource(R.string.cd_leave_channel),
@@ -611,12 +695,15 @@ fun PrivateChatSheet(
             showCrewRadar = true
         }
     }
-    if (isPresented && showCrewRadar && group != null) {
+    // Slides away with the group it was opened for, should that go.
+    val radarGroup = key(peerID, showCrewRadar) { lastShown(group.takeIf { isPresented && showCrewRadar }) }
+    if (radarGroup != null) {
         CrewRadarSheet(
-            group = group,
+            group = radarGroup,
             myFingerprint = myFingerprint,
             accessPrompts = accessPrompts,
-            onDismiss = { showCrewRadar = false }
+            onDismiss = { showCrewRadar = false },
+            isOpen = isPresented && group != null
         )
     }
 
@@ -661,15 +748,17 @@ fun PrivateChatSheet(
     val mentionPeerIdentities = rememberMentionPeerIdentities(messages, knownMentionPeers, "dm:$peerID")
 
     val conversationAvatar: @Composable () -> Unit = {
-        if (group != null) {
-            GroupAvatar(
-                name = group.name,
-                color = person.color,
-                members = groupAvatarMembers(group.members, myFingerprint, palette),
-                size = 40.dp
-            )
-        } else {
-            ConversationPersonAvatar(person)
+        PaperSwap(group, alignment = Alignment.Center, contentKey = { it != null }) { shown ->
+            if (shown != null) {
+                GroupAvatar(
+                    name = shown.name,
+                    color = person.color,
+                    members = groupAvatarMembers(shown.members, myFingerprint, palette),
+                    size = 40.dp
+                )
+            } else {
+                ConversationPersonAvatar(person)
+            }
         }
     }
     // Live voice runs over Noise sessions on the mesh: with one person, or each group member.
@@ -856,17 +945,20 @@ fun PrivateChatSheet(
                         }
                     },
                     messages = { listPadding ->
-                        if (timeline != null && !timeline.hasVisibleMessages()) {
-                            EmptyConversation(
-                                title = titleText,
-                                text = stringResource(R.string.chat_empty_private),
-                                contentPadding = listPadding,
-                                leading = conversationAvatar
-                            )
-                        }
-                        if (timeline != null) {
+                        EmptyConversation(
+                            isVisible = timeline != null && !timeline.hasVisibleMessages(),
+                            title = titleText,
+                            text = stringResource(R.string.chat_empty_private),
+                            contentPadding = listPadding,
+                            leading = conversationAvatar
+                        )
+                        // Here at once, unless the page opened before the history was read.
+                        AnimatedVisibility(
+                            visible = timeline != null,
+                            enter = fadeIn(tween(BitchatMotion.STANDARD_MS))
+                        ) {
                             MessagesList(
-                                timeline = timeline,
+                                timeline = messages,
                                 currentUserNickname = nickname,
                                 meshService = viewModel.meshServiceFacade,
                                 modifier = Modifier.fillMaxSize(),
@@ -941,37 +1033,49 @@ fun PrivateChatSheet(
                                     if (isGroupConversation) R.string.group_info else R.string.profile_title
                                 )
                             ) {
-                                if (group != null) {
+                                // The close button of a sheet follows.
+                                val gap = Modifier.padding(end = if (isPage) 0.dp else 2.dp)
+                                PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
                                     ConversationHeaderAction(
                                         onClick = { showCrewRadar = true },
-                                        contentDescription = stringResource(R.string.cd_crew_radar)
+                                        contentDescription = stringResource(R.string.cd_crew_radar),
+                                        modifier = gap
                                     ) {
                                         // Red with a dot while someone asks for help.
                                         val alerting = crewAlerts.isNotEmpty()
+                                        val tint by animatePaperColorAsState(
+                                            if (alerting) palette.accentRed else palette.ink,
+                                            tween(BitchatMotion.STANDARD_MS),
+                                            "crewRadarTint"
+                                        )
                                         Box {
                                             Icon(
                                                 imageVector = PaperIcons.Radar,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(HeaderIconSize),
-                                                tint = if (alerting) palette.accentRed else palette.ink
+                                                tint = tint
                                             )
-                                            if (alerting) {
-                                                PaperDot(
-                                                    color = palette.accentRed,
-                                                    size = 7.dp,
-                                                    modifier = Modifier
-                                                        .align(Alignment.TopEnd)
-                                                        .offset(x = 3.dp, y = (-3).dp)
-                                                )
+                                            PaperReveal(
+                                                visible = alerting,
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = 3.dp, y = (-3).dp),
+                                                style = PaperRevealStyle.Overlay
+                                            ) {
+                                                PaperDot(color = palette.accentRed, size = 7.dp)
                                             }
                                         }
                                     }
                                 }
                                 // A chat is encrypted unless this says otherwise.
-                                if (!isGroupConversation && person.hasFailedSession) {
+                                PaperReveal(
+                                    visible = !isGroupConversation && person.hasFailedSession,
+                                    style = PaperRevealStyle.Inline
+                                ) {
                                     ConversationHeaderAction(
                                         onClick = { onShowSecurityVerification(peerID) },
-                                        contentDescription = stringResource(R.string.cd_handshake_failed)
+                                        contentDescription = stringResource(R.string.cd_handshake_failed),
+                                        modifier = gap
                                     ) {
                                         Icon(
                                             imageVector = PaperIcons.LockOpen,

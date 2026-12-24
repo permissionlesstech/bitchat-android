@@ -39,6 +39,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -59,11 +60,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -83,8 +84,12 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -323,12 +328,15 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                         .fillMaxSize()
                         .background(palette.paper)
                 ) {
-                    land?.let { rings ->
+                    AnimatedVisibility(
+                        visible = land != null,
+                        enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS))
+                    ) {
                         GlobeView(
                             obstacles = chromeBounds.values,
                             state = globeState,
                             colors = globeColors,
-                            land = rings,
+                            land = land.orEmpty(),
                             borders = borders,
                             cities = cities,
                             labelTypeface = labelTypeface,
@@ -448,7 +456,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
 /**
  * Places the floating controls over the map: the bar on top, the card at the bottom, and the zoom
  * buttons halfway down the side. Where the card would cover the buttons, as on a small phone,
- * they move up above it. Without room for them, as with the keyboard open, they are left out.
+ * they move up above it. Without room for them, as with the keyboard open, they fade out.
  */
 @Composable
 private fun PickerChrome(
@@ -456,6 +464,15 @@ private fun PickerChrome(
     zoomRail: @Composable () -> Unit,
     card: @Composable () -> Unit
 ) {
+    var railFits by remember { mutableStateOf<Boolean?>(null) }
+    val railAlpha = remember { Animatable(0f) }
+    var isRailSet by remember { mutableStateOf(false) }
+    LaunchedEffect(railFits) {
+        val target = if (railFits ?: return@LaunchedEffect) 1f else 0f
+        // The first layout only finds out whether they are there; that is no change to show.
+        if (isRailSet) railAlpha.animateTo(target, tween(BitchatMotion.STANDARD_MS)) else railAlpha.snapTo(target)
+        isRailSet = true
+    }
     Layout(contents = listOf(topBar, zoomRail, card), modifier = Modifier.fillMaxSize()) { slots, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val bar = slots[0].map { it.measure(loose) }
@@ -473,7 +490,12 @@ private fun PickerChrome(
                 val x = width - it.width
                 val lowest = (if (x < cardEnd) cardTop - gap else height) - it.height
                 val y = ((height - it.height) / 2).coerceAtMost(lowest)
-                if (y >= (bar.maxOfOrNull { top -> top.height } ?: 0)) it.placeRelative(x, y)
+                val highest = bar.maxOfOrNull { top -> top.height } ?: 0
+                railFits = y >= highest
+                // Out of room they wait under the bar until they have faded.
+                if (y >= highest || railAlpha.value > 0f) {
+                    it.placeRelativeWithLayer(x, y.coerceAtLeast(highest)) { alpha = railAlpha.value }
+                }
             }
         }
     }
@@ -562,9 +584,9 @@ private fun LiveActivityChip(
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "liveDotAlpha"
-        ).value
+        )
     } else {
-        1f
+        null
     }
     val description = stringResource(R.string.cd_globe_activity, snapshot.activeChats, snapshot.totalOnline)
     ChromeSurface(
@@ -575,29 +597,39 @@ private fun LiveActivityChip(
             modifier = Modifier
                 .height(ControlSize)
                 .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
                     .size(8.dp)
-                    .alpha(if (status == GeohashActivityMonitor.Status.OFFLINE) 1f else breathe)
+                    .graphicsLayer { alpha = breathe?.value ?: 1f }
                     .background(dotColor, CircleShape)
             )
-            MonoLabel(
-                text = stringResource(
-                    when (status) {
-                        GeohashActivityMonitor.Status.LIVE -> R.string.globe_live
-                        GeohashActivityMonitor.Status.CONNECTING -> R.string.globe_connecting
-                        GeohashActivityMonitor.Status.OFFLINE -> R.string.globe_offline
-                    }
-                ),
-                style = PaperType.monoSection,
-                color = if (live) palette.ink else palette.inkMuted
-            )
-            if (live || snapshot.channels.isNotEmpty()) {
-                StatValue(PaperIcons.MessageCircle, compactCount(snapshot.activeChats))
-                StatValue(PaperIcons.User, compactCount(snapshot.totalOnline))
+            Spacer(Modifier.width(10.dp))
+            PaperSwap(status) { shown ->
+                MonoLabel(
+                    text = stringResource(
+                        when (shown) {
+                            GeohashActivityMonitor.Status.LIVE -> R.string.globe_live
+                            GeohashActivityMonitor.Status.CONNECTING -> R.string.globe_connecting
+                            GeohashActivityMonitor.Status.OFFLINE -> R.string.globe_offline
+                        }
+                    ),
+                    style = PaperType.monoSection,
+                    color = if (shown == GeohashActivityMonitor.Status.LIVE) palette.ink else palette.inkMuted
+                )
+            }
+            PaperReveal(
+                snapshot.takeIf { live || it.channels.isNotEmpty() },
+                style = PaperRevealStyle.Inline
+            ) { shown ->
+                Row(
+                    modifier = Modifier.padding(start = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatValue(PaperIcons.MessageCircle, compactCount(shown.activeChats))
+                    StatValue(PaperIcons.User, compactCount(shown.totalOnline))
+                }
             }
         }
     }
@@ -613,13 +645,16 @@ private fun StatValue(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        Text(
-            text = value,
-            style = PaperType.monoValue,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            color = textColor
-        )
+        // Digits change in place; only a wider or narrower number has to make room.
+        PaperSwap(value, contentKey = { it.length }) { shown ->
+            Text(
+                text = shown,
+                style = PaperType.monoValue,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                color = textColor
+            )
+        }
     }
 }
 
@@ -719,12 +754,15 @@ private fun GestureHints(visible: Boolean, showTapHint: Boolean) {
                 .fillMaxWidth()
                 .padding(top = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.Center
         ) {
             GestureHint(PaperIcons.Rotate3d, stringResource(R.string.globe_hint_drag))
+            Spacer(Modifier.width(16.dp))
             GestureHint(PaperIcons.ZoomIn, stringResource(R.string.globe_hint_pinch))
-            if (showTapHint) {
-                GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
+            PaperReveal(showTapHint, style = PaperRevealStyle.Inline) {
+                Box(Modifier.padding(start = 16.dp)) {
+                    GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
+                }
             }
         }
     }
@@ -796,20 +834,23 @@ private fun SelectionSummary(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MonoLabel(text = "${levelName(level)} · $coverage")
-                if (channel != null) {
-                    ChannelActivityLine(channel, colors, Modifier.padding(top = 4.dp))
-                } else {
-                    Row(
-                        modifier = Modifier.padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PaperDot(color = palette.inkFaint.copy(alpha = 0.6f), size = 6.dp)
-                        Text(
-                            text = stringResource(R.string.globe_no_activity),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkMuted
-                        )
+                val lastChannel = lastShown(channel)
+                PaperSwap(channel != null) { isActive ->
+                    if (isActive && lastChannel != null) {
+                        ChannelActivityLine(lastChannel, colors, Modifier.padding(top = 4.dp))
+                    } else {
+                        Row(
+                            modifier = Modifier.padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PaperDot(color = palette.inkFaint.copy(alpha = 0.6f), size = 6.dp)
+                            Text(
+                                text = stringResource(R.string.globe_no_activity),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.inkMuted
+                            )
+                        }
                     }
                 }
             }
@@ -820,14 +861,16 @@ private fun SelectionSummary(
                 enabled = target != null
             )
         }
-        if (busiestInside != null) {
-            PaperDivider(modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
-            ChannelRow(
-                channel = busiestInside,
-                colors = colors,
-                leadingIcon = PaperIcons.Flame,
-                onClick = { onPick(busiestInside.geohash) }
-            )
+        PaperReveal(busiestInside) { busiest ->
+            Column {
+                PaperDivider(modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+                ChannelRow(
+                    channel = busiest,
+                    colors = colors,
+                    leadingIcon = PaperIcons.Flame,
+                    onClick = { onPick(busiest.geohash) }
+                )
+            }
         }
     }
 }
@@ -939,13 +982,21 @@ private fun ChannelActivityLine(
     val description = stringResource(R.string.cd_channel_activity, channel.people, channel.messages)
     Row(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         PaperDot(color = markerColor(channel.messages, colors))
+        Spacer(Modifier.width(10.dp))
         StatValue(PaperIcons.User, compactCount(channel.people))
-        if (channel.messages > 0) {
-            StatValue(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
+        MessagesValue(channel.messages)
+    }
+}
+
+/** How much is written in a channel, after its people. Nothing at all while nobody writes. */
+@Composable
+private fun MessagesValue(messages: Int) {
+    PaperReveal(messages.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
+        Box(Modifier.padding(start = 10.dp)) {
+            StatValue(PaperIcons.MessageCircle, messagesPerHour(count))
         }
     }
 }
@@ -959,9 +1010,9 @@ private fun ClusterList(
     onDismiss: () -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    val channels = remember(geohashes, snapshot) {
-        geohashes.mapNotNull(snapshot::channel).sortedByDescending { it.people }
-    }
+    // Stays in the order it opened in, so that no row moves away from under a finger.
+    val order = remember(geohashes) { geohashes.sortedByDescending { snapshot.channel(it)?.people ?: 0 } }
+    val channels = remember(order, snapshot) { order.mapNotNull(snapshot::channel) }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatValue(
@@ -983,8 +1034,7 @@ private fun ClusterList(
             )
         }
         Spacer(Modifier.height(8.dp))
-        channels.take(MAX_CLUSTER_ROWS).forEachIndexed { index, channel ->
-            if (index > 0) PaperDivider(startInset = 28.dp)
+        PaperRevealRows(channels.take(MAX_CLUSTER_ROWS), itemKey = { it.geohash }, dividerInset = 28.dp) { channel ->
             ChannelRow(channel, colors, onClick = { onPick(channel.geohash) })
         }
     }
@@ -1007,8 +1057,7 @@ private fun ChannelRow(
             .clip(PaperShapes.Well)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         if (leadingIcon != null) {
             Icon(leadingIcon, contentDescription = null, tint = markerColor(channel.messages, colors), modifier = Modifier.size(16.dp))
@@ -1021,14 +1070,15 @@ private fun ChannelRow(
             fontWeight = FontWeight.Medium,
             fontSize = 15.sp,
             color = palette.ink,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         StatValue(PaperIcons.User, compactCount(channel.people))
-        if (channel.messages > 0) {
-            StatValue(PaperIcons.MessageCircle, messagesPerHour(channel.messages))
-        }
+        MessagesValue(channel.messages)
+        Spacer(Modifier.width(10.dp))
         Icon(
             PaperIcons.ArrowRight,
             contentDescription = null,

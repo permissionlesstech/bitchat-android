@@ -11,6 +11,9 @@ import com.bitchat.android.ui.theme.animatePaperColorAsState
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
@@ -21,6 +24,7 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -553,7 +557,7 @@ fun MessageInput(
                         }
                 )
 
-                cashuToken?.let { token ->
+                PaperReveal(cashuToken, style = PaperRevealStyle.Overlay) { token ->
                     CashuPaymentChip(
                         token = token,
                         onClick = { focusRequester.requestFocus() },
@@ -570,7 +574,7 @@ fun MessageInput(
                     label = "placeholderAlpha"
                 )
                 if (value.text.isEmpty() && placeholderAlpha > 0f) {
-                    Text(
+                    val hint = FieldHint(
                         text = when {
                             showsHoldHint -> stringResource(R.string.voice_hold_to_record)
                             selectedPrivatePeer == null && currentChannel == null &&
@@ -578,21 +582,26 @@ fun MessageInput(
                                 stringResource(R.string.composer_talking_now, activePublicTalker)
                             else -> stringResource(R.string.type_a_message_placeholder)
                         },
-                        style = ComposerTextStyle,
-                        color = if (showsHoldHint) palette.ink else palette.inkFaint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .then(
-                                if (showsHoldHint) {
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                                } else Modifier
-                            )
-                            .fillMaxWidth()
-                            // Clear of the cursor, which otherwise covers the first letter.
-                            .padding(start = 2.dp)
-                            .alpha(placeholderAlpha)
+                        isAnswer = showsHoldHint
                     )
+                    PaperSwap(hint, Modifier.fillMaxWidth().alpha(placeholderAlpha)) { shown ->
+                        Text(
+                            text = shown.text,
+                            style = ComposerTextStyle,
+                            color = if (shown.isAnswer) palette.ink else palette.inkFaint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .then(
+                                    if (shown.isAnswer) {
+                                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                    } else Modifier
+                                )
+                                .fillMaxWidth()
+                                // Clear of the cursor, which otherwise covers the first letter.
+                                .padding(start = 2.dp)
+                        )
+                    }
                 }
 
                 // Recording visualiser, layered over the (empty) field.
@@ -601,8 +610,16 @@ fun MessageInput(
                     animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                     label = "waveformAlpha"
                 )
+                // Over the cancel button, letting go does the opposite. Held while it fades out, when
+                // the finger is nowhere any more.
+                val showsFull = remember { booleanArrayOf(false) }
+                if (isRecording) showsFull[0] = isRecordingFull && !cancelHover
                 if (waveformAlpha > 0f) {
-                    Row(
+                    RecordingStatus(
+                        elapsedMs = elapsedMs,
+                        amplitude = amplitude,
+                        isLive = isLiveRecording,
+                        isFull = showsFull[0],
                         modifier = Modifier
                             // Level with the buttons, also where large text makes the field taller.
                             .align(Alignment.BottomStart)
@@ -611,17 +628,8 @@ fun MessageInput(
                             // (and the separator above it) does not change size when the
                             // recording visualizer replaces the field.
                             .height(22.dp)
-                            .alpha(waveformAlpha),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RecordingStatus(
-                            elapsedMs = elapsedMs,
-                            amplitude = amplitude,
-                            isLive = isLiveRecording,
-                            // Over the cancel button, letting go does the opposite.
-                            isFull = isRecordingFull && !cancelHover
-                        )
-                    }
+                            .alpha(waveformAlpha)
+                    )
                 }
             }
 
@@ -655,7 +663,11 @@ fun MessageInput(
             AnimatedContent(
                 // Removing the microphone cancels its recording, so a photo that gets ready, or a
                 // draft that is put back, has to wait until the finger lifts.
-                targetState = canSend && !isRecording,
+                targetState = when {
+                    canSend && !isRecording -> ComposerAction.Send
+                    showMediaButtons -> ComposerAction.Microphone
+                    else -> ComposerAction.None
+                },
                 contentAlignment = Alignment.CenterEnd,
                 transitionSpec = {
                     (
@@ -682,15 +694,17 @@ fun MessageInput(
                 },
                 modifier = Modifier.padding(end = ComposerButtonInset, bottom = ComposerButtonInset),
                 label = "composerActions"
-            ) { showSend ->
-                if (showSend) {
-                    SendButton(
+            ) { action ->
+                when (action) {
+                    ComposerAction.Send -> SendButton(
                         isAccented = latestSelectedPeer.value != null || latestChannel.value != null,
                         onSend = onSend
                     )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (showMediaButtons) {
+                    // No media in this context, so keep an inert send button rather than
+                    // leaving a hole where the action cluster should be.
+                    ComposerAction.None -> SendButton(isAccented = false, onSend = {}, enabled = false)
+                    ComposerAction.Microphone -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             // The slide-to-cancel target sits well clear of the record
                             // button (the attach button's slot plus a gap), rests as a cancel disc,
                             // leans toward an approaching finger and snaps red on hover.
@@ -738,6 +752,7 @@ fun MessageInput(
                                     isRecordingFull = false
                                     showsHoldHint = false
                                     elapsedMs = 0L
+                                    amplitude = 0
                                     // Keep existing focus to avoid IME collapse, but do not
                                     // force-show the keyboard.
                                     if (isFocused.value) {
@@ -751,9 +766,10 @@ fun MessageInput(
                                 onFull = { isRecordingFull = true },
                                 onHoldNeeded = { holdHints++ },
                                 onProblem = onProblem,
+                                // The time and the mark for live stay as they are while they fade
+                                // out. The next recording starts them anew.
                                 onFinish = { path ->
                                     isRecording = false
-                                    isLiveRecording = false
                                     // Extract and cache the waveform from the actual audio file
                                     // so it matches the receiver's rendering.
                                     AudioWaveformExtractor.extractAsync(path, sampleCount = 120) { arr ->
@@ -769,17 +785,8 @@ fun MessageInput(
                                 // Any capture that ends without a file must clear the recording
                                 // state here too, otherwise the pill stays red with a live
                                 // waveform over an empty field.
-                                onCancel = {
-                                    isRecording = false
-                                    isLiveRecording = false
-                                    amplitude = 0
-                                    elapsedMs = 0L
-                                }
+                                onCancel = { isRecording = false }
                             )
-                        } else {
-                            // No media in this context, so keep an inert send button rather than
-                            // leaving a hole where the action cluster should be.
-                            SendButton(isAccented = false, onSend = {}, enabled = false)
                         }
                     }
                 }
@@ -789,6 +796,16 @@ fun MessageInput(
 
     // Auto-stop handled inside VoiceRecordButton
 }
+
+/** What the button at the end of the field does. */
+private enum class ComposerAction { Send, Microphone, None }
+
+/** What stands in the empty field. */
+private data class FieldHint(
+    val text: String,
+    /** Answers a tap, rather than inviting one. */
+    val isAnswer: Boolean
+)
 
 /** How long "Hold to record" stands in for the placeholder. */
 private const val HoldHintMs = 2_500L
@@ -804,60 +821,77 @@ private const val CancelLabelMaxFontScale = 1.3f
  * it counts down, and at the limit it says that nothing is sent before the finger lifts.
  */
 @Composable
-private fun RowScope.RecordingStatus(
+private fun RecordingStatus(
     elapsedMs: Long,
     amplitude: Int,
     isLive: Boolean,
-    isFull: Boolean
+    isFull: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
-    if (isFull) {
-        Text(
-            text = stringResource(R.string.voice_recording_full),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = palette.ink,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
-            modifier = Modifier
-                .weight(1f)
-                .semantics { liveRegion = LiveRegionMode.Assertive }
-        )
-        return
+    PaperSwap(isFull, modifier, Alignment.CenterStart) { showsFull ->
+        if (showsFull) {
+            Text(
+                text = stringResource(R.string.voice_recording_full),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = palette.ink,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+                    .semantics { liveRegion = LiveRegionMode.Assertive }
+            )
+        } else {
+            RecordingProgress(elapsedMs, amplitude, isLive)
+        }
     }
+}
+
+@Composable
+private fun RecordingProgress(elapsedMs: Long, amplitude: Int, isLive: Boolean) {
+    val palette = LocalPaperPalette.current
     val leftMs = MaxRecordingMs - elapsedMs
     val seconds = (elapsedMs / 1000).toInt()
-    Text(
-        text = if (leftMs <= CountdownMs) {
-            // Rounded up, so it reaches zero only when the recording ends.
-            stringResource(R.string.voice_seconds_left, ((leftMs + 999) / 1000).toInt().coerceAtLeast(1))
-        } else {
-            (if (isLive) stringResource(R.string.voice_live_label).uppercase() + " " else "") +
-                "%d:%02d".format(seconds / 60, seconds % 60)
-        },
-        style = PaperType.monoValue,
-        color = palette.accentRed,
-        maxLines = 1
-    )
-    Spacer(Modifier.width(10.dp))
-    RealtimeScrollingWaveform(
-        modifier = Modifier.weight(1f).height(22.dp),
-        amplitudeNorm = normalizeAmplitudeSample(amplitude)
-    )
-    if (LocalDensity.current.fontScale <= CancelLabelMaxFontScale) {
-        Spacer(Modifier.width(6.dp))
-        // Points at the cancel button, which is where the finger has to go.
-        Text(
-            text = stringResource(R.string.cancel),
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.inkFaint,
-            maxLines = 1
+    val isCountdown = leftMs <= CountdownMs
+    val time = if (isCountdown) {
+        // Rounded up, so it reaches zero only when the recording ends.
+        stringResource(R.string.voice_seconds_left, ((leftMs + 999) / 1000).toInt().coerceAtLeast(1))
+    } else {
+        (if (isLive) stringResource(R.string.voice_live_label).uppercase() + " " else "") +
+            "%d:%02d".format(seconds / 60, seconds % 60)
+    }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // The digits just change. Only the turn into a countdown fades, and moves what follows.
+        PaperSwap(isCountdown to time, contentKey = { it.first }) { (_, shown) ->
+            Text(
+                text = shown,
+                style = PaperType.monoValue,
+                color = palette.accentRed,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        RealtimeScrollingWaveform(
+            modifier = Modifier.weight(1f).height(22.dp),
+            amplitudeNorm = normalizeAmplitudeSample(amplitude)
         )
-        Icon(
-            imageVector = PaperIcons.ChevronRight,
-            contentDescription = null,
-            tint = palette.inkFaint,
-            modifier = Modifier.size(14.dp)
-        )
+        if (LocalDensity.current.fontScale <= CancelLabelMaxFontScale) {
+            Spacer(Modifier.width(6.dp))
+            // Points at the cancel button, which is where the finger has to go.
+            Text(
+                text = stringResource(R.string.cancel),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkFaint,
+                maxLines = 1
+            )
+            Icon(
+                imageVector = PaperIcons.ChevronRight,
+                contentDescription = null,
+                tint = palette.inkFaint,
+                modifier = Modifier.size(14.dp)
+            )
+        }
     }
 }
 
@@ -1054,12 +1088,14 @@ internal fun BridgeScopeButton(
                 role = Role.Button
             ) { isMenuOpen = true }
         ) { tint ->
-            Icon(
-                imageVector = if (nearbyOnly) PaperIcons.RadioTower else PaperIcons.Mesh,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(ComposerIconSize)
-            )
+            PaperSwap(nearbyOnly) { shown ->
+                Icon(
+                    imageVector = if (shown) PaperIcons.RadioTower else PaperIcons.Mesh,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(ComposerIconSize)
+                )
+            }
         }
         PaperDropdownMenu(
             expanded = isMenuOpen,
@@ -1089,9 +1125,7 @@ fun CommandSuggestionsBox(
     onSuggestionClick: (CommandSuggestion) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Column(
+    LazyColumn(
         modifier = modifier
             // As tall as the mention picker at most: the full command list is taller than the
             // space above the keyboard, and every change of this panel's height moves the
@@ -1099,14 +1133,18 @@ fun CommandSuggestionsBox(
             .heightIn(max = MentionSuggestionsMaxHeight)
             .paperSurface(LocalPaperPalette.current, PaperShapes.CardSmall, elevation = PaperElevation.Floating)
             // Narrowing the list as the user types eases the panel shorter instead of snapping.
-            .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 6.dp)
+            .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)),
+        contentPadding = PaddingValues(vertical = 6.dp)
     ) {
-        suggestions.forEach { suggestion: CommandSuggestion ->
+        items(items = suggestions, key = { it.command }) { suggestion ->
             CommandSuggestionItem(
                 suggestion = suggestion,
-                onClick = { onSuggestionClick(suggestion) }
+                onClick = { onSuggestionClick(suggestion) },
+                modifier = Modifier.animateItem(
+                    fadeInSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    placementSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    fadeOutSpec = tween(BitchatMotion.QUICK_MS)
+                )
             )
         }
     }
@@ -1116,12 +1154,13 @@ fun CommandSuggestionsBox(
 @Composable
 fun CommandSuggestionItem(
     suggestion: CommandSuggestion,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(if (suggestion.isChosen) Modifier else Modifier.clickable { onClick() })
             .heightIn(min = 48.dp)
@@ -1135,13 +1174,18 @@ fun CommandSuggestionItem(
             color = palette.ink,
             modifier = Modifier.widthIn(min = 72.dp)
         )
-        Text(
-            text = stringResource(
-                if (suggestion.isChosen) suggestion.nextStep else suggestion.description
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.inkMuted
-        )
+        // Fades only: the panel around it already eases to its new height.
+        Crossfade(
+            targetState = if (suggestion.isChosen) suggestion.nextStep else suggestion.description,
+            animationSpec = tween(BitchatMotion.STANDARD_MS),
+            label = "commandHelp"
+        ) { shown ->
+            Text(
+                text = stringResource(shown),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted
+            )
+        }
     }
 }
 

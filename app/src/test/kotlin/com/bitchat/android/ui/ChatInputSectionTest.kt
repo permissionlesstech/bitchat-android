@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
@@ -212,5 +213,40 @@ class ChatInputSectionTest {
         verify(recorder).stop(false)
         assertEquals(listOf<String?>("synthetic-peer"), voiceNotes)
         compose.onNodeWithContentDescription("microphone", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the time of a live recording fades out as it was`() {
+        val note = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a")
+        val recorder = mock<VoiceRecorder> {
+            on { start() } doReturn note
+            on { stop(any()) } doReturn note
+            on { isLive } doReturn true
+        }
+        compose.setContent { Composer(recorder) }
+        compose.waitForIdle()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        val microphone = compose.onNodeWithContentDescription("microphone", useUnmergedTree = true)
+        microphone.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
+            move()
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        fun times() = compose.onAllNodesWithText("0:0", substring = true).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].first().text }
+        assertTrue("${times()}", times().single().startsWith("LABEL 0:0"))
+
+        compose.mainClock.autoAdvance = false
+        microphone.performTouchInput { up() }
+        val seen = mutableListOf<List<String>>()
+        repeat(60) {
+            compose.mainClock.advanceTimeByFrame()
+            seen += times()
+        }
+        compose.mainClock.autoAdvance = true
+
+        assertTrue("$seen", seen.flatten().all { it.startsWith("LABEL 0:0") })
+        assertTrue("$seen", seen.last().isEmpty())
     }
 }

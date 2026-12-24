@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -102,17 +106,19 @@ internal fun ComposerAttachmentCard(
     val palette = LocalPaperPalette.current
     val attachment = shown.attachment
     ComposerCard(modifier) {
-        if (attachment?.kind == AttachmentKind.Photo) {
-            AttachmentPhoto(attachment.path)
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(palette.sunken, PaperShapes.Well),
-                contentAlignment = Alignment.Center
-            ) {
-                if (attachment == null) ComposerSpinner()
-                else Icon(PaperIcons.File, contentDescription = null, tint = palette.ink, modifier = Modifier.size(22.dp))
+        PaperSwap(attachment, alignment = Alignment.Center) { shownAttachment ->
+            if (shownAttachment?.kind == AttachmentKind.Photo) {
+                AttachmentPhoto(shownAttachment.path)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(palette.sunken, PaperShapes.Well),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (shownAttachment == null) ComposerSpinner()
+                    else Icon(PaperIcons.File, contentDescription = null, tint = palette.ink, modifier = Modifier.size(22.dp))
+                }
             }
         }
         Column(
@@ -141,7 +147,11 @@ internal fun ComposerAttachmentCard(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (attachment != null) {
+        PaperReveal(
+            visible = attachment != null,
+            modifier = Modifier.align(Alignment.Top),
+            style = PaperRevealStyle.Inline
+        ) {
             PaperIconButton(
                 icon = PaperIcons.Close,
                 contentDescription = stringResource(R.string.group_remove),
@@ -149,8 +159,7 @@ internal fun ComposerAttachmentCard(
                 size = 34.dp,
                 iconSize = 16.dp,
                 elevated = false,
-                container = palette.sunken,
-                modifier = Modifier.align(Alignment.Top)
+                container = palette.sunken
             )
         }
     }
@@ -171,13 +180,15 @@ private fun AttachmentPhoto(path: String) {
             .clip(PaperShapes.Well)
             .background(palette.sunken)
     ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
+        AnimatedVisibility(visible = bitmap != null, enter = fadeIn(tween(BitchatMotion.STANDARD_MS))) {
+            bitmap?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
     }
 }
@@ -188,36 +199,44 @@ internal fun ComposerProblemCard(problem: ComposerProblem, modifier: Modifier = 
     val palette = LocalPaperPalette.current
     val context = LocalContext.current
     ComposerCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Icon(
-            imageVector = PaperIcons.CircleAlert,
-            contentDescription = null,
-            tint = palette.accentOrange,
-            modifier = Modifier.padding(start = 6.dp).size(18.dp)
-        )
-        Text(
-            text = if (problem == ComposerProblem.FileTooLarge) {
-                stringResource(problem.text, AppConstants.Media.MAX_FILE_SIZE_BYTES / (1024 * 1024))
-            } else {
-                stringResource(problem.text)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.ink,
-            modifier = Modifier.weight(1f)
-        )
-        if (problem.isFixedInSettings) {
-            PaperButton(
-                text = stringResource(R.string.crew_open_settings),
-                onClick = {
-                    val settings = Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null)
+        PaperSwap(problem, Modifier.weight(1f), Alignment.Center) { shown ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = PaperIcons.CircleAlert,
+                    contentDescription = null,
+                    tint = palette.accentOrange,
+                    modifier = Modifier.padding(start = 6.dp).size(18.dp)
+                )
+                Text(
+                    text = if (shown == ComposerProblem.FileTooLarge) {
+                        stringResource(shown.text, AppConstants.Media.MAX_FILE_SIZE_BYTES / (1024 * 1024))
+                    } else {
+                        stringResource(shown.text)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.ink,
+                    modifier = Modifier.weight(1f)
+                )
+                if (shown.isFixedInSettings) {
+                    PaperButton(
+                        text = stringResource(R.string.crew_open_settings),
+                        onClick = {
+                            val settings = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                            runCatching { context.startActivity(settings) }
+                                .onFailure { Log.w("ComposerProblem", "No settings screen", it) }
+                        },
+                        style = PaperButtonStyle.Tonal,
+                        compact = true
                     )
-                    runCatching { context.startActivity(settings) }
-                        .onFailure { Log.w("ComposerProblem", "No settings screen", it) }
-                },
-                style = PaperButtonStyle.Tonal,
-                compact = true
-            )
+                }
+            }
         }
     }
 }

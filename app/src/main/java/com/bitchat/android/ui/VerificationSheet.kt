@@ -3,6 +3,7 @@ package com.bitchat.android.ui
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
@@ -29,6 +31,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -55,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -66,6 +72,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
@@ -74,10 +81,12 @@ import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -153,23 +162,24 @@ fun VerificationSheet(
 
             if (peerID != null) {
                 val fingerprint = viewModel.getMeshPeerFingerprint(peerID)
-                if (fingerprint != null && fingerprints.contains(fingerprint)) {
-                    var asksToRemove by remember { mutableStateOf(false) }
-                    if (asksToRemove) {
-                        RemoveVerificationDialog(
-                            name = viewModel.resolvePeerDisplayNameForFingerprint(peerID),
-                            onConfirm = { viewModel.unverifyFingerprint(peerID) },
-                            onDismiss = { asksToRemove = false }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
+                val isVerified = fingerprint != null && fingerprints.contains(fingerprint)
+                var asksToRemove by remember(isVerified) { mutableStateOf(false) }
+                if (asksToRemove) {
+                    RemoveVerificationDialog(
+                        name = viewModel.resolvePeerDisplayNameForFingerprint(peerID),
+                        onConfirm = { viewModel.unverifyFingerprint(peerID) },
+                        onDismiss = { asksToRemove = false }
+                    )
+                }
+                PaperReveal(isVerified) {
                     PaperButton(
                         text = stringResource(R.string.verify_remove),
-                        onClick = { asksToRemove = true },
+                        onClick = { if (isVerified) asksToRemove = true },
                         style = PaperButtonStyle.Destructive,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = PaperSpacing.Screen)
+                            .padding(top = 16.dp)
                     )
                 }
             }
@@ -192,34 +202,34 @@ private fun MyQrTabContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
-        if (scan != null) {
-            QrScanCard(scan)
-            Spacer(modifier = Modifier.height(PaperSpacing.Group))
-        } else {
-            Spacer(modifier = Modifier.height(8.dp))
+        PaperReveal(scan) { shown ->
+            QrScanCard(shown, Modifier.padding(bottom = PaperSpacing.Group - 8.dp))
         }
+        Spacer(modifier = Modifier.height(8.dp))
 
-        if (qrString.isNotBlank()) {
-            QrCard(data = qrString, nickname = nickname)
-        } else {
-            Column(
-                modifier = Modifier
-                    .size(280.dp)
-                    .background(palette.sunken, PaperShapes.Card),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                PaperHeroIcon(
-                    icon = PaperIcons.QrCode,
-                    tint = palette.inkFaint,
-                    size = PaperEmptyIconSize
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.verify_qr_unavailable),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.inkMuted
-                )
+        PaperSwap(qrString, alignment = Alignment.TopCenter, contentKey = { it.isNotBlank() }) { data ->
+            if (data.isNotBlank()) {
+                QrCard(data = data, nickname = nickname)
+            } else {
+                Column(
+                    modifier = Modifier
+                        .size(280.dp)
+                        .background(palette.sunken, PaperShapes.Card),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    PaperHeroIcon(
+                        icon = PaperIcons.QrCode,
+                        tint = palette.inkFaint,
+                        size = PaperEmptyIconSize
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.verify_qr_unavailable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkMuted
+                    )
+                }
             }
         }
 
@@ -243,14 +253,26 @@ private fun MyQrTabContent(
 
 /** Says how the last scan went, so that a camera pointed at a code is never met with silence. */
 @Composable
-private fun QrScanCard(scan: QrScan, modifier: Modifier = Modifier) {
+internal fun QrScanCard(scan: QrScan, modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
-    Row(
+    PaperSwap(
+        state = scan,
         modifier = modifier
             .fillMaxWidth()
             .paperSurface(palette, PaperShapes.CardSmall, palette.card, PaperElevation.Floating)
             .padding(horizontal = 14.dp, vertical = 12.dp)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    ) { shown ->
+        // Only the news is read out, not what it takes the place of.
+        QrScanStatus(shown, if (shown == scan) Modifier else Modifier.clearAndSetSemantics { })
+    }
+}
+
+@Composable
+private fun QrScanStatus(scan: QrScan, modifier: Modifier) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -292,21 +314,28 @@ private fun ScanTabContent(
 ) {
     val palette = LocalPaperPalette.current
     var isCameraBroken by remember { mutableStateOf(false) }
+    // Each try gets a scanner of its own, also while the last one is still fading out.
+    var attempt by remember { mutableIntStateOf(0) }
     val permissionState = rememberPermissionRequester(CameraPermission)
+    val obstacle = when {
+        isCameraBroken -> CameraObstacle.BROKEN
+        permissionState.isGranted -> null
+        permissionState.isBlocked -> CameraObstacle.BLOCKED
+        else -> CameraObstacle.NOT_ASKED
+    }
 
-    Column(
+    PaperSwap(
+        state = obstacle to attempt,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = PaperSpacing.Screen),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        if (permissionState.isGranted && !isCameraBroken) {
+        contentKey = { (obstacle, attempt) -> attempt.takeIf { obstacle == null } }
+    ) { (shownObstacle, _) ->
+        if (shownObstacle == null) {
             // Camera feed: a dark window cut into the paper.
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .clip(PaperShapes.Card)
                     .background(Color.Black),
                 contentAlignment = Alignment.Center
@@ -321,32 +350,29 @@ private fun ScanTabContent(
                 )
 
                 // What went wrong takes the place of the prompt.
-                if (scan != null) {
-                    QrScanCard(
-                        scan = scan,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(16.dp)
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.verify_scan_prompt_friend),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.ink,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 24.dp)
-                            .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Floating)
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
+                PaperSwap(
+                    state = scan,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    alignment = Alignment.BottomCenter,
+                    contentKey = { it != null }
+                ) { shown ->
+                    if (shown != null) {
+                        QrScanCard(scan = shown, modifier = Modifier.padding(16.dp))
+                    } else {
+                        Text(
+                            text = stringResource(R.string.verify_scan_prompt_friend),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.ink,
+                            modifier = Modifier
+                                .padding(bottom = 24.dp)
+                                .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Floating)
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
                 }
             }
         } else {
-            PaperCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
+            PaperCard(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -358,29 +384,27 @@ private fun ScanTabContent(
                     ) {
                         PaperHeroIcon(icon = PaperIcons.ScanQrCode)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(
-                                when {
-                                    isCameraBroken -> R.string.composer_camera_unavailable
-                                    permissionState.isBlocked -> R.string.composer_camera_blocked
-                                    else -> R.string.verify_camera_permission
-                                }
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = palette.inkMuted,
-                            textAlign = TextAlign.Center
-                        )
+                        PaperSwap(shownObstacle.text, alignment = Alignment.TopCenter) { text ->
+                            Text(
+                                text = stringResource(text),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = palette.inkMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                         PaperButton(
-                            text = stringResource(
-                                when {
-                                    isCameraBroken -> R.string.try_again
-                                    permissionState.isBlocked -> R.string.open_settings
-                                    else -> R.string.verify_request_camera
-                                }
-                            ),
+                            text = stringResource(shownObstacle.action),
                             onClick = {
-                                if (isCameraBroken) isCameraBroken = false else permissionState.request()
+                                when (obstacle) {
+                                    // Out of the way, and this card on its way out.
+                                    null -> Unit
+                                    CameraObstacle.BROKEN -> {
+                                        attempt++
+                                        isCameraBroken = false
+                                    }
+                                    else -> permissionState.request()
+                                }
                             },
                             style = PaperButtonStyle.Primary
                         )
@@ -389,6 +413,13 @@ private fun ScanTabContent(
             }
         }
     }
+}
+
+/** Why there is no camera picture, and what to do about it. */
+private enum class CameraObstacle(@StringRes val text: Int, @StringRes val action: Int) {
+    NOT_ASKED(R.string.verify_camera_permission, R.string.verify_request_camera),
+    BLOCKED(R.string.composer_camera_blocked, R.string.open_settings),
+    BROKEN(R.string.composer_camera_unavailable, R.string.try_again)
 }
 
 /**
@@ -406,6 +437,10 @@ internal fun ScannerView(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
+    var hasPicture by remember { mutableStateOf(false) }
+    val pictureAlpha by animateFloatAsState(
+        if (hasPicture) 1f else 0f, tween(BitchatMotion.STANDARD_MS), label = "cameraPicture"
+    )
     val onCodeState = rememberUpdatedState(onScan)
     val onUnavailableState = rememberUpdatedState(onUnavailable)
 
@@ -415,6 +450,7 @@ internal fun ScannerView(
                 provider = awaitCameraProvider(context),
                 lifecycleOwner = lifecycleOwner,
                 onSurfaceRequest = { surfaceRequest = it },
+                onPicture = { hasPicture = true },
                 onCode = { onCodeState.value(it) }
             )
         } catch (e: CancellationException) {
@@ -429,7 +465,11 @@ internal fun ScannerView(
         CameraXViewfinder(
             surfaceRequest = request,
             implementationMode = ImplementationMode.EMBEDDED,
-            modifier = Modifier.fillMaxSize()
+            // Comes out from under black. A picture that is itself not drawn may never get going.
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                drawContent()
+                drawRect(Color.Black, alpha = 1f - pictureAlpha)
+            }
         )
     }
 }
@@ -439,16 +479,24 @@ private suspend fun readCodes(
     provider: ProcessCameraProvider,
     lifecycleOwner: LifecycleOwner,
     onSurfaceRequest: (SurfaceRequest?) -> Unit,
+    /** Called off the main thread, for every picture. */
+    onPicture: () -> Unit,
     onCode: (String) -> Unit
 ) {
     val codes = Channel<String>(Channel.CONFLATED)
     val repeats = ScanRepeats()
     val executor = Executors.newSingleThreadExecutor()
+    val analyzer: ImageAnalysis.Analyzer = QRCodeAnalyzer { text -> codes.trySend(text) }
     val preview = Preview.Builder().build().also { it.setSurfaceProvider(onSurfaceRequest) }
     val analysis = ImageAnalysis.Builder()
         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
         .build()
-        .also { it.setAnalyzer(executor, QRCodeAnalyzer { text -> codes.trySend(text) }) }
+        .also {
+            it.setAnalyzer(executor) { picture ->
+                onPicture()
+                analyzer.analyze(picture)
+            }
+        }
     try {
         provider.unbindAll()
         provider.bindToLifecycle(

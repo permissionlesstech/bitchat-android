@@ -93,9 +93,10 @@ internal class CrewRadarPings {
  */
 @Composable
 internal fun RadarSweep(
-    targets: List<RadarTarget>,
+    /** Read every frame, as members glide from place to place. */
+    targets: () -> List<RadarTarget>,
     color: Color,
-    heading: () -> Float?,
+    heading: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val currentTargets by rememberUpdatedState(targets)
@@ -119,7 +120,7 @@ internal fun RadarSweep(
                     val turn = currentHeading()
                     pings.advance(
                         beam = CrewRadarSweep.beamAt(nowMs),
-                        angles = currentTargets.associate {
+                        angles = currentTargets().associate {
                             it.id to CrewHeading.onScreen(it.bearing.toDouble(), turn)
                         },
                         nowMs = nowMs
@@ -162,7 +163,7 @@ internal fun RadarSweep(
         val turn = currentHeading()
         val radius = crewRadarRadius()
         val disc = CrewRadarMarkerRadius.toPx()
-        currentTargets.forEach { target ->
+        currentTargets().forEach { target ->
             val sinceMs = pings.sincePassed(target.id, nowMs) ?: return@forEach
             val angle = Math.toRadians(CrewHeading.onScreen(target.bearing.toDouble(), turn).toDouble())
             val point = Offset(
@@ -171,7 +172,7 @@ internal fun RadarSweep(
             )
             CrewRadarSweep.rings(sinceMs).forEach { ring ->
                 drawCircle(
-                    target.color.copy(alpha = ring.alpha),
+                    target.color.copy(alpha = target.color.alpha * ring.alpha),
                     disc * (1f + ring.spread * PING_REACH),
                     point,
                     style = Stroke(1.75.dp.toPx())

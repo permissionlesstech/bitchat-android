@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.walkie
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
@@ -20,6 +21,8 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -62,6 +66,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -104,6 +109,87 @@ internal object TunerStops {
         }
         return best
     }
+}
+
+/** A chip as laid out: its station, its name and how wide both make it. */
+@Immutable
+internal class TunerChip(val station: TunerStation, val layout: TextLayoutResult?, val width: Float) {
+    val key: String get() = station.key
+}
+
+/**
+ * The rail under the centre, and where its chips are drawn while it rearranges itself. Stops change
+ * at once, so that tuning is always exact; what is drawn catches up as [arrival] goes to 1. The rail
+ * moves along with the chip under the centre, so that people coming and going around it do not push
+ * it away.
+ */
+internal class TunerRail(start: Float = 0f) {
+    private class Place(var chip: TunerChip, var center: Float) {
+        /** How far the chip still was from its stop and its width when the rail last changed. */
+        var centerAhead = 0f
+        var widthAhead = 0f
+    }
+
+    private val places = LinkedHashMap<String, Place>()
+
+    /** What drags and glides move; it does not notice when the rail changes under it. */
+    var travel by mutableFloatStateOf(start)
+
+    /** How far changes of the rail have moved it since. */
+    var base by mutableFloatStateOf(0f)
+        private set
+
+    /** The position on the rail that is under the centre. */
+    val offset: Float get() = travel + base
+
+    var arrival by mutableFloatStateOf(1f)
+
+    /** Counts the times the rail rearranged itself. */
+    var version = 0
+        private set
+
+    /** Chips on their way out. They stay where they were until [forget]. */
+    var leaving by mutableStateOf(emptyList<TunerChip>())
+        private set
+
+    fun update(chips: List<TunerChip>, stops: FloatArray) {
+        val present = places.filterKeys { key -> leaving.none { it.key == key } }
+        val isSame = present.size == chips.size && chips.withIndex().all { (i, chip) ->
+            present[chip.key]?.let { it.center == stops[i] && it.chip.width == chip.width } == true
+        }
+        if (isSame) {
+            chips.forEach { places.getValue(it.key).chip = it }
+            return
+        }
+        val next = chips.withIndex().associate { (i, chip) -> chip.key to stops[i] }
+        val shift = present.filterKeys { it in next }.minByOrNull { (key, _) -> abs(centerOf(key) - offset) }
+            ?.let { (key, place) -> next.getValue(key) - place.center } ?: 0f
+        val isFirst = places.isEmpty()
+        places.forEach { (key, place) ->
+            val center = centerOf(key) + shift
+            val width = widthOf(key)
+            place.center = next[key] ?: center
+            place.centerAhead = center - place.center
+            place.widthAhead = width - (chips.firstOrNull { it.key == key }?.width ?: width)
+        }
+        chips.forEachIndexed { i, chip -> places.getOrPut(chip.key) { Place(chip, stops[i]) }.chip = chip }
+        leaving = places.values.filter { it.chip.key !in next }.map { it.chip }
+        base += shift
+        if (!isFirst) {
+            arrival = 0f
+            version++
+        }
+    }
+
+    fun forget(key: String) {
+        if (leaving.none { it.key == key }) return
+        places.remove(key)
+        leaving = leaving.filterNot { it.key == key }
+    }
+
+    fun centerOf(key: String): Float = places[key]?.let { it.center + it.centerAhead * (1f - arrival) } ?: 0f
+
+    fun widthOf(key: String): Float = places[key]?.let { it.chip.width + it.widthAhead * (1f - arrival) } ?: 0f
 }
 
 private val ChipHeight = 28.dp
@@ -184,7 +270,16 @@ internal fun WalkieTuner(
     val stops = remember(widths, density) { TunerStops.centers(widths, with(density) { ChipGap.toPx() }) }
     val maxOffset = stops.lastOrNull() ?: 0f
 
-    var offset by remember { mutableFloatStateOf(stops.getOrElse(selectedIndex) { 0f }) }
+    val rail = remember { TunerRail(start = stops.getOrElse(selectedIndex) { 0f }) }
+    val chips = stations.mapIndexed { i, station -> TunerChip(station, layouts[i], widths[i]) }
+    // Only looks at where the rail is; dragging it must not compose this again.
+    Snapshot.withoutReadObservation { rail.update(chips, stops) }
+    LaunchedEffect(rail.version) {
+        if (rail.version == 0) return@LaunchedEffect
+        animate(0f, 1f, animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) { value, _ ->
+            rail.arrival = value
+        }
+    }
     var interacting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val settleJob = remember { arrayOfNulls<Job>(1) }
@@ -195,16 +290,19 @@ internal fun WalkieTuner(
     val latestOnSelect by rememberUpdatedState(onSelect)
     val latestOnFocus by rememberUpdatedState(onFocus)
 
-    // Glide to the tuned chip whenever it moves for another reason: people join or leave around
-    // it, a name arrives and widens a chip, or the station a settle was heading for dropped out of
-    // the list. Waits for the thumb and re-checks the moment a settle finishes, so the rail always
+    // Glide to the tuned chip whenever it is not under the centre for another reason, such as the
+    // station a settle was heading for dropping out of the list. Waits for the thumb and re-checks the moment a settle finishes, so the rail always
     // comes to rest under the channel that is actually tuned.
     LaunchedEffect(selectedIndex, stops, interacting) {
         if (interacting) return@LaunchedEffect
         val goal = stops.getOrElse(selectedIndex) { 0f }
-        if (abs(offset - goal) > 0.5f) {
-            animate(offset, goal, animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f)) { value, _ ->
-                offset = value
+        if (abs(rail.offset - goal) > 0.5f) {
+            animate(
+                rail.travel,
+                goal - rail.base,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f)
+            ) { value, _ ->
+                rail.travel = value
             }
         }
     }
@@ -212,7 +310,7 @@ internal fun WalkieTuner(
     // Name the chip under the centre as it changes, with a click for each one crossed by hand.
     LaunchedEffect(Unit) {
         var last = -1
-        snapshotFlow { TunerStops.nearest(offset, latestStops) }.collect { nearest ->
+        snapshotFlow { TunerStops.nearest(rail.offset, latestStops) }.collect { nearest ->
             if (nearest == last) return@collect
             val first = last == -1
             last = nearest
@@ -228,21 +326,21 @@ internal fun WalkieTuner(
         val count = latestStations.size
         if (count == 0) return
         val index = target.coerceIn(0, count - 1)
-        val goal = latestStops.getOrElse(index) { 0f }
+        val goal = latestStops.getOrElse(index) { 0f } - rail.base
         settleJob[0]?.cancel()
         interacting = true
         // Commit at once, so the channel line and the key answer before the rail comes to rest.
         if (index != latestSelected) latestOnSelect(index)
         settleJob[0] = scope.launch {
-            var locked = abs(offset - goal) < 1f
+            var locked = abs(rail.travel - goal) < 1f
             try {
                 animate(
-                    initialValue = offset,
+                    initialValue = rail.travel,
                     targetValue = goal,
                     initialVelocity = velocity,
                     animationSpec = spring(dampingRatio = 0.72f, stiffness = 240f)
                 ) { value, _ ->
-                    offset = value
+                    rail.travel = value
                     if (!locked && abs(value - goal) < 2f) {
                         locked = true
                         haptics.perform(WalkieHaptic.LOCK)
@@ -255,8 +353,8 @@ internal fun WalkieTuner(
     }
 
     val dragState = rememberDraggableState { delta ->
-        val next = offset - delta
-        offset = if (next < 0f || next > maxOffset) offset - delta * OVERSCROLL_RESISTANCE else next
+        val next = rail.offset - delta
+        rail.travel -= if (next < 0f || next > maxOffset) delta * OVERSCROLL_RESISTANCE else delta
     }
 
     val enabledFraction by animateFloatAsState(
@@ -265,19 +363,47 @@ internal fun WalkieTuner(
         label = "walkieTunerEnabled"
     )
 
-    // Newcomers pop in; whoever was already here when the sheet opened does not.
+    // Newcomers pop in and those who leave fade out; whoever was already here when the sheet opened
+    // is simply there.
     val opening = remember { booleanArrayOf(true) }
-    val appear = HashMap<String, Float>(stations.size)
-    stations.forEach { station ->
-        key(station.key) {
-            val progress = remember { Animatable(if (opening[0]) 1f else 0f) }
-            LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f)) }
-            appear[station.key] = progress.value
+    val presences = remember { HashMap<String, Animatable<Float, *>>() }
+    val lives = remember { HashMap<String, State<Float>>() }
+    val stationKeys = stations.mapTo(HashSet()) { it.key }
+    // Still changing back from talking, or from searching.
+    var isFading = false
+    (chips + rail.leaving).forEach { chip ->
+        key(chip.key) {
+            val isHere = chip.key in stationKeys
+            val presence = remember { Animatable(if (opening[0]) 1f else 0f) }
+            LaunchedEffect(isHere) {
+                if (isHere) {
+                    presence.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f))
+                } else {
+                    presence.animateTo(0f, tween(BitchatMotion.QUICK_MS))
+                    rail.forget(chip.key)
+                }
+            }
+            presences[chip.key] = presence
+            val live = animateFloatAsState(
+                targetValue = if (chip.station.live) 1f else 0f,
+                animationSpec = tween(BitchatMotion.STANDARD_MS),
+                label = "walkieTunerLive"
+            )
+            lives[chip.key] = live
+            val isLit by remember { derivedStateOf { live.value > 0f } }
+            isFading = isFading || isLit
         }
     }
     LaunchedEffect(Unit) { opening[0] = false }
 
-    val animated = searching || stations.any { it.live }
+    val ghosts = animateFloatAsState(
+        targetValue = if (searching) 1f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "walkieTunerGhosts"
+    )
+    val hasGhosts by remember { derivedStateOf { ghosts.value > 0f } }
+
+    val animated = searching || hasGhosts || isFading || stations.any { it.live }
     val phase = if (animated) {
         val transition = rememberInfiniteTransition(label = "walkieTunerPhase")
         transition.animateFloat(
@@ -322,14 +448,14 @@ internal fun WalkieTuner(
                 onDragStopped = { velocity ->
                     // Dragging right moves the rail right, which tunes to earlier stations.
                     val railVelocity = -velocity
-                    val target = decay.calculateTargetValue(offset, railVelocity)
+                    val target = decay.calculateTargetValue(rail.offset, railVelocity)
                     settle(TunerStops.nearest(target, latestStops), railVelocity)
                 }
             )
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures { position ->
-                    val tapped = offset + (position.x - size.width / 2f)
+                    val tapped = rail.offset + (position.x - size.width / 2f)
                     settle(TunerStops.nearest(tapped, latestStops), 0f)
                 }
             }
@@ -353,27 +479,36 @@ internal fun WalkieTuner(
         val time = phase?.value ?: 0f
         val reach = 72.dp.toPx()
 
-        if (searching && count > 0) {
-            drawGhostSlots(colors, centerX + stops[0] - offset, widths[0], centerY, time)
+        if (hasGhosts && count > 0) {
+            val first = stations[0].key
+            drawGhostSlots(
+                colors,
+                centerX + rail.centerOf(first) - rail.offset,
+                rail.widthOf(first),
+                centerY,
+                time,
+                ghosts.value
+            )
         }
 
-        stations.forEachIndexed { index, station ->
-            val width = widths.getOrNull(index) ?: return@forEachIndexed
-            val layout = layouts.getOrNull(index) ?: return@forEachIndexed
-            val x = centerX + stops[index] - offset
-            if (x + width < 0f || x - width > size.width) return@forEachIndexed
+        (rail.leaving + chips).forEach { chip ->
+            val layout = chip.layout ?: return@forEach
+            val width = rail.widthOf(chip.key)
+            val x = centerX + rail.centerOf(chip.key) - rail.offset
+            if (x + width < 0f || x - width > size.width) return@forEach
             val tuned = (1f - abs(x - centerX) / reach).coerceIn(0f, 1f)
-            val shown = appear[station.key] ?: 1f
-            val dim = if (index == selectedIndex) 1f else 0.4f + 0.6f * enabledFraction
+            val shown = presences[chip.key]?.value ?: 1f
+            val dim = if (chip.key == selected?.key) 1f else 0.4f + 0.6f * enabledFraction
             val scale = (1f + (TUNED_SCALE - 1f) * tuned) * (0.8f + 0.2f * shown)
             withTransform({ scale(scale, scale, Offset(x, centerY)) }) {
                 drawChip(
-                    station = station,
+                    station = chip.station,
                     layout = layout,
                     left = x - width / 2f,
                     width = width,
                     centerY = centerY,
                     tuned = tuned,
+                    live = lives[chip.key]?.value ?: 0f,
                     alpha = (dim * shown).coerceIn(0f, 1f),
                     time = time,
                     colors = colors
@@ -390,6 +525,8 @@ private fun DrawScope.drawChip(
     width: Float,
     centerY: Float,
     tuned: Float,
+    /** From the dot of a silent channel, 0, to the bars of one where someone talks, 1. */
+    live: Float,
     alpha: Float,
     time: Float,
     colors: WalkieDeckColors
@@ -456,23 +593,25 @@ private fun DrawScope.drawChip(
 
     // The signal: a lit dot, or dancing bars while someone is talking.
     val slotCenter = Offset(left + ChipPadStart.toPx() + SignalSlot.toPx() / 2f, centerY)
-    if (station.live) {
+    if (live > 0f) {
         val barWidth = 1.8.dp.toPx()
         for (bar in 0..2) {
             val wave = abs(sin((time * 6f + bar * 0.37f) * PI.toFloat()))
-            val barHeight = 3.dp.toPx() + 7.dp.toPx() * wave
+            val barHeight = 3.dp.toPx() + 7.dp.toPx() * wave * live
             val x = slotCenter.x + (bar - 1) * 3.2.dp.toPx()
             drawLine(
-                color = tint.copy(alpha = alpha),
+                color = tint.copy(alpha = alpha * live),
                 start = Offset(x, centerY - barHeight / 2f),
                 end = Offset(x, centerY + barHeight / 2f),
                 strokeWidth = barWidth,
                 cap = StrokeCap.Round
             )
         }
-    } else {
-        if (!colors.isFlat) drawCircle(tint.copy(alpha = 0.3f * alpha), radius = 5.dp.toPx(), center = slotCenter)
-        drawCircle(tint.copy(alpha = alpha), radius = 3.dp.toPx(), center = slotCenter)
+    }
+    if (live < 1f) {
+        val dot = alpha * (1f - live)
+        if (!colors.isFlat) drawCircle(tint.copy(alpha = 0.3f * dot), radius = 5.dp.toPx(), center = slotCenter)
+        drawCircle(tint.copy(alpha = dot), radius = 3.dp.toPx(), center = slotCenter)
     }
 
     val textLeft = left + ChipPadStart.toPx() + SignalSlot.toPx() + SignalGap.toPx()
@@ -521,7 +660,8 @@ private fun DrawScope.drawGhostSlots(
     stationX: Float,
     stationWidth: Float,
     centerY: Float,
-    time: Float
+    time: Float,
+    shown: Float
 ) {
     val width = GhostWidth.toPx()
     val height = ChipHeight.toPx() - 2.dp.toPx()
@@ -532,7 +672,7 @@ private fun DrawScope.drawGhostSlots(
             val distance = stationWidth / 2f + gap + width / 2f + slot * (width + gap)
             val x = stationX + side * distance
             val pulse = 0.5f + 0.5f * sin(((time - slot * 0.12f) * 2f * PI).toFloat())
-            val alpha = 0.3f + 0.5f * pulse
+            val alpha = (0.3f + 0.5f * pulse) * shown
             drawRoundRect(
                 color = colors.ghost.copy(alpha = alpha),
                 topLeft = Offset(x - width / 2f, centerY - height / 2f),

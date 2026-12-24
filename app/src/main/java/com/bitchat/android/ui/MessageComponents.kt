@@ -5,6 +5,11 @@ import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.replies.SwipeToReply
 import androidx.compose.runtime.snapshots.Snapshot
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.draw.clipToBounds
 import com.bitchat.android.util.RtlBidiHelper
@@ -285,6 +290,42 @@ internal fun MessageArrivalTracker.arrivals(messages: List<BitchatMessage>): Set
     }
 }
 
+/**
+ * Which row of the list each message has.
+ *
+ * That is its ID, except for media that takes another one while it is on screen, as a live voice
+ * note does once its recording is here: it stays the row it was instead of being replaced by a
+ * new one.
+ */
+internal class MessageRowKeys {
+    /** The rows of media by who sent it when, which stays the same. */
+    private var mediaRows = emptyMap<Pair<String, Long>, String>()
+    private var rows = emptyMap<String, String>()
+
+    fun update(messages: List<BitchatMessage>) {
+        val media = HashMap<Pair<String, Long>, String>()
+        val renamed = HashMap<String, String>()
+        var ids: Set<String>? = null
+        messages.forEach { message ->
+            val sender = message.senderPeerID
+            if (message.type == BitchatMessageType.Message || sender == null) return@forEach
+            val origin = sender to message.timestamp.time
+            if (origin in media) return@forEach
+            val row = mediaRows[origin]
+            val isRenamed = row != null && row != message.id &&
+                row !in (ids ?: messages.mapTo(HashSet()) { it.id }.also { ids = it })
+            if (isRenamed) renamed[message.id] = row
+            media[origin] = if (isRenamed) row else message.id
+        }
+        mediaRows = media
+        rows = renamed
+    }
+
+    fun keyOf(message: BitchatMessage): String = rows[message.id] ?: message.id
+
+    fun messageIDOf(key: String): String = rows.entries.firstOrNull { it.value == key }?.key ?: key
+}
+
 /** Collects locally-available image paths for swipe navigation, excluding undownloaded remote media. */
 internal fun buildImageGalleryPaths(messages: List<BitchatMessage>): List<String> =
     messages.mapNotNull { message ->
@@ -387,6 +428,9 @@ fun MessagesList(
 
     VoiceNotesStayInConversation(conversationKey, messages)
 
+    val rowKeys = remember(conversationKey) { MessageRowKeys() }
+    remember(rowKeys, messages) { rowKeys.update(messages) }
+
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
 
@@ -479,7 +523,7 @@ fun MessagesList(
     LaunchedEffect(conversationKey, messages, firstVisibleAnchorKey) {
         lastSeenID = lastSeenStillThere(before = countedMessages[0], now = messages, lastSeenID)
         countedMessages[0] = messages
-        val newestOnScreen = firstVisibleAnchorKey as? String
+        val newestOnScreen = (firstVisibleAnchorKey as? String)?.let(rowKeys::messageIDOf)
         if (newestOnScreen != null && isNewer(messages, newestOnScreen, lastSeenID)) lastSeenID = newestOnScreen
         onUnseenCountChanged?.invoke(
             countUnseenBelow(messages, lastSeenID) { it.isFromSelf(myPeerID) }
@@ -524,7 +568,7 @@ fun MessagesList(
     // rows have already been laid out in their new places.
     // Keyed on the newest message as well as the count: at the retention cap every arrival evicts
     // the oldest message, so the count alone stops changing.
-    val listShape = messages.size to messages.lastOrNull()?.id
+    val listShape = messages.size to messages.lastOrNull()?.let(rowKeys::keyOf)
     var settledShape by remember(conversationKey) { mutableStateOf(listShape) }
     val placementArmed = listShape != settledShape
     LaunchedEffect(conversationKey, listShape) {
@@ -570,11 +614,16 @@ fun MessagesList(
             jump?.cancel()
             jump = coroutineScope.launch {
                 followIncomingMessages = false
+                // One that is still lit goes out on the way.
+                val goesOut = launch {
+                    if (highlight.value > 0f) highlight.animateTo(0f, tween(BitchatMotion.QUICK_MS))
+                }
                 // A third of the way up rather than at the bottom edge, where the composer sits.
                 val lift = listState.layoutInfo.viewportSize.height / 3
                 listState.animateScrollToItem(messages.lastIndex - index, scrollOffset = -lift)
+                goesOut.join()
                 highlightedID = target.id
-                highlight.snapTo(1f)
+                highlight.animateTo(1f, tween(BitchatMotion.QUICK_MS))
                 delay(QuoteHighlightHoldMs)
                 highlight.animateTo(0f, tween(QuoteHighlightFadeMs))
                 highlightedID = null
@@ -639,7 +688,7 @@ fun MessagesList(
         val reversed = messages.asReversed()
         itemsIndexed(
             items = reversed,
-            key = { _, message -> message.id },
+            key = { _, message -> rowKeys.keyOf(message) },
             // Lets a scrolled-off photo row be reused for the next photo, not for a line of text.
             contentType = { _, message -> messageRowContentType(message) }
         ) { reversedIndex, message ->
@@ -661,12 +710,13 @@ fun MessagesList(
             // Decided once per item instance, so an item recycling back into view during a scroll
             // never re-animates. Items that are not arriving skip the animation machinery
             // entirely: no Animatable, no coroutine, and no extra render layer per row.
-            val arrivedWith = remember(message.id) {
+            val rowKey = rowKeys.keyOf(message)
+            val arrivedWith = remember(rowKey) {
                 enteringIds.takeIf { risesInPlace && placementArmed && message.id in it }
             }
             val entryModifier = if (arrivedWith != null) {
-                val entry = remember(message.id) { Animatable(0f) }
-                LaunchedEffect(message.id) { entry.animateTo(1f, MessageEntrySpec) }
+                val entry = remember(rowKey) { Animatable(0f) }
+                LaunchedEffect(rowKey) { entry.animateTo(1f, MessageEntrySpec) }
                 // A draw-time transform only: no measure, no layout, and no recomposition of the
                 // message content on any frame of the animation.
                 Modifier.graphicsLayer {
@@ -684,10 +734,15 @@ fun MessagesList(
                 Modifier
             }
 
-            val topSpacing = MessageGrouping.topSpacingFor(
-                isGrouped = isGrouped,
-                // The rule of a new day brings its own room.
-                isFirstInList = originalIndex == 0 || newDay,
+            // Eased, as the message before this one can go away while it is on screen.
+            val topSpacing by animateDpAsState(
+                MessageGrouping.topSpacingFor(
+                    isGrouped = isGrouped,
+                    // The rule of a new day brings its own room.
+                    isFirstInList = originalIndex == 0 || newDay,
+                ),
+                RunChangeSpec,
+                label = "topSpacing",
             )
             // Derived, so opening the picker recomposes the one row it belongs to.
             val isPicking by remember(reactionPicker, message.id) {
@@ -739,9 +794,7 @@ fun MessagesList(
                     .riseWithList(enabled = handsOnTime, spec = MessageEntrySpec)
                     .then(entryModifier)
             ) {
-            if (newDay) {
-                PaperDayDivider(date = message.timestamp)
-            }
+            AnimatedRowSlot(if (newDay) ({ PaperDayDivider(date = message.timestamp) }) else null)
             SwipeToReply(
                 enabled = onReply != null && QuotedReplies.canReply(message),
                 onReply = { onReply?.invoke(message) }
@@ -893,7 +946,10 @@ fun MessageItem(
             namesSpeaker = namesSpeaker,
             reactions = reactions,
             onToggleReaction = { emoji -> latestToggleReaction?.invoke(emoji) },
-            onRetryFailed = if (canRetry) ({ latestRetry?.invoke(latestMessage) }) else null,
+            onRetryFailed = if (canRetry) ({
+                // The label can still be pressed while it fades out, which must not send it twice.
+                if (latestMessage.deliveryStatus is DeliveryStatus.Failed) latestRetry?.invoke(latestMessage)
+            }) else null,
         )
     }
 
@@ -1002,21 +1058,18 @@ private fun MessageTextWithClickableNicknames(
         return
     }
 
-    // An action that failed stays a bubble, which is where a failure is shown and retried.
-    val actionLine = remember(message) {
-        actionLineOf(message).takeUnless { message.deliveryStatus is DeliveryStatus.Failed }
-    }
-    if (message.isAppNotice || actionLine != null) {
+    val line: @Composable (BitchatMessage, String) -> Unit = { shown, text ->
         PaperSystemLine(
-            message = message,
-            text = actionLine ?: message.content,
+            message = shown,
+            text = text,
             timeFormatter = timeFormatter,
             onLongPress = onMessageLongPress?.let { { it(message) } },
             modifier = modifier,
         )
-    } else {
+    }
+    val bubble: @Composable (BitchatMessage) -> Unit = { shown ->
         TextMessageLayout(
-            message = message,
+            message = shown,
             shownQuote = shownQuote,
             onQuoteClick = onQuoteClick,
             currentUserNickname = currentUserNickname,
@@ -1028,6 +1081,16 @@ private fun MessageTextWithClickableNicknames(
             onMessageLongPress = onMessageLongPress,
             modifier = modifier,
         )
+    }
+    val actionLine = remember(message) { actionLineOf(message) }
+    when {
+        message.isAppNotice -> line(message, message.content)
+        // An action that failed turns into a bubble, which is where a failure is shown and retried.
+        actionLine != null -> PaperSwap(
+            state = message,
+            contentKey = { it.deliveryStatus is DeliveryStatus.Failed },
+        ) { shown -> if (shown.deliveryStatus is DeliveryStatus.Failed) bubble(shown) else line(shown, actionLine) }
+        else -> bubble(message)
     }
 }
 
@@ -1108,12 +1171,13 @@ private fun PaperTextMessage(
     val palette = LocalPaperPalette.current
     // A few emoji alone need no card. A reply keeps it for its quote, a failed send for its frame.
     val emojiSize = remember(displayMessage.content) { emojiOnlySize(displayMessage.content) }
-    val isBareEmoji = emojiSize != null && quoteBlock == null &&
-        message.deliveryStatus !is DeliveryStatus.Failed
+    val isBareEmoji = emojiSize != null && quoteBlock == null
     // Matches PaperMessageFrame: a failed send sits on a plain card, so its text uses card colours.
     // So do bare emoji, which lie on the paper: some are drawn in the colour of the text.
-    val onInk = isSelf && !isBareEmoji && message.deliveryStatus !is DeliveryStatus.Failed
-    val style = remember(palette, onInk) { paperBubbleStyle(palette, onInk) }
+    val onInk = isSelf && !isBareEmoji
+    val failedFraction = failedFraction(message, isSelf)
+    val style = remember(palette, onInk, failedFraction) { paperBubbleStyle(palette, onInk, failedFraction) }
+    val cardPresence = if (isBareEmoji) failedFraction else 1f
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val bodyText = remember(displayMessage, currentUserNickname, palette, style, mentionPeerIdentities) {
@@ -1138,19 +1202,16 @@ private fun PaperTextMessage(
         onNicknameClick = onNicknameClick,
         onLongPress = onLongPress,
         modifier = modifier,
-        card = (hasBody || quoteBlock != null) && !isBareEmoji,
+        card = hasBody || quoteBlock != null,
+        cardOnlyOnceFailed = isBareEmoji,
         below = below,
     ) {
         // A payment with no words has no card: an empty padded column would push its ticket down.
         if (hasBody || quoteBlock != null) Column(
-            modifier = if (isBareEmoji) {
-                Modifier.padding(horizontal = 4.dp)
-            } else {
-                Modifier.padding(
-                    horizontal = ChatVisualTokens.BubblePaddingHorizontal,
-                    vertical = ChatVisualTokens.BubblePaddingVertical,
-                )
-            },
+            modifier = Modifier.padding(
+                horizontal = lerp(4.dp, ChatVisualTokens.BubblePaddingHorizontal, cardPresence),
+                vertical = lerp(0.dp, ChatVisualTokens.BubblePaddingVertical, cardPresence),
+            ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             quoteBlock?.invoke()
@@ -1655,10 +1716,10 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
         }
     }
 
-    Icon(
-        imageVector = deliveryIcon(status),
-        contentDescription = null,
-        tint = color,
+    Crossfade(
+        targetState = deliveryIcon(status),
+        animationSpec = tween(BitchatMotion.QUICK_MS),
+        label = "deliveryIcon",
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = statusDescription }
             // Grows with the time beside it. All states are equally wide, so a change moves nothing.
@@ -1667,7 +1728,7 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
                 scaleX = scale.value
                 scaleY = scale.value
             },
-    )
+    ) { Icon(imageVector = it, contentDescription = null, tint = color, modifier = Modifier.fillMaxSize()) }
 }
 
 private val DeliveryIconSize = 15.sp

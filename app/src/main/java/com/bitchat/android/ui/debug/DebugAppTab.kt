@@ -14,7 +14,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.util.DistributionInfoProvider.DistributionInfo
 
@@ -29,24 +31,35 @@ internal fun LazyListScope.debugAppTab(info: DistributionInfo?) {
 private fun InstallInfoSection(info: DistributionInfo?) {
     DebugSectionHeader(stringResource(R.string.debug_install_info))
     DebugCard {
-        if (info == null) {
-            DebugCaption("Inspecting installed package…", Modifier.padding(PaperSpacing.Card))
-            return@DebugCard
+        PaperSwap(info) { shown ->
+            if (shown == null) {
+                DebugCaption("Inspecting installed package…", Modifier.padding(PaperSpacing.Card))
+            } else {
+                InstallInfoRows(shown)
+            }
         }
-        DebugValueRow("Version", "${info.versionName} (${info.versionCode})")
-        PaperDivider(startInset = PaperSpacing.Card)
-        DebugValueRow("Source", info.installSource)
-        info.installerPackage?.let { DebugValueRow("Installer", it) }
-        DebugValueRow("Format", info.packageFormat)
-        DebugValueRow("Architecture", info.architecture)
-        DebugValueRow("Shares", info.sharingSource)
-        PaperDivider(startInset = PaperSpacing.Card)
-        DebugValueRow("Signing", info.signingChannel)
     }
+    PaperReveal(info?.let { Certificate(it.certificateSha256) }) { CertificateSection(it.sha256) }
+}
 
-    if (info == null) return
+@Composable
+private fun InstallInfoRows(info: DistributionInfo) = Column {
+    DebugValueRow("Version", "${info.versionName} (${info.versionCode})")
+    PaperDivider(startInset = PaperSpacing.Card)
+    DebugValueRow("Source", info.installSource)
+    info.installerPackage?.let { DebugValueRow("Installer", it) }
+    DebugValueRow("Format", info.packageFormat)
+    DebugValueRow("Architecture", info.architecture)
+    DebugValueRow("Shares", info.sharingSource)
+    PaperDivider(startInset = PaperSpacing.Card)
+    DebugValueRow("Signing", info.signingChannel)
+}
 
-    val fingerprint = info.certificateSha256
+/** Known to be missing when [sha256] is null. */
+private class Certificate(val sha256: String?)
+
+@Composable
+private fun CertificateSection(fingerprint: String?) = Column {
     val context = LocalContext.current
     DebugSectionHeader(
         label = "Certificate SHA-256",

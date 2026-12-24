@@ -35,6 +35,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.features.file.FileUtils
@@ -52,14 +53,12 @@ private val LeadingSlotSize = 30.dp
  * A document in its message card: its type, name and size. While it is going out, the button that
  * stops it takes the place of the type's icon and a thin progress rule lies along the lower edge.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FileMessageContent(
     message: BitchatMessage,
     onCancelSend: (() -> Unit)?,
     onLongPress: (() -> Unit)?,
 ) {
-    val context = LocalContext.current
     val path = message.content.trim()
     // Looked up off the main thread; null until then.
     val stored by produceState<StoredFile?>(initialValue = null, key1 = path) {
@@ -68,19 +67,35 @@ internal fun FileMessageContent(
             StoredFile(isThere = file.isFile, sizeBytes = file.length())
         }
     }
+    PaperSwap(stored?.isThere == false) { isGone ->
+        if (isGone) {
+            Text(
+                text = stringResource(R.string.file_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalPaperBubbleStyle.current?.muted ?: LocalPaperPalette.current.inkMuted,
+                modifier = Modifier.padding(10.dp),
+            )
+        } else {
+            // A file that is gone has no size to tell while its card fades out.
+            FileCard(message, path, stored?.takeIf { it.isThere }?.sizeBytes, onCancelSend, onLongPress)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FileCard(
+    message: BitchatMessage,
+    path: String,
+    sizeBytes: Long?,
+    onCancelSend: (() -> Unit)?,
+    onLongPress: (() -> Unit)?,
+) {
+    val context = LocalContext.current
     val palette = LocalPaperPalette.current
     val bubble = LocalPaperBubbleStyle.current
     val content = bubble?.content ?: palette.ink
     val muted = bubble?.muted ?: palette.inkMuted
-    if (stored?.isThere == false) {
-        Text(
-            text = stringResource(R.string.file_unavailable),
-            style = MaterialTheme.typography.bodyMedium,
-            color = muted,
-            modifier = Modifier.padding(10.dp),
-        )
-        return
-    }
     val name = remember(path) { File(path).name.ifBlank { path } }
     val type = remember(name) { fileTypeLabel(name, FileUtils.getMimeTypeFromExtension(name)) }
     val sendProgress = message.sendProgress
@@ -139,7 +154,7 @@ internal fun FileMessageContent(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = fileDetails(type, stored?.sizeBytes, sendProgress),
+                    text = fileDetails(type, sizeBytes, sendProgress),
                     style = PaperType.monoValue,
                     color = muted,
                     maxLines = 1,

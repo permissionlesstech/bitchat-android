@@ -363,9 +363,12 @@ class MainActivity : OrientationAwareActivity() {
                         entry<StartupErrorRoute>(metadata = ScreenTransitions.rootMetadata()) {
                             val initError by startupGate.initError.collectAsState()
                             val retrying by startupGate.retrying.collectAsState()
+                            // A retry that worked clears both; this screen keeps them while it fades out.
+                            var lastError by remember { mutableStateOf(initError) }
+                            LaunchedEffect(initError) { initError?.let { lastError = it } }
                             StartupErrorScreen(
-                                errorMessage = initError?.let { stringResource(it) }.orEmpty(),
-                                retrying = retrying,
+                                errorMessage = (initError ?: lastError)?.let { stringResource(it) }.orEmpty(),
+                                retrying = retrying || phase == AppPhase.READY,
                                 onRetry = startupGate::retry
                             )
                         }
@@ -536,14 +539,16 @@ class MainActivity : OrientationAwareActivity() {
                         }
 
                         sheetEntry<WalkieTalkieRoute> { route ->
-                            if (route.peerID == null &&
+                            val hasLeftMesh = route.peerID == null &&
                                 (currentChannel != null || selectedLocationChannel !is ChannelID.Mesh)
-                            ) {
+                            if (hasLeftMesh) {
                                 LaunchedEffect(route, currentChannel, selectedLocationChannel) {
                                     navigator.remove(route)
                                 }
-                                return@sheetEntry
                             }
+                            // What was on screen stays in the sheet while that slides away.
+                            val wasShown = remember(route) { !hasLeftMesh }
+                            if (!wasShown) return@sheetEntry
                             com.bitchat.android.ui.walkie.WalkieTalkieContent(
                                 initialTarget = route.toWalkieTarget(),
                                 viewModel = chatViewModel,

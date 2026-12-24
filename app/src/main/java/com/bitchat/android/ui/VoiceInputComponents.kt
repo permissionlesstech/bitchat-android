@@ -2,6 +2,8 @@ package com.bitchat.android.ui
 
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -33,6 +35,7 @@ import com.bitchat.android.onboarding.MicrophonePermission
 import com.bitchat.android.onboarding.PermissionRequester
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.media.VoiceNotePlayback
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -130,6 +133,11 @@ fun VoiceRecordButton(
     // How much of the longest recording is used up.
     var usedUp by remember { mutableFloatStateOf(0f) }
     val ringColor = LocalPaperPalette.current.accentRed
+    val ringStrength = animateFloatAsState(
+        targetValue = if (isCapturing) 1f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "limitRing"
+    )
     var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
     var recordedFilePath by remember { mutableStateOf<String?>(null) }
     var recordingStart by remember { mutableStateOf(0L) }
@@ -192,14 +200,15 @@ fun VoiceRecordButton(
         modifier = modifier
             .onGloballyPositioned { buttonCoords = it }
             .drawBehind {
-                if (!isCapturing) return@drawBehind
+                val strength = ringStrength.value
+                if (strength == 0f) return@drawBehind
                 val width = LimitRingWidth.toPx()
                 val diameter = LimitRingSize.toPx() - width
                 val arc = Size(diameter, diameter)
                 val corner = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
-                drawArc(ringColor.copy(alpha = 0.2f), 0f, 360f, false, corner, arc, style = Stroke(width))
+                drawArc(ringColor.copy(alpha = 0.2f * strength), 0f, 360f, false, corner, arc, style = Stroke(width))
                 drawArc(
-                    ringColor, -90f, 360f * usedUp, false, corner, arc,
+                    ringColor.copy(alpha = strength), -90f, 360f * usedUp, false, corner, arc,
                     style = Stroke(width, cap = StrokeCap.Round)
                 )
             }

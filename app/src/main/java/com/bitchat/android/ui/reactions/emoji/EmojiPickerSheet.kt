@@ -3,17 +3,11 @@ package com.bitchat.android.ui.reactions.emoji
 import com.bitchat.android.ui.SearchField
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +41,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,7 +49,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -101,6 +93,12 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
@@ -160,9 +158,7 @@ internal fun EmojiPicker(
     val catalog by produceState<EmojiCatalog?>(null, context) { value = loadCatalog(context) }
     val history = remember(context) { EmojiPickerHistory.from(context) }
     var query by rememberSaveable { mutableStateOf("") }
-    val gridState = rememberLazyGridState()
     val tones = remember { SkinTonePopupState() }
-    val scope = rememberCoroutineScope()
 
     // Read once per opening, so the grid does not reshuffle under the finger.
     val content = remember(catalog) {
@@ -172,7 +168,12 @@ internal fun EmojiPicker(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) null else catalog?.let { PickerContent.results(it.search(trimmed), history::preferredForm) }
     }
-    val shown = results ?: content
+    val isSearch = results != null
+    // The results start at their top, and so does everything after a search.
+    val gridState = remember(isSearch) { LazyGridState() }
+    val page = remember(content, results, query, gridState) {
+        (results ?: content)?.let { PickerPage(it, isSearch, query.trim(), gridState) }
+    }
 
     val pick: (String) -> Unit = { emoji ->
         tones.close()
@@ -180,8 +181,6 @@ internal fun EmojiPicker(
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         onPick(emoji)
     }
-
-    LaunchedEffect(results != null) { gridState.scrollToItem(0) }
 
     Column(modifier.fillMaxWidth()) {
         // The sheet already draws its grip; leave a breath of paper under it.
@@ -196,29 +195,26 @@ internal fun EmojiPicker(
             onFocused = onSearchFocused,
             modifier = Modifier.padding(horizontal = PaperSpacing.Screen).testTag(EMOJI_SEARCH_TAG),
         )
-        AnimatedVisibility(
-            visible = results == null && content != null,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(tween(BitchatMotion.STANDARD_MS)),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(tween(BitchatMotion.STANDARD_MS)),
-        ) {
-            if (content != null) {
-                CategoryTabs(content = content, gridState = gridState, onSelect = tones::close)
-            }
+        PaperReveal(page?.takeIf { !it.isSearch }) {
+            CategoryTabs(content = it.content, gridState = it.gridState, onSelect = tones::close)
         }
-        if (shown != null) {
-            EmojiGrid(
-                content = shown,
-                isSearch = results != null,
-                query = query.trim(),
-                reactedWith = reactedWith,
-                gridState = gridState,
-                tones = tones,
-                onPick = pick,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        EmojiGrid(
+            page = page,
+            reactedWith = reactedWith,
+            tones = tones,
+            onPick = pick,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
+
+/** What is under the search field: every emoji, or what a search found. */
+private class PickerPage(
+    val content: PickerContent,
+    val isSearch: Boolean,
+    val query: String,
+    val gridState: LazyGridState,
+)
 
 // MARK: - Content
 
@@ -390,11 +386,8 @@ private fun CategoryTabs(
 
 @Composable
 private fun EmojiGrid(
-    content: PickerContent,
-    isSearch: Boolean,
-    query: String,
+    page: PickerPage?,
     reactedWith: Set<String>,
-    gridState: LazyGridState,
     tones: SkinTonePopupState,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -421,45 +414,64 @@ private fun EmojiGrid(
             .onPlaced { tones.host = it }
     ) {
         val columns = ((maxWidth - GridPadding * 2) / CellMinSize).toInt().coerceIn(6, 10)
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            state = gridState,
-            userScrollEnabled = !tones.isOpen,
-            contentPadding = PaddingValues(
-                start = GridPadding,
-                end = GridPadding,
-                bottom = bottomInset + 16.dp,
-            ),
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag(EMOJI_GRID_TAG),
-        ) {
-            items(
-                content.items,
-                key = { it.key },
-                span = { if (it is PickerItem.Label) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-                contentType = { if (it is PickerItem.Label) 0 else 1 },
-            ) { item ->
-                when (item) {
-                    is PickerItem.Label -> SectionLabel(item, isSearch)
-                    is PickerItem.Cell -> EmojiCell(
-                        item = item,
-                        isMine = item.isIn(reactedWith),
-                        tones = tones,
-                        onPick = onPick,
+        PaperSwap(page, Modifier.fillMaxSize(), contentKey = { it?.isSearch }) { shown ->
+            // Of full size before there is anything to show, so that the emoji only fade in.
+            Box(Modifier.fillMaxSize()) {
+                if (shown == null) return@Box
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = shown.gridState,
+                    userScrollEnabled = !tones.isOpen,
+                    contentPadding = PaddingValues(
+                        start = GridPadding,
+                        end = GridPadding,
+                        bottom = bottomInset + 16.dp,
+                    ),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(EMOJI_GRID_TAG),
+                ) {
+                    items(
+                        shown.content.items,
+                        key = { it.key },
+                        span = { if (it is PickerItem.Label) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                        contentType = { if (it is PickerItem.Label) 0 else 1 },
+                    ) { item ->
+                        // Each letter finds others. Without a search nothing changes place.
+                        val motion = if (shown.isSearch) {
+                            Modifier.animateItem(
+                                fadeInSpec = tween(BitchatMotion.STANDARD_MS),
+                                placementSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                                fadeOutSpec = tween(BitchatMotion.QUICK_MS),
+                            )
+                        } else {
+                            Modifier
+                        }
+                        when (item) {
+                            is PickerItem.Label -> SectionLabel(item, shown.isSearch, motion)
+                            is PickerItem.Cell -> EmojiCell(
+                                item = item,
+                                isMine = item.isIn(reactedWith),
+                                tones = tones,
+                                onPick = onPick,
+                                modifier = motion,
+                            )
+                        }
+                    }
+                }
+
+                PaperReveal(
+                    shown.query.takeIf { shown.isSearch && shown.content.items.isEmpty() },
+                    Modifier.align(Alignment.TopCenter),
+                    PaperRevealStyle.Overlay,
+                ) { query ->
+                    PaperEmptyState(
+                        icon = PaperIcons.Search,
+                        title = stringResource(R.string.emoji_search_empty, query),
+                        modifier = Modifier.padding(top = 24.dp),
                     )
                 }
             }
-        }
-
-        if (isSearch && content.items.isEmpty()) {
-            PaperEmptyState(
-                icon = PaperIcons.Search,
-                title = stringResource(R.string.emoji_search_empty, query),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 24.dp),
-            )
         }
 
         // Emoji fade out under the gesture bar instead of being cut by it.
@@ -486,7 +498,7 @@ private fun PickerItem.Cell.isIn(reactions: Set<String>): Boolean =
         )
 
 @Composable
-private fun SectionLabel(label: PickerItem.Label, isSearch: Boolean) {
+private fun SectionLabel(label: PickerItem.Label, isSearch: Boolean, modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
     val title = if (label.category == null) stringResource(R.string.emoji_search_results)
     else stringResource(label.category.title)
@@ -498,7 +510,7 @@ private fun SectionLabel(label: PickerItem.Label, isSearch: Boolean) {
         style = PaperType.monoSection,
         color = palette.inkFaint,
         maxLines = 1,
-        modifier = Modifier
+        modifier = modifier
             .semantics { heading() }
             .padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
     )
@@ -514,6 +526,7 @@ private fun EmojiCell(
     isMine: Boolean,
     tones: SkinTonePopupState,
     onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
@@ -534,7 +547,7 @@ private fun EmojiCell(
     }
 
     Box(
-        Modifier
+        modifier
             .aspectRatio(1f)
             .padding(1.dp)
             .onPlaced { placement[0] = it }
@@ -627,16 +640,23 @@ private fun EmojiGlyph(emoji: String, modifier: Modifier = Modifier, size: Dp = 
 
 @Composable
 private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
-    val choice = state.choice ?: return
+    val transition = updateTransition(state.choice, label = "tones")
+    val choice = transition.targetState ?: transition.currentState ?: return
     val layout = state.layout ?: return
+    val isOpen = transition.targetState != null
+    val appear = transition.animateFloat(
+        transitionSpec = {
+            if (targetState == null) tween(BitchatMotion.QUICK_MS)
+            else spring(dampingRatio = 0.72f, stiffness = 900f)
+        },
+        label = "tonesAppear",
+    ) { if (it == null) 0f else 1f }
     val palette = LocalPaperPalette.current
     val density = LocalDensity.current
-    val appear = remember(choice) { Animatable(0f) }
-    LaunchedEffect(choice) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 900f)) }
-    BackHandler { state.close() }
+    BackHandler(enabled = isOpen) { state.close() }
 
     // A tap anywhere else closes it.
-    Box(
+    if (isOpen) Box(
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { state.close() } }
@@ -679,7 +699,7 @@ private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
                                 else -> Modifier
                             }
                         )
-                        .clickable { onPick(variant) },
+                        .clickable(enabled = isOpen) { onPick(variant) },
                     contentAlignment = Alignment.Center,
                 ) {
                     EmojiGlyph(

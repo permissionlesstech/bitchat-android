@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
+import com.bitchat.android.core.ui.component.paper.itemMotion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
@@ -39,11 +41,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +66,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -82,10 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
-import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.sheet.LocalPresentation
-import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButton
@@ -93,17 +91,19 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
-import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.hotspot.HotspotActivity
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
@@ -128,23 +128,19 @@ import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
 import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import kotlin.math.roundToInt
 
-/** Detail block revealed under a row inside a group, aligned with the row's text column. */
+/** What a row says about its [value], revealed under it and aligned with its text column. */
 @Composable
-private fun RowDetail(
-    visible: Boolean,
-    content: @Composable () -> Unit
+private fun <T : Any> RowDetail(
+    value: T?,
+    content: @Composable (T) -> Unit
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(),
-        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically()
-    ) {
+    PaperReveal(value) { shown ->
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = PaperRowDividerInset, end = PaperSpacing.Card, bottom = 14.dp)
         ) {
-            content()
+            content(shown)
         }
     }
 }
@@ -222,6 +218,7 @@ internal fun AboutSheet(
     var selectedTab by rememberSaveable { mutableStateOf(AboutTab.Settings) }
     var showLanguagePage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isPresented) { if (!isPresented) showLanguagePage = false }
+    val page = rememberArrangedItems(selectedTab to blockedPeople) { (tab, blocked) -> tab to blocked.map { it.key } }
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -244,6 +241,7 @@ internal fun AboutSheet(
                 LanguagePage(onBack = { showLanguagePage = false })
             } else {
             Box(modifier = Modifier.fillMaxWidth()) {
+                val (shownTab, shownBlockedPeople) = page.current
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier.fillMaxSize(),
@@ -254,60 +252,65 @@ internal fun AboutSheet(
                 ) {
                     // Header: the app's identity card.
                     item(key = "hero") {
-                        AboutHero(versionName = versionName ?: "")
+                        AboutHero(versionName = versionName ?: "", modifier = itemMotion(page))
                     }
 
                     item(key = "tabs") {
                         AboutTabBar(
                             selected = selectedTab,
                             onSelect = { selectedTab = it },
-                            modifier = Modifier.padding(top = PaperSpacing.Group)
+                            modifier = itemMotion(page).padding(top = PaperSpacing.Group)
                         )
                     }
 
-                    if (selectedTab == AboutTab.Info) {
+                    if (shownTab == AboutTab.Info) {
                         // What the app is, then how to drive it. Both are reference material a
                         // new user reads once, so they belong on the same tab.
                         item(key = "features") {
-                            Column {
+                            Column(itemMotion(page)) {
                                 AboutSectionLabel(text = stringResource(R.string.about_section_about))
                                 AboutFeatureCard()
                             }
                         }
 
                         item(key = "how_to_use") {
-                            AboutHowToUseSection()
+                            AboutHowToUseSection(itemMotion(page))
                         }
                     }
 
-                    if (selectedTab == AboutTab.Settings) {
-                        item(key = "missing_access") { MissingAccessSection(accessPrompts) }
+                    if (shownTab == AboutTab.Settings) {
+                        item(key = "missing_access") {
+                            Box(itemMotion(page)) { MissingAccessSection(accessPrompts) }
+                        }
 
                         item(key = "appearance") {
-                            AppearanceGroup()
+                            AppearanceGroup(itemMotion(page))
                         }
 
                         item(key = "language") {
-                            LanguageGroup(onOpen = { showLanguagePage = true })
+                            LanguageGroup(onOpen = { showLanguagePage = true }, itemMotion(page))
                         }
 
                         item(key = "settings") {
-                            GeneralSettingsGroup(onBackgroundModeChanged = accessPrompts::refresh)
+                            GeneralSettingsGroup(
+                                onBackgroundModeChanged = accessPrompts::refresh,
+                                modifier = itemMotion(page)
+                            )
                         }
 
                         item(key = "network") {
-                            NetworkGroup()
+                            NetworkGroup(itemMotion(page))
                         }
 
                         item(key = "share") {
-                            ShareAppGroup()
+                            ShareAppGroup(itemMotion(page))
                         }
 
-                        blockedPeopleItems(blockedPeople, onUnblock)
+                        blockedPeopleItems(shownBlockedPeople, page, onUnblock)
 
                         item(key = "erase") {
                             PaperGroup(
-                                modifier = Modifier
+                                modifier = itemMotion(page)
                                     .padding(horizontal = AboutHorizontalPadding)
                                     .padding(top = PaperSpacing.Group)
                             ) {
@@ -326,20 +329,20 @@ internal fun AboutSheet(
                     // Footer
                     item(key = "footer") {
                         Column(
-                            modifier = Modifier
+                            modifier = itemMotion(page)
                                 .fillMaxWidth()
                                 .padding(
                                     start = AboutHorizontalPadding,
                                     end = AboutHorizontalPadding,
                                     top = 28.dp
                                 ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (selectedTab == AboutTab.Settings && onShowDebug != null) {
+                            PaperReveal(onShowDebug?.takeIf { shownTab == AboutTab.Settings }) { showDebug ->
                                 PaperButton(
                                     text = stringResource(R.string.about_debug_settings),
-                                    onClick = onShowDebug,
+                                    onClick = showDebug,
+                                    modifier = Modifier.padding(bottom = 16.dp),
                                     style = PaperButtonStyle.Tonal,
                                     leadingIcon = PaperIcons.Bug,
                                     compact = true
@@ -350,7 +353,7 @@ internal fun AboutSheet(
                                 maxLines = 2,
                                 style = PaperType.monoLabel.copy(textAlign = TextAlign.Center)
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(28.dp))
                         }
                     }
                 }
@@ -372,7 +375,7 @@ internal fun AboutSheet(
 
 /** Theme and transcript style, each a segmented choice. */
 @Composable
-private fun AppearanceGroup() {
+private fun AppearanceGroup(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val themePref by ThemePreferenceManager.themeFlow.collectAsState()
     val chatUiMode by ChatUiModeManager.modeFlow.collectAsState()
@@ -384,7 +387,7 @@ private fun AppearanceGroup() {
     val matrixLabel = stringResource(R.string.chat_ui_matrix)
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.about_section_theme)
@@ -420,7 +423,7 @@ private fun AppearanceGroup() {
 
 /** App language: the row shows the current one and opens [LanguagePage] to change it. */
 @Composable
-private fun LanguageGroup(onOpen: () -> Unit) {
+private fun LanguageGroup(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
     val supportedLanguages = remember(context) {
@@ -433,7 +436,7 @@ private fun LanguageGroup(onOpen: () -> Unit) {
         ?: stringResource(R.string.about_system_default)
 
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group)
             .fillMaxWidth()
@@ -551,7 +554,7 @@ private fun LanguagePage(onBack: () -> Unit) {
 
 /** Background mode, push-to-talk, proof of work (with its difficulty) and the spam filter. */
 @Composable
-private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
+private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
 
@@ -565,7 +568,7 @@ private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
     }
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.about_section_settings)
@@ -612,7 +615,7 @@ private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
             checked = powEnabled,
             onCheckedChange = { PoWPreferenceManager.setPowEnabled(it) }
         )
-        RowDetail(visible = powEnabled) {
+        RowDetail(powEnabled.takeIf { it }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -685,7 +688,7 @@ private fun GeneralSettingsGroup(onBackgroundModeChanged: () -> Unit) {
 
 /** Tor routing (with live status) and the mesh bridge. */
 @Composable
-private fun NetworkGroup() {
+private fun NetworkGroup(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
 
@@ -704,7 +707,7 @@ private fun NetworkGroup() {
     )
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.about_network),
@@ -727,12 +730,14 @@ private fun NetworkGroup() {
                 { PaperDot(color = torDisplay.color) }
             } else null
         )
-        RowDetail(visible = torMode.value == TorMode.ON) {
+        RowDetail(torDisplay.takeIf { torMode.value == TorMode.ON }) { shown ->
             Text(
-                text = torDisplay.label.replaceFirstChar { it.titlecase(LocalConfiguration.current.locales[0]) },
+                text = shown.label.replaceFirstChar { it.titlecase(LocalConfiguration.current.locales[0]) },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (torStatus.state == TorState.ERROR) palette.accentRed else palette.inkMuted,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .easedTextHeight()
             )
         }
 
@@ -755,16 +760,17 @@ private fun NetworkGroup() {
                 }
             } else null
         )
-        RowDetail(visible = bridgeState.enabled) {
-            Text(
-                text = bridgeState.activeCell?.let { cell ->
-                    stringResource(R.string.about_mesh_bridge_cell, cell)
-                } ?: stringResource(R.string.about_mesh_bridge_no_cell),
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkMuted
-            )
+        RowDetail(bridgeState.activeCell.orEmpty().takeIf { bridgeState.enabled }) { activeCell ->
+            PaperSwap(activeCell) { cell ->
+                Text(
+                    text = if (cell.isEmpty()) stringResource(R.string.about_mesh_bridge_no_cell)
+                        else stringResource(R.string.about_mesh_bridge_cell, cell),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted
+                )
+            }
         }
-        if (bridgeState.enabled && bridgeState.activeCell == null) BridgeLocationRow()
+        PaperReveal(bridgeState.enabled && bridgeState.activeCell == null) { BridgeLocationRow() }
     }
 }
 
@@ -776,22 +782,25 @@ private fun BridgeLocationRow() {
     val access = rememberPlaceFeedLocationAccess(locationManager)
     val permission by locationManager.permissionState.collectAsStateWithLifecycle()
     val isLocationOn by locationManager.effectiveLocationEnabled.collectAsStateWithLifecycle()
-    if (isLocationOn && permission == LocationChannelManager.PermissionState.AUTHORIZED) return
-    PaperDivider(startInset = PaperRowDividerInset)
-    PaperRow(
-        title = stringResource(R.string.place_feed_enable_location),
-        subtitle = if (access.blocker == PlaceFeedLocationBlocker.NONE) null
-            else stringResource(access.blocker.description),
-        leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
-        trailing = { RowChevron() },
-        onClick = access.request
-    )
+    PaperReveal(!isLocationOn || permission != LocationChannelManager.PermissionState.AUTHORIZED) {
+        Column {
+            PaperDivider(startInset = PaperRowDividerInset)
+            PaperRow(
+                title = stringResource(R.string.place_feed_enable_location),
+                subtitle = if (access.blocker == PlaceFeedLocationBlocker.NONE) null
+                    else stringResource(access.blocker.description),
+                leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
+                trailing = { RowChevron() },
+                onClick = access.request
+            )
+        }
+    }
 }
 
 /** Preparing the APK for offline sharing, and the two ways to hand it over. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareAppGroup() {
+private fun ShareAppGroup(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
 
@@ -839,7 +848,7 @@ private fun ShareAppGroup() {
     }
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.share_bitchat_title)
@@ -872,22 +881,26 @@ private fun ShareAppGroup() {
                 }
             )
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (shareableApk != null) {
-                            stringResource(R.string.prepare_apk_ready_title)
-                        } else {
-                            stringResource(R.string.prepare_apk_title)
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = palette.ink,
+                    PaperSwap(
+                        state = shareableApk != null,
                         modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (availableUpdate != null) {
+                    ) { isReady ->
+                        Text(
+                            text = stringResource(
+                                if (isReady) R.string.prepare_apk_ready_title else R.string.prepare_apk_title
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.ink
+                        )
+                    }
+                    PaperReveal(
+                        value = availableUpdate,
+                        // Its touch target is taller than a line of the title and must not stretch it.
+                        modifier = Modifier.height(0.dp).wrapContentHeight(unbounded = true),
+                        style = PaperRevealStyle.Inline
+                    ) { update ->
                         TooltipBox(
                             positionProvider = TooltipDefaults
                                 .rememberTooltipPositionProvider(),
@@ -896,7 +909,7 @@ private fun ShareAppGroup() {
                                     Text(
                                         stringResource(
                                             R.string.prepare_apk_update_available,
-                                            availableUpdate.version
+                                            update.version
                                         )
                                     )
                                 }
@@ -927,57 +940,7 @@ private fun ShareAppGroup() {
                         }
                     }
                 }
-                Text(
-                    text = when (val status = apkStatus) {
-                        is ApkPreparationStatus.Loading -> stringResource(R.string.checking)
-                        is ApkPreparationStatus.NotDownloaded ->
-                            stringResource(
-                                R.string.prepare_apk_status_not_downloaded
-                            )
-                        is ApkPreparationStatus.Ready -> {
-                            val source = when {
-                                status.source == UniversalApkManager.ApkSource.DOWNLOADED ->
-                                    stringResource(R.string.prepare_apk_source_downloaded)
-                                status.variant == ShareableApkVariant.ARM64 ->
-                                    stringResource(R.string.prepare_apk_source_installed_arm64)
-                                else ->
-                                    stringResource(R.string.prepare_apk_source_installed)
-                            }
-                            stringResource(
-                                R.string.prepare_apk_ready_detail,
-                                status.version,
-                                status.sizeMB,
-                                source
-                            )
-                        }
-                        is ApkPreparationStatus.Downloading ->
-                            // Only the transfer has a percentage worth showing; the other
-                            // phases are named instead of pretending to be at 0%.
-                            if (status.phase.hasMeasurableProgress) {
-                                stringResource(R.string.prepare_apk_status_downloading, downloadProgress)
-                            } else {
-                                stringResource(downloadPhaseLabel(status.phase))
-                            }
-                        is ApkPreparationStatus.Resumable ->
-                            stringResource(
-                                R.string.prepare_apk_status_resumable,
-                                context.resolveApkFailureMessage(
-                                    status.failure
-                                ),
-                                status.progressPercent
-                            )
-                        is ApkPreparationStatus.Error ->
-                            context.resolveApkFailureMessage(
-                                status.failure
-                            )
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when (apkStatus) {
-                        is ApkPreparationStatus.Error -> palette.accentRed
-                        is ApkPreparationStatus.Resumable -> palette.ink
-                        else -> palette.inkMuted
-                    }
-                )
+                PrepareApkStatusText(status = apkStatus, progressPercent = downloadProgress)
 
                 // Progress lives in the column, not the trailing slot, which leaves that slot
                 // free for a single control.
@@ -989,68 +952,7 @@ private fun ShareAppGroup() {
 
             // One control, one width, in every state. The progress readout lives in the
             // column above, so nothing else competes for this slot.
-            when (apkStatus) {
-                is ApkPreparationStatus.Downloading ->
-                    ApkPrepareRowIconButton(
-                        icon = PaperIcons.Close,
-                        description = stringResource(
-                            R.string.prepare_apk_stop
-                        ),
-                        onClick = {
-                            apkViewModel.onEvent(
-                                ApkUiEvent.CancelDownload
-                            )
-                        }
-                    )
-                is ApkPreparationStatus.Ready -> {
-                    if (
-                        apkStatus.source ==
-                        UniversalApkManager.ApkSource.INSTALLED
-                    ) {
-                        ApkPrepareRowIconButton(
-                            icon = PaperIcons.CloudDownload,
-                            description = stringResource(
-                                R.string.prepare_apk_get_universal
-                            ),
-                            onClick = {
-                                apkViewModel.onEvent(
-                                    ApkUiEvent.DownloadUniversalClicked
-                                )
-                            }
-                        )
-                    } else if (
-                        apkStatus.source ==
-                        UniversalApkManager.ApkSource.DOWNLOADED
-                    ) {
-                        ApkPrepareRowIconButton(
-                            icon = PaperIcons.Trash,
-                            description = stringResource(
-                                R.string.prepare_apk_button_delete
-                            ),
-                            onClick = {
-                                apkViewModel.onEvent(
-                                    ApkUiEvent.DeleteClicked
-                                )
-                            },
-                            tint = palette.accentRed
-                        )
-                    }
-                }
-                is ApkPreparationStatus.Resumable,
-                is ApkPreparationStatus.Error ->
-                    ApkPrepareRowIconButton(
-                        icon = PaperIcons.RotateCw,
-                        description = stringResource(
-                            R.string.prepare_apk_retry
-                        ),
-                        onClick = {
-                            apkViewModel.onEvent(
-                                ApkUiEvent.PrepareRowClicked
-                            )
-                        }
-                    )
-                else -> {}
-            }
+            PrepareApkControl(status = apkStatus, onEvent = apkViewModel::onEvent)
         }
 
         // A GitHub update is optional. Keep sharing visible while the replacement downloads or
@@ -1148,6 +1050,59 @@ private fun ShareAppGroup() {
                 onClick = { apkViewModel.onEvent(ApkUiEvent.DismissDeleteDialog) },
                 style = PaperButtonStyle.Text
             )
+        )
+    }
+}
+
+/** Where preparing the APK stands, under the title of its row. */
+@Composable
+private fun PrepareApkStatusText(status: ApkPreparationStatus, progressPercent: Int) {
+    val context = LocalContext.current
+    val palette = LocalPaperPalette.current
+    PaperSwap(
+        state = status to progressPercent,
+        modifier = Modifier.padding(top = 2.dp),
+        // Another percentage is the same line with other digits.
+        contentKey = { (shown, _) -> if (shown is ApkPreparationStatus.Downloading) shown.phase else shown }
+    ) { (shown, percent) ->
+        Text(
+            text = when (shown) {
+                is ApkPreparationStatus.Loading -> stringResource(R.string.checking)
+                is ApkPreparationStatus.NotDownloaded ->
+                    stringResource(R.string.prepare_apk_status_not_downloaded)
+                is ApkPreparationStatus.Ready -> {
+                    val source = when {
+                        shown.source == UniversalApkManager.ApkSource.DOWNLOADED ->
+                            stringResource(R.string.prepare_apk_source_downloaded)
+                        shown.variant == ShareableApkVariant.ARM64 ->
+                            stringResource(R.string.prepare_apk_source_installed_arm64)
+                        else ->
+                            stringResource(R.string.prepare_apk_source_installed)
+                    }
+                    stringResource(R.string.prepare_apk_ready_detail, shown.version, shown.sizeMB, source)
+                }
+                is ApkPreparationStatus.Downloading ->
+                    // Only the transfer has a percentage worth showing; the other
+                    // phases are named instead of pretending to be at 0%.
+                    if (shown.phase.hasMeasurableProgress) {
+                        stringResource(R.string.prepare_apk_status_downloading, percent)
+                    } else {
+                        stringResource(downloadPhaseLabel(shown.phase))
+                    }
+                is ApkPreparationStatus.Resumable ->
+                    stringResource(
+                        R.string.prepare_apk_status_resumable,
+                        context.resolveApkFailureMessage(shown.failure),
+                        shown.progressPercent
+                    )
+                is ApkPreparationStatus.Error -> context.resolveApkFailureMessage(shown.failure)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = when (shown) {
+                is ApkPreparationStatus.Error -> palette.accentRed
+                is ApkPreparationStatus.Resumable -> palette.ink
+                else -> palette.inkMuted
+            }
         )
     }
 }
