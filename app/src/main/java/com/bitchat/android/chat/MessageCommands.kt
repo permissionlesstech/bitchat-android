@@ -109,29 +109,12 @@ internal class MessageCommands(
                 // Let the transport layer add the echo; just send it out
                 onSendMessage(actionMessage, emptyList(), null, System.currentTimeMillis(), onAccepted)
             } else {
-                state.getCurrentChannelValue()?.let { channel ->
-                    if (channelManager.refuseSendIfPasswordProtected(channel)) {
-                        onAccepted(false)
-                        return
-                    }
+                val sentAt = Date()
+                if (!addPublicEcho(actionMessage, myPeerID, sentAt)) {
+                    onAccepted(false)
+                    return
                 }
-                val message = BitchatMessage(
-                    sender = state.getNicknameValue() ?: myPeerID,
-                    content = actionMessage,
-                    timestamp = Date(),
-                    isRelay = false,
-                    senderPeerID = myPeerID,
-                    channel = state.getCurrentChannelValue(),
-                    author = MessageAuthor.Me
-                )
-
-                if (state.getCurrentChannelValue() != null) {
-                    channelManager.addChannelMessage(state.getCurrentChannelValue()!!, message, myPeerID)
-                    onSendMessage(actionMessage, emptyList(), state.getCurrentChannelValue(), message.timestamp.time, onAccepted)
-                } else {
-                    messageManager.addMessage(message)
-                    onSendMessage(actionMessage, emptyList(), null, message.timestamp.time, onAccepted)
-                }
+                onSendMessage(actionMessage, emptyList(), state.getCurrentChannelValue(), sentAt.time, onAccepted)
             }
         } else {
             replies.replyUsage("/${parts[0].removePrefix("/")} <nickname>")
@@ -180,38 +163,51 @@ internal class MessageCommands(
                 host,
                 onSent
             )
+        } else if (publicConfirmed) {
+            payInPublic(token, myPeerID, onSendMessage, onSent)
         } else {
-            if (!publicConfirmed) {
-                replies.reply(strings.get(R.string.cmd_pay_confirm, isolateLtr("/pay <token> public")))
-                onAccepted(false)
-                return
-            }
-            val sentAt = Date()
-            val isLocationChannel =
-                state.getCurrentChannelValue() == null &&
-                    state.selectedLocationChannel.value is ChannelID.Location
-            if (!isLocationChannel) {
-                state.getCurrentChannelValue()?.let { channel ->
-                    if (channelManager.refuseSendIfPasswordProtected(channel)) {
-                        onAccepted(false)
-                        return
-                    }
-                }
-                val message = BitchatMessage(
-                    sender = state.getNicknameValue() ?: myPeerID,
-                    content = token,
-                    timestamp = sentAt,
-                    isRelay = false,
-                    senderPeerID = myPeerID,
-                    channel = state.getCurrentChannelValue(),
-                    author = MessageAuthor.Me
-                )
-                val channel = state.getCurrentChannelValue()
-                if (channel != null) channelManager.addChannelMessage(channel, message, myPeerID)
-                else messageManager.addMessage(message)
-            }
-            onSendMessage(token, emptyList(), state.getCurrentChannelValue(), sentAt.time, onSent)
+            replies.reply(strings.get(R.string.cmd_pay_confirm, isolateLtr("/pay <token> public")))
+            onAccepted(false)
         }
+    }
+
+    private fun payInPublic(
+        token: String,
+        myPeerID: String,
+        onSendMessage: CommandMessageSender,
+        onSent: (Boolean) -> Unit
+    ) {
+        val sentAt = Date()
+        val isLocationChannel =
+            state.getCurrentChannelValue() == null &&
+                state.selectedLocationChannel.value is ChannelID.Location
+        // In a location channel the transport adds the echo.
+        if (!isLocationChannel && !addPublicEcho(token, myPeerID, sentAt)) {
+            onSent(false)
+            return
+        }
+        onSendMessage(token, emptyList(), state.getCurrentChannelValue(), sentAt.time, onSent)
+    }
+
+    /** Shows our own message in the channel or on the mesh. False if the channel refuses to send. */
+    private fun addPublicEcho(content: String, myPeerID: String, sentAt: Date): Boolean {
+        val channel = state.getCurrentChannelValue()
+        if (channel != null && channelManager.refuseSendIfPasswordProtected(channel)) return false
+        val message = BitchatMessage(
+            sender = state.getNicknameValue() ?: myPeerID,
+            content = content,
+            timestamp = sentAt,
+            isRelay = false,
+            senderPeerID = myPeerID,
+            channel = channel,
+            author = MessageAuthor.Me
+        )
+        if (channel != null) {
+            channelManager.addChannelMessage(channel, message, myPeerID)
+        } else {
+            messageManager.addMessage(message)
+        }
+        return true
     }
 
     private fun addCashuSentMessage(info: CashuTokenDecoder.TokenInfo) {
