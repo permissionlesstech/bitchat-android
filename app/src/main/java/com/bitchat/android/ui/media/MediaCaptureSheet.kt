@@ -2,8 +2,6 @@ package com.bitchat.android.ui.media
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
@@ -34,10 +32,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -53,11 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -98,30 +91,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val TAG = "MediaCaptureSheet"
-private const val PHOTO_DRAFT_MAX_DIM = 1600
 
 /**
  * Finishes what the user has already kept or streamed. Leaving the conversation meanwhile must not
  * drop a photo still being scaled or a recording still being written.
  */
 private val CaptureDeliveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-/** What was just taken and is being looked at. It is the user's only once they keep it. */
-private sealed interface CaptureDraft {
-    val path: String
-}
-
-private class PhotoDraft(override val path: String, val bitmap: ImageBitmap) : CaptureDraft
-
-private class ClipDraft(override val path: String) : CaptureDraft
 
 /**
  * The composer's attachment tray and camera in one surface.
@@ -839,23 +819,4 @@ internal fun MediaCaptureSheet(
             }
         }
     }
-}
-
-// MARK: - Photo helpers
-
-/** Uprights (and mirrors, for the selfie lens) a captured still and keeps a review-sized copy. */
-private fun buildPhotoDraft(image: ImageProxy, mirror: Boolean, directory: File): PhotoDraft? {
-    val source = image.toBitmap()
-    val longest = max(source.width, source.height).toFloat()
-    val scale = min(1f, PHOTO_DRAFT_MAX_DIM / longest)
-    val matrix = Matrix().apply {
-        postRotate(image.imageInfo.rotationDegrees.toFloat())
-        if (mirror) postScale(-1f, 1f)
-        postScale(scale, scale)
-    }
-    val upright = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-    if (upright !== source) source.recycle()
-    val file = File(directory, "camera_${System.currentTimeMillis()}.jpg")
-    FileOutputStream(file).use { upright.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-    return PhotoDraft(file.absolutePath, upright.asImageBitmap())
 }
