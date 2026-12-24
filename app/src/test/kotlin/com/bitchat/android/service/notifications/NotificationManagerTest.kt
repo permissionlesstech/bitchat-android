@@ -114,7 +114,7 @@ class NotificationManagerTest {
 
         manager.showGroupInviteNotification(groupPeerID, "Trail Crew", notice)
 
-        val id = NotificationManager.groupInviteNotificationId(groupPeerID)
+        val id = NotificationContract.groupInviteNotificationId(groupPeerID)
         val notification = shadowOf(systemManager).getNotification(id)
         assertNotNull(notification)
         assertEquals("Added to Trail Crew", notification.extras.getString(Notification.EXTRA_TITLE))
@@ -142,7 +142,7 @@ class NotificationManagerTest {
     @Test
     fun `group removal and admin role notifications format cleanly, redact lockscreen, and clear`() {
         manager.showGroupRemovedNotification(groupPeerID, "Trail Crew")
-        val removedId = NotificationManager.groupRemovedNotificationId(groupPeerID)
+        val removedId = NotificationContract.groupRemovedNotificationId(groupPeerID)
         val removed = shadowOf(systemManager).getNotification(removedId)
         assertNotNull(removed)
         assertEquals("Removed from Trail Crew", removed.extras.getString(Notification.EXTRA_TITLE))
@@ -150,7 +150,7 @@ class NotificationManagerTest {
         assertEquals("Group update", removed.publicVersion.extras.getString(Notification.EXTRA_TITLE))
 
         manager.showGroupAdminChangedNotification(groupPeerID, "Trail Crew", isNowAdmin = true)
-        val adminId = NotificationManager.groupAdminNotificationId(groupPeerID)
+        val adminId = NotificationContract.groupAdminNotificationId(groupPeerID)
         val promoted = shadowOf(systemManager).getNotification(adminId)
         assertNotNull(promoted)
         assertEquals("Admin in Trail Crew", promoted.extras.getString(Notification.EXTRA_TITLE))
@@ -183,8 +183,8 @@ class NotificationManagerTest {
 
     private fun checkInOf(member: String, group: String = groupPeerID): Notification? =
         shadowOf(systemManager).getNotification(
-            NotificationManager.crewCheckInNotificationTag(group),
-            NotificationManager.crewCheckInNotificationId("fingerprint-$member")
+            NotificationContract.crewCheckInNotificationTag(group),
+            NotificationContract.crewCheckInNotificationId("fingerprint-$member")
         )
 
     private fun Notification?.title() = this?.extras?.getString(Notification.EXTRA_TITLE)
@@ -204,14 +204,14 @@ class NotificationManagerTest {
 
         assertNull(
             shadowOf(systemManager).getNotification(
-                NotificationManager.groupInviteNotificationId(groupPeerID)
+                NotificationContract.groupInviteNotificationId(groupPeerID)
             )
         )
         assertNull(checkInOf("alice"))
 
         checkIn("alice", CrewCheckInStatus.SOS, battery = 18, hasLocation = true)
         val urgent = requireNotNull(checkInOf("alice"))
-        assertEquals(NotificationManager.CREW_CHECK_IN_CHANNEL_ID, urgent.channelId)
+        assertEquals(NotificationContract.CREW_CHECK_IN_CHANNEL_ID, urgent.channelId)
         assertEquals(NotificationCompat.CATEGORY_ALARM, urgent.category)
         assertEquals("alice sent SOS · Trail Crew", urgent.title())
         assertEquals("SOS · Location shared · 18%", urgent.body())
@@ -221,7 +221,7 @@ class NotificationManagerTest {
     @Test
     fun `crew check-in posts on dedicated channel, deep links to Crew Radar, and clears with the chat`() {
         assertNotNull(
-            systemManager.getNotificationChannel(NotificationManager.CREW_CHECK_IN_CHANNEL_ID)
+            systemManager.getNotificationChannel(NotificationContract.CREW_CHECK_IN_CHANNEL_ID)
         )
 
         checkIn("alice", CrewCheckInStatus.NEED_HELP, battery = 25, hasLocation = true)
@@ -328,7 +328,7 @@ class NotificationManagerTest {
     @Test
     fun `favorite notification shows mutual and one-way guidance, opens DM, and clears`() {
         manager.showFavoriteNotification(dmPeerID, "alice", isMutual = false)
-        val favId = NotificationManager.favoriteNotificationId(dmPeerID)
+        val favId = NotificationContract.favoriteNotificationId(dmPeerID)
         val oneWay = shadowOf(systemManager).getNotification(favId)
         assertNotNull(oneWay)
         assertEquals("alice favorited you", oneWay.extras.getString(Notification.EXTRA_TITLE))
@@ -357,7 +357,7 @@ class NotificationManagerTest {
     @Test
     fun `place feed notifications suppress when Place Feed is focused in foreground and show when unfocused`() {
         assertNotNull(
-            systemManager.getNotificationChannel(NotificationManager.PLACE_FEED_CHANNEL_ID)
+            systemManager.getNotificationChannel(NotificationContract.PLACE_FEED_CHANNEL_ID)
         )
 
         manager.setAppBackgroundState(false)
@@ -368,7 +368,7 @@ class NotificationManagerTest {
             body = "See you there",
             isReaction = false
         )
-        assertNull(shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID))
+        assertNull(shadowOf(systemManager).getNotification(NotificationContract.PLACE_FEED_NOTIFICATION_ID))
 
         manager.setPlaceFeedVisible(false)
         manager.showPlaceFeedNotification(
@@ -377,9 +377,9 @@ class NotificationManagerTest {
             body = "See you there",
             isReaction = false
         )
-        val replyNotif = shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID)
+        val replyNotif = shadowOf(systemManager).getNotification(NotificationContract.PLACE_FEED_NOTIFICATION_ID)
         assertNotNull(replyNotif)
-        assertEquals(NotificationManager.PLACE_FEED_CHANNEL_ID, replyNotif.channelId)
+        assertEquals(NotificationContract.PLACE_FEED_CHANNEL_ID, replyNotif.channelId)
         assertEquals("Reply in Downtown", replyNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("alice: See you there", replyNotif.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(
@@ -399,13 +399,13 @@ class NotificationManagerTest {
             isReaction = true,
             reactionText = "+"
         )
-        val reactionNotif = shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID)
+        val reactionNotif = shadowOf(systemManager).getNotification(NotificationContract.PLACE_FEED_NOTIFICATION_ID)
         assertNotNull(reactionNotif)
         assertEquals("Reaction in Downtown", reactionNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("bob reacted + to your post", reactionNotif.extras.getString(Notification.EXTRA_TEXT))
 
         manager.clearPlaceFeedNotifications()
-        assertNull(shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID))
+        assertNull(shadowOf(systemManager).getNotification(NotificationContract.PLACE_FEED_NOTIFICATION_ID))
     }
 
     @Test
@@ -541,12 +541,12 @@ class NotificationManagerTest {
     @Test
     fun `re-inviting to a group cancels any lingering removal notification`() {
         manager.showGroupRemovedNotification(groupPeerID, "Trail Crew")
-        val removedId = NotificationManager.groupRemovedNotificationId(groupPeerID)
+        val removedId = NotificationContract.groupRemovedNotificationId(groupPeerID)
         assertNotNull(shadowOf(systemManager).getNotification(removedId))
 
         manager.showGroupInviteNotification(groupPeerID, "Trail Crew", "you joined Trail Crew, invited by alice")
         assertNull(shadowOf(systemManager).getNotification(removedId))
-        assertNotNull(shadowOf(systemManager).getNotification(NotificationManager.groupInviteNotificationId(groupPeerID)))
+        assertNotNull(shadowOf(systemManager).getNotification(NotificationContract.groupInviteNotificationId(groupPeerID)))
     }
 
     @Test
@@ -630,7 +630,7 @@ class NotificationManagerTest {
         assertEquals("alice: yes, right here", meshNotif.extras.getString(Notification.EXTRA_TEXT))
 
         // Blocked / panic-suspended mesh favorite -> suppressed
-        val favId = NotificationManager.favoriteNotificationId(dmPeerID)
+        val favId = NotificationContract.favoriteNotificationId(dmPeerID)
         MeshBackgroundNotificationHelper.notifyFavoriteIfAllowed(
             context = application,
             conversationID = dmPeerID,
@@ -669,7 +669,7 @@ class NotificationManagerTest {
 
         assertNull(
             shadowOf(systemManager).getNotification(
-                NotificationManager.groupInviteNotificationId(groupPeerID)
+                NotificationContract.groupInviteNotificationId(groupPeerID)
             )
         )
     }
