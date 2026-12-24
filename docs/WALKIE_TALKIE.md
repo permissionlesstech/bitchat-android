@@ -169,12 +169,14 @@ gesture.
 
 | Piece | File |
 | --- | --- |
-| Screen, tuning | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt` |
-| Channel line | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieChannelLine.kt` |
-| Instrument screen and its status line | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieScreenPanel.kt` |
+| Screen | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt` |
+| Channels, tuning, readiness | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieChannels.kt` |
+| Channel rail and the line under it | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRail.kt`, `WalkieChannelLine.kt` |
+| Instrument screen and its status line | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDisplay.kt`, `WalkieScreenPanel.kt`, `WalkieStatusLine.kt` |
+| Current hold: microphone, clock, outcome | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHoldState.kt`, `WalkieHoldEffects.kt`, `WalkieHoldKey.kt` |
 | Channel chips | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTuner.kt` |
 | Empty-state radar | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRadar.kt` |
-| Shared waveform (drawing / voices and takes / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieTape.kt`, `WalkieRiverBuffer.kt` |
+| Shared waveform (drawing / voices and takes / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieTape.kt`, `WalkieTapeEffects.kt`, `WalkieRiverBuffer.kt` |
 | Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |

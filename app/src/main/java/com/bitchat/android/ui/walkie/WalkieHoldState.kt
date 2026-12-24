@@ -23,4 +23,23 @@ internal class WalkieHoldState {
     /** The ripple of a sent note (0 to 1) and the sideways shake of a failed one, in dp. */
     val sentPulse = Animatable(1f)
     val shake = Animatable(0f)
+
+    fun keyMode(transmitState: WalkieTransmitState): KeyMode = when {
+        transmitState is WalkieTransmitState.Sending -> KeyMode.SENDING
+        transmitState is WalkieTransmitState.OnAir && cancelArmed -> KeyMode.CANCEL_ARMED
+        transmitState is WalkieTransmitState.OnAir -> KeyMode.ON_AIR
+        else -> KeyMode.IDLE
+    }
+
+    /** The time on air, for the left of the key, and the time left, for its right. */
+    fun readouts(isTransmitting: Boolean): Pair<KeyReadout, KeyReadout> {
+        val elapsedLabel = WalkieTalkieRules.clockLabel(elapsedSeconds * 1_000L)
+        val remainingLabel = WalkieTalkieRules.clockLabel(
+            (WalkieTalkieRules.MAX_TRANSMISSION_MS - elapsedSeconds * 1_000L).coerceAtLeast(0L)
+        )
+        val start = KeyReadout(value = if (isTransmitting) elapsedLabel else "", caption = "")
+        // The countdown appears only for the last ten seconds, when it matters.
+        val end = KeyReadout(value = if (isTransmitting && pastWarning) remainingLabel else "", caption = "")
+        return start to end
+    }
 }

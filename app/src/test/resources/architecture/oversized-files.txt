@@ -4,4 +4,3 @@
 1036 app/src/main/java/com/bitchat/android/ui/MeshPeerListSheet.kt
 1030 app/src/main/java/com/bitchat/android/core/ui/component/paper/PaperIcons.kt
 824 app/src/main/java/com/bitchat/android/ui/GroupSheets.kt
-614 app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt
