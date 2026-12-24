@@ -1,668 +1,64 @@
 package com.bitchat.android.ui.media
 
-import android.view.WindowManager
-import androidx.annotation.StringRes
-import androidx.camera.compose.CameraXViewfinder
-import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDot
-import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
-import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperSegmented
-import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.core.ui.component.paper.paperSurface
-import com.bitchat.android.core.ui.component.sheet.PaperSheetGrip
-import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.video.LiveVideoQuality
-import com.bitchat.android.ui.rememberPressScale
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.animatePaperColorAsState
-import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-/** Precomputed geometry shared by the tray, the camera stage and the tile-to-frame morph. */
-internal class CaptureLayout(
-    /** The broadcast/photo frame on the camera stage. */
-    val frame: Rect,
-    /** The camera tile inside the tray sheet, in sheet coordinates. */
-    val tileInSheet: Rect,
-    val sheetHeight: Float,
-    val lockDistance: Float,
-    val tileCorner: Float,
-    val frameCorner: Float
-) {
-    companion object {
-        fun compute(width: Float, height: Float, topInset: Float, bottomInset: Float, density: Density, withFileRow: Boolean): CaptureLayout =
-            with(density) {
-                val sideMargin = 10.dp.toPx()
-                val topBar = 60.dp.toPx()
-                val minBand = 180.dp.toPx()
-                val available = (height - topInset - bottomInset - topBar - minBand).coerceAtLeast(200.dp.toPx())
-                val frameWidth = min(width - 2 * sideMargin, available * 3f / 4f)
-                val frameHeight = frameWidth * 4f / 3f
-                val frameLeft = (width - frameWidth) / 2f
-                val frameTop = topInset + topBar
-                val pad = PaperSpacing.Screen.toPx()
-                val gap = 8.dp.toPx()
-                val header = TRAY_HEADER.toPx()
-                val row = TRAY_ROW.toPx()
-                val fileRow = if (withFileRow) gap + TRAY_FILE_ROW.toPx() else 0f
-                val tileWidth = (width - 2 * pad - gap) * TILE_WEIGHT / (TILE_WEIGHT + 1f)
-                CaptureLayout(
-                    frame = Rect(frameLeft, frameTop, frameLeft + frameWidth, frameTop + frameHeight),
-                    tileInSheet = Rect(pad, header, pad + tileWidth, header + row),
-                    sheetHeight = header + row + fileRow + TRAY_BOTTOM.toPx() + bottomInset,
-                    lockDistance = width / 2f - 28.dp.toPx() - 26.dp.toPx(),
-                    tileCorner = 16.dp.toPx(),
-                    frameCorner = 22.dp.toPx()
-                )
-            }
-    }
-}
-
-internal val TRAY_HEADER = 26.dp
-internal val TRAY_ROW = 184.dp
-internal val TRAY_FILE_ROW = 56.dp
-internal val TRAY_BOTTOM = 16.dp
-internal const val TILE_WEIGHT = 1.4f
 
 /** The gallery and the lens switch either side of the shutter. */
 private val SideButtonSize = 52.dp
-
-// MARK: - Tray
-
-@Composable
-internal fun TraySheet(
-    geometry: CaptureLayout,
-    heightPx: Float,
-    sheetIn: Animatable<Float, AnimationVector1D>,
-    sheetDrag: Animatable<Float, AnimationVector1D>,
-    progress: Animatable<Float, AnimationVector1D>,
-    videoEnabled: Boolean,
-    liveAvailable: Boolean,
-    onGallery: () -> Unit,
-    /** Null where files cannot be sent. */
-    onFile: (() -> Unit)?,
-    onVideo: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    val palette = LocalPaperPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(with(density) { geometry.sheetHeight.toDp() })
-            .offset {
-                val top = heightPx - geometry.sheetHeight + (1f - sheetIn.value) * geometry.sheetHeight + sheetDrag.value
-                IntOffset(0, top.roundToInt())
-            }
-            .graphicsLayer { alpha = (1f - progress.value * 1.6f).coerceIn(0f, 1f) }
-            .clip(PaperShapes.Sheet)
-            .background(palette.paper)
-            .sheetEdge(palette)
-            .draggable(
-                orientation = Orientation.Vertical,
-                state = rememberDraggableState { delta ->
-                    scope.launch { sheetDrag.snapTo((sheetDrag.value + delta).coerceAtLeast(0f)) }
-                },
-                onDragStopped = { velocity ->
-                    if (sheetDrag.value > geometry.sheetHeight * 0.28f || velocity > 1800f) {
-                        onDismiss()
-                    } else {
-                        sheetDrag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 600f))
-                    }
-                }
-            )
-    ) {
-        PaperSheetGrip(Modifier.height(TRAY_HEADER))
-        Row(
-            modifier = Modifier
-                .padding(horizontal = PaperSpacing.Screen)
-                .fillMaxWidth()
-                .height(TRAY_ROW)
-        ) {
-            // Placeholder under the floating viewfinder, so the slot reads as a tile while it binds.
-            Box(
-                Modifier
-                    .weight(TILE_WEIGHT)
-                    .fillMaxHeight()
-                    .clip(PaperShapes.CardSmall)
-                    .background(ViewerBackdrop)
-            )
-            Spacer(Modifier.width(8.dp))
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TrayTile(
-                    icon = PaperIcons.Image,
-                    title = stringResource(R.string.media_tray_gallery),
-                    subtitle = stringResource(
-                        if (videoEnabled) R.string.media_tray_gallery_hint else R.string.shared_media_photos
-                    ),
-                    onClick = onGallery,
-                    modifier = Modifier.weight(1f)
-                )
-                if (videoEnabled) {
-                    TrayTile(
-                        icon = PaperIcons.Video,
-                        title = stringResource(if (liveAvailable) R.string.media_tray_go_live else R.string.media_type_video),
-                        subtitle = stringResource(if (liveAvailable) R.string.media_tray_live_hint else R.string.media_tray_clip_hint),
-                        onClick = onVideo,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-        if (onFile != null) {
-            Spacer(Modifier.height(8.dp))
-            TrayFileRow(onClick = onFile)
-        }
-    }
-}
-
-/** Tells the tray from a chat that is as black as it is. Only the top shows; the rest is off screen. */
-private fun Modifier.sheetEdge(palette: PaperPalette): Modifier =
-    if (!palette.useCardHairline) this else drawWithCache {
-        val stroke = 1.dp.toPx()
-        val radius = PaperShapes.Sheet.topStart.toPx(size, this)
-        val top = Path().apply {
-            moveTo(stroke / 2, size.height)
-            lineTo(stroke / 2, radius)
-            arcTo(Rect(stroke / 2, stroke / 2, 2 * radius, 2 * radius), 180f, 90f, false)
-            lineTo(size.width - radius, stroke / 2)
-            arcTo(Rect(size.width - 2 * radius, stroke / 2, size.width - stroke / 2, 2 * radius), 270f, 90f, false)
-            lineTo(size.width - stroke / 2, size.height)
-        }
-        // Down the sides it would only frame the screen, so it runs out below the corners.
-        val brush = Brush.verticalGradient(
-            0f to palette.hairline, 0.5f to palette.hairline, 1f to Color.Transparent, endY = 2 * radius
-        )
-        onDrawWithContent {
-            drawContent()
-            drawPath(top, brush, style = Stroke(stroke))
-        }
-    }
-
-/** One thing to attach: a bare glyph over its name, on a card of its own. */
-@Composable
-private fun TrayTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalPaperPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, pressedScale = 0.97f)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .scale(scale)
-            .paperSurface(palette, PaperShapes.CardSmall)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Icon(icon, contentDescription = null, tint = palette.ink, modifier = Modifier.size(22.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/** Files are the exception among what is attached, so they get a line rather than a tile. */
-@Composable
-private fun TrayFileRow(onClick: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, pressedScale = 0.98f)
-    Row(
-        modifier = Modifier
-            .padding(horizontal = PaperSpacing.Screen)
-            .fillMaxWidth()
-            .height(TRAY_FILE_ROW)
-            .scale(scale)
-            .paperSurface(palette, PaperShapes.CardSmall)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(PaperIcons.File, contentDescription = null, tint = palette.ink, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = stringResource(R.string.remote_media_file),
-            style = MaterialTheme.typography.titleSmall,
-            color = palette.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(PaperIcons.ChevronRight, contentDescription = null, tint = palette.inkFaint, modifier = Modifier.size(16.dp))
-    }
-}
-
-@Composable
-internal fun TileLabel(showsCamera: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.padding(10.dp)) {
-        if (!showsCamera) {
-            PaperHeroIcon(
-                icon = PaperIcons.Camera,
-                tint = ViewerContent.copy(alpha = 0.6f),
-                size = PaperEmptyIconSize,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
-        PicturePill(
-            modifier = Modifier.align(Alignment.BottomStart),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.attach_camera),
-                style = MaterialTheme.typography.labelMedium,
-                color = ViewerContent
-            )
-        }
-    }
-}
-
-/** Why there is no picture, and what the button under it says if one can help. */
-internal enum class CameraProblem(@StringRes val text: Int, @StringRes val remedy: Int?) {
-    NOT_ALLOWED(R.string.video_camera_permission, R.string.video_grant_camera),
-    BLOCKED(R.string.composer_camera_blocked, R.string.crew_open_settings),
-    UNAVAILABLE(R.string.composer_camera_unavailable, null)
-}
-
-// MARK: - Stage
-
-@Composable
-internal fun Viewfinder(session: CameraSession, cameraGranted: Boolean, flipTurns: Float) {
-    val request by session.surfaceRequest.collectAsState()
-    val ambient by session.ambient.collectAsState()
-    val turn by animateFloatAsState(
-        targetValue = flipTurns,
-        animationSpec = tween(BitchatMotion.EMPHASIZED_MS * 2, easing = FastOutSlowInEasing),
-        label = "flipTurn"
-    )
-    // A quick dip while the lens swaps keeps the rebind from reading as a glitch.
-    val dip = kotlin.math.abs(kotlin.math.sin(turn * Math.PI.toFloat()))
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val s = 1f - 0.06f * dip
-                scaleX = s
-                scaleY = s
-            }
-    ) {
-        // The last ambient snapshot stands in while the camera binds or flips.
-        ambient?.let {
-            Image(
-                bitmap = it,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(28.dp, BlurredEdgeTreatment.Rectangle),
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Low
-            )
-        }
-        val current = request
-        if (cameraGranted && current != null) {
-            CameraXViewfinder(
-                surfaceRequest = current,
-                modifier = Modifier.fillMaxSize(),
-                implementationMode = ImplementationMode.EMBEDDED,
-                contentScale = ContentScale.Crop
-            )
-        }
-        if (dip > 0.01f) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f * dip))
-            )
-        }
-    }
-}
-
-/** Blurred, dimmed copy of the scene filling the stage around the broadcast frame. */
-@Composable
-internal fun AmbientBackdrop(session: CameraSession, modifier: Modifier = Modifier) {
-    val ambient by session.ambient.collectAsState()
-    Box(modifier = modifier.background(ViewerBackdrop)) {
-        Crossfade(targetState = ambient, animationSpec = tween(300), label = "ambient") { bitmap ->
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(56.dp, BlurredEdgeTreatment.Rectangle),
-                    contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.Low
-                )
-            }
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.55f),
-                        0.5f to Color.Black.copy(alpha = 0.45f),
-                        1f to Color.Black.copy(alpha = 0.78f)
-                    )
-                )
-        )
-    }
-}
-
-/** Breathing live color: red, or amber while the mesh is shedding frames. Read only while drawing. */
-@Composable
-private fun rememberLiveGlow(weak: Boolean): Pair<State<Color>, State<Float>> {
-    val palette = LocalPaperPalette.current
-    val color = animatePaperColorAsState(
-        targetValue = if (weak) palette.accentOrange else palette.accentRed,
-        animationSpec = tween(400),
-        label = "glowColor"
-    )
-    val breathing = rememberInfiniteTransition(label = "glowBreath")
-    val intensity = breathing.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "glowIntensity"
-    )
-    return color to intensity
-}
-
-/** The live tell: a soft halo around the frame that turns amber when the mesh is congested. */
-@Composable
-internal fun RecordingGlow(frame: Rect, cornerPx: Float, weak: Boolean) {
-    val (color, intensity) = rememberLiveGlow(weak)
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val layers = 10
-        val step = 2.6.dp.toPx()
-        val tint = color.value
-        val strength = intensity.value
-        for (i in layers downTo 1) {
-            val spread = i * step
-            val alpha = 0.085f * strength * (1f - (i - 1f) / layers)
-            drawRoundRect(
-                color = tint.copy(alpha = alpha),
-                topLeft = Offset(frame.left - spread, frame.top - spread),
-                size = Size(frame.width + 2 * spread, frame.height + 2 * spread),
-                cornerRadius = CornerRadius(cornerPx + spread)
-            )
-        }
-    }
-}
-
-/** Crisp inner edge matching [RecordingGlow], drawn over the picture. */
-@Composable
-private fun LiveBorder(weak: Boolean, corner: Dp) {
-    val (color, intensity) = rememberLiveGlow(weak)
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val stroke = 1.5.dp.toPx()
-        drawRoundRect(
-            color = color.value.copy(alpha = 0.55f + 0.45f * intensity.value),
-            topLeft = Offset(stroke / 2, stroke / 2),
-            size = Size(size.width - stroke, size.height - stroke),
-            cornerRadius = CornerRadius(corner.toPx() - stroke / 2),
-            style = Stroke(width = stroke)
-        )
-    }
-}
-
-@Composable
-internal fun FrameOverlays(
-    phase: CapturePhase,
-    cameraProblem: CameraProblem?,
-    recordingLive: Boolean,
-    startedAt: Long,
-    weakLink: Boolean,
-    frameCorner: Dp,
-    showQuality: Boolean,
-    quality: LiveVideoQuality,
-    processingLabel: Int,
-    onQuality: (LiveVideoQuality) -> Unit,
-    onGrantCamera: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(modifier = modifier) {
-        val recording = phase == CapturePhase.RUNNING
-        if (recording && recordingLive) {
-            LiveBorder(weak = weakLink, corner = frameCorner)
-        }
-        AnimatedVisibility(
-            visible = recording,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(initialScale = 0.9f),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(12.dp)
-        ) {
-            RecordingTimer(startedAt = startedAt, live = recordingLive, weak = weakLink)
-        }
-
-        if (cameraProblem != null) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                PaperHeroIcon(icon = PaperIcons.Camera, tint = ViewerContent.copy(alpha = 0.7f))
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = stringResource(cameraProblem.text),
-                    color = ViewerContent.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                if (cameraProblem.remedy != null) {
-                    Spacer(Modifier.height(16.dp))
-                    PaperButton(text = stringResource(cameraProblem.remedy), onClick = onGrantCamera)
-                }
-            }
-        }
-
-        AnimatedVisibility(
-            visible = showQuality,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp)
-        ) {
-            PaperSegmented(
-                options = LiveVideoQuality.entries.filter { it.isLivePreset },
-                selected = quality,
-                onSelect = onQuality,
-                label = { stringResource(it.labelRes()) },
-                modifier = Modifier.width(264.dp)
-            )
-        }
-
-        AnimatedVisibility(
-            visible = phase == CapturePhase.FINISHING || phase == CapturePhase.PROCESSING,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(initialScale = 0.92f),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(targetScale = 0.92f),
-            modifier = Modifier.align(Alignment.Center)
-        ) {
-            PicturePill(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
-                CircularProgressIndicator(color = ViewerContent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(text = stringResource(processingLabel), color = ViewerContent, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecordingTimer(startedAt: Long, live: Boolean, weak: Boolean) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(startedAt) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(250)
-        }
-    }
-    val breathing = rememberInfiniteTransition(label = "timerDot")
-    val dotAlpha by breathing.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
-        label = "timerDotAlpha"
-    )
-    val elapsed = (now - startedAt).coerceAtLeast(0L)
-    val palette = LocalPaperPalette.current
-    PicturePill(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)) {
-        PaperDot(color = palette.accentRed, size = 7.dp, modifier = Modifier.graphicsLayer { alpha = dotAlpha })
-        Spacer(Modifier.width(7.dp))
-        if (live) {
-            Text(text = stringResource(R.string.video_live_badge), style = PaperType.monoSection, color = ViewerContent)
-            Spacer(Modifier.width(6.dp))
-        }
-        val text = if (live) {
-            formatVideoDuration(elapsed)
-        } else {
-            val remaining = (LiveVideoLimits.MAX_CLIP_DURATION_MS - elapsed).coerceAtLeast(0L)
-            "${formatVideoDuration(elapsed)} · -${formatVideoDuration(remaining + 999)}"
-        }
-        Text(text = text, style = PaperType.monoValue, color = ViewerContent)
-        AnimatedVisibility(visible = weak) {
-            Text(
-                text = " · " + stringResource(R.string.video_weak_signal),
-                style = PaperType.monoValue,
-                color = palette.accentOrange
-            )
-        }
-    }
-}
 
 @Composable
 internal fun StageChrome(
@@ -984,40 +380,6 @@ private fun ReviewControls(keeping: Boolean, onRetake: () -> Unit, onKeep: () ->
             }
         }
     }
-}
-
-/** Transparent, dim-free window; system bars hide while the camera fills the screen. */
-@Composable
-internal fun CaptureWindowEffect(immersive: Boolean, lightBars: Boolean) {
-    val view = LocalView.current
-    val window = remember(view) { (view.parent as? DialogWindowProvider)?.window }
-    DisposableEffect(window) {
-        window?.let {
-            WindowCompat.setDecorFitsSystemWindows(it, false)
-            it.setDimAmount(0f)
-            it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            it.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            it.setWindowAnimations(0)
-        }
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
-    LaunchedEffect(window, immersive, lightBars) {
-        val target = window ?: return@LaunchedEffect
-        WindowCompat.getInsetsController(target, view).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            // Behind the tray the bars still belong to the chat and the paper sheet.
-            isAppearanceLightStatusBars = lightBars && !immersive
-            isAppearanceLightNavigationBars = lightBars && !immersive
-            if (immersive) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-}
-
-private fun LiveVideoQuality.labelRes(): Int = when (this) {
-    LiveVideoQuality.LOW -> R.string.video_quality_low
-    LiveVideoQuality.MEDIUM -> R.string.video_quality_medium
-    LiveVideoQuality.HIGH -> R.string.video_quality_high
-    LiveVideoQuality.CLIP -> R.string.video_mode_clip
 }
 
 private fun LiveVideoQuality.hintRes(): Int = when (this) {

@@ -9,7 +9,6 @@
 1036 app/src/main/java/com/bitchat/android/ui/MeshPeerListSheet.kt
 1034 core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt
 1030 app/src/main/java/com/bitchat/android/core/ui/component/paper/PaperIcons.kt
-1028 app/src/main/java/com/bitchat/android/ui/media/MediaCaptureChrome.kt
 995 app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt
 994 core/mesh/src/main/java/com/bitchat/android/mesh/PeerManager.kt
 983 core/mesh/src/main/java/com/bitchat/android/mesh/MessageHandler.kt
