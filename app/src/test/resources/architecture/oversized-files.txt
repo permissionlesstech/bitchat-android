@@ -5,7 +5,6 @@
 1030 app/src/main/java/com/bitchat/android/core/ui/component/paper/PaperIcons.kt
 995 app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt
 873 wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt
-871 app/src/main/java/com/bitchat/android/ui/ChatScreen.kt
 824 app/src/main/java/com/bitchat/android/ui/GroupSheets.kt
 750 app/src/main/java/com/bitchat/android/ui/ChatHeader.kt
 737 wear/src/main/java/com/bitchat/watch/MainActivity.kt
