@@ -40,6 +40,9 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.pageTop
 import com.bitchat.android.core.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.ConfirmationDialog
+import com.bitchat.android.notices.Notice
+import com.bitchat.android.notices.NoticeDraft
+import com.bitchat.android.notices.NoticesState
 import com.bitchat.android.ui.placefeed.PlaceFeedHorizontalPadding
 import com.bitchat.android.ui.placefeed.copyToClipboard
 import com.bitchat.android.ui.placefeed.rememberNowSeconds

@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.notices
+package com.bitchat.android.notices
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue

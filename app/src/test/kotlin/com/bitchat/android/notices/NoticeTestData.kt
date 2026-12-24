@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.notices
+package com.bitchat.android.notices
 
 import com.bitchat.android.board.BoardPost
 import com.bitchat.android.board.BoardWire

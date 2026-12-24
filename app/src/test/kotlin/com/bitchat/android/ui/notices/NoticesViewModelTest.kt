@@ -8,6 +8,15 @@ import com.bitchat.android.board.MeshNoticeBoard
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.PeerInfo
 import com.bitchat.android.nostr.placefeed.PostExpiry
+import com.bitchat.android.notices.HOUR_MS
+import com.bitchat.android.notices.NOW_MS
+import com.bitchat.android.notices.NoticeAuthors
+import com.bitchat.android.notices.NoticeDraft
+import com.bitchat.android.notices.NoticeMemory
+import com.bitchat.android.notices.fingerprint
+import com.bitchat.android.notices.noiseKey
+import com.bitchat.android.notices.post
+import com.bitchat.android.notices.signingKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch

@@ -21,13 +21,13 @@ import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.notices.NoticeDraft
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.sync.GossipMessageArchive
-import com.bitchat.android.ui.notices.NoticeDraft
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped

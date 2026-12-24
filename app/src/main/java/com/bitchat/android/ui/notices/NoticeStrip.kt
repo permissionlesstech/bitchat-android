@@ -31,6 +31,8 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.notices.Notice
+import com.bitchat.android.notices.NoticesState
 import com.bitchat.android.ui.settings.RowChevron
 import com.bitchat.android.ui.theme.LocalPaperPalette
 

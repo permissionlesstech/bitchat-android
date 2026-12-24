@@ -7,8 +7,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.notices.NoticesState
 import com.bitchat.android.ui.notices.NoticesRow
-import com.bitchat.android.ui.notices.NoticesState
 import com.bitchat.android.core.ui.LocationSearchRow
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperGroup

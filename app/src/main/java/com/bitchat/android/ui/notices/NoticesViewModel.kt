@@ -8,6 +8,13 @@ import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.board.MeshNoticeBoard
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.identity.ContactIdentityResolver
+import com.bitchat.android.notices.Notice
+import com.bitchat.android.notices.NoticeAuthors
+import com.bitchat.android.notices.NoticeDraft
+import com.bitchat.android.notices.NoticeMemory
+import com.bitchat.android.notices.NoticesState
+import com.bitchat.android.notices.isLiveOnMeshBoard
+import com.bitchat.android.notices.organizeNotices
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.session.ChatSessionScope

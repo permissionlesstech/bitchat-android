@@ -28,10 +28,14 @@ class ModuleDependencyRulesTest {
             .map { it.substringBefore("//") }
             .joinToString("\n")
 
-    private fun projectDependencies(relativePath: String, ignoreTests: Boolean = false): List<String> =
-        stripComments(File(root, relativePath)).lines()
-            .filterNot { ignoreTests && it.trim().startsWith("testImplementation") }
-            .flatMap { line -> projectRef.findAll(line).map { it.groupValues[1] } }
+    private val testFixturesRef = Regex("""testFixtures\(\s*${projectRef.pattern}\s*\)""")
+
+    private fun projectDependencies(relativePath: String): List<String> =
+        projectRef.findAll(stripComments(File(root, relativePath)).replace(testFixturesRef, ""))
+            .map { it.groupValues[1] }.toList()
+
+    private fun testFixtureDependencies(relativePath: String): List<String> =
+        testFixturesRef.findAll(stripComments(File(root, relativePath))).map { it.groupValues[1] }.toList()
 
     @Test
     fun domainIsALeaf() {
@@ -55,10 +59,13 @@ class ModuleDependencyRulesTest {
 
     @Test
     fun meshLayersDependOnlyOnTheLayerBelow() {
-        listOf("domain", "protocol", "identity", "conversations", "voice", "mesh").zipWithNext { below, module ->
-            // Test fixtures of a lower layer are fine; they never reach the apps.
-            val dependencies = projectDependencies("core/$module/build.gradle.kts", ignoreTests = true)
-            assertEquals(":core:$module", listOf(":core:$below"), dependencies)
+        val layers = listOf("domain", "protocol", "identity", "conversations", "voice", "mesh")
+        layers.zipWithNext { below, module ->
+            val buildFile = "core/$module/build.gradle.kts"
+            assertEquals(":core:$module", listOf(":core:$below"), projectDependencies(buildFile))
+            // Test fixtures never reach the apps, so they may come from any layer below.
+            val lowerLayers = layers.takeWhile { it != module }.map { ":core:$it" }.toSet()
+            assertEquals(":core:$module", emptySet<String>(), testFixtureDependencies(buildFile).toSet() - lowerLayers)
         }
     }
 

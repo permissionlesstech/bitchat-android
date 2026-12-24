@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.notices
+package com.bitchat.android.notices
 
 import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager

@@ -42,9 +42,19 @@ class PackageDependencyTest {
         assertEquals(emptyList<String>(), misplaced.sorted())
     }
 
+    /** The mesh takes this entry as proof that a signature was checked, so nobody else may set it. */
+    @Test
+    fun `only the security manager marks an announcement as verified`() {
+        val writers = ProjectFiles.modules.map { File(root, "$it/src/main") }.flatMap { it.kotlinFiles() }
+            .filter { VERIFIED_ANNOUNCEMENT_WRITE.containsMatchIn(it.readText()) }
+            .map { it.name }
+        assertEquals(listOf("SecurityManager.kt"), writers)
+    }
+
     private fun File.kotlinFiles() = walk().filter { it.extension == "kt" }.toList()
 
     private companion object {
+        val VERIFIED_ANNOUNCEMENT_WRITE = Regex("""cachedVerifiedAnnouncement\s*=[^=]|VerifiedAnnouncementCacheEntry\((?!\s*val )""")
         /** `di` wires everything together; the others are made of screens or have some of their own. */
         val WITH_SCREENS = setOf("core", "di", "hotspot", "navigation", "onboarding", "ui")
         val SCREEN_REFERENCE = Regex("""com\.bitchat\.android\.(ui|core\.ui)\.""")

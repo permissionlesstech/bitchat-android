@@ -61,7 +61,7 @@ sourceSets["main"].java.srcDir("../app/src/main/java") // with include filters (
   tracker, permission manager), `FragmentManager`, `SecurityManager`, `PacketProcessor`,
   `MessageHandler`, `PeerManager`, `MeshTransport`, `MeshService`,
   `TransferProgressManager`, `PrivateMediaTransfer`, `PowerManager`
-- `services/AppStateStore.kt` — process-wide state store
+- `conversations/AppStateStore.kt` — process-wide state store
 - `util/AppConstants.kt` — shared constants (GATT UUIDs, fragmentation sizes)
 - Small transitive deps the compiler reveals (known: `ui/debug/DebugSettingsManager.kt` is
   referenced from the mesh layer — include the file, not the package)

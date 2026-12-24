@@ -26,11 +26,11 @@ To compare packets across peers, a deterministic packet ID is used:
 - ID = first 16 bytes of SHA-256 over: `[type | senderID | timestamp | payload]`
 - This yields a 128-bit ID used in the filter.
 
-Implementation: `com.bitchat.android.sync.PacketIdUtil`.
+Implementation: `com.bitchat.android.protocol.sync.PacketIdUtil`.
 
 ## GCS Filter (On-demand)
 
-Implementation: `com.bitchat.android.sync.GCSFilter`.
+Implementation: `com.bitchat.android.protocol.sync.GCSFilter`.
 
 - Parameters (configurable):
   - size: 128–1024 bytes (default 256 / 400 in debug preferences)
@@ -66,7 +66,7 @@ MessageType: `REQUEST_SYNC (0x21)`
   - `0x05`: `sinceTimestamp` (optional, `uint64`, big-endian ms) — oldest non-announce packet timestamp included in the requester's filter.
   - Unknown TLVs (such as iOS `0x06` `fragmentIdFilter`) are safely skipped for forward compatibility.
 
-Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and `com.bitchat.android.sync.SyncTypeFlags`.
+Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and `com.bitchat.android.protocol.sync.SyncTypeFlags`.
 
 ## Behavior
 

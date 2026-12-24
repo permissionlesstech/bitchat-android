@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.notices
+package com.bitchat.android.notices
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

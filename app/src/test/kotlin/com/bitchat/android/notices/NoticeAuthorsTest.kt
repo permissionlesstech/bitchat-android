@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.notices
+package com.bitchat.android.notices
 
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.PeerInfo

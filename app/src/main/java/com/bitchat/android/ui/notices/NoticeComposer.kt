@@ -28,6 +28,7 @@ import com.bitchat.android.R
 import com.bitchat.android.board.BoardWire
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.notices.NoticeDraft
 import com.bitchat.android.ui.placefeed.ChoiceChip
 import com.bitchat.android.ui.placefeed.PlaceFeedChip
 import com.bitchat.android.ui.placefeed.PlaceFeedHorizontalPadding

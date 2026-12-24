@@ -16,6 +16,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.bitchat.android.language.EnglishResources
+import com.bitchat.android.notices.Notice
+import com.bitchat.android.notices.NoticeDraft
+import com.bitchat.android.notices.NoticesState
+import com.bitchat.android.notices.fingerprint
+import com.bitchat.android.notices.notice
+import com.bitchat.android.notices.post
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
