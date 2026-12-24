@@ -113,77 +113,18 @@ internal class SyncSnapshotBuilder(
             }
         }
 
-        val candidates = announcements.values.toMutableList()
-        if (types.contains(MessageType.MESSAGE)) {
-            synchronized(store.messages) {
-                if (store.removeExpiredMessagesLocked(now)) {
-                    archive.markMessagesExpiredLocked()
-                }
-                for ((id, packet) in store.messages) {
-                    candidates.add(id to packet)
-                }
-            }
-        }
-        if (types.contains(MessageType.GROUP_MESSAGE)) {
-            store.groupMessages.collectFresh(now, candidates)
-        }
-        if (types.contains(MessageType.FRAGMENT)) {
-            store.fragments.collectFresh(now, candidates)
-        }
-        if (types.contains(MessageType.FILE_TRANSFER)) {
-            store.fileTransfers.collectFresh(now, candidates)
-        }
-        // Null for the announcements, whose expiry is already counted above.
-        for ((_, packet) in candidates) {
+        val nonAnnouncePackets = collectFreshNonAnnouncePackets(types, now)
+        for ((_, packet) in nonAnnouncePackets) {
             BroadcastPacketPolicy.expiresAtMs(packet)?.let {
                 earliestExpiryWallMs = minOf(earliestExpiryWallMs, it)
             }
         }
+        val candidates = announcements.values.toMutableList()
+        candidates.addAll(nonAnnouncePackets)
 
-        // Stable tie-breaking makes equal caches advertise the same window on different nodes.
-        // Clamp future-dated ANNOUNCE sort timestamps to the broadcast future-skew ceiling so +10m
-        // announces cannot starve legitimate +2m messages out of the primary GCS filter.
-        val maxFutureTimestamp = (
-            if (now > Long.MAX_VALUE - BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS) {
-                Long.MAX_VALUE
-            } else {
-                now + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS
-            }
-            ).coerceAtLeast(0L).toULong()
-        candidates.sortWith(
-            compareByDescending<Pair<String, BitchatPacket>> { (_, packet) ->
-                if (packet.type == MessageType.ANNOUNCE.value) {
-                    minOf(packet.timestamp, maxFutureTimestamp)
-                } else {
-                    packet.timestamp
-                }
-            }
-                .thenBy { if (it.second.type == MessageType.ANNOUNCE.value) 1 else 0 }
-                .thenBy { it.first }
-        )
+        sortNewestFirst(candidates, now)
         val limit = minOf(cap, GCSFilter.estimateMaxElementsForSize(maxBytes, GCSFilter.deriveP(fpr)))
-        val selectedById = linkedMapOf<String, BitchatPacket>()
-        for ((id, packet) in candidates) {
-            if (id in selectedById) continue
-            val announcement = if (packet.type == MessageType.MESSAGE.value && types.contains(MessageType.ANNOUNCE)) {
-                val sender = packet.senderID.toHexString()
-                announcements[sender]?.takeUnless { it.first in selectedById }
-            } else null
-            val required = if (announcement == null) 1 else 2
-            if (selectedById.size + required > limit) {
-                if (selectedById.isEmpty() && required > limit && limit >= 1) {
-                    // When limit == 1 cannot fit both a message and its sender announce, admit
-                    // the candidate packet itself rather than emitting an empty GCS filter.
-                    selectedById[id] = packet
-                }
-                break
-            }
-            // Keep every prefix dependency-closed: filter encoding may trim its tail.
-            if (announcement != null) selectedById[announcement.first] = announcement.second
-            selectedById[id] = packet
-        }
-
-        val selected = selectedById.entries.map { it.key to it.value }
+        val selected = selectWithAnnouncements(candidates, announcements, types, limit)
         val filter = GCSFilter.buildFilter(selected.map { packetIdToBytes(it.first) }, maxBytes, fpr)
         // buildFilter can trim further to meet its byte budget. Offer exactly what it encoded.
         val encodedCount = filter.includedCount.coerceIn(0, selected.size)
@@ -212,5 +153,84 @@ internal class SyncSnapshotBuilder(
             }
         }
         return snapshot
+    }
+
+    /** Dropping expired packets leaves the store version alone: cached snapshots carry their own expiry. */
+    private fun collectFreshNonAnnouncePackets(types: SyncTypeFlags, now: Long): List<Pair<String, BitchatPacket>> {
+        val packets = ArrayList<Pair<String, BitchatPacket>>()
+        if (types.contains(MessageType.MESSAGE)) {
+            synchronized(store.messages) {
+                if (store.removeExpiredMessagesLocked(now)) {
+                    archive.markMessagesExpiredLocked()
+                }
+                for ((id, packet) in store.messages) {
+                    packets.add(id to packet)
+                }
+            }
+        }
+        if (types.contains(MessageType.GROUP_MESSAGE)) {
+            store.groupMessages.collectFresh(now, packets)
+        }
+        if (types.contains(MessageType.FRAGMENT)) {
+            store.fragments.collectFresh(now, packets)
+        }
+        if (types.contains(MessageType.FILE_TRANSFER)) {
+            store.fileTransfers.collectFresh(now, packets)
+        }
+        return packets
+    }
+
+    // Stable tie-breaking makes equal caches advertise the same window on different nodes.
+    // Clamp future-dated ANNOUNCE sort timestamps to the broadcast future-skew ceiling so +10m
+    // announces cannot starve legitimate +2m messages out of the primary GCS filter.
+    private fun sortNewestFirst(candidates: MutableList<Pair<String, BitchatPacket>>, now: Long) {
+        val maxFutureTimestamp = (
+            if (now > Long.MAX_VALUE - BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS) {
+                Long.MAX_VALUE
+            } else {
+                now + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS
+            }
+            ).coerceAtLeast(0L).toULong()
+        candidates.sortWith(
+            compareByDescending<Pair<String, BitchatPacket>> { (_, packet) ->
+                if (packet.type == MessageType.ANNOUNCE.value) {
+                    minOf(packet.timestamp, maxFutureTimestamp)
+                } else {
+                    packet.timestamp
+                }
+            }
+                .thenBy { if (it.second.type == MessageType.ANNOUNCE.value) 1 else 0 }
+                .thenBy { it.first }
+        )
+    }
+
+    /** Takes candidates up to [limit], each message right after its sender's announcement. */
+    private fun selectWithAnnouncements(
+        candidates: List<Pair<String, BitchatPacket>>,
+        announcements: Map<String, Pair<String, BitchatPacket>>,
+        types: SyncTypeFlags,
+        limit: Int
+    ): List<Pair<String, BitchatPacket>> {
+        val selectedById = linkedMapOf<String, BitchatPacket>()
+        for ((id, packet) in candidates) {
+            if (id in selectedById) continue
+            val announcement = if (packet.type == MessageType.MESSAGE.value && types.contains(MessageType.ANNOUNCE)) {
+                val sender = packet.senderID.toHexString()
+                announcements[sender]?.takeUnless { it.first in selectedById }
+            } else null
+            val required = if (announcement == null) 1 else 2
+            if (selectedById.size + required > limit) {
+                if (selectedById.isEmpty() && required > limit && limit >= 1) {
+                    // When limit == 1 cannot fit both a message and its sender announce, admit
+                    // the candidate packet itself rather than emitting an empty GCS filter.
+                    selectedById[id] = packet
+                }
+                break
+            }
+            // Keep every prefix dependency-closed: filter encoding may trim its tail.
+            if (announcement != null) selectedById[announcement.first] = announcement.second
+            selectedById[id] = packet
+        }
+        return selectedById.entries.map { it.key to it.value }
     }
 }
