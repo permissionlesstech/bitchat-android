@@ -1229,6 +1229,8 @@ class MeshCore(
 
     fun getPeerInfo(peerID: String): PeerInfo? = peerManager.getPeerInfo(peerID)
 
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = peerManager.getHistoricalPeerInfo(peerID)
+
     fun updatePeerInfo(
         peerID: String,
         nickname: String,

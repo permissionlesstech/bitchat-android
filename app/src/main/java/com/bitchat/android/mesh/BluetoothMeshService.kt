@@ -1802,6 +1802,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         return if (isActive) info else info.copy(isConnected = false, isDirectConnection = false)
     }
 
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = peerManager.getHistoricalPeerInfo(peerID)
+
     /**
      * Update peer information with verification data
      */

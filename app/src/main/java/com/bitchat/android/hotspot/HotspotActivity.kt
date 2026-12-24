@@ -3,7 +3,6 @@ package com.bitchat.android.hotspot
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.updateTransition
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar

@@ -748,11 +748,12 @@ class PlaceFeedManager internal constructor(
                 throw e
             } catch (e: PoWMiningFailedException) {
                 deps.logWarn("Place Feed proof of work did not finish")
-                _error.value = PlaceFeedError.POW_TIMED_OUT
+                // On another place by now, it would read as if something had failed there.
+                if (generation == sessionGeneration) _error.value = PlaceFeedError.POW_TIMED_OUT
                 onComplete?.invoke(false)
             } catch (e: Exception) {
                 deps.logError("Failed to publish Place Feed post: ${e.message}")
-                _error.value = PlaceFeedError.NOT_POSTED
+                if (generation == sessionGeneration) _error.value = PlaceFeedError.NOT_POSTED
                 onComplete?.invoke(false)
             } finally {
                 if (generation == sessionGeneration) {

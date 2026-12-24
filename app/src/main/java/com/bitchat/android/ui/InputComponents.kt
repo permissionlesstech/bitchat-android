@@ -648,7 +648,9 @@ fun MessageInput(
             }
 
             AnimatedContent(
-                targetState = canSend,
+                // Removing the microphone cancels its recording, so a photo that gets ready, or a
+                // draft that is put back, has to wait until the finger lifts.
+                targetState = canSend && !isRecording,
                 contentAlignment = Alignment.CenterEnd,
                 transitionSpec = {
                     (

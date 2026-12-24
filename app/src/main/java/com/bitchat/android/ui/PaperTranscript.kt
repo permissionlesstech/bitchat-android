@@ -240,7 +240,7 @@ fun PaperSenderLine(
 }
 
 /**
- * Time and delivery state under a run: `09:16 ✓✓`. Failures turn warm red and say so; with
+ * Time and delivery state under a run: `09:16` and the mark of the state. Failures turn warm red and say so; with
  * [onRetry] the whole label is the button that sends the message again.
  */
 @Composable

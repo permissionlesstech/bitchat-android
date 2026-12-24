@@ -26,3 +26,14 @@ internal fun resolvePrivateChatDraftOnPeerChange(
     val draft = loadDraft(newPeerID)
     return TextFieldValue(text = draft, selection = TextRange(draft.length))
 }
+
+/**
+ * What the message field shows after [stored] got text from outside the open chat, such as a reply
+ * from a notification that failed. Null if nothing was added to what is typed.
+ */
+internal fun draftWithAddedText(current: TextFieldValue, stored: String): TextFieldValue? =
+    if (stored.length > current.text.length && stored.startsWith(current.text.trimEnd())) {
+        TextFieldValue(text = stored, selection = TextRange(stored.length))
+    } else {
+        null
+    }

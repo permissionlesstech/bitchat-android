@@ -219,9 +219,9 @@ read as a second family.
   failed, open and red. A failed session is red everywhere, even for a verified person.
 - Blocking covers every identity we know, mesh and Nostr, and closes the chat. It asks first, from a
   message as from the profile, and works on someone who has left.
-- Removing a verification asks too: it takes meeting again to undo.
   Everyone blocked is listed in Settings, with a button to unblock them. Their profile and their row
   in Messages offer it too.
+- Removing a verification asks too: it takes meeting again to undo.
 
 ## Conversation
 
@@ -254,7 +254,8 @@ read as a second family.
   above the field, with "Open settings" where only the system settings help. A first private photo
   says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat.
 - **Replying from a notification** that fails turns the notification into "Reply to alice not
-  sent" with the text. It opens the chat, where the message can be sent again. The conversation stays unread.
+  sent" with the text. It opens the chat, where the message can be sent again, or waits in the
+  message field below what was typed there. The conversation stays unread.
 - **Seen.** Sending anything, not only text, brings the chat to its end. The arrow that leads back
   there counts what others wrote since the newest message that was on screen (`countUnseenBelow`).
 - **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a

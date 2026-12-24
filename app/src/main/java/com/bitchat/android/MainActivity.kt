@@ -507,6 +507,15 @@ class MainActivity : OrientationAwareActivity() {
                         }
 
                         entry<VerificationRoute> { route ->
+                            DisposableEffect(Unit) {
+                                // Not when the page is only rebuilt, or a code opened from another
+                                // app has just replaced it: how that scan goes is still to be said.
+                                onDispose {
+                                    if (navigator.backStack.none { it is VerificationRoute }) {
+                                        chatViewModel.clearQrScan()
+                                    }
+                                }
+                            }
                             VerificationSheet(
                                 isPresented = true,
                                 onDismiss = { navigator.remove(route) },
