@@ -21,11 +21,6 @@ import com.bitchat.android.core.ui.component.sheet.LocalPresentation
 import com.bitchat.android.core.ui.component.sheet.Presentation
 
 /**
- * Full-screen edge-to-edge container for Navigation 3 destinations that were previously
- * hosted in stacked modal bottom sheets. Headers inside it show a back arrow rather than the
- * sheet's close button (see [LocalPresentation]).
- */
-/**
  * The widest a column of content gets. On a tablet a full-width row puts its label and its
  * control a screen apart, so content stops here and sits centred on the paper.
  */
@@ -40,6 +35,11 @@ fun Modifier.readableContentWidth(): Modifier = this
     .wrapContentWidth(Alignment.CenterHorizontally)
     .widthIn(max = ContentMaxWidth)
 
+/**
+ * Full-screen edge-to-edge container for Navigation 3 destinations that were previously
+ * hosted in stacked modal bottom sheets. Headers inside it show a back arrow rather than the
+ * sheet's close button (see [LocalPresentation]).
+ */
 @Composable
 fun BitchatScreenContainer(
     modifier: Modifier = Modifier,

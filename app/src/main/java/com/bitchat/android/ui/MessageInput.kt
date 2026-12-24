@@ -34,7 +34,6 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.delay
 import com.bitchat.android.chat.ComposerAttachment
-import com.bitchat.android.features.cashu.CashuTokenDecoder
 import com.bitchat.android.model.PeerIdentity
 
 @Composable

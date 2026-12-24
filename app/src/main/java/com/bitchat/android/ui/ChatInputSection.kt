@@ -29,7 +29,6 @@ import com.bitchat.android.ui.media.VideoComposerActions
 import com.bitchat.android.ui.media.rememberAttachmentPicker
 import com.bitchat.android.ui.replies.ReplyComposerBanner
 import kotlinx.coroutines.delay
-import com.bitchat.android.chat.CommandSuggestion
 import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.model.PeerIdentity
 
@@ -39,7 +38,6 @@ fun ChatInputSection(
     onMessageTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
-    /** Gets the chat the camera was opened in, which may no longer be this one. */
     /** Gets the recording of a live stream once it is over. */
     onStreamEnded: (peerID: String?, channel: String?, path: String) -> Unit = { _, _, _ -> },
     commandContext: CommandContext,

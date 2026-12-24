@@ -26,7 +26,6 @@ import android.os.Looper
 import android.os.ParcelUuid
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.AppConstants
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
