@@ -1,31 +1,27 @@
 package com.bitchat.android.mesh
 
-import android.bluetooth.*
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import java.util.concurrent.atomic.AtomicLong
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Power-optimized Bluetooth connection manager with comprehensive memory management
  * Integrates with PowerManager for adaptive power consumption
  * Coordinates smaller, focused components for better maintainability
- *
- * [startServices] and [disableTransport] only say whether Bluetooth mesh is wanted. One coroutine
- * compares that, the phone's Bluetooth and the settings with what is running, and is the only
- * place where server and client start and stop. So a change can neither be missed nor overtake
- * another, whatever caused it and however quickly the next one follows.
  */
 class BluetoothConnectionManager internal constructor(
     private val context: Context, 
@@ -53,12 +49,6 @@ class BluetoothConnectionManager internal constructor(
         private const val TAG = "BluetoothConnectionManager"
     }
 
-    /** One time that Bluetooth mesh was asked for, on one time that the phone's Bluetooth was on. */
-    private data class Run(val request: Long, val adapterSession: Long)
-
-    /** What should be running. No [run] means nothing. */
-    private data class Target(val run: Run?, val server: Boolean, val client: Boolean)
-    
     // Core Bluetooth components
     private val bluetoothManager: BluetoothManager = 
         context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -144,19 +134,25 @@ class BluetoothConnectionManager internal constructor(
     
     private val settings = DebugSettingsManager.getInstance()
 
-    // The latest request to run, or null while the mesh is not wanted.
-    private val request = MutableStateFlow<Long?>(null)
-    private val requestCount = AtomicLong()
-
-    // What is running, written only by the reconciler.
-    @Volatile private var activeRun: Run? = null
-
-    private val isActive: Boolean
-        get() = activeRun.let { it != null && it.request == request.value } && settings.bleEnabled.value
-    
     // Delegate for callbacks
     var delegate: BluetoothConnectionManagerDelegate? = null
-    
+
+    private val reconciler = BluetoothMeshReconciler(
+        context, connectionScope, bluetoothAdapter, settings, connectionTracker, serverManager, clientManager,
+        onLinkDropped = { componentDelegate.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID) }
+    )
+    private val isActive: Boolean get() = reconciler.isActive
+
+    init {
+        connectionScope.launch {
+            combine(
+                settings.maxConnectionsOverall,
+                settings.maxServerConnections,
+                settings.maxClientConnections
+            ) { _, _, _ -> }.collect { enforceStrictLimits() }
+        }
+    }
+
     // Read-only link & peer observation queries backed by connectionTracker
     fun observePeerIfCurrent(deviceAddress: String, linkID: String, peerID: String): Boolean =
         connectionTracker.observePeerIfCurrent(deviceAddress, linkID, peerID)
@@ -181,77 +177,6 @@ class BluetoothConnectionManager internal constructor(
 
     fun getAddressPeerSnapshot(): Map<String, String> =
         connectionTracker.getAddressPeerSnapshot()
-
-    private val reconciler: Job = connectionScope.launch {
-        targets().distinctUntilChanged().conflate().collect { target ->
-            try {
-                reconcile(target)
-            } catch (e: Exception) {
-                Log.e(TAG, "Could not apply Bluetooth state: ${e.message}", e)
-            }
-        }
-    }
-
-    init {
-        connectionScope.launch {
-            combine(
-                settings.maxConnectionsOverall,
-                settings.maxServerConnections,
-                settings.maxClientConnections
-            ) { _, _, _ -> }.collect { enforceStrictLimits() }
-        }
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun targets(): Flow<Target> = request.flatMapLatest { request ->
-        val stopped = Target(run = null, server = false, client = false)
-        if (request == null || bluetoothAdapter == null) return@flatMapLatest flowOf(stopped)
-        combine(
-            bluetoothAdapter.states(context),
-            settings.bleEnabled,
-            settings.gattServerEnabled,
-            settings.gattClientEnabled
-        ) { adapter, bleEnabled, server, client ->
-            if (adapter.isOn && bleEnabled) Target(Run(request, adapter.session), server, client) else stopped
-        }
-    }
-
-    private fun reconcile(target: Target) {
-        if (activeRun != target.run) {
-            stopEverything()
-            if (target.run != null) {
-                connectionTracker.start()
-                activeRun = target.run
-            }
-            Log.i(TAG, if (target.run != null) "Bluetooth mesh started" else "Bluetooth mesh stopped")
-        }
-        if (target.server) serverManager.start() else stopServer()
-        if (target.client) clientManager.start() else stopClient()
-    }
-
-    private fun stopEverything() {
-        activeRun = null
-        stopClient()
-        stopServer()
-        connectionTracker.stop()
-    }
-
-    private fun stopServer() {
-        serverManager.stop()
-        dropLinks(BluetoothConnectionTracker.ConnectionRole.SERVER)
-    }
-
-    private fun stopClient() {
-        clientManager.stop()
-        dropLinks(BluetoothConnectionTracker.ConnectionRole.CLIENT)
-    }
-
-    /** Close our links in [role] and report each one, as Android no longer will. */
-    private fun dropLinks(role: BluetoothConnectionTracker.ConnectionRole) {
-        val dropped = connectionTracker.removeConnections(role)
-        connectionTracker.closeClientConnections(dropped)
-        dropped.forEach { componentDelegate.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID) }
-    }
 
     /**
      * Centralized connection limit enforcement
@@ -301,8 +226,7 @@ class BluetoothConnectionManager internal constructor(
             Log.e(TAG, "Bluetooth is not available")
             return false
         }
-        // Asking again for what already runs changes nothing.
-        request.compareAndSet(null, requestCount.incrementAndGet())
+        reconciler.turnOn()
         return true
     }
 
@@ -310,17 +234,16 @@ class BluetoothConnectionManager internal constructor(
      * Disable BLE without cancelling this manager's coroutine scope, so it can be re-enabled.
      */
     fun disableTransport() {
-        request.value = null
+        reconciler.turnOff()
     }
     
     /**
      * Stop all Bluetooth services with proper cleanup
      */
     fun stopServices() {
-        request.value = null
+        reconciler.turnOff()
         connectionScope.launch {
-            reconciler.cancelAndJoin()
-            stopEverything()
+            reconciler.shutDown()
             try { packetBroadcaster.shutdown() } catch (_: Exception) { }
             connectionScope.cancel()
             Log.i(TAG, "All Bluetooth services stopped")
@@ -511,22 +434,4 @@ class BluetoothConnectionManager internal constructor(
         }
     }
     
-}
-
-/**
- * Delegate interface for Bluetooth connection manager callbacks
- */
-interface BluetoothConnectionManagerDelegate {
-    fun onPacketReceived(
-        packet: BitchatPacket,
-        peerID: String,
-        device: BluetoothDevice?,
-        ingressLinkID: String
-    )
-    fun onDeviceConnected(device: BluetoothDevice, linkID: String? = null, isClient: Boolean = false)
-    fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?)
-    fun onServerLinkUnsubscribed(deviceAddress: String, linkID: String) = Unit
-    fun onRSSIUpdated(deviceAddress: String, rssi: Int)
-    fun onGattClientWriteComplete(deviceAddress: String, linkID: String, status: Int) = Unit
-    fun onGattServerNotificationComplete(deviceAddress: String, linkID: String?, status: Int) = Unit
 }
