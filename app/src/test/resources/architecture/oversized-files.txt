@@ -1,6 +1,5 @@
 # Source files over the limit in FileSizeTest, with the size they may not exceed.
 # Shrink or split a file instead of raising its number.
-1791 app/src/main/java/com/bitchat/android/wifiaware/WifiAwareMeshService.kt
 1784 core/mesh/src/main/java/com/bitchat/android/sync/GossipSyncManager.kt
 1689 app/src/main/java/com/bitchat/android/ui/MessageComponents.kt
 1287 app/src/main/java/com/bitchat/android/ui/InputComponents.kt
@@ -22,6 +21,7 @@
 737 wear/src/main/java/com/bitchat/watch/MainActivity.kt
 728 app/src/main/java/com/bitchat/android/ui/reactions/emoji/EmojiPickerSheet.kt
 687 app/src/main/java/com/bitchat/android/chat/PrivateChatManager.kt
+668 app/src/main/java/com/bitchat/android/wifiaware/WifiAwareMeshService.kt
 657 core/mesh/src/main/java/com/bitchat/android/noise/NoiseSession.kt
 641 core/mesh/src/main/java/com/bitchat/android/identity/SecureIdentityStateManager.kt
 628 core/mesh/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt
