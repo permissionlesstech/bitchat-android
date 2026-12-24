@@ -5,7 +5,6 @@
 1287 app/src/main/java/com/bitchat/android/ui/InputComponents.kt
 1267 app/src/main/java/com/bitchat/android/ui/AboutSheet.kt
 1036 app/src/main/java/com/bitchat/android/ui/MeshPeerListSheet.kt
-1034 core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt
 1030 app/src/main/java/com/bitchat/android/core/ui/component/paper/PaperIcons.kt
 995 app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt
 994 core/mesh/src/main/java/com/bitchat/android/mesh/PeerManager.kt
