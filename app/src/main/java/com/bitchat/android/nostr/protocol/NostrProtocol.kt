@@ -1,8 +1,5 @@
 package com.bitchat.android.nostr.protocol
 
-import com.bitchat.android.nostr.dm.DmRelayListEvents
-import com.bitchat.android.nostr.geohash.GeohashBridgeEvents
-import com.bitchat.android.nostr.placefeed.PlaceFeedEvents
 
 /**
  * NIP-17 / NIP-59 Protocol Implementation for Private Direct Messages & Kind-10050 DM Relay Lists.

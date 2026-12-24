@@ -2,7 +2,7 @@ package com.bitchat.android.mesh.bluetooth
 
 import android.bluetooth.BluetoothGatt
 import android.util.Log
-import com.bitchat.android.mesh.peer.MeshConnectionTracker
+import com.bitchat.android.mesh.MeshConnectionTracker
 
 /**
  * One outgoing connection on its way to becoming a link. A peer can be reachable at several

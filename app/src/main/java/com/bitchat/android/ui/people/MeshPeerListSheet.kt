@@ -12,8 +12,6 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.R
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.chat.NearbyOffCard
-import com.bitchat.android.ui.geohash.geohashPeopleItems
-import com.bitchat.android.ui.geohash.rememberGeohashPeople
 import com.bitchat.android.ui.groups.NewGroupSheet
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.animation.core.animateFloatAsState

@@ -45,9 +45,6 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.ui.media.capture.PictureScrim
-import com.bitchat.android.ui.media.capture.ViewerButton
-import com.bitchat.android.ui.media.capture.ViewerContent
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.delay
 

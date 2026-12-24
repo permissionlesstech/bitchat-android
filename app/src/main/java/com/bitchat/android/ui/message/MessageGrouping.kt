@@ -2,7 +2,7 @@ package com.bitchat.android.ui.message
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.bitchat.android.chat.command.actionLineOf
+import com.bitchat.android.chat.actionLineOf
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.theme.ChatVisualTokens
 

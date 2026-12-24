@@ -13,7 +13,6 @@ import com.bitchat.android.conversations.InMemoryConversationStorageCipher
 import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.services.routing.MessageRouterAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking

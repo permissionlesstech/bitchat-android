@@ -1,6 +1,5 @@
-package com.bitchat.android.chat.command
+package com.bitchat.android.chat
 
-import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 

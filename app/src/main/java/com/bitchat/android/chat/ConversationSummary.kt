@@ -1,6 +1,5 @@
 package com.bitchat.android.chat
 
-import com.bitchat.android.chat.command.actionLineOf
 import com.bitchat.android.conversations.PrivateMessageArrivalOrder
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.crew.CrewGroupPins

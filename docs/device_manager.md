@@ -104,9 +104,9 @@ Timers:
 ## Touched Files
 
 - Added: `mesh/DeviceMonitoringManager.kt`
-- Updated: `mesh/BluetoothConnectionManager.kt`
-- Updated: `mesh/BluetoothGattClientManager.kt`
-- Updated: `mesh/BluetoothGattServerManager.kt`
+- Updated: `mesh/bluetooth/BluetoothConnectionManager.kt`
+- Updated: `mesh/bluetooth/BluetoothGattClientManager.kt`
+- Updated: `mesh/bluetooth/BluetoothGattServerManager.kt`
 - Updated: `mesh/BluetoothMeshService.kt`
 
 These changes are small, local, and respect existing structure without broad refactors.

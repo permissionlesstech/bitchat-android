@@ -1,11 +1,11 @@
 package com.bitchat.android.ui.people
 
 import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.chat.truncateNickname
 import com.bitchat.android.core.ui.AnimatedCount
 import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.chat.conversationTransportIcon
-import com.bitchat.android.ui.chat.truncateNickname
 import com.bitchat.android.ui.message.rememberMessageTimeFormatter
 import com.bitchat.android.util.RtlBidiHelper
 import java.util.Date

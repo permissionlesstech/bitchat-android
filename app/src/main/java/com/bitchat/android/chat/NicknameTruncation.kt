@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.chat
+package com.bitchat.android.chat
 
 import java.text.BreakIterator
 

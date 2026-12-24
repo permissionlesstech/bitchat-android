@@ -3,7 +3,6 @@ package com.bitchat.android.features.voice
 import android.app.Application
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.features.voice.GroupVoiceRoute
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
 import com.bitchat.android.mesh.incoming.MessageHandler

@@ -5,9 +5,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import com.bitchat.android.chat.truncateNickname
 import com.bitchat.android.core.ui.component.text.ROUNDED_HIGHLIGHT_TAG
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.ui.chat.truncateNickname
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.util.RtlBidiHelper

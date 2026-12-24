@@ -1,11 +1,7 @@
-package com.bitchat.android.nostr.geohash
+package com.bitchat.android.nostr.protocol
 
 import android.util.Log
 import com.bitchat.android.nostr.PoWPreferenceManager
-import com.bitchat.android.nostr.protocol.NostrEvent
-import com.bitchat.android.nostr.protocol.NostrIdentity
-import com.bitchat.android.nostr.protocol.NostrKind
-import com.bitchat.android.nostr.protocol.NostrProofOfWork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

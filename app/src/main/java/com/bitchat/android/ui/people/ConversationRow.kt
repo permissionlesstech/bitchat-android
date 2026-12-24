@@ -3,6 +3,7 @@ package com.bitchat.android.ui.people
 import com.bitchat.android.chat.ConversationSummary
 import com.bitchat.android.chat.DirectMessageTransport
 import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.chat.truncateNickname
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,6 @@ import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.chat.ChatViewModel
-import com.bitchat.android.ui.chat.truncateNickname
 import com.bitchat.android.ui.crew.crewAlertText
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette

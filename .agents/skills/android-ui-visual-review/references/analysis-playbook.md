@@ -60,13 +60,13 @@ revision:
 
 | Surface | Starting points |
 |---|---|
-| App launch/navigation/permissions | `MainActivity.kt`, `ui/ChatScreen.kt` |
-| Top bar, nickname, peer/channel/location controls | `ui/ChatHeader.kt` |
-| Message rows, bubbles, timestamps, media | `ui/MessagesList.kt`, `ui/MessageItem.kt` |
-| App state consumed by Compose | `services/AppStateStore.kt`, ViewModels |
-| Default nickname/preferences | `ui/DataManager.kt` |
-| About and Settings | `ui/AboutSheet.kt` |
-| Location/geohash/channel controls | `ui/LocationChannelsSheet.kt` |
+| App launch/navigation/permissions | `MainActivity.kt`, `ui/chat/ChatScreen.kt` |
+| Top bar, nickname, peer/channel/location controls | `ui/chat/ChatHeader.kt` |
+| Message rows, bubbles, timestamps, media | `ui/message/MessagesList.kt`, `ui/message/MessageItem.kt` |
+| App state consumed by Compose | `conversations/AppStateStore.kt`, ViewModels |
+| Default nickname/preferences | `services/DataManager.kt` |
+| About and Settings | `ui/settings/AboutSheet.kt` |
+| Location/geohash/channel controls | `ui/geohash/LocationChannelsSheet.kt` |
 | Hotspot UI | `hotspot/HotspotActivity.kt` |
 | Dynamic/fallback colors and shapes | `ui/theme/Theme.kt`, `ThemePreference.kt` |
 | Debug ADB hooks | `src/debug/.../testhook/TestHookReceiver.kt`, `TestHookDriver.kt` |

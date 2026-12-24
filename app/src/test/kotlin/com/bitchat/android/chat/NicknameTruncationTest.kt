@@ -1,10 +1,10 @@
-package com.bitchat.android.ui.chat
+package com.bitchat.android.chat
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ChatUIConstantsTest {
+class NicknameTruncationTest {
 
     @Test
     fun `a name inside the limit is returned unchanged`() {

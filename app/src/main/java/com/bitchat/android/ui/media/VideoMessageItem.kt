@@ -45,8 +45,6 @@ import com.bitchat.android.core.ui.component.paper.PaperProgressBar
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.video.LiveVideoStreamInfo
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.ui.media.capture.PicturePill
-import com.bitchat.android.ui.media.capture.ViewerContent
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType

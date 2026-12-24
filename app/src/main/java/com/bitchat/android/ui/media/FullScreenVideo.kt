@@ -58,13 +58,6 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.features.video.LiveVideoManager
-import com.bitchat.android.ui.media.capture.Darkroom
-import com.bitchat.android.ui.media.capture.PicturePill
-import com.bitchat.android.ui.media.capture.PictureScrim
-import com.bitchat.android.ui.media.capture.ViewerButton
-import com.bitchat.android.ui.media.capture.ViewerContent
-import com.bitchat.android.ui.media.capture.pullToClose
-import com.bitchat.android.ui.media.capture.rememberPullToClose
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType

@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.geohash
+package com.bitchat.android.ui.people
 
 import android.util.Log
 import androidx.annotation.StringRes
@@ -24,15 +24,8 @@ import com.bitchat.android.chat.duplicateGeohashBaseNames
 import com.bitchat.android.chat.geohashIdentitySuffix
 import com.bitchat.android.chat.sectionGeohashPeople
 import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.chat.truncateNickname
 import com.bitchat.android.ui.chat.ChatViewModel
-import com.bitchat.android.ui.chat.truncateNickname
-import com.bitchat.android.ui.people.DraftPreview
-import com.bitchat.android.ui.people.NetworkCardRow
-import com.bitchat.android.ui.people.NetworkName
-import com.bitchat.android.ui.people.NetworkRow
-import com.bitchat.android.ui.people.NetworkSectionLabel
-import com.bitchat.android.ui.people.PeerAvatar
-import com.bitchat.android.ui.people.rememberConversationDraft
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.R
 import com.bitchat.android.ui.theme.LocalPaperPalette

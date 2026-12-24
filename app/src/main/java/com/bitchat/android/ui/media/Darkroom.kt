@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.media.capture
+package com.bitchat.android.ui.media
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D

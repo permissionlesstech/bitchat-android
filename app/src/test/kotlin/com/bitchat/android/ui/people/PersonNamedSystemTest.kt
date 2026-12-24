@@ -1,8 +1,8 @@
 package com.bitchat.android.ui.people
 
 import com.bitchat.android.chat.PublicChatInterest
+import com.bitchat.android.chat.actionLineOf
 import com.bitchat.android.chat.buildConversationSummaries
-import com.bitchat.android.chat.command.actionLineOf
 import com.bitchat.android.chat.publicChatInterest
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.model.BitchatMessage

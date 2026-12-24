@@ -43,6 +43,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.ui.media.Darkroom
+import com.bitchat.android.ui.media.ViewerBackdrop
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlin.math.roundToInt

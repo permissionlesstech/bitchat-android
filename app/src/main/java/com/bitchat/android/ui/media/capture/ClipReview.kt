@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.R
+import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.PictureScrim
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.media.applyVideoTransform
 import com.bitchat.android.ui.media.formatVideoDuration
 import com.bitchat.android.ui.theme.BitchatMotion

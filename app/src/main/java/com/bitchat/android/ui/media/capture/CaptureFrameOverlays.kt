@@ -44,6 +44,8 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.video.LiveVideoQuality
+import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.media.formatVideoDuration
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette

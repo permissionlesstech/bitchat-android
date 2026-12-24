@@ -1,10 +1,10 @@
 package com.bitchat.android.ui.message
 
 import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.chat.truncateNickname
 import com.bitchat.android.core.ui.component.paper.onHold
 import com.bitchat.android.core.ui.easedHeight
 import com.bitchat.android.model.peerIdentityForMessage
-import com.bitchat.android.ui.chat.truncateNickname
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics

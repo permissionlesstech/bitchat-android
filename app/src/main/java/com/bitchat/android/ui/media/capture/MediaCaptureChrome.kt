@@ -51,6 +51,10 @@ import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.features.video.LiveVideoQuality
+import com.bitchat.android.ui.media.ViewerBackdrop
+import com.bitchat.android.ui.media.ViewerButton
+import com.bitchat.android.ui.media.ViewerButtonSize
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType

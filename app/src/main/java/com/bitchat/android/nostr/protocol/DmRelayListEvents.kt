@@ -1,9 +1,6 @@
-package com.bitchat.android.nostr.dm
+package com.bitchat.android.nostr.protocol
 
 import com.bitchat.android.net.PublicInternet
-import com.bitchat.android.nostr.protocol.NostrEvent
-import com.bitchat.android.nostr.protocol.NostrIdentity
-import com.bitchat.android.nostr.protocol.NostrKind
 import com.bitchat.android.nostr.protocol.NostrProtocol.MAX_DM_RELAYS
 
 /** NIP-17 kind-10050 events, in which an account names the relays of its DM inbox. */

@@ -61,9 +61,9 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.ImageUtils
-import com.bitchat.android.ui.media.capture.PicturePill
-import com.bitchat.android.ui.media.capture.ViewerBackdrop
-import com.bitchat.android.ui.media.capture.ViewerContent
+import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.ViewerBackdrop
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.media.formatVideoDuration
 import com.bitchat.android.ui.media.rememberVideoPreview
 import com.bitchat.android.ui.theme.BitchatMotion

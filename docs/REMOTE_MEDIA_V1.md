@@ -85,4 +85,4 @@ for text. Geohash DMs can receive references but not send them.
 - `model/RemoteMediaReference.kt`: reference format
 - `features/media/remote/`: encryption, server client and transfers
 - `net/PublicInternet.kt`: address rules
-- `chat/PrivateMediaRouter.kt`: choice between mesh and internet
+- `chat/media/PrivateMediaRouter.kt`: choice between mesh and internet

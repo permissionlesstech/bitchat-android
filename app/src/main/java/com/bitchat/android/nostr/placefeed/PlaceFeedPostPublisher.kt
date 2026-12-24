@@ -4,6 +4,7 @@ import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrProtocol
+import com.bitchat.android.nostr.protocol.PoWMiningFailedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 

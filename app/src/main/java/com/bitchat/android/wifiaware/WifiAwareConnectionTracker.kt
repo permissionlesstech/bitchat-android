@@ -2,7 +2,7 @@ package com.bitchat.android.wifiaware
 
 import android.net.ConnectivityManager
 import android.util.Log
-import com.bitchat.android.mesh.peer.MeshConnectionTracker
+import com.bitchat.android.mesh.MeshConnectionTracker
 import kotlinx.coroutines.CoroutineScope
 import java.net.ServerSocket
 import java.util.concurrent.ConcurrentHashMap

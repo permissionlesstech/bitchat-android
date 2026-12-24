@@ -71,9 +71,9 @@ import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.media.FullScreenVideoPlayer
 import com.bitchat.android.ui.media.PhotoCaption
+import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.media.ViewerPhoto
-import com.bitchat.android.ui.media.capture.PicturePill
-import com.bitchat.android.ui.media.capture.ViewerContent
 import com.bitchat.android.ui.media.fileTypeLabel
 import com.bitchat.android.ui.media.formatVideoDuration
 import com.bitchat.android.ui.media.rememberVideoPreview

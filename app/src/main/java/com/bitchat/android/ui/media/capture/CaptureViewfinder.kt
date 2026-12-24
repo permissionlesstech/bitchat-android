@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.bitchat.android.ui.media.ViewerBackdrop
 import com.bitchat.android.ui.theme.BitchatMotion
 
 @Composable

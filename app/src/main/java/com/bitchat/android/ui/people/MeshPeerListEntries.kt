@@ -2,7 +2,6 @@ package com.bitchat.android.ui.people
 
 import com.bitchat.android.bridge.BridgedParticipant
 import com.bitchat.android.chat.ConversationSummary
-import com.bitchat.android.ui.geohash.GeohashPeople
 
 /** Everyone and everything the people list has to show, section by section. */
 internal class MeshPeerListEntries(

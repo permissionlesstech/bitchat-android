@@ -1,4 +1,4 @@
-package com.bitchat.android.mesh.peer
+package com.bitchat.android.mesh
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException

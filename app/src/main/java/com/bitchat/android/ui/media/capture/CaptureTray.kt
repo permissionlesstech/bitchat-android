@@ -56,6 +56,9 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.PaperSheetGrip
 import com.bitchat.android.core.ui.rememberPressScale
+import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.ViewerBackdrop
+import com.bitchat.android.ui.media.ViewerContent
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette
 import kotlin.math.roundToInt

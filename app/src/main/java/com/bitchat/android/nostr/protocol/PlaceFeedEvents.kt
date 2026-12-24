@@ -1,10 +1,6 @@
-package com.bitchat.android.nostr.placefeed
+package com.bitchat.android.nostr.protocol
 
 import com.bitchat.android.nostr.PoWPreferenceManager
-import com.bitchat.android.nostr.protocol.NostrEvent
-import com.bitchat.android.nostr.protocol.NostrIdentity
-import com.bitchat.android.nostr.protocol.NostrKind
-import com.bitchat.android.nostr.protocol.NostrProofOfWork
 import com.bitchat.android.nostr.protocol.NostrProtocol.MAX_ATTACHMENTS_PER_NOTE
 import com.bitchat.android.nostr.protocol.NostrProtocol.MediaAttachment
 import com.bitchat.android.nostr.protocol.NostrProtocol.ThreadReference
