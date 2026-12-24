@@ -110,54 +110,7 @@ internal class BluetoothMeshScanner(
 
         // Reuse one callback: the stack tracks scans by callback identity, so a replaced callback
         // could never stop or recognize a scan registered under the previous one.
-        scanCallback = scanCallback ?: object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult) {
-                handleScanResult(result)
-            }
-
-            override fun onBatchScanResults(results: MutableList<ScanResult>) {
-                results.forEach { result ->
-                    handleScanResult(result)
-                }
-            }
-
-            override fun onScanFailed(errorCode: Int) {
-                isCurrentlyScanning = false
-                lastScanStopTime = System.currentTimeMillis()
-                // The stack keeps a registration that fails after startScan; release it regardless
-                // of the flag so the next start doesn't report already-started.
-                stopScanning(force = true)
-
-                when (errorCode) {
-                    1 -> {
-                        // Already started: the stack thought a scan was running. It was stopped
-                        // above, so re-arm with backoff from a clean state.
-                        scheduleScanRestart("already-started", SCAN_RETRY_BASE_MS)
-                    }
-                    2 -> {
-                        // App registration failed: common transient stack fault. Previously had NO
-                        // retry, which left discovery dead until a manual BLE toggle.
-                        scheduleScanRestart("registration-failed", SCAN_RETRY_BASE_MS)
-                    }
-                    3 -> {
-                        scheduleScanRestart("internal-error", SCAN_RETRY_BASE_MS)
-                    }
-                    4 -> Unit // permanent: don't retry
-                    5 -> {
-                        // Out of hardware resources: back off longer so other scanners/connections
-                        // can free up before we try again.
-                        scheduleScanRestart("out-of-resources", SCAN_RETRY_BASE_MS * 3)
-                    }
-                    6 -> {
-                        scheduleScanRestart("too-frequently", 10_000L)
-                    }
-                    else -> {
-                        scheduleScanRestart("unknown-$errorCode", SCAN_RETRY_BASE_MS)
-                    }
-                }
-                Log.e(TAG, "Scan failed: $errorCode")
-            }
-        }
+        scanCallback = scanCallback ?: MeshScanCallback()
         
         try {
             lastScanStartTime = currentTime
@@ -170,7 +123,56 @@ internal class BluetoothMeshScanner(
             isCurrentlyScanning = false
         }
     }
-    
+
+    private inner class MeshScanCallback : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            handleScanResult(result)
+        }
+
+        override fun onBatchScanResults(results: MutableList<ScanResult>) {
+            results.forEach { result ->
+                handleScanResult(result)
+            }
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            isCurrentlyScanning = false
+            lastScanStopTime = System.currentTimeMillis()
+            // The stack keeps a registration that fails after startScan; release it regardless
+            // of the flag so the next start doesn't report already-started.
+            stopScanning(force = true)
+
+            when (errorCode) {
+                1 -> {
+                    // Already started: the stack thought a scan was running. It was stopped
+                    // above, so re-arm with backoff from a clean state.
+                    scheduleScanRestart("already-started", SCAN_RETRY_BASE_MS)
+                }
+                2 -> {
+                    // App registration failed: common transient stack fault. Previously had NO
+                    // retry, which left discovery dead until a manual BLE toggle.
+                    scheduleScanRestart("registration-failed", SCAN_RETRY_BASE_MS)
+                }
+                3 -> {
+                    scheduleScanRestart("internal-error", SCAN_RETRY_BASE_MS)
+                }
+                4 -> Unit // permanent: don't retry
+                5 -> {
+                    // Out of hardware resources: back off longer so other scanners/connections
+                    // can free up before we try again.
+                    scheduleScanRestart("out-of-resources", SCAN_RETRY_BASE_MS * 3)
+                }
+                6 -> {
+                    scheduleScanRestart("too-frequently", 10_000L)
+                }
+                else -> {
+                    scheduleScanRestart("unknown-$errorCode", SCAN_RETRY_BASE_MS)
+                }
+            }
+            Log.e(TAG, "Scan failed: $errorCode")
+        }
+    }
+
     /**
      * Stop scanning
      */
