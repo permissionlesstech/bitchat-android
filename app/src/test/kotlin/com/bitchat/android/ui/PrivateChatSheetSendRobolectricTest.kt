@@ -47,6 +47,7 @@ import org.mockito.MockedConstruction
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -189,6 +190,45 @@ class PrivateChatSheetSendRobolectricTest {
         assertEquals(listOf("meant for the new sheet"), sentTextIn(otherPeerID))
         assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
     }
+
+    @Test
+    fun `a command from the public chat leaves the private chat just left alone`() =
+        runTest(dispatcher) {
+            viewModel.startPrivateChat(previousPeerID)
+            viewModel.sendPrivateChatSheetMessage(previousPeerID, "worth keeping")
+            runCurrent()
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+
+            viewModel.sendComposerMessage("timeline:mesh", "/hug fixture-otter")
+            runCurrent()
+
+            verify(mesh).sendMessage(argThat { contains("fixture-otter") }, any(), anyOrNull(), any())
+            assertEquals(listOf("worth keeping"), sentTextIn(previousPeerID))
+
+            viewModel.startPrivateChat(previousPeerID)
+            runCurrent()
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+            viewModel.sendComposerMessage("timeline:mesh", "/clear")
+            runCurrent()
+
+            assertEquals(listOf("worth keeping"), sentTextIn(previousPeerID))
+        }
+
+    @Test
+    fun `text from the public chat stays public while the private chat just left is still selected`() =
+        runTest(dispatcher) {
+            viewModel.startPrivateChat(previousPeerID)
+            runCurrent()
+            assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+            var accepted: Boolean? = null
+
+            viewModel.sendComposerMessage("timeline:mesh", "hello everyone") { accepted = it }
+            runCurrent()
+
+            verify(mesh).sendMessage(eq("hello everyone"), any(), anyOrNull(), any())
+            assertEquals(true, accepted)
+            assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
+        }
 
     @Test
     fun `refused send closes a sheet whose peer was blocked after it opened`() = runTest(dispatcher) {

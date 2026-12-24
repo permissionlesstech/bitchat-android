@@ -216,7 +216,8 @@ class MessageSender @Inject constructor(
 
     /**
      * Sends [text] typed into the timeline [composer], quoting the message it replies to.
-     * The reply ends once the message is accepted.
+     * The reply ends once the message is accepted. It always goes to the public timeline, also
+     * while a private chat that was just left is still selected. The same is true for commands.
      */
     fun sendComposerMessage(
         composer: String,
@@ -224,9 +225,17 @@ class MessageSender @Inject constructor(
         onAccepted: (Boolean) -> Unit = {}
     ) {
         val target = replyTargets.value[composer]
-        sendMessage(composerReplies.payload(composer, text)) { accepted ->
+        val payload = composerReplies.payload(composer, text)
+        // Commands act on the selected private chat: `/clear` would delete the one just left.
+        if (payload.startsWith("/")) privateChatManager.endPrivateChat()
+        val onResult = { accepted: Boolean ->
             if (accepted && target != null) composerReplies.sent(composer, target)
             onAccepted(accepted)
+        }
+        when {
+            payload.isEmpty() -> onResult(false)
+            payload.startsWith("/") -> sendMessage(payload, onResult)
+            else -> onResult(sendPublicTimelineMessage(payload))
         }
     }
 

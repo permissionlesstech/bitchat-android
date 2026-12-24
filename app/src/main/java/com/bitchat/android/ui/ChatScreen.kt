@@ -73,7 +73,6 @@ fun ChatScreen(
     val peerNicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
     val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
-    val selectedPrivatePeer by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
     val currentChannel by viewModel.currentChannel.collectAsStateWithLifecycle()
     val joinedChannels by viewModel.joinedChannels.collectAsStateWithLifecycle()
     val hasUnreadChannels by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
@@ -82,13 +81,11 @@ fun ChatScreen(
     val channelMessages by viewModel.channelMessages.collectAsStateWithLifecycle()
     val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
 
-    var messageText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(""))
-    }
+    val drafts = rememberSaveable(saver = TimelineDrafts.Saver) { TimelineDrafts() }
     var lastComposerResetGeneration by rememberSaveable { mutableIntStateOf(composerResetGeneration) }
     if (composerResetGeneration != lastComposerResetGeneration) {
         lastComposerResetGeneration = composerResetGeneration
-        messageText = TextFieldValue("")
+        drafts.clear()
     }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
     var viewerImagePaths by remember { mutableStateOf(emptyList<String>()) }
@@ -99,14 +96,6 @@ fun ChatScreen(
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
     val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(selectedPrivatePeer) {
-        if (selectedPrivatePeer != null) {
-            messageText = TextFieldValue(
-                viewModel.conversationDraft(selectedPrivatePeer)
-            )
-        }
-    }
 
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
 
@@ -144,6 +133,7 @@ fun ChatScreen(
 
     val composerKey = com.bitchat.android.ui.replies.timelineComposerKey(conversationKey)
     val replyTarget = replyTargets[composerKey]
+    val messageText = drafts[composerKey]
 
     fun reply(message: com.bitchat.android.model.BitchatMessage) {
         com.bitchat.android.ui.replies.QuotedReplies.target(message, replyLabels)
@@ -284,15 +274,13 @@ fun ChatScreen(
                     ChatInputSection(
                         messageText = messageText,
                         onMessageTextChange = { newText: TextFieldValue ->
-                            messageText = newText
-                            viewModel.setConversationDraft(selectedPrivatePeer, newText.text)
+                            drafts[composerKey] = newText
                         },
                         onSend = {
                             if (messageText.text.trim().isNotEmpty()) {
                                 viewModel.sendComposerMessage(composerKey, messageText.text.trim()) { accepted ->
                                     if (accepted) {
-                                        messageText = TextFieldValue("")
-                                        viewModel.setConversationDraft(selectedPrivatePeer, "")
+                                        drafts[composerKey] = TextFieldValue("")
                                         forceScrollToBottom = !forceScrollToBottom
                                     }
                                 }
@@ -371,7 +359,10 @@ fun ChatScreen(
                         // The suffix tells people of the same name apart only in a location channel.
                         val isLocation = viewModel.selectedLocationChannel.value is ChannelID.Location
                         val (baseName, suffix) = splitSuffix(fullSenderName)
-                        messageText = appendMention(messageText, if (isLocation) baseName + suffix else baseName)
+                        drafts[composerKey] = appendMention(
+                            messageText,
+                            if (isLocation) baseName + suffix else baseName
+                        )
                     },
                     onReply = ::reply,
                     reactionPicker = reactionPicker,
