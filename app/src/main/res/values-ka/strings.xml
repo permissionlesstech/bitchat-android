@@ -995,6 +995,23 @@
     <string name="cd_bridged_message">მოვიდა mesh ხიდით</string>
     <string name="cd_bridged_peers">%1$d ადამიანი ხიდის გაღმა</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">ჩამოტვირთეთ bitchat</string>
+    <string name="hotspot_page_subtitle">უსაფრთხო mesh მიმოწერა</string>
+    <string name="hotspot_page_version">ვერსია</string>
+    <string name="hotspot_page_version_unknown">უცნობია</string>
+    <string name="hotspot_page_size">ზომა</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_steps_title">ინსტალაციის ინსტრუქცია</string>
+    <string name="hotspot_page_step_1">შეეხეთ ჩამოტვირთვის ღილაკს ზემოთ</string>
+    <string name="hotspot_page_step_2">დაელოდეთ ჩამოტვირთვის დასრულებას</string>
+    <string name="hotspot_page_step_3">გახსენით ჩამოტვირთული APK ფაილი</string>
+    <string name="hotspot_page_step_4">თუ მოგთხოვთ, ჩართეთ „უცნობი აპების ინსტალაცია“ თქვენი ბრაუზერისთვის</string>
+    <string name="hotspot_page_step_5">მიჰყევით ინსტალაციის მითითებებს</string>
+    <string name="hotspot_page_note_title">შენიშვნა:</string>
+    <string name="hotspot_page_note_body">თუ bitchat უკვე დაინსტალირებული გაქვთ, შეიძლება ამ ვერსიის ინსტალაციამდე მისი წაშლა დაგჭირდეთ. საჭიროების შემთხვევაში შექმენით თქვენი მონაცემების სარეზერვო ასლი.</string>
+    <string name="hotspot_page_apk_missing">APK ფაილი ვერ მოიძებნა</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat-ის გაზიარება</string>
     <string name="hotspot_intro_title">აპის ოფლაინ გაზიარება</string>

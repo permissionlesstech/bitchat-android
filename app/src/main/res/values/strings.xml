@@ -1013,6 +1013,23 @@
     <string name="notifications_off">Notifications are off</string>
     <string name="background_restricted">Android may stop bitchat when it is closed</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Download bitchat</string>
+    <string name="hotspot_page_subtitle">Secure Mesh Messaging</string>
+    <string name="hotspot_page_version">Version</string>
+    <string name="hotspot_page_version_unknown">Unknown</string>
+    <string name="hotspot_page_size">Size</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_steps_title">Installation Instructions</string>
+    <string name="hotspot_page_step_1">Tap the download button above</string>
+    <string name="hotspot_page_step_2">Wait for the download to complete</string>
+    <string name="hotspot_page_step_3">Open the downloaded APK file</string>
+    <string name="hotspot_page_step_4">If prompted, enable \"Install from unknown sources\" for your browser</string>
+    <string name="hotspot_page_step_5">Follow the installation prompts</string>
+    <string name="hotspot_page_note_title">Note:</string>
+    <string name="hotspot_page_note_body">If you already have bitchat installed, you may need to uninstall it first before installing this version. Make sure to backup your data if needed.</string>
+    <string name="hotspot_page_apk_missing">APK file not found</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Share bitchat</string>
     <string name="hotspot_intro_title">Offline app sharing</string>

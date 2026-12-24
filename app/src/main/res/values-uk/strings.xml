@@ -1017,6 +1017,23 @@
     <string name="cd_bridged_message">Надійшло через міст mesh</string>
     <string name="cd_bridged_peers">Людей за мостом: %1$d</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Завантажити bitchat</string>
+    <string name="hotspot_page_subtitle">Безпечне спілкування через mesh</string>
+    <string name="hotspot_page_version">Версія</string>
+    <string name="hotspot_page_version_unknown">Невідома</string>
+    <string name="hotspot_page_size">Розмір</string>
+    <string name="hotspot_page_size_mb">%1$d МБ</string>
+    <string name="hotspot_page_steps_title">Інструкція зі встановлення</string>
+    <string name="hotspot_page_step_1">Торкніться кнопки завантаження вище</string>
+    <string name="hotspot_page_step_2">Дочекайтеся завершення завантаження</string>
+    <string name="hotspot_page_step_3">Відкрийте завантажений файл APK</string>
+    <string name="hotspot_page_step_4">Якщо з’явиться запит, увімкніть «Встановлювати невідомі додатки» для свого браузера</string>
+    <string name="hotspot_page_step_5">Дотримуйтеся вказівок зі встановлення</string>
+    <string name="hotspot_page_note_title">Зверніть увагу:</string>
+    <string name="hotspot_page_note_body">Якщо bitchat уже встановлено, можливо, доведеться спочатку видалити його, а потім встановити цю версію. За потреби зробіть резервну копію даних.</string>
+    <string name="hotspot_page_apk_missing">Файл APK не знайдено</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Поділитися bitchat</string>
     <string name="hotspot_intro_title">Застосунок без інтернету</string>

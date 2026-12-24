@@ -1006,6 +1006,23 @@
     <string name="cd_bridged_message">Arrivé par un pont mesh</string>
     <string name="cd_bridged_peers">Personnes de l\'autre côté du pont : %1$d</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Télécharger bitchat</string>
+    <string name="hotspot_page_subtitle">Messagerie mesh sécurisée</string>
+    <string name="hotspot_page_version">Version</string>
+    <string name="hotspot_page_version_unknown">Inconnue</string>
+    <string name="hotspot_page_size">Taille</string>
+    <string name="hotspot_page_size_mb">%1$d Mo</string>
+    <string name="hotspot_page_steps_title">Instructions d\'installation</string>
+    <string name="hotspot_page_step_1">Touche le bouton de téléchargement ci-dessus</string>
+    <string name="hotspot_page_step_2">Attends la fin du téléchargement</string>
+    <string name="hotspot_page_step_3">Ouvre le fichier APK téléchargé</string>
+    <string name="hotspot_page_step_4">Si on te le demande, active « Installation d\'applis inconnues » pour ton navigateur</string>
+    <string name="hotspot_page_step_5">Suis les étapes d\'installation</string>
+    <string name="hotspot_page_note_title">Remarque :</string>
+    <string name="hotspot_page_note_body">Si bitchat est déjà installé, tu devras peut-être d\'abord le désinstaller avant d\'installer cette version. Pense à sauvegarder tes données si besoin.</string>
+    <string name="hotspot_page_apk_missing">Fichier APK introuvable</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Partager bitchat</string>
     <string name="hotspot_intro_title">Partage de l\'appli hors ligne</string>

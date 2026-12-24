@@ -1039,6 +1039,23 @@
     <string name="cd_bridged_message">وصلت عبر جسر mesh</string>
     <string name="cd_bridged_peers">الأشخاص عبر الجسر: %1$d</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">تنزيل bitchat</string>
+    <string name="hotspot_page_subtitle">مراسلة آمنة عبر شبكة mesh</string>
+    <string name="hotspot_page_version">الإصدار</string>
+    <string name="hotspot_page_version_unknown">غير معروف</string>
+    <string name="hotspot_page_size">الحجم</string>
+    <string name="hotspot_page_size_mb">%1$d ميغابايت</string>
+    <string name="hotspot_page_steps_title">تعليمات التثبيت</string>
+    <string name="hotspot_page_step_1">اضغط على زر التنزيل أعلاه</string>
+    <string name="hotspot_page_step_2">انتظر حتى يكتمل التنزيل</string>
+    <string name="hotspot_page_step_3">افتح ملف APK الذي تم تنزيله</string>
+    <string name="hotspot_page_step_4">إذا طُلب منك ذلك، فعّل «تثبيت التطبيقات غير المعروفة» لمتصفحك</string>
+    <string name="hotspot_page_step_5">اتبع خطوات التثبيت التي تظهر لك</string>
+    <string name="hotspot_page_note_title">ملاحظة:</string>
+    <string name="hotspot_page_note_body">إذا كان bitchat مثبّتًا لديك بالفعل، فقد تحتاج إلى إزالته أولًا قبل تثبيت هذا الإصدار. احرص على نسخ بياناتك احتياطيًا إذا لزم الأمر.</string>
+    <string name="hotspot_page_apk_missing">لم يتم العثور على ملف APK</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">مشاركة bitchat</string>
     <string name="hotspot_intro_title">مشاركة التطبيق بدون إنترنت</string>
