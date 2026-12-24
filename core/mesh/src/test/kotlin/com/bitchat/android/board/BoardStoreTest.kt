@@ -127,6 +127,24 @@ class BoardStoreTest {
     }
 
     @Test
+    fun `deletions of unknown notices still count towards the limit after a restart`() {
+        val before = openStore()
+        (1..5).forEach { before.offer(author.tombstone(it)) }
+        before.offer(other.post(10))
+        before.offer(other.tombstone(10))
+        scheduler.advanceUntilIdle()
+
+        val store = openStore()
+        (6..10).forEach { store.offer(author.tombstone(it)) }
+        (11..15).forEach { store.offer(other.tombstone(it)) }
+
+        val byAuthor = store.syncCandidates().map { BoardWire.decode(it.payload) as BoardTombstone }
+            .groupingBy { it.isBy(author.publicKey) }.eachCount()
+        assertEquals(BoardStore.MAX_ORPHAN_TOMBSTONES_PER_AUTHOR, byAuthor[true])
+        assertEquals("The one for a notice we had does not count", 6, byAuthor[false])
+    }
+
+    @Test
     fun `a deletion dated far ahead is not kept for longer than any notice lasts`() {
         val store = openStore()
         assertEquals(ACCEPTED, store.offer(author.tombstone(1, deletedAtMs = Long.MAX_VALUE)))

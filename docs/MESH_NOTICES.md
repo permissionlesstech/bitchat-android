@@ -47,7 +47,7 @@ relayed unless it is invalid, expired, deleted, or dated impossibly (more than o
 - A tombstone needs the key of the notice it deletes. It is kept until the notice would have expired,
   so that old copies stay deleted.
 - A tombstone for an unknown notice is kept for up to 7 days, at most 100 of them and 5 per author. It
-  only keeps out a notice by the same author.
+  only keeps out a notice by the same author. The limits still count it after a restart, unlike on iOS.
 - Stored in `no_backup/board/notices.bin`, unencrypted because the contents are public. Signatures are
   checked again when it is read. A panic wipe clears it.
 - Wear OS checks and relays notices but keeps none.

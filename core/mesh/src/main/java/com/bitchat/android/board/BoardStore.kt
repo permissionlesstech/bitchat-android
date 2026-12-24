@@ -61,6 +61,9 @@ class BoardStore internal constructor(
         val isOrphan: Boolean
     )
 
+    /** One packet as it is in the file. */
+    private class SavedEntry(val packetBytes: ByteArray, val retainUntilMs: Long, val isOrphan: Boolean)
+
     private val lock = Any()
     private var isLoaded = false
     private val storedPosts = ArrayList<StoredPost>()
@@ -126,12 +129,12 @@ class BoardStore internal constructor(
         wire: BoardWire,
         packet: BitchatPacket,
         nowMs: Long,
-        savedRetainUntilMs: Long? = null
+        saved: SavedEntry? = null
     ): BoardIngestResult {
         pruneLocked(nowMs)
         return when (wire) {
             is BoardPost -> ingestPostLocked(wire, packet, nowMs)
-            is BoardTombstone -> ingestTombstoneLocked(wire, packet, nowMs, savedRetainUntilMs)
+            is BoardTombstone -> ingestTombstoneLocked(wire, packet, nowMs, saved)
         }
     }
 
@@ -157,7 +160,7 @@ class BoardStore internal constructor(
         tombstone: BoardTombstone,
         packet: BitchatPacket,
         nowMs: Long,
-        savedRetainUntilMs: Long?
+        saved: SavedEntry?
     ): BoardIngestResult {
         // Compared by author as well: a forged deletion of someone else's notice must not keep
         // out the real one.
@@ -177,7 +180,7 @@ class BoardStore internal constructor(
                 if (!tombstone.deletes(target.post)) return BoardIngestResult.REJECTED
                 target.post.expiresAtMs.toLong()
             }
-            savedRetainUntilMs != null -> minOf(savedRetainUntilMs, longestRetentionMs)
+            saved != null -> minOf(saved.retainUntilMs, longestRetentionMs)
             else -> longestRetentionMs
         }
         if (retainUntilMs <= nowMs) return BoardIngestResult.REJECTED
@@ -186,7 +189,7 @@ class BoardStore internal constructor(
             storedPosts.remove(target)
             storedTombstones.removeAll { it.tombstone.postID.contentEquals(tombstone.postID) }
         }
-        val isOrphan = target == null && savedRetainUntilMs == null
+        val isOrphan = target == null && saved?.isOrphan != false
         storedTombstones.add(StoredTombstone(tombstone, packet, retainUntilMs, isOrphan))
         if (isOrphan) {
             evictOldestOrphansLocked(MAX_ORPHAN_TOMBSTONES_PER_AUTHOR) { it.isBy(tombstone.authorSigningKey) }
@@ -215,33 +218,34 @@ class BoardStore internal constructor(
         } catch (e: IOException) {
             Log.w(TAG, "Could not read saved notices: ${e.javaClass.simpleName}")
             emptyList()
-        }.mapNotNull { (retainUntilMs, bytes) ->
-            val packet = BitchatPacket.fromBinaryData(bytes)
+        }.mapNotNull { entry ->
+            val packet = BitchatPacket.fromBinaryData(entry.packetBytes)
                 ?.takeIf { it.type == MessageType.BOARD_POST.value } ?: return@mapNotNull null
             val wire = BoardWire.decode(packet.payload)?.takeIf { it.hasValidSignature() }
                 ?: return@mapNotNull null
-            Triple(wire, packet, retainUntilMs)
+            Triple(wire, packet, entry)
         }
         synchronized(lock) {
             if (isLoaded) return
             isLoaded = true
             val nowMs = clockMs()
-            for ((wire, packet, retainUntilMs) in saved) ingestLocked(wire, packet, nowMs, retainUntilMs)
+            for ((wire, packet, entry) in saved) ingestLocked(wire, packet, nowMs, entry)
             changedLocked()
         }
     }
 
-    private fun readFile(): List<Pair<Long, ByteArray>> {
+    private fun readFile(): List<SavedEntry> {
         if (!file.exists() || file.length() > MAX_FILE_BYTES) return emptyList()
-        val entries = ArrayList<Pair<Long, ByteArray>>()
+        val entries = ArrayList<SavedEntry>()
         val bytes = file.readBytes()
         DataInputStream(ByteArrayInputStream(bytes)).use { input ->
             if (input.available() < 5 || input.readInt() != MAGIC || input.readByte() != VERSION) return emptyList()
-            while (input.available() >= Long.SIZE_BYTES + Int.SIZE_BYTES) {
+            while (input.available() >= ENTRY_HEADER_BYTES) {
                 val retainUntilMs = input.readLong()
+                val isOrphan = input.readBoolean()
                 val length = input.readInt()
                 if (length !in 1..input.available()) break
-                entries.add(retainUntilMs to ByteArray(length).also(input::readFully))
+                entries.add(SavedEntry(ByteArray(length).also(input::readFully), retainUntilMs, isOrphan))
             }
         }
         return entries
@@ -249,8 +253,8 @@ class BoardStore internal constructor(
 
     private fun save() = synchronized(fileLock) {
         val entries = synchronized(lock) {
-            storedPosts.map { it.post.expiresAtMs.toLong() to it.packet } +
-                storedTombstones.map { it.retainUntilMs to it.packet }
+            storedPosts.map { Triple(it.packet, it.post.expiresAtMs.toLong(), false) } +
+                storedTombstones.map { Triple(it.packet, it.retainUntilMs, it.isOrphan) }
         }
         val temporary = File("${file.path}.tmp")
         try {
@@ -263,9 +267,10 @@ class BoardStore internal constructor(
             DataOutputStream(bytes).use { output ->
                 output.writeInt(MAGIC)
                 output.writeByte(VERSION.toInt())
-                for ((retainUntilMs, packet) in entries) {
+                for ((packet, retainUntilMs, isOrphan) in entries) {
                     val encoded = packet.toBinaryData(padding = false) ?: continue
                     output.writeLong(retainUntilMs)
+                    output.writeBoolean(isOrphan)
                     output.writeInt(encoded.size)
                     output.write(encoded)
                 }
@@ -295,6 +300,8 @@ class BoardStore internal constructor(
 
         private const val MAGIC = 0x42434E42 // "BCNB"
         private const val VERSION: Byte = 1
+        /** When it can be forgotten, whether it is an orphan, and how long the packet is. */
+        private const val ENTRY_HEADER_BYTES = Long.SIZE_BYTES + 1 + Int.SIZE_BYTES
         private const val MAX_FILE_BYTES = 4 * 1024 * 1024L
 
         fun open(context: Context): BoardStore =
