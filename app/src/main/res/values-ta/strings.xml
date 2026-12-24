@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">வரைபடத்தில் இடத்தைத் தேர்ந்தெடுக்கவும் அல்லது ஜியோஹாஷை எழுதவும்</string>
 
     <string name="skip">தவிர்</string>
-    <string name="first_hop_no_signal">சிக்னல் இல்லை</string>
     <string name="first_hop_hi">ஹாய்</string>
     <string name="first_hop_reply">ஹேய்!</string>
     <string name="first_hop_hops">4 தாவல்கள் ✓✓</string>
     <string name="first_hop_send_title">சிக்னல் இல்லையா?\nஇருந்தாலும் ஹாய் சொல்லுங்கள்.</string>
-    <string name="first_hop_send_body">உங்களைச் சுற்றி ஃபோன்கள் உள்ளன.</string>
+    <string name="first_hop_send_body">இணையம் இல்லாமலும் bitchat செயல்படும்.</string>
     <string name="first_hop_send_keep_holding">பொத்தான் நிரம்பும் வரை அழுத்திப் பிடிக்கவும்.</string>
     <string name="first_hop_sending">ஒரு ஃபோனிலிருந்து மற்றொன்றுக்குச் செல்கிறது.</string>
     <string name="first_hop_send_action">அனுப்ப அழுத்திப் பிடிக்கவும்</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">புகைப்படம்</string>
     <string name="reply_preview_voice">குரல் செய்தி</string>
     <string name="reply_preview_file">கோப்பு</string>
+    <string name="reply_preview_video">வீடியோ</string>
     <string name="action_save_photo_title">புகைப்படத்தைச் சேமி</string>
     <string name="action_save_file_title">கோப்பைச் சேமி</string>
     <string name="action_view_profile">சுயவிவரத்தைப் பார்</string>
@@ -1127,4 +1127,55 @@
     <string name="startup_error_failed">bitchat ஐத் தொடங்க முடியவில்லை. மீண்டும் முயலவும்.</string>
     <string name="composer_talking_now">%1$s இப்போது பேசுகிறார்</string>
     <string name="cd_mention_person">%1$s ஐக் குறிப்பிடவும்</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">வீடியோ</string>
+    <string name="video_live_badge">நேரலை</string>
+    <string name="video_joining_live">நேரலையில் இணைகிறது…</string>
+    <string name="video_weak_signal">பலவீனமான சிக்னல்</string>
+    <string name="video_weak_signal_reconnecting">பலவீனமான சிக்னல் · ஈடுகட்டுகிறது</string>
+    <string name="video_reconnecting">மீண்டும் இணைக்கிறது…</string>
+    <string name="video_live_ended">நேரலை வீடியோ முடிந்தது</string>
+    <string name="video_live_ended_by">%1$s ஸ்ட்ரீமை முடித்தார்</string>
+    <string name="video_watch_replay">பதிவைப் பார்க்கவும்</string>
+    <string name="video_live_rate">mesh வழியாக %1$.1f kbps</string>
+    <string name="video_unavailable">வீடியோ கிடைக்கவில்லை</string>
+    <string name="video_too_short">வீடியோ மிகவும் சிறியது</string>
+    <string name="video_prepare_failed">இந்த வீடியோவை mesh-க்குத் தயார் செய்ய முடியவில்லை</string>
+    <string name="video_camera_failed">கேமரா அல்லது வீடியோ என்கோடர் கிடைக்கவில்லை</string>
+    <string name="video_trimmed">நீண்ட வீடியோ அதன் முதல் நிமிடத்திற்குக் குறைக்கப்பட்டது</string>
+    <string name="video_camera_permission">புகைப்படங்களும் வீடியோக்களும் எடுக்க கேமரா அணுகல் தேவை</string>
+    <string name="video_grant_camera">கேமராவை அனுமதி</string>
+    <string name="video_preparing">வீடியோ தயாராகிறது…</string>
+    <string name="video_finishing">முடிக்கிறது…</string>
+    <string name="video_mode_clip">வீடியோ</string>
+    <string name="video_live_nobody_nearby">நேரலையைப் பார்க்க அருகில் யாரும் இல்லை. அதற்குப் பதிலாக ஒரு கிளிப் பதிவாகும்.</string>
+    <string name="video_live_not_in_chat">இந்த அரட்டையில் இன்னும் நேரலை சாத்தியமில்லை. அதற்குப் பதிலாக ஒரு கிளிப் பதிவாகும்.</string>
+    <string name="video_live_busy">%1$s ஏற்கனவே mesh-இல் நேரலையில் உள்ளார்</string>
+    <string name="video_quality_low">குறைவு</string>
+    <string name="video_quality_medium">நடுத்தரம்</string>
+    <string name="video_quality_high">உயர்</string>
+    <string name="video_quality_low_hint">Bluetooth மற்றும் பல ஹாப்களுக்குச் சிறந்தது</string>
+    <string name="video_quality_medium_hint">ஒன்று அல்லது இரண்டு Bluetooth ஹாப்கள்</string>
+    <string name="video_quality_high_hint">Wi-Fi Aware பியர்கள் மட்டும்</string>
+    <string name="cd_video">வீடியோ</string>
+    <string name="cd_save_video">வீடியோவைச் சேமி</string>
+    <string name="cd_share_video">வீடியோவைப் பகிர்</string>
+    <string name="cd_play_video">வீடியோவை இயக்கு</string>
+    <string name="cd_pause_video">வீடியோவை இடைநிறுத்து</string>
+    <string name="cd_mute">ஒலியடக்கு</string>
+    <string name="cd_unmute">ஒலியை இயக்கு</string>
+    <string name="cd_switch_camera">கேமராவை மாற்று</string>
+    <string name="camera_mode_photo">புகைப்படம்</string>
+    <string name="camera_hint_hold">புகைப்படத்திற்குத் தட்டவும் · வீடியோவிற்கு அழுத்திப் பிடிக்கவும்</string>
+    <string name="camera_hint_lock">பதிவைத் தொடர வலதுபுறம் இழுக்கவும்</string>
+    <string name="media_tray_gallery">கேலரி</string>
+    <string name="media_tray_gallery_hint">புகைப்படங்கள் &amp; வீடியோக்கள்</string>
+    <string name="media_tray_go_live">நேரலைக்குச் செல்</string>
+    <string name="media_tray_live_hint">இந்த அரட்டைக்கு ஒளிபரப்பு</string>
+    <string name="media_tray_clip_hint">ஒரு சிறிய கிளிப்பைப் பதிவுசெய்</string>
+    <string name="cd_retake_photo">மீண்டும் எடு</string>
+    <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
+    <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
+    <string name="cd_stop_recording">பதிவை நிறுத்து</string>
 </resources>

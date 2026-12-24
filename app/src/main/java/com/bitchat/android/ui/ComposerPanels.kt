@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,8 +63,14 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.ui.media.PicturePill
+import com.bitchat.android.ui.media.ViewerBackdrop
+import com.bitchat.android.ui.media.ViewerContent
+import com.bitchat.android.ui.media.formatVideoDuration
+import com.bitchat.android.ui.media.rememberVideoPreview
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.util.AppConstants
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -92,10 +100,13 @@ internal fun <T : Any> ComposerPanel(content: T?, body: @Composable (T) -> Unit)
     }
 }
 
-/** What [ComposerAttachmentCard] shows: the attachment, or null while it is still being prepared. */
-internal data class ShownAttachment(val attachment: ComposerAttachment?)
+/**
+ * What [ComposerAttachmentCard] shows: the attachment, or null while it is still being prepared.
+ * [preparing] then says what it will be, once that is known.
+ */
+internal data class ShownAttachment(val attachment: ComposerAttachment?, val preparing: AttachmentKind? = null)
 
-/** The photo or file about to be sent, and who gets it. */
+/** The photo, video or file about to be sent, and who gets it. */
 @Composable
 internal fun ComposerAttachmentCard(
     shown: ShownAttachment,
@@ -109,6 +120,8 @@ internal fun ComposerAttachmentCard(
         PaperSwap(attachment, alignment = Alignment.Center) { shownAttachment ->
             if (shownAttachment?.kind == AttachmentKind.Photo) {
                 AttachmentPhoto(shownAttachment.path)
+            } else if (shownAttachment?.kind == AttachmentKind.Video) {
+                AttachmentVideo(shownAttachment.path)
             } else {
                 Box(
                     modifier = Modifier
@@ -128,11 +141,15 @@ internal fun ComposerAttachmentCard(
             Text(
                 text = when (attachment?.kind) {
                     AttachmentKind.Photo -> stringResource(R.string.remote_media_photo)
+                    AttachmentKind.Video -> stringResource(R.string.media_type_video)
                     AttachmentKind.File -> remember(attachment.path) {
                         val file = File(attachment.path)
                         "${file.name} · ${FileUtils.formatFileSize(file.length())}"
                     }
-                    null -> stringResource(R.string.remote_media_loading)
+                    null -> stringResource(
+                        if (shown.preparing == AttachmentKind.Video) R.string.video_preparing
+                        else R.string.remote_media_loading
+                    )
                 },
                 style = MaterialTheme.typography.titleSmall,
                 color = palette.ink,
@@ -193,6 +210,39 @@ private fun AttachmentPhoto(path: String) {
     }
 }
 
+@Composable
+private fun AttachmentVideo(path: String) {
+    val preview = rememberVideoPreview(path)
+    Box(
+        Modifier
+            .size(AttachmentPhotoSize)
+            .clip(PaperShapes.Well)
+            .background(ViewerBackdrop)
+    ) {
+        AnimatedVisibility(visible = preview?.thumbnail != null, enter = fadeIn(tween(BitchatMotion.STANDARD_MS))) {
+            preview?.thumbnail?.let { frame ->
+                Image(
+                    bitmap = remember(frame) { frame.asImageBitmap() },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        PicturePill(Modifier.align(Alignment.BottomStart).padding(6.dp)) {
+            Icon(PaperIcons.Video, contentDescription = null, tint = ViewerContent, modifier = Modifier.size(12.dp))
+            PaperReveal(preview?.durationMs, style = PaperRevealStyle.Inline) { durationMs ->
+                Text(
+                    text = formatVideoDuration(durationMs),
+                    style = PaperType.monoLabel,
+                    color = ViewerContent,
+                    modifier = Modifier.padding(start = 5.dp)
+                )
+            }
+        }
+    }
+}
+
 /** Says why a tap came to nothing and, where only the system settings help, opens them. */
 @Composable
 internal fun ComposerProblemCard(problem: ComposerProblem, modifier: Modifier = Modifier) {
@@ -241,7 +291,7 @@ internal fun ComposerProblemCard(problem: ComposerProblem, modifier: Modifier = 
     }
 }
 
-/** A photo, voice note or file is held back until [name]'s phone answers. */
+/** A photo, video, voice note or file is held back until [name]'s phone answers. */
 @Composable
 internal fun ComposerWaitingCard(name: String, modifier: Modifier = Modifier) {
     ComposerCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {

@@ -313,10 +313,16 @@ fun ChatScreen(
                                 forceScrollToBottom = !forceScrollToBottom
                             }
                         },
+                        onStreamEnded = { peer, channel, path ->
+                            viewModel.sendStreamRecording(peer, channel, path) {
+                                forceScrollToBottom = !forceScrollToBottom
+                            }
+                        },
                         attachment = attachment,
                         onAttach = viewModel::attach,
                         onRemoveAttachment = { viewModel.removeAttachment(null, currentChannel) },
                         recorderFactory = viewModel::createVoiceRecorder,
+                        videoActions = viewModel.videoComposerActions,
                         commandContext = CommandContext(
                             isChannel = currentChannel != null,
                             isLocation = currentChannel == null && selectedLocationChannel is ChannelID.Location
@@ -530,6 +536,9 @@ fun ChatInputSection(
     onMessageTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
+    /** Gets the chat the camera was opened in, which may no longer be this one. */
+    /** Gets the recording of a live stream once it is over. */
+    onStreamEnded: (peerID: String?, channel: String?, path: String) -> Unit = { _, _, _ -> },
     commandContext: CommandContext,
     /** The names an `@` can complete to in this chat, best first. Asked for while one is typed. */
     mentionCandidates: () -> List<String>,
@@ -540,12 +549,13 @@ fun ChatInputSection(
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
+    videoActions: com.bitchat.android.ui.media.VideoComposerActions? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
     onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
     onOpenWalkieTalkie: (() -> Unit)? = null,
     isPrivatePeerTalking: Boolean = false,
-    /** The photo or file waiting to be sent with the text. */
+    /** The photo, video or file waiting to be sent with the text. */
     attachment: ComposerAttachment? = null,
     /** Gets the chat it was chosen in, which may no longer be this one. */
     onAttach: (peerID: String?, channel: String?, ComposerAttachment) -> Unit = { _, _, _ -> },
@@ -554,7 +564,7 @@ fun ChatInputSection(
     recipientName: String? = null,
     /** Files travel over the mesh only, so not to groups or to people out of range. */
     canSendFiles: Boolean = true,
-    /** A photo, voice note or file for [recipientName] waits for a secure connection. */
+    /** A photo, video, voice note or file for [recipientName] waits for a secure connection. */
     isMediaWaiting: Boolean = false,
     /** The message being replied to, shown above the field until it is sent or cancelled. */
     replyTarget: com.bitchat.android.model.ReplyTarget? = null,
@@ -578,6 +588,10 @@ fun ChatInputSection(
         onProblem = { problem = it },
         onReady = onAttach
     )
+
+    val attachmentRecipient = (recipientName ?: currentChannel)
+        ?.let { stringResource(R.string.attachment_to, it) }
+        ?: stringResource(R.string.attachment_to_nearby)
 
     // Suggestions belong to text typed here. Anything else that fills the field, such as a draft
     // or clearing it after sending, shows none.
@@ -701,13 +715,11 @@ fun ChatInputSection(
             }
             // In here too, so on a short screen the photo shrinks and the field does not.
             ComposerPanel(
-                ShownAttachment(attachment).takeIf { attachment != null || attachmentPicker.isPreparing }
+                ShownAttachment(attachment, attachmentPicker.preparing).takeIf { attachment != null || attachmentPicker.isPreparing }
             ) {
                 ComposerAttachmentCard(
                     shown = it,
-                    recipient = (recipientName ?: currentChannel)
-                        ?.let { name -> stringResource(R.string.attachment_to, name) }
-                        ?: stringResource(R.string.attachment_to_nearby),
+                    recipient = attachmentRecipient,
                     onRemove = onRemoveAttachment
                 )
             }
@@ -745,7 +757,10 @@ fun ChatInputSection(
             focusRequestKey = replyTarget?.messageID,
             onSend = onSend,
             onSendVoiceNote = onSendVoiceNote,
+            onStreamEnded = onStreamEnded,
+            onAttach = onAttach,
             attachmentPicker = attachmentPicker,
+            attachmentRecipient = attachmentRecipient,
             canSendFiles = canSendFiles,
             hasAttachment = attachment != null,
             onProblem = { problem = it },
@@ -755,6 +770,7 @@ fun ChatInputSection(
             showMediaButtons = showMediaButtons,
             mentionPeerIdentities = mentionPeerIdentities,
             recorderFactory = recorderFactory,
+            videoActions = videoActions,
             activePublicTalker = activePublicTalker,
             showBridgeScopeToggle = showBridgeScopeToggle,
             bridgeNearbyOnly = bridgeNearbyOnly,

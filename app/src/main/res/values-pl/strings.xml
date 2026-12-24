@@ -266,12 +266,11 @@
     <string name="channels_teleport_subtitle">Wybierz miejsce na mapie lub wpisz geohash</string>
 
     <string name="skip">Pomiń</string>
-    <string name="first_hop_no_signal">Brak zasięgu</string>
     <string name="first_hop_hi">cześć</string>
     <string name="first_hop_reply">hej!</string>
     <string name="first_hop_hops">4 przeskoki ✓✓</string>
     <string name="first_hop_send_title">Brak zasięgu?\nI tak się przywitaj.</string>
-    <string name="first_hop_send_body">Wokół ciebie jest pełno telefonów.</string>
+    <string name="first_hop_send_body">bitchat działa też bez internetu.</string>
     <string name="first_hop_send_keep_holding">Przytrzymaj, aż przycisk się wypełni.</string>
     <string name="first_hop_sending">Wędruje od telefonu do telefonu.</string>
     <string name="first_hop_send_action">Przytrzymaj, aby wysłać</string>
@@ -622,6 +621,7 @@
     <string name="reply_preview_photo">Zdjęcie</string>
     <string name="reply_preview_voice">Wiadomość głosowa</string>
     <string name="reply_preview_file">Plik</string>
+    <string name="reply_preview_video">Wideo</string>
     <string name="action_save_photo_title">Zapisz zdjęcie</string>
     <string name="action_save_file_title">Zapisz plik</string>
     <string name="action_view_profile">Zobacz profil</string>
@@ -1149,4 +1149,55 @@
     <string name="startup_error_failed">Nie udało się uruchomić bitchat. Spróbuj ponownie.</string>
     <string name="composer_talking_now">%1$s teraz mówi</string>
     <string name="cd_mention_person">Wspomnij: %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Wideo</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Dołączanie do transmisji…</string>
+    <string name="video_weak_signal">Słaby sygnał</string>
+    <string name="video_weak_signal_reconnecting">Słaby sygnał · nadrabianie</string>
+    <string name="video_reconnecting">Ponowne łączenie…</string>
+    <string name="video_live_ended">Transmisja na żywo zakończona</string>
+    <string name="video_live_ended_by">%1$s zakończył(a) transmisję</string>
+    <string name="video_watch_replay">Obejrzyj nagranie</string>
+    <string name="video_live_rate">%1$.1f kbps przez sieć mesh</string>
+    <string name="video_unavailable">Wideo niedostępne</string>
+    <string name="video_too_short">Wideo jest za krótkie</string>
+    <string name="video_prepare_failed">Nie udało się przygotować tego wideo dla sieci mesh</string>
+    <string name="video_camera_failed">Kamera lub koder wideo niedostępne</string>
+    <string name="video_trimmed">Długie wideo przycięte do pierwszej minuty</string>
+    <string name="video_camera_permission">Dostęp do kamery jest potrzebny do robienia zdjęć i filmów</string>
+    <string name="video_grant_camera">Zezwól na kamerę</string>
+    <string name="video_preparing">Przygotowywanie filmu…</string>
+    <string name="video_finishing">Kończenie…</string>
+    <string name="video_mode_clip">WIDEO</string>
+    <string name="video_live_nobody_nearby">W pobliżu nie ma nikogo, kto mógłby oglądać na żywo. Zamiast tego zostanie nagrany klip.</string>
+    <string name="video_live_not_in_chat">Transmisja na żywo nie jest jeszcze możliwa w tym czacie. Zamiast tego zostanie nagrany klip.</string>
+    <string name="video_live_busy">%1$s już nadaje na żywo w sieci mesh</string>
+    <string name="video_quality_low">Niska</string>
+    <string name="video_quality_medium">Średnia</string>
+    <string name="video_quality_high">Wysoka</string>
+    <string name="video_quality_low_hint">Najlepsza dla Bluetooth i wielu przeskoków</string>
+    <string name="video_quality_medium_hint">Jeden lub dwa przeskoki Bluetooth</string>
+    <string name="video_quality_high_hint">Tylko peery Wi-Fi Aware</string>
+    <string name="cd_video">Wideo</string>
+    <string name="cd_save_video">Zapisz wideo</string>
+    <string name="cd_share_video">Udostępnij wideo</string>
+    <string name="cd_play_video">Odtwórz wideo</string>
+    <string name="cd_pause_video">Wstrzymaj wideo</string>
+    <string name="cd_mute">Wycisz</string>
+    <string name="cd_unmute">Wyłącz wyciszenie</string>
+    <string name="cd_switch_camera">Przełącz kamerę</string>
+    <string name="camera_mode_photo">ZDJĘCIE</string>
+    <string name="camera_hint_hold">Dotknij, by zrobić zdjęcie · przytrzymaj, by nagrać wideo</string>
+    <string name="camera_hint_lock">Przesuń w prawo, by nagrywać dalej</string>
+    <string name="media_tray_gallery">Galeria</string>
+    <string name="media_tray_gallery_hint">Zdjęcia i filmy</string>
+    <string name="media_tray_go_live">Nadawaj na żywo</string>
+    <string name="media_tray_live_hint">Transmituj do tego czatu</string>
+    <string name="media_tray_clip_hint">Nagraj krótki klip</string>
+    <string name="cd_retake_photo">Powtórz</string>
+    <string name="photo_capture_failed">Nie udało się zrobić zdjęcia</string>
+    <string name="cd_shutter">Zrób zdjęcie lub nagraj wideo</string>
+    <string name="cd_stop_recording">Zakończ nagrywanie</string>
 </resources>

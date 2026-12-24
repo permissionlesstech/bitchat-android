@@ -1,18 +1,15 @@
 package com.bitchat.android.ui
 
-import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +34,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** A photo belongs to the conversation it was picked in, not to the one shown when it is ready. */
+/** A photo or video belongs to the conversation it was picked in, not to the one shown when it is ready. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class AttachmentPickerTest {
@@ -79,7 +76,7 @@ class AttachmentPickerTest {
                 picker = rememberAttachmentPicker(
                     peerID = null,
                     channel = channel,
-                    preparePhoto = { _, _ -> prepared() },
+                    prepareMedia = { _, _ -> prepared() },
                     onProblem = { problems += it },
                     onReady = { peerID, toChannel, attachment -> sent += Triple(peerID, toChannel, attachment) }
                 )
@@ -88,7 +85,7 @@ class AttachmentPickerTest {
     }
 
     private fun choosePhoto() {
-        compose.runOnIdle { picker.pickPhoto() }
+        compose.runOnIdle { picker.pickFromGallery(true) }
         compose.waitForIdle()
         val request = launchedRequest
         assertNotNull(request)
@@ -107,7 +104,7 @@ class AttachmentPickerTest {
     @Test
     fun `leaving the channel while a photo is prepared does not make it public`() {
         val prepared = CountDownLatch(1)
-        setContent { prepared.await(); PreparedAttachment("photo.jpg") }
+        setContent { prepared.await(); PreparedAttachment(ComposerAttachment("photo.jpg", AttachmentKind.Photo)) }
 
         choosePhoto()
         compose.runOnIdle { assertTrue(picker.isPreparing) }
@@ -133,53 +130,5 @@ class AttachmentPickerTest {
 
         assertEquals(listOf(ComposerProblem.PhotoUnreadable), problems)
         assertTrue(sent.isEmpty())
-    }
-
-    private fun answerCameraRequest(granted: Boolean) {
-        val app = RuntimeEnvironment.getApplication()
-        val result = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
-        if (granted) shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
-        val request = launchedRequest!!
-        launchedRequest = null
-        compose.runOnIdle {
-            pickers.activityResultRegistry.dispatchResult(
-                request, Activity.RESULT_OK,
-                Intent()
-                    .putExtra(
-                        ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSIONS,
-                        arrayOf(Manifest.permission.CAMERA)
-                    )
-                    .putExtra(
-                        ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSION_GRANT_RESULTS,
-                        intArrayOf(result)
-                    )
-            )
-        }
-        compose.waitForIdle()
-    }
-
-    @Test
-    fun `allowing the camera for the first time goes on to the camera`() {
-        setContent { PreparedAttachment("photo.jpg") }
-        compose.runOnIdle { picker.takePhoto() }
-        assertNotNull(launchedRequest)
-
-        answerCameraRequest(granted = true)
-
-        // There is no file provider in unit tests, so the attempt itself is what shows.
-        assertEquals(listOf(ComposerProblem.CameraUnavailable), problems)
-    }
-
-    @Test
-    fun `the final no to the camera says that settings are needed`() {
-        val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
-        packages.setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
-        setContent { PreparedAttachment("photo.jpg") }
-        compose.runOnIdle { picker.takePhoto() }
-        packages.setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, false)
-
-        answerCameraRequest(granted = false)
-
-        assertEquals(listOf(ComposerProblem.CameraBlocked), problems)
     }
 }

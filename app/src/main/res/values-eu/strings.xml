@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Aukeratu leku bat mapan edo idatzi geohash bat</string>
 
     <string name="skip">Saltatu</string>
-    <string name="first_hop_no_signal">Seinalerik ez</string>
     <string name="first_hop_hi">kaixo</string>
     <string name="first_hop_reply">aupa!</string>
     <string name="first_hop_hops">4 jauzi ✓✓</string>
     <string name="first_hop_send_title">Seinalerik ez?\nAgurtu hala ere.</string>
-    <string name="first_hop_send_body">Telefonoak dituzu inguruan.</string>
+    <string name="first_hop_send_body">bitchat-ek internetik gabe ere funtzionatzen du.</string>
     <string name="first_hop_send_keep_holding">Eduki sakatuta botoia bete arte.</string>
     <string name="first_hop_sending">Telefonoz telefono doa.</string>
     <string name="first_hop_send_action">Eduki sakatuta bidaltzeko</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">Argazkia</string>
     <string name="reply_preview_voice">Ahots-mezua</string>
     <string name="reply_preview_file">Fitxategia</string>
+    <string name="reply_preview_video">Bideoa</string>
     <string name="action_save_photo_title">Gorde argazkia</string>
     <string name="action_save_file_title">Gorde fitxategia</string>
     <string name="action_view_profile">Ikusi profila</string>
@@ -1127,4 +1127,55 @@
     <string name="startup_error_failed">Ezin izan da bitchat abiarazi. Saiatu berriro.</string>
     <string name="composer_talking_now">%1$s hizketan ari da</string>
     <string name="cd_mention_person">Aipatu %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Bideoa</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Zuzeneko emanaldira sartzen…</string>
+    <string name="video_weak_signal">Seinale ahula</string>
+    <string name="video_weak_signal_reconnecting">Seinale ahula · berreskuratzen</string>
+    <string name="video_reconnecting">Berriro konektatzen…</string>
+    <string name="video_live_ended">Zuzeneko bideoa amaitu da</string>
+    <string name="video_live_ended_by">%1$s erabiltzaileak emanaldia amaitu du</string>
+    <string name="video_watch_replay">Ikusi grabazioa</string>
+    <string name="video_live_rate">%1$.1f kbps mesh bidez</string>
+    <string name="video_unavailable">Bideoa ez dago erabilgarri</string>
+    <string name="video_too_short">Bideoa laburregia da</string>
+    <string name="video_prepare_failed">Ezin izan da bideo hau mesh-erako prestatu</string>
+    <string name="video_camera_failed">Kamera edo bideo-kodetzailea ez dago erabilgarri</string>
+    <string name="video_trimmed">Bideo luzea lehen minutura moztu da</string>
+    <string name="video_camera_permission">Kamerarako sarbidea behar da argazkiak eta bideoak egiteko</string>
+    <string name="video_grant_camera">Baimendu kamera</string>
+    <string name="video_preparing">Bideoa prestatzen…</string>
+    <string name="video_finishing">Amaitzen…</string>
+    <string name="video_mode_clip">BIDEOA</string>
+    <string name="video_live_nobody_nearby">Ez dago inor inguruan zuzenekoa ikusteko. Horren ordez, klip bat grabatuko da.</string>
+    <string name="video_live_not_in_chat">Oraindik ezin da zuzenean eman txat honetan. Horren ordez, klip bat grabatuko da.</string>
+    <string name="video_live_busy">%1$s zuzenean dago dagoeneko mesh sarean</string>
+    <string name="video_quality_low">Baxua</string>
+    <string name="video_quality_medium">Ertaina</string>
+    <string name="video_quality_high">Altua</string>
+    <string name="video_quality_low_hint">Bluetooth eta jauzi askotarako egokiena</string>
+    <string name="video_quality_medium_hint">Bluetooth jauzi bat edo bi</string>
+    <string name="video_quality_high_hint">Wi-Fi Aware peerak soilik</string>
+    <string name="cd_video">Bideoa</string>
+    <string name="cd_save_video">Gorde bideoa</string>
+    <string name="cd_share_video">Partekatu bideoa</string>
+    <string name="cd_play_video">Erreproduzitu bideoa</string>
+    <string name="cd_pause_video">Pausatu bideoa</string>
+    <string name="cd_mute">Desaktibatu audioa</string>
+    <string name="cd_unmute">Aktibatu audioa</string>
+    <string name="cd_switch_camera">Aldatu kamera</string>
+    <string name="camera_mode_photo">ARGAZKIA</string>
+    <string name="camera_hint_hold">Sakatu argazkirako · eutsi bideorako</string>
+    <string name="camera_hint_lock">Irristatu eskuinera grabatzen jarraitzeko</string>
+    <string name="media_tray_gallery">Galeria</string>
+    <string name="media_tray_gallery_hint">Argazkiak eta bideoak</string>
+    <string name="media_tray_go_live">Zuzenean emititu</string>
+    <string name="media_tray_live_hint">Transmititu txat honetara</string>
+    <string name="media_tray_clip_hint">Grabatu klip labur bat</string>
+    <string name="cd_retake_photo">Berriro atera</string>
+    <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
+    <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>
+    <string name="cd_stop_recording">Gelditu grabaketa</string>
 </resources>

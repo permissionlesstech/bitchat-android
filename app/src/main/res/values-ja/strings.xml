@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">地図で場所を選ぶか、geohash を入力</string>
 
     <string name="skip">スキップ</string>
-    <string name="first_hop_no_signal">圏外</string>
     <string name="first_hop_hi">やあ</string>
     <string name="first_hop_reply">やあ！</string>
     <string name="first_hop_hops">4ホップ ✓✓</string>
     <string name="first_hop_send_title">圏外でも\nあいさつしよう。</string>
-    <string name="first_hop_send_body">まわりにはスマホがたくさんあります。</string>
+    <string name="first_hop_send_body">bitchat はインターネットなしでも使えます。</string>
     <string name="first_hop_send_keep_holding">ボタンがいっぱいになるまで長押ししてください。</string>
     <string name="first_hop_sending">スマホからスマホへ届けています。</string>
     <string name="first_hop_send_action">長押しで送信</string>
@@ -595,6 +594,7 @@
     <string name="reply_preview_photo">写真</string>
     <string name="reply_preview_voice">音声メッセージ</string>
     <string name="reply_preview_file">ファイル</string>
+    <string name="reply_preview_video">動画</string>
     <string name="action_save_photo_title">写真を保存</string>
     <string name="action_save_file_title">ファイルを保存</string>
     <string name="action_view_profile">プロフィールを見る</string>
@@ -1116,4 +1116,55 @@
     <string name="startup_error_failed">bitchat を起動できませんでした。もう一度お試しください。</string>
     <string name="composer_talking_now">%1$s が話しています</string>
     <string name="cd_mention_person">%1$s をメンション</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">動画</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">ライブに参加中…</string>
+    <string name="video_weak_signal">信号が弱い</string>
+    <string name="video_weak_signal_reconnecting">信号が弱い · 追いつき中</string>
+    <string name="video_reconnecting">再接続中…</string>
+    <string name="video_live_ended">ライブ動画が終了しました</string>
+    <string name="video_live_ended_by">%1$s が配信を終了しました</string>
+    <string name="video_watch_replay">録画を見る</string>
+    <string name="video_live_rate">mesh 経由で %1$.1f kbps</string>
+    <string name="video_unavailable">動画を利用できません</string>
+    <string name="video_too_short">動画が短すぎます</string>
+    <string name="video_prepare_failed">この動画を mesh 用に準備できませんでした</string>
+    <string name="video_camera_failed">カメラまたは動画エンコーダーを利用できません</string>
+    <string name="video_trimmed">長い動画は最初の 1 分にカットされました</string>
+    <string name="video_camera_permission">写真や動画を撮るにはカメラへのアクセスが必要です</string>
+    <string name="video_grant_camera">カメラを許可</string>
+    <string name="video_preparing">動画を準備中…</string>
+    <string name="video_finishing">仕上げ中…</string>
+    <string name="video_mode_clip">動画</string>
+    <string name="video_live_nobody_nearby">ライブを見られる人が近くにいません。代わりにクリップを録画します。</string>
+    <string name="video_live_not_in_chat">このチャットではまだライブ配信できません。代わりにクリップを録画します。</string>
+    <string name="video_live_busy">%1$s がすでに mesh でライブ配信中です</string>
+    <string name="video_quality_low">低</string>
+    <string name="video_quality_medium">中</string>
+    <string name="video_quality_high">高</string>
+    <string name="video_quality_low_hint">Bluetooth や多数のホップに最適</string>
+    <string name="video_quality_medium_hint">Bluetooth で 1〜2 ホップ</string>
+    <string name="video_quality_high_hint">Wi-Fi Aware ピアのみ</string>
+    <string name="cd_video">動画</string>
+    <string name="cd_save_video">動画を保存</string>
+    <string name="cd_share_video">動画を共有</string>
+    <string name="cd_play_video">動画を再生</string>
+    <string name="cd_pause_video">動画を一時停止</string>
+    <string name="cd_mute">ミュート</string>
+    <string name="cd_unmute">ミュート解除</string>
+    <string name="cd_switch_camera">カメラを切り替え</string>
+    <string name="camera_mode_photo">写真</string>
+    <string name="camera_hint_hold">タップで写真 · 長押しで動画</string>
+    <string name="camera_hint_lock">右にスライドして録画を続ける</string>
+    <string name="media_tray_gallery">ギャラリー</string>
+    <string name="media_tray_gallery_hint">写真と動画</string>
+    <string name="media_tray_go_live">ライブ配信</string>
+    <string name="media_tray_live_hint">このチャットに配信</string>
+    <string name="media_tray_clip_hint">短いクリップを録画</string>
+    <string name="cd_retake_photo">撮り直す</string>
+    <string name="photo_capture_failed">写真を撮影できませんでした</string>
+    <string name="cd_shutter">写真を撮るか動画を録画</string>
+    <string name="cd_stop_recording">録画を停止</string>
 </resources>

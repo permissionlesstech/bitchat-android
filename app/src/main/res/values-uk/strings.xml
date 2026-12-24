@@ -266,12 +266,11 @@
     <string name="channels_teleport_subtitle">Виберіть місце на карті або введіть геохеш</string>
 
     <string name="skip">Пропустити</string>
-    <string name="first_hop_no_signal">Немає мережі</string>
     <string name="first_hop_hi">привіт</string>
     <string name="first_hop_reply">привіт!</string>
     <string name="first_hop_hops">4 стрибки ✓✓</string>
     <string name="first_hop_send_title">Немає мережі?\nУсе одно привітайтеся.</string>
-    <string name="first_hop_send_body">Навколо вас повно телефонів.</string>
+    <string name="first_hop_send_body">bitchat працює і без інтернету.</string>
     <string name="first_hop_send_keep_holding">Утримуйте, доки кнопка не заповниться.</string>
     <string name="first_hop_sending">Передається з телефона на телефон.</string>
     <string name="first_hop_send_action">Утримуйте, щоб надіслати</string>
@@ -622,6 +621,7 @@
     <string name="reply_preview_photo">Фото</string>
     <string name="reply_preview_voice">Голосове повідомлення</string>
     <string name="reply_preview_file">Файл</string>
+    <string name="reply_preview_video">Відео</string>
     <string name="action_save_photo_title">Зберегти фото</string>
     <string name="action_save_file_title">Зберегти файл</string>
     <string name="action_view_profile">Переглянути профіль</string>
@@ -1149,4 +1149,55 @@
     <string name="startup_error_failed">Не вдалося запустити bitchat. Спробуйте ще раз.</string>
     <string name="composer_talking_now">%1$s зараз говорить</string>
     <string name="cd_mention_person">Згадати %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Відео</string>
+    <string name="video_live_badge">ЕФІР</string>
+    <string name="video_joining_live">Підключення до ефіру…</string>
+    <string name="video_weak_signal">Слабкий сигнал</string>
+    <string name="video_weak_signal_reconnecting">Слабкий сигнал · наздоганяємо</string>
+    <string name="video_reconnecting">Повторне підключення…</string>
+    <string name="video_live_ended">Прямий ефір завершено</string>
+    <string name="video_live_ended_by">%1$s завершив(-ла) трансляцію</string>
+    <string name="video_watch_replay">Переглянути запис</string>
+    <string name="video_live_rate">%1$.1f kbps через mesh</string>
+    <string name="video_unavailable">Відео недоступне</string>
+    <string name="video_too_short">Відео надто коротке</string>
+    <string name="video_prepare_failed">Не вдалося підготувати це відео для mesh-мережі</string>
+    <string name="video_camera_failed">Камера або відеокодер недоступні</string>
+    <string name="video_trimmed">Довге відео обрізано до першої хвилини</string>
+    <string name="video_camera_permission">Щоб знімати фото й відео, потрібен доступ до камери</string>
+    <string name="video_grant_camera">Дозволити камеру</string>
+    <string name="video_preparing">Підготовка відео…</string>
+    <string name="video_finishing">Завершення…</string>
+    <string name="video_mode_clip">ВІДЕО</string>
+    <string name="video_live_nobody_nearby">Поблизу немає нікого, хто міг би дивитися ефір. Натомість запишеться кліп.</string>
+    <string name="video_live_not_in_chat">Ефір у цьому чаті поки неможливий. Натомість запишеться кліп.</string>
+    <string name="video_live_busy">%1$s уже в ефірі в mesh</string>
+    <string name="video_quality_low">Низька</string>
+    <string name="video_quality_medium">Середня</string>
+    <string name="video_quality_high">Висока</string>
+    <string name="video_quality_low_hint">Найкраще для Bluetooth і багатьох переходів</string>
+    <string name="video_quality_medium_hint">Один або два переходи Bluetooth</string>
+    <string name="video_quality_high_hint">Лише піри Wi-Fi Aware</string>
+    <string name="cd_video">Відео</string>
+    <string name="cd_save_video">Зберегти відео</string>
+    <string name="cd_share_video">Поділитися відео</string>
+    <string name="cd_play_video">Відтворити відео</string>
+    <string name="cd_pause_video">Призупинити відео</string>
+    <string name="cd_mute">Вимкнути звук</string>
+    <string name="cd_unmute">Увімкнути звук</string>
+    <string name="cd_switch_camera">Перемкнути камеру</string>
+    <string name="camera_mode_photo">ФОТО</string>
+    <string name="camera_hint_hold">Торкніться для фото · утримуйте для відео</string>
+    <string name="camera_hint_lock">Проведіть праворуч, щоб продовжити запис</string>
+    <string name="media_tray_gallery">Галерея</string>
+    <string name="media_tray_gallery_hint">Фото й відео</string>
+    <string name="media_tray_go_live">Почати ефір</string>
+    <string name="media_tray_live_hint">Трансляція в цей чат</string>
+    <string name="media_tray_clip_hint">Записати короткий кліп</string>
+    <string name="cd_retake_photo">Перезняти</string>
+    <string name="photo_capture_failed">Не вдалося зробити фото</string>
+    <string name="cd_shutter">Зробити фото або записати відео</string>
+    <string name="cd_stop_recording">Зупинити запис</string>
 </resources>

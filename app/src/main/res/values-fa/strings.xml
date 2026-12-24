@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">جایی را روی نقشه انتخاب کنید یا یک geohash بنویسید</string>
 
     <string name="skip">رد شدن</string>
-    <string name="first_hop_no_signal">بدون آنتن</string>
     <string name="first_hop_hi">سلام</string>
     <string name="first_hop_reply">سلام!</string>
     <string name="first_hop_hops">۴ پرش ✓✓</string>
     <string name="first_hop_send_title">آنتن ندارید؟\nبا این حال سلام کنید.</string>
-    <string name="first_hop_send_body">دور و بر شما پر از گوشی است.</string>
+    <string name="first_hop_send_body">بدون اینترنت هم bitchat کار می‌کند.</string>
     <string name="first_hop_send_keep_holding">تا پر شدن دکمه نگه دارید.</string>
     <string name="first_hop_sending">گوشی به گوشی پیش می‌رود.</string>
     <string name="first_hop_send_action">برای ارسال نگه دارید</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">عکس</string>
     <string name="reply_preview_voice">پیام صوتی</string>
     <string name="reply_preview_file">فایل</string>
+    <string name="reply_preview_video">ویدیو</string>
     <string name="action_save_photo_title">ذخیرهٔ عکس</string>
     <string name="action_save_file_title">ذخیرهٔ فایل</string>
     <string name="action_view_profile">دیدن نمایه</string>
@@ -1127,4 +1127,55 @@
     <string name="startup_error_failed">bitchat اجرا نشد. دوباره امتحان کنید.</string>
     <string name="composer_talking_now">%1$s اکنون در حال صحبت است</string>
     <string name="cd_mention_person">نام بردن از %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">ویدیو</string>
+    <string name="video_live_badge">زنده</string>
+    <string name="video_joining_live">در حال پیوستن به پخش زنده…</string>
+    <string name="video_weak_signal">سیگنال ضعیف</string>
+    <string name="video_weak_signal_reconnecting">سیگنال ضعیف · در حال جبران</string>
+    <string name="video_reconnecting">در حال اتصال دوباره…</string>
+    <string name="video_live_ended">ویدیوی زنده پایان یافت</string>
+    <string name="video_live_ended_by">%1$s پخش را پایان داد</string>
+    <string name="video_watch_replay">تماشای ضبط‌شده</string>
+    <string name="video_live_rate">%1$.1f kbps از طریق mesh</string>
+    <string name="video_unavailable">ویدیو در دسترس نیست</string>
+    <string name="video_too_short">ویدیو خیلی کوتاه است</string>
+    <string name="video_prepare_failed">آماده‌سازی این ویدیو برای mesh ممکن نشد</string>
+    <string name="video_camera_failed">دوربین یا رمزگذار ویدیو در دسترس نیست</string>
+    <string name="video_trimmed">ویدیوی طولانی به دقیقهٔ اول آن کوتاه شد</string>
+    <string name="video_camera_permission">برای گرفتن عکس و ویدیو به دسترسی دوربین نیاز است</string>
+    <string name="video_grant_camera">اجازه دادن به دوربین</string>
+    <string name="video_preparing">در حال آماده‌سازی ویدیو…</string>
+    <string name="video_finishing">در حال اتمام…</string>
+    <string name="video_mode_clip">ویدیو</string>
+    <string name="video_live_nobody_nearby">کسی در نزدیکی نیست که پخش زنده را ببیند. به‌جای آن یک کلیپ ضبط می‌شود.</string>
+    <string name="video_live_not_in_chat">پخش زنده هنوز در این گفتگو ممکن نیست. به‌جای آن یک کلیپ ضبط می‌شود.</string>
+    <string name="video_live_busy">%1$s همین حالا در mesh پخش زنده دارد</string>
+    <string name="video_quality_low">پایین</string>
+    <string name="video_quality_medium">متوسط</string>
+    <string name="video_quality_high">بالا</string>
+    <string name="video_quality_low_hint">بهترین گزینه برای Bluetooth و پرش‌های زیاد</string>
+    <string name="video_quality_medium_hint">یک یا دو پرش Bluetooth</string>
+    <string name="video_quality_high_hint">فقط همتایان Wi-Fi Aware</string>
+    <string name="cd_video">ویدیو</string>
+    <string name="cd_save_video">ذخیرهٔ ویدیو</string>
+    <string name="cd_share_video">هم‌رسانی ویدیو</string>
+    <string name="cd_play_video">پخش ویدیو</string>
+    <string name="cd_pause_video">توقف موقت ویدیو</string>
+    <string name="cd_mute">بی‌صدا</string>
+    <string name="cd_unmute">باصدا</string>
+    <string name="cd_switch_camera">تعویض دوربین</string>
+    <string name="camera_mode_photo">عکس</string>
+    <string name="camera_hint_hold">برای عکس ضربه بزنید · برای ویدیو نگه دارید</string>
+    <string name="camera_hint_lock">برای ادامهٔ ضبط به سمت قفل بکشید</string>
+    <string name="media_tray_gallery">گالری</string>
+    <string name="media_tray_gallery_hint">عکس‌ها و ویدیوها</string>
+    <string name="media_tray_go_live">پخش زنده</string>
+    <string name="media_tray_live_hint">پخش در این گفتگو</string>
+    <string name="media_tray_clip_hint">یک کلیپ کوتاه ضبط کنید</string>
+    <string name="cd_retake_photo">گرفتن دوباره</string>
+    <string name="photo_capture_failed">گرفتن عکس ممکن نشد</string>
+    <string name="cd_shutter">عکس بگیرید یا ویدیو ضبط کنید</string>
+    <string name="cd_stop_recording">توقف ضبط</string>
 </resources>

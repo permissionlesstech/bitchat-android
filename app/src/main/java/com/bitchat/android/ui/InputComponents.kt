@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.combinedClickable
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.graphics.Shape
@@ -365,19 +366,27 @@ fun MessageInput(
     focusRequestKey: Any? = null,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
+    // Both get the chat the camera was opened in, which may no longer be this one.
+    /** Gets the recording of a live stream once it is over. */
+    onStreamEnded: (peerID: String?, channel: String?, path: String) -> Unit = { _, _, _ -> },
+    /** Gets a photo or clip from the camera, to wait above the field. */
+    onAttach: (peerID: String?, channel: String?, ComposerAttachment) -> Unit = { _, _, _ -> },
     selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
     /** Shows the attach button and the microphone. One without the other is not on offer anywhere. */
     showMediaButtons: Boolean,
     attachmentPicker: AttachmentPicker,
+    /** Says who gets what is attached, as in "To Alice". */
+    attachmentRecipient: String,
     canSendFiles: Boolean = true,
-    /** A photo or file waits above the field, so there is something to send without any text. */
+    /** A photo, video or file waits above the field, so there is something to send without any text. */
     hasAttachment: Boolean = false,
     onProblem: (ComposerProblem) -> Unit = {},
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
+    videoActions: com.bitchat.android.ui.media.VideoComposerActions? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
     onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
@@ -388,6 +397,23 @@ fun MessageInput(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalPaperPalette.current
+    // Null while closed; otherwise whether the capture sheet opens on the tray or straight in the camera.
+    var captureStartsInCamera by remember { mutableStateOf<Boolean?>(null) }
+    captureStartsInCamera?.let { startInCamera ->
+        com.bitchat.android.ui.media.MediaCaptureSheet(
+            openedForPeer = selectedPrivatePeer,
+            openedForChannel = currentChannel,
+            recipient = attachmentRecipient,
+            videoActions = videoActions,
+            canSendFiles = canSendFiles,
+            startInCamera = startInCamera,
+            onAttach = onAttach,
+            onStreamEnded = onStreamEnded,
+            onPickFromGallery = attachmentPicker.pickFromGallery,
+            onPickFile = attachmentPicker.pickFile,
+            onClose = { captureStartsInCamera = null }
+        )
+    }
     val colorScheme = MaterialTheme.colorScheme
     val isFocused = remember { mutableStateOf(false) }
     val canSend = value.text.isNotBlank() || hasAttachment
@@ -654,8 +680,10 @@ fun MessageInput(
                     shrinkHorizontally(tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing))
             ) {
                 AttachButton(
-                    picker = attachmentPicker,
-                    canSendFiles = canSendFiles,
+                    isOpen = captureStartsInCamera != null,
+                    enabled = !attachmentPicker.isPreparing,
+                    onOpenTray = { captureStartsInCamera = false },
+                    onOpenCamera = { captureStartsInCamera = true },
                     modifier = Modifier.padding(bottom = ComposerButtonInset)
                 )
             }
@@ -895,59 +923,43 @@ private fun RecordingProgress(elapsedMs: Long, amplitude: Int, isLive: Boolean) 
     }
 }
 
-/** Offers everything that can be attached. The plus turns into a cross while the menu is open. */
+/**
+ * Opens the tray with everything that can be attached, or the camera at once when held. The plus
+ * turns into a cross while either is open.
+ */
 @Composable
 private fun AttachButton(
-    picker: AttachmentPicker,
-    canSendFiles: Boolean,
+    isOpen: Boolean,
+    enabled: Boolean,
+    onOpenTray: () -> Unit,
+    onOpenCamera: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    var isMenuOpen by remember { mutableStateOf(false) }
     val turn by animateFloatAsState(
-        targetValue = if (isMenuOpen) 45f else 0f,
+        targetValue = if (isOpen) 45f else 0f,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "attachTurn"
     )
-    Box(modifier) {
-        ComposerActionSurface(
-            isActive = false,
-            isPressed = isPressed,
-            modifier = Modifier.clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = !picker.isPreparing,
-                role = Role.Button
-            ) { isMenuOpen = true }
-        ) { tint ->
-            Icon(
-                imageVector = PaperIcons.Plus,
-                contentDescription = stringResource(R.string.cd_attach),
-                tint = tint,
-                modifier = Modifier.size(ComposerIconSize).rotate(turn)
-            )
-        }
-        PaperDropdownMenu(
-            expanded = isMenuOpen,
-            onDismissRequest = { isMenuOpen = false },
-            actions = listOfNotNull(
-                PaperMenuAction(
-                    title = stringResource(R.string.attach_camera),
-                    icon = PaperIcons.Camera,
-                    onClick = picker.takePhoto
-                ),
-                PaperMenuAction(
-                    title = stringResource(R.string.shared_media_photos),
-                    icon = PaperIcons.Image,
-                    onClick = picker.pickPhoto
-                ),
-                PaperMenuAction(
-                    title = stringResource(R.string.remote_media_file),
-                    icon = PaperIcons.File,
-                    onClick = picker.pickFile
-                ).takeIf { canSendFiles }
-            )
+    ComposerActionSurface(
+        isActive = false,
+        isPressed = isPressed,
+        modifier = modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            role = Role.Button,
+            onLongClickLabel = stringResource(R.string.attach_camera),
+            onLongClick = onOpenCamera,
+            onClick = onOpenTray
+        )
+    ) { tint ->
+        Icon(
+            imageVector = PaperIcons.Plus,
+            contentDescription = stringResource(R.string.cd_attach),
+            tint = tint,
+            modifier = Modifier.size(ComposerIconSize).rotate(turn)
         )
     }
 }

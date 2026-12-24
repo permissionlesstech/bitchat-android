@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Misafidiana toerana eo amin\'ny sarintany na manorata geohash</string>
 
     <string name="skip">Handingana</string>
-    <string name="first_hop_no_signal">Tsy misy tambajotra</string>
     <string name="first_hop_hi">salama</string>
     <string name="first_hop_reply">salama!</string>
     <string name="first_hop_hops">Dingana 4 ✓✓</string>
     <string name="first_hop_send_title">Tsy misy tambajotra?\nMiarahabà ihany.</string>
-    <string name="first_hop_send_body">Misy finday manodidina anao.</string>
+    <string name="first_hop_send_body">Mandeha koa ny bitchat na tsy misy aterineto aza.</string>
     <string name="first_hop_send_keep_holding">Tazony mandra-pahafeno ny bokotra.</string>
     <string name="first_hop_sending">Mifindra amin\'ny finday iray mankany amin\'ny iray hafa.</string>
     <string name="first_hop_send_action">Tazony raha handefa</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">Sary</string>
     <string name="reply_preview_voice">Hafatra feo</string>
     <string name="reply_preview_file">Rakitra</string>
+    <string name="reply_preview_video">Horonan-tsary</string>
     <string name="action_save_photo_title">Hitahiry ny sary</string>
     <string name="action_save_file_title">Hitahiry ny rakitra</string>
     <string name="action_view_profile">Hijery ny mombamomba</string>
@@ -1127,4 +1127,55 @@
     <string name="startup_error_failed">Tsy nety nanomboka ny bitchat. Andramo indray.</string>
     <string name="composer_talking_now">Miteny izao i %1$s</string>
     <string name="cd_mention_person">Tonony i %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Horonan-tsary</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Miditra amin\'ny mivantana…</string>
+    <string name="video_weak_signal">Famantarana malemy</string>
+    <string name="video_weak_signal_reconnecting">Famantarana malemy · manenjika</string>
+    <string name="video_reconnecting">Mifandray indray…</string>
+    <string name="video_live_ended">Tapitra ny horonan-tsary mivantana</string>
+    <string name="video_live_ended_by">Notapitrin\'i %1$s ny fandefasana</string>
+    <string name="video_watch_replay">Jereo ny fandraketana</string>
+    <string name="video_live_rate">%1$.1f kbps amin\'ny mesh</string>
+    <string name="video_unavailable">Tsy misy ny horonan-tsary</string>
+    <string name="video_too_short">Fohy loatra ny horonan-tsary</string>
+    <string name="video_prepare_failed">Tsy voaomana ho an\'ny mesh ity horonan-tsary ity</string>
+    <string name="video_camera_failed">Tsy misy ny fakan-tsary na ny encoder horonan-tsary</string>
+    <string name="video_trimmed">Notapahina ho minitra voalohany ilay horonan-tsary lava</string>
+    <string name="video_camera_permission">Ilaina ny fidirana amin’ny fakan-tsary mba haka sary sy horonan-tsary</string>
+    <string name="video_grant_camera">Avelao ny fakan-tsary</string>
+    <string name="video_preparing">Manomana ny horonan-tsary…</string>
+    <string name="video_finishing">Mamarana…</string>
+    <string name="video_mode_clip">VIDEO</string>
+    <string name="video_live_nobody_nearby">Tsy misy olona akaiky afaka mijery mivantana. Horonan-tsary fohy no horaketina.</string>
+    <string name="video_live_not_in_chat">Mbola tsy azo atao ny mivantana amin’ity resaka ity. Horonan-tsary fohy no horaketina.</string>
+    <string name="video_live_busy">Efa mandefa mivantana ao amin\'ny mesh i %1$s</string>
+    <string name="video_quality_low">Ambany</string>
+    <string name="video_quality_medium">Antonony</string>
+    <string name="video_quality_high">Avo</string>
+    <string name="video_quality_low_hint">Tsara indrindra ho an\'ny Bluetooth sy hop maro</string>
+    <string name="video_quality_medium_hint">Hop Bluetooth iray na roa</string>
+    <string name="video_quality_high_hint">Peer Wi-Fi Aware ihany</string>
+    <string name="cd_video">Horonan-tsary</string>
+    <string name="cd_save_video">Hitahiry ny horonan-tsary</string>
+    <string name="cd_share_video">Hizara ny horonan-tsary</string>
+    <string name="cd_play_video">Alefaso ny horonan-tsary</string>
+    <string name="cd_pause_video">Ajanony vetivety ny horonan-tsary</string>
+    <string name="cd_mute">Vonoy ny feo</string>
+    <string name="cd_unmute">Avereno ny feo</string>
+    <string name="cd_switch_camera">Ovay ny fakan-tsary</string>
+    <string name="camera_mode_photo">SARY</string>
+    <string name="camera_hint_hold">Tsindrio raha sary · tazomy raha horonan-tsary</string>
+    <string name="camera_hint_lock">Atosiho miankavanana raha hanohy handrakitra</string>
+    <string name="media_tray_gallery">Galeria</string>
+    <string name="media_tray_gallery_hint">Sary sy horonan-tsary</string>
+    <string name="media_tray_go_live">Mandefa mivantana</string>
+    <string name="media_tray_live_hint">Alefaso amin\'ity resaka ity</string>
+    <string name="media_tray_clip_hint">Mandraketa horonan-tsary fohy</string>
+    <string name="cd_retake_photo">Avereno alaina</string>
+    <string name="photo_capture_failed">Tsy afaka naka ny sary</string>
+    <string name="cd_shutter">Maka sary na mandrakitra horonan-tsary</string>
+    <string name="cd_stop_recording">Atsaharo ny fandraiketana</string>
 </resources>

@@ -1662,6 +1662,8 @@ private fun messagePreviewForAccessibility(context: Context, message: BitchatMes
             getStringOrFallback(context, R.string.a11y_incoming_voice_message, "Voice message")
         BitchatMessageType.Image ->
             getStringOrFallback(context, R.string.cd_image, "Image")
+        BitchatMessageType.Video ->
+            getStringOrFallback(context, R.string.cd_video, "Video")
         BitchatMessageType.File ->
             getStringOrFallback(context, R.string.cd_file, "File")
     }.ifBlank { "…" }

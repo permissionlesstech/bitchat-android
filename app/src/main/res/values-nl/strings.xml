@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Kies een plek op de kaart of typ een geohash</string>
 
     <string name="skip">Overslaan</string>
-    <string name="first_hop_no_signal">Geen bereik</string>
     <string name="first_hop_hi">hoi</string>
     <string name="first_hop_reply">hey!</string>
     <string name="first_hop_hops">4 hops ✓✓</string>
     <string name="first_hop_send_title">Geen bereik?\nZeg toch hoi.</string>
-    <string name="first_hop_send_body">Er zijn overal telefoons om je heen.</string>
+    <string name="first_hop_send_body">bitchat werkt ook zonder internet.</string>
     <string name="first_hop_send_keep_holding">Houd vast tot de knop vol is.</string>
     <string name="first_hop_sending">Gaat van telefoon naar telefoon.</string>
     <string name="first_hop_send_action">Houd vast om te sturen</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">Foto</string>
     <string name="reply_preview_voice">Spraakbericht</string>
     <string name="reply_preview_file">Bestand</string>
+    <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">Foto opslaan</string>
     <string name="action_save_file_title">Bestand opslaan</string>
     <string name="action_view_profile">Profiel bekijken</string>
@@ -1127,4 +1127,55 @@
     <string name="startup_error_failed">bitchat kon niet starten. Probeer het opnieuw.</string>
     <string name="composer_talking_now">%1$s praat nu</string>
     <string name="cd_mention_person">%1$s vermelden</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Video</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Verbinden met live…</string>
+    <string name="video_weak_signal">Zwak signaal</string>
+    <string name="video_weak_signal_reconnecting">Zwak signaal · inhalen</string>
+    <string name="video_reconnecting">Opnieuw verbinden…</string>
+    <string name="video_live_ended">Livevideo beëindigd</string>
+    <string name="video_live_ended_by">%1$s heeft de stream beëindigd</string>
+    <string name="video_watch_replay">Opname bekijken</string>
+    <string name="video_live_rate">%1$.1f kbps via mesh</string>
+    <string name="video_unavailable">Video niet beschikbaar</string>
+    <string name="video_too_short">Video te kort</string>
+    <string name="video_prepare_failed">Kan deze video niet voorbereiden voor het mesh</string>
+    <string name="video_camera_failed">Camera of video-encoder niet beschikbaar</string>
+    <string name="video_trimmed">Lange video ingekort tot de eerste minuut</string>
+    <string name="video_camera_permission">Cameratoegang is nodig om foto’s en video’s te maken</string>
+    <string name="video_grant_camera">Camera toestaan</string>
+    <string name="video_preparing">Video voorbereiden…</string>
+    <string name="video_finishing">Afronden…</string>
+    <string name="video_mode_clip">VIDEO</string>
+    <string name="video_live_nobody_nearby">Niemand in de buurt om live te kijken. In plaats daarvan wordt een clip opgenomen.</string>
+    <string name="video_live_not_in_chat">Live kan nog niet in deze chat. In plaats daarvan wordt een clip opgenomen.</string>
+    <string name="video_live_busy">%1$s is al live op de mesh</string>
+    <string name="video_quality_low">Laag</string>
+    <string name="video_quality_medium">Gemiddeld</string>
+    <string name="video_quality_high">Hoog</string>
+    <string name="video_quality_low_hint">Het beste voor Bluetooth en veel hops</string>
+    <string name="video_quality_medium_hint">Eén of twee Bluetooth-hops</string>
+    <string name="video_quality_high_hint">Alleen Wi-Fi Aware-peers</string>
+    <string name="cd_video">Video</string>
+    <string name="cd_save_video">Video opslaan</string>
+    <string name="cd_share_video">Video delen</string>
+    <string name="cd_play_video">Video afspelen</string>
+    <string name="cd_pause_video">Video pauzeren</string>
+    <string name="cd_mute">Dempen</string>
+    <string name="cd_unmute">Dempen opheffen</string>
+    <string name="cd_switch_camera">Camera wisselen</string>
+    <string name="camera_mode_photo">FOTO</string>
+    <string name="camera_hint_hold">Tik voor foto · houd vast voor video</string>
+    <string name="camera_hint_lock">Schuif naar rechts om door te blijven opnemen</string>
+    <string name="media_tray_gallery">Galerij</string>
+    <string name="media_tray_gallery_hint">Foto\'s en video\'s</string>
+    <string name="media_tray_go_live">Live gaan</string>
+    <string name="media_tray_live_hint">Naar deze chat streamen</string>
+    <string name="media_tray_clip_hint">Neem een korte clip op</string>
+    <string name="cd_retake_photo">Opnieuw</string>
+    <string name="photo_capture_failed">Kan de foto niet maken</string>
+    <string name="cd_shutter">Maak een foto of neem video op</string>
+    <string name="cd_stop_recording">Opname stoppen</string>
 </resources>

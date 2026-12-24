@@ -621,6 +621,7 @@ class NostrDirectMessageHandler(
             NoisePayloadType.GROUP_INVITE, // Group states are handled in onGiftWrap.
             NoisePayloadType.GROUP_KEY_UPDATE,
             NoisePayloadType.VOICE_FRAME,
+            NoisePayloadType.VIDEO_FRAME,
             NoisePayloadType.PEER_STATE -> Unit
         }
     }

@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Pumili ng lugar sa mapa o mag-type ng geohash</string>
 
     <string name="skip">Laktawan</string>
-    <string name="first_hop_no_signal">Walang signal</string>
     <string name="first_hop_hi">hi</string>
     <string name="first_hop_reply">hey!</string>
     <string name="first_hop_hops">4 na talon ✓✓</string>
     <string name="first_hop_send_title">Walang signal?\nMag-hi ka pa rin.</string>
-    <string name="first_hop_send_body">May mga telepono sa paligid mo.</string>
+    <string name="first_hop_send_body">Gumagana rin ang bitchat nang walang internet.</string>
     <string name="first_hop_send_keep_holding">Pindutin nang matagal hanggang mapuno ang button.</string>
     <string name="first_hop_sending">Ipinapasa sa bawat telepono.</string>
     <string name="first_hop_send_action">Pindutin nang matagal para ipadala</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">Larawan</string>
     <string name="reply_preview_voice">Voice message</string>
     <string name="reply_preview_file">File</string>
+    <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">I-save ang larawan</string>
     <string name="action_save_file_title">I-save ang file</string>
     <string name="action_view_profile">Tingnan ang profile</string>
@@ -1127,4 +1127,55 @@
     <string name="startup_error_failed">Hindi masimulan ang bitchat. Subukan muli.</string>
     <string name="composer_talking_now">Nagsasalita ngayon si %1$s</string>
     <string name="cd_mention_person">Banggitin si %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Video</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Sumasali sa live…</string>
+    <string name="video_weak_signal">Mahinang signal</string>
+    <string name="video_weak_signal_reconnecting">Mahinang signal · humahabol</string>
+    <string name="video_reconnecting">Kumokonekta muli…</string>
+    <string name="video_live_ended">Natapos na ang live video</string>
+    <string name="video_live_ended_by">Tinapos ni %1$s ang stream</string>
+    <string name="video_watch_replay">Panoorin ang replay</string>
+    <string name="video_live_rate">%1$.1f kbps sa mesh</string>
+    <string name="video_unavailable">Hindi available ang video</string>
+    <string name="video_too_short">Masyadong maikli ang video</string>
+    <string name="video_prepare_failed">Hindi maihanda ang video na ito para sa mesh</string>
+    <string name="video_camera_failed">Hindi available ang camera o video encoder</string>
+    <string name="video_trimmed">Pinutol ang mahabang video sa unang minuto nito</string>
+    <string name="video_camera_permission">Kailangan ng access sa camera para kumuha ng mga larawan at video</string>
+    <string name="video_grant_camera">Payagan ang camera</string>
+    <string name="video_preparing">Inihahanda ang video…</string>
+    <string name="video_finishing">Tinatapos…</string>
+    <string name="video_mode_clip">VIDEO</string>
+    <string name="video_live_nobody_nearby">Walang malapit na makakapanood nang live. Magre-record na lang ng clip.</string>
+    <string name="video_live_not_in_chat">Hindi pa puwedeng mag-live sa chat na ito. Magre-record na lang ng clip.</string>
+    <string name="video_live_busy">Naka-live na si %1$s sa mesh</string>
+    <string name="video_quality_low">Mababa</string>
+    <string name="video_quality_medium">Katamtaman</string>
+    <string name="video_quality_high">Mataas</string>
+    <string name="video_quality_low_hint">Pinakamainam para sa Bluetooth at maraming hop</string>
+    <string name="video_quality_medium_hint">Isa o dalawang Bluetooth hop</string>
+    <string name="video_quality_high_hint">Mga Wi-Fi Aware peer lamang</string>
+    <string name="cd_video">Video</string>
+    <string name="cd_save_video">I-save ang video</string>
+    <string name="cd_share_video">Ibahagi ang video</string>
+    <string name="cd_play_video">I-play ang video</string>
+    <string name="cd_pause_video">I-pause ang video</string>
+    <string name="cd_mute">I-mute</string>
+    <string name="cd_unmute">I-unmute</string>
+    <string name="cd_switch_camera">Palitan ang camera</string>
+    <string name="camera_mode_photo">LARAWAN</string>
+    <string name="camera_hint_hold">I-tap para sa larawan · pindutin nang matagal para sa video</string>
+    <string name="camera_hint_lock">I-slide pakanan para magpatuloy sa pag-record</string>
+    <string name="media_tray_gallery">Gallery</string>
+    <string name="media_tray_gallery_hint">Mga larawan at video</string>
+    <string name="media_tray_go_live">Mag-live</string>
+    <string name="media_tray_live_hint">Mag-stream sa chat na ito</string>
+    <string name="media_tray_clip_hint">Mag-record ng maikling clip</string>
+    <string name="cd_retake_photo">Kunan muli</string>
+    <string name="photo_capture_failed">Hindi makakuha ng larawan</string>
+    <string name="cd_shutter">Kumuha ng larawan o mag-record ng video</string>
+    <string name="cd_stop_recording">Itigil ang pagre-record</string>
 </resources>

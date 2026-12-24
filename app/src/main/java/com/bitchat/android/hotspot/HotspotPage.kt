@@ -4,9 +4,9 @@ import android.content.Context
 import android.text.TextUtils
 import androidx.annotation.StringRes
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.icon.BITCHAT_MARK_PATH_DATA
 
-// Drawings from the app: BitChatIcon and PaperIcons.
-private const val PIXEL_MARK = "M2 0H6V1H7V2H8V5H7V6H6V8H5V7H3V6H1V5H0V2H1V1H2Z"
+// Drawings from PaperIcons. The mark comes from BitChatIcon.
 private const val DOWNLOAD = "M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5"
 private const val FILE = "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588" +
     "A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5"
@@ -275,7 +275,7 @@ internal fun hotspotPageHtml(
     <main>
         <section class="card app">
             <div class="identity">
-                <svg class="mark" viewBox="0 0 8 8" aria-hidden="true"><path d="$PIXEL_MARK"/></svg>
+                <svg class="mark" viewBox="0 0 14 13" aria-hidden="true"><path fill-rule="evenodd" d="$BITCHAT_MARK_PATH_DATA"/></svg>
                 <h1>bitchat</h1>
                 $versionChip
                 <p class="tagline">${text(R.string.about_tagline)}</p>

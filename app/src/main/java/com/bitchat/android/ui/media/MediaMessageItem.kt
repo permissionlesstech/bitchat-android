@@ -18,7 +18,7 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import java.text.SimpleDateFormat
 
 /**
- * A photo, voice note or file, in the same [PaperMessageFrame] as text, so the name line, run
+ * A photo, video, voice note or file, in the same [PaperMessageFrame] as text, so the name line, run
  * shape, reactions and the mono time label match.
  *
  * One card for all of them, and for received media before and after it is downloaded: the card stays
@@ -63,6 +63,8 @@ internal fun MediaMessageItem(
                 showsRemote -> RemoteMediaContent(message, onLongPress)
                 message.type == BitchatMessageType.Image ->
                     ImageMessageContent(message, galleryPaths, onImageClick, onCancelSend, onLongPress)
+                message.type == BitchatMessageType.Video ->
+                    VideoMessageContent(message, myPeerID, onCancelSend, onLongPress)
                 message.type == BitchatMessageType.Audio ->
                     AudioMessageContent(message, onCancelSend, onLongPress)
                 else -> FileMessageContent(message, onCancelSend, onLongPress)

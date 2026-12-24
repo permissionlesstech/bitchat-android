@@ -119,6 +119,7 @@ class FragmentingPacketSender(
 
                 if (!delivered) {
                     Log.w(logTag, "Stopping fragmented send for $description after $sent/$total fragments")
+                    if (transferId != null) TransferProgressManager.unsent(transferId)
                     return@launch
                 }
 

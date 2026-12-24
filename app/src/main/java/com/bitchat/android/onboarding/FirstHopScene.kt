@@ -12,6 +12,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -34,7 +36,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -43,9 +47,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.icon.BitChatMarkSize
+import com.bitchat.android.core.ui.icon.bitChatMarkPath
 import com.bitchat.android.ui.avatarInitial
 import com.bitchat.android.ui.avatarWash
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -53,17 +60,28 @@ import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private const val HOP_MS = 360
 private const val REPLY_MS = 1_050
 private const val SCENE_MS = 620
-private const val SIGNAL_LOSS_MS = 900
+private const val MARK_DELAY_MS = 400L
+private const val WIGGLE_MS = 900
+private const val SHAKE_TURNS = 2.6f
+private const val SHAKE_DEGREES = 9f
 
 /** The scene is laid out on this many units and scaled to the room it gets. */
 private val SceneSize = Size(390f, 480f)
 private const val AVATAR_RADIUS = 28f
 private const val BUBBLE_LIFT = 60f
+
+/** The mark beside the wordmark. Its height leaves out the tail, so the bubble and the word share a middle. */
+private val MarkWidth = 48.dp
+private val MarkBubbleHeight = MarkWidth * 10f / 14f
 
 /** A phone in the scene: where it stands while messages hop, and where it drifts to afterwards. */
 private class Phone(val initial: String, val hue: Float, val at: Offset, val away: Offset)
@@ -116,7 +134,9 @@ private class Route {
 @Stable
 internal class FirstHopSceneState(step: FirstHopStep) {
     private val delivered = step != FirstHopStep.SEND
-    internal val signal = Animatable(if (delivered) 0f else 1f)
+    /** The mark: how far it has popped up, and the shake it gives when the answer lands. */
+    internal val mark = Animatable(if (delivered) 1f else 0f)
+    internal val wiggle = Animatable(1f)
     internal val hops = Animatable(if (delivered) LastHop.toFloat() else 0f)
     internal val reply = Animatable(if (delivered) 1f else 0f)
     /** 0 while messages hop, 1 while we choose a name, 2 on the radar. Restored steps start where they were. */
@@ -125,8 +145,10 @@ internal class FirstHopSceneState(step: FirstHopStep) {
     internal var replying by mutableStateOf(false)
     var holding by mutableStateOf(false)
 
-    suspend fun loseSignal() {
-        signal.animateTo(0f, tween(SIGNAL_LOSS_MS, delayMillis = 400, easing = LinearEasing))
+    suspend fun showMark() {
+        if (mark.value == 1f) return
+        delay(MARK_DELAY_MS)
+        mark.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f))
     }
 
     suspend fun send(onHop: () -> Unit) {
@@ -142,6 +164,8 @@ internal class FirstHopSceneState(step: FirstHopStep) {
         replying = true
         reply.animateTo(1f, tween(REPLY_MS, easing = FastOutSlowInEasing))
         replying = false
+        wiggle.snapTo(0f)
+        wiggle.animateTo(1f, tween(WIGGLE_MS, easing = LinearEasing))
     }
 
     suspend fun moveTo(step: FirstHopStep) {
@@ -156,7 +180,6 @@ private class SceneText(
     val initials: List<TextLayoutResult>,
     val hi: TextLayoutResult,
     val answer: TextLayoutResult,
-    val noSignal: TextLayoutResult,
     val delivered: TextLayoutResult,
 )
 
@@ -168,10 +191,9 @@ private fun rememberSceneText(name: String): SceneText {
     val hi = stringResource(R.string.first_hop_hi)
     val answer = stringResource(R.string.first_hop_reply)
     val locale = LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: Locale.getDefault()
-    val noSignal = stringResource(R.string.first_hop_no_signal).uppercase(locale)
     val delivered = stringResource(R.string.first_hop_hops).uppercase(locale)
     val title = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-    return remember(measurer, name, you, hi, answer, noSignal, delivered, title) {
+    return remember(measurer, name, you, hi, answer, delivered, title) {
         val unit = Density(1f, 1f)
         fun layout(text: String, style: TextStyle) =
             measurer.measure(text = text, style = style, maxLines = 1, softWrap = false, density = unit)
@@ -186,9 +208,41 @@ private fun rememberSceneText(name: String): SceneText {
             },
             hi = layout(hi, MessageBodyTextStyle),
             answer = layout(answer, MessageBodyTextStyle),
-            noSignal = layout(noSignal, PaperType.monoLabel),
             delivered = layout(delivered, PaperType.monoLabel),
         )
+    }
+}
+
+/**
+ * The mark in front of the wordmark. It pops up and moves the word aside, nods with every hop and
+ * shakes when the answer lands.
+ */
+@Composable
+internal fun FirstHopMark(state: FirstHopSceneState, modifier: Modifier = Modifier) {
+    val color = LocalPaperPalette.current.action
+    val mark = remember { bitChatMarkPath() }
+    Canvas(
+        modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val width = (placeable.width * state.mark.value).roundToInt()
+                layout(width, placeable.height) { placeable.placeRelative(0, 0) }
+            }
+            .padding(start = OnboardingCopyInset, end = 4.dp)
+            .size(MarkWidth, MarkBubbleHeight)
+    ) {
+        val nod = if (state.flying) sin(state.hops.value % 1f * PI.toFloat()) else 0f
+        val lift = nod * 4.dp.toPx()
+        val shaken = state.wiggle.value
+        val shake = sin(shaken * SHAKE_TURNS * 2 * PI.toFloat()) * SHAKE_DEGREES * (1f - shaken)
+        withTransform({
+            translate(top = -lift)
+            rotate(shake - nod * 5f)
+            scale(state.mark.value * (1f + nod * 0.06f))
+            scale(size.width / BitChatMarkSize.width, Offset.Zero)
+        }) {
+            drawPath(mark, color)
+        }
     }
 }
 
@@ -235,7 +289,6 @@ internal fun FirstHopScene(state: FirstHopSceneState, name: String, modifier: Mo
                 val radar = (stage - 1f).coerceIn(0f, 1f)
                 drawCrowd(palette, stage)
                 if (hopping > 0f) {
-                    drawSignal(state.signal.value, hopping, palette, text.noSignal)
                     drawRoute(route, state.hops.value, delivered, hopping, palette)
                 }
                 if (radar > 0f) drawRadar(ping, radar, palette)
@@ -270,20 +323,6 @@ private fun DrawScope.drawCrowd(palette: PaperPalette, stage: Float) {
         val at = center + (Offset(x, y) - center) * (1f + stage * 0.12f)
         drawCircle(palette.inkFaint, radius, at, alpha = alpha)
     }
-}
-
-/** Four bars that go out one by one, from the tallest. */
-private fun DrawScope.drawSignal(signal: Float, alpha: Float, palette: PaperPalette, label: TextLayoutResult) {
-    repeat(4) { i ->
-        val height = 14f + i * 10f
-        val lit = (signal * 4 - i).coerceIn(0f, 1f)
-        val topLeft = Offset(8f + i * 15f, 24f + 44f - height)
-        val bar = Size(10f, height)
-        val corner = CornerRadius(3f)
-        drawRoundRect(lerp(palette.sunken, palette.ink, lit), topLeft, bar, corner, alpha = alpha)
-        drawRoundRect(palette.inkFaint, topLeft, bar, corner, Stroke(1f), alpha = 0.45f * alpha)
-    }
-    drawText(label, palette.inkFaint, Offset(8f, 76f), alpha = alpha * (1f - signal))
 }
 
 private fun DrawScope.drawRoute(route: Route, hops: Float, delivered: Float, alpha: Float, palette: PaperPalette) {

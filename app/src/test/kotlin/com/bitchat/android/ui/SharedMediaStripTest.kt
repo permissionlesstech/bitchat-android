@@ -123,7 +123,7 @@ class SharedMediaStripTest {
         compose.waitForIdle()
 
         compose.onAllNodesWithContentDescription("label").onFirst().assertExists()
-        assertEquals(older, opener.openedPhoto)
+        assertEquals(older, opener.openedPicture)
     }
 
     private fun show(media: () -> List<SharedMediaItem>) = compose.setContent {

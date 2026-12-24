@@ -1,0 +1,215 @@
+package com.bitchat.android.ui.media
+
+import android.Manifest
+import android.app.Activity
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Resources
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.app.ActivityOptionsCompat
+import com.bitchat.android.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class MediaCaptureSheetTest {
+    private val compose = createComposeRule()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain
+        .outerRule(object : ExternalResource() {
+            override fun before() {
+                val app = RuntimeEnvironment.getApplication()
+                shadowOf(app.packageManager)
+                    .addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+            }
+        })
+        .around(compose)
+
+    private var launchedRequest: Int? = null
+    private val galleryOpenedWithVideos = mutableListOf<Boolean>()
+    private var filesOpened = 0
+    private val pickers = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?
+            ) {
+                launchedRequest = requestCode
+            }
+        }
+    }
+
+    /** Local JVM tests do not package app resources, so every label stands for its ID. */
+    private fun label(id: Int) = "text $id"
+
+    @Composable
+    private fun Sheet(
+        channel: String?,
+        canSendVideo: Boolean = true,
+        canSendFiles: Boolean = true
+    ) {
+        val base = RuntimeEnvironment.getApplication().resources
+        @Suppress("DEPRECATION")
+        val resources = object : Resources(base.assets, base.displayMetrics, base.configuration) {
+            override fun getText(id: Int): CharSequence = label(id)
+        }
+        CompositionLocalProvider(
+            LocalResources provides resources,
+            LocalActivityResultRegistryOwner provides pickers
+        ) {
+            MediaCaptureSheet(
+                openedForPeer = null,
+                openedForChannel = channel,
+                recipient = "everyone",
+                videoActions = VideoComposerActions(
+                    canSendVideo = { _, _ -> canSendVideo },
+                    createLiveTarget = { _, _ -> null }
+                ),
+                canSendFiles = canSendFiles,
+                startInCamera = false,
+                onAttach = { _, _, _ -> },
+                onStreamEnded = { _, _, _ -> },
+                onPickFromGallery = { galleryOpenedWithVideos += it },
+                onPickFile = { filesOpened++ },
+                onClose = {}
+            )
+        }
+    }
+
+    private fun tap(id: Int) {
+        compose.onNodeWithText(label(id)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    private fun answerCameraRequest(granted: Boolean) {
+        val app = RuntimeEnvironment.getApplication()
+        if (granted) shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+        val request = launchedRequest!!
+        launchedRequest = null
+        compose.runOnIdle {
+            pickers.activityResultRegistry.dispatchResult(
+                request, Activity.RESULT_OK,
+                Intent()
+                    .putExtra(
+                        ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSIONS,
+                        arrayOf(Manifest.permission.CAMERA)
+                    )
+                    .putExtra(
+                        ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSION_GRANT_RESULTS,
+                        intArrayOf(if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED)
+                    )
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    private fun openCamera() {
+        compose.onNodeWithContentDescription(label(R.string.attach_camera))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `the gallery offers videos only where one can be sent`() {
+        var canSendVideo by mutableStateOf(true)
+        compose.setContent { key(canSendVideo) { Sheet(channel = null, canSendVideo = canSendVideo) } }
+        tap(R.string.media_tray_gallery)
+        compose.runOnIdle { canSendVideo = false }
+        tap(R.string.media_tray_gallery)
+
+        assertEquals(listOf(true, false), galleryOpenedWithVideos)
+    }
+
+    @Test
+    fun `files are offered where they can be sent`() {
+        compose.setContent { Sheet(channel = null) }
+
+        tap(R.string.remote_media_file)
+
+        assertEquals(1, filesOpened)
+    }
+
+    @Test
+    fun `files are not offered where they cannot be sent`() {
+        compose.setContent { Sheet(channel = null, canSendFiles = false) }
+
+        compose.onAllNodesWithText(label(R.string.remote_media_file)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `opening the camera asks for it and says who gets the picture`() {
+        compose.setContent { Sheet(channel = null) }
+        openCamera()
+
+        assertNotNull(launchedRequest)
+        compose.onNodeWithText("everyone").assertExists()
+        compose.onNodeWithText(label(R.string.video_grant_camera)).assertExists()
+        // There is nothing to take a picture with yet.
+        compose.onNodeWithContentDescription(label(R.string.cd_shutter)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the final no to the camera says that settings are needed`() {
+        val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
+        packages.setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
+        compose.setContent { Sheet(channel = null) }
+        openCamera()
+        packages.setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, false)
+
+        answerCameraRequest(granted = false)
+
+        compose.onNodeWithText(label(R.string.composer_camera_blocked)).assertExists()
+        compose.onNodeWithText(label(R.string.crew_open_settings)).assertExists()
+    }
+
+    @Test
+    fun `only photos are offered where a video cannot be sent`() {
+        compose.setContent { Sheet(channel = null, canSendVideo = false) }
+
+        compose.onNodeWithText(label(R.string.media_tray_gallery)).assertExists()
+        compose.onAllNodesWithText(label(R.string.media_type_video)).assertCountEquals(0)
+        compose.onAllNodesWithText(label(R.string.media_tray_go_live)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `video is offered where it can be sent`() {
+        compose.setContent { Sheet(channel = null) }
+
+        compose.onNodeWithText(label(R.string.media_type_video)).assertExists()
+    }
+}

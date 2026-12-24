@@ -9,6 +9,8 @@ Reviewed at commit `74eebd397`. Rule under review:
 stays instant does so on purpose and is listed under [Kept as they are](#kept-as-they-are). The
 findings below describe the code before the fixes, and their line numbers refer to that commit.
 
+The video screens (camera, player, live streams) came in after this review and are not covered by it.
+
 The rule and the helpers are now in the Motion section of [`soft-paper-design.md`](soft-paper-design.md).
 
 ## How this was done

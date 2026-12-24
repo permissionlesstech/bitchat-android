@@ -258,12 +258,11 @@
     <string name="channels_teleport_subtitle">אפשר לבחור מקום במפה או להקליד geohash</string>
 
     <string name="skip">דילוג</string>
-    <string name="first_hop_no_signal">אין קליטה</string>
     <string name="first_hop_hi">היי</string>
     <string name="first_hop_reply">היי!</string>
     <string name="first_hop_hops">4 קפיצות ✓✓</string>
     <string name="first_hop_send_title">אין קליטה?\nאפשר להגיד היי בכל זאת.</string>
-    <string name="first_hop_send_body">יש טלפונים בכל מקום סביבך.</string>
+    <string name="first_hop_send_body">גם בלי אינטרנט, bitchat עובד.</string>
     <string name="first_hop_send_keep_holding">יש להמשיך ללחוץ עד שהכפתור מתמלא.</string>
     <string name="first_hop_sending">עובר מטלפון לטלפון.</string>
     <string name="first_hop_send_action">לחיצה ארוכה לשליחה</string>
@@ -613,6 +612,7 @@
     <string name="reply_preview_photo">תמונה</string>
     <string name="reply_preview_voice">הודעה קולית</string>
     <string name="reply_preview_file">קובץ</string>
+    <string name="reply_preview_video">וידאו</string>
     <string name="action_save_photo_title">שמירת התמונה</string>
     <string name="action_save_file_title">שמירת הקובץ</string>
     <string name="action_view_profile">הצגת הפרופיל</string>
@@ -1138,4 +1138,55 @@
     <string name="startup_error_failed">לא ניתן להפעיל את bitchat. נסו שוב.</string>
     <string name="composer_talking_now">%1$s מדבר/ת עכשיו</string>
     <string name="cd_mention_person">אזכור של %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">וידאו</string>
+    <string name="video_live_badge">חי</string>
+    <string name="video_joining_live">מצטרפים לשידור החי…</string>
+    <string name="video_weak_signal">אות חלש</string>
+    <string name="video_weak_signal_reconnecting">אות חלש · משלים פערים</string>
+    <string name="video_reconnecting">מתחבר מחדש…</string>
+    <string name="video_live_ended">השידור החי הסתיים</string>
+    <string name="video_live_ended_by">%1$s סיים/ה את השידור</string>
+    <string name="video_watch_replay">צפייה בהקלטה</string>
+    <string name="video_live_rate">%1$.1f kbps דרך ה-mesh</string>
+    <string name="video_unavailable">הווידאו אינו זמין</string>
+    <string name="video_too_short">הסרטון קצר מדי</string>
+    <string name="video_prepare_failed">לא ניתן היה להכין את הסרטון הזה עבור ה-mesh</string>
+    <string name="video_camera_failed">המצלמה או מקודד הווידאו אינם זמינים</string>
+    <string name="video_trimmed">סרטון ארוך קוצר לדקה הראשונה שלו</string>
+    <string name="video_camera_permission">נדרשת גישה למצלמה כדי לצלם תמונות וסרטונים</string>
+    <string name="video_grant_camera">אפשר גישה למצלמה</string>
+    <string name="video_preparing">הסרטון בהכנה…</string>
+    <string name="video_finishing">מסיים…</string>
+    <string name="video_mode_clip">וידאו</string>
+    <string name="video_live_nobody_nearby">אין אף אחד בקרבת מקום שיכול לצפות בשידור חי. במקום זאת יוקלט קליפ.</string>
+    <string name="video_live_not_in_chat">עדיין אי אפשר לשדר בשידור חי בצ׳אט הזה. במקום זאת יוקלט קליפ.</string>
+    <string name="video_live_busy">%1$s כבר בשידור חי ב-mesh</string>
+    <string name="video_quality_low">נמוכה</string>
+    <string name="video_quality_medium">בינונית</string>
+    <string name="video_quality_high">גבוהה</string>
+    <string name="video_quality_low_hint">הכי טוב ל-Bluetooth ולקפיצות רבות</string>
+    <string name="video_quality_medium_hint">קפיצה אחת או שתיים ב-Bluetooth</string>
+    <string name="video_quality_high_hint">עמיתי Wi-Fi Aware בלבד</string>
+    <string name="cd_video">וידאו</string>
+    <string name="cd_save_video">שמירת הווידאו</string>
+    <string name="cd_share_video">שיתוף הווידאו</string>
+    <string name="cd_play_video">הפעלת הווידאו</string>
+    <string name="cd_pause_video">השהיית הווידאו</string>
+    <string name="cd_mute">השתקה</string>
+    <string name="cd_unmute">ביטול השתקה</string>
+    <string name="cd_switch_camera">החלפת מצלמה</string>
+    <string name="camera_mode_photo">תמונה</string>
+    <string name="camera_hint_hold">הקשה לתמונה · לחיצה ארוכה לווידאו</string>
+    <string name="camera_hint_lock">החליקו אל המנעול כדי להמשיך להקליט</string>
+    <string name="media_tray_gallery">גלריה</string>
+    <string name="media_tray_gallery_hint">תמונות וסרטונים</string>
+    <string name="media_tray_go_live">שידור חי</string>
+    <string name="media_tray_live_hint">שידור לצ׳אט הזה</string>
+    <string name="media_tray_clip_hint">הקלטת קליפ קצר</string>
+    <string name="cd_retake_photo">צילום מחדש</string>
+    <string name="photo_capture_failed">לא ניתן היה לצלם</string>
+    <string name="cd_shutter">צילום תמונה או הקלטת וידאו</string>
+    <string name="cd_stop_recording">הפסקת ההקלטה</string>
 </resources>

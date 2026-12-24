@@ -257,12 +257,11 @@
     <string name="channels_teleport_subtitle">Pick a place on the map or type a geohash</string>
     
     <string name="skip">Skip</string>
-    <string name="first_hop_no_signal">No signal</string>
     <string name="first_hop_hi">hi</string>
     <string name="first_hop_reply">hey!</string>
     <string name="first_hop_hops">4 hops ✓✓</string>
     <string name="first_hop_send_title">No signal?\nSay hi anyway.</string>
-    <string name="first_hop_send_body">There are phones all around you.</string>
+    <string name="first_hop_send_body">bitchat also works without internet.</string>
     <string name="first_hop_send_keep_holding">Keep holding until the button fills.</string>
     <string name="first_hop_sending">Passing it from phone to phone.</string>
     <string name="first_hop_send_action">Hold to send</string>
@@ -612,6 +611,7 @@
     <string name="reply_preview_photo">Photo</string>
     <string name="reply_preview_voice">Voice message</string>
     <string name="reply_preview_file">File</string>
+    <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">Save photo</string>
     <string name="action_save_file_title">Save file</string>
     <string name="action_view_profile">View profile</string>
@@ -1145,4 +1145,55 @@
     <string name="startup_error_failed">bitchat could not start. Try again.</string>
     <string name="composer_talking_now">%1$s is talking now</string>
     <string name="cd_mention_person">Mention %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Video</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Joining live…</string>
+    <string name="video_weak_signal">Weak signal</string>
+    <string name="video_weak_signal_reconnecting">Weak signal · catching up</string>
+    <string name="video_reconnecting">Reconnecting…</string>
+    <string name="video_live_ended">Live video ended</string>
+    <string name="video_live_ended_by">%1$s ended the stream</string>
+    <string name="video_watch_replay">Watch replay</string>
+    <string name="video_live_rate">%1$.1f kbps over mesh</string>
+    <string name="video_unavailable">Video unavailable</string>
+    <string name="video_too_short">Video too short</string>
+    <string name="video_prepare_failed">Couldn\'t prepare this video for the mesh</string>
+    <string name="video_camera_failed">Camera or video encoder unavailable</string>
+    <string name="video_trimmed">Long video trimmed to its first minute</string>
+    <string name="video_camera_permission">Camera access is needed to take photos and videos</string>
+    <string name="video_grant_camera">Allow camera</string>
+    <string name="video_preparing">Preparing video…</string>
+    <string name="video_finishing">Finishing…</string>
+    <string name="video_mode_clip">VIDEO</string>
+    <string name="video_live_nobody_nearby">Nobody nearby to watch live. This records a clip instead.</string>
+    <string name="video_live_not_in_chat">Live isn’t possible in this chat yet. This records a clip instead.</string>
+    <string name="video_live_busy">%1$s is already live on the mesh</string>
+    <string name="video_quality_low">Low</string>
+    <string name="video_quality_medium">Medium</string>
+    <string name="video_quality_high">High</string>
+    <string name="video_quality_low_hint">Best for Bluetooth and many hops</string>
+    <string name="video_quality_medium_hint">One or two Bluetooth hops</string>
+    <string name="video_quality_high_hint">Wi-Fi Aware peers only</string>
+    <string name="cd_video">Video</string>
+    <string name="cd_save_video">Save video</string>
+    <string name="cd_share_video">Share video</string>
+    <string name="cd_play_video">Play video</string>
+    <string name="cd_pause_video">Pause video</string>
+    <string name="cd_mute">Mute</string>
+    <string name="cd_unmute">Unmute</string>
+    <string name="cd_switch_camera">Switch camera</string>
+    <string name="camera_mode_photo">PHOTO</string>
+    <string name="camera_hint_hold">Tap for photo · hold for video</string>
+    <string name="camera_hint_lock">Slide right to keep recording</string>
+    <string name="media_tray_gallery">Gallery</string>
+    <string name="media_tray_gallery_hint">Photos &amp; videos</string>
+    <string name="media_tray_go_live">Go live</string>
+    <string name="media_tray_live_hint">Stream to this chat</string>
+    <string name="media_tray_clip_hint">Record a short clip</string>
+    <string name="cd_retake_photo">Retake</string>
+    <string name="photo_capture_failed">Couldn\'t take the photo</string>
+    <string name="cd_shutter">Take a photo or record video</string>
+    <string name="cd_stop_recording">Stop recording</string>
 </resources>

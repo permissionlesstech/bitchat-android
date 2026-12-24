@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.session
 
+import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.LaunchIntentState
@@ -27,6 +28,7 @@ class MainActivitySession @Inject constructor(
     val privateChatSession: PrivateChatSession,
     val chatSessionStartup: ChatSessionStartup,
     val liveVoiceManager: LiveVoiceManager,
+    val liveVideoManager: LiveVideoManager,
     val notificationManager: NotificationManager,
     val welcomeHistory: WelcomeHistory
 )

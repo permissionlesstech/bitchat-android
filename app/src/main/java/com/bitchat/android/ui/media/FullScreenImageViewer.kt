@@ -1,7 +1,10 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.tween
+import android.content.Context
 import android.text.format.DateUtils
-import androidx.annotation.StringRes
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -12,7 +15,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -23,20 +25,12 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import com.bitchat.android.ui.theme.BitchatMotion
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Animatable
 import android.view.WindowManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -66,15 +60,20 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
-import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.PaperType
 import java.io.File
 
-/** Who sent a photo, null for ourselves, and when. */
-internal data class PhotoCaption(val sender: String?, val sentAtMs: Long)
+/** Who sent a photo or video, null for ourselves, and when. */
+internal data class PhotoCaption(val sender: String?, val sentAtMs: Long) {
+    fun sentAt(context: Context): String = DateUtils.formatDateTime(
+        context,
+        sentAtMs,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME
+    )
+}
 
 /** A photo for the [FullScreenPhotoViewer], from wherever it is kept. */
 internal class ViewerPhoto(
@@ -132,15 +131,10 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
     ) {
         BlackSystemBars()
         val scope = rememberCoroutineScope()
-        val pull = remember { Animatable(0f) }
-        val density = LocalDensity.current
-        val closeDistance = with(density) { 96.dp.toPx() }
-        val closeVelocity = with(density) { 900.dp.toPx() }
-        // How far the picture is on its way out: 0 at rest, 1 once letting go closes the viewer.
-        val leaving = (abs(pull.value) / closeDistance).coerceIn(0f, 1f)
+        val pull = rememberPullToClose()
         // Immersive by design: the photograph sits on black in both themes, and the controls are
         // translucent paper circles floating over it.
-        Surface(color = ViewerBackdrop.copy(alpha = 1f - 0.45f * leaving)) {
+        Surface(color = pull.backdrop) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val zooms = remember(photos) { mutableStateMapOf<Int, PhotoZoom>() }
                 val isZoomedIn = zooms[pagerState.currentPage]?.isZoomedIn == true
@@ -152,26 +146,8 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                     state = pagerState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .draggable(
-                            // Moves the photo itself while it is zoomed in.
-                            enabled = !isZoomedIn,
-                            orientation = Orientation.Vertical,
-                            state = rememberDraggableState { delta ->
-                                scope.launch { pull.snapTo(pull.value + delta) }
-                            },
-                            onDragStopped = { velocity ->
-                                if (abs(pull.value) > closeDistance || abs(velocity) > closeVelocity) {
-                                    onClose()
-                                } else {
-                                    pull.animateTo(0f, tween(BitchatMotion.STANDARD_MS))
-                                }
-                            }
-                        )
-                        .graphicsLayer {
-                            translationY = pull.value
-                            scaleX = 1f - 0.08f * leaving
-                            scaleY = scaleX
-                        }
+                        // Moves the photo itself while it is zoomed in.
+                        .pullToClose(pull, enabled = !isZoomedIn, onClose = onClose)
                 ) { page ->
                     val photo = photos[page]
                     val decoded = rememberDecoded(photo)
@@ -218,7 +194,7 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .graphicsLayer { alpha = 1f - leaving }
+                        .graphicsLayer { alpha = 1f - pull.leaving }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                         .padding(horizontal = PaperSpacing.Screen, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -240,15 +216,15 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                     }
                     Spacer(Modifier.weight(1f))
                     val photo = photos[pagerState.currentPage]
-                    ViewerButton(PaperIcons.Share, R.string.cd_share_photo) {
+                    ViewerButton(PaperIcons.Share, stringResource(R.string.cd_share_photo), onClick = {
                         scope.launch { sharePhoto(context, photo) }
-                    }
+                    })
                     if (canSaveToDownloads) {
-                        ViewerButton(PaperIcons.Download, R.string.cd_save_current_image) {
+                        ViewerButton(PaperIcons.Download, stringResource(R.string.cd_save_current_image), onClick = {
                             saveToDownloads(context, photo.name, photo.open)
-                        }
+                        })
                     }
-                    ViewerButton(PaperIcons.Close, R.string.cd_close, onClose)
+                    ViewerButton(PaperIcons.Close, stringResource(R.string.cd_close), onClick = onClose)
                 }
 
                 photos[pagerState.currentPage].caption?.let { caption ->
@@ -256,26 +232,12 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                         caption = caption,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .graphicsLayer { alpha = 1f - leaving }
+                            .graphicsLayer { alpha = 1f - pull.leaving }
                     )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ViewerButton(icon: ImageVector, @StringRes description: Int, onClick: () -> Unit) {
-    PaperIconButton(
-        icon = icon,
-        contentDescription = stringResource(description),
-        onClick = onClick,
-        size = ViewerButtonSize,
-        iconSize = 21.dp,
-        elevated = false,
-        tint = ViewerContent,
-        container = ViewerControl
-    )
 }
 
 /** Who sent the photo and when, over its lower edge. */
@@ -301,13 +263,7 @@ private fun PhotoCaptionLine(caption: PhotoCaption, modifier: Modifier = Modifie
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = remember(caption) {
-                DateUtils.formatDateTime(
-                    context,
-                    caption.sentAtMs,
-                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME
-                )
-            },
+            text = remember(caption) { caption.sentAt(context) },
             style = MaterialTheme.typography.bodySmall,
             color = ViewerContent.copy(alpha = 0.8f)
         )
@@ -352,15 +308,6 @@ private fun ImageUnavailable(modifier: Modifier = Modifier) {
         )
     }
 }
-
-/*
- * The viewer is a darkroom in both themes: these are the only fixed colours, and they belong to
- * the photograph's backdrop rather than to the paper interface around it.
- */
-private val ViewerBackdrop = Color.Black
-private val ViewerContent = Color.White
-private val ViewerControl = Color.White.copy(alpha = 0.14f)
-private val ViewerButtonSize = 44.dp
 
 /** The dialog has its own window: without this its system bars keep the grey dialog scrim. */
 @Composable

@@ -177,12 +177,15 @@ read as a second family.
 - **Solid shapes** are kept for state and playback: small verified badges, favourites, bookmarked,
   play and pause, and the bearing arrow in Crew Radar.
 - **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
+- **The mark** is `BitChatIcon`: the filled chat bubble with BIT cut out of it, tinted `action`. It
+  stands before the wordmark on the card at the top of settings and in the First Hop welcome,
+  and on the hotspot download page.
 
 ## Permissions, startup and recovery
 
-- A fresh install opens on the First Hop welcome, once: a held "hi" hops across phones, then a
-  name, then **Turn on nearby chat**, which lands in chat with Android's dialog over the nearby
-  card. Skipping lands there too, without the dialog. Updates never show it.
+- A fresh install opens on the First Hop welcome, once: a held "hi" hops across phones while the
+  bitchat mark nods along, then a name, then **Turn on nearby chat**, which lands in chat with
+  Android's dialog over the nearby card. Skipping lands there too, without the dialog. Updates never show it.
 - There are no permission steps: each permission is asked for where it is used. Nearby chat is a
   `card` in the empty timeline with a hero glyph, then a slim row under the header. The other
   prompts are cards above the composer, with **Not now** as a text button before the ink pill.
@@ -238,8 +241,9 @@ read as a second family.
 - **A person** goes on with Verify and Favorite, Shared, the groups in common and Block. **A group**
   goes on with Crew radar, Shared, its members and Leave. Members lead to their profile, whose
   Message opens a chat; admins also get the ⋮ menu to manage them. Going back retraces the pages.
-- **Shared** is one line of the latest photos and files (`SharedMediaStrip`). When there are more,
-  its label leads to all of them: photos as a grid, files as a list. Sections with nothing in them
+- **Shared** is one line of the latest photos, videos and files (`SharedMediaStrip`). When there are
+  more, its label leads to all of them: photos and videos as a grid, files as a list. A video tile
+  carries its length. Sections with nothing in them
   are not shown.
 - The Crew radar row says the one thing that matters now: who asked for help (red), then our own
   sharing, then how many others share. It never reads the location itself.
@@ -269,18 +273,20 @@ read as a second family.
   media can be sent: location channels, people met in one, and contacts on plain Nostr clients.
   Every chat, public or private, keeps its own unsent text. It never shows in another chat.
   Messages shows "Draft: …" in orange on everyone whose chat has some.
-- **Attaching.** The "+" beside the field opens Camera, Photos and File; it turns into a × while its
-  menu is open. It stays there while text is typed. File is missing where only photos and voice notes
-  arrive: groups, and people out of range. A picked photo or file waits above the field in a card that
-  names who will see it, until Send. Text goes out after it as its own message. Every chat keeps its
+- **Attaching.** The "+" beside the field opens the tray with the camera, the gallery and files (see
+  "Tray, camera and video"); it turns into a × while the tray is open. Holding it opens the camera
+  at once. It stays there while text is typed. File and video are missing where only photos and
+  voice notes arrive: groups, and people out of range. A photo, video or file waits above the field in a card that
+  names who will see it, until Send, whether it was picked or just taken with the camera. Text goes out after it as its own message. Every chat keeps its
   own attachment, and none shows in another chat.
 - **Nothing sends itself.** A voice note goes out only when the finger lifts. A red ring around the
   microphone fills over the 10 seconds, the last three count down ("3 s left"), and then the field
   says "Full. Let go to send", except over the cancel button. Sliding away still cancels. With large text the word "Cancel" gives way
   first, so the time never wraps. A tap where there is no walkie-talkie shows "Hold to record".
-- **Nothing fails silently.** What went wrong with a photo, file, camera or microphone shows in a card
-  above the field, with "Open settings" where only the system settings help. A first private photo
-  says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat.
+- **Nothing fails silently.** What went wrong with a picked photo, video or file or the microphone shows in a
+  card above the field, and what is wrong with the camera in place of its picture, with "Open settings" where only the system settings help. A first private photo
+  says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat. What nobody nearby can take is not a
+  failure in a public chat: like text, the mesh keeps it for those who come near, and its card stops loading.
 - **Replying from a notification** that fails turns the notification into "Reply to alice not
   sent" with the text. It opens the chat, where the message can be sent again, or waits in the
   message field below what was typed there. The conversation stays unread.
@@ -390,6 +396,32 @@ read as a second family.
   with the same short fade.
 - Work in progress (a handshake, Tor connecting) is a thin turning arc around its icon, never a
   glow.
+
+## Tray, camera and video
+
+- The composer's "+" opens a tray: a live camera tile beside `card` tiles for Gallery and Go live,
+  with a line for File below. The tile grows into the camera without a second sheet. Gallery and File
+  close the tray and open the phone's own pickers; what is picked waits above the field.
+- The top of the camera names who gets the picture, in the words of the attachment card. That matters
+  most for a live stream, which is seen at once and goes out as it stops.
+- The tray is paper. The camera, the live viewer and the players are a `Darkroom`, like the photo
+  viewer: black in every theme, translucent white controls, and accents from the night palette of the
+  current style.
+- One shutter does both. A tap takes a photo, a hold records and sliding to the lock keeps recording.
+  In VIDEO a tap starts and stops. Without a camera it is dimmed.
+- A photo or a clip is looked at before it is kept; the clip plays over and over. "Retake" goes back,
+  the check puts it above the field. The check is not the send arrow, because nothing is sent yet.
+- On air is one strong red in every theme, the darkroom's `accentRed`: the frame around the picture,
+  its glow, the shutter and the dot beside `LIVE`. On another person's stream the whole badge is red,
+  also in the chat. Nothing else on the picture is coloured until the signal
+  gets weak: then the bars turn orange, then red.
+- A video in the chat is the same framed figure as a photo, with a play button and its length. While
+  it is sent it has the photo's cancel button and a white progress bar. Its player names the sender
+  and the time and can share and save, as the photo viewer does.
+- Text on a picture sits on a dark pill. Times are mono; "Reconnecting…" is a sentence, so it is sans.
+- Where video cannot be delivered (private groups, contacts off the mesh) the tray and the camera only
+  offer photos. There is no disabled button to explain.
+- In previews and replies a video is called "Video", as a photo is "Photo".
 
 ## Messages
 

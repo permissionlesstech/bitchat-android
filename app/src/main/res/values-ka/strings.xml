@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">აირჩიეთ ადგილი რუკაზე ან აკრიფეთ geohash</string>
 
     <string name="skip">გამოტოვება</string>
-    <string name="first_hop_no_signal">სიგნალი არ არის</string>
     <string name="first_hop_hi">გამარჯობა</string>
     <string name="first_hop_reply">ჰეი!</string>
     <string name="first_hop_hops">4 გადასვლა ✓✓</string>
     <string name="first_hop_send_title">სიგნალი არ არის?\nმაინც მიესალმეთ.</string>
-    <string name="first_hop_send_body">თქვენ გარშემო ტელეფონებია.</string>
+    <string name="first_hop_send_body">bitchat ინტერნეტის გარეშეც მუშაობს.</string>
     <string name="first_hop_send_keep_holding">არ აუშვათ, სანამ ღილაკი არ შეივსება.</string>
     <string name="first_hop_sending">გადადის ტელეფონიდან ტელეფონზე.</string>
     <string name="first_hop_send_action">გასაგზავნად დააჭირეთ და არ აუშვათ</string>
@@ -604,6 +603,7 @@
     <string name="reply_preview_photo">ფოტო</string>
     <string name="reply_preview_voice">ხმოვანი შეტყობინება</string>
     <string name="reply_preview_file">ფაილი</string>
+    <string name="reply_preview_video">ვიდეო</string>
     <string name="action_save_photo_title">ფოტოს შენახვა</string>
     <string name="action_save_file_title">ფაილის შენახვა</string>
     <string name="action_view_profile">პროფილის ნახვა</string>
@@ -1127,4 +1127,55 @@
     <string name="startup_error_failed">bitchat ვერ ჩაირთო. სცადეთ ხელახლა.</string>
     <string name="composer_talking_now">%1$s ახლა საუბრობს</string>
     <string name="cd_mention_person">%1$s: მოხსენიება</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">ვიდეო</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">პირდაპირ ეთერთან დაკავშირება…</string>
+    <string name="video_weak_signal">სუსტი სიგნალი</string>
+    <string name="video_weak_signal_reconnecting">სუსტი სიგნალი · სინქრონიზაცია</string>
+    <string name="video_reconnecting">ხელახლა დაკავშირება…</string>
+    <string name="video_live_ended">პირდაპირი ვიდეო დასრულდა</string>
+    <string name="video_live_ended_by">%1$s-მა დაასრულა ტრანსლაცია</string>
+    <string name="video_watch_replay">ჩანაწერის ნახვა</string>
+    <string name="video_live_rate">%1$.1f kbps mesh-ით</string>
+    <string name="video_unavailable">ვიდეო მიუწვდომელია</string>
+    <string name="video_too_short">ვიდეო ძალიან მოკლეა</string>
+    <string name="video_prepare_failed">ამ ვიდეოს mesh-ისთვის მომზადება ვერ მოხერხდა</string>
+    <string name="video_camera_failed">კამერა ან ვიდეო ენკოდერი მიუწვდომელია</string>
+    <string name="video_trimmed">გრძელი ვიდეო შემოკლდა პირველ წუთამდე</string>
+    <string name="video_camera_permission">ფოტოებისა და ვიდეოების გადასაღებად საჭიროა კამერაზე წვდომა</string>
+    <string name="video_grant_camera">კამერის დაშვება</string>
+    <string name="video_preparing">ვიდეო მზადდება…</string>
+    <string name="video_finishing">სრულდება…</string>
+    <string name="video_mode_clip">ვიდეო</string>
+    <string name="video_live_nobody_nearby">ახლომახლო არავინაა, ვინც პირდაპირ ეთერს უყურებს. ამის ნაცვლად ჩაიწერება კლიპი.</string>
+    <string name="video_live_not_in_chat">ამ ჩატში პირდაპირი ეთერი ჯერ შეუძლებელია. ამის ნაცვლად ჩაიწერება კლიპი.</string>
+    <string name="video_live_busy">%1$s უკვე პირდაპირ ეთერშია mesh-ში</string>
+    <string name="video_quality_low">დაბალი</string>
+    <string name="video_quality_medium">საშუალო</string>
+    <string name="video_quality_high">მაღალი</string>
+    <string name="video_quality_low_hint">საუკეთესოა Bluetooth-ისა და მრავალი ჰოპისთვის</string>
+    <string name="video_quality_medium_hint">ერთი ან ორი Bluetooth ჰოპი</string>
+    <string name="video_quality_high_hint">მხოლოდ Wi-Fi Aware peer-ები</string>
+    <string name="cd_video">ვიდეო</string>
+    <string name="cd_save_video">ვიდეოს შენახვა</string>
+    <string name="cd_share_video">ვიდეოს გაზიარება</string>
+    <string name="cd_play_video">ვიდეოს დაკვრა</string>
+    <string name="cd_pause_video">ვიდეოს პაუზა</string>
+    <string name="cd_mute">ხმის დადუმება</string>
+    <string name="cd_unmute">ხმის ჩართვა</string>
+    <string name="cd_switch_camera">კამერის გადართვა</string>
+    <string name="camera_mode_photo">ფოტო</string>
+    <string name="camera_hint_hold">შეეხეთ ფოტოსთვის · დააჭირეთ ხანგრძლივად ვიდეოსთვის</string>
+    <string name="camera_hint_lock">გადაასრიალეთ მარჯვნივ ჩაწერის გასაგრძელებლად</string>
+    <string name="media_tray_gallery">გალერეა</string>
+    <string name="media_tray_gallery_hint">ფოტოები და ვიდეოები</string>
+    <string name="media_tray_go_live">პირდაპირი ეთერი</string>
+    <string name="media_tray_live_hint">ტრანსლაცია ამ ჩატში</string>
+    <string name="media_tray_clip_hint">ჩაწერეთ მოკლე კლიპი</string>
+    <string name="cd_retake_photo">თავიდან გადაღება</string>
+    <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
+    <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>
+    <string name="cd_stop_recording">ჩაწერის შეწყვეტა</string>
 </resources>

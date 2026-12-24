@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">在地图上选个地点，或输入 geohash</string>
 
     <string name="skip">跳过</string>
-    <string name="first_hop_no_signal">无信号</string>
     <string name="first_hop_hi">嗨</string>
     <string name="first_hop_reply">嘿！</string>
     <string name="first_hop_hops">4 跳 ✓✓</string>
     <string name="first_hop_send_title">没有信号？\n照样打个招呼。</string>
-    <string name="first_hop_send_body">你身边到处都是手机。</string>
+    <string name="first_hop_send_body">没有互联网，bitchat 也能用。</string>
     <string name="first_hop_send_keep_holding">请按住，直到按钮填满。</string>
     <string name="first_hop_sending">正在从一部手机传到另一部手机。</string>
     <string name="first_hop_send_action">按住发送</string>
@@ -595,6 +594,7 @@
     <string name="reply_preview_photo">照片</string>
     <string name="reply_preview_voice">语音消息</string>
     <string name="reply_preview_file">文件</string>
+    <string name="reply_preview_video">视频</string>
     <string name="action_save_photo_title">保存照片</string>
     <string name="action_save_file_title">保存文件</string>
     <string name="action_view_profile">查看资料</string>
@@ -1116,4 +1116,55 @@
     <string name="startup_error_failed">bitchat 无法启动。请重试。</string>
     <string name="composer_talking_now">%1$s 正在说话</string>
     <string name="cd_mention_person">提及 %1$s</string>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">视频</string>
+    <string name="video_live_badge">直播</string>
+    <string name="video_joining_live">正在加入直播…</string>
+    <string name="video_weak_signal">信号弱</string>
+    <string name="video_weak_signal_reconnecting">信号弱 · 正在追赶</string>
+    <string name="video_reconnecting">正在重新连接…</string>
+    <string name="video_live_ended">直播已结束</string>
+    <string name="video_live_ended_by">%1$s 结束了直播</string>
+    <string name="video_watch_replay">观看回放</string>
+    <string name="video_live_rate">通过 mesh 传输 %1$.1f kbps</string>
+    <string name="video_unavailable">视频不可用</string>
+    <string name="video_too_short">视频太短</string>
+    <string name="video_prepare_failed">无法为 mesh 准备此视频</string>
+    <string name="video_camera_failed">摄像头或视频编码器不可用</string>
+    <string name="video_trimmed">长视频已裁剪为前一分钟</string>
+    <string name="video_camera_permission">拍摄照片和视频需要相机权限</string>
+    <string name="video_grant_camera">允许使用摄像头</string>
+    <string name="video_preparing">正在准备视频…</string>
+    <string name="video_finishing">正在完成…</string>
+    <string name="video_mode_clip">视频</string>
+    <string name="video_live_nobody_nearby">附近没有人可以观看直播，将改为录制短片。</string>
+    <string name="video_live_not_in_chat">此聊天暂时无法直播，将改为录制短片。</string>
+    <string name="video_live_busy">%1$s 已在 mesh 上直播</string>
+    <string name="video_quality_low">低</string>
+    <string name="video_quality_medium">中</string>
+    <string name="video_quality_high">高</string>
+    <string name="video_quality_low_hint">最适合 Bluetooth 和多跳</string>
+    <string name="video_quality_medium_hint">一到两跳 Bluetooth</string>
+    <string name="video_quality_high_hint">仅限 Wi-Fi Aware 节点</string>
+    <string name="cd_video">视频</string>
+    <string name="cd_save_video">保存视频</string>
+    <string name="cd_share_video">分享视频</string>
+    <string name="cd_play_video">播放视频</string>
+    <string name="cd_pause_video">暂停视频</string>
+    <string name="cd_mute">静音</string>
+    <string name="cd_unmute">取消静音</string>
+    <string name="cd_switch_camera">切换摄像头</string>
+    <string name="camera_mode_photo">照片</string>
+    <string name="camera_hint_hold">轻点拍照 · 按住录像</string>
+    <string name="camera_hint_lock">向右滑动以继续录制</string>
+    <string name="media_tray_gallery">图库</string>
+    <string name="media_tray_gallery_hint">照片和视频</string>
+    <string name="media_tray_go_live">开始直播</string>
+    <string name="media_tray_live_hint">直播到此聊天</string>
+    <string name="media_tray_clip_hint">录制一段短片</string>
+    <string name="cd_retake_photo">重拍</string>
+    <string name="photo_capture_failed">无法拍摄照片</string>
+    <string name="cd_shutter">拍照或录像</string>
+    <string name="cd_stop_recording">停止录像</string>
 </resources>
