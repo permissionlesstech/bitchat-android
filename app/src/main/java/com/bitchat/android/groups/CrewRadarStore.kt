@@ -78,6 +78,9 @@ class CrewRadarStore(
     /**
      * Keeps a member's pin or check-in sent at [timestampMs]. A newer one of either kind replaces
      * the older, and an older one never overwrites what is newer.
+     *
+     * Returns whether [telemetry] has a check-in that is now the member's latest: false for one
+     * that expired, or that a newer one overtook on the way here.
      */
     fun record(
         conversationID: String,
@@ -85,7 +88,7 @@ class CrewRadarStore(
         nickname: String,
         telemetry: CrewTelemetry,
         timestampMs: Long
-    ) {
+    ): Boolean {
         val nowMs = clock()
         val newLocation = telemetry.location
             ?.let { CrewTimed(it, timestampMs, timestampMs + it.ttlSeconds * 1000L) }
@@ -93,8 +96,8 @@ class CrewRadarStore(
         val newCheckIn = telemetry.checkIn
             ?.let { CrewTimed(it, timestampMs, timestampMs + CHECK_IN_TTL_MS) }
             ?.takeIf { it.isLiveAt(nowMs) }
-        if (newLocation == null && newCheckIn == null) return
-        synchronized(lock) {
+        if (newLocation == null && newCheckIn == null) return false
+        return synchronized(lock) {
             _pins.update { all ->
                 val group = all[conversationID].orEmpty()
                 val existing = group[fingerprint]?.pruned(nowMs)
@@ -117,6 +120,7 @@ class CrewRadarStore(
                 all + (conversationID to group + (fingerprint to pin))
             }
             scheduleExpiry()
+            newCheckIn != null && _pins.value[conversationID]?.get(fingerprint)?.checkIn == newCheckIn
         }
     }
 

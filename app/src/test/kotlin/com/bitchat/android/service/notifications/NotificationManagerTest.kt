@@ -88,6 +88,7 @@ class NotificationManagerTest {
         mutedConversations.clear()
         NotificationFocusState.currentGeohash = null
         NotificationFocusState.isPlaceFeedVisible = false
+        NotificationFocusState.visibleCrewRadar = null
         manager = NotificationManager(
             context = application,
             notificationManager = NotificationManagerCompat.from(application),
@@ -165,6 +166,31 @@ class NotificationManagerTest {
         assertNull(shadowOf(systemManager).getNotification(adminId))
     }
 
+    private fun checkIn(
+        member: String,
+        status: CrewCheckInStatus,
+        battery: Int? = null,
+        hasLocation: Boolean = false,
+        group: String = groupPeerID
+    ) = manager.showCrewCheckInNotification(
+        groupPeerID = group,
+        groupName = "Trail Crew",
+        senderNickname = member,
+        senderFingerprint = "fingerprint-$member",
+        checkIn = CrewCheckInPayload(status, batteryPercent = battery),
+        hasLocation = hasLocation
+    )
+
+    private fun checkInOf(member: String, group: String = groupPeerID): Notification? =
+        shadowOf(systemManager).getNotification(
+            NotificationManager.crewCheckInNotificationTag(group),
+            NotificationManager.crewCheckInNotificationId("fingerprint-$member")
+        )
+
+    private fun Notification?.title() = this?.extras?.getString(Notification.EXTRA_TITLE)
+
+    private fun Notification?.body() = this?.extras?.getString(Notification.EXTRA_TEXT)
+
     @Test
     fun `muted group suppresses invite and routine check-in, but not urgent SOS`() {
         mutedConversations += groupPeerID
@@ -174,82 +200,39 @@ class NotificationManagerTest {
             "Trail Crew",
             "you joined Trail Crew, invited by alice"
         )
-        manager.showCrewCheckInNotification(
-            groupPeerID = groupPeerID,
-            groupName = "Trail Crew",
-            senderNickname = "alice",
-            checkIn = CrewCheckInPayload(CrewCheckInStatus.SAFE, batteryPercent = 80),
-            hasLocation = true
-        )
+        checkIn("alice", CrewCheckInStatus.SAFE, battery = 80, hasLocation = true)
 
         assertNull(
             shadowOf(systemManager).getNotification(
                 NotificationManager.groupInviteNotificationId(groupPeerID)
             )
         )
-        assertNull(
-            shadowOf(systemManager).getNotification(
-                NotificationManager.crewCheckInNotificationId(groupPeerID, isUrgent = false)
-            )
-        )
+        assertNull(checkInOf("alice"))
 
-        manager.showCrewCheckInNotification(
-            groupPeerID = groupPeerID,
-            groupName = "Trail Crew",
-            senderNickname = "alice",
-            checkIn = CrewCheckInPayload(CrewCheckInStatus.SOS, batteryPercent = 18),
-            hasLocation = true
-        )
-        val urgentId = NotificationManager.crewCheckInNotificationId(groupPeerID, isUrgent = true)
-        val urgent = shadowOf(systemManager).getNotification(urgentId)
-        assertNotNull(urgent)
+        checkIn("alice", CrewCheckInStatus.SOS, battery = 18, hasLocation = true)
+        val urgent = requireNotNull(checkInOf("alice"))
         assertEquals(NotificationManager.CREW_CHECK_IN_CHANNEL_ID, urgent.channelId)
         assertEquals(NotificationCompat.CATEGORY_ALARM, urgent.category)
-        assertEquals(
-            "alice sent SOS · Trail Crew",
-            urgent.extras.getString(Notification.EXTRA_TITLE)
-        )
-        assertEquals(
-            "SOS · Location shared · 18%",
-            urgent.extras.getString(Notification.EXTRA_TEXT)
-        )
-        assertEquals(
-            "Urgent crew check-in",
-            urgent.publicVersion.extras.getString(Notification.EXTRA_TITLE)
-        )
+        assertEquals("alice sent SOS · Trail Crew", urgent.title())
+        assertEquals("SOS · Location shared · 18%", urgent.body())
+        assertEquals("Urgent crew check-in", urgent.publicVersion.title())
     }
 
     @Test
-    fun `crew check-in posts on dedicated channel, deep links to Crew Radar, and preserves urgent alerts`() {
+    fun `crew check-in posts on dedicated channel, deep links to Crew Radar, and clears with the chat`() {
         assertNotNull(
             systemManager.getNotificationChannel(NotificationManager.CREW_CHECK_IN_CHANNEL_ID)
         )
 
-        manager.showCrewCheckInNotification(
-            groupPeerID = groupPeerID,
-            groupName = "Trail Crew",
-            senderNickname = "alice",
-            checkIn = CrewCheckInPayload(CrewCheckInStatus.NEED_HELP, batteryPercent = 25),
-            hasLocation = true
-        )
-        manager.showCrewCheckInNotification(
-            groupPeerID = groupPeerID,
-            groupName = "Trail Crew",
-            senderNickname = "bob",
-            checkIn = CrewCheckInPayload(CrewCheckInStatus.AT_MEETUP, batteryPercent = null),
-            hasLocation = false
-        )
+        checkIn("alice", CrewCheckInStatus.NEED_HELP, battery = 25, hasLocation = true)
+        checkIn("bob", CrewCheckInStatus.AT_MEETUP)
 
-        val urgentId = NotificationManager.crewCheckInNotificationId(groupPeerID, isUrgent = true)
-        val routineId = NotificationManager.crewCheckInNotificationId(groupPeerID, isUrgent = false)
-        val urgent = shadowOf(systemManager).getNotification(urgentId)
-        val routine = shadowOf(systemManager).getNotification(routineId)
-        assertNotNull(urgent)
-        assertNotNull(routine)
-        assertEquals("alice needs help · Trail Crew", urgent.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("bob · Trail Crew", routine.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("At meetup", routine.extras.getString(Notification.EXTRA_TEXT))
-        assertEquals("Crew check-in", routine.publicVersion.extras.getString(Notification.EXTRA_TITLE))
+        val urgent = requireNotNull(checkInOf("alice"))
+        val routine = requireNotNull(checkInOf("bob"))
+        assertEquals("alice needs help · Trail Crew", urgent.title())
+        assertEquals("bob · Trail Crew", routine.title())
+        assertEquals("At meetup", routine.body())
+        assertEquals("Crew check-in", routine.publicVersion.title())
 
         val launchIntent = shadowOf(routine.contentIntent).savedIntent
         assertTrue(launchIntent.getBooleanExtra(NotificationManager.EXTRA_OPEN_PRIVATE_CHAT, false))
@@ -257,8 +240,89 @@ class NotificationManagerTest {
         assertEquals(groupPeerID, launchIntent.getStringExtra(NotificationManager.EXTRA_PEER_ID))
 
         NotificationManager.acknowledgeConversation(application, groupPeerID)
-        assertNull(shadowOf(systemManager).getNotification(urgentId))
-        assertNull(shadowOf(systemManager).getNotification(routineId))
+        assertNull(checkInOf("alice"))
+        assertNull(checkInOf("bob"))
+    }
+
+    @Test
+    fun `calls for help from two members stand side by side`() {
+        checkIn("alice", CrewCheckInStatus.SOS)
+        checkIn("bob", CrewCheckInStatus.NEED_HELP)
+        checkIn("carol", CrewCheckInStatus.MOVING)
+
+        assertEquals("alice sent SOS · Trail Crew", checkInOf("alice").title())
+        assertEquals("bob needs help · Trail Crew", checkInOf("bob").title())
+        assertEquals("Moving", checkInOf("carol").body())
+    }
+
+    @Test
+    fun `a member's next check-in replaces their SOS`() {
+        checkIn("alice", CrewCheckInStatus.SOS)
+        checkIn("alice", CrewCheckInStatus.SAFE)
+
+        assertEquals("Safe", checkInOf("alice").body())
+        assertEquals(1, systemManager.activeNotifications.size)
+    }
+
+    @Test
+    fun `a check-in that is not shown itself still takes down the SOS before it`() {
+        checkIn("alice", CrewCheckInStatus.SOS)
+        checkIn("bob", CrewCheckInStatus.SOS)
+
+        mutedConversations += groupPeerID
+        checkIn("alice", CrewCheckInStatus.SAFE)
+        assertNull(checkInOf("alice"))
+        assertNotNull(checkInOf("bob"))
+
+        mutedConversations.clear()
+        manager.setAppBackgroundState(false)
+        manager.setCurrentPrivateChatPeer(groupPeerID)
+        checkIn("bob", CrewCheckInStatus.SAFE)
+        assertNull(checkInOf("bob"))
+    }
+
+    @Test
+    fun `an open chat silences routine check-ins but not calls for help`() {
+        manager.setAppBackgroundState(false)
+        manager.setCurrentPrivateChatPeer(groupPeerID)
+
+        checkIn("alice", CrewCheckInStatus.MOVING)
+        checkIn("bob", CrewCheckInStatus.SOS)
+        checkIn("carol", CrewCheckInStatus.NEED_HELP)
+
+        assertNull(checkInOf("alice"))
+        assertNotNull(checkInOf("bob"))
+        assertNotNull(checkInOf("carol"))
+    }
+
+    @Test
+    fun `the radar on screen clears and silences the check-ins of its group only`() {
+        val otherGroup = "group_fedcba9876543210fedcba9876543210"
+        checkIn("alice", CrewCheckInStatus.SOS)
+        checkIn("alice", CrewCheckInStatus.SOS, group = otherGroup)
+        manager.setAppBackgroundState(false)
+
+        NotificationManager.onCrewRadarShown(application, groupPeerID)
+        assertNull(checkInOf("alice"))
+        assertNotNull(checkInOf("alice", otherGroup))
+
+        checkIn("bob", CrewCheckInStatus.SOS)
+        checkIn("bob", CrewCheckInStatus.SOS, group = otherGroup)
+        assertNull(checkInOf("bob"))
+        assertNotNull(checkInOf("bob", otherGroup))
+
+        // In the background nobody sees the radar.
+        manager.setAppBackgroundState(true)
+        checkIn("bob", CrewCheckInStatus.SOS)
+        assertNotNull(checkInOf("bob"))
+
+        manager.setAppBackgroundState(false)
+        NotificationManager.onCrewRadarHidden(otherGroup)
+        checkIn("carol", CrewCheckInStatus.SOS)
+        assertNull(checkInOf("carol"))
+        NotificationManager.onCrewRadarHidden(groupPeerID)
+        checkIn("carol", CrewCheckInStatus.SOS)
+        assertNotNull(checkInOf("carol"))
     }
 
     @Test
@@ -593,7 +657,7 @@ class NotificationManagerTest {
     }
 
     @Test
-    fun `viewing the group in foreground suppresses invite and crew check-in notifications`() {
+    fun `viewing the group in foreground suppresses invite notifications`() {
         manager.setAppBackgroundState(false)
         manager.setCurrentPrivateChatPeer(groupPeerID)
 
@@ -602,22 +666,10 @@ class NotificationManagerTest {
             "Trail Crew",
             "you joined Trail Crew, invited by alice"
         )
-        manager.showCrewCheckInNotification(
-            groupPeerID = groupPeerID,
-            groupName = "Trail Crew",
-            senderNickname = "alice",
-            checkIn = CrewCheckInPayload(CrewCheckInStatus.SOS, batteryPercent = 50),
-            hasLocation = true
-        )
 
         assertNull(
             shadowOf(systemManager).getNotification(
                 NotificationManager.groupInviteNotificationId(groupPeerID)
-            )
-        )
-        assertNull(
-            shadowOf(systemManager).getNotification(
-                NotificationManager.crewCheckInNotificationId(groupPeerID, isUrgent = true)
             )
         )
     }

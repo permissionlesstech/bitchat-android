@@ -145,10 +145,15 @@ internal interface GroupEnvironment {
     fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
     fun notifyGroupRemoved(conversationID: String, groupName: String)
     fun notifyGroupAdminChanged(conversationID: String, groupName: String, isNowAdmin: Boolean)
+    /**
+     * Called for each check-in that is now the latest of its member, also while the group is open:
+     * whether it is worth a notification depends on what it says and on what is on screen.
+     */
     fun notifyCrewCheckIn(
         conversationID: String,
         groupName: String,
         senderNickname: String,
+        senderFingerprint: String,
         checkIn: CrewCheckInPayload,
         hasLocation: Boolean
     )

@@ -120,6 +120,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bitchat.android.R
@@ -238,6 +239,10 @@ internal fun CrewRadarSheet(
     val context = LocalContext.current
     val application = context.applicationContext as Application
     val crew = rememberCrew(group)
+    LifecycleStartEffect(crew) {
+        crew.onRadarShown()
+        onStopOrDispose { crew.onRadarHidden() }
+    }
     val storedPins by crew.pins.collectAsStateWithLifecycle()
     val share by crew.share.collectAsStateWithLifecycle()
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()

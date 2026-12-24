@@ -139,27 +139,26 @@ internal class GroupInbox(
         val sender = PeerNickname.clean(member.nickname)
             ?: PeerNickname.orAnonymous(plaintext.senderNickname, member.fingerprint)
         val crew = plaintext.crew
-        crew?.let {
-            crewRadar.record(group.peerID, member.fingerprint, sender, it, timestampMs)
+        val isLatestCheckIn = crew != null &&
+            crewRadar.record(group.peerID, member.fingerprint, sender, crew, timestampMs)
+        // One that expired or was overtaken by a newer one says nothing about the member any more.
+        val checkIn = crew?.checkIn?.takeIf { isLatestCheckIn }
+        val notifyCheckIn = { latest: CrewCheckInPayload ->
+            environment.notifyCrewCheckIn(
+                conversationID = group.peerID,
+                groupName = group.name,
+                senderNickname = sender,
+                senderFingerprint = member.fingerprint,
+                checkIn = latest,
+                hasLocation = crew?.location != null
+            )
         }
-        val checkIn = crew?.checkIn
         val withinNotifyWindow = nowMs - timestampMs <= NOTIFICATION_WINDOW_MS
-        val withinCheckInLifetime = nowMs - timestampMs < CrewRadarStore.CHECK_IN_TTL_MS
         // A Crew Mode pin alone has no text and only updates the radar. A textless check-in still
         // alerts the crew while it is live on the radar so a minimal sender cannot drop a notice.
         if (plaintext.content.isBlank()) {
-            if (checkIn != null &&
-                withinCheckInLifetime &&
-                recordTextlessCheckIn(group.peerID, plaintext.messageID) &&
-                !environment.isViewing(group.peerID)
-            ) {
-                environment.notifyCrewCheckIn(
-                    conversationID = group.peerID,
-                    groupName = group.name,
-                    senderNickname = sender,
-                    checkIn = checkIn,
-                    hasLocation = crew.location != null
-                )
+            if (checkIn != null && recordTextlessCheckIn(group.peerID, plaintext.messageID)) {
+                notifyCheckIn(checkIn)
             }
             return
         }
@@ -212,23 +211,16 @@ internal class GroupInbox(
         if (!absorbed && appended && triggerInternetWalkie != null) {
             triggerInternetWalkie(message)
         }
-        if (isNew && !environment.isViewing(group.peerID) && withinNotifyWindow) {
-            if (checkIn != null && withinCheckInLifetime) {
-                environment.notifyCrewCheckIn(
-                    conversationID = group.peerID,
-                    groupName = group.name,
-                    senderNickname = sender,
-                    checkIn = checkIn,
-                    hasLocation = crew.location != null
-                )
-            } else {
-                val text = notificationText(message, group.peerID) ?: return
-                environment.notify(
-                    group.peerID,
-                    environment.text(R.string.group_notification_title, sender, group.name),
-                    text
-                )
-            }
+        if (!isNew) return
+        if (checkIn != null) {
+            notifyCheckIn(checkIn)
+        } else if (!environment.isViewing(group.peerID) && withinNotifyWindow) {
+            val text = notificationText(message, group.peerID) ?: return
+            environment.notify(
+                group.peerID,
+                environment.text(R.string.group_notification_title, sender, group.name),
+                text
+            )
         }
     }
 

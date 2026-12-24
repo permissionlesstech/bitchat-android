@@ -710,11 +710,18 @@ class MainActivity : OrientationAwareActivity() {
 
     /** Goes back to a chat that is still open below, and opens it on top otherwise. */
     private fun openChatFromPage(conversationID: String, navigator: AppNavigator) {
-        val chat = PrivateChatRoute(conversationID)
+        if (returnToOpenChat(conversationID, navigator)) return
+        chatViewModel.showPrivateChatSheet(
+            conversationID,
+            onOpening = { navigator.popTo(PrivateChatRoute(conversationID)) }
+        )
+    }
+
+    /** Goes back to a chat that is still open and loaded. Returns false if there is none. */
+    private fun returnToOpenChat(conversationID: String, navigator: AppNavigator): Boolean {
         val isLoaded = chatViewModel.loadedConversationID.value
             ?.let { chatViewModel.isSameConversation(it, conversationID) } == true
-        if (isLoaded && navigator.popTo(chat)) return
-        chatViewModel.showPrivateChatSheet(conversationID, onOpening = { navigator.popTo(chat) })
+        return isLoaded && navigator.popTo(PrivateChatRoute(conversationID))
     }
 
     private fun handleNotificationIntent(intent: Intent, navigator: AppNavigator) {
@@ -740,15 +747,17 @@ class MainActivity : OrientationAwareActivity() {
             }
             shouldOpenPrivateChat -> {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
-                val openCrewRadar = intent.getBooleanExtra(
-                    NotificationManager.EXTRA_OPEN_CREW_RADAR,
-                    false
-                )
-                if (peerID != null && navigator.popTo(ChatRoute)) {
+                val openCrewRadar = GroupIds.isGroup(peerID) &&
+                    intent.getBooleanExtra(NotificationManager.EXTRA_OPEN_CREW_RADAR, false)
+                if (peerID != null && openCrewRadar && returnToOpenChat(peerID, navigator)) {
+                    // A call for help also notifies over its own chat. Closing that chat to open
+                    // it again could end it on the way, and with it the request for the radar.
+                    chatViewModel.showCrewRadar(peerID)
+                    chatViewModel.clearNotificationsForSender(peerID)
+                } else if (peerID != null && navigator.popTo(ChatRoute)) {
                     chatViewModel.showPrivateChatSheet(
                         peerID,
-                        openCrewRadar = openCrewRadar &&
-                            com.bitchat.android.groups.GroupIds.isGroup(peerID),
+                        openCrewRadar = openCrewRadar,
                         onOpening = { navigator.goTo(MeshPeerListRoute) }
                     )
                     chatViewModel.clearNotificationsForSender(peerID)

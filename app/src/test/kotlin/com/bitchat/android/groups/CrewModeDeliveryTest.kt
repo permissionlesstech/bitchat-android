@@ -170,6 +170,7 @@ class CrewModeDeliveryTest {
                     conversationID = group,
                     groupName = "Trip",
                     senderNickname = alice.person.nickname,
+                    senderFingerprint = alice.fingerprint,
                     checkIn = CrewCheckInPayload(CrewCheckInStatus.SAFE),
                     hasLocation = false
                 )
@@ -217,6 +218,7 @@ class CrewModeDeliveryTest {
                     conversationID = group,
                     groupName = "Trip",
                     senderNickname = alice.person.nickname,
+                    senderFingerprint = alice.fingerprint,
                     checkIn = CrewCheckInPayload(CrewCheckInStatus.SOS, 70),
                     hasLocation = true
                 )
@@ -240,7 +242,7 @@ class CrewModeDeliveryTest {
     }
 
     @Test
-    fun `a textless check-in still notifies once and skips when viewing the group`() {
+    fun `a textless check-in still notifies once`() {
         val group = trip(bob)
         val record = bob.record
         val payload = GroupCrypto.sealMessage(
@@ -265,11 +267,55 @@ class CrewModeDeliveryTest {
         assertEquals(1, bob.environment.crewCheckInNotifications.size)
         assertEquals(CrewCheckInStatus.NEED_HELP, bob.environment.crewCheckInNotifications.single().checkIn.status)
         assertTrue(bob.texts(group).isEmpty())
+    }
 
+    @Test
+    fun `check-ins are passed on while the group is open, other messages are not`() {
+        val group = trip(bob)
         bob.environment.openConversation = group
-        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.AT_MEETUP, location = null))
+
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SAFE, location = null))
         network.run()
-        assertEquals(1, bob.environment.crewCheckInNotifications.size)
+
+        assertEquals(
+            listOf(CrewCheckInStatus.SOS, CrewCheckInStatus.SAFE),
+            bob.environment.crewCheckInNotifications.map { it.checkIn.status }
+        )
+        assertTrue(bob.environment.notifications.isEmpty())
+    }
+
+    @Test
+    fun `an SOS that arrives after a newer check-in raises no alert`() {
+        val group = trip(bob)
+        val record = bob.record
+        fun receive(status: CrewCheckInStatus, timestampMs: Long) = bob.coordinator.onMessage(
+            GroupCrypto.sealMessage(
+                content = status.fallbackText(null),
+                messageID = "checkin-${status.name}",
+                senderNickname = alice.person.nickname,
+                senderSigningKey = alice.person.signingKey,
+                senderNostrBinding = null,
+                timestampMs = timestampMs,
+                groupID = record.group.groupID,
+                epoch = record.group.epoch,
+                key = record.key.bytes,
+                crew = CrewTelemetry(location = null, checkIn = CrewCheckInPayload(status)),
+                sign = alice.person::sign
+            ),
+            viaNostr = false
+        )
+
+        receive(CrewCheckInStatus.SAFE, network.nowMs)
+        receive(CrewCheckInStatus.SOS, network.nowMs - 60_000L)
+
+        assertEquals(
+            listOf(CrewCheckInStatus.SAFE),
+            bob.environment.crewCheckInNotifications.map { it.checkIn.status }
+        )
+        // It is still a message that was not seen yet.
+        assertEquals(2, bob.texts(group).size)
+        assertEquals(1, bob.environment.notifications.size)
     }
 
     @Test

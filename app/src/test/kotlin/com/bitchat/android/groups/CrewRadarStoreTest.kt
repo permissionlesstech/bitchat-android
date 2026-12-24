@@ -36,6 +36,19 @@ class CrewRadarStoreTest {
     }
 
     @Test
+    fun `recording tells whether it brought the member's latest check-in`() = runTest {
+        val store = store()
+        advanceTimeBy(CrewRadarStore.CHECK_IN_TTL_MS + 10_000)
+        fun record(telemetry: CrewTelemetry, atMs: Long) = store.record(group, "a", "member-a", telemetry, atMs)
+
+        assertFalse(record(CrewTelemetry(null, sos), now() - CrewRadarStore.CHECK_IN_TTL_MS))
+        assertTrue(record(CrewTelemetry(null, safe), now() - 1_000))
+        assertFalse(record(CrewTelemetry(pin, null), now()))
+        assertFalse(record(CrewTelemetry(movedPin, sos), now() - 2_000))
+        assertTrue(record(CrewTelemetry(null, sos), now()))
+    }
+
+    @Test
     fun `a pin and a check-in merge, each with its own age`() = runTest {
         val store = store()
         advanceTimeBy(10_000)

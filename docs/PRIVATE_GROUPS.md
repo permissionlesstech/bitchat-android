@@ -216,7 +216,11 @@ still shown.
   location, the app then offers to; the message has already gone out.
   Incoming check-ins post a dedicated Crew Check-in notification that opens the group's
   Crew Radar; urgent check-ins (*Need help* and *SOS*) alert at maximum priority on the
-  Crew Check-ins channel and are not silenced by soft conversation mute.
+  Crew Check-ins channel and are not silenced by soft conversation mute, nor by the open
+  chat: only the group's radar on screen silences them. Routine ones are not shown while
+  the chat is open or muted. Each member has one notification per group, about their
+  latest check-in: a newer one replaces it, or takes it down when it is not shown itself,
+  and one that arrives after a newer one does not count as a check-in.
 - **Delivery.** Anything with coordinates is sent once and is never written to the
   outbox or retried: a late location is wrong, and a stored one outlives its purpose.
   Live pins go out on the mesh every time and to each member's relay at most every 30
