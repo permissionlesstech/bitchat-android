@@ -5,13 +5,11 @@ import com.bitchat.android.chat.session.ConversationDeletionNotice
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import android.content.Context
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.R
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
-import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
@@ -82,23 +79,15 @@ fun MeshPeerListSheet(
     var query by rememberSaveable { mutableStateOf("") }
     val search = query.trim()
     val isSearching = search.isNotEmpty()
-    fun matches(vararg texts: String?) =
-        !isSearching || texts.any { it?.contains(search, ignoreCase = true) == true }
-
-    val shownConversations = conversations.filter {
-        matches(it.displayName, it.latestMessagePreview, it.latestSenderName, it.draft)
-    }
-    val shownFavorites = people?.favorites.orEmpty().filter { matches(it.displayName) }
-    val shownChannels = joinedChannels.filter { matches(it) }
-    val shownOthers = if (isLocationChannel) emptyList()
-    else people?.others.orEmpty().filter { matches(it.displayName) }
-    val shownGeohashPeople = geohashPeople?.filtered { matches(it.displayName) }
-    val shownBridged = bridgedPeople.filter { matches(it.displayName) }
-
-    val entryCount = conversations.size + (people?.favorites?.size ?: 0) + joinedChannels.size +
-        bridgedPeople.size + (geohashPeople?.count ?: people?.others?.size ?: 0)
-    val shownCount = shownConversations.size + shownFavorites.size + shownChannels.size +
-        shownOthers.size + shownBridged.size + (shownGeohashPeople?.count ?: 0)
+    val entries = MeshPeerListEntries(
+        conversations = conversations,
+        favorites = people?.favorites.orEmpty(),
+        channels = joinedChannels.toList(),
+        geohashPeople = geohashPeople,
+        others = if (isLocationChannel) emptyList() else people?.others.orEmpty(),
+        bridgedPeople = bridgedPeople
+    )
+    val shown = entries.matching(search)
 
     var showsNewGroup by rememberSaveable { mutableStateOf(false) }
     var leaving by remember { mutableStateOf<ConversationSummary?>(null) }
@@ -135,6 +124,23 @@ fun MeshPeerListSheet(
             }
         }
     )
+    // Made out here, where they are remembered: inside the list they would be new each time it is
+    // built, and every row with them.
+    val openPerson: (NetworkPerson) -> Unit = { openConversation(it.peerID, it.displayName) }
+    val openChannel: (String) -> Unit = { channel ->
+        if (channel.startsWith("@")) {
+            val name = channel.removePrefix("@")
+            peerNicknames.entries.firstOrNull { it.value == name }
+                ?.let { openConversation(it.key, name) }
+        } else {
+            viewModel.cancelPendingChatOpen()
+            viewModel.switchToChannel(channel)
+            onDismiss()
+        }
+    }
+    val leaveChannel: (String) -> Unit = { leavingChannel = it }
+    val isCurrentChannel: (String) -> Boolean = { it == currentChannel }
+    val unreadCountOf: (String) -> Int = { unreadChannelMessages[it] ?: 0 }
 
     val deletionNotice by viewModel.deletionNotice.collectAsStateWithLifecycle()
     LaunchedEffect(deletionNotice) {
@@ -152,7 +158,6 @@ fun MeshPeerListSheet(
         label = "topBarAlpha"
     )
 
-    val palette = LocalPaperPalette.current
     val bottomInsets = WindowInsets.navigationBars.union(WindowInsets.ime)
     val navigationBar = bottomInsets.asPaddingValues().calculateBottomPadding()
     BitchatScreenContainer(modifier = modifier, extendsBehindNavigationBar = true) {
@@ -164,7 +169,7 @@ fun MeshPeerListSheet(
         ) {
             // Also in a short list: as a fixed first item it keeps the list at the top when a
             // conversation moves up or people are added.
-            if (entryCount > 0 || isSearching) {
+            if (entries.count > 0 || isSearching) {
                 item(key = "search", contentType = "search") {
                     SearchField(
                         query = query,
@@ -186,212 +191,61 @@ fun MeshPeerListSheet(
                 }
             }
 
-            when {
-                conversations.isEmpty() && storeState is ConversationStoreState.Loading ->
-                    item(key = "loading") {
-                        NetworkNotice(
-                            icon = PaperIcons.MessageCircle,
-                            title = stringResource(R.string.loading_conversations),
-                            isLoading = true
-                        )
-                    }
+            peerListNoticeItem(
+                isLoading = conversations.isEmpty() && storeState is ConversationStoreState.Loading,
+                hasFailed = conversations.isEmpty() && storeState is ConversationStoreState.Error,
+                hasNoMatch = isSearching && shown.count == 0,
+                isEmpty = entries.count == 0 && people != null
+            )
 
-                conversations.isEmpty() && storeState is ConversationStoreState.Error ->
-                    item(key = "error") {
-                        NetworkNotice(
-                            icon = PaperIcons.TriangleAlert,
-                            title = stringResource(R.string.conversation_storage_error)
-                        )
-                    }
-
-                isSearching && shownCount == 0 ->
-                    item(key = "no_results") {
-                        NetworkNotice(
-                            icon = PaperIcons.SearchX,
-                            title = stringResource(R.string.network_no_results)
-                        )
-                    }
-
-                entryCount == 0 && people != null ->
-                    item(key = "empty") {
-                        NetworkNotice(
-                            icon = PaperIcons.MessagesSquare,
-                            title = stringResource(R.string.no_one_connected),
-                            text = stringResource(R.string.no_conversations_yet)
-                        )
-                    }
-            }
-
-            // Conversations and favorites share one card.
-            val firstCardRows = shownConversations.size + shownFavorites.size
-            itemsIndexed(
-                items = shownConversations,
-                key = { _, conversation -> "conversation:${conversation.conversationID}" },
-                contentType = { _, _ -> "conversation" }
-            ) { index, conversation ->
-                ConversationItem(
-                    conversation = conversation,
-                    directPeerIDs = directPeerIDs,
-                    wifiAwarePeerIDs = wifiAwarePeerIDs,
-                    viewModel = viewModel,
-                    myFingerprint = myFingerprint,
-                    actions = conversationActions,
-                    isFirst = index == 0,
-                    isLast = index == firstCardRows - 1,
-                    modifier = Modifier.animateItem()
-                )
-            }
-            itemsIndexed(
-                items = shownFavorites,
-                key = { _, person -> "favorite:${person.peerID}" },
-                contentType = { _, _ -> "person" }
-            ) { index, person ->
-                val row = shownConversations.size + index
-                NetworkCardRow(
-                    isFirst = row == 0,
-                    isLast = row == firstCardRows - 1,
-                    modifier = Modifier.animateItem()
-                ) {
-                    NetworkPersonRow(
-                        person = person,
-                        draft = rememberConversationDraft(viewModel, person.peerID),
-                        onClick = { openConversation(person.peerID, person.displayName) }
-                    )
-                }
-            }
-
-            if (shownChannels.isNotEmpty()) {
-                item(key = "channels_label", contentType = "label") {
-                    NetworkSectionLabel(stringResource(R.string.channels))
-                }
-                itemsIndexed(
-                    items = shownChannels,
-                    key = { _, channel -> "channel:$channel" },
-                    contentType = { _, _ -> "channel" }
-                ) { index, channel ->
-                    NetworkCardRow(
-                        isFirst = index == 0,
-                        isLast = index == shownChannels.lastIndex,
-                        modifier = Modifier.animateItem()
-                    ) {
-                        ChannelRow(
-                            channel = channel,
-                            isSelected = channel == currentChannel,
-                            unreadCount = unreadChannelMessages[channel] ?: 0,
-                            onClick = {
-                                if (channel.startsWith("@")) {
-                                    val name = channel.removePrefix("@")
-                                    peerNicknames.entries.firstOrNull { it.value == name }
-                                        ?.let { openConversation(it.key, name) }
-                                } else {
-                                    viewModel.cancelPendingChatOpen()
-                                    viewModel.switchToChannel(channel)
-                                    onDismiss()
-                                }
-                            },
-                            onLeave = { leavingChannel = channel }
-                        )
-                    }
-                }
-            }
-
-            if (shownGeohashPeople != null) {
+            conversationCardItems(
+                conversations = shown.conversations,
+                favorites = shown.favorites,
+                directPeerIDs = directPeerIDs,
+                wifiAwarePeerIDs = wifiAwarePeerIDs,
+                viewModel = viewModel,
+                myFingerprint = myFingerprint,
+                actions = conversationActions,
+                onOpenPerson = openPerson
+            )
+            joinedChannelItems(
+                channels = shown.channels,
+                isSelected = isCurrentChannel,
+                unreadCount = unreadCountOf,
+                onOpen = openChannel,
+                onLeave = leaveChannel
+            )
+            shown.geohashPeople?.let {
                 geohashPeopleItems(
-                    people = shownGeohashPeople,
+                    people = it,
                     viewModel = viewModel,
                     onOpen = { person -> viewModel.startGeohashDM(person.id) }
                 )
             }
-            if (shownOthers.isNotEmpty()) {
-                item(key = "people_label", contentType = "label") {
-                    NetworkSectionLabel(
-                        text = stringResource(R.string.section_nearby),
-                        count = shownOthers.size,
-                        countDescription = stringResource(R.string.people_count_title, shownOthers.size)
-                    )
-                }
-                itemsIndexed(
-                    items = shownOthers,
-                    key = { _, person -> "person:${person.peerID}" },
-                    contentType = { _, _ -> "person" }
-                ) { index, person ->
-                    NetworkCardRow(
-                        isFirst = index == 0,
-                        isLast = index == shownOthers.lastIndex,
-                        modifier = Modifier.animateItem()
-                    ) {
-                        NetworkPersonRow(
-                            person = person,
-                            draft = rememberConversationDraft(viewModel, person.peerID),
-                            onClick = { openConversation(person.peerID, person.displayName) }
-                        )
-                    }
-                }
-            }
-            if (shownBridged.isNotEmpty()) {
-                item(key = "bridged_label", contentType = "label") {
-                    NetworkSectionLabel(
-                        text = stringResource(R.string.bridge_people_section_title),
-                        count = shownBridged.size,
-                        dotColor = palette.accentPurple
-                    )
-                }
-                itemsIndexed(
-                    items = shownBridged,
-                    contentType = { _, _ -> "bridged" }
-                ) { index, participant ->
-                    NetworkCardRow(isFirst = index == 0, isLast = index == shownBridged.lastIndex) {
-                        BridgedPersonRow(participant)
-                    }
-                }
-            }
+            nearbyPeopleItems(people = shown.others, viewModel = viewModel, onOpen = openPerson)
+            bridgedPeopleItems(shown.bridgedPeople)
         }
 
-        BitchatSheetTopBar(
-            title = { BitchatSheetTitle(text = stringResource(id = R.string.messages_title)) },
+        MeshPeerListTopBar(
             backgroundAlpha = topBarAlpha,
-            actions = {
-                if (!isLocationChannel) {
-                    PaperIconButton(
-                        icon = PaperIcons.QrCode,
-                        contentDescription = stringResource(R.string.verify_title),
-                        onClick = onShowVerification,
-                        size = 36.dp,
-                        iconSize = 18.dp,
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
-                }
-            },
+            onShowVerification = onShowVerification.takeIf { !isLocationChannel },
             onClose = {
                 viewModel.cancelPendingChatOpen()
                 onDismiss()
-            },
+            }
         )
 
-        Column(
+        MeshPeerListFooter(
+            showsNewGroupButton = !isSearching,
+            isExpanded = !isScrolled,
+            onNewGroup = { showsNewGroup = true },
+            snackbarHostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(bottomInsets)
-                .padding(PaperSpacing.Screen),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (!isSearching) {
-                NewGroupButton(isExpanded = !isScrolled, onClick = { showsNewGroup = true })
-            }
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    shape = PaperShapes.CardSmall,
-                    containerColor = palette.ink,
-                    contentColor = palette.onInk,
-                    actionColor = palette.onInk,
-                    actionContentColor = palette.onInk,
-                    dismissActionContentColor = palette.onInk.copy(alpha = 0.7f)
-                )
-            }
-        }
+                .padding(PaperSpacing.Screen)
+        )
     }
 
     if (showsNewGroup) {
@@ -441,6 +295,64 @@ fun MeshPeerListSheet(
     }
 }
 
+/** The title, the way out, and the way to a code to scan where [onShowVerification] offers one. */
+@Composable
+private fun MeshPeerListTopBar(
+    backgroundAlpha: Float,
+    onShowVerification: (() -> Unit)?,
+    onClose: () -> Unit
+) {
+    BitchatSheetTopBar(
+        title = { BitchatSheetTitle(text = stringResource(id = R.string.messages_title)) },
+        backgroundAlpha = backgroundAlpha,
+        actions = {
+            if (onShowVerification != null) {
+                PaperIconButton(
+                    icon = PaperIcons.QrCode,
+                    contentDescription = stringResource(R.string.verify_title),
+                    onClick = onShowVerification,
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+            }
+        },
+        onClose = onClose,
+    )
+}
+
+/** What floats over the end of the list: the button for a new group, and notices below it. */
+@Composable
+private fun MeshPeerListFooter(
+    showsNewGroupButton: Boolean,
+    isExpanded: Boolean,
+    onNewGroup: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (showsNewGroupButton) {
+            NewGroupButton(isExpanded = isExpanded, onClick = onNewGroup)
+        }
+        SnackbarHost(hostState = snackbarHostState) { data ->
+            Snackbar(
+                snackbarData = data,
+                shape = PaperShapes.CardSmall,
+                containerColor = palette.ink,
+                contentColor = palette.onInk,
+                actionColor = palette.onInk,
+                actionContentColor = palette.onInk,
+                dismissActionContentColor = palette.onInk.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
+
 /**
  * Shows [notice] until it is acted on. The conversation directory ends it after a while, which
  * cancels this and takes the snackbar away.
@@ -471,69 +383,4 @@ private suspend fun showDeletionNotice(
         )
     }
     viewModel.dismissDeletionNotice(notice)
-}
-
-/** The `#` of the channel being read, in the heavier cut that goes with its bold name. */
-private val SelectedHash by lazy(LazyThreadSafetyMode.NONE) { PaperIcons.Hash.withStrokeScale(1.5f) }
-
-@Composable
-private fun ChannelRow(
-    channel: String,
-    isSelected: Boolean,
-    unreadCount: Int,
-    onClick: () -> Unit,
-    onLeave: () -> Unit
-) {
-    val palette = LocalPaperPalette.current
-    NetworkRow(
-        avatar = {
-            // The current channel's mark is solid ink at a heavier stroke; the others stay quiet.
-            PaperRowIcon(
-                icon = if (isSelected) SelectedHash else PaperIcons.Hash,
-                tint = if (isSelected) palette.ink else palette.inkMuted
-            )
-        },
-        onClick = onClick
-    ) {
-        Row(modifier = Modifier.weight(1f)) {
-            NetworkName(
-                name = channel.removePrefix("#"),
-                isEmphasized = isSelected || unreadCount > 0
-            )
-        }
-        PeerUnreadBadge(count = unreadCount)
-        PaperIconButton(
-            icon = PaperIcons.Close,
-            contentDescription = stringResource(R.string.cd_leave_channel),
-            onClick = onLeave,
-            size = 32.dp,
-            iconSize = 18.dp,
-            flat = true,
-            tint = palette.inkMuted
-        )
-    }
-}
-
-/** Someone on another mesh island. They take part in the public chat only, so no tap. */
-@Composable
-private fun BridgedPersonRow(person: com.bitchat.android.bridge.BridgedParticipant) {
-    val color = LocalPaperPalette.current.accentPurple
-    NetworkRow(
-        avatar = {
-            PeerAvatar(
-                name = person.displayName,
-                color = color,
-                badge = {
-                    Icon(
-                        imageVector = PaperIcons.Mesh,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = color
-                    )
-                }
-            )
-        }
-    ) {
-        NetworkName(name = person.displayName)
-    }
 }
