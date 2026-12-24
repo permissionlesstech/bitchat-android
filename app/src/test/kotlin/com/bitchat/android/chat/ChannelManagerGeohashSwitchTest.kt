@@ -3,7 +3,7 @@ package com.bitchat.android.chat
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
-import com.bitchat.android.ui.EnglishStrings
+import com.bitchat.android.language.EnglishStrings
 import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

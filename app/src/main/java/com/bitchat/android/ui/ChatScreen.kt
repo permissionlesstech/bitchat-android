@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.chat.CommandSuggestion
+import com.bitchat.android.chat.isUnannouncedNickname
 import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.chat.attachmentChat
 import com.bitchat.android.chat.disambiguatedGeohashDisplayName

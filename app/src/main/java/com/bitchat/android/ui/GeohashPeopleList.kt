@@ -18,9 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.GeohashPeopleSections
 import com.bitchat.android.chat.canonicalNicknameBase
 import com.bitchat.android.chat.duplicateGeohashBaseNames
 import com.bitchat.android.chat.geohashIdentitySuffix
+import com.bitchat.android.chat.sectionGeohashPeople
 import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.R
@@ -174,45 +176,6 @@ internal fun LazyListScope.geohashPeopleItems(
     }
     section(R.string.section_on_location, people.sections.onLocation, isTeleported = false)
     section(R.string.section_teleported_in, people.sections.teleportedIn, isTeleported = true)
-}
-
-@Immutable
-internal data class GeohashPeopleSections(
-    val onLocation: List<GeoPerson>,
-    val teleportedIn: List<GeoPerson>
-)
-
-/**
- * Split announced identities by how they entered this geohash. Bare `anon` heartbeat identities
- * are omitted, while announced names such as `anon1234` remain ordinary participants. Self is
- * retained even before a nickname announcement and is always first in the matching section.
- */
-internal fun sectionGeohashPeople(
-    people: List<GeoPerson>,
-    myId: String?,
-    selfIsTeleported: Boolean,
-    teleportedIds: Set<String>
-): GeohashPeopleSections {
-    val normalizedMyId = myId?.lowercase(Locale.ROOT)
-    val normalizedTeleportedIds = teleportedIds
-        .mapTo(mutableSetOf()) { it.lowercase(Locale.ROOT) }
-    fun isSelf(person: GeoPerson): Boolean =
-        normalizedMyId != null && person.id.lowercase(Locale.ROOT) == normalizedMyId
-    fun isTeleported(person: GeoPerson): Boolean =
-        if (isSelf(person)) selfIsTeleported
-        else person.id.lowercase(Locale.ROOT) in normalizedTeleportedIds
-
-    val displayedPeople = people.filter { person ->
-        isSelf(person) || !isUnannouncedNickname(person.displayName)
-    }
-    val ordered = displayedPeople.sortedWith(
-        compareByDescending<GeoPerson>(::isSelf)
-            .thenByDescending { it.lastSeen }
-    )
-    return GeohashPeopleSections(
-        onLocation = ordered.filterNot(::isTeleported),
-        teleportedIn = ordered.filter(::isTeleported)
-    )
 }
 
 @Composable

@@ -1,6 +1,5 @@
 package com.bitchat.android
 
-import com.bitchat.android.chat.session.MainActivitySession
 import com.bitchat.android.onboarding.WipeIncompleteScreen
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ConversationInfoScreen

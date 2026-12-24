@@ -12,6 +12,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.services.AppStateStore

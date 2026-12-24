@@ -1,11 +1,11 @@
 package com.bitchat.android.services
 
 import com.bitchat.android.chat.session.ChatSessionScope
-import com.bitchat.android.ui.EnglishApplication
 import android.app.Application
 import android.content.Context
 import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.language.EnglishApplication
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo

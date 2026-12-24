@@ -1,5 +1,9 @@
-package com.bitchat.android.chat.session
+package com.bitchat.android
 
+import com.bitchat.android.chat.session.ChatMeshDelegate
+import com.bitchat.android.chat.session.ChatSessionStartup
+import com.bitchat.android.chat.session.MeshAccess
+import com.bitchat.android.chat.session.PrivateChatSession
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.navigation.AppNavigator

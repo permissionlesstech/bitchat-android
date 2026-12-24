@@ -1,6 +1,7 @@
 package com.bitchat.android.chat
 
 import com.bitchat.android.R
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.PrivateMediaRejection
 import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.features.video.LiveVideoLimits
@@ -19,7 +20,6 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
-import com.bitchat.android.ui.EnglishStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

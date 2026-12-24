@@ -4,6 +4,8 @@ import com.bitchat.android.chat.session.ConversationDeletionNotice
 import com.bitchat.android.chat.session.ConversationDirectory
 import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.chat.session.PublicTimeline
+import com.bitchat.android.language.EnglishApplication
+import com.bitchat.android.language.EnglishStrings
 import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertFalse
 import com.bitchat.android.groups.CrewCheckInStatus

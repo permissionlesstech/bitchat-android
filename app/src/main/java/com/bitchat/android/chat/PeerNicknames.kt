@@ -110,3 +110,13 @@ internal fun disambiguatedMeshDisplayName(
     val showSuffix = canonicalNickname(baseName) in duplicateBaseNames
     return baseName + meshIdentitySuffix(peerID, displayName, showSuffix)
 }
+
+/**
+ * A bare `anon` label means the geohash heartbeat has not announced a username yet. The transport
+ * may append a `#abcd` disambiguator, which does not turn it into an announced name. Names such as
+ * `anon1234`, `anonymous`, and `anonracer` are real announced usernames.
+ */
+internal fun isUnannouncedNickname(displayName: String): Boolean {
+    val base = splitSuffix(displayName.trim()).first
+    return base.equals("anon", ignoreCase = true)
+}

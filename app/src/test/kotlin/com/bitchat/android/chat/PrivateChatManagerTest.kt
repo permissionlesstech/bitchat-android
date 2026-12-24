@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PeerInfo
@@ -20,7 +21,6 @@ import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.MessageOutboxStore
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.sync.GossipSyncManager
-import com.bitchat.android.ui.EnglishStrings
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch

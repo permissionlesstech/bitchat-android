@@ -3,10 +3,10 @@ package com.bitchat.android.nostr
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.sectionGeohashPeople
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.sectionGeohashPeople
 import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit

@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalResources
+import com.bitchat.android.language.EnglishResources
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.ui.media.VoiceNotePlayback
 import kotlinx.coroutines.CoroutineScope

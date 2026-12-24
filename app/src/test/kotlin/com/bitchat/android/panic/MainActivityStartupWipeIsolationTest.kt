@@ -3,8 +3,8 @@ package com.bitchat.android.panic
 import android.app.Application
 import com.bitchat.android.BitchatApplication
 import com.bitchat.android.MainActivity
+import com.bitchat.android.MainActivitySession
 import com.bitchat.android.MainActivity_MembersInjector
-import com.bitchat.android.chat.session.MainActivitySession
 import com.bitchat.android.service.AppShutdownCoordinator
 import dagger.Lazy
 import dagger.internal.Provider

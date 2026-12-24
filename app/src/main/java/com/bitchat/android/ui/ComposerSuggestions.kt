@@ -6,6 +6,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.bitchat.android.R
 import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.chat.CommandSuggestion
+import com.bitchat.android.chat.isUnannouncedNickname
 import com.bitchat.android.chat.GeoPerson
 import com.bitchat.android.chat.canonicalNicknameBase
 import com.bitchat.android.chat.disambiguatedGeohashDisplayName

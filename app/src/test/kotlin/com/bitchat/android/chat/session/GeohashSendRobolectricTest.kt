@@ -10,12 +10,12 @@ import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.language.EnglishApplication
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.EnglishApplication
-import com.bitchat.android.ui.EnglishStrings
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

@@ -7,10 +7,10 @@ import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.EnglishStrings
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import org.junit.After

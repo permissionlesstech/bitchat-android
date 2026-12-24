@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.features.media.ImageBoundsCache
+import com.bitchat.android.language.EnglishResources
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType

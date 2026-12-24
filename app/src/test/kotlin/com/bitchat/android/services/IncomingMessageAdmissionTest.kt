@@ -4,9 +4,9 @@ import com.bitchat.android.chat.ChatState
 import com.bitchat.android.chat.MessageManager
 import com.bitchat.android.chat.NoiseSessionDelegate
 import com.bitchat.android.chat.PrivateChatManager
-import com.bitchat.android.ui.EnglishStrings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.language.EnglishStrings
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import kotlinx.coroutines.Dispatchers
