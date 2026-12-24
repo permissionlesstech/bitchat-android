@@ -268,7 +268,7 @@
     <string name="first_hop_next">Next</string>
     <string name="first_hop_name_title">What should people call you?</string>
     <string name="first_hop_name_body">No phone number, no account.</string>
-    <string name="first_hop_name_action">That\’s me</string>
+    <string name="first_hop_name_action">That’s me</string>
     <string name="first_hop_live_title">Now try it for real</string>
     <string name="first_hop_live_body">bitchat uses Bluetooth to find the phones around you.</string>
     <string name="first_hop_live_action">Turn on nearby chat</string>

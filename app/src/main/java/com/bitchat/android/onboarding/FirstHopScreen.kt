@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
@@ -88,6 +89,7 @@ import kotlinx.coroutines.launch
 
 internal const val FIRST_HOP_HOLD_MS = 700L
 private const val REPLY_DELAY_MS = 650L
+private val SceneMinRoom = 240.dp
 
 internal enum class FirstHopStep { SEND, DELIVERED, NAME, LIVE }
 
@@ -104,14 +106,16 @@ internal fun FirstHopScreen(
 ) {
     var step by rememberSaveable { mutableStateOf(FirstHopStep.SEND) }
     var name by rememberSaveable { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
+    // Saved too, so that a send under way when the activity is recreated flies again rather than being lost.
+    var sending by rememberSaveable { mutableStateOf(false) }
     var releasedEarly by remember { mutableStateOf(false) }
-    val scene = remember { FirstHopSceneState(delivered = step != FirstHopStep.SEND) }
+    val scene = remember { FirstHopSceneState(step) }
     val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(Unit) { scene.loseSignal() }
     LaunchedEffect(sending) {
-        if (!sending) return@LaunchedEffect
+        // Only from the first step: a restored later step has its "hi" delivered already.
+        if (!sending || step != FirstHopStep.SEND) return@LaunchedEffect
         scene.send(onHop = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) })
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         step = FirstHopStep.DELIVERED
@@ -222,7 +226,9 @@ private fun FirstHopLayout(
         val top = wordmark.first().measure(loose)
         val bottom = actionArea.first().measure(Constraints.fixedWidth(width))
         val room = (constraints.maxHeight - top.height - bottom.height).coerceAtLeast(0)
-        val text = copyArea.first().measure(Constraints(width, width, 0, room - room / 5))
+        // The scene keeps a fifth of the room, unless that would squeeze the copy, as with the keyboard up.
+        val sceneShare = if (room >= SceneMinRoom.roundToPx()) room / 5 else 0
+        val text = copyArea.first().measure(Constraints(width, width, 0, room - sceneShare))
         val picture = sceneArea.first().measure(Constraints.fixed(width, room - text.height))
         layout(width, constraints.maxHeight) {
             top.placeRelative(0, 0)
@@ -258,7 +264,10 @@ private fun StepCopy(title: String, body: String, below: @Composable () -> Unit 
             style = MaterialTheme.typography.bodyLarge,
             color = palette.inkMuted,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = OnboardingCopyInset),
+            modifier = Modifier
+                .padding(horizontal = OnboardingCopyInset)
+                // "Keep holding" and "Passing it on" change only this line.
+                .semantics { liveRegion = LiveRegionMode.Polite },
         )
         below()
     }
@@ -362,13 +371,14 @@ internal fun HoldToSendButton(
             }
             .onKeyEvent { event ->
                 val isPress = event.key == Key.Enter || event.key == Key.Spacebar || event.key == Key.DirectionCenter
-                if (isPress && event.type == KeyEventType.KeyUp) press()
-                isPress
+                if (isPress && enabled && event.type == KeyEventType.KeyUp) press()
+                isPress && enabled
             }
-            .focusable()
+            .focusable(enabled = enabled)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
+                if (!enabled) disabled()
                 onClick {
                     press()
                     true

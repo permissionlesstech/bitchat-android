@@ -52,6 +52,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.PaperType
+import java.util.Locale
 import kotlin.math.exp
 
 private const val HOP_MS = 360
@@ -113,12 +114,13 @@ private class Route {
 
 /** What moves in the scene. Everything is read while drawing, so a hop never recomposes. */
 @Stable
-internal class FirstHopSceneState(delivered: Boolean) {
+internal class FirstHopSceneState(step: FirstHopStep) {
+    private val delivered = step != FirstHopStep.SEND
     internal val signal = Animatable(if (delivered) 0f else 1f)
     internal val hops = Animatable(if (delivered) LastHop.toFloat() else 0f)
     internal val reply = Animatable(if (delivered) 1f else 0f)
-    /** 0 while messages hop, 1 while we choose a name, 2 on the radar. */
-    internal val stage = Animatable(0f)
+    /** 0 while messages hop, 1 while we choose a name, 2 on the radar. Restored steps start where they were. */
+    internal val stage = Animatable(stageOf(step))
     internal var flying by mutableStateOf(false)
     internal var replying by mutableStateOf(false)
     var holding by mutableStateOf(false)
@@ -143,9 +145,11 @@ internal class FirstHopSceneState(delivered: Boolean) {
     }
 
     suspend fun moveTo(step: FirstHopStep) {
-        val target = (step.ordinal - FirstHopStep.DELIVERED.ordinal).coerceAtLeast(0).toFloat()
-        stage.animateTo(target, tween(SCENE_MS, easing = FastOutSlowInEasing))
+        stage.animateTo(stageOf(step), tween(SCENE_MS, easing = FastOutSlowInEasing))
     }
+
+    private fun stageOf(step: FirstHopStep): Float =
+        (step.ordinal - FirstHopStep.DELIVERED.ordinal).coerceAtLeast(0).toFloat()
 }
 
 private class SceneText(
@@ -163,7 +167,7 @@ private fun rememberSceneText(name: String): SceneText {
     val you = stringResource(R.string.crew_you)
     val hi = stringResource(R.string.first_hop_hi)
     val answer = stringResource(R.string.first_hop_reply)
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: Locale.getDefault()
     val noSignal = stringResource(R.string.first_hop_no_signal).uppercase(locale)
     val delivered = stringResource(R.string.first_hop_hops).uppercase(locale)
     val title = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)

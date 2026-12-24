@@ -54,8 +54,11 @@ class WelcomeHistory internal constructor(
     }
 }
 
-/** Installed and never updated since. */
+/**
+ * Installed and never updated since. An update installed before the first launch, such as a store
+ * auto-update, counts as an update: the welcome is then skipped, which errs on the quiet side.
+ */
 private fun Context.isFreshInstall(): Boolean = runCatching {
     val info = packageManager.getPackageInfo(packageName, 0)
-    info.firstInstallTime == info.lastUpdateTime
+    info.firstInstallTime > 0L && info.firstInstallTime == info.lastUpdateTime
 }.getOrDefault(false)

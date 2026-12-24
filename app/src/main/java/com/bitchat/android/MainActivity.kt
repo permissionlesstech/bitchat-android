@@ -366,7 +366,9 @@ class MainActivity : OrientationAwareActivity() {
                             BitchatScreenContainer {
                                 FirstHopScreen(
                                     modifier = Modifier.fillMaxSize(),
-                                    onFinish = { nickname, turnOnNearby ->
+                                    onFinish = finish@{ nickname, turnOnNearby ->
+                                        // A second tap while the welcome fades out must not ask twice.
+                                        if (!welcomeHistory.isDue.value) return@finish
                                         nickname.trim().takeIf { it.isNotEmpty() }?.let(chatViewModel::setNickname)
                                         // Chat asks, so that the answer lands where the user does.
                                         if (turnOnNearby) accessPrompts.requestNearby()
@@ -625,10 +627,11 @@ class MainActivity : OrientationAwareActivity() {
         if (launchedFromHistory) return
         activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
         // Otherwise it stays pending until the root effect can deliver it.
+        // The root must have switched to chat too: right after the welcome it follows a frame later.
         val canDeliver = LaunchIntentPolicy.canDeliver(
             activeSession.startupGate.phase.value,
             activeSession.welcomeHistory.isDue.value
-        )
+        ) && activeSession.navigator.root == ChatRoute
         if (canDeliver) {
             val pending = activeSession.launchIntentState.consumePendingIntent() ?: return
             handleNotificationIntent(pending, activeSession.navigator)

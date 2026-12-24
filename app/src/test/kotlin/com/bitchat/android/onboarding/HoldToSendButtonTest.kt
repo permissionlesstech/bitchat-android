@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
@@ -116,6 +117,12 @@ class HoldToSendButtonTest {
         hold(FIRST_HOP_HOLD_MS + 100)
         button().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(0, sent)
+    }
+
+    @Test
+    fun `accessibility services hear when it cannot be pressed`() {
+        setContent(enabled = false)
+        button().assertIsNotEnabled()
     }
 
     @Test
