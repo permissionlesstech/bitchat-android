@@ -14,7 +14,6 @@
 1071 app/src/main/java/com/bitchat/android/bridge/BridgeRuntime.kt
 1039 app/src/main/java/com/bitchat/android/ui/GeohashPickerActivity.kt
 1036 app/src/main/java/com/bitchat/android/ui/MeshPeerListSheet.kt
-1036 app/src/main/java/com/bitchat/android/util/UniversalApkManager.kt
 1034 core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothPacketBroadcaster.kt
 1030 app/src/main/java/com/bitchat/android/core/ui/component/paper/PaperIcons.kt
 1028 app/src/main/java/com/bitchat/android/ui/media/MediaCaptureChrome.kt
