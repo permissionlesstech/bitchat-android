@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Kies een plek op de kaart of typ een geohash</string>
 
     <string name="skip">Overslaan</string>
-    <string name="first_hop_no_signal">Geen bereik</string>
     <string name="first_hop_hi">hoi</string>
     <string name="first_hop_reply">hey!</string>
     <string name="first_hop_hops">4 hops ✓✓</string>
     <string name="first_hop_send_title">Geen bereik?\nZeg toch hoi.</string>
-    <string name="first_hop_send_body">Er zijn overal telefoons om je heen.</string>
+    <string name="first_hop_send_body">bitchat werkt ook zonder internet.</string>
     <string name="first_hop_send_keep_holding">Houd vast tot de knop vol is.</string>
     <string name="first_hop_sending">Gaat van telefoon naar telefoon.</string>
     <string name="first_hop_send_action">Houd vast om te sturen</string>

@@ -282,12 +282,11 @@
     <string name="channels_teleport_subtitle">اختر مكانًا على الخريطة أو اكتب geohash</string>
 
     <string name="skip">تخطٍّ</string>
-    <string name="first_hop_no_signal">لا توجد إشارة</string>
     <string name="first_hop_hi">مرحبًا</string>
     <string name="first_hop_reply">أهلًا!</string>
     <string name="first_hop_hops">4 قفزات ✓✓</string>
     <string name="first_hop_send_title">لا توجد إشارة؟\nقل مرحبًا على أي حال.</string>
-    <string name="first_hop_send_body">هناك هواتف في كل مكان حولك.</string>
+    <string name="first_hop_send_body">يعمل bitchat أيضًا بلا إنترنت.</string>
     <string name="first_hop_send_keep_holding">استمر في الضغط حتى يمتلئ الزر.</string>
     <string name="first_hop_sending">تنتقل من هاتف إلى هاتف.</string>
     <string name="first_hop_send_action">اضغط مطولًا للإرسال</string>

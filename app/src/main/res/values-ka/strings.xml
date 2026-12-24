@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">აირჩიეთ ადგილი რუკაზე ან აკრიფეთ geohash</string>
 
     <string name="skip">გამოტოვება</string>
-    <string name="first_hop_no_signal">სიგნალი არ არის</string>
     <string name="first_hop_hi">გამარჯობა</string>
     <string name="first_hop_reply">ჰეი!</string>
     <string name="first_hop_hops">4 გადასვლა ✓✓</string>
     <string name="first_hop_send_title">სიგნალი არ არის?\nმაინც მიესალმეთ.</string>
-    <string name="first_hop_send_body">თქვენ გარშემო ტელეფონებია.</string>
+    <string name="first_hop_send_body">bitchat ინტერნეტის გარეშეც მუშაობს.</string>
     <string name="first_hop_send_keep_holding">არ აუშვათ, სანამ ღილაკი არ შეივსება.</string>
     <string name="first_hop_sending">გადადის ტელეფონიდან ტელეფონზე.</string>
     <string name="first_hop_send_action">გასაგზავნად დააჭირეთ და არ აუშვათ</string>

@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Aukeratu leku bat mapan edo idatzi geohash bat</string>
 
     <string name="skip">Saltatu</string>
-    <string name="first_hop_no_signal">Seinalerik ez</string>
     <string name="first_hop_hi">kaixo</string>
     <string name="first_hop_reply">aupa!</string>
     <string name="first_hop_hops">4 jauzi ✓✓</string>
     <string name="first_hop_send_title">Seinalerik ez?\nAgurtu hala ere.</string>
-    <string name="first_hop_send_body">Telefonoak dituzu inguruan.</string>
+    <string name="first_hop_send_body">bitchat-ek internetik gabe ere funtzionatzen du.</string>
     <string name="first_hop_send_keep_holding">Eduki sakatuta botoia bete arte.</string>
     <string name="first_hop_sending">Telefonoz telefono doa.</string>
     <string name="first_hop_send_action">Eduki sakatuta bidaltzeko</string>

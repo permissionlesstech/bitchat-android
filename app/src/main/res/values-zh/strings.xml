@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">在地图上选个地点，或输入 geohash</string>
 
     <string name="skip">跳过</string>
-    <string name="first_hop_no_signal">无信号</string>
     <string name="first_hop_hi">嗨</string>
     <string name="first_hop_reply">嘿！</string>
     <string name="first_hop_hops">4 跳 ✓✓</string>
     <string name="first_hop_send_title">没有信号？\n照样打个招呼。</string>
-    <string name="first_hop_send_body">你身边到处都是手机。</string>
+    <string name="first_hop_send_body">没有互联网，bitchat 也能用。</string>
     <string name="first_hop_send_keep_holding">请按住，直到按钮填满。</string>
     <string name="first_hop_sending">正在从一部手机传到另一部手机。</string>
     <string name="first_hop_send_action">按住发送</string>

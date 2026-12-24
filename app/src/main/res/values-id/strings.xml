@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">Pilih tempat di peta atau ketik geohash</string>
 
     <string name="skip">Lewati</string>
-    <string name="first_hop_no_signal">Tidak ada sinyal</string>
     <string name="first_hop_hi">hai</string>
     <string name="first_hop_reply">hei!</string>
     <string name="first_hop_hops">4 lompatan ✓✓</string>
     <string name="first_hop_send_title">Tidak ada sinyal?\nTetap sapa saja.</string>
-    <string name="first_hop_send_body">Ada banyak ponsel di sekitar Anda.</string>
+    <string name="first_hop_send_body">bitchat juga bisa dipakai tanpa internet.</string>
     <string name="first_hop_send_keep_holding">Tahan terus sampai tombol terisi penuh.</string>
     <string name="first_hop_sending">Diteruskan dari ponsel ke ponsel.</string>
     <string name="first_hop_send_action">Tahan untuk mengirim</string>

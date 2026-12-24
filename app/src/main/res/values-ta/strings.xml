@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">வரைபடத்தில் இடத்தைத் தேர்ந்தெடுக்கவும் அல்லது ஜியோஹாஷை எழுதவும்</string>
 
     <string name="skip">தவிர்</string>
-    <string name="first_hop_no_signal">சிக்னல் இல்லை</string>
     <string name="first_hop_hi">ஹாய்</string>
     <string name="first_hop_reply">ஹேய்!</string>
     <string name="first_hop_hops">4 தாவல்கள் ✓✓</string>
     <string name="first_hop_send_title">சிக்னல் இல்லையா?\nஇருந்தாலும் ஹாய் சொல்லுங்கள்.</string>
-    <string name="first_hop_send_body">உங்களைச் சுற்றி ஃபோன்கள் உள்ளன.</string>
+    <string name="first_hop_send_body">இணையம் இல்லாமலும் bitchat செயல்படும்.</string>
     <string name="first_hop_send_keep_holding">பொத்தான் நிரம்பும் வரை அழுத்திப் பிடிக்கவும்.</string>
     <string name="first_hop_sending">ஒரு ஃபோனிலிருந்து மற்றொன்றுக்குச் செல்கிறது.</string>
     <string name="first_hop_send_action">அனுப்ப அழுத்திப் பிடிக்கவும்</string>

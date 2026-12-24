@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Välj en plats på kartan eller skriv en geohash</string>
 
     <string name="skip">Hoppa över</string>
-    <string name="first_hop_no_signal">Ingen täckning</string>
     <string name="first_hop_hi">hej</string>
     <string name="first_hop_reply">hallå!</string>
     <string name="first_hop_hops">4 hopp ✓✓</string>
     <string name="first_hop_send_title">Ingen täckning?\nSäg hej ändå.</string>
-    <string name="first_hop_send_body">Det finns telefoner runt omkring dig.</string>
+    <string name="first_hop_send_body">bitchat fungerar även utan internet.</string>
     <string name="first_hop_send_keep_holding">Håll kvar tills knappen är fylld.</string>
     <string name="first_hop_sending">Skickas från telefon till telefon.</string>
     <string name="first_hop_send_action">Håll för att skicka</string>

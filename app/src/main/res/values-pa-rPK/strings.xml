@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">نقشے تے تھاں چُنو یا geohash لکھو</string>
 
     <string name="skip">ہُن نئیں</string>
-    <string name="first_hop_no_signal">سگنل نئیں</string>
     <string name="first_hop_hi">سلام</string>
     <string name="first_hop_reply">سلام!</string>
     <string name="first_hop_hops">4 ہاپ ✓✓</string>
     <string name="first_hop_send_title">سگنل نئیں؟\nفیر وی سلام آکھو۔</string>
-    <string name="first_hop_send_body">تہاڈے آلے دوالے فون نیں۔</string>
+    <string name="first_hop_send_body">انٹرنیٹ توں بغیر وی bitchat چلدا اے۔</string>
     <string name="first_hop_send_keep_holding">بٹن بھرن تک دبا کے رکھو۔</string>
     <string name="first_hop_sending">اک فون توں دوجے فون تیکر جا رہیا اے۔</string>
     <string name="first_hop_send_action">گھلن لئی دبا کے رکھو</string>

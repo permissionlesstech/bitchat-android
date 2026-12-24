@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">नक्सामा ठाउँ छान्नुहोस् वा geohash लेख्नुहोस्</string>
 
     <string name="skip">छोड्नुहोस्</string>
-    <string name="first_hop_no_signal">सिग्नल छैन</string>
     <string name="first_hop_hi">हाइ</string>
     <string name="first_hop_reply">हे!</string>
     <string name="first_hop_hops">४ हप ✓✓</string>
     <string name="first_hop_send_title">सिग्नल छैन?\nतैपनि हाइ भन्नुहोस्।</string>
-    <string name="first_hop_send_body">तपाईंको वरिपरि फोनहरू छन्।</string>
+    <string name="first_hop_send_body">bitchat इन्टरनेट बिना पनि चल्छ।</string>
     <string name="first_hop_send_keep_holding">बटन नभरिएसम्म थिचिराख्नुहोस्।</string>
     <string name="first_hop_sending">एक फोनबाट अर्को फोनमा जाँदै छ।</string>
     <string name="first_hop_send_action">पठाउन थिचिराख्नुहोस्</string>

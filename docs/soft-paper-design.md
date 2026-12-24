@@ -150,12 +150,15 @@ read as a second family.
 - **Solid shapes** are kept for state and playback: small verified badges, favourites, bookmarked,
   play and pause, and the bearing arrow in Crew Radar.
 - **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
+- **The mark** is `BitChatIcon`: the filled chat bubble with BIT cut out of it, tinted `action`. It
+  stands before the wordmark on the card at the top of settings and in the First Hop welcome,
+  and on the hotspot download page.
 
 ## Permissions, startup and recovery
 
-- A fresh install opens on the First Hop welcome, once: a held "hi" hops across phones, then a
-  name, then **Turn on nearby chat**, which lands in chat with Android's dialog over the nearby
-  card. Skipping lands there too, without the dialog. Updates never show it.
+- A fresh install opens on the First Hop welcome, once: a held "hi" hops across phones while the
+  bitchat mark nods along, then a name, then **Turn on nearby chat**, which lands in chat with
+  Android's dialog over the nearby card. Skipping lands there too, without the dialog. Updates never show it.
 - There are no permission steps: each permission is asked for where it is used. Nearby chat is a
   `card` in the empty timeline with a hero glyph, then a slim row under the header. The other
   prompts are cards above the composer, with **Not now** as a text button before the ink pill.

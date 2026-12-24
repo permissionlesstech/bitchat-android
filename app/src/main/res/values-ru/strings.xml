@@ -266,12 +266,11 @@
     <string name="channels_teleport_subtitle">Выберите место на карте или введите geohash</string>
 
     <string name="skip">Пропустить</string>
-    <string name="first_hop_no_signal">Нет сети</string>
     <string name="first_hop_hi">привет</string>
     <string name="first_hop_reply">привет!</string>
     <string name="first_hop_hops">4 прыжка ✓✓</string>
     <string name="first_hop_send_title">Нет сети?\nВсё равно скажите привет.</string>
-    <string name="first_hop_send_body">Вокруг вас полно телефонов.</string>
+    <string name="first_hop_send_body">bitchat работает и без интернета.</string>
     <string name="first_hop_send_keep_holding">Удерживайте, пока кнопка не заполнится.</string>
     <string name="first_hop_sending">Передаётся с телефона на телефон.</string>
     <string name="first_hop_send_action">Удерживайте для отправки</string>
