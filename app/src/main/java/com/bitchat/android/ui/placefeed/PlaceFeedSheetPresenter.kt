@@ -636,12 +636,6 @@ fun PlaceFeedSheetPresenter(
     }
 }
 
-/** The page may be left, and come back to, while a post is on its way: newer text stays. */
-private fun PlaceFeedDraft.clearOnceSent(): (Boolean) -> Unit {
-    val sentText = text
-    return { isSent -> if (isSent && text == sentText) clear() }
-}
-
 /** How long the sheet waits for nearby cells before falling back to the place picker. */
 private const val LOCATION_WAIT_MS = 4_000L
 

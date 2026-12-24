@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PostExpiry
@@ -7,6 +8,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -53,6 +55,33 @@ class PlaceFeedDraftsTest {
 
         assertEquals(PostExpiry.PERMANENT, PlaceFeedDraftStore.of(s0).feed.expiry)
         assertEquals(PostExpiry.HOURS_1, PlaceFeedDraftStore.of(s1).feed.expiry)
+    }
+
+    @Test
+    fun `a post that is out takes along only what was in it`() {
+        val draft = PlaceFeedDraftStore.of(s0).feed.apply { text = "red scarf" }
+
+        draft.clearOnceSent()(false)
+        assertEquals("red scarf", draft.text)
+
+        // Back on the page while the post is on its way.
+        val photo = NostrProtocol.MediaAttachment("https://media.example.com/a.jpg", "image/jpeg", "ab".repeat(32))
+        val sentWithoutPhoto = draft.clearOnceSent()
+        draft.isUploading = true
+        sentWithoutPhoto(true)
+        assertEquals("red scarf", draft.text)
+        draft.attachments.add(photo)
+        draft.isUploading = false
+        sentWithoutPhoto(true)
+        assertEquals(listOf(photo), draft.attachments.toList())
+
+        val sentBeforeEdit = draft.clearOnceSent()
+        draft.text = "blue scarf"
+        sentBeforeEdit(true)
+        assertEquals("blue scarf", draft.text)
+
+        draft.clearOnceSent()(true)
+        assertTrue(draft.isEmpty)
     }
 
     @Test

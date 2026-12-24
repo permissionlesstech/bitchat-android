@@ -62,6 +62,8 @@ class PlaceFeedManagerTest {
         var identityGate: java.util.concurrent.CountDownLatch? = null
         var ioOverride: CoroutineDispatcher? = null
         var onSend: (() -> Unit)? = null
+        /** The cell whose identity cannot be read, so that a post there fails. */
+        var brokenIdentityCell: String? = null
         /** When true, each cell gets its own synthetic persona instead of one shared key. */
         var perCellPersonas: Boolean = false
         private val eoseHandlers = mutableListOf<() -> Unit>()
@@ -98,6 +100,7 @@ class PlaceFeedManagerTest {
                 sendToDefaultRelays = { event, _ -> defaultRelayEvents.add(event) },
                 deriveIdentity = { cell ->
                     identityGate?.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    check(cell != brokenIdentityCell)
                     if (perCellPersonas) NostrIdentity.fromSeed("synthetic-persona-$cell") else placeId
                 },
                 publicIdentity = { publicId },
@@ -819,6 +822,38 @@ class PlaceFeedManagerTest {
         assertTrue(awaitReal(done))
         assertEquals("s0", manager.target.value?.geohash)
         assertTrue(manager.posts.value.isEmpty())
+        assertNull(manager.error.value)
+    }
+
+    @Test
+    fun aPostThatFailsAfterOpeningAnotherPlaceShowsNoErrorThere() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        harness.ioOverride = Dispatchers.Default
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        awaitCondition { manager.ownPlacePubkey.value != null }
+        harness.brokenIdentityCell = syntheticGeohash
+
+        suspend fun sendAndThen(whileSending: () -> Unit) {
+            val gate = java.util.concurrent.CountDownLatch(1)
+            harness.identityGate = gate
+            val done = CompletableDeferred<Boolean>()
+            manager.sendPost(
+                content = "Synthetic failing post",
+                nickname = "maple",
+                identityMode = PostingIdentityMode.PLACE_PERSONA,
+                powDifficulty = 0,
+                onComplete = { done.complete(it) }
+            )
+            whileSending()
+            gate.countDown()
+            assertFalse(awaitReal(done))
+        }
+
+        sendAndThen {}
+        assertEquals(PlaceFeedError.NOT_POSTED, manager.error.value)
+        sendAndThen { manager.openPlace("s0", isLiveDerived = false) }
         assertNull(manager.error.value)
     }
 

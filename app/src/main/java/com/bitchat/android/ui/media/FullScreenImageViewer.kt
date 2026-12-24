@@ -1,6 +1,9 @@
 package com.bitchat.android.ui.media
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.annotation.RequiresApi
 import androidx.annotation.ChecksSdkIntAtLeast
 import kotlinx.coroutines.withContext
@@ -137,7 +140,8 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                         }
                 ) { page ->
                     val photo = photos[page]
-                    val bmp = remember(photo) { runCatching(photo.decode).getOrNull() }
+                    val decoded = rememberDecoded(photo) ?: return@HorizontalPager
+                    val bmp = decoded.getOrNull()
 
                     bmp?.let {
                         Image(
@@ -203,6 +207,14 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
             }
         }
     }
+}
+
+/** The picture of [photo], decoded off the main thread; null until that is done. */
+@Composable
+private fun rememberDecoded(photo: ViewerPhoto): Result<Bitmap?>? {
+    var decoded by remember(photo) { mutableStateOf<Result<Bitmap?>?>(null) }
+    LaunchedEffect(photo) { decoded = withContext(Dispatchers.IO) { runCatching(photo.decode) } }
+    return decoded
 }
 
 /** Shown in place of a picture that can no longer be decoded. */
