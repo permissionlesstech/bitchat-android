@@ -109,13 +109,17 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                 }
             }
             item {
-                Text(
-                    text = meshStatusText(peers.size),
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = palette.textTertiary,
-                    textAlign = TextAlign.Center,
+                WearSwap(
+                    state = meshStatusText(peers.size),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                )
+                ) {
+                    Text(
+                        text = it,
+                        style = ChatVisualTokens.SystemActionStyle,
+                        color = palette.textTertiary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             item {
                 SwitchButton(

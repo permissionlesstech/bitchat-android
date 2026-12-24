@@ -1,5 +1,9 @@
 package com.bitchat.android.core.ui.component.paper
 
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -98,19 +102,22 @@ fun PaperButton(
         enabled || loading -> content
         else -> content.copy(alpha = 0.38f)
     }
+    val shownContainer by animatePaperColorAsState(effectiveContainer, tween(BitchatMotion.STANDARD_MS), "buttonContainer")
+    val shownContent by animatePaperColorAsState(effectiveContent, tween(BitchatMotion.STANDARD_MS), "buttonContent")
+    val shownBorder by animatePaperColorAsState(
+        if (border != null) palette.ink.copy(alpha = containerAlpha) else Color.Transparent,
+        tween(BitchatMotion.STANDARD_MS),
+        "buttonBorder",
+    )
     Row(
         modifier = modifier
             .then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier)
             .scale(scale)
             .heightIn(min = if (compact) 36.dp else 48.dp)
             .clip(PaperShapes.Pill)
-            .background(effectiveContainer, PaperShapes.Pill)
+            .background(shownContainer, PaperShapes.Pill)
             .then(
-                if (border != null) {
-                    Modifier.border(border.width, palette.ink.copy(alpha = containerAlpha), PaperShapes.Pill)
-                } else {
-                    Modifier
-                },
+                if (border != null) Modifier.border(border.width, shownBorder, PaperShapes.Pill) else Modifier
             )
             .semantics { if (!interactive) disabled() }
             .clickable(
@@ -124,38 +131,46 @@ fun PaperButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(if (compact) 14.dp else 16.dp),
-                color = effectiveContent,
-                trackColor = Color.Transparent,
-                strokeWidth = 2.dp,
-                strokeCap = StrokeCap.Round,
-            )
-            Spacer(Modifier.width(8.dp))
-        } else if (leadingIcon != null) {
-            Icon(
-                leadingIcon,
-                contentDescription = null,
-                tint = effectiveContent,
-                modifier = Modifier.size(if (compact) 16.dp else 18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
+        PaperSwap(ButtonGlyph(loading, leadingIcon.takeUnless { loading }), alignment = Alignment.Center) { glyph ->
+            Row {
+                if (glyph.isSpinner) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(if (compact) 14.dp else 16.dp),
+                        color = shownContent,
+                        trackColor = Color.Transparent,
+                        strokeWidth = 2.dp,
+                        strokeCap = StrokeCap.Round,
+                    )
+                } else if (glyph.icon != null) {
+                    Icon(
+                        glyph.icon,
+                        contentDescription = null,
+                        tint = shownContent,
+                        modifier = Modifier.size(if (compact) 16.dp else 18.dp),
+                    )
+                }
+                if (glyph.isSpinner || glyph.icon != null) Spacer(Modifier.width(8.dp))
+            }
         }
-        Text(
-            text = text,
-            style = if (compact) {
-                MaterialTheme.typography.labelMedium.copy(fontWeight = MaterialTheme.typography.labelLarge.fontWeight)
-            } else {
-                MaterialTheme.typography.labelLarge
-            },
-            color = effectiveContent,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        PaperSwap(text, alignment = Alignment.Center) { shown ->
+            Text(
+                text = shown,
+                style = if (compact) {
+                    MaterialTheme.typography.labelMedium.copy(fontWeight = MaterialTheme.typography.labelLarge.fontWeight)
+                } else {
+                    MaterialTheme.typography.labelLarge
+                },
+                color = shownContent,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
+
+/** What stands before the label of a [PaperButton]. */
+private data class ButtonGlyph(val isSpinner: Boolean, val icon: ImageVector?)
 
 /**
  * A round icon button: a visual disc of [size] centered inside a minimum 48dp touch target.
@@ -183,12 +198,21 @@ fun PaperIconButton(
     val palette = LocalPaperPalette.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction)
-    val bg = container ?: when {
-        flat -> Color.Transparent
-        filled -> palette.action
-        else -> palette.card
-    }
-    val fg = tint ?: if (filled) palette.onAction else palette.ink
+    val bg by animatePaperColorAsState(
+        container ?: when {
+            flat -> Color.Transparent
+            filled -> palette.action
+            else -> palette.card
+        },
+        tween(BitchatMotion.STANDARD_MS),
+        "iconButtonDisc",
+    )
+    val glyphColor = tint ?: if (filled) palette.onAction else palette.ink
+    val fg by animatePaperColorAsState(
+        if (enabled) glyphColor else glyphColor.copy(alpha = 0.38f),
+        tween(BitchatMotion.STANDARD_MS),
+        "iconButtonGlyph",
+    )
     Box(
         modifier = modifier
             .then(if (enforceMinTouchTarget) Modifier.minimumInteractiveComponentSize() else Modifier)
@@ -215,12 +239,14 @@ fun PaperIconButton(
                 .indication(interaction, LocalIndication.current),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (enabled) fg else fg.copy(alpha = 0.38f),
-                modifier = Modifier.size(iconSize),
-            )
+            PaperSwap(icon to contentDescription, contentKey = { it.first }) { (shown, description) ->
+                Icon(
+                    imageVector = shown,
+                    contentDescription = description,
+                    tint = fg,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
     }
 }

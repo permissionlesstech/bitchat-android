@@ -1,6 +1,11 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import android.content.Context
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,14 +13,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -24,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,7 +56,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -46,12 +68,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
@@ -76,6 +100,7 @@ import com.bitchat.android.ui.media.formatVideoDuration
 import com.bitchat.android.ui.media.rememberVideoPreview
 import com.bitchat.android.ui.media.openStoredFile
 import com.bitchat.android.ui.media.photoCaption
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import java.io.File
@@ -177,6 +202,10 @@ internal fun SharedMediaStrip(
     val opener = rememberSharedMediaOpener(media)
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = mediaColumns(maxWidth, minimum = 4)
+        val tileSize = (maxWidth - StripSpacing * (columns - 1)) / columns
+        val tiles = rememberLazyListState()
+        // A list stays with the item it was at, which would leave a new first tile outside it.
+        SideEffect { tiles.requestScrollToItem(0) }
         Column {
             PaperSectionHeader(
                 text = stringResource(R.string.shared_media_title),
@@ -194,9 +223,29 @@ internal fun SharedMediaStrip(
                     }
                 }
             )
-            MediaTiles(media.take(columns), columns, spacing = 8.dp, onOpen = opener::open)
+            // Only for its tiles to come, go and trade places; it always fits.
+            LazyRow(
+                state = tiles,
+                modifier = Modifier.outdent(PaperSpacing.Screen),
+                contentPadding = PaddingValues(horizontal = PaperSpacing.Screen),
+                horizontalArrangement = Arrangement.spacedBy(StripSpacing),
+                userScrollEnabled = false
+            ) {
+                items(media.take(columns), key = { it.messageID }) { item ->
+                    MediaTile(item, onOpen = opener::open, modifier = Modifier.animateItem().size(tileSize))
+                }
+            }
         }
     }
+}
+
+private val StripSpacing = 8.dp
+
+/** Reaches over a [margin] around it, for what brings its own or has a shadow to show there. */
+private fun Modifier.outdent(margin: Dp): Modifier = layout { measurable, constraints ->
+    val reach = margin.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = reach * 2))
+    layout(placeable.width - reach * 2, placeable.height) { placeable.place(-reach, 0) }
 }
 
 /** Everything shared in a private chat: photos and videos as a grid, files as a list. */
@@ -219,47 +268,70 @@ internal fun SharedMediaScreen(
     BitchatScreenContainer(extendsBehindNavigationBar = true) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val columns = mediaColumns(maxWidth - PaperSpacing.Screen * 2, minimum = 3)
-            val rows = remember(pictures, columns) { pictures.chunked(columns) }
-            TitledList(
+            val gridState = rememberLazyGridState()
+            val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            TitledColumn(
                 title = R.string.shared_media_title,
                 onDismiss = onDismiss,
-                // The card slices of the files bring their own margin, and join up.
-                horizontalPadding = 0.dp,
-                itemSpacing = 0.dp
+                barAlpha = rememberTopBarAlpha { gridState.canScrollBackward }
             ) {
-                if (pictures.isNotEmpty()) {
-                    val title = if (pictures.any { it.isVideo }) {
-                        R.string.media_tray_gallery_hint
-                    } else {
-                        R.string.shared_media_photos
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = gridState,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(
+                        start = PaperSpacing.Screen,
+                        end = PaperSpacing.Screen,
+                        top = 8.dp,
+                        bottom = 32.dp + navigationBar
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (pictures.isNotEmpty()) {
+                        val title = if (pictures.any { it.isVideo }) {
+                            R.string.media_tray_gallery_hint
+                        } else {
+                            R.string.shared_media_photos
+                        }
+                        fullWidthItem("photos") {
+                            MediaSectionHeader(title, pictures.size, Modifier.animateItem())
+                        }
                     }
-                    item(key = "photos") { MediaSectionHeader(title, pictures.size) }
-                }
-                itemsIndexed(rows, key = { _, row -> row.first().messageID }) { _, row ->
-                    MediaTiles(
-                        row,
-                        columns,
-                        spacing = 6.dp,
-                        onOpen = opener::open,
-                        modifier = Modifier.padding(
-                            start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 6.dp
-                        )
-                    )
-                }
-                if (files.isNotEmpty()) {
-                    item(key = "files") {
-                        MediaSectionHeader(
-                            R.string.shared_media_files,
-                            files.size,
-                            topPadding = if (pictures.isEmpty()) 0.dp else 14.dp
+                    items(
+                        pictures,
+                        key = { it.messageID },
+                        contentType = { if (it.isVideo) "video" else "photo" }
+                    ) { picture ->
+                        MediaTile(
+                            picture,
+                            onOpen = opener::open,
+                            modifier = Modifier.animateItem().padding(bottom = 6.dp).aspectRatio(1f)
                         )
                     }
-                }
-                itemsIndexed(files, key = { _, file -> file.messageID }) { index, file ->
-                    PaperCardSlice(isFirst = index == 0, isLast = index == files.lastIndex) {
-                        Column {
-                            if (index > 0) PaperDivider(startInset = PaperRowIconInset)
-                            FileRow(file, onClick = { opener.open(file) })
+                    if (files.isNotEmpty()) {
+                        if (pictures.isNotEmpty()) {
+                            fullWidthItem("gap") { Spacer(Modifier.animateItem().height(14.dp)) }
+                        }
+                        fullWidthItem("files") {
+                            MediaSectionHeader(R.string.shared_media_files, files.size, Modifier.animateItem())
+                        }
+                    }
+                    itemsIndexed(
+                        files,
+                        key = { _, file -> file.messageID },
+                        span = { _, _ -> GridItemSpan(maxLineSpan) },
+                        contentType = { _, _ -> "file" }
+                    ) { index, file ->
+                        PaperCardSlice(
+                            isFirst = index == 0,
+                            isLast = index == files.lastIndex,
+                            // The slices bring their own margin.
+                            modifier = Modifier.animateItem().outdent(PaperSpacing.Screen)
+                        ) {
+                            Column {
+                                PaperReveal(index > 0) { PaperDivider(startInset = PaperRowIconInset) }
+                                FileRow(file, onClick = { opener.open(file) })
+                            }
                         }
                     }
                 }
@@ -268,13 +340,14 @@ internal fun SharedMediaScreen(
     }
 }
 
+private fun LazyGridScope.fullWidthItem(key: String, content: @Composable LazyGridItemScope.() -> Unit) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key, content = content)
+
 @Composable
-private fun MediaSectionHeader(title: Int, count: Int, topPadding: Dp = 0.dp) {
+private fun MediaSectionHeader(title: Int, count: Int, modifier: Modifier = Modifier) {
     PaperSectionHeader(
         text = stringResource(title),
-        modifier = Modifier.padding(
-            start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = topPadding
-        ),
+        modifier = modifier,
         trailing = { MonoLabel(text = count.toString(), style = PaperType.monoSection) }
     )
 }
@@ -299,28 +372,13 @@ private fun mediaColumns(width: Dp, minimum: Int): Int = (width / MaxTileSize).t
 
 private val MaxTileSize = 128.dp
 
-/** One row of square tiles. A short row keeps the width of a full one. */
 @Composable
-private fun MediaTiles(
-    items: List<SharedMediaItem>,
-    columns: Int,
-    spacing: Dp,
-    onOpen: (SharedMediaItem) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
-        items.forEach { item ->
-            val tile = Modifier.weight(1f).aspectRatio(1f)
-            when {
-                item.isPhoto -> PhotoTile(item, onClick = { onOpen(item) }, modifier = tile)
-                // Keyed, so that a tile never keeps the picture of the video that was here before.
-                item.isVideo -> key(item.path) {
-                    VideoTile(item, onClick = { onOpen(item) }, modifier = tile)
-                }
-                else -> FileTile(item, onClick = { onOpen(item) }, modifier = tile)
-            }
-        }
-        repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
+private fun MediaTile(item: SharedMediaItem, onOpen: (SharedMediaItem) -> Unit, modifier: Modifier) {
+    when {
+        item.isPhoto -> PhotoTile(item, onClick = { onOpen(item) }, modifier = modifier)
+        // Keyed, so that a tile never keeps the picture of the video that was here before.
+        item.isVideo -> key(item.path) { VideoTile(item, onClick = { onOpen(item) }, modifier = modifier) }
+        else -> FileTile(item, onClick = { onOpen(item) }, modifier = modifier)
     }
 }
 
@@ -349,18 +407,23 @@ private fun PhotoTile(photo: SharedMediaItem, onClick: () -> Unit, modifier: Mod
                 }
             }
         }
+        // One that was already decoded is there at once.
+        val reveal = remember(photo.path, widthPx) { Animatable(if (cached == null) 0f else 1f) }
+        LaunchedEffect(reveal, picture != null) {
+            if (picture != null) reveal.animateTo(1f, tween(BitchatMotion.STANDARD_MS))
+        }
         when (val current = picture) {
             is android.graphics.Bitmap -> Image(
                 bitmap = remember(current) { current.asImageBitmap() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }
             )
             false -> Icon(
                 imageVector = PaperIcons.ImageOff,
                 contentDescription = null,
                 tint = palette.inkMuted,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.dp).graphicsLayer { alpha = reveal.value }
             )
         }
     }
@@ -378,13 +441,15 @@ private fun VideoTile(video: SharedMediaItem, onClick: () -> Unit, modifier: Mod
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
     ) {
-        preview?.thumbnail?.let { thumbnail ->
-            Image(
-                bitmap = remember(thumbnail) { thumbnail.asImageBitmap() },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+        AnimatedVisibility(visible = preview?.thumbnail != null, enter = fadeIn(tween(BitchatMotion.STANDARD_MS))) {
+            preview?.thumbnail?.let { thumbnail ->
+                Image(
+                    bitmap = remember(thumbnail) { thumbnail.asImageBitmap() },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
         PicturePill(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
             Icon(
@@ -393,7 +458,7 @@ private fun VideoTile(video: SharedMediaItem, onClick: () -> Unit, modifier: Mod
                 tint = ViewerContent,
                 modifier = Modifier.size(12.dp)
             )
-            preview?.durationMs?.takeIf { it > 0 }?.let {
+            PaperReveal(preview?.durationMs?.takeIf { it > 0 }, style = PaperRevealStyle.Inline) {
                 Text(text = formatVideoDuration(it), style = PaperType.monoLabel, color = ViewerContent)
             }
         }

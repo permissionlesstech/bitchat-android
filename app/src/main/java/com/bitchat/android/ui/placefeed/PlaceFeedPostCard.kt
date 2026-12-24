@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import com.bitchat.android.ui.media.PhotoCaption
 import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.splitTrailingUrlPunctuation
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -62,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
@@ -71,8 +76,12 @@ import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealEach
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.nostr.NostrProtocol
@@ -82,6 +91,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedReaction
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.rememberPressScale
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -196,7 +206,7 @@ internal fun PlaceFeedAuthorLine(
     val tint = authorTint(post, meta.isOwn)
     val dotSize = if (avatarSize >= 30) 9.dp else 8.dp
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
@@ -220,13 +230,15 @@ internal fun PlaceFeedAuthorLine(
                         .padding(start = 2.dp)
                         .weight(1f, fill = false)
                 )
-                Text(
-                    text = RtlBidiHelper.isolateLtr("#${post.authorSuffix}"),
-                    style = PaperType.monoValue,
-                    color = palette.inkFaint,
-                    maxLines = 1
-                )
-                PlaceFeedTrustMark(meta.trust)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = RtlBidiHelper.isolateLtr("#${post.authorSuffix}"),
+                        style = PaperType.monoValue,
+                        color = palette.inkFaint,
+                        maxLines = 1
+                    )
+                    PlaceFeedTrustMark(meta.trust)
+                }
             }
             Text(
                 text = relativeTimeLabel(post.createdAtSeconds, nowSeconds),
@@ -237,10 +249,9 @@ internal fun PlaceFeedAuthorLine(
             )
             PlaceFeedOverflowMenu(post = post, meta = meta, actions = actions, menu = menu)
         }
-        PlaceFeedMetaLine(
-            items = postMetaItems(post = post, meta = meta, nowSeconds = nowSeconds),
-            modifier = Modifier.padding(end = 8.dp)
-        )
+        PaperReveal(postMetaItems(post, meta, nowSeconds).takeIf { it.isNotEmpty() }) { items ->
+            PlaceFeedMetaLine(items = items, modifier = Modifier.padding(end = 8.dp, top = 2.dp))
+        }
     }
 }
 
@@ -420,27 +431,33 @@ internal fun PlaceFeedPostFooter(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            meta.reactions.forEach { reaction ->
+            PaperRevealEach(
+                items = meta.reactions,
+                itemKey = { it.emoji },
+                style = PaperRevealStyle.Inline,
+                container = { chips -> Row(verticalAlignment = Alignment.CenterVertically) { chips() } }
+            ) { reaction ->
                 ReactionChip(
                     emoji = reaction.emoji,
                     count = reaction.count,
                     isMine = reaction.includesCurrentUser,
                     onToggle = { actions.onToggleReaction(reaction.emoji) },
+                    modifier = Modifier.padding(end = 6.dp),
                     onCard = true
                 )
             }
+            // With no chips before it, its glyph starts on the card's text edge.
+            val inset = animateDpAsState(
+                targetValue = if (meta.reactions.isEmpty()) -AddReactionGlyphInset else 0.dp,
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                label = "addReactionInset"
+            )
             PlaceFeedAddReaction(
                 existing = meta.reactions.filter { it.includesCurrentUser }.map { it.emoji }.toSet(),
                 onPick = actions.onToggleReaction,
-                // With no chips before it, its glyph starts on the card's text edge.
-                modifier = if (meta.reactions.isEmpty()) {
-                    Modifier.offset(x = -AddReactionGlyphInset)
-                } else {
-                    Modifier
-                }
+                modifier = Modifier.offset { IntOffset(inset.value.roundToPx(), 0) }
             )
         }
         if (showReplyCount && actions.onOpenThread != null) {
@@ -462,19 +479,21 @@ internal fun PlaceFeedPostFooter(
                     tint = if (hasReplies) palette.ink else palette.inkFaint,
                     modifier = Modifier.size(15.dp)
                 )
-                if (hasReplies) {
-                    Text(
-                        text = meta.replyCount.toString(),
-                        style = PaperType.monoValue,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.ink
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.place_feed_action_reply),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.inkMuted
-                    )
+                PaperSwap(meta.replyCount, contentKey = { it > 0 }) { count ->
+                    if (count > 0) {
+                        Text(
+                            text = count.toString(),
+                            style = PaperType.monoValue,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.ink
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.place_feed_action_reply),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.inkMuted
+                        )
+                    }
                 }
             }
         } else if (actions.onReply != null) {
@@ -491,6 +510,9 @@ internal fun PlaceFeedPostFooter(
         }
     }
 }
+
+/** What the well of a photo shows. */
+private enum class PhotoStage { OFFER, LOADING, LOADED, FAILED }
 
 /** Space between the add-reaction button's edge and its glyph. */
 private val AddReactionGlyphInset = (48.dp - 18.dp) / 2
@@ -607,34 +629,45 @@ private fun PlaceFeedAttachment(
             ),
         contentAlignment = Alignment.Center
     ) {
-        val loaded = bitmap
-        when {
-            loaded != null -> Image(
-                bitmap = loaded.asImageBitmap(),
-                contentDescription = stringResource(R.string.place_feed_photo),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-            failed -> PhotoPlaceholderLabel(
-                title = stringResource(R.string.place_feed_photo_failed),
-                subtitle = stringResource(R.string.place_feed_photo_retry),
-                tint = palette.accentRed,
-                monoSubtitle = false
-            )
-            requested -> CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
-                color = palette.ink,
-                trackColor = Color.Transparent
-            )
-            else -> PhotoPlaceholderLabel(
-                title = stringResource(R.string.place_feed_photo_tap_to_load),
-                subtitle = attachment.sizeBytes?.let { bytes ->
-                    stringResource(R.string.place_feed_photo_size_kb, (bytes + 1023) / 1024)
-                },
-                tint = palette.inkMuted,
-                monoSubtitle = true
-            )
+        val stage = when {
+            bitmap != null -> PhotoStage.LOADED
+            failed -> PhotoStage.FAILED
+            requested -> PhotoStage.LOADING
+            else -> PhotoStage.OFFER
+        }
+        PaperSwap(stage, modifier = Modifier.matchParentSize()) { shown ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when (shown) {
+                    PhotoStage.LOADED -> bitmap?.let { loaded ->
+                        Image(
+                            bitmap = loaded.asImageBitmap(),
+                            contentDescription = stringResource(R.string.place_feed_photo),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                    PhotoStage.FAILED -> PhotoPlaceholderLabel(
+                        title = stringResource(R.string.place_feed_photo_failed),
+                        subtitle = stringResource(R.string.place_feed_photo_retry),
+                        tint = palette.accentRed,
+                        monoSubtitle = false
+                    )
+                    PhotoStage.LOADING -> CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = palette.ink,
+                        trackColor = Color.Transparent
+                    )
+                    PhotoStage.OFFER -> PhotoPlaceholderLabel(
+                        title = stringResource(R.string.place_feed_photo_tap_to_load),
+                        subtitle = attachment.sizeBytes?.let { bytes ->
+                            stringResource(R.string.place_feed_photo_size_kb, (bytes + 1023) / 1024)
+                        },
+                        tint = palette.inkMuted,
+                        monoSubtitle = true
+                    )
+                }
+            }
         }
     }
 }

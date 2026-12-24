@@ -48,6 +48,7 @@ import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.LightPaperPalette
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -193,12 +194,12 @@ private fun QrCodeImage(data: String, size: Dp) {
         value = drawn
         lastQrCode = drawn?.let { DrawnQrCode(data, it) }
     }
-    Box(modifier = Modifier.size(size)) {
-        image?.let {
+    PaperSwap(image, Modifier.size(size)) { shown ->
+        if (shown != null) {
             Image(
-                bitmap = it,
+                bitmap = shown,
                 contentDescription = null,
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier.fillMaxSize(),
                 filterQuality = FilterQuality.None // Keeps the squares sharp at any size.
             )
         }

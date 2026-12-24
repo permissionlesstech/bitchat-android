@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -41,6 +42,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.notices.NoticeStrip
 import com.bitchat.android.ui.notices.NoticesViewModel
@@ -102,8 +104,7 @@ fun ChatScreen(
     var viewerPhotos by remember { mutableStateOf(emptyList<ViewerPhoto>()) }
     var initialViewerIndex by remember { mutableStateOf(0) }
     var forceScrollToBottom by remember { mutableStateOf(false) }
-    var isScrolledUp by remember { mutableStateOf(false) }
-    var unseenCount by remember { mutableIntStateOf(0) }
+    val timelineReports = remember { TimelineReports() }
     val reactionPicker = rememberReactionPickerState()
     var blocking by remember { mutableStateOf<MessageUserActions?>(null) }
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
@@ -143,6 +144,8 @@ fun ChatScreen(
             }
         }
     }
+
+    val latestConversationKey by rememberUpdatedState(conversationKey)
 
     val composerKey = com.bitchat.android.ui.replies.timelineComposerKey(conversationKey)
     val replyTarget = replyTargets[composerKey]
@@ -301,17 +304,15 @@ fun ChatScreen(
             composer = {
                 Column {
                     BackgroundActivityPrompt(accessPrompts)
-                    // Password and #channels do not notify about mentions.
-                    if (currentChannel == null) {
-                        MentionPrompt(
-                            viewModel = accessPrompts,
-                            conversationKey = conversationKey,
-                            messages = displayMessages,
-                            myPeerID = viewModel.meshServiceFacade.myPeerID,
-                            nickname = nickname,
-                            busy = messageText.text.isNotBlank() || attachment != null
-                        )
-                    }
+                    MentionPrompt(
+                        viewModel = accessPrompts,
+                        conversationKey = conversationKey,
+                        messages = displayMessages,
+                        myPeerID = viewModel.meshServiceFacade.myPeerID,
+                        nickname = nickname,
+                        busy = messageText.text.isNotBlank() || attachment != null,
+                        isOffered = currentChannel == null
+                    )
                     ChatInputSection(
                         messageText = messageText,
                         onMessageTextChange = { newText: TextFieldValue -> drafts[composerKey] = newText },
@@ -365,72 +366,83 @@ fun ChatScreen(
                             }
             },
             messages = { listPadding ->
-                if (!showNearbyCard && !displayMessages.hasVisibleMessages()) {
-                    val isMesh = currentChannel == null && selectedLocationChannel !is ChannelID.Location
-                    val isAlone = isMesh && connectedPeers.none { it != viewModel.myPeerID }
-                    EmptyConversation(
-                        title = stringResource(
-                            if (isAlone) R.string.chat_empty_mesh else R.string.chat_empty
-                        ),
-                        text = if (isAlone) stringResource(R.string.chat_empty_mesh_next) else null,
-                        contentPadding = listPadding,
-                        action = if (isAlone) {
-                            {
-                                PaperButton(
-                                    text = stringResource(R.string.chat_empty_mesh_channels),
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        onOpenLocationChannels()
-                                    },
-                                    style = PaperButtonStyle.Tonal,
-                                    compact = true
-                                )
-                            }
-                        } else {
-                            null
-                        }
-                    ) {
-                        PaperHeroIcon(
-                            icon = if (isAlone) PaperIcons.Mesh else PaperIcons.MessageCircle,
-                            tint = LocalPaperPalette.current.inkMuted,
-                            size = PaperEmptyIconSize
-                        )
-                    }
-                }
-                MessagesList(
-                    timeline = displayMessages,
-                    currentUserNickname = nickname,
-                    meshService = viewModel.meshServiceFacade,
-                    mentionPeerIdentities = mentionPeerIdentities,
-                    modifier = Modifier.fillMaxSize(),
-                    conversationKey = conversationKey,
-                    replyLabels = replyLabels,
+                val isMesh = currentChannel == null && selectedLocationChannel !is ChannelID.Location
+                val isAlone = isMesh && connectedPeers.none { it != viewModel.myPeerID }
+                EmptyConversation(
+                    isVisible = !showNearbyCard && !displayMessages.hasVisibleMessages(),
+                    title = stringResource(
+                        if (isAlone) R.string.chat_empty_mesh else R.string.chat_empty
+                    ),
+                    text = if (isAlone) stringResource(R.string.chat_empty_mesh_next) else null,
                     contentPadding = listPadding,
-                    forceScrollToBottom = forceScrollToBottom,
-                    onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
-                    onUnseenCountChanged = { unseenCount = it },
-                    onNicknameClick = { fullSenderName ->
-                        // The suffix tells people of the same name apart only in a location channel.
-                        val isLocation = viewModel.selectedLocationChannel.value is ChannelID.Location
-                        val (baseName, suffix) = splitSuffix(fullSenderName)
-                        drafts[composerKey] = appendMention(
-                            messageText,
-                            if (isLocation) baseName + suffix else baseName
-                        )
+                    action = if (isAlone) {
+                        {
+                            PaperButton(
+                                text = stringResource(R.string.chat_empty_mesh_channels),
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    onOpenLocationChannels()
+                                },
+                                style = PaperButtonStyle.Tonal,
+                                compact = true
+                            )
+                        }
+                    } else {
+                        null
                     },
-                    onReply = ::reply,
-                    reactionPicker = reactionPicker,
-                    onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
-                    onCancelTransfer = { msg ->
-                        viewModel.cancelMediaSend(msg.id)
-                    },
-                    onRetryFailed = viewModel::retryFailedPublicMedia,
-                    onImageClick = { _, allImagePaths, initialIndex ->
-                        viewerPhotos = viewerPhotosOf(displayMessages, allImagePaths, viewModel::isOwnMessage)
-                        initialViewerIndex = initialIndex
-                        showFullScreenImageViewer = true
+                    // Two, because the one that fades out goes on drawing its own.
+                    leading = if (isAlone) {
+                        { EmptyChatIcon(PaperIcons.Mesh) }
+                    } else {
+                        { EmptyChatIcon(PaperIcons.MessageCircle) }
                     }
                 )
+                // One conversation gives way to another like their headers do.
+                PaperSwap(conversationKey) { shownKey ->
+                    // The one on its way out keeps its messages, and no longer answers.
+                    val isCurrent = shownKey == conversationKey
+                    val held = remember { arrayOf(displayMessages to mentionPeerIdentities) }
+                    if (isCurrent) held[0] = displayMessages to mentionPeerIdentities
+                    val (timeline, identities) = held[0]
+                    // A finger that was already down stays with the list it touched.
+                    val isOpen = { shownKey == latestConversationKey }
+                    DisposableEffect(shownKey) { onDispose { timelineReports.forget(shownKey) } }
+                    MessagesList(
+                        timeline = timeline,
+                        currentUserNickname = nickname,
+                        meshService = viewModel.meshServiceFacade,
+                        mentionPeerIdentities = identities,
+                        modifier = Modifier.fillMaxSize(),
+                        conversationKey = shownKey,
+                        replyLabels = replyLabels,
+                        contentPadding = listPadding,
+                        forceScrollToBottom = forceScrollToBottom,
+                        onScrolledUpChanged = { timelineReports.onScrolledUp(shownKey, it) },
+                        onUnseenCountChanged = { timelineReports.onUnseen(shownKey, it) },
+                        onNicknameClick = nickname@{ fullSenderName ->
+                            if (!isOpen()) return@nickname
+                            // The suffix tells people of the same name apart only in a location channel.
+                            val isLocation = viewModel.selectedLocationChannel.value is ChannelID.Location
+                            val (baseName, suffix) = splitSuffix(fullSenderName)
+                            drafts[composerKey] = appendMention(
+                                messageText,
+                                if (isLocation) baseName + suffix else baseName
+                            )
+                        },
+                        onReply = { if (isOpen()) reply(it) },
+                        reactionPicker = reactionPicker.takeIf { isCurrent },
+                        onToggleReaction = { message, emoji -> if (isOpen()) viewModel.toggleReaction(message, emoji) },
+                        onCancelTransfer = { msg ->
+                            viewModel.cancelMediaSend(msg.id)
+                        },
+                        onRetryFailed = viewModel::retryFailedPublicMedia,
+                        onImageClick = { _, allImagePaths, initialIndex ->
+                            viewerPhotos = viewerPhotosOf(timeline, allImagePaths, viewModel::isOwnMessage)
+                            initialViewerIndex = initialIndex
+                            showFullScreenImageViewer = true
+                        }
+                    )
+                }
                 // Above the list, which would otherwise take its touches and hide it from TalkBack.
                 Box(
                     modifier = Modifier.fillMaxSize().padding(listPadding),
@@ -452,8 +464,8 @@ fun ChatScreen(
             },
             scrollToBottom = {
                 ScrollToLatestButton(
-                    isVisible = isScrolledUp,
-                    unseenCount = unseenCount,
+                    isVisible = timelineReports.isScrolledUp(conversationKey),
+                    unseenCount = timelineReports.unseenCount(conversationKey),
                     onClick = { forceScrollToBottom = !forceScrollToBottom }
                 )
             },
@@ -536,6 +548,38 @@ fun ChatScreen(
             onClose = { showFullScreenImageViewer = false }
         )
     }
+}
+
+/**
+ * What each timeline on screen tells the button that leads to its newest message. Kept apart, since
+ * two are there while one conversation gives way to another, and either may be the one that stays.
+ */
+@Stable
+internal class TimelineReports {
+    private val scrolledUp = mutableStateMapOf<String, Boolean>()
+    private val unseen = mutableStateMapOf<String, Int>()
+
+    fun isScrolledUp(conversation: String): Boolean = scrolledUp[conversation] == true
+
+    fun unseenCount(conversation: String): Int = unseen[conversation] ?: 0
+
+    fun onScrolledUp(conversation: String, isUp: Boolean) {
+        scrolledUp[conversation] = isUp
+    }
+
+    fun onUnseen(conversation: String, count: Int) {
+        unseen[conversation] = count
+    }
+
+    fun forget(conversation: String) {
+        scrolledUp.remove(conversation)
+        unseen.remove(conversation)
+    }
+}
+
+@Composable
+private fun EmptyChatIcon(icon: ImageVector) {
+    PaperHeroIcon(icon = icon, tint = LocalPaperPalette.current.inkMuted, size = PaperEmptyIconSize)
 }
 
 @Composable

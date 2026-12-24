@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.bitchat.android.features.media.remote.RemoteMediaLoad
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.model.BitchatMessage
@@ -106,18 +108,21 @@ internal fun RemoteMediaContent(message: BitchatMessage, onLongPress: (() -> Uni
                 style = MaterialTheme.typography.bodyMedium,
                 color = ink,
             )
-            Text(
-                text = when (load) {
-                    null -> stringResource(R.string.remote_media_tap_to_load)
-                    RemoteMediaLoad.Loading -> stringResource(R.string.remote_media_loading)
-                    is RemoteMediaLoad.Failed -> stringResource(
-                        R.string.remote_media_tap_to_retry,
-                        stringResource(load.messageRes)
-                    )
-                },
-                style = com.bitchat.android.ui.theme.PaperType.monoValue,
-                color = if (load is RemoteMediaLoad.Failed) palette.accentRed else muted,
-            )
+            // From one line to three and back, which moves the messages above.
+            PaperSwap(load, Modifier.fillMaxWidth()) { shown ->
+                Text(
+                    text = when (shown) {
+                        null -> stringResource(R.string.remote_media_tap_to_load)
+                        RemoteMediaLoad.Loading -> stringResource(R.string.remote_media_loading)
+                        is RemoteMediaLoad.Failed -> stringResource(
+                            R.string.remote_media_tap_to_retry,
+                            stringResource(shown.messageRes)
+                        )
+                    },
+                    style = com.bitchat.android.ui.theme.PaperType.monoValue,
+                    color = if (shown is RemoteMediaLoad.Failed) palette.accentRed else muted,
+                )
+            }
         }
         // The action: an ink pill (onInk inside the user's own card).
         Box(
@@ -127,19 +132,21 @@ internal fun RemoteMediaContent(message: BitchatMessage, onLongPress: (() -> Uni
                 .background(ink),
             contentAlignment = Alignment.Center,
         ) {
-            if (load == RemoteMediaLoad.Loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = bubble?.container ?: palette.paper,
-                )
-            } else {
-                Icon(
-                    imageVector = if (load == null) PaperIcons.Download else PaperIcons.RotateCw,
-                    contentDescription = null,
-                    tint = bubble?.container ?: palette.paper,
-                    modifier = Modifier.size(18.dp)
-                )
+            PaperSwap(load, alignment = Alignment.Center, contentKey = { it?.javaClass }) { shown ->
+                if (shown == RemoteMediaLoad.Loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = bubble?.container ?: palette.paper,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (shown == null) PaperIcons.Download else PaperIcons.RotateCw,
+                        contentDescription = null,
+                        tint = bubble?.container ?: palette.paper,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

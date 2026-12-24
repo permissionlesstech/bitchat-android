@@ -1,9 +1,15 @@
 package com.bitchat.android.ui.debug
 
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -36,7 +42,9 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.ui.pressScaleClickable
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlin.math.roundToInt
@@ -100,23 +108,30 @@ internal fun DebugCard(content: @Composable ColumnScope.() -> Unit) {
 
 /**
  * One card made of lazy rows, so a list of a few hundred lines only composes what is visible.
- * Shows [emptyText] in the same card while there is nothing to list.
+ * Shows [emptyText] in the same card while there is nothing to list. [arranged] is for [itemMotion].
  */
 internal fun <T : Any> LazyListScope.debugCardItems(
     keyPrefix: String,
     items: List<T>,
     key: (T) -> Any,
     emptyText: String,
+    arranged: ArrangedItems<*>,
     row: @Composable LazyItemScope.(index: Int, item: T) -> Unit
 ) {
     if (items.isEmpty()) {
         item(key = "$keyPrefix:empty") {
-            DebugCard { DebugCaption(emptyText, Modifier.padding(PaperSpacing.Card)) }
+            Box(itemMotion(arranged)) {
+                DebugCard { DebugCaption(emptyText, Modifier.padding(PaperSpacing.Card)) }
+            }
         }
         return
     }
     itemsIndexed(items, key = { _, item -> "$keyPrefix:${key(item)}" }) { index, item ->
-        PaperCardSlice(isFirst = index == 0, isLast = index == items.lastIndex) {
+        PaperCardSlice(
+            isFirst = index == 0,
+            isLast = index == items.lastIndex,
+            modifier = itemMotion(arranged)
+        ) {
             Column(Modifier.fillMaxWidth()) { row(index, item) }
         }
     }
@@ -229,7 +244,7 @@ internal fun DebugDeviceRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            DebugMono(subtitle)
+            DebugMono(subtitle, Modifier.easedTextHeight())
         }
         if (actionLabel != null) {
             DebugTextAction(
@@ -277,6 +292,12 @@ internal fun DebugSlider(
         }
     }
     val shown = draft ?: value
+    // Set from elsewhere the thumb glides to its value. Under the finger it is where the finger is.
+    val eased by animateFloatAsState(
+        targetValue = shown.toFloat(),
+        animationSpec = if (draft != null) snap() else tween(BitchatMotion.STANDARD_MS),
+        label = "debugSlider"
+    )
     val labelText = label(shown)
     val trailing = valueText?.invoke(shown)
 
@@ -294,7 +315,7 @@ internal fun DebugSlider(
             if (trailing != null) DebugMono(trailing)
         }
         PaperSlider(
-            value = shown.toFloat(),
+            value = draft?.toFloat() ?: eased,
             onValueChange = { draft = snapToStep(it, range, step) },
             onValueChangeFinished = {
                 draft?.takeIf { it != value }?.let(onCommit)

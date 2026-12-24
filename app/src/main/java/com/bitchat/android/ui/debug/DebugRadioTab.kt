@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.debug
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRevealEach
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
@@ -114,22 +116,29 @@ private fun WifiAwareSection(manager: DebugSettingsManager) {
         )
         PaperDivider(startInset = PaperSpacing.Card)
         DebugValueRow(stringResource(R.string.debug_wifi_aware_discovered), discovered.size.toString())
-        discovered.entries.take(MAX_WIFI_AWARE_ROWS).forEach { (peerID, nickname) ->
-            WifiAwarePeer(if (nickname.isBlank()) peerID else "$nickname ${peerID.take(8)}")
+        WifiAwarePeers(discovered) { peerID, nickname ->
+            if (nickname.isBlank()) peerID else "$nickname ${peerID.take(8)}"
         }
         PaperDivider(startInset = PaperSpacing.Card)
         DebugValueRow(stringResource(R.string.debug_wifi_aware_connected), connected.size.toString())
-        connected.entries.take(MAX_WIFI_AWARE_ROWS).forEach { (peerID, address) ->
-            WifiAwarePeer("${peerID.take(8)} $address")
-        }
+        WifiAwarePeers(connected) { peerID, address -> "${peerID.take(8)} $address" }
     }
 }
 
 private const val MAX_WIFI_AWARE_ROWS = 50
 
 @Composable
-private fun WifiAwarePeer(text: String) {
-    DebugMono(text, Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = 8.dp))
+private fun WifiAwarePeers(peers: Map<String, String>, textOf: (peerID: String, detail: String) -> String) {
+    PaperRevealEach(
+        items = peers.toList().take(MAX_WIFI_AWARE_ROWS),
+        itemKey = { (peerID, _) -> peerID },
+        container = { rows -> Column { rows() } }
+    ) { (peerID, detail) ->
+        DebugMono(
+            text = textOf(peerID, detail),
+            modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = 8.dp)
+        )
+    }
 }
 
 /**
