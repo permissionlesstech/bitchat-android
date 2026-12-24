@@ -7,7 +7,6 @@ import org.bouncycastle.crypto.params.ECPublicKeyParameters
 import org.bouncycastle.math.ec.ECPoint
 import org.bouncycastle.crypto.generators.ECKeyPairGenerator
 import org.bouncycastle.crypto.params.ECKeyGenerationParameters
-import org.bouncycastle.crypto.agreement.ECDHBasicAgreement
 import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.macs.HMac
 import org.bouncycastle.crypto.params.KeyParameter
@@ -86,45 +85,6 @@ object NostrCrypto {
         val xCoord = publicKeyPoint.xCoord.encoded
         
         return xCoord.toHexString()
-    }
-    
-    /**
-     * Perform ECDH key agreement
-     * Returns shared secret
-     */
-    fun performECDH(privateKeyHex: String, publicKeyHex: String): ByteArray {
-        val privateKeyBytes = privateKeyHex.hexToByteArray()
-        val publicKeyBytes = publicKeyHex.hexToByteArray()
-        
-        val privateKeyBigInt = BigInteger(1, privateKeyBytes)
-        val privateKeyParams = ECPrivateKeyParameters(privateKeyBigInt, secp256k1Params)
-        
-        // Recover full public key point from x-only coordinate (prefer even y per BIP-340)
-        val publicKeyPoint = recoverPublicKeyPoint(publicKeyBytes)
-        val publicKeyParams = ECPublicKeyParameters(publicKeyPoint, secp256k1Params)
-        
-        val agreement = ECDHBasicAgreement()
-        agreement.init(privateKeyParams)
-        
-        val sharedSecret = agreement.calculateAgreement(publicKeyParams)
-        val sharedSecretBytes = sharedSecret.toByteArray()
-        
-        // Ensure 32 bytes
-        val result = ByteArray(32)
-        if (sharedSecretBytes.size <= 32) {
-            System.arraycopy(
-                sharedSecretBytes,
-                maxOf(0, sharedSecretBytes.size - 32),
-                result,
-                maxOf(0, 32 - sharedSecretBytes.size),
-                minOf(sharedSecretBytes.size, 32)
-            )
-        } else {
-            // If BigInteger added a leading sign byte, keep the last 32 bytes
-            System.arraycopy(sharedSecretBytes, sharedSecretBytes.size - 32, result, 0, 32)
-        }
-        
-        return result
     }
     
     /**
@@ -288,16 +248,6 @@ object NostrCrypto {
         senderPrivateKeyHex: String
     ): String = encryptLegacyBitChatEnvelope(plaintext, recipientPublicKeyHex, senderPrivateKeyHex)
 
-    /**
-     * Compatibility alias for [decryptLegacyBitChatEnvelope].
-     * Does NOT implement standard NIP-44 v2; use [Nip44v2] for standard NIP-44 v2 decryption.
-     */
-    fun decryptNIP44(
-        ciphertext: String,
-        senderPublicKeyHex: String,
-        recipientPrivateKeyHex: String
-    ): String = decryptLegacyBitChatEnvelope(ciphertext, senderPublicKeyHex, recipientPrivateKeyHex)
-
     private fun base64UrlNoPad(data: ByteArray): String {
         val b64 = android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP)
         return b64.replace('+', '-').replace('/', '_').replace("=", "")
@@ -312,14 +262,6 @@ object NostrCrypto {
         } catch (_: IllegalArgumentException) {
             null
         }
-    }
-    
-    /**
-     * Generate random timestamp offset for privacy (±15 minutes)
-     */
-    fun randomizeTimestamp(baseTimestamp: Long = System.currentTimeMillis() / 1000): Int {
-        val offset = secureRandom.nextInt(1800) - 900 // ±15 minutes in seconds
-        return (baseTimestamp + offset).toInt()
     }
     
     /**

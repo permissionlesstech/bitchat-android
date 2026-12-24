@@ -1057,16 +1057,6 @@ class MediaSendingManager(
     }
 
     /**
-     * Update progress for a transfer
-     */
-    fun updateTransferProgress(transferId: String, messageId: String) {
-        synchronized(transferMessageMap) {
-            transferMessageMap[transferId] = messageId
-            messageTransferMap[messageId] = transferId
-        }
-    }
-
-    /**
      * Handle transfer progress events
      */
     fun handleTransferProgressEvent(evt: com.bitchat.android.mesh.TransferProgressEvent) {

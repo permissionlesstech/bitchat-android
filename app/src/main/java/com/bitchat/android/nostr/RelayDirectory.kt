@@ -54,10 +54,6 @@ object RelayDirectory {
         refreshListeners.addIfAbsent(listener)
     }
 
-    fun removeRefreshListener(listener: () -> Unit) {
-        refreshListeners.remove(listener)
-    }
-
     private fun notifyRefreshed() {
         refreshListeners.forEach { listener ->
             runCatching { listener() }

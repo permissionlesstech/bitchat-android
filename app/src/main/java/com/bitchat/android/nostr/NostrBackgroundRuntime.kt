@@ -59,10 +59,6 @@ object NostrBackgroundRuntime {
         geohashEventListeners.add(listener)
     }
 
-    fun removeGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
-        geohashEventListeners.remove(listener)
-    }
-
     fun initialize(app: Application) {
         synchronized(lock) {
             if (initialized) return
@@ -82,27 +78,6 @@ object NostrBackgroundRuntime {
         observeSelectedChannel()
         startPresenceScheduler()
         ensureAccountDmSubscribed()
-    }
-
-    fun resetSubscriptions() {
-        if (!initialized) return
-        // A retry for the previous identity's list must not outlive it.
-        dmRelayListRetry.cancel()
-        synchronized(lock) {
-            accountDmSubscribedPubkey = null
-            accountDmSubscribeRetryJob?.cancel()
-            accountDmSubscribeRetryJob = null
-        }
-        subscriptions.unsubscribeAllOwned()
-        scope.launch {
-            // Let CLOSE frames be queued before replacing the deterministic IDs.
-            delay(100)
-            if (!initialized) return@launch
-            ensureAccountDmSubscribed()
-            activeGeohash?.let { geohash ->
-                subscribeSelectedGeohash(geohash, activeGeohashLiveToken)
-            }
-        }
     }
 
     /**

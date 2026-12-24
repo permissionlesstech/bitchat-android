@@ -2,7 +2,6 @@ package com.bitchat.android.services
 
 import android.content.Context
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReactionCodec
@@ -44,7 +43,6 @@ object AppStateStore {
     private val _privateMessages = MutableStateFlow<Map<String, List<BitchatMessage>>>(emptyMap())
     val privateMessages: StateFlow<Map<String, List<BitchatMessage>>> = _privateMessages.asStateFlow()
     private val _readPrivateMessageIDs = MutableStateFlow<Set<String>>(emptySet())
-    val readPrivateMessageIDs: StateFlow<Set<String>> = _readPrivateMessageIDs.asStateFlow()
     private val _unreadPrivateMessageCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val unreadPrivateMessageCounts: StateFlow<Map<String, Int>> =
         _unreadPrivateMessageCounts.asStateFlow()

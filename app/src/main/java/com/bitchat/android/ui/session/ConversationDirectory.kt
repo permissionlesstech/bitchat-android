@@ -113,10 +113,6 @@ class ConversationDirectory @Inject constructor(
         override fun onFavoriteChanged(noiseKeyHex: String) {
             refreshDirectoryState()
         }
-
-        override fun onAllCleared() {
-            refreshDirectoryState()
-        }
     }
 
     private val geohashConversationNames = state.geohashPeople

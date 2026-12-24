@@ -38,14 +38,6 @@ class MeshAccess private constructor(
     val myPeerID: String
         get() = unified.myPeerID
 
-    fun replaceForPanic(
-        freshBluetooth: BluetoothMeshService,
-        freshUnified: MeshService
-    ) {
-        overrideBluetooth = freshBluetooth
-        overrideUnified = freshUnified
-    }
-
     companion object {
         fun forTest(
             bluetooth: BluetoothMeshService,

@@ -217,9 +217,6 @@ class PlaceFeedManager internal constructor(
     private val _ownCellPubkeys = MutableStateFlow<Map<String, String>>(emptyMap())
     val ownCellPubkeys: StateFlow<Map<String, String>> = _ownCellPubkeys.asStateFlow()
 
-    val ownPlaceIdentitySuffix: String?
-        get() = _ownPlacePubkey.value?.takeLast(4)?.lowercase()
-
     // Internal tracking state
     /** The posts subscription; its EOSE completes the initial load. */
     private var activeSubscriptionId: String? = null

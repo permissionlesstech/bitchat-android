@@ -40,7 +40,6 @@ import com.bitchat.android.panic.PanicClear
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.diagnostics.DebugSettingsManager
@@ -411,10 +410,6 @@ class ChatViewModel @Inject constructor(
             )
     }
 
-    fun setBridgeEnabled(enabled: Boolean) {
-        bridgeRuntime.setEnabled(enabled)
-    }
-
     fun setBridgeNearbyOnly(nearbyOnly: Boolean) {
         bridgeRuntime.setNearbyOnly(nearbyOnly)
     }
@@ -526,10 +521,6 @@ class ChatViewModel @Inject constructor(
     /** How many members of a private group would hear a hold live right now. */
     fun groupLiveListenerCount(conversationID: String): Int =
         groupChatSession.liveListenerCount(conversationID)
-
-    /** How many members of a private group can be reached over Nostr right now. */
-    fun groupInternetListenerCount(conversationID: String): Int =
-        groupChatSession.internetListenerCount(conversationID)
 
     /** How many members of a private group are reachable only over Nostr right now. */
     fun groupInternetOnlyListenerCount(conversationID: String): Int =
@@ -809,11 +800,8 @@ class ChatViewModel @Inject constructor(
     fun clearMeshMentionNotifications() = notificationManager.clearMeshMentionNotifications()
 
     fun showVerificationSheet() = state.setShowVerificationSheet(true)
-    fun hideVerificationSheet() = state.setShowVerificationSheet(false)
     fun showSecurityVerificationSheet() = state.setShowSecurityVerificationSheet(true)
-    fun hideSecurityVerificationSheet() = state.setShowSecurityVerificationSheet(false)
     fun showMeshPeerList() = state.setShowMeshPeerList(true)
-    fun hideMeshPeerList() = state.setShowMeshPeerList(false)
     val pendingCrewRadarPeer: StateFlow<String?> = privateChatSession.pendingCrewRadarPeer
 
     /** The chat whose whole history is loaded; see [PrivateChatSession.loadedConversationID]. */
@@ -848,9 +836,7 @@ class ChatViewModel @Inject constructor(
     fun showCrewRadar(peerID: String) = privateChatSession.showCrewRadar(peerID)
     fun consumePendingCrewRadar(peerID: String): Boolean =
         privateChatSession.consumePendingCrewRadar(peerID)
-    fun hidePrivateChatSheet() = privateChatSession.hideSheet()
     fun showAppInfo() = state.setShowAppInfo(true)
-    fun hideAppInfo() = state.setShowAppInfo(false)
 
     // MARK: - Geohash
     fun geohashParticipantCount(geohash: String): Int = geohashSession.geohashParticipantCount(geohash)
@@ -951,30 +937,6 @@ class ChatViewModel @Inject constructor(
     fun peerIdentityForMeshPeer(peerID: String): PeerIdentity = PeerIdentity.mesh(peerID)
     fun peerIdentityForNostrPubkey(pubkeyHex: String): PeerIdentity =
         geohashSession.peerIdentityForNostrPubkey(pubkeyHex)
-
-    // MARK: - Back Navigation
-    fun handleBackPressed(): Boolean {
-        return when {
-            state.getShowAppInfoValue() -> {
-                hideAppInfo()
-                true
-            }
-            state.getShowPasswordPromptValue() -> {
-                state.setShowPasswordPrompt(false)
-                state.setPasswordPromptChannel(null)
-                true
-            }
-            state.getSelectedPrivateChatPeerValue() != null || state.getPrivateChatSheetPeerValue() != null -> {
-                endPrivateChat()
-                true
-            }
-            state.getCurrentChannelValue() != null -> {
-                switchToChannel(null)
-                true
-            }
-            else -> false
-        }
-    }
 
     // MARK: - Emergency Clear (Fail-closed SandboxWipe + fresh process restart)
     fun panicClearAllData() {

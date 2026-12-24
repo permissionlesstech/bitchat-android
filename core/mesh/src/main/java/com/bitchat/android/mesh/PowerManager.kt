@@ -235,8 +235,6 @@ class PowerManager private constructor(context: Context) : LifecycleEventObserve
         PowerMode.ULTRA_LOW_POWER -> -65
     }
 
-    fun shouldUseDutyCycle(): Boolean = !profile.value.ble.continuousScan
-
     fun getPowerInfo(): String = profile.value.let { current ->
         buildString {
             appendLine("=== Power Manager Status ===")

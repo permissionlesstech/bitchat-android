@@ -54,45 +54,6 @@ data class NostrEvent(
                 null
             }
         }
-        
-        /**
-         * Create a new text note event
-         */
-        fun createTextNote(
-            content: String,
-            publicKeyHex: String,
-            privateKeyHex: String,
-            tags: List<List<String>> = emptyList(),
-            createdAt: Int = (System.currentTimeMillis() / 1000).toInt()
-        ): NostrEvent {
-            val event = NostrEvent(
-                pubkey = publicKeyHex,
-                createdAt = createdAt,
-                kind = NostrKind.TEXT_NOTE,
-                tags = tags,
-                content = content
-            )
-            return event.sign(privateKeyHex)
-        }
-        
-        /**
-         * Create a new metadata event (kind 0)
-         */
-        fun createMetadata(
-            metadata: String,
-            publicKeyHex: String,
-            privateKeyHex: String,
-            createdAt: Int = (System.currentTimeMillis() / 1000).toInt()
-        ): NostrEvent {
-            val event = NostrEvent(
-                pubkey = publicKeyHex,
-                createdAt = createdAt,
-                kind = NostrKind.METADATA,
-                tags = emptyList(),
-                content = metadata
-            )
-            return event.sign(privateKeyHex)
-        }
     }
     
     /**

@@ -2,63 +2,17 @@ package com.bitchat.android.features.file
 
 import android.content.Context
 import android.net.Uri
-import android.os.Environment
 import android.util.Log
 import com.bitchat.android.features.media.ImageBoundsCache
-import androidx.core.content.FileProvider
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
-import java.text.SimpleDateFormat
 import java.util.*
 
 object FileUtils {
 
     private const val TAG = "FileUtils"
-
-    /**
-     * Save a file from URI to app's file directory with unique filename
-     */
-    fun saveFileFromUri(
-        context: Context,
-        uri: Uri,
-        originalName: String? = null
-    ): String? {
-        return try {
-            val inputStream = context.contentResolver.openInputStream(uri)
-            if (inputStream == null) {
-                Log.e(TAG, "❌ Failed to open input stream for URI: $uri")
-                return null
-            }
-            Log.d(TAG, "📂 Opened input stream successfully")
-
-            // Determine file extension
-            val extension = originalName?.substringAfterLast(".") ?: "bin"
-            val fileName = "file_${System.currentTimeMillis()}.$extension"
-
-            // Create incoming dir if needed
-            val incomingDir = File(context.filesDir, "files/incoming").apply {
-                if (!exists()) mkdirs()
-            }
-
-            val file = File(incomingDir, fileName)
-
-            inputStream.use { input ->
-                FileOutputStream(file).use { output ->
-                    input.copyTo(output)
-                }
-            }
-
-            Log.d(TAG, "Saved file to: ${file.absolutePath}")
-            file.absolutePath
-
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to save file from URI", e)
-            null
-        }
-    }
 
     /**
      * Copy file to app's outgoing directory for sending
@@ -177,17 +131,6 @@ object FileUtils {
             unitIndex++
         }
         return "%.1f %s".format(size, units[unitIndex])
-    }
-
-    /**
-     * Check if file is viewable in system viewer
-     */
-    fun isFileViewable(fileName: String): Boolean {
-        val extension = fileName.substringAfterLast(".", "").lowercase()
-        return extension in listOf(
-            "pdf", "txt", "json", "xml", "html", "htm", "csv",
-            "jpg", "jpeg", "png", "gif", "bmp", "webp", "svg"
-        )
     }
 
     /**

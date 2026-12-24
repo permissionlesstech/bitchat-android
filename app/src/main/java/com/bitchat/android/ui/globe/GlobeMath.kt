@@ -111,9 +111,6 @@ object GlobeMath {
         return x
     }
 
-    /** Longitude span of a geohash cell in degrees. */
-    fun cellSpanLon(precision: Int): Double = 360.0 / 2.0.pow(ceil(5.0 * precision / 2.0))
-
     /** Latitude span of a geohash cell in degrees. */
     fun cellSpanLat(precision: Int): Double = 180.0 / 2.0.pow(floor(5.0 * precision / 2.0))
 

@@ -41,10 +41,6 @@ class NoiseLinkAuthState(
         lastAttempts.remove(linkID)
     }
 
-    @Synchronized
-    fun isAuthenticated(linkID: String, peerID: String): Boolean =
-        authenticatedOwners[linkID]?.peerID == peerID
-
     /** Forget a link's proof and revalidation attempts, for example after it disconnected. */
     @Synchronized
     fun retireLink(linkID: String) {

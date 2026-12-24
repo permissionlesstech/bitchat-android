@@ -14,7 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -48,7 +47,6 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
-import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
@@ -342,9 +340,6 @@ internal fun PlaceFeedSection(
         content()
     }
 }
-
-/** Width of a row's leading glyph; dividers inside a card start after it. */
-internal val PlaceFeedRowIconSize = PaperRowIconSlot
 
 /** Inset that lines a card divider up with the row text after the leading glyph. */
 internal val PlaceFeedRowDividerInset = PaperRowIconInset

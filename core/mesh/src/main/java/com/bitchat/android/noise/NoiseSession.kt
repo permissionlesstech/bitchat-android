@@ -2,7 +2,6 @@ package com.bitchat.android.noise
 
 import android.util.Log
 import com.bitchat.android.noise.southernstorm.protocol.*
-import java.security.SecureRandom
 
 
 /**
@@ -178,7 +177,6 @@ class NoiseSession(
     fun getState(): NoiseSessionState = state
     fun isEstablished(): Boolean = state is NoiseSessionState.Established
     fun isHandshaking(): Boolean = state is NoiseSessionState.Handshaking
-    fun getCreationTime(): Long = creationTime
     fun isInitiatorRole(): Boolean = isInitiator
     fun getHandshakeStartMs(): Long? = handshakeStartMs
     fun getLastHandshakeActivityMs(): Long? = lastHandshakeActivityMs
@@ -585,22 +583,6 @@ class NoiseSession(
         val messageLimit = (messagesSent + messagesReceived) > REKEY_MESSAGE_LIMIT
         
         return timeLimit || messageLimit
-    }
-    
-    /**
-     * Get session statistics
-     */
-    fun getSessionStats(): String = buildString {
-        appendLine("NoiseSession with $peerID:")
-        appendLine("  State: $state")
-        appendLine("  Role: ${if (isInitiator) "initiator" else "responder"}")
-        appendLine("  Messages sent: $messagesSent")
-        appendLine("  Messages received: $messagesReceived")
-        appendLine("  Session age: ${(clock() - creationTime) / 1000}s")
-        appendLine("  Needs rekey: ${needsRekey()}")
-        appendLine("  Has remote key: ${remoteStaticPublicKey != null}")
-        appendLine("  Has send cipher: ${sendCipher != null}")
-        appendLine("  Has receive cipher: ${receiveCipher != null}")
     }
     
     /**

@@ -779,15 +779,6 @@ private const val ProblemShownMs = 8_000L
  */
 private const val BarBackgroundAlpha = 0.88f
 
-/**
- * Height of the soft fade under the header.
- *
- * The header itself is solid paper, so nothing ghosts through behind its title. Below it the
- * transcript dissolves over this short ramp instead of being cut off at a hard edge, the same way
- * it fades out above the floating composer.
- */
-private val HeaderFadeHeight = 14.dp
-
 @Composable
 private fun ChatFloatingHeader(
     currentChannel: String?,

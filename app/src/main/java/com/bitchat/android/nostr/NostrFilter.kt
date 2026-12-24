@@ -1,7 +1,6 @@
 package com.bitchat.android.nostr
 
 import com.google.gson.*
-import com.google.gson.annotations.SerializedName
 import java.lang.reflect.Type
 
 /**
@@ -35,18 +34,6 @@ data class NostrFilter(
             )
         }
         
-        /**
-         * Create filter for geohash-scoped ephemeral events (kind 20000 and 20001)
-         */
-        fun geohashEphemeral(geohash: String, since: Long? = null, limit: Int = 1000): NostrFilter {
-            return NostrFilter(
-                kinds = listOf(NostrKind.EPHEMERAL_EVENT, NostrKind.GEOHASH_PRESENCE),
-                since = since?.let { (it / 1000).toInt() },
-                tagFilters = mapOf("g" to listOf(geohash)),
-                limit = limit
-            )
-        }
-
         /**
          * Create filter for geohash-scoped chat messages only (kind 20000).
          * Low-volume; kept subscribed in the background so messages keep arriving.
@@ -91,18 +78,6 @@ data class NostrFilter(
             )
         }
 
-        /**
-         * Create filter for text notes from specific authors
-         */
-        fun textNotesFrom(authors: List<String>, since: Long? = null, limit: Int = 50): NostrFilter {
-            return NostrFilter(
-                kinds = listOf(NostrKind.TEXT_NOTE),
-                authors = authors,
-                since = since?.let { (it / 1000).toInt() },
-                limit = limit
-            )
-        }
-        
         /**
          * Create filter for geohash-scoped Place Feed (kind 1 posts/replies, kind 7 reactions,
          * kind 5 deletions) across a center cell and its neighbors in a single REQ.
@@ -162,13 +137,6 @@ data class NostrFilter(
                 limit = limit
             )
         }
-
-        /**
-         * Create filter for specific event IDs
-         */
-        fun forEvents(ids: List<String>): NostrFilter {
-            return NostrFilter(ids = ids)
-        }
     }
     
     /**
@@ -214,9 +182,6 @@ data class NostrFilter(
         fun until(timestamp: Long) = apply { this.until = (timestamp / 1000).toInt() }
         fun limit(count: Int) = apply { this.limit = count }
         
-        fun tagP(vararg pubkeys: String) = apply { tagFilters["p"] = pubkeys.toList() }
-        fun tagE(vararg eventIds: String) = apply { tagFilters["e"] = eventIds.toList() }
-        fun tagG(vararg geohashes: String) = apply { tagFilters["g"] = geohashes.toList() }
         fun tag(name: String, vararg values: String) = apply { tagFilters[name] = values.toList() }
         
         fun build(): NostrFilter {
@@ -277,35 +242,6 @@ data class NostrFilter(
         return true
     }
     
-    /**
-     * Get debug description
-     */
-    fun getDebugDescription(): String {
-        val parts = mutableListOf<String>()
-        
-        ids?.let { parts.add("ids=${it.size}") }
-        authors?.let { parts.add("authors=${it.size}") }
-        kinds?.let { parts.add("kinds=$it") }
-        since?.let { parts.add("since=$it") }
-        until?.let { parts.add("until=$it") }
-        limit?.let { parts.add("limit=$it") }
-        tagFilters?.let { filters ->
-            filters.forEach { (tag, values) ->
-                parts.add("#$tag=${values.size}")
-            }
-        }
-        
-        return "NostrFilter(${parts.joinToString(", ")})"
-    }
-    
-    /**
-     * Get geohash value from g tag filter (if present)
-     * Returns the first geohash in the filter or null if none
-     */
-    fun getGeohash(): String? {
-        return tagFilters?.get("g")?.firstOrNull()
-    }
-
     /**
      * Get all geohash values from g tag filter (if present)
      */

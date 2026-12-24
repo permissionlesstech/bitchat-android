@@ -450,15 +450,6 @@ class GossipSyncManager(
         }
     }
 
-    fun scheduleInitialSync(delayMs: Long = 5_000L) {
-        scope.launch(ioDispatcher) {
-            delay(delayMs)
-            if (hasPeersProvider()) {
-                sendRequestSync(PRIMARY_SYNC_TYPES)
-            }
-        }
-    }
-
     fun scheduleInitialSyncToPeer(peerID: String, delayMs: Long = 5_000L) {
         scope.launch(ioDispatcher) {
             delay(delayMs)

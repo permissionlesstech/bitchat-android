@@ -146,15 +146,6 @@ class PeerFingerprintManager private constructor() {
         return peerIDToFingerprint.toMap()
     }
     
-    /**
-     * Get all current fingerprint to peer ID mappings
-     * 
-     * @return Immutable copy of all reverse mappings
-     */
-    fun getAllFingerprintMappings(): Map<String, String> {
-        return fingerprintToPeerID.toMap()
-    }
-    
     // MARK: - Peer Management
     
     /**
@@ -169,21 +160,6 @@ class PeerFingerprintManager private constructor() {
         if (fingerprint != null) {
             fingerprintToPeerID.remove(fingerprint)
             Log.d(TAG, "Removed peer mappings for $peerID: ${fingerprint.take(16)}...")
-        }
-    }
-    
-    /**
-     * Remove all mappings for a specific fingerprint
-     * 
-     * @param fingerprint The fingerprint to remove
-     */
-    fun removeFingerprint(fingerprint: String) {
-        if (fingerprint.isBlank()) return
-        
-        val peerID = fingerprintToPeerID.remove(fingerprint)
-        if (peerID != null) {
-            peerIDToFingerprint.remove(peerID)
-            Log.d(TAG, "Removed fingerprint mappings for ${fingerprint.take(16)}...: $peerID")
         }
     }
     

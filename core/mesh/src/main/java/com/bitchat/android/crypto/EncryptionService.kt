@@ -224,16 +224,6 @@ open class EncryptionService(private val context: Context) {
         return noiseService.getPeerFingerprint(peerID)
     }
 
-    /**
-     * Return the remote static key authenticated by the live Noise handshake.
-     * This deliberately bypasses announcement and PeerFingerprintManager
-     * caches; callers making downgrade decisions must bind to live channel
-     * authentication, not a self-certified identity payload.
-     */
-    fun getAuthenticatedRemoteStaticKey(peerID: String): ByteArray? {
-        return getAuthenticatedSession(peerID)?.remoteStaticKey?.copyOf()
-    }
-
     fun getAuthenticatedSession(peerID: String): AuthenticatedNoiseSession? =
         noiseService.getAuthenticatedSession(peerID)
 
@@ -242,13 +232,6 @@ open class EncryptionService(private val context: Context) {
         expectedSession: AuthenticatedNoiseSession,
         action: () -> Boolean
     ): Boolean = noiseService.withAuthenticatedSession(peerID, expectedSession, action)
-    
-    /**
-     * Get current peer ID for a fingerprint (for peer ID rotation)
-     */
-    fun getCurrentPeerID(fingerprint: String): String? {
-        return noiseService.getPeerID(fingerprint)
-    }
     
     /**
      * Initiate a Noise handshake with a peer
@@ -359,13 +342,6 @@ open class EncryptionService(private val context: Context) {
     }
     
     // MARK: - Session Management
-    
-    /**
-     * Get all peers with established sessions
-     */
-    fun getEstablishedPeers(): List<String> {
-        return establishedSessions.keys.toList()
-    }
     
     /**
      * Get sessions that need rekeying

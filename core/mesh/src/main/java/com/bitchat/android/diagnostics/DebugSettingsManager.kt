@@ -144,27 +144,10 @@ class DebugSettingsManager private constructor() {
     private val relayWindow = RollingSecondCounter(15 * 60)
     private val incomingWindow = RollingSecondCounter(15 * 60)
     private val outgoingWindow = RollingSecondCounter(15 * 60)
-    private val perDeviceRelayWindows = ConcurrentHashMap<String, RollingSecondCounter>()
-    private val perPeerRelayWindows = ConcurrentHashMap<String, RollingSecondCounter>()
     private val perDeviceIncomingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
     private val perDeviceOutgoingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
     private val perPeerIncomingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
     private val perPeerOutgoingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
-
-    // Expose current per-second rates (updated when logging/pruning occurs)
-    private val _perDeviceLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
-    val perDeviceLastSecond: StateFlow<Map<String, Int>> = _perDeviceLastSecond.asStateFlow()
-    private val _perPeerLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
-    val perPeerLastSecond: StateFlow<Map<String, Int>> = _perPeerLastSecond.asStateFlow()
-    // New flows used by UI for incoming/outgoing stacked plots
-    private val _perDeviceIncomingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
-    val perDeviceIncomingLastSecond: StateFlow<Map<String, Int>> = _perDeviceIncomingLastSecond.asStateFlow()
-    private val _perDeviceOutgoingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
-    val perDeviceOutgoingLastSecond: StateFlow<Map<String, Int>> = _perDeviceOutgoingLastSecond.asStateFlow()
-    private val _perPeerIncomingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
-    val perPeerIncomingLastSecond: StateFlow<Map<String, Int>> = _perPeerIncomingLastSecond.asStateFlow()
-    private val _perPeerOutgoingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
-    val perPeerOutgoingLastSecond: StateFlow<Map<String, Int>> = _perPeerOutgoingLastSecond.asStateFlow()
 
     // Per-minute counts per key
     private val _perDeviceIncomingLastMinute: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
@@ -234,16 +217,6 @@ class DebugSettingsManager private constructor() {
             return result
         }
 
-        val perDevice1s = snapshotAndPrune(perDeviceRelayWindows, 1)
-        val perPeer1s = snapshotAndPrune(perPeerRelayWindows, 1)
-
-        _perDeviceLastSecond.value = perDevice1s
-        _perPeerLastSecond.value = perPeer1s
-        // Also compute incoming/outgoing per-key rates
-        _perDeviceIncomingLastSecond.value = snapshotAndPrune(perDeviceIncomingWindows, 1)
-        _perDeviceOutgoingLastSecond.value = snapshotAndPrune(perDeviceOutgoingWindows, 1)
-        _perPeerIncomingLastSecond.value = snapshotAndPrune(perPeerIncomingWindows, 1)
-        _perPeerOutgoingLastSecond.value = snapshotAndPrune(perPeerOutgoingWindows, 1)
         _perDeviceIncomingLastMinute.value = snapshotAndPrune(perDeviceIncomingWindows, 60)
         _perDeviceOutgoingLastMinute.value = snapshotAndPrune(perDeviceOutgoingWindows, 60)
         _perPeerIncomingLastMinute.value = snapshotAndPrune(perPeerIncomingWindows, 60)
@@ -419,10 +392,6 @@ class DebugSettingsManager private constructor() {
     fun updateWifiAwareDiscovered(map: Map<String, String>) { _wifiAwareDiscovered.value = map }
     fun updateWifiAwareConnected(map: Map<String, String>) { _wifiAwareConnected.value = map }
     
-    fun updateRelayStats(stats: PacketRelayStats) {
-        _relayStats.value = stats
-    }
-
     // Sync/GCS settings (UI-configurable)
     private val _seenPacketCapacity = MutableStateFlow(DebugPreferenceManager.getSeenPacketCapacity(500))
     val seenPacketCapacity: StateFlow<Int> = _seenPacketCapacity.asStateFlow()
@@ -461,14 +430,6 @@ class DebugSettingsManager private constructor() {
             val direction = if (isInbound) "connected to our server" else "we connected as client"
             addDebugMessage(DebugMessage.PeerEvent(
                 "🔗 $nickname ($peerID) $direction via device $deviceID"
-            ))
-        }
-    }
-    
-    fun logPeerDisconnection(peerID: String, nickname: String, deviceID: String) {
-        if (verboseLoggingEnabled.value) {
-            addDebugMessage(DebugMessage.PeerEvent(
-                "❌ $nickname ($peerID) disconnected from device $deviceID"
             ))
         }
     }
@@ -676,12 +637,6 @@ class DebugSettingsManager private constructor() {
         debugMessageQueue.clear()
         _debugMessages.value = emptyList()
         addDebugMessage(DebugMessage.SystemMessage("🗑️ Debug messages cleared"))
-    }
-    
-    fun clearScanResults() {
-        scanResultsQueue.clear()
-        _scanResults.value = emptyList()
-        addDebugMessage(DebugMessage.SystemMessage("🗑️ Scan results cleared"))
     }
 }
 

@@ -616,13 +616,6 @@ class SecureIdentityStateManager {
         }
     }
     
-    /**
-     * Check if identity data exists
-     */
-    fun hasIdentityData(): Boolean {
-        return prefs.contains(KEY_STATIC_PRIVATE_KEY) && prefs.contains(KEY_STATIC_PUBLIC_KEY)
-    }
-    
     // MARK: - Public SharedPreferences Access (for favorites and Nostr data)
     
     /**
@@ -639,31 +632,6 @@ class SecureIdentityStateManager {
         return prefs.getString(key, null)
     }
     
-    /**
-     * Remove a value from secure preferences
-     */
-    fun removeSecureValue(key: String) {
-        prefs.edit().remove(key).apply()
-    }
-    
-    /**
-     * Check if a key exists in secure preferences
-     */
-    fun hasSecureValue(key: String): Boolean {
-        return prefs.contains(key)
-    }
-    
-    /**
-     * Clear specific keys from secure preferences
-     */
-    fun clearSecureValues(vararg keys: String) {
-        val editor = prefs.edit()
-        keys.forEach { key ->
-            editor.remove(key)
-        }
-        editor.apply()
-    }
-
     /** Use for panic paths that must finish the disk mutation before identity reset continues. */
     fun clearSecureValuesSynchronously(vararg keys: String): Boolean {
         val editor = prefs.edit()

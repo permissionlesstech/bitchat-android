@@ -360,23 +360,6 @@ fun PaperDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp) {
     Box(modifier = modifier.size(size).background(color, CircleShape))
 }
 
-/** Small mono pill: `E2E`, `2 HOPS`, `NEW`. */
-@Composable
-fun PaperBadge(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = LocalPaperPalette.current.inkMuted,
-    container: Color = LocalPaperPalette.current.sunken,
-) {
-    Box(
-        modifier = modifier
-            .background(container, PaperShapes.Chip)
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    ) {
-        MonoLabel(text = text, color = color)
-    }
-}
-
 /** Calm empty / loading state: a bare glyph (or spinner), a title, one line of help. */
 @Composable
 fun PaperEmptyState(

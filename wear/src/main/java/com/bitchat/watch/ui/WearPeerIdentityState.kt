@@ -121,10 +121,6 @@ object WearPeerIdentityState : FavoritesChangeListener {
         publishChange()
     }
 
-    override fun onAllCleared() {
-        publishChange()
-    }
-
     private fun relationship(
         peerID: String,
         mesh: WearMeshService?

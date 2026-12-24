@@ -14,13 +14,9 @@ import java.util.Collections
  */
 class MessageManager(private val state: ChatState) {
     private val mentionRegex = Regex("@([a-zA-Z0-9_]+)")
-    private val channelRegex = Regex("#([a-zA-Z0-9_]+)")
     
     // Message deduplication for duplicate deliveries from multiple local transports.
     private val processedUIMessages = Collections.synchronizedSet(mutableSetOf<String>())
-    private val recentSystemEvents = Collections.synchronizedMap(mutableMapOf<String, Long>())
-    private val MESSAGE_DEDUP_TIMEOUT = com.bitchat.android.util.AppConstants.UI.MESSAGE_DEDUP_TIMEOUT_MS // 30 seconds
-    private val SYSTEM_EVENT_DEDUP_TIMEOUT = com.bitchat.android.util.AppConstants.UI.SYSTEM_EVENT_DEDUP_TIMEOUT_MS // 5 seconds
     
     // MARK: - Public Message Management
     
@@ -266,35 +262,12 @@ class MessageManager(private val state: ChatState) {
     }
     
     /**
-     * Check if a system event is a duplicate within the timeout window
-     */
-    fun isDuplicateSystemEvent(eventType: String, peerID: String): Boolean {
-        val now = System.currentTimeMillis()
-        val eventKey = "$eventType-$peerID"
-        val lastEvent = recentSystemEvents[eventKey]
-        
-        if (lastEvent != null && (now - lastEvent) < SYSTEM_EVENT_DEDUP_TIMEOUT) {
-            return true // Duplicate event
-        }
-        
-        recentSystemEvents[eventKey] = now
-        return false
-    }
-    
-    /**
      * Clean up old entries from deduplication caches
      */
     fun cleanupDeduplicationCaches() {
-        val now = System.currentTimeMillis()
-        
         // Clean up processed UI messages (remove entries older than 30 seconds)
         if (processedUIMessages.size > 1000) {
             processedUIMessages.clear()
-        }
-        
-        // Clean up recent system events (remove entries older than timeout)
-        recentSystemEvents.entries.removeAll { (_, timestamp) ->
-            (now - timestamp) > SYSTEM_EVENT_DEDUP_TIMEOUT * 2
         }
     }
     
@@ -463,13 +436,6 @@ class MessageManager(private val state: ChatState) {
             .toList()
     }
     
-    fun parseChannels(content: String): List<String> {
-        return channelRegex.findAll(content)
-            .map { it.groupValues[0] } // Include the #
-            .distinct()
-            .toList()
-    }
-    
     // MARK: - Emergency Clear
     
     fun clearAllMessages() {
@@ -479,6 +445,5 @@ class MessageManager(private val state: ChatState) {
         state.setUnreadPrivateMessages(emptySet())
         state.setUnreadChannelMessages(emptyMap())
         processedUIMessages.clear()
-        recentSystemEvents.clear()
     }
 }

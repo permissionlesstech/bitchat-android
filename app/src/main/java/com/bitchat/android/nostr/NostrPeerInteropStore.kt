@@ -35,12 +35,6 @@ enum class NostrPeerWireMode(val wireValue: String) {
     /** Standard NIP-17 / NIP-44 v2 plaintext DM (Damus, Amethyst, Primal, 0xchat, etc.). */
     STANDARD_NIP17_PLAINTEXT("standardNIP17Plaintext");
 
-    val usesStandardNip44: Boolean
-        get() = this == BITCHAT_NIP44_V2 || this == STANDARD_NIP17_PLAINTEXT
-
-    val expectsPlaintextRumor: Boolean
-        get() = this == STANDARD_NIP17_PLAINTEXT
-
     companion object {
         fun fromWireValue(value: String): NostrPeerWireMode? =
             entries.firstOrNull { it.wireValue == value }

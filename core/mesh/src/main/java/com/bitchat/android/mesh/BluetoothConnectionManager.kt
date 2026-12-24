@@ -466,9 +466,6 @@ class BluetoothConnectionManager internal constructor(
         }
     }
 
-    // Expose local adapter address for debug UI
-    fun getLocalAdapterAddress(): String? = try { bluetoothAdapter?.address } catch (e: Exception) { null }
-
     /**
      * Public: connect/disconnect helpers for debug UI
      */

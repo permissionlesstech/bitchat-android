@@ -167,7 +167,6 @@ class ChatState(
     fun getSelectedPrivateChatPeerValue() = _selectedPrivateChatPeer.value
     fun getUnreadPrivateMessagesValue() = _unreadPrivateMessages.value
     fun getJoinedChannelsValue() = _joinedChannels.value
-    fun getPeerFavoritedUsValue() = _peerFavoritedUs.value
     fun getCurrentChannelValue() = _currentChannel.value
     fun getChannelMessagesValue() = _channelMessages.value
     fun getUnreadChannelMessagesValue() = _unreadChannelMessages.value
@@ -177,15 +176,9 @@ class ChatState(
     fun getFavoritePeersValue() = _favoritePeers.value
     fun getPeerSessionStatesValue() = _peerSessionStates.value
     fun getPeerFingerprintsValue() = _peerFingerprints.value
-    fun getShowAppInfoValue() = _showAppInfo.value
-    fun getGeohashPeopleValue() = _geohashPeople.value
 
-    fun getShowMeshPeerListValue() = _showMeshPeerList.value
     fun getPrivateChatSheetPeerValue() = _privateChatSheetPeer.value
 
-    fun getTeleportedGeoValue() = _teleportedGeo.value
-    fun getGeohashParticipantCountsValue() = _geohashParticipantCounts.value
-    
     // Setters for state updates
     fun setMessages(messages: List<BitchatMessage>) {
         _messages.value = messages
@@ -195,10 +188,6 @@ class ChatState(
         _connectedPeers.value = peers
     }
     
-    fun postTeleportedGeo(teleported: Set<String>) {
-        _teleportedGeo.value = teleported
-    }
-
     fun setNickname(nickname: String) {
         _nickname.value = nickname
         com.bitchat.android.services.AppStateStore.setNickname(nickname)

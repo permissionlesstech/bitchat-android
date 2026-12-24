@@ -90,7 +90,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
@@ -146,17 +145,6 @@ private const val TAKE_VOICE_PREFIX = "self:"
  * the tuned channel plays aloud and draws onto the waveform.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-fun WalkieTalkieSheet(
-    target: WalkieTarget,
-    viewModel: ChatViewModel,
-    accessPrompts: AccessPromptsViewModel,
-    onDismiss: () -> Unit
-) {
-    BitchatBottomSheet(onDismissRequest = onDismiss) {
-        WalkieTalkieContent(target, viewModel, accessPrompts, onDismiss)
-    }
-}
 
 /** The light beside the channel name: a live link, a voice-note-only link, or still looking. */
 private enum class LinkLamp { LIVE, NOTE, SEARCHING }

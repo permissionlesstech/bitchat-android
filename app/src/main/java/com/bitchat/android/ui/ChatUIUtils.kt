@@ -71,22 +71,6 @@ private const val EMAIL_LOCAL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmno
 private const val URL_TRAILING_PUNCTUATION = ".,;:!?'\""
 
 /**
- * Get RSSI-based color for signal strength visualization
- */
-fun getRSSIColor(rssi: Int): Color {
-    return when {
-        rssi >= -50 -> Color(0xFF00FF00) // Bright green
-        rssi >= -60 -> Color(0xFF80FF00) // Green-yellow
-        rssi >= -70 -> Color(0xFFFFFF00) // Yellow
-        rssi >= -80 -> Color(0xFFFF8000) // Orange
-        else -> Color(0xFFFF4444) // Red
-    }
-}
-
-/** Thin space (U+2009) separating a display name from its `#abcd` disambiguation suffix. */
-internal const val SUFFIX_THIN_SPACE = " "
-
-/**
  * Append the timestamp (and optional PoW difficulty) directly after the message body so it
  * trails the final words rather than occupying its own column.
  *

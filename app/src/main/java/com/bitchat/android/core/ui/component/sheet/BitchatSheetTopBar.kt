@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -153,30 +152,6 @@ fun BitchatSheetTopBar(
     )
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun BitchatSheetCenterTopBar(
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    backgroundAlpha: Float = 1f,
-    title: @Composable () -> Unit,
-    navigationIcon: (@Composable () -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}
-) {
-    CenterAlignedTopAppBar(
-        title = title,
-        expandedHeight = PageHeaderHeight,
-        navigationIcon = { SheetTopBarNavigation(onClose, navigationIcon) },
-        actions = { SheetTopBarActions(onClose, actions) },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = LocalPaperPalette.current.paper.copy(alpha = backgroundAlpha),
-            scrolledContainerColor = LocalPaperPalette.current.paper.copy(alpha = backgroundAlpha),
-            titleContentColor = LocalPaperPalette.current.ink,
-            navigationIconContentColor = LocalPaperPalette.current.ink,
-            actionIconContentColor = LocalPaperPalette.current.ink
-        ),
-        modifier = modifier.scrollFadeBelow(LocalPaperPalette.current.paper, backgroundAlpha)
-    )
-}
 
 /**
  * Sheet title: sans, semibold, with an optional mono caption underneath (`4 PEERS · ENCRYPTED`).

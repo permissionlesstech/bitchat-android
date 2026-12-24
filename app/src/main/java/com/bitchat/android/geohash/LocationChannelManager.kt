@@ -35,10 +35,6 @@ class LocationChannelManager private constructor(private val context: Context) {
             liveGeohashClearedListeners.add(listener)
         }
 
-        fun removeLiveGeohashClearedListener(listener: (Collection<String>) -> Unit) {
-            liveGeohashClearedListeners.remove(listener)
-        }
-
         fun getInstance(context: Context): LocationChannelManager {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: LocationChannelManager(context.applicationContext).also { INSTANCE = it }
@@ -652,16 +648,6 @@ class LocationChannelManager private constructor(private val context: Context) {
                 runCatching { LocationSelectionSource.valueOf(it) }.getOrNull()
             } ?: LocationSelectionSource.NEARBY
         }
-    }
-
-    /**
-     * Clear persisted channel selection (useful for testing or reset)
-     */
-    fun clearPersistedChannel() {
-        dataManager?.clearLastGeohashChannel()
-        _selectedChannel.value = ChannelID.Mesh
-        selectedLocationSource = null
-        _teleported.value = false
     }
 
     // MARK: - Location Services State Persistence

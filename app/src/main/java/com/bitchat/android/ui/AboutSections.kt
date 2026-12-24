@@ -3,35 +3,24 @@ package com.bitchat.android.ui
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
-import com.bitchat.android.core.ui.component.paper.PaperBadge
-import com.bitchat.android.core.ui.component.paper.PaperButton
-import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperGroup
@@ -54,27 +43,6 @@ import com.bitchat.android.ui.theme.PaperType
 
 /** Horizontal inset shared by every About section, so cards and labels align to one grid. */
 internal val AboutHorizontalPadding = PaperSpacing.Screen
-
-/** Card corner radius for grouped rows. */
-internal val AboutCardShape = PaperShapes.Card
-
-/** Leading icon column in settings-style sheet rows. */
-internal val SheetRowLeadingSlot = 22.dp
-internal val SheetRowLeadingGutter = 16.dp
-internal val SheetRowHorizontal = 16.dp
-internal val SheetRowVertical = 13.dp
-
-/**
- * Exact height of a people-list row.
- *
- * Fixed rather than derived from content: these lists reorder themselves constantly, and a row
- * whose height depends on its content makes the whole card change height every time the order
- * changes. Equals the leading glyph plus [SheetRowVertical] above and below.
- */
-internal val SheetRowHeight = SheetRowLeadingSlot + SheetRowVertical * 2
-internal val SheetRowDividerInset = SheetRowHorizontal + SheetRowLeadingSlot + SheetRowLeadingGutter
-/** Selection indicator sized for [SheetRowLeadingSlot]. */
-internal val SheetRowSelectedDot = 12.dp
 
 /** Inset for dividers between [PaperRow]s that carry a leading glyph. */
 internal val PaperRowDividerInset = PaperRowIconInset
@@ -109,56 +77,6 @@ internal fun AboutSectionLabel(
             bottom = PaperSpacing.Label
         )
     )
-}
-
-/**
- * Icon + title on one line, optional short subtitle beneath. Used by location / network sheets.
- */
-@Composable
-internal fun SheetIconSectionHeader(
-    @DrawableRes iconRes: Int,
-    title: String,
-    subtitle: String? = null,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalPaperPalette.current
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = palette.ink,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.ink
-            )
-        }
-        if (!subtitle.isNullOrBlank()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkMuted
-            )
-        }
-    }
-}
-
-/** Inset divider used inside grouped sheet cards (aligns with text column after the leading slot). */
-@Composable
-internal fun SheetCardDivider() {
-    PaperDivider(startInset = SheetRowDividerInset)
 }
 
 /**
@@ -346,80 +264,3 @@ internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
 }
 
 // MARK: - Shared bottom-sheet primitives
-
-/** Horizontal inset for sheet content. Cards inset from here; labels align to the same edge. */
-internal val SheetHorizontalPadding = PaperSpacing.Screen
-
-/**
- * Section divider label used across the sheets, e.g. `BOOKMARKED`, `NEARBY`, `ON LOCATION`.
- */
-@Composable
-internal fun SheetSectionLabel(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    MonoLabel(
-        text = text,
-        style = PaperType.monoSection,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                start = SheetHorizontalPadding + 6.dp,
-                end = SheetHorizontalPadding,
-                top = PaperSpacing.Group,
-                bottom = PaperSpacing.Label
-            )
-    )
-}
-
-/**
- * Full-width destructive action, e.g. `Remove location access`.
- *
- * A soft red wash with red text rather than a solid red pill: the action is legitimate but
- * rarely wanted, and a solid red block would dominate the sheet. Non-destructive uses fall back
- * to the ink outline button.
- */
-@Composable
-internal fun SheetDestructiveButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isDestructive: Boolean = true
-) {
-    if (!isDestructive) {
-        PaperButton(
-            text = text,
-            onClick = onClick,
-            style = PaperButtonStyle.Secondary,
-            modifier = modifier.fillMaxWidth()
-        )
-        return
-    }
-
-    val palette = LocalPaperPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, pressedScale = 0.97f)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .scale(scale)
-            .background(palette.accentRed.copy(alpha = if (palette.isDark) 0.16f else 0.10f), PaperShapes.Pill)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = 22.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.accentRed,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}

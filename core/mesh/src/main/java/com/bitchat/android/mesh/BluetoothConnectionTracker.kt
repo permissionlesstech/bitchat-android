@@ -139,10 +139,6 @@ class BluetoothConnectionTracker(
         linksByAddress[deviceAddress]?.client != null
     }
 
-    fun hasServerConnection(deviceAddress: String): Boolean = synchronized(connectionStateLock) {
-        linksByAddress[deviceAddress]?.server != null
-    }
-
     /**
      * Returns true when [deviceAddress] already has a usable link (an outbound client connection
      * or a subscribed inbound server connection). An unsubscribed server connection does not block

@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -24,42 +22,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.features.voice.resampleWave
-
-@Composable
-fun ScrollingWaveformRecorder(
-    modifier: Modifier = Modifier,
-    currentAmplitude: Float,
-    samples: SnapshotStateList<Float>,
-    maxSamples: Int = 120
-) {
-    // Append samples at a fixed cadence while visible
-    val latestAmp by rememberUpdatedState(currentAmplitude)
-    LaunchedEffect(Unit) {
-        while (true) {
-            withFrameNanos { _: Long -> }
-            val v = latestAmp.coerceIn(0f, 1f)
-            samples.add(v)
-            val overflow = samples.size - maxSamples
-            if (overflow > 0) repeat(overflow) { if (samples.isNotEmpty()) samples.removeAt(0) }
-            kotlinx.coroutines.delay(80)
-        }
-    }
-    val palette = LocalPaperPalette.current
-    WaveformCanvas(
-        modifier = modifier,
-        samples = samples,
-        barColor = { palette.accentRed },
-        bars = 48,
-    )
-}
 
 /**
  * The waveform of the note at [path]. Until it has been worked out the bars are dots, which then

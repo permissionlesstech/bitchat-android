@@ -443,9 +443,6 @@ class MessageRouter private constructor(
             flushOutboxFor(noiseKeyHex)
             ContactIdentityResolver.peerIdForNoiseKeyHex(noiseKeyHex)?.let { flushOutboxFor(it) }
         }
-
-        override fun onAllCleared() {
-        }
     }
 
     fun sendPrivate(content: String, toPeerID: String, recipientNickname: String, messageID: String): RouteResult {
@@ -1007,11 +1004,6 @@ class MessageRouter private constructor(
             }
         }
         executeSideEffects(effects)
-    }
-
-    // Flush everything (rarely used)
-    fun flushAllOutbox() {
-        outbox.keys.toList().forEach { flushOutboxFor(it) }
     }
 
     @Synchronized

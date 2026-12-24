@@ -17,12 +17,8 @@ object AppConstants {
         const val PEER_CLEANUP_INTERVAL_MS: Long = 60_000L
         const val PEER_DISCONNECT_GRACE_MS: Long = 10_000L
 
-        // BLE connection tracking
-        const val CONNECTION_RETRY_DELAY_MS: Long = 5_000L
         const val MAX_CONNECTION_ATTEMPTS: Int = 3
         const val CONNECTION_CLEANUP_DELAY_MS: Long = 500L
-        const val CONNECTION_CLEANUP_INTERVAL_MS: Long = 30_000L
-        const val BROADCAST_CLEANUP_DELAY_MS: Long = 500L
 
         object Gatt {
             val SERVICE_UUID: UUID = UUID.fromString("F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C")
@@ -89,16 +85,6 @@ object AppConstants {
     object Power {
         const val CRITICAL_BATTERY_PERCENT: Int = 10
         const val LOW_BATTERY_PERCENT: Int = 20
-        const val MEDIUM_BATTERY_PERCENT: Int = 50
-        const val SCAN_ON_DURATION_NORMAL_MS: Long = 8_000L
-        const val SCAN_OFF_DURATION_NORMAL_MS: Long = 2_000L
-        const val SCAN_ON_DURATION_POWER_SAVE_MS: Long = 2_000L
-        const val SCAN_OFF_DURATION_POWER_SAVE_MS: Long = 28_000L
-        const val SCAN_ON_DURATION_ULTRA_LOW_MS: Long = 1_000L
-        const val SCAN_OFF_DURATION_ULTRA_LOW_MS: Long = 29_000L
-        const val MAX_CONNECTIONS_NORMAL: Int = 8
-        const val MAX_CONNECTIONS_POWER_SAVE: Int = 8
-        const val MAX_CONNECTIONS_ULTRA_LOW: Int = 8
     }
 
     object Nostr {
@@ -130,25 +116,13 @@ object AppConstants {
 
     object Tor {
         const val DEFAULT_SOCKS_PORT: Int = 9060
-        const val RESTART_DELAY_MS: Long = 2_000L
         const val INACTIVITY_TIMEOUT_MS: Long = 5_000L
-        const val MAX_RETRY_ATTEMPTS: Int = 5
         const val STOP_TIMEOUT_MS: Long = 7_000L
-
-        // Post-bootstrap circuit health. A Tor session that has bootstrapped can still lose every
-        // exit circuit — the guard stays usable, so nothing in the bootstrap path notices.
-        // Individual circuit failures are normal and must not move the indicator, so a downgrade
-        // needs both enough failures and enough elapsed time to rule out a momentary blip.
-        const val CIRCUIT_FAILURE_THRESHOLD: Int = 4
-        const val CIRCUIT_FAILURE_MIN_SPAN_MS: Long = 20_000L
-        const val CIRCUIT_FAILURE_WINDOW_MS: Long = 120_000L
     }
 
     object UI {
         const val MAX_NICKNAME_LENGTH: Int = 15
         const val BASE_FONT_SIZE_SP: Int = 14
-        const val MESSAGE_DEDUP_TIMEOUT_MS: Long = 30_000L
-        const val SYSTEM_EVENT_DEDUP_TIMEOUT_MS: Long = 5_000L
         const val ACTION_FORCE_FINISH: String = "com.bitchat.android.ACTION_FORCE_FINISH"
         const val PERMISSION_FORCE_FINISH: String = "com.bitchat.android.permission.FORCE_FINISH"
     }

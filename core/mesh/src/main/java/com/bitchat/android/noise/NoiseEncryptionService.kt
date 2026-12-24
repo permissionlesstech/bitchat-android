@@ -9,7 +9,6 @@ import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.noise.southernstorm.protocol.Noise
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Main Noise encryption service - 100% compatible with iOS implementation
@@ -137,13 +136,6 @@ class NoiseEncryptionService(private val context: Context) {
     }
 
     /**
-     * Get our signing public key data for sharing (32 bytes)
-     */
-    fun getSigningPublicKeyData(): ByteArray {
-        return signingPublicKey.clone()
-    }
-    
-    /**
      * Get our identity fingerprint (SHA-256 hash of static public key)
      */
     fun getIdentityFingerprint(): String {
@@ -152,13 +144,6 @@ class NoiseEncryptionService(private val context: Context) {
         return hash.toHexString()
     }
     
-    /**
-     * Get peer's public key data (if we have a session)
-     */
-    fun getPeerPublicKeyData(peerID: String): ByteArray? {
-        return sessionManager.getRemoteStaticKey(peerID)
-    }
-
     fun getAuthenticatedSession(peerID: String): AuthenticatedNoiseSession? =
         sessionManager.getAuthenticatedSession(peerID)
 
@@ -328,13 +313,6 @@ class NoiseEncryptionService(private val context: Context) {
      */
     fun getPeerFingerprint(peerID: String): String? {
         return fingerprintManager.getFingerprintForPeer(peerID)
-    }
-    
-    /**
-     * Get current peer ID for a fingerprint (returns null if not currently online)
-     */
-    fun getPeerID(fingerprint: String): String? {
-        return fingerprintManager.getPeerIDForFingerprint(fingerprint)
     }
     
     /**

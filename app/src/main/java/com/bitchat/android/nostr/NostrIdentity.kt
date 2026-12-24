@@ -2,7 +2,6 @@ package com.bitchat.android.nostr
 
 import android.content.Context
 import android.util.Log
-import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -219,23 +218,6 @@ object NostrIdentityBridge {
     private fun candidateKey(seed: ByteArray, message: ByteArray, iteration: UInt): ByteArray {
         val input = message + iteration.toLittleEndianBytes()
         return hmacSha256(seed, input)
-    }
-    
-    /**
-     * Associate a Nostr identity with a Noise public key (for favorites)
-     */
-    fun associateNostrIdentity(nostrPubkey: String, noisePublicKey: ByteArray, context: Context) {
-        FavoritesPersistenceService.initialize(context)
-        FavoritesPersistenceService.shared.updateNostrPublicKey(noisePublicKey, nostrPubkey)
-        Log.d(TAG, "Associated Nostr pubkey ${nostrPubkey.take(16)}... with Noise key")
-    }
-    
-    /**
-     * Get Nostr public key associated with a Noise public key
-     */
-    fun getNostrPublicKey(noisePublicKey: ByteArray, context: Context): String? {
-        FavoritesPersistenceService.initialize(context)
-        return FavoritesPersistenceService.shared.findNostrPubkey(noisePublicKey)
     }
     
     /**

@@ -1741,11 +1741,6 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun getDeviceAddressToPeerMapping(): Map<String, String> =
         meshCore.getDeviceAddressToPeerMapping()
 
-    /**
-     * @return map of peer ID to nickname, bridged for UI warning fix.
-     */
-    fun getPeerNicknamesMap(): Map<String, String?> = meshCore.getPeerNicknames()
-
     /** Returns recently discovered peer IDs via Aware discovery (may not be connected). */
     fun getDiscoveredPeerIds(): Set<String> =
         (handleToPeerId.values + discoveredTimestamps.keys).filter { it.isNotBlank() }.toSet()
@@ -1825,10 +1820,6 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
 
     override fun clearAllEncryptionData(): Boolean =
         meshCore.clearAllEncryptionData()
-
-    /** Utility extension to safely close server sockets. */
-    private fun ServerSocket.closeQuietly() = try { close() } catch (_: Exception) {}
-
 
     private inner class WifiAwareTransport : MeshTransport {
         override val id: String = "WIFI"

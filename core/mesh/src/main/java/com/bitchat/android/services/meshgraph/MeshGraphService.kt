@@ -64,16 +64,6 @@ class MeshGraphService private constructor() {
     fun isConfirmedNeighbor(a: String, b: String): Boolean =
         announcements[a]?.contains(b) == true && announcements[b]?.contains(a) == true
 
-    fun updateNickname(peerID: String, nickname: String?) {
-        if (nickname == null) return
-        synchronized(this) {
-            val prev = nicknames.put(peerID, nickname)
-            if (prev != nickname) {
-                publishSnapshot()
-            }
-        }
-    }
-
     /**
      * Remove a peer from the graph completely (e.g. when stale/offline).
      */
