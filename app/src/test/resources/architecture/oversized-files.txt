@@ -44,7 +44,6 @@
 684 app/src/main/java/com/bitchat/android/ui/placefeed/PlaceFeedSheetPresenter.kt
 657 core/mesh/src/main/java/com/bitchat/android/noise/NoiseSession.kt
 649 app/src/main/java/com/bitchat/android/chat/session/GeohashSession.kt
-647 app/src/main/java/com/bitchat/android/service/MeshForegroundService.kt
 641 core/mesh/src/main/java/com/bitchat/android/identity/SecureIdentityStateManager.kt
 639 app/src/main/java/com/bitchat/android/ui/placefeed/PlaceFeedComposer.kt
 628 core/mesh/src/main/java/com/bitchat/android/protocol/BinaryProtocol.kt

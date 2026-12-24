@@ -1,20 +1,15 @@
 package com.bitchat.android.service
 
 import android.app.Notification
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
-import androidx.annotation.RequiresApi
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.bitchat.android.MainActivity
-import com.bitchat.android.R
 import com.bitchat.android.groups.CrewSharingNotificationState
 import com.bitchat.android.groups.CrewSharingSnapshot
 import com.bitchat.android.groups.hasPreciseLocationPermission
@@ -59,7 +54,6 @@ class MeshForegroundService : LocalizedService() {
     }
 
     companion object {
-        private val CHANNEL_ID = AppNotificationChannel.MeshService.id
         private const val NOTIFICATION_ID = 10001
 
         const val ACTION_START = "com.bitchat.android.service.START"
@@ -465,85 +459,7 @@ class MeshForegroundService : LocalizedService() {
         sharing: CrewSharingSnapshot =
             CrewSharingNotificationState.snapshot.value,
         meshRunning: Boolean = true
-    ): Notification {
-        val openIntent = Intent(this, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
-        )
-
-        // Action: Quit Bitchat
-        val quitIntent = Intent(this, MeshForegroundService::class.java).apply { action = ACTION_QUIT }
-        val quitPendingIntent = PendingIntent.getService(
-            this, 1, quitIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
-        )
-
-        val title = getString(R.string.app_name)
-        val baseContent = if (meshRunning || !sharing.isSharing) {
-            getString(R.string.mesh_service_notification_content, activePeers)
-        } else {
-            getString(R.string.crew_service_notification_redacted)
-        }
-        val content = when {
-            !sharing.isSharing -> baseContent
-            meshRunning && sharing.activeCount == 1 && sharing.groupNames.size == 1 ->
-                getString(R.string.mesh_service_notification_sharing_one, activePeers, sharing.groupNames.single())
-            meshRunning && sharing.activeCount > 1 ->
-                getString(R.string.mesh_service_notification_sharing_many, activePeers, sharing.activeCount)
-            meshRunning ->
-                getString(R.string.mesh_service_notification_sharing_generic, activePeers)
-            sharing.activeCount == 1 && sharing.groupNames.size == 1 ->
-                getString(R.string.crew_service_notification_sharing_one, sharing.groupNames.single())
-            sharing.activeCount > 1 ->
-                getString(R.string.crew_service_notification_sharing_many, sharing.activeCount)
-            else ->
-                getString(R.string.crew_service_notification_sharing_generic)
-        }
-
-        val publicVersion = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(title)
-            .setContentText(baseContent)
-            .setSmallIcon(R.drawable.ic_notification)
-            .build()
-
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(title)
-            .setContentText(content)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion)
-            .setContentIntent(pendingIntent)
-
-        if (sharing.isSharing) {
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(content))
-            val stopSharingIntent = Intent(this, MeshForegroundService::class.java).apply {
-                action = ACTION_STOP_CREW_SHARING
-            }
-            val stopSharingPendingIntent = PendingIntent.getService(
-                this, 2, stopSharingIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder.addAction(
-                android.R.drawable.ic_menu_mylocation,
-                getString(R.string.notification_action_stop_sharing),
-                stopSharingPendingIntent
-            )
-        }
-
-        return builder
-            // Add an action button that appears when notification is expanded
-            .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                getString(R.string.notification_action_quit_bitchat),
-                quitPendingIntent
-            )
-            .build()
-    }
+    ): Notification = MeshNotificationFactory(this).build(activePeers, sharing, meshRunning)
 
     private fun startForegroundCompat(notification: Notification): Boolean =
         startForegroundCompat(
@@ -617,31 +533,4 @@ internal fun shouldUpdateNotification(
     if (lastNotifiedCount == currentCount) return false
     if (force || lastNotifiedCount == null) return true
     return (nowMs - lastUpdatedAtMs) >= minIntervalMs
-}
-
-/**
- * What the service tells Android it is doing. Location is part of it only while a crew share
- * runs, so that nothing else can read it in the background; Android 11 and older also need it to
- * find peers there.
- */
-@RequiresApi(Build.VERSION_CODES.Q)
-internal fun foregroundServiceTypes(
-    meshActive: Boolean,
-    locationGranted: Boolean,
-    isSharingLocation: Boolean,
-    scanNeedsLocation: Boolean = NearbyPermissions.scanNeedsLocation
-): Int {
-    val location = if (locationGranted && (isSharingLocation || scanNeedsLocation)) {
-        ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-    } else {
-        0
-    }
-    // With neither, the service was started for something that has just ended; it still has to
-    // promote itself once before it stops.
-    val connectedDevice = if (meshActive || location == 0) {
-        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-    } else {
-        0
-    }
-    return connectedDevice or location
 }
