@@ -77,6 +77,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
 import com.bitchat.android.ui.levelName
 import com.bitchat.android.ui.GeohashPickerActivity
+import com.bitchat.android.ui.LocationSearchRow
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -94,13 +95,13 @@ internal fun PlaceFeedPlacePicker(
     current: PlaceFeedTarget?,
     activeChannel: PlaceFeedTarget?,
     locationAvailable: Boolean,
-    isLocating: Boolean,
     nearby: List<GeohashChannel>,
     locationNames: Map<GeohashChannelLevel, String>,
     bookmarks: List<String>,
     bookmarkNames: Map<String, String>,
     locationBlocker: PlaceFeedLocationBlocker,
     onEnableLocation: () -> Unit,
+    onRetryLocation: () -> Unit,
     onPick: (PlaceFeedTarget) -> Unit,
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
@@ -191,18 +192,12 @@ internal fun PlaceFeedPlacePicker(
                     when {
                         !locationAvailable -> EnableLocationRow(
                             title = stringResource(R.string.place_feed_enable_location),
-                            subtitle = stringResource(
-                                when (locationBlocker) {
-                                    PlaceFeedLocationBlocker.NONE -> R.string.place_feed_enable_location_desc
-                                    PlaceFeedLocationBlocker.PERMISSION_BLOCKED -> R.string.open_settings
-                                    PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF -> R.string.open_location_settings
-                                }
-                            ),
+                            subtitle = stringResource(locationBlocker.description),
                             onClick = onEnableLocation
                         )
-                        nearby.isEmpty() -> LoadingRow(
+                        nearby.isEmpty() -> LocationSearchRow(
                             text = stringResource(R.string.place_feed_picker_locating),
-                            spinning = isLocating
+                            onRetry = onRetryLocation
                         )
                         else -> nearby.forEachIndexed { index, channel ->
                             if (index > 0) PlaceFeedRowDivider()
@@ -369,39 +364,6 @@ private fun EnableLocationRow(title: String, subtitle: String, onClick: () -> Un
     )
 }
 
-/** The location sheet's "finding nearby channels" row. */
-@Composable
-private fun LoadingRow(text: String, spinning: Boolean) {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(PlaceFeedRowIconSize),
-            contentAlignment = Alignment.Center
-        ) {
-            if (spinning) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = palette.inkMuted,
-                    trackColor = Color.Transparent
-                )
-            }
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.inkMuted
-        )
-    }
-}
-
 /**
  * The location sheet's teleport row: pin tile, `#`, an inline mono field, the map button, and an
  * Open pill that turns solid ink once the input is a valid geohash.
@@ -472,7 +434,7 @@ private fun GeohashRow(
             )
         }
         PaperButton(
-            text = stringResource(R.string.place_feed_picker_open),
+            text = stringResource(R.string.action_open),
             onClick = onSubmit,
             enabled = value.isNotBlank(),
             style = if (isValid) PaperButtonStyle.Primary else PaperButtonStyle.Tonal,

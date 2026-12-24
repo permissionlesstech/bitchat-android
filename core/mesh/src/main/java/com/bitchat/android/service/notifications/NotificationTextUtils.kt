@@ -10,6 +10,19 @@ import com.bitchat.android.model.mediaFileName
  * Utilities for building human-friendly notification text/previews.
  */
 object NotificationTextUtils {
+    /** How the reader's language names what is not text. */
+    class Labels(
+        val photo: String,
+        val voice: String,
+        val video: String,
+        val file: String,
+        val reaction: (emoji: String) -> String
+    ) {
+        companion object {
+            val ENGLISH = Labels("Sent an image", "Sent a voice message", "Sent a video", "Sent a file") { "reacted $it" }
+        }
+    }
+
     /**
      * Build a user-friendly notification preview for private messages, especially attachments.
      * Examples:
@@ -21,18 +34,18 @@ object NotificationTextUtils {
      * - Reply: what its author wrote, without the quote
      * - Text: original message content
      */
-    fun buildPrivateMessagePreview(message: BitchatMessage): String {
+    fun buildPrivateMessagePreview(message: BitchatMessage, labels: Labels = Labels.ENGLISH): String {
         return try {
             when (message.type) {
-                BitchatMessageType.Image -> "Sent an image"
-                BitchatMessageType.Audio -> "Sent a voice message"
-                BitchatMessageType.Video -> "Sent a video"
+                BitchatMessageType.Image -> labels.photo
+                BitchatMessageType.Audio -> labels.voice
+                BitchatMessageType.Video -> labels.video
                 BitchatMessageType.File -> {
                     // Show just the filename (not the full path)
                     val name = message.mediaFileName
-                    if (name.isNotBlank()) name else "Sent a file"
+                    if (name.isNotBlank()) name else labels.file
                 }
-                else -> MessageReactionCodec.parse(message)?.let { "reacted ${it.emoji}" }
+                else -> MessageReactionCodec.parse(message)?.let { labels.reaction(it.emoji) }
                     ?: MessageReplyCodec.bodyOf(message.content)
             }
         } catch (_: Exception) {

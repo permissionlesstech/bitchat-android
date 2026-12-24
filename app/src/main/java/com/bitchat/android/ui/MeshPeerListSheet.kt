@@ -14,11 +14,8 @@ import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
-import androidx.compose.animation.AnimatedVisibility
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,8 +45,13 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.groups.GroupMember
+import com.bitchat.android.ui.media.FullScreenPhotoViewer
+import com.bitchat.android.ui.media.ViewerPhoto
+import com.bitchat.android.ui.media.viewerPhotosOf
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.onboarding.AccessPrompt
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
 import kotlinx.coroutines.launch
 import com.bitchat.android.services.ConversationStoreState
@@ -62,6 +64,7 @@ import com.bitchat.android.services.ConversationStoreState
 fun MeshPeerListSheet(
     isPresented: Boolean,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
     modifier: Modifier = Modifier
@@ -120,6 +123,7 @@ fun MeshPeerListSheet(
 
     var showsNewGroup by rememberSaveable { mutableStateOf(false) }
     var leaving by remember { mutableStateOf<ConversationSummary?>(null) }
+    var leavingChannel by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -140,7 +144,7 @@ fun MeshPeerListSheet(
         onSetRead = { conversation, isRead ->
             scope.launch { viewModel.setConversationRead(conversation.conversationID, isRead) }
         },
-        // A chat can be brought back, so it goes at once. Leaving a group cannot be undone.
+        // A chat can be brought back, so it goes at once. Leaving a group or channel cannot be undone.
         onRemove = { conversation ->
             if (conversation.group != null) {
                 leaving = conversation
@@ -183,7 +187,23 @@ fun MeshPeerListSheet(
             // conversation moves up or people are added.
             if (entryCount > 0 || isSearching) {
                 item(key = "search", contentType = "search") {
-                    NetworkSearchField(query = query, onQueryChange = { query = it })
+                    SearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = stringResource(R.string.network_search),
+                        modifier = Modifier
+                            .padding(horizontal = PaperSpacing.Screen)
+                            .padding(bottom = 12.dp)
+                    )
+                }
+            }
+
+            if (!isLocationChannel && !isSearching) {
+                item(key = "nearby_off") {
+                    NearbyOffCard(
+                        accessPrompts,
+                        Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 12.dp)
+                    )
                 }
             }
 
@@ -253,7 +273,11 @@ fun MeshPeerListSheet(
                     isLast = row == firstCardRows - 1,
                     modifier = Modifier.animateItem()
                 ) {
-                    NetworkPersonRow(person = person, onClick = { openConversation(person.peerID, person.displayName) })
+                    NetworkPersonRow(
+                        person = person,
+                        draft = rememberConversationDraft(viewModel, person.peerID),
+                        onClick = { openConversation(person.peerID, person.displayName) }
+                    )
                 }
             }
 
@@ -286,7 +310,7 @@ fun MeshPeerListSheet(
                                     onDismiss()
                                 }
                             },
-                            onLeave = { viewModel.leaveChannel(channel) }
+                            onLeave = { leavingChannel = channel }
                         )
                     }
                 }
@@ -317,7 +341,11 @@ fun MeshPeerListSheet(
                         isLast = index == shownOthers.lastIndex,
                         modifier = Modifier.animateItem()
                     ) {
-                        NetworkPersonRow(person = person, onClick = { openConversation(person.peerID, person.displayName) })
+                        NetworkPersonRow(
+                            person = person,
+                            draft = rememberConversationDraft(viewModel, person.peerID),
+                            onClick = { openConversation(person.peerID, person.displayName) }
+                        )
                     }
                 }
             }
@@ -390,6 +418,7 @@ fun MeshPeerListSheet(
     if (showsNewGroup) {
         NewGroupSheet(
             viewModel = viewModel,
+            accessPrompts = accessPrompts,
             // A created group opens its own chat on top of this page.
             onDismiss = { showsNewGroup = false }
         )
@@ -420,6 +449,15 @@ fun MeshPeerListSheet(
                 }
             },
             onDismiss = { leaving = null }
+        )
+    }
+    leavingChannel?.let { channel ->
+        ConfirmationDialog(
+            title = stringResource(R.string.channel_leave_title, RtlBidiHelper.isolateLtr(channel)),
+            text = stringResource(R.string.channel_leave_text),
+            confirm = R.string.cd_leave_channel,
+            onConfirm = { viewModel.leaveChannel(channel) },
+            onDismiss = { leavingChannel = null }
         )
     }
 }
@@ -546,11 +584,14 @@ fun PrivateChatSheet(
     isPresented: Boolean,
     peerID: String,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     /** Called once this page has gone, whichever way. */
     onLeft: () -> Unit,
     /** Opens the overview of the group or the person. */
     onOpenInfo: () -> Unit,
+    /** Opens the profile of a group member. */
+    onOpenMember: (GroupMember) -> Unit = {},
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
     onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget) -> Unit = {}
 ) {
@@ -574,6 +615,7 @@ fun PrivateChatSheet(
         CrewRadarSheet(
             group = group,
             myFingerprint = myFingerprint,
+            accessPrompts = accessPrompts,
             onDismiss = { showCrewRadar = false }
         )
     }
@@ -670,28 +712,44 @@ fun PrivateChatSheet(
                 // Saved, as the list remembers which value it has acted on.
                 var forceScrollToBottom by rememberSaveable { mutableStateOf(false) }
                 var isScrolledUp by remember { mutableStateOf(false) }
-                var viewedImage by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
-                var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
-                var messageText by remember {
-                    val initial = viewModel.conversationDraft(peerID)
-                    mutableStateOf(
-                        androidx.compose.ui.text.input.TextFieldValue(
-                            text = initial,
-                            selection = androidx.compose.ui.text.TextRange(initial.length)
-                        )
+                var unseenCount by remember { mutableIntStateOf(0) }
+                var viewedPhotos by remember { mutableStateOf<Pair<List<ViewerPhoto>, Int>?>(null) }
+                val draft = remember {
+                    PrivateDraftField(
+                        peerID = peerID,
+                        load = viewModel::conversationDraft,
+                        save = viewModel::setConversationDraft,
+                        canonicalize = ContactDirectory::canonicalConversationId
                     )
                 }
                 LaunchedEffect(peerID) {
-                    val resolved = resolvePrivateChatDraftOnPeerChange(
-                        previousPeerID = trackedDraftPeerID,
-                        newPeerID = peerID,
-                        currentValue = messageText,
-                        canonicalize = ContactDirectory::canonicalConversationId,
-                        loadDraft = viewModel::conversationDraft
-                    )
-                    trackedDraftPeerID = peerID
-                    if (resolved != messageText) {
-                        messageText = resolved
+                    draft.show(peerID)
+                    viewModel.conversationDrafts.collect { draft.refresh() }
+                }
+
+                val acceptsMedia = if (isGroupConversation) group != null else person.acceptsMedia
+                val attachments by viewModel.attachments.collectAsStateWithLifecycle()
+                val attachment = attachments[remember(peerID, person) { attachmentChat(peerID, null) }]
+                    .takeIf { acceptsMedia }
+                val waitingMediaID by viewModel.waitingMediaConversationID.collectAsStateWithLifecycle()
+
+                fun sendText() {
+                    val text = draft.take().trim()
+                    if (text.isEmpty()) return
+                    viewModel.sendPrivateChatSheetComposerMessage(peerID, text) { accepted ->
+                        if (accepted) forceScrollToBottom = !forceScrollToBottom
+                    }
+                }
+
+                /** Sends the attachment and then the text typed with it, whoever is on screen then. */
+                fun sendAttachmentAndText() {
+                    val text = draft.take().trim()
+                    val reply = if (text.isEmpty()) null else viewModel.takeReply(composerKey)
+                    viewModel.sendAttachment(peerID, null) {
+                        forceScrollToBottom = !forceScrollToBottom
+                        if (text.isNotEmpty()) {
+                            viewModel.sendPrivateChatSheetComposerMessage(peerID, text, reply)
+                        }
                     }
                 }
 
@@ -704,71 +762,104 @@ fun PrivateChatSheet(
                     topContentPadding = headerHeight + ConversationHeaderFadeHeight,
                     modifier = Modifier.fillMaxSize(),
                     composer = {
-                        ChatInputSection(
-                            messageText = messageText,
-                            onMessageTextChange = { newText ->
-                                messageText = newText
-                                viewModel.setConversationDraft(peerID, newText.text)
-                            },
-                            onSend = {
-                                if (messageText.text.trim().isNotEmpty()) {
-                                    viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
-                                        if (accepted) {
-                                            messageText =
-                                                androidx.compose.ui.text.input.TextFieldValue("")
-                                            viewModel.setConversationDraft(peerID, "")
-                                            forceScrollToBottom = !forceScrollToBottom
-                                        }
+                        Column {
+                            val myPeerID = viewModel.meshServiceFacade.myPeerID
+                            val isOwnMessage = remember(myPeerID) {
+                                { message: BitchatMessage -> message.isFromSelf(myPeerID) }
+                            }
+                            val repliedTo = replyTarget?.let { target ->
+                                messages.lastOrNull { it.id == target.messageID }
+                            }
+                            key(peerID) {
+                                val busy = draft.value.text.isNotBlank() || attachment != null
+                                if (isGroupConversation) {
+                                    // Groups are joined by being added, so opening one is the first moment.
+                                    NotificationPrompt(
+                                        viewModel = accessPrompts,
+                                        moment = AccessPrompt.GROUP_MESSAGES,
+                                        text = stringResource(R.string.prompt_notifications_group, group?.name.orEmpty()),
+                                        relevant = group != null,
+                                        busy = busy
+                                    )
+                                } else {
+                                    val awaitingReply = remember(messages, isOwnMessage) { messages.any(isOwnMessage) }
+                                    val wroteToUs = remember(messages, isOwnMessage) {
+                                        messages.any { it.isFromSomeoneElse(isOwnMessage) }
                                     }
+                                    NotificationPrompt(
+                                        viewModel = accessPrompts,
+                                        moment = AccessPrompt.PRIVATE_MESSAGES,
+                                        text = stringResource(
+                                            if (awaitingReply) R.string.prompt_notifications
+                                            else R.string.prompt_notifications_messages,
+                                            person.name
+                                        ),
+                                        relevant = awaitingReply || wroteToUs,
+                                        busy = busy
+                                    )
                                 }
-                            },
-                            onSendVoiceNote = { peer, channel, path ->
-                                viewModel.sendVoiceNote(peer, channel, path)
-                            },
-                            onSendImageNote = { peer, channel, path ->
-                                viewModel.sendImageNote(peer, channel, path)
-                            },
-                            onSendFileNote = { peer, channel, path ->
-                                viewModel.sendFileNote(peer, channel, path)
-                            },
-                            recorderFactory = viewModel::createVoiceRecorder,
-                            videoActions = viewModel.videoComposerActions,
-                            commandContext = CommandContext(
-                                isPrivate = true,
-                                isLocation = person.isNostrPeer
-                            ),
-                            mentionCandidates = {
-                                viewModel.privateMentionCandidates(
-                                    peerID = peerID,
-                                    partnerName = splitSuffix(person.name).first,
-                                    isLocationContact = person.isLocationContact
-                                )
-                            },
-                            mentionPeerIdentities = mentionPeerIdentities,
-                            selectedPrivatePeer = peerID,
-                            currentChannel = null,
-                            nickname = nickname,
-                            colorScheme = colorScheme,
-                            showMediaButtons = if (isGroupConversation) group != null else person.acceptsMedia,
-                            onOpenWalkieTalkie = walkieTarget?.let { target ->
-                                {
-                                    focusManager.clearFocus()
-                                    onOpenWalkieTalkie(target)
-                                }
-                            },
-                            isPrivatePeerTalking = walkieTarget != null &&
-                                com.bitchat.android.ui.walkie.WalkieTalkieRules
-                                    .talkerFor(walkieTarget, liveTalkers) != null,
-                            replyTarget = replyTarget,
-                            replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
-                                quotedSender = replyTarget?.sender.orEmpty(),
-                                quoted = replyTarget?.let { target ->
-                                    messages.lastOrNull { it.id == target.messageID }
+                            }
+                            ChatInputSection(
+                                messageText = draft.value,
+                                onMessageTextChange = draft::edit,
+                                onSend = {
+                                    if (attachment == null) sendText() else sendAttachmentAndText()
                                 },
-                                isOwnName = replyTarget?.sender == nickname
-                            ),
-                            onCancelReply = { viewModel.cancelReply(composerKey) }
-                        )
+                                onSendVoiceNote = { peer, channel, path ->
+                                    viewModel.sendVoiceNote(peer, channel, path) {
+                                        forceScrollToBottom = !forceScrollToBottom
+                                    }
+                                },
+                                onSendCaptured = { peer, channel, captured ->
+                                    viewModel.sendCaptured(peer, channel, captured) {
+                                        forceScrollToBottom = !forceScrollToBottom
+                                    }
+                                },
+                                attachment = attachment,
+                                onAttach = viewModel::attach,
+                                onRemoveAttachment = { viewModel.removeAttachment(peerID, null) },
+                                recipientName = group?.name ?: person.name,
+                                // Groups and people out of range get media from a server, which takes
+                                // photos and voice notes only.
+                                canSendFiles = group == null && person.isConnected,
+                                isMediaWaiting = waitingMediaID
+                                    ?.let { viewModel.isSameConversation(it, peerID) } == true,
+                                recorderFactory = viewModel::createVoiceRecorder,
+                                videoActions = viewModel.videoComposerActions,
+                                commandContext = CommandContext(
+                                    isPrivate = true,
+                                    isLocation = person.isNostrPeer
+                                ),
+                                mentionCandidates = {
+                                    viewModel.privateMentionCandidates(
+                                        peerID = peerID,
+                                        partnerName = splitSuffix(person.name).first,
+                                        isLocationContact = person.isLocationContact
+                                    )
+                                },
+                                mentionPeerIdentities = mentionPeerIdentities,
+                                selectedPrivatePeer = peerID,
+                                currentChannel = null,
+                                nickname = nickname,
+                                colorScheme = colorScheme,
+                                showMediaButtons = acceptsMedia,
+                                onOpenWalkieTalkie = walkieTarget?.let { target ->
+                                    {
+                                        focusManager.clearFocus()
+                                        onOpenWalkieTalkie(target)
+                                    }
+                                },
+                                isPrivatePeerTalking = walkieTarget != null &&
+                                    com.bitchat.android.ui.walkie.WalkieTalkieRules
+                                        .talkerFor(walkieTarget, liveTalkers) != null,
+                                replyTarget = replyTarget,
+                                replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
+                                    quoted = repliedTo,
+                                    isOwn = repliedTo?.let(isOwnMessage) == true
+                                ),
+                                onCancelReply = { viewModel.cancelReply(composerKey) }
+                            )
+                        }
                     },
                     messages = { listPadding ->
                         if (timeline != null && !timeline.hasVisibleMessages()) {
@@ -791,10 +882,10 @@ fun PrivateChatSheet(
                                 contentPadding = listPadding,
                                 forceScrollToBottom = forceScrollToBottom,
                                 onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
+                                onUnseenCountChanged = { unseenCount = it },
                                 mentionPeerIdentities = mentionPeerIdentities,
                                 onNicknameClick = { sender ->
-                                    messageText = appendMention(messageText, splitSuffix(sender).first)
-                                    viewModel.setConversationDraft(peerID, messageText.text)
+                                    draft.edit(appendMention(draft.value, splitSuffix(sender).first))
                                 },
                                 onReply = ::reply,
                                 reactionPicker = reactionPicker,
@@ -809,25 +900,18 @@ fun PrivateChatSheet(
                                     else viewModel.retryFailedMessage(msg, peerID)
                                 },
                                 onImageClick = { _, paths, index ->
-                                    viewedImage = paths to index
+                                    viewedPhotos =
+                                        viewerPhotosOf(messages, paths, viewModel::isOwnMessage) to index
                                 }
                             )
                         }
                     },
                     scrollToBottom = {
-                        AnimatedVisibility(
-                            visible = isScrolledUp,
-                            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
-                            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
-                        ) {
-                            PaperIconButton(
-                                icon = PaperIcons.ArrowDown,
-                                contentDescription = stringResource(R.string.cd_scroll_to_bottom),
-                                onClick = { forceScrollToBottom = !forceScrollToBottom },
-                                size = 44.dp,
-                                iconSize = 20.dp,
-                            )
-                        }
+                        ScrollToLatestButton(
+                            isVisible = isScrolledUp,
+                            unseenCount = unseenCount,
+                            onClick = { forceScrollToBottom = !forceScrollToBottom }
+                        )
                     },
                 )
 
@@ -847,8 +931,13 @@ fun PrivateChatSheet(
                                 },
                                 leading = conversationAvatar,
                                 title = titleText,
-                                subtitle = group?.let {
-                                    pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
+                                subtitle = when {
+                                    group != null -> pluralStringResource(
+                                        R.plurals.group_member_count, group.members.size, group.members.size
+                                    )
+                                    isGroupConversation -> null
+                                    // The same words as on their profile.
+                                    else -> person.reachability
                                 },
                                 onTitleClick = {
                                     focusManager.clearFocus()
@@ -915,8 +1004,12 @@ fun PrivateChatSheet(
                         messageMenuActions(
                             message,
                             viewModel,
-                            aboutAuthor = false,
-                            onReply = ::reply
+                            onBlock = null,
+                            onReply = ::reply,
+                            // The header leads to the one person of a private chat.
+                            profileOf = { sent ->
+                                group?.memberWhoSent(sent)?.let { member -> { onOpenMember(member) } }
+                            }
                         )
                     },
                     onReact = { message, emoji ->
@@ -925,11 +1018,11 @@ fun PrivateChatSheet(
                     reactionsEnabled = !person.isStandardNostrContact
                 )
 
-                viewedImage?.let { (paths, index) ->
-                    com.bitchat.android.ui.media.FullScreenImageViewer(
-                        imagePaths = paths,
+                viewedPhotos?.let { (photos, index) ->
+                    FullScreenPhotoViewer(
+                        photos = photos,
                         initialIndex = index.coerceAtLeast(0),
-                        onClose = { viewedImage = null }
+                        onClose = { viewedPhotos = null }
                     )
                 }
             }

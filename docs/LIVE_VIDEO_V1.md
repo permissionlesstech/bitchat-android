@@ -234,7 +234,7 @@ media packets cannot recreate it.
   BLE 2M PHY, and active BLE scanning/new connections are paused while
   connected links carry live media.
 
-- **Capture surface.** The composer's camera button opens one tray and camera
+- **Capture surface.** The composer's "+" opens one tray and camera
   (`MediaCaptureSheet`) for photos and video. Tapping the shutter takes a
   photo for review; holding it records video (slide to the lock to continue
   hands-free), or VIDEO mode toggles on tap. Video streams live whenever a live
@@ -249,7 +249,9 @@ media packets cannot recreate it.
   groups and for contacts who are not on the mesh the tray and camera offer
   photos only, and a video is never sent there by another route.
 - **Destination.** A photo, clip or stream goes to the conversation the tray was
-  opened in, even if another one is on screen by the time it is ready.
+  opened in, even if another one is on screen by the time it is ready. The top
+  of the camera names it. A stream or clip is sent when it stops; a video picked
+  from the gallery is transcoded first and waits above the message field.
 
 ### Final file
 

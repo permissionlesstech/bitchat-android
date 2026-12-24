@@ -75,9 +75,13 @@ class LiveVoiceCapture(
     private val outboundQueue = LinkedBlockingQueue<ByteArray>(OUTBOUND_QUEUE_CAPACITY)
     private val senderRunning = AtomicBoolean(false)
     private val packetizer = VoiceBurstPacketizer(burstID, groupID = target.groupID)
+    @Volatile private var held: HeldBurst? = null
+    private var lastDataPacket: ByteArray? = null
     private var streamStarted = false
     private var startedAtMs = 0L
     private var totalSamples = 0L
+    var lastDurationMs: Long = 0L
+        private set
 
     private var audioRecord: AudioRecord? = null
     private var codec: MediaCodec? = null
@@ -169,13 +173,22 @@ class LiveVoiceCapture(
         deliveredPackets = deliveredPackets.get()
     )
 
-    fun stop(canceled: Boolean): File? {
-        val wasRunning = running.getAndSet(false)
-        if (wasRunning) {
-            runCatching { audioRecord?.stop() }
-            runCatching { captureThread?.join(3_000L) }
-        }
+    /**
+     * Stops listening but holds back END, so [stop] can still cancel the burst. The speaker is
+     * at the length limit and has not let go yet. Until then the last packet is repeated, so that
+     * listeners do not take the silence for the end of the burst.
+     */
+    fun finishInput() {
+        if (!running.getAndSet(false)) return
+        runCatching { audioRecord?.stop() }
+        runCatching { captureThread?.join(3_000L) }
         captureThread = null
+        held = lastDataPacket?.let { HeldBurst(it, System.nanoTime() / 1_000_000L) }
+    }
+
+    fun stop(canceled: Boolean): File? {
+        finishInput()
+        held = null
 
         val elapsedMs = (System.currentTimeMillis() - startedAtMs).coerceAtLeast(0L)
         val durationMs = (encodedFrames.get().toLong() * SAMPLES_PER_AAC_FRAME * 1_000L) / SAMPLE_RATE
@@ -202,6 +215,7 @@ class LiveVoiceCapture(
 
         val file = outputFile
         outputFile = null
+        lastDurationMs = if (valid) durationMs else 0L
         if (!valid) {
             file?.delete()
             return null
@@ -324,9 +338,14 @@ class LiveVoiceCapture(
             )?.encode()?.let(::queueOutbound)
         }
         encodedFrames.incrementAndGet()
-        packetizer.add(frame).forEach(::queueOutbound)
+        packetizer.add(frame).forEach(::queueData)
         // At the target bitrate a packet fits one frame; flushing immediately avoids latency.
-        packetizer.flush().forEach(::queueOutbound)
+        packetizer.flush().forEach(::queueData)
+    }
+
+    private fun queueData(packet: ByteArray) {
+        lastDataPacket = packet.copyOf()
+        queueOutbound(packet)
     }
 
     private fun queueOutbound(packet: ByteArray) {
@@ -337,7 +356,9 @@ class LiveVoiceCapture(
     private fun senderLoop() {
         try {
             while (senderRunning.get() || outboundQueue.isNotEmpty()) {
-                val packet = outboundQueue.poll(100L, TimeUnit.MILLISECONDS) ?: continue
+                val packet = outboundQueue.poll(100L, TimeUnit.MILLISECONDS)
+                    ?: held?.repeatDue(System.nanoTime() / 1_000_000L)
+                    ?: continue
                 target.send(packet)
                 deliveredPackets.incrementAndGet()
             }
@@ -362,5 +383,26 @@ class LiveVoiceCapture(
         muxer = null
         muxerStarted = false
         muxerTrack = -1
+    }
+}
+
+/**
+ * A burst whose speaker is at the length limit but still holds the button. Receivers ignore a data
+ * packet they already have, but it tells them that the burst goes on, so a cancel still reaches it.
+ */
+internal class HeldBurst(private val lastDataPacket: ByteArray, private val heldSinceMs: Long) {
+    private var repeatedAtMs = heldSinceMs
+
+    /** The packet to send again, if it is time to. Called from one thread. */
+    fun repeatDue(nowMs: Long): ByteArray? {
+        if (nowMs - repeatedAtMs < REPEAT_INTERVAL_MS || nowMs - heldSinceMs > MAX_HOLD_MS) return null
+        repeatedAtMs = nowMs
+        return lastDataPacket
+    }
+
+    companion object {
+        /** Receivers finalize a burst after three seconds without a packet; one may get lost. */
+        const val REPEAT_INTERVAL_MS = 1_000L
+        const val MAX_HOLD_MS = 60_000L
     }
 }

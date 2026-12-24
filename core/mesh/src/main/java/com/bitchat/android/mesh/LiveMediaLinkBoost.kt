@@ -8,13 +8,13 @@ package com.bitchat.android.mesh
  * and release; the BLE transport applies the change to its client links.
  */
 object LiveMediaLinkBoost {
-    private var holders = 0
+    @Volatile private var holders = 0
 
     /** Applies `true` (high priority) or `false` (balanced) to every client link. */
     @Volatile var applier: ((Boolean) -> Unit)? = null
 
-    val isActive: Boolean
-        @Synchronized get() = holders > 0
+    /** Takes no lock, because the transport asks while it holds its own and [applier] needs that one. */
+    val isActive: Boolean get() = holders > 0
 
     @Synchronized
     fun acquire() {

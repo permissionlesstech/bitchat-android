@@ -2,10 +2,7 @@ package com.bitchat.android.ui.media
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.os.SystemClock
@@ -13,9 +10,6 @@ import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -87,6 +81,11 @@ import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.video.LiveVideoQuality
 import com.bitchat.android.features.video.VideoTranscoder
+import com.bitchat.android.onboarding.CameraPermission
+import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
+import com.bitchat.android.ui.AttachmentKind
+import com.bitchat.android.ui.ComposerAttachment
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CoroutineScope
@@ -118,7 +117,8 @@ private class PhotoDraft(val path: String, val bitmap: ImageBitmap)
 /**
  * The composer's attachment tray and camera in one surface.
  *
- * The tray shows a live camera tile beside Gallery and (when video is possible) Go live. Tapping
+ * The tray shows a live camera tile beside Gallery and (when video is possible) Go live, and File
+ * below them where files can be sent. Gallery and File leave to the phone's own pickers. Tapping
  * the tile grows it into a full camera without rebinding: tap the shutter for a photo (reviewed
  * before sending), hold it to record video, or switch to VIDEO. Video streams live to the
  * conversation when a live path exists and otherwise records a clip. The lens can be flipped at
@@ -129,22 +129,29 @@ private class PhotoDraft(val path: String, val bitmap: ImageBitmap)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MediaCaptureSheet(
+internal fun MediaCaptureSheet(
     openedForPeer: String?,
     openedForChannel: String?,
+    /** Says who gets what is captured, as in "To Alice". */
+    recipient: String,
     videoActions: VideoComposerActions?,
+    canSendFiles: Boolean,
     startInCamera: Boolean,
-    onImageReady: (peer: String?, channel: String?, path: String) -> Unit,
+    onCaptured: (peer: String?, channel: String?, ComposerAttachment) -> Unit,
+    onPickFromGallery: (withVideos: Boolean) -> Unit,
+    onPickFile: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
     val hostView = LocalView.current
     val scope = rememberCoroutineScope()
     val latestOnClose by rememberUpdatedState(onClose)
-    val latestOnImageReady by rememberUpdatedState(onImageReady)
+    val latestOnCaptured by rememberUpdatedState(onCaptured)
 
     val peer = remember { openedForPeer }
     val channel = remember { openedForChannel }
+    val shownRecipient = remember { recipient }
+    val filesEnabled = remember { canSendFiles }
     val videoEnabled = remember { videoActions?.canSendVideo?.invoke(peer, channel) == true }
     val liveTarget = remember { videoActions?.createLiveTarget(peer, channel) }
     val activePublicStreamer by remember(context) {
@@ -163,10 +170,12 @@ fun MediaCaptureSheet(
     var recordingPreset by remember { mutableStateOf(LiveVideoQuality.LOW) }
     var stopWhenStarted by remember { mutableStateOf(false) }
     var quality by remember { mutableStateOf(LiveVideoQuality.LOW) }
-    var micOn by remember { mutableStateOf(hasPermission(context, Manifest.permission.RECORD_AUDIO)) }
+    val cameraPermission = rememberPermissionRequester(CameraPermission)
+    var micOn by remember { mutableStateOf(false) }
+    val micPermission = rememberPermissionRequester(MicrophonePermission) { micOn = it }
+    val cameraGranted = cameraPermission.isGranted
     var captureHasAudio by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
-    var cameraGranted by remember { mutableStateOf(hasPermission(context, Manifest.permission.CAMERA)) }
     var startedAt by remember { mutableLongStateOf(0L) }
     var weakLink by remember { mutableStateOf(false) }
     var clipProgress by remember { mutableFloatStateOf(0f) }
@@ -175,12 +184,16 @@ fun MediaCaptureSheet(
     var processingLabel by remember { mutableStateOf(R.string.video_finishing) }
     var closing by remember { mutableStateOf(false) }
     var flipTurns by remember { mutableFloatStateOf(0f) }
-    val askedPermissions = remember { mutableSetOf<String>() }
+    var askedForCamera by remember { mutableStateOf(false) }
+    var askedForMic by remember { mutableStateOf(false) }
     val captureRef = remember { AtomicReference<LiveVideoCapture?>(null) }
     val draftRef = remember { AtomicReference<PhotoDraft?>(null) }
     val disposed = remember { AtomicBoolean(false) }
-    val videoDir = remember { File(context.filesDir, "videos/outgoing").apply { mkdirs() } }
+    val videoDir = remember { videoOutgoingDirectory(context) }
     val imageDir = remember { File(context.filesDir, "images/outgoing").apply { mkdirs() } }
+
+    // On unless the user mutes it, also when access was given in the system settings meanwhile.
+    LaunchedEffect(micPermission.isGranted) { micOn = micPermission.isGranted }
 
     val session = rememberCameraSession(enabled = cameraGranted, useFrontCamera = useFrontCamera)
     SideEffect { session.ambientEnabled = expanded }
@@ -214,23 +227,22 @@ fun MediaCaptureSheet(
         Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
     }
 
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (Manifest.permission.CAMERA in result) {
-            cameraGranted = result[Manifest.permission.CAMERA] == true || hasPermission(context, Manifest.permission.CAMERA)
-        }
-        if (Manifest.permission.RECORD_AUDIO in result) {
-            micOn = result[Manifest.permission.RECORD_AUDIO] == true || hasPermission(context, Manifest.permission.RECORD_AUDIO)
-        }
-    }
-    // Ask for the camera when the stage opens and for the microphone when video is chosen, once each.
-    LaunchedEffect(expanded, mode) {
+    // Ask for the camera when the stage opens and for the microphone when video is chosen, once
+    // each and one after the other, as Android shows a single dialog at a time. What the user has
+    // turned off for good is asked for only by a tap, which leads to the system settings.
+    LaunchedEffect(expanded, mode, cameraGranted) {
         if (!expanded) return@LaunchedEffect
-        val wanted = buildList {
-            add(Manifest.permission.CAMERA)
-            if (mode == CameraMode.VIDEO) add(Manifest.permission.RECORD_AUDIO)
+        if (!cameraGranted) {
+            if (!askedForCamera && !cameraPermission.isBlocked) {
+                askedForCamera = true
+                cameraPermission.request()
+            }
+        } else if (mode == CameraMode.VIDEO && !micPermission.isGranted &&
+            !askedForMic && !micPermission.isBlocked
+        ) {
+            askedForMic = true
+            micPermission.request()
         }
-        val missing = wanted.filter { !hasPermission(context, it) && askedPermissions.add(it) }
-        if (missing.isNotEmpty()) permissions.launch(missing.toTypedArray())
     }
 
     fun dismiss() {
@@ -270,7 +282,7 @@ fun MediaCaptureSheet(
                 return@launch
             }
             if (wasLive) {
-                videoActions?.onLiveFinished(peer, channel, file.absolutePath)
+                latestOnCaptured(peer, channel, ComposerAttachment(file.absolutePath, AttachmentKind.Video))
                 dismiss()
                 return@launch
             }
@@ -287,7 +299,7 @@ fun MediaCaptureSheet(
                 }
             }
             if (ready != null) {
-                videoActions?.onVideoReady(peer, channel, ready.absolutePath)
+                latestOnCaptured(peer, channel, ComposerAttachment(ready.absolutePath, AttachmentKind.Video))
                 dismiss()
             } else {
                 toast(R.string.video_prepare_failed)
@@ -300,7 +312,9 @@ fun MediaCaptureSheet(
         if (phase != CapturePhase.IDLE || !videoEnabled || !cameraGranted) return
         val live = liveAvailable
         val preset = if (live) quality else LiveVideoQuality.CLIP
-        val audioEnabled = micOn && hasPermission(context, Manifest.permission.RECORD_AUDIO)
+        val audioEnabled = micOn && micPermission.isGranted
+        // Its microphone would record a voice note that is still playing.
+        VoiceNotePlayback.getInstance(context).pause()
         val capture = LiveVideoCapture(
             outputDirectory = videoDir,
             target = if (live) liveTarget else null,
@@ -421,67 +435,21 @@ fun MediaCaptureSheet(
                 phase = CapturePhase.IDLE
                 return@launch
             }
-            latestOnImageReady(peer, channel, out)
+            latestOnCaptured(peer, channel, ComposerAttachment(out, AttachmentKind.Photo))
             dismiss()
         }
     }
 
-    fun handlePicked(uri: Uri) {
-        if (phase != CapturePhase.IDLE) return
-        val type = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
-        expanded = true
-        phase = CapturePhase.PROCESSING
-        if (type.startsWith("video/")) {
-            if (videoActions == null || !videoEnabled) {
-                phase = CapturePhase.IDLE
-                return
-            }
-            processingLabel = R.string.video_compressing
-            CaptureDeliveryScope.launch {
-                val out = File(videoDir, "clip_${System.currentTimeMillis()}.mp4")
-                val result = withContext(Dispatchers.IO) { VideoTranscoder.transcode(context, uri, out) }
-                if (result != null) {
-                    if (result.trimmed) toast(R.string.video_trimmed)
-                    videoActions.onVideoReady(peer, channel, result.file.absolutePath)
-                    dismiss()
-                } else {
-                    toast(R.string.video_prepare_failed)
-                    phase = CapturePhase.IDLE
-                }
-            }
-        } else {
-            processingLabel = R.string.video_finishing
-            scope.launch {
-                val draft = withContext(Dispatchers.IO) { decodePickedPhoto(context, uri) }
-                if (disposed.get()) {
-                    draft?.let { File(it.path).delete() }
-                    return@launch
-                }
-                if (draft == null) {
-                    toast(R.string.photo_capture_failed)
-                    phase = CapturePhase.IDLE
-                } else {
-                    draftRef.set(draft)
-                    photo = draft
-                    phase = CapturePhase.REVIEW
-                }
-            }
-        }
-    }
-
-    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri != null) handlePicked(uri)
-    }
-
-    fun openGallery() {
+    // What is picked waits above the message field, so the sheet makes way for it.
+    fun leaveFor(picker: () -> Unit) {
         if (phase != CapturePhase.IDLE || closing) return
-        galleryPicker.launch(
-            PickVisualMediaRequest(
-                if (videoEnabled) ActivityResultContracts.PickVisualMedia.ImageAndVideo
-                else ActivityResultContracts.PickVisualMedia.ImageOnly
-            )
-        )
+        picker()
+        dismiss()
     }
+
+    fun openGallery() = leaveFor { onPickFromGallery(videoEnabled) }
+
+    fun openFiles() = leaveFor(onPickFile)
 
     fun switchMode(target: CameraMode) {
         if (phase != CapturePhase.IDLE || target == mode) return
@@ -508,8 +476,8 @@ fun MediaCaptureSheet(
     fun onMic() {
         val canToggle = phase == CapturePhase.IDLE || (phase == CapturePhase.RUNNING && captureHasAudio)
         if (!canToggle) return
-        if (!hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
-            permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+        if (!micPermission.isGranted) {
+            micPermission.request()
         } else {
             micOn = !micOn
             captureRef.get()?.setMuted(!micOn)
@@ -572,11 +540,13 @@ fun MediaCaptureSheet(
             // unfinished clip or photo so disposal never sends unconfirmed media.
             captureRef.getAndSet(null)?.let { capture ->
                 val wasLive = recordingLive
-                val actions = videoActions
-                Thread {
-                    val file = capture.stop(canceled = !wasLive)
-                    if (file != null && wasLive) actions?.onLiveFinished(peer, channel, file.absolutePath)
-                }.start()
+                val send = latestOnCaptured
+                CaptureDeliveryScope.launch {
+                    val file = withContext(Dispatchers.IO) { capture.stop(canceled = !wasLive) }
+                    if (file != null && wasLive) {
+                        send(peer, channel, ComposerAttachment(file.absolutePath, AttachmentKind.Video))
+                    }
+                }
             }
             draftRef.getAndSet(null)?.let { draft -> Thread { File(draft.path).delete() }.start() }
         }
@@ -613,7 +583,7 @@ fun MediaCaptureSheet(
             val widthPx = constraints.maxWidth.toFloat()
             val heightPx = constraints.maxHeight.toFloat()
             val geometry = remember(widthPx, heightPx, topInset, bottomInset, density) {
-                CaptureLayout.compute(widthPx, heightPx, topInset, bottomInset, density)
+                CaptureLayout.compute(widthPx, heightPx, topInset, bottomInset, density, withFileRow = filesEnabled)
             }
             val stageVisible by remember { derivedStateOf { progress.value > 0.001f } }
             val trayVisible by remember { derivedStateOf { progress.value < 0.999f } }
@@ -655,6 +625,7 @@ fun MediaCaptureSheet(
                     videoEnabled = videoEnabled,
                     liveAvailable = liveAvailable,
                     onGallery = ::openGallery,
+                    onFile = if (filesEnabled) ::openFiles else null,
                     onVideo = {
                         mode = CameraMode.VIDEO
                         expanded = true
@@ -666,7 +637,7 @@ fun MediaCaptureSheet(
             // The viewfinder lives in one place and morphs between the tray tile and the stage frame.
             val tileInteraction = remember { MutableInteractionSource() }
             val swipeThreshold = with(density) { 48.dp.toPx() }
-            val cameraLabel = stringResource(R.string.media_tray_camera)
+            val cameraLabel = stringResource(R.string.attach_camera)
             Box(
                 modifier = Modifier
                     .layout { measurable, constraints ->
@@ -717,6 +688,12 @@ fun MediaCaptureSheet(
                         }
                     )
             ) {
+                val cameraProblem = when {
+                    session.isUnavailable -> CameraProblem.UNAVAILABLE
+                    cameraGranted -> null
+                    cameraPermission.isBlocked -> CameraProblem.BLOCKED
+                    else -> CameraProblem.NOT_ALLOWED
+                }
                 Viewfinder(session = session, cameraGranted = cameraGranted, flipTurns = flipTurns)
 
                 AnimatedVisibility(
@@ -747,7 +724,7 @@ fun MediaCaptureSheet(
                 // Tile chrome, fading out as the tile grows.
                 if (trayVisible) {
                     TileLabel(
-                        cameraGranted = cameraGranted,
+                        showsCamera = cameraProblem == null,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) }
@@ -758,7 +735,7 @@ fun MediaCaptureSheet(
                     Darkroom {
                         FrameOverlays(
                             phase = phase,
-                            cameraGranted = cameraGranted,
+                            cameraProblem = cameraProblem,
                             recordingLive = recordingLive,
                             startedAt = startedAt,
                             weakLink = weakLink,
@@ -772,7 +749,7 @@ fun MediaCaptureSheet(
                                     haptic(HapticFeedbackConstants.CLOCK_TICK)
                                 }
                             },
-                            onGrantCamera = { permissions.launch(arrayOf(Manifest.permission.CAMERA)) },
+                            onGrantCamera = cameraPermission::request,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer { alpha = ((progress.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }
@@ -786,6 +763,7 @@ fun MediaCaptureSheet(
                     StageChrome(
                         geometry = geometry,
                         heightPx = heightPx,
+                        recipient = shownRecipient,
                         topInset = topInset,
                         bottomInset = bottomInset,
                         mode = mode,
@@ -844,16 +822,3 @@ private fun buildPhotoDraft(image: ImageProxy, mirror: Boolean, directory: File)
     FileOutputStream(file).use { upright.compress(Bitmap.CompressFormat.JPEG, 92, it) }
     return PhotoDraft(file.absolutePath, upright.asImageBitmap())
 }
-
-private fun decodePickedPhoto(context: android.content.Context, uri: Uri): PhotoDraft? {
-    val path = ImageUtils.downscaleAndSaveToAppFiles(context, uri, maxDim = PHOTO_DRAFT_MAX_DIM, quality = 92) ?: return null
-    val bitmap = BitmapFactory.decodeFile(path)
-    if (bitmap == null) {
-        File(path).delete()
-        return null
-    }
-    return PhotoDraft(path, bitmap.asImageBitmap())
-}
-
-private fun hasPermission(context: android.content.Context, permission: String): Boolean =
-    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

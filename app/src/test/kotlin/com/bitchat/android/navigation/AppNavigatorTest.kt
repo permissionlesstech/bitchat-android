@@ -12,8 +12,8 @@ class AppNavigatorTest {
     fun `goTo replaces a top SheetRoute so sheets never stack on sheets or sit beneath screens`() {
         val nav = AppNavigator()
         nav.initializeIfEmpty(ChatRoute)
-        nav.goTo(ChatUserRoute(nickname = "alice", messageID = "m1"))
-        assertEquals(listOf(ChatRoute, ChatUserRoute("alice", "m1")), nav.backStack.toList())
+        nav.goTo(WalkieTalkieRoute(peerID = "peer-1"))
+        assertEquals(listOf(ChatRoute, WalkieTalkieRoute(peerID = "peer-1")), nav.backStack.toList())
 
         // Opening another sheet replaces the previous sheet.
         nav.goTo(SecurityVerificationRoute("peer-1"))
@@ -36,10 +36,10 @@ class AppNavigatorTest {
     @Test
     fun `popTo returns false and leaves stack untouched when target is absent`() {
         val nav = AppNavigator()
-        nav.initializeIfEmpty(OnboardingRoute)
+        nav.initializeIfEmpty(StartupErrorRoute)
 
         assertFalse(nav.popTo(ChatRoute))
-        assertEquals(listOf(OnboardingRoute), nav.backStack.toList())
+        assertEquals(listOf(StartupErrorRoute), nav.backStack.toList())
     }
 
     @Test
@@ -82,13 +82,13 @@ class AppNavigatorTest {
     fun `remove is idempotent when SheetRoute was already stripped by goTo`() {
         val nav = AppNavigator()
         nav.initializeIfEmpty(ChatRoute)
-        val userRoute = ChatUserRoute(nickname = "alice", messageID = "m1")
-        nav.goTo(userRoute)
+        val sheetRoute = WalkieTalkieRoute(peerID = "peer-1")
+        nav.goTo(sheetRoute)
 
-        // Simulates tapping Send Private Message in ChatUserSheet:
-        // goTo(PrivateChatRoute) strips SheetRoute, then onDismiss removes userRoute (no-op).
+        // Simulates tapping Send Private Message in a sheet:
+        // goTo(PrivateChatRoute) strips SheetRoute, then onDismiss removes sheetRoute (no-op).
         nav.goTo(PrivateChatRoute("peer-1"))
-        assertFalse(nav.remove(userRoute))
+        assertFalse(nav.remove(sheetRoute))
 
         assertEquals(listOf(ChatRoute, PrivateChatRoute("peer-1")), nav.backStack.toList())
     }
@@ -154,7 +154,8 @@ class AppNavigatorTest {
     @Test
     fun `every sealed AppRoute subtype round-trips through AppRouteCodec`() {
         val sampleRoutes: List<AppRoute> = listOf(
-            OnboardingRoute,
+            StartupErrorRoute,
+            WelcomeRoute,
             ChatRoute,
             MeshPeerListRoute,
             PrivateChatRoute("conv-1"),
@@ -169,8 +170,6 @@ class AppNavigatorTest {
             VerificationRoute(scans = true),
             VerificationRoute("peer-1", scans = true),
             ProfileRoute,
-            ChatUserRoute("alice", null),
-            ChatUserRoute("alice", "msg-1"),
             SecurityVerificationRoute("conv-1"),
             WalkieTalkieRoute(),
             WalkieTalkieRoute(peerID = "peer-1", meshPeerID = "mesh-1", displayName = "alice")
@@ -247,17 +246,17 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `switchRoot preserves ChatRoute back stack across temporary OnboardingRoute detour`() {
+    fun `switchRoot preserves ChatRoute back stack across temporary StartupErrorRoute detour`() {
         val nav = AppNavigator()
         nav.initializeIfEmpty(ChatRoute)
         nav.goTo(MeshPeerListRoute)
         nav.goTo(PrivateChatRoute("peer-a"))
 
-        // Bluetooth turns off -> root switches to OnboardingRoute.
-        nav.switchRoot(OnboardingRoute)
-        assertEquals(listOf(OnboardingRoute), nav.backStack.toList())
+        // Startup fails -> root switches to StartupErrorRoute.
+        nav.switchRoot(StartupErrorRoute)
+        assertEquals(listOf(StartupErrorRoute), nav.backStack.toList())
 
-        // Bluetooth turns back on -> root returns to ChatRoute and restores the open chat stack.
+        // Retry succeeds -> root returns to ChatRoute and restores the open chat stack.
         nav.switchRoot(ChatRoute)
         assertEquals(
             listOf(ChatRoute, MeshPeerListRoute, PrivateChatRoute("peer-a")),
@@ -272,8 +271,8 @@ class AppNavigatorTest {
         nav.goTo(PrivateChatRoute("peer-a"))
         nav.goTo(SecurityVerificationRoute("peer-a"))
 
-        nav.switchRoot(OnboardingRoute)
-        assertEquals(listOf(OnboardingRoute), nav.backStack.toList())
+        nav.switchRoot(StartupErrorRoute)
+        assertEquals(listOf(StartupErrorRoute), nav.backStack.toList())
 
         nav.switchRoot(ChatRoute)
         assertEquals(listOf(ChatRoute, PrivateChatRoute("peer-a")), nav.backStack.toList())
@@ -285,8 +284,8 @@ class AppNavigatorTest {
         nav.initializeIfEmpty(ChatRoute)
         nav.goTo(PrivateChatRoute("peer-a"))
 
-        nav.switchRoot(OnboardingRoute)
-        nav.reset(OnboardingRoute)
+        nav.switchRoot(StartupErrorRoute)
+        nav.reset(StartupErrorRoute)
         nav.switchRoot(ChatRoute)
 
         assertEquals(listOf(ChatRoute), nav.backStack.toList())
@@ -307,13 +306,13 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `removeMatching also prunes routes suspended across an OnboardingRoute detour`() {
+    fun `removeMatching also prunes routes suspended across a StartupErrorRoute detour`() {
         val nav = AppNavigator()
         nav.initializeIfEmpty(ChatRoute)
         nav.goTo(MeshPeerListRoute)
         nav.goTo(PrivateChatRoute("group-1"))
 
-        nav.switchRoot(OnboardingRoute)
+        nav.switchRoot(StartupErrorRoute)
         assertTrue(nav.removeMatching { it is PrivateChatRoute && it.conversationID == "group-1" })
 
         nav.switchRoot(ChatRoute)
@@ -338,7 +337,7 @@ class AppNavigatorTest {
         assertEquals(4, reports)
         nav.switchRoot(ChatRoute)
         assertEquals("no switch", 4, reports)
-        nav.switchRoot(OnboardingRoute)
+        nav.switchRoot(StartupErrorRoute)
         assertEquals(5, reports)
     }
 }

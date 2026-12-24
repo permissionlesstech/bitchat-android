@@ -13,6 +13,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.DmRelayListResolver
 import com.bitchat.android.nostr.NostrEmbeddedBitChat
@@ -28,7 +29,7 @@ import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
-import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +55,7 @@ internal class AndroidGroupEnvironment(
     private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
     private var blockListGeneration: Long? = null
     private var identities: SecureIdentityStateManager? = null
-    private val fingerprints = mutableMapOf<String, String>()
+    private val fingerprints = ConcurrentHashMap<String, String>()
 
     private val mesh: MeshService
         get() = MeshServiceHolder.unifiedMeshService
@@ -335,6 +336,63 @@ internal class AndroidGroupEnvironment(
     override fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean =
         liveVoice.absorbFinalizedGroupNote(conversationID, message)
 
+    override fun absorbLiveVoice(
+        conversationID: String,
+        message: BitchatMessage,
+        onIncompleteRecovery: ((BitchatMessage) -> Unit)?
+    ): Boolean = liveVoice.absorbFinalizedGroupNote(conversationID, message, onIncompleteRecovery)
+
+    override fun onInternetWalkieVoice(
+        conversationID: String,
+        groupName: String,
+        message: BitchatMessage,
+        walkiePtt: WalkiePttPayload?,
+        viaNostr: Boolean,
+        isUnsolicitedGroup: Boolean,
+        senderFingerprint: String?
+    ) {
+        if (!isGroupActive(conversationID) || (senderFingerprint != null && isBlocked(senderFingerprint))) return
+        val burstID = walkiePtt?.burstIDHex
+            ?: LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName)
+            ?: return
+        val senderPeerID = message.senderPeerID ?: return
+        if (!liveVoice.claimInternetGroupBurst(senderPeerID, conversationID, burstID)) return
+        val allowGroupMemberWithoutFavorite = allowWalkieDownloadWithoutFavorite(
+            isUnsolicitedGroup = isUnsolicitedGroup,
+            isWalkieTunedToGroup = liveVoice.isWalkieTunedToGroup(conversationID)
+        )
+        runCatching {
+            RemoteMediaService.getInstance(context).loadForWalkie(
+                message = message,
+                allowGroupMemberWithoutFavorite = allowGroupMemberWithoutFavorite
+            ) { file ->
+                if (
+                    file == null ||
+                    !isGroupActive(conversationID) ||
+                    (senderFingerprint != null && isBlocked(senderFingerprint))
+                ) {
+                    liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
+                } else {
+                    val started = runCatching {
+                        liveVoice.playInternetGroupBurst(
+                            peerID = senderPeerID,
+                            nickname = message.sender,
+                            conversationID = conversationID,
+                            burstID = burstID,
+                            file = file,
+                            requireClaim = true
+                        )
+                    }.getOrDefault(false)
+                    if (!started) {
+                        liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
+                    }
+                }
+            }
+        }.onFailure {
+            liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
+        }
+    }
+
     override fun conversation(conversationID: String): List<BitchatMessage> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
 
@@ -350,7 +408,7 @@ internal class AndroidGroupEnvironment(
     }
 
     override fun addSystemMessage(text: String) = AppStateStore.addPublicMessage(
-        BitchatMessage(sender = "system", content = text, timestamp = Date(), isRelay = false)
+        BitchatMessage.appNotice(text)
     )
 
     override fun isViewing(conversationID: String): Boolean =
@@ -384,6 +442,7 @@ internal class AndroidGroupEnvironment(
         conversationID: String,
         groupName: String,
         senderNickname: String,
+        senderFingerprint: String,
         checkIn: CrewCheckInPayload,
         hasLocation: Boolean
     ) {
@@ -392,6 +451,7 @@ internal class AndroidGroupEnvironment(
             groupPeerID = conversationID,
             groupName = groupName,
             senderNickname = senderNickname,
+            senderFingerprint = senderFingerprint,
             checkIn = checkIn,
             hasLocation = hasLocation
         )
@@ -412,5 +472,12 @@ internal class AndroidGroupEnvironment(
             post(action)
         }
         return GroupEnvironment.Cancellable(job::cancel)
+    }
+
+    internal companion object {
+        fun allowWalkieDownloadWithoutFavorite(
+            isUnsolicitedGroup: Boolean,
+            isWalkieTunedToGroup: Boolean
+        ): Boolean = !isUnsolicitedGroup && isWalkieTunedToGroup
     }
 }

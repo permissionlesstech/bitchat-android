@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu भुक्तानी</string>
     <string name="cashu_copy_token">टोकन कपी गर्नुहोस्</string>
     <string name="cashu_redeem_wallet">वालेटमा साट्नुहोस्</string>
-    <string name="cashu_redeem_web">वेबमा साट्नुहोस्</string>
+    <string name="cashu_no_wallet_title">कुनै Cashu वालेट भेटिएन</string>
+    <string name="cashu_no_wallet_message">Cashu समर्थन गर्ने वालेट एप इन्स्टल गर्नुहोस्, वा टोकन कपी गरेर अन्यत्र साट्नुहोस्। टोकन जोसँग छ, उसले खर्च गर्न सक्छ।</string>
     <string name="cashu_ticket_label">ई-क्यास</string>
     <string name="nickname_hint">उपनाम</string>
     <string name="channel_password_hint">पासवर्ड</string>
@@ -81,6 +82,7 @@
     <string name="group_cannot_demote_creator">समूहको निर्माता सधैँ एडमिन रहन्छन्</string>
     <string name="group_unavailable">यो निजी समूह उपलब्ध छैन</string>
     <string name="group_send_failed">सन्देश इन्क्रिप्ट गर्न सकिएन</string>
+    <string name="group_message_too_long">पठाइएन: निजी समूहका लागि सन्देश धेरै लामो छ</string>
     <string name="message_not_delivered_retry">पुगेन · फेरि पठाउन ट्याप गर्नुहोस्</string>
     <string name="media_retry_file_gone">फेरि पठाउन मिलेन: फाइल अब यो फोनमा छैन।</string>
     <string name="group_message_not_delivered">पुगेन</string>
@@ -95,11 +97,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s ले SOS पठाउनुभयो</string>
     <string name="crew_alert_need_help">%1$s लाई मद्दत चाहियो</string>
-    <string name="crew_alert_share_to_see">बाटो हेर्न आफ्नो लोकेसन सेयर गर्नुहोस्।</string>
+    <string name="crew_alert_show_position">बाटो हेर्न मेरो स्थान देखाउनुहोस्</string>
+    <string name="crew_show_position">मेरो स्थान देखाउनुहोस्</string>
+    <string name="crew_show_position_note">यही फोनमा मात्र। सेयर गरिँदैन।</string>
+    <string name="crew_offer_share_title">आफ्नो लोकेसन सेयर गर्ने?</string>
+    <string name="crew_offer_share_text">ताकि #%1$s ले तपाईंलाई भेट्टाउन सकोस्। जुनसुकै बेला रोक्न सक्नुहुन्छ।</string>
+    <string name="crew_offer_share_confirm">सेयर गर्नुहोस्</string>
+    <string name="crew_location_needs_precise">सटीक लोकेसन चाहिन्छ।</string>
     <string name="crew_alert_battery">ब्याट्री %1$d%%</string>
     <string name="crew_compass">कम्पास</string>
     <string name="cd_crew_compass">कम्पास, फोन घुमाउँदा रडार पनि घुम्छ</string>
-    <string name="crew_radar_one_pin">%1$s ले मात्र सेयर गर्दै हुनुहुन्छ। दूरी हेर्न आफ्नो पनि सेयर गर्नुहोस्।</string>
+    <string name="crew_radar_one_pin">%1$s ले मात्र सेयर गर्दै हुनुहुन्छ।</string>
     <string name="crew_radar_center_local">केन्द्रमा तपाईं · सेयर गरिएको छैन</string>
     <string name="crew_radar_center_member">%1$s बाट दूरी</string>
     <string name="crew_radar_center_middle">केन्द्रमा पूरै टोली</string>
@@ -233,6 +241,8 @@
     <string name="command_pass_next">नयाँ पासवर्ड लेखेर पठाउनुहोस्</string>
     <string name="erase_everything">सबै मेटाउनुहोस्</string>
     <string name="chat_empty_mesh">अझै नजिकै कोही छैन</string>
+    <string name="chat_empty_mesh_next">नजिकैको कसैलाई bitchat खोल्न भन्नुहोस्, वा कुनै च्यानलमा इन्टरनेटबाट कुराकानी गर्नुहोस्।</string>
+    <string name="chat_empty_mesh_channels">च्यानलहरू खोल्नुहोस्</string>
     <string name="chat_empty">अझै कुनै सन्देश छैन</string>
     <string name="chat_empty_private">नमस्ते भन्नुहोस्</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -240,6 +250,24 @@
     <string name="channels_teleport_subtitle">नक्सामा ठाउँ छान्नुहोस् वा geohash लेख्नुहोस्</string>
 
     <string name="skip">छोड्नुहोस्</string>
+    <string name="first_hop_no_signal">सिग्नल छैन</string>
+    <string name="first_hop_hi">हाइ</string>
+    <string name="first_hop_reply">हे!</string>
+    <string name="first_hop_hops">४ हप ✓✓</string>
+    <string name="first_hop_send_title">सिग्नल छैन?\nतैपनि हाइ भन्नुहोस्।</string>
+    <string name="first_hop_send_body">तपाईंको वरिपरि फोनहरू छन्।</string>
+    <string name="first_hop_send_keep_holding">बटन नभरिएसम्म थिचिराख्नुहोस्।</string>
+    <string name="first_hop_sending">एक फोनबाट अर्को फोनमा जाँदै छ।</string>
+    <string name="first_hop_send_action">पठाउन थिचिराख्नुहोस्</string>
+    <string name="first_hop_delivered_title">इन्टरनेट बिनै\nपुग्यो।</string>
+    <string name="first_hop_delivered_body">तपाईंको वरिपरिका फोनहरूले यसलाई पुर्‍याए।</string>
+    <string name="first_hop_next">अर्को</string>
+    <string name="first_hop_name_title">मानिसहरूले तपाईंलाई के भनेर बोलाऊन्?</string>
+    <string name="first_hop_name_body">फोन नम्बर छैन, खाता छैन।</string>
+    <string name="first_hop_name_action">म यही हुँ</string>
+    <string name="first_hop_live_title">अब साँच्चै प्रयास गर्नुहोस्</string>
+    <string name="first_hop_live_body">bitchat ले तपाईंको वरिपरिका फोन भेट्टाउन Bluetooth प्रयोग गर्छ।</string>
+    <string name="first_hop_live_action">नजिकको च्याट खोल्नुहोस्</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d जनाबाट %1$d सन्देश</string>
@@ -300,8 +328,8 @@
     <string name="cd_delivery_partial">सन्देश पठाइँदै छ, %2$d मध्ये %1$d भाग पुग्यो</string>
     <string name="a11y_incoming_message">%1$s को नयाँ सन्देश: %2$s</string>
     <string name="a11y_incoming_voice_message">भ्वाइस सन्देश</string>
-    <string name="offline_not_in_mesh">अफलाइन · मेशमा छैन</string>
-    <string name="offline_reachable_via_nostr">मेशमा अफलाइन · Nostr उपलब्ध छ</string>
+    <string name="offline_not_in_mesh">नजिकै छैन</string>
+    <string name="offline_reachable_via_nostr">इन्टरनेटबाट</string>
     <string name="delete">मेटाउनुहोस्</string>
     <string name="clear">खाली गर्नुहोस्</string>
     <string name="loading_conversations">निजी कुराकानीहरू लोड हुँदै छन्…</string>
@@ -381,13 +409,12 @@
     <string name="wipe_incomplete_retrying">मेटाइँदै छ…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 खोल्नुहोस् / सेभ गर्नुहोस्</string>
     <string name="cd_save_current_image">यो तस्बिर सेभ गर्नुहोस्</string>
+    <string name="cd_share_photo">फोटो सेयर गर्नुहोस्</string>
     <string name="cd_close">बन्द गर्नुहोस्</string>
-    <string name="toast_image_saved">तस्बिर डाउनलोड फोल्डरमा सेभ भयो</string>
-    <string name="toast_failed_to_save_image">तस्बिर सेभ गर्न सकिएन</string>
+    <string name="toast_saved_to_downloads">डाउनलोड फोल्डरमा सेभ भयो</string>
+    <string name="toast_not_saved">सेभ भएन। फेरि प्रयास गर्नुहोस्।</string>
     <string name="cd_image_index_of">%2$d मध्ये %1$d नम्बरको तस्बिर</string>
-    <string name="cd_pick_file">फाइल छान्नुहोस्</string>
 
     <!-- About sheet -->
     <string name="about_tagline">आफ्नै टोलीको गफगाफ</string>
@@ -451,7 +478,6 @@
     <string name="about_debug_settings">डिबग सेटिङ</string>
     <string name="about_footer">खुला स्रोत • गोपनीयता पहिले • विकेन्द्रित</string>
     <string name="close_plain">बन्द गर्नुहोस्</string>
-    <string name="cancel_lower">रद्द गर्नुहोस्</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat सेयर गर्नुहोस्</string>
@@ -469,13 +495,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">सेयर गर्न तयार • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% डाउनलोड भयो</string>
-    <string name="prepare_apk_source_installed">सेयर गर्ने स्रोत: इन्स्टल भएको यही APK</string>
-    <string name="prepare_apk_source_installed_arm64">सेयर गर्ने स्रोत: इन्स्टल भएको यही APK • ARM64 डिभाइसका लागि मात्र</string>
-    <string name="prepare_apk_source_downloaded">सेयर गर्ने स्रोत: डाउनलोड गरी प्रमाणित गरिएको युनिभर्सल APK</string>
-    <string name="prepare_apk_update_available">संस्करण %1$s उपलब्ध छ। यही APK सेयर गरिरहन वा अपडेट डाउनलोड गर्न सक्नुहुन्छ।</string>
+    <string name="prepare_apk_source_installed">यस फोनको संस्करण</string>
+    <string name="prepare_apk_source_installed_arm64">यस फोनको संस्करण, नयाँ फोनका लागि मात्र</string>
+    <string name="prepare_apk_source_downloaded">डाउनलोड गरिएको संस्करण, सबै फोनका लागि</string>
+    <string name="prepare_apk_update_available">संस्करण %1$s उपलब्ध छ। तपाईं यही संस्करण सेयर गरिरहन वा अपडेट डाउनलोड गर्न सक्नुहुन्छ।</string>
     <string name="prepare_apk_update_warning">नयाँ संस्करण उपलब्ध छ</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">युनिभर्सल APK डाउनलोड गर्नुहोस्</string>
+    <string name="prepare_apk_get_universal">सबै फोनका लागि संस्करण डाउनलोड गर्नुहोस्</string>
     <string name="prepare_apk_retry">फेरि डाउनलोड गर्नुहोस्</string>
     <string name="prepare_apk_status_downloading">डाउनलोड हुँदै छ… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -487,10 +513,10 @@
     <string name="prepare_apk_phase_verifying_signature">हस्ताक्षर जाँचिँदै छ…</string>
     <string name="prepare_apk_stop">डाउनलोड रोक्नुहोस्</string>
     <string name="prepare_apk_button_delete">मेटाउनुहोस्</string>
-    <string name="prepare_apk_dialog_title">युनिभर्सल APK डाउनलोड गर्ने हो?</string>
-    <string name="prepare_apk_update_dialog_title">नयाँ युनिभर्सल APK डाउनलोड गर्ने हो?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">यसले तोकिएको स्रोतबाट प्रमाणित युनिभर्सल APK डाउनलोड गर्छ। यो एक पटक मात्र गरे पुग्छ।</string>
-    <string name="prepare_apk_update_dialog_message">GitHub मा संस्करण %1$s उपलब्ध छ (%2$d MB)। डाउनलोड हुँदा पनि अहिलेको APK सेयर गर्न मिल्छ।</string>
+    <string name="prepare_apk_dialog_title">एप डाउनलोड गर्ने?</string>
+    <string name="prepare_apk_update_dialog_title">नयाँ संस्करण डाउनलोड गर्ने?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">सबै फोनमा चल्ने bitchat को संस्करण डाउनलोड हुन्छ। यो एक पटक मात्र गर्नुपर्छ।</string>
+    <string name="prepare_apk_update_dialog_message">संस्करण %1$s GitHub मा उपलब्ध छ (%2$d MB)। डाउनलोड हुँदा पनि हालको संस्करण सेयर गर्न सक्नुहुन्छ।</string>
     <string name="prepare_apk_dialog_confirm">डाउनलोड गर्नुहोस्</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -498,31 +524,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s ले अहिले अनुरोधहरू सीमित गरेको छ। पछि फेरि प्रयास गर्नुहोस्।</string>
-    <string name="prepare_apk_error_no_universal">%1$s मा अहिले युनिभर्सल APK छैन।</string>
+    <string name="prepare_apk_error_no_universal">%1$s मा अहिले एप डाउनलोडका लागि उपलब्ध छैन।</string>
     <string name="prepare_apk_error_http">%1$s बाट डाउनलोड हुन सकेन: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">डाउनलोड हुन सकेन। फेरि प्रयास गर्नुहोस्।</string>
     <string name="prepare_apk_error_storage_needed">भण्डारण पुगेन: %1$s MB चाहिन्छ, %2$s MB खाली छ।</string>
-    <string name="prepare_apk_error_no_sources">APK डाउनलोड गर्ने कुनै स्रोत तोकिएको छैन।</string>
     <string name="prepare_apk_error_tor_connecting">Tor अझै जोडिँदै छ। Tor तयार भएपछि फेरि प्रयास गर्नुहोस्।</string>
-    <string name="prepare_apk_error_no_url">%1$s मा काम लाग्ने APK URL छैन।</string>
     <string name="prepare_apk_error_unreachable">%1$s सँग सम्पर्क हुन सकेन।</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s ले असुरक्षित URL मा पठायो।</string>
     <string name="prepare_apk_error_resume_rejected">%1$s ले रोकिएको ठाउँबाट डाउनलोड जारी राख्न दिएन। अर्को पटक डाउनलोड सुरुदेखि हुनेछ।</string>
     <string name="prepare_apk_error_incomplete">पूरा फाइल नआउँदै %1$s बाट डाउनलोड रोकियो। यसलाई जारी राख्न सकिन्छ।</string>
     <string name="prepare_apk_error_invalid_resume">डाउनलोड जारी राख्न खोज्दा %1$s ले गलत जवाफ दियो। अर्को पटक डाउनलोड सुरुदेखि हुनेछ।</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s बाट आएको APK मा bitchat को विश्वसनीय रिलिज की को हस्ताक्षर छैन।</string>
-    <string name="prepare_apk_error_not_universal">%1$s ले चाहिएको युनिभर्सल APK को सट्टा निश्चित आर्किटेक्चरको APK दियो।</string>
-    <string name="prepare_apk_error_apk_unreadable">डाउनलोड गरिएको APK पढ्न सकिएन।</string>
-    <string name="prepare_apk_error_not_bitchat">डाउनलोड गरिएको फाइल bitchat को APK होइन।</string>
-    <string name="prepare_apk_error_no_version">डाउनलोड गरिएको APK मा संस्करणको जानकारी छैन।</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s बाट आएको फाइलमा bitchat को हस्ताक्षर छैन।</string>
+    <string name="prepare_apk_error_unusable">डाउनलोड गरिएको फाइल प्रयोग गर्न सकिँदैन।</string>
     <string name="prepare_apk_error_source_failed">%1$s बाट डाउनलोड हुन सकेन।</string>
-    <string name="prepare_apk_error_all_sources">तोकिएका कुनै पनि स्रोतबाट APK पाउन सकिएन।</string>
-    <string name="prepare_apk_delete_confirm">डाउनलोड गरिएको APK मेटाउने हो?</string>
+    <string name="prepare_apk_error_all_sources">एप डाउनलोड गर्न सकिएन। पछि फेरि प्रयास गर्नुहोस्।</string>
+    <string name="prepare_apk_delete_confirm">डाउनलोड गरिएको एप मेटाउने?</string>
     <string name="prepare_apk_delete_message">यसले लगभग %1$d MB भण्डारण खाली गर्छ।</string>
     <string name="prepare_apk_download_interrupted">डाउनलोड बीचमै रोकियो</string>
     <string name="prepare_apk_download_cancelled">डाउनलोड रद्द गरियो</string>
-    <string name="apk_download_notification_title">युनिभर्सल APK डाउनलोड हुँदै छ</string>
-    <string name="apk_download_channel_name">APK डाउनलोड</string>
+    <string name="apk_download_notification_title">bitchat डाउनलोड हुँदै छ</string>
+    <string name="apk_download_channel_name">एप डाउनलोडहरू</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">हटस्पटबाट सेयर गर्नुहोस्</string>
@@ -534,9 +555,9 @@
     <string name="hotspot_disconnect_confirm">काटेर सुरु गर्नुहोस्</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">सिधै Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">सिधै Bluetooth</string>
-    <string name="cd_routed_mesh">मेशमा अरू डिभाइस हुँदै जोडिएको</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi बाट नजिकै</string>
+    <string name="cd_direct_bluetooth">Bluetooth बाट नजिकै</string>
+    <string name="cd_routed_mesh">अरू फोन हुँदै नजिकै</string>
     <string name="cd_open_map">नक्सा खोल्नुहोस्</string>
     <string name="cd_remove_bookmark">बुकमार्क हटाउनुहोस्</string>
     <string name="notification_action_quit_bitchat">bitchat बन्द गर्नुहोस्</string>
@@ -551,7 +572,6 @@
     <string name="cd_cancel">रद्द गर्नुहोस्</string>
     <string name="cd_link">लिङ्क</string>
     <string name="cd_record_voice">भ्वाइस सन्देश रेकर्ड गर्नुहोस्</string>
-    <string name="cd_pick_media">मिडिया छान्नुहोस्</string>
 
     <string name="image_unavailable">तस्बिर उपलब्ध छैन</string>
     <string name="remote_media_photo">फोटो</string>
@@ -574,8 +594,6 @@
     <string name="unknown">अज्ञात</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">यो सन्देश वा प्रयोगकर्ताका लागि के गर्ने छान्नुहोस्</string>
-    <string name="choose_action_user">यो प्रयोगकर्ताका लागि के गर्ने छान्नुहोस्</string>
     <string name="action_reply_title">जवाफ दिनुहोस्</string>
     <string name="reply_banner_title">\@%1$s लाई जवाफ दिँदै</string>
     <string name="cd_cancel_reply">जवाफ रद्द गर्नुहोस्</string>
@@ -588,12 +606,11 @@
     <string name="reply_preview_file">फाइल</string>
     <string name="reply_preview_video">भिडियो</string>
     <string name="action_save_photo_title">फोटो सेभ गर्नुहोस्</string>
+    <string name="action_save_file_title">फाइल सेभ गर्नुहोस्</string>
+    <string name="action_view_profile">प्रोफाइल हेर्नुहोस्</string>
     <string name="action_copy_message_title">सन्देश कपी गर्नुहोस्</string>
-    <string name="action_copy_message_subtitle">यो सन्देश क्लिपबोर्डमा कपी गर्नुहोस्</string>
     <string name="action_block_title">%1$s लाई ब्लक गर्नुहोस्</string>
-    <string name="action_block_subtitle">यो प्रयोगकर्ताका सबै सन्देश ब्लक गर्नुहोस्</string>
     <string name="action_private_message_title">%1$s लाई सन्देश पठाउनुहोस्</string>
-    <string name="action_private_message_subtitle">निजी सन्देश पठाउनुहोस्</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">च्यानलहरू</string>
@@ -608,14 +625,12 @@
     <string name="section_on_location">यहीँ उपस्थित</string>
     <string name="section_teleported_in">टेलिपोर्ट गरी आएका</string>
 
-    <string name="location_permission_denied">लोकेसनको अनुमति दिइएको छैन। लोकेसन च्यानल चलाउन सेटिङमा गएर अनुमति दिनुहोस्।</string>
 
     <string name="finding_nearby_channels">नजिकका च्यानल खोजिँदै छन्…</string>
     <string name="bookmarked">बुकमार्क गरिएका</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">टेलिपोर्ट</string>
     <string name="disable_location_services">लोकेसनको अनुमति हटाउनुहोस्</string>
-    <string name="enable_location_services">लोकेसन सेवा चालु गर्नुहोस्</string>
     <string name="location_level_block">टोल</string>
     <string name="location_level_neighborhood">छिमेक</string>
     <string name="location_level_city">सहर</string>
@@ -723,7 +738,7 @@
     <string name="place_feed_picker_bookmarks">बुकमार्क गरिएका</string>
     <string name="place_feed_picker_custom">जुनसुकै geohash</string>
     <string name="place_feed_picker_invalid">यो geohash मान्य छैन</string>
-    <string name="place_feed_picker_open">खोल्नुहोस्</string>
+    <string name="action_open">खोल्नुहोस्</string>
     <string name="place_feed_enable_location">मेरो लोकेसन प्रयोग गर्नुहोस्</string>
     <string name="place_feed_enable_location_desc">यही डिभाइसमा रहन्छ</string>
     <string name="place_feed_settings_title">सेटिङ</string>
@@ -814,6 +829,7 @@
     <string name="verify_tab_my_qr">मेरो QR</string>
     <string name="verify_tab_scan">स्क्यान</string>
     <string name="verify_my_qr_title">मलाई प्रमाणित गर्न स्क्यान गर्नुहोस्</string>
+    <string name="qr_enlarge">ठूलो पार्न ट्याप गर्नुहोस्</string>
     <string name="verify_scan_prompt_friend">अरू कसैको QR स्क्यान गर्नुहोस्</string>
     <string name="verify_scan_someone">अरू कसैको QR स्क्यान गर्नुहोस्</string>
     <string name="verify_remove">प्रमाणीकरण हटाउनुहोस्</string>
@@ -854,23 +870,13 @@
     <string name="debug_role_client">क्लाइन्टका रूपमा (हामी जोडिन्छौँ)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">लोकेसन सेवा चाहिन्छ</string>
-    <string name="background_location_settings_tip">अर्को स्क्रिनमा “सधैँ अनुमति दिनुहोस्” छान्नुहोस्।</string>
     <string name="open_location_settings">लोकेसन सेटिङ खोल्नुहोस्</string>
-    <string name="location_services_unavailable">लोकेसन सेवा उपलब्ध छैन</string>
-    <string name="enable_bluetooth">Bluetooth चालु गर्नुहोस्</string>
-    <string name="bluetooth_not_supported">Bluetooth समर्थित छैन</string>
-    <string name="continue_btn">जारी राख्नुहोस्</string>
-    <string name="initializing_mesh_network">मेश नेटवर्क सुरु हुँदै छ</string>
     <string name="setup_not_complete">सेटअप पूरा भएको छैन</string>
     <string name="try_again">फेरि प्रयास गर्नुहोस्</string>
     <string name="open_settings">सेटिङ खोल्नुहोस्</string>
-    <string name="grant_permissions">अनुमति दिनुहोस्</string>
     <string name="you_suffix">" (तपाईं)"</string>
     <string name="type_a_message_placeholder">सन्देश लेख्नुहोस्…</string>
     <string name="mention">उल्लेख गर्नुहोस्</string>
-    <string name="media_type_image">तस्बिर</string>
-    <string name="media_type_file">फाइल</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s प्रतिक्रिया दिनुभयो</string>
@@ -897,20 +903,6 @@
     <string name="cd_pause_voice">रोक्नुहोस्</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">ट्र्याकिङ छैन। Bluetooth च्याट अफलाइनै रहन्छ; geohash च्याटले इन्टरनेट प्रयोग गर्छ।</string>
-    <string name="location_privacy_note">bitchat ले तपाईंको लोकेसन कहिल्यै ट्र्याक गर्दैन।</string>
-    <string name="perm_granted">अनुमति दिइयो</string>
-    <string name="perm_nearby_devices_desc">Bluetooth मार्फत नजिकका मानिससँग च्याट गर्नुहोस्।</string>
-    <string name="perm_location_desc">Bluetooth डिभाइस खोज्न Android लाई यो चाहिन्छ।</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi मार्फत नजिकका मानिससँग च्याट गर्नुहोस्।</string>
-    <string name="perm_background_location_desc">एप बन्द हुँदा पनि मानिस भेट्टाउनुहोस्।</string>
-    <string name="perm_notifications_desc">निजी सन्देश आउँदा थाहा पाउनुहोस्।</string>
-    <string name="perm_background_activity_desc">एप बन्द हुँदा पनि मेश जडान कायम राख्नुहोस्।</string>
-    <string name="perm_type_nearby_devices">नजिकका डिभाइस</string>
-    <string name="perm_type_precise_location">ठ्याक्कै लोकेसन</string>
-    <string name="perm_type_background_location">पृष्ठभूमि लोकेसन</string>
-    <string name="perm_type_notifications">सूचनाहरू</string>
-    <string name="perm_type_background_activity">पृष्ठभूमि गतिविधि</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">च्यानलको पासवर्ड लेख्नुहोस्</string>
@@ -920,7 +912,7 @@
     <string name="cancel">रद्द गर्नुहोस्</string>
     <string name="tor_not_available_in_this_build">यो बिल्डमा Tor उपलब्ध छैन</string>
     <string name="checking">जाँचिँदै छ…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK तयार छैन। पहिले यसलाई तयार पार्नुहोस्।</string>
+    <string name="apk_not_ready_please_prepare_it_first">एप अझै सेयर गर्न तयार छैन। पहिले डाउनलोड गर्नुहोस्।</string>
 
     <!-- Plurals -->
 
@@ -929,7 +921,6 @@
         <item quantity="other">%d जना</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth चालु राख्नु राम्रो</string>
     <string name="about_language">भाषा</string>
     <string name="about_app_language">एपको भाषा</string>
     <string name="about_system_default">सिस्टमको पूर्वनिर्धारित</string>
@@ -950,6 +941,8 @@
     <string name="walkie_title">वाकीटकी</string>
     <string name="cd_open_walkie">वाकीटकी खोल्नुहोस्</string>
     <string name="walkie_nearby_count">नजिकै %1$d जना</string>
+    <string name="walkie_online_count">अनलाइन %1$d जना</string>
+    <string name="walkie_nearby_and_online_count">नजिकै %1$d जना · अनलाइन %2$d जना</string>
     <string name="walkie_hold_to_talk">बोल्न थिचिराख्नुहोस्</string>
     <string name="walkie_on_air">अन एयर</string>
     <string name="walkie_recording">रेकर्ड हुँदै छ</string>
@@ -968,9 +961,31 @@
     <string name="walkie_a11y_next_channel">अर्को च्यानल</string>
     <string name="walkie_a11y_previous_channel">अघिल्लो च्यानल</string>
     <string name="walkie_alone_title">अझै दायरामा कोही छैन</string>
+    <string name="walkie_alone_hint">नजिकैको कसैलाई bitchat खोल्न भन्नुहोस्। उहाँ देखिनासाथ बोल्न सक्नुहुन्छ।</string>
+    <string name="nearby_card_title">नजिकको च्याट खोल्नुहोस्</string>
+    <string name="nearby_card_body">ब्लुटुथमार्फत वरपरका मानिसहरूलाई सन्देश पठाउनुहोस्। इन्टरनेट चाहिँदैन।</string>
+    <string name="nearby_card_location_note">ब्लुटुथ उपकरण खोज्न Android लाई स्थान पहुँच पनि चाहिन्छ। bitchat ले तपाईंलाई कहिल्यै ट्र्याक गर्दैन।</string>
+    <string name="nearby_off">नजिकको च्याट बन्द छ</string>
+    <string name="nearby_bluetooth_off">ब्लुटुथ बन्द छ</string>
+    <string name="nearby_location_off">स्थान बन्द छ</string>
+    <string name="turn_on">खोल्नुहोस्</string>
+    <string name="location_use_precise">सटीक स्थान प्रयोग गर्नुहोस्</string>
+    <string name="location_approximate_desc">स्थान अनुमानित छ, त्यसैले साना च्यानलहरू गलत हुन सक्छन्।</string>
+    <string name="not_now">अहिले होइन</string>
+    <string name="prompt_notifications">%1$s ले जवाफ दिँदा थाहा पाउन चाहनुहुन्छ?</string>
+    <string name="prompt_notifications_group">%1$s मा कसैले लेख्दा थाहा पाउन चाहनुहुन्छ?</string>
+    <string name="prompt_notifications_messages">%1$s ले तपाईंलाई सन्देश पठाउँदा थाहा पाउन चाहनुहुन्छ?</string>
+    <string name="prompt_notifications_mentions">कसैले तपाईंलाई उल्लेख गर्दा थाहा पाउन चाहनुहुन्छ?</string>
+    <string name="prompt_notifications_crew">%1$s मा कसैलाई मद्दत चाहिँदा थाहा पाउन चाहनुहुन्छ?</string>
+    <string name="prompt_background_activity">bitchat बन्द हुँदा पनि सम्पर्कमा रहने?</string>
+    <string name="location_find_chats_desc">वरपरका च्याट खोज्नुहोस्</string>
+    <string name="permissions_title">अनुमतिहरू</string>
+    <string name="permission_settings_hint">अनुमतिहरू मा ट्याप गर्नुहोस्, त्यसपछि %1$s</string>
+    <string name="notifications_off">सूचनाहरू बन्द छन्</string>
+    <string name="background_restricted">बन्द हुँदा Android ले bitchat रोक्न सक्छ</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">मेश ब्रिज</string>
-    <string name="about_mesh_bridge_desc">नजिकका छुट्टाछुट्टै मेशलाई इन्टरनेटबाट जोड्छ र लोकेसन च्यानलका लागि अफलाइन पियरसँग इन्टरनेट सेयर गर्छ</string>
+    <string name="about_mesh_bridge_desc">नजिकैका फोनका समूहहरूलाई इन्टरनेटबाट जोड्छ र इन्टरनेट नभएका फोनलाई लोकेसन च्यानल प्रयोग गर्न दिन्छ</string>
     <string name="about_mesh_bridge_cell">भेट्ने सेल: %1$s</string>
     <string name="about_mesh_bridge_no_cell">अझै भेट्ने सेल छैन — लोकेसनको अनुमति वा नजिकको ब्रिज पियर चाहिन्छ</string>
     <string name="bridge_people_section_title">ब्रिजपारि</string>
@@ -980,6 +995,21 @@
     <string name="bridge_scope_nearby_only">नजिकै मात्र</string>
     <string name="cd_bridged_message">मेश ब्रिज हुँदै आएको</string>
     <string name="cd_bridged_peers">ब्रिजपारि %1$d जना</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">bitchat डाउनलोड गर्नुहोस्</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">इन्टरनेट चाहिँदैन</string>
+    <string name="hotspot_page_steps_title">डाउनलोड भएपछि</string>
+    <string name="hotspot_page_step_1_title">फाइल खोल्नुहोस्</string>
+    <string name="hotspot_page_step_1_body">यो तपाईंको ब्राउजरको डाउनलोडमा छ।</string>
+    <string name="hotspot_page_step_2_title">Android ले सोधे अनुमति दिनुहोस्</string>
+    <string name="hotspot_page_step_2_body">आफ्नो ब्राउजरका लागि \"अज्ञात एप इन्स्टल गर्ने अनुमति\" सक्षम गर्नुहोस्।</string>
+    <string name="hotspot_page_step_3_title">इन्स्टल गर्ने बटनमा ट्याप गर्नुहोस्</string>
+    <string name="hotspot_page_step_3_body">त्यसपछि bitchat खोलेर हाइ भन्नुहोस्।</string>
+    <string name="hotspot_page_note_title">bitchat पहिल्यै छ?</string>
+    <string name="hotspot_page_note_body">पहिले त्यसलाई अनइन्स्टल गर्नुपर्ने हुन सक्छ। त्यसो गर्दा त्यसका सन्देश मेटिन्छन्।</string>
+    <string name="hotspot_page_apk_missing">APK फाइल भेटिएन</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat सेयर गर्नुहोस्</string>
@@ -1015,12 +1045,89 @@
     <string name="hotspot_instructions_2">आफ्नो डिभाइसमा वेब ब्राउजर खोल्नुहोस्</string>
     <string name="hotspot_instructions_3">माथिको URL मा जानुहोस् वा QR कोड स्क्यान गर्नुहोस्</string>
     <string name="hotspot_instructions_4">\'Download bitchat\' मा ट्याप गर्नुहोस्</string>
-    <string name="hotspot_instructions_5">डाउनलोड गरिएको APK इन्स्टल गर्नुहोस्</string>
+    <string name="hotspot_instructions_5">डाउनलोड गरिएको एप इन्स्टल गर्नुहोस्</string>
     <string name="hotspot_error_title">त्रुटि</string>
     <string name="cd_cancel_recording">रेकर्डिङ रद्द गर्नुहोस्</string>
-    <string name="voice_slide_to_cancel">रद्द गर्न सार्नुहोस्</string>
     <string name="voice_live_label">लाइभ</string>
     <string name="file_too_large_to_send">%1$s पठाउन मिल्दैन: फाइल धेरै ठूलो छ (%2$d MB, बढीमा %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">क्यामेरा</string>
+    <string name="cd_attach">संलग्न गर्नुहोस्</string>
+    <string name="attachment_to">%1$s लाई</string>
+    <string name="attachment_to_nearby">नजिकका सबैलाई</string>
+    <string name="media_waiting_for">%1$s सँग जडान हुँदैछ…</string>
+    <string name="media_not_sent">यो पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।</string>
+    <string name="voice_seconds_left">%1$d से. बाँकी</string>
+    <string name="voice_recording_full">भरियो। पठाउन छोड्नुहोस्</string>
+    <string name="voice_hold_to_record">रेकर्ड गर्न थिचिराख्नुहोस्</string>
+    <string name="composer_photo_unreadable">यो फोटो खोल्न सकिएन।</string>
+    <string name="composer_camera_unavailable">क्यामेरा खोल्न सकिएन।</string>
+    <string name="composer_camera_blocked">क्यामेराको अनुमति बन्द छ।</string>
+    <string name="composer_file_unreadable">यो फाइल खोल्न सकिएन।</string>
+    <string name="composer_file_too_large">यो फाइल धेरै ठूलो छ। सीमा %1$d MB हो।</string>
+    <string name="composer_microphone_blocked">माइक्रोफोनको अनुमति बन्द छ।</string>
+    <string name="composer_recording_failed">रेकर्डिङ भएन। फेरि प्रयास गर्नुहोस्।</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s छोड्ने हो?</string>
+    <string name="channel_leave_text">यसका सन्देशहरू यो डिभाइसबाट मेटिनेछन्। पछि फेरि सामेल हुन सक्नुहुन्छ।</string>
+    <string name="verify_remove_title">प्रमाणीकरण हटाउने हो?</string>
+    <string name="verify_remove_text">%1$s अब प्रमाणित देखिने छैन। फिर्ता गर्न फेरि प्रमाणित गर्नुपर्छ।</string>
+    <string name="cd_messages_alert">सन्देशहरू, कसैलाई मद्दत चाहिएको छ</string>
+    <string name="notification_reply_not_sent_title">%1$s लाई जवाफ पठाइएन</string>
+    <string name="place_feed_photo_open">फोटो खोल्नुहोस्</string>
+    <string name="place_feed_copy_text">पाठ कपी गर्नुहोस्</string>
+    <string name="place_feed_error_not_posted">यो पोस्ट भएन। तपाईंको पाठ यहीँ छ।</string>
+    <string name="place_feed_error_pow">प्रुफ अफ वर्कमा धेरै समय लाग्यो। कम कठिनाइ छानेर हेर्नुहोस्।</string>
+    <string name="place_feed_error_reaction">तपाईंको प्रतिक्रिया पठाइएन।</string>
+    <string name="place_feed_error_not_deleted">यो मेटिएन।</string>
+    <string name="place_feed_offline_title">तपाईं अफलाइन हुनुहुन्छ</string>
+    <string name="place_feed_offline_body">इन्टरनेटमा जोडिएपछि पोस्टहरू लोड हुन्छन्।</string>
+    <string name="location_not_found_yet">तपाईंको स्थान अझै भेटिएको छैन।</string>
+    <string name="verify_scan_not_a_code">यो मान्य bitchat कोड होइन।</string>
+    <string name="verify_scan_expired">यो कोडको म्याद सकियो। नयाँ कोडले पनि काम गरेन भने दुवै फोनको समय जाँच्नुहोस्।</string>
+    <string name="verify_scan_own_code">यो तपाईंको आफ्नै कोड हो।</string>
+    <string name="verify_scan_not_connected">%1$s तपाईंसँग जोडिएको छैन। नजिक गएर फेरि स्क्यान गर्नुहोस्।</string>
+    <string name="verify_scan_checking">%1$s को कोड जाँचिँदै छ…</string>
+    <string name="verify_scan_no_answer">%1$s बाट जवाफ आएन। कोड फेरि स्क्यान गर्नुहोस्।</string>
+    <string name="cmd_usage">प्रयोग: %1$s</string>
+    <string name="cmd_joined_channel">तपाईं च्यानल %1$s मा सामेल हुनुभयो</string>
+    <string name="cmd_chat_started">%1$s सँग निजी च्याट सुरु भयो</string>
+    <string name="cmd_name_ambiguous">\'%1$s\' नामका एकभन्दा बढी व्यक्ति छन्; सूचीमा नामपछिको #xxxx थप्नुहोस्</string>
+    <string name="cmd_who">अहिले यहाँ: %1$s</string>
+    <string name="cmd_who_nobody">अहिले यहाँ अरू कोही छैन</string>
+    <string name="cmd_pass_no_channel">पासवर्ड राख्न पहिले एउटा च्यानल खोल्नुहोस्</string>
+    <string name="cmd_pass_not_creator">च्यानल बनाउने व्यक्तिले मात्र पासवर्ड राख्न सक्छ</string>
+    <string name="cmd_pass_changed">च्यानल %1$s को पासवर्ड बदलियो</string>
+    <string name="cmd_no_channels">तपाईं कुनै च्यानलमा हुनुहुन्न</string>
+    <string name="cmd_channels">तपाईंका च्यानल: %1$s</string>
+    <string name="cmd_pay_invalid">यो सही cashu टोकन होइन, त्यसैले पठाइएन</string>
+    <string name="cmd_pay_confirm">यहाँ जोसुकैले यो cashu टोकन साट्न सक्छ। तैपनि पठाउन लेख्नुहोस्: %1$s</string>
+    <string name="cmd_pay_sent">%1$s पठाइयो। पहिले साट्नेले पाउँछ</string>
+    <string name="cmd_unknown">अज्ञात कमान्ड: %1$s। सबै कमान्ड हेर्न / लेख्नुहोस्</string>
+    <string name="channel_join_protected">%1$s मा सामेल हुन सकिएन: पासवर्ड भएका च्यानल अझै चल्दैनन्</string>
+    <string name="channel_send_protected">पठाइएन: पासवर्ड भएका च्यानलमा अझै लेख्न मिल्दैन</string>
+    <string name="geohash_not_sent_location">पठाइएन: तपाईंको स्थान अब उपलब्ध छैन। त्यहाँ लेख्न स्थान खोल्नुहोस् वा त्यस ठाउँमा टेलिपोर्ट गर्नुहोस्</string>
+    <string name="chat_blocked_person">तपाईंले %1$s लाई ब्लक गर्नुभएको छ। लेख्न अनब्लक गर्नुहोस्</string>
+    <string name="cmd_blocked">%1$s लाई ब्लक गरियो</string>
+    <string name="cmd_unblocked">%1$s लाई अनब्लक गरियो</string>
+    <string name="cmd_not_blocked">%1$s ब्लक छैन</string>
+    <string name="cmd_blocked_count">ब्लक गरिएका व्यक्ति: %1$d</string>
+    <string name="favorite_removed_notice">तपाईं अब %1$s को मनपर्नेमा हुनुहुन्न। दुवैले फेरि एकअर्कालाई मनपर्नेमा नराखेसम्म Nostr का सन्देश रोकिन्छन्।</string>
+    <string name="media_error_unreachable">पठाइएन। यो व्यक्ति नजिक छैन र इन्टरनेटबाट पनि सम्पर्क हुन सकेन।</string>
+    <string name="media_error_busy">पठाइएन। अर्को फाइल अझै जाँदै छ। केही बेरपछि फेरि प्रयास गर्नुहोस्।</string>
+    <string name="media_error_too_large_nearby">पठाइएन। यो फाइल इन्टरनेटविना पठाउन धेरै ठूलो छ।</string>
+    <string name="media_error_not_encrypted">पठाइएन। उहाँको एपले अहिले इन्क्रिप्ट गरिएका फाइल लिन सक्दैन।</string>
+    <string name="private_media_legacy_warning">यो फाइल अगाडि पठाउने फोनहरूले यसलाई खोल्न सक्छन्।</string>
+    <string name="hotspot_error_unsupported">यो फोनले हटस्पटबाट एप सेयर गर्न सक्दैन।</string>
+    <string name="hotspot_error_permission">bitchat सँग हटस्पटका लागि चाहिने अनुमति छैन। अनुमति दिनुहोस् र फेरि प्रयास गर्नुहोस्।</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct अहिले प्रयोगमा छ। केही बेरपछि फेरि प्रयास गर्नुहोस्।</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct उपलब्ध छैन। Wi-Fi बन्द गरेर फेरि खोल्नुहोस्, अनि प्रयास गर्नुहोस्।</string>
+    <string name="hotspot_error_failed">हटस्पट सुरु हुन सकेन। फेरि प्रयास गर्नुहोस्।</string>
+    <string name="startup_error_failed">bitchat सुरु हुन सकेन। फेरि प्रयास गर्नुहोस्।</string>
+    <string name="composer_talking_now">%1$s अहिले बोल्दै हुनुहुन्छ</string>
+    <string name="cd_mention_person">%1$s लाई उल्लेख गर्नुहोस्</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">भिडियो</string>
@@ -1053,8 +1160,7 @@
     <string name="video_quality_high_hint">Wi-Fi Aware पियर मात्र</string>
     <string name="cd_video">भिडियो</string>
     <string name="cd_save_video">भिडियो सेभ गर्नुहोस्</string>
-    <string name="toast_video_saved">भिडियो सेभ भयो</string>
-    <string name="toast_failed_to_save_video">भिडियो सेभ गर्न सकिएन</string>
+    <string name="cd_share_video">भिडियो सेयर गर्नुहोस्</string>
     <string name="cd_play_video">भिडियो चलाउनुहोस्</string>
     <string name="cd_pause_video">भिडियो रोक्नुहोस्</string>
     <string name="cd_mute">म्युट गर्नुहोस्</string>
@@ -1063,7 +1169,6 @@
     <string name="camera_mode_photo">फोटो</string>
     <string name="camera_hint_hold">फोटोका लागि ट्याप गर्नुहोस् · भिडियोका लागि थिचिराख्नुहोस्</string>
     <string name="camera_hint_lock">रेकर्डिङ जारी राख्न दायाँ स्लाइड गर्नुहोस्</string>
-    <string name="media_tray_camera">क्यामेरा</string>
     <string name="media_tray_gallery">ग्यालेरी</string>
     <string name="media_tray_gallery_hint">फोटो र भिडियो</string>
     <string name="media_tray_go_live">लाइभ जानुहोस्</string>

@@ -23,7 +23,7 @@ private val ACTIONS = listOf(
  * reads as if the app had said it.
  */
 internal fun actionLineOf(message: BitchatMessage): String? {
-    if (message.type != BitchatMessageType.Message || message.sender == "system") return null
+    if (message.type != BitchatMessageType.Message || message.isAppNotice) return null
     val content = message.content
     if (content.length !in 5..MAX_ACTION_LENGTH || '\n' in content) return null
     if (!content.startsWith("* ") || !content.endsWith(" *")) return null

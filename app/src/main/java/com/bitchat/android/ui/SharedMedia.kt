@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,14 +65,17 @@ import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
-import com.bitchat.android.ui.media.FileViewerDialog
-import com.bitchat.android.ui.media.FullScreenImageViewer
+import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.media.FullScreenVideoPlayer
+import com.bitchat.android.ui.media.PhotoCaption
 import com.bitchat.android.ui.media.PicturePill
 import com.bitchat.android.ui.media.ViewerContent
+import com.bitchat.android.ui.media.ViewerPhoto
 import com.bitchat.android.ui.media.fileTypeLabel
 import com.bitchat.android.ui.media.formatVideoDuration
 import com.bitchat.android.ui.media.rememberVideoPreview
+import com.bitchat.android.ui.media.openStoredFile
+import com.bitchat.android.ui.media.photoCaption
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import java.io.File
@@ -83,7 +88,8 @@ internal data class SharedMediaItem(
     val messageID: String,
     val path: String,
     val isPhoto: Boolean,
-    val sentAt: Long,
+    /** Who sent it and when. */
+    val caption: PhotoCaption,
     /** Null until read from the disk. */
     val size: Long? = null,
     val isVideo: Boolean = false
@@ -97,7 +103,10 @@ internal data class SharedMediaItem(
  * The photos, videos and files among [messages], the latest first. Leaves out those that were not
  * downloaded yet, whose message holds only a reference, and videos still being streamed to us.
  */
-internal fun sharedMediaIn(messages: List<BitchatMessage>): List<SharedMediaItem> =
+internal fun sharedMediaIn(
+    messages: List<BitchatMessage>,
+    isOwn: (BitchatMessage) -> Boolean
+): List<SharedMediaItem> =
     messages.asReversed().mapNotNull { message ->
         val isPhoto = message.type == BitchatMessageType.Image
         val isVideo = message.type == BitchatMessageType.Video
@@ -108,7 +117,7 @@ internal fun sharedMediaIn(messages: List<BitchatMessage>): List<SharedMediaItem
         ) {
             return@mapNotNull null
         }
-        SharedMediaItem(message.id, path, isPhoto, sentAt = message.timestamp.time, isVideo = isVideo)
+        SharedMediaItem(message.id, path, isPhoto, message.photoCaption(isOwn), isVideo = isVideo)
     }
 
 /**
@@ -118,7 +127,7 @@ internal fun sharedMediaIn(messages: List<BitchatMessage>): List<SharedMediaItem
 @Composable
 internal fun rememberSharedMedia(conversationID: String, viewModel: ChatViewModel): List<SharedMediaItem>? {
     val chats by viewModel.privateChats.collectAsStateWithLifecycle()
-    val inMemory = remember(chats, conversationID) { sharedMediaIn(chats[conversationID].orEmpty()) }
+    val inMemory = remember(chats, conversationID) { sharedMediaIn(chats[conversationID].orEmpty(), viewModel::isOwnMessage) }
     var media by remember(conversationID) {
         val isLoaded = viewModel.loadedConversationID.value
             ?.let { viewModel.isSameConversation(it, conversationID) } == true
@@ -128,33 +137,33 @@ internal fun rememberSharedMedia(conversationID: String, viewModel: ChatViewMode
     return media
 }
 
-/** Opens a photo or video in its viewer and offers to open a file. */
+/** Opens a photo or video in its viewer and a file in another app. */
 @Stable
-internal class SharedMediaOpener {
-    var opened by mutableStateOf<SharedMediaItem?>(null)
+internal class SharedMediaOpener(private val context: Context) {
+    var openedPicture by mutableStateOf<SharedMediaItem?>(null)
+
+    fun open(item: SharedMediaItem) {
+        if (item.isPicture) openedPicture = item else openStoredFile(context, item.path)
+    }
 }
 
 /** Place once beside what opens [media]; the photos can be swiped through in its order. */
 @Composable
 internal fun rememberSharedMediaOpener(media: List<SharedMediaItem>): SharedMediaOpener {
-    val opener = remember { SharedMediaOpener() }
-    val item = opener.opened ?: return opener
-    if (item.isPhoto) {
-        val photos = media.filter { it.isPhoto }
-        FullScreenImageViewer(
-            imagePaths = photos.map { it.path },
-            initialIndex = photos.indexOfFirst { it.messageID == item.messageID },
-            onClose = { opener.opened = null }
-        )
-    } else if (item.isVideo) {
-        FullScreenVideoPlayer(path = item.path, title = "", onClose = { opener.opened = null })
-    } else {
-        FileViewerDialog(
-            path = item.path,
-            fileSize = item.size ?: 0L,
-            onDismiss = { opener.opened = null }
-        )
+    val context = LocalContext.current
+    val opener = remember(context) { SharedMediaOpener(context) }
+    val item = opener.openedPicture ?: return opener
+    if (item.isVideo) {
+        FullScreenVideoPlayer(path = item.path, caption = item.caption, onClose = { opener.openedPicture = null })
+        return opener
     }
+    // As they were when it was opened: one that arrives or is deleted must not turn the page.
+    val photos = remember(item) { media.filter { it.isPhoto } }
+    FullScreenPhotoViewer(
+        photos = remember(photos) { photos.map { ViewerPhoto(it.path, it.caption) } },
+        initialIndex = photos.indexOfFirst { it.messageID == item.messageID },
+        onClose = { opener.openedPicture = null }
+    )
     return opener
 }
 
@@ -185,7 +194,7 @@ internal fun SharedMediaStrip(
                     }
                 }
             )
-            MediaTiles(media.take(columns), columns, spacing = 8.dp, onOpen = { opener.opened = it })
+            MediaTiles(media.take(columns), columns, spacing = 8.dp, onOpen = opener::open)
         }
     }
 }
@@ -231,7 +240,7 @@ internal fun SharedMediaScreen(
                         row,
                         columns,
                         spacing = 6.dp,
-                        onOpen = { opener.opened = it },
+                        onOpen = opener::open,
                         modifier = Modifier.padding(
                             start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 6.dp
                         )
@@ -250,7 +259,7 @@ internal fun SharedMediaScreen(
                     PaperCardSlice(isFirst = index == 0, isLast = index == files.lastIndex) {
                         Column {
                             if (index > 0) PaperDivider(startInset = PaperRowIconInset)
-                            FileRow(file, onClick = { opener.opened = file })
+                            FileRow(file, onClick = { opener.open(file) })
                         }
                     }
                 }
@@ -278,7 +287,7 @@ private fun FileRow(file: SharedMediaItem, onClick: () -> Unit) {
         subtitle = listOfNotNull(
             fileTypeLabel(name, FileUtils.getMimeTypeFromExtension(name)),
             file.size?.let(FileUtils::formatFileSize),
-            conversationTimeLabel(file.sentAt)
+            conversationTimeLabel(file.caption.sentAtMs)
         ).joinToString(" · "),
         leading = { PaperRowIcon(icon = PaperIcons.File) },
         onClick = onClick

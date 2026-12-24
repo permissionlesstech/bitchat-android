@@ -65,6 +65,8 @@ interface MeshService {
     fun initiateNoiseHandshake(peerID: String)
     fun getPeerFingerprint(peerID: String): String?
     fun getPeerInfo(peerID: String): PeerInfo?
+    /** Someone who wrote in the public chat and is out of range by now. Kept for a few hours. */
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = null
     fun updatePeerInfo(
         peerID: String,
         nickname: String,

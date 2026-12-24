@@ -78,6 +78,9 @@ class CrewRadarStore(
     /**
      * Keeps a member's pin or check-in sent at [timestampMs]. A newer one of either kind replaces
      * the older, and an older one never overwrites what is newer.
+     *
+     * Returns whether [telemetry] has a check-in that is now the member's latest: false for one
+     * that expired, or that a newer one overtook on the way here.
      */
     fun record(
         conversationID: String,
@@ -85,7 +88,7 @@ class CrewRadarStore(
         nickname: String,
         telemetry: CrewTelemetry,
         timestampMs: Long
-    ) {
+    ): Boolean {
         val nowMs = clock()
         val newLocation = telemetry.location
             ?.let { CrewTimed(it, timestampMs, timestampMs + it.ttlSeconds * 1000L) }
@@ -93,8 +96,8 @@ class CrewRadarStore(
         val newCheckIn = telemetry.checkIn
             ?.let { CrewTimed(it, timestampMs, timestampMs + CHECK_IN_TTL_MS) }
             ?.takeIf { it.isLiveAt(nowMs) }
-        if (newLocation == null && newCheckIn == null) return
-        synchronized(lock) {
+        if (newLocation == null && newCheckIn == null) return false
+        return synchronized(lock) {
             _pins.update { all ->
                 val group = all[conversationID].orEmpty()
                 val existing = group[fingerprint]?.pruned(nowMs)
@@ -117,6 +120,7 @@ class CrewRadarStore(
                 all + (conversationID to group + (fingerprint to pin))
             }
             scheduleExpiry()
+            newCheckIn != null && _pins.value[conversationID]?.get(fingerprint)?.checkIn == newCheckIn
         }
     }
 
@@ -214,7 +218,8 @@ class CrewRadarStore(
         expiryJob?.cancel()
         expiryAtMs = nextMs
         expiryJob = scope.launch {
-            delay((nextMs - clock()).coerceAtLeast(0))
+            // In steps, because a delay stands still while the phone sleeps and the clock does not.
+            delay((nextMs - clock()).coerceIn(0, MAX_EXPIRY_WAIT_MS))
             synchronized(lock) {
                 if (expiryAtMs == nextMs) {
                     expiryJob = null
@@ -229,9 +234,18 @@ class CrewRadarStore(
         /** How long a check-in is shown, as on iOS. */
         const val CHECK_IN_TTL_MS = 30 * 60 * 1000L
 
+        private const val MAX_EXPIRY_WAIT_MS = 30_000L
+
         /** The pins of a group, the most recently updated first. */
         fun byRecency(group: CrewGroupPins?): List<CrewMemberPin> =
             group.orEmpty().values.sortedByDescending { it.updatedAtMs }
+
+        /** Everyone of [pins] but us who asked for help and still does, the latest first. */
+        fun urgent(pins: Collection<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
+            pins.filter {
+                !it.fingerprint.equals(myFingerprint, ignoreCase = true) &&
+                    it.checkIn?.value?.status?.isUrgent == true
+            }.sortedByDescending { it.checkIn?.sentAtMs }
     }
 }
 

@@ -211,7 +211,7 @@ fun MessageItem(
     reactions: List<MessageReaction> = emptyList()
 ) {
     val palette = LocalBitchatPalette.current
-    val isSelf = message.senderPeerID == myPeerID
+    val isSelf = message.isFromSelf(myPeerID)
     val senderColor = when {
         isSelf -> palette.accentOrange
         else -> colorForPeer(peerIdentityForMessage(message), palette)

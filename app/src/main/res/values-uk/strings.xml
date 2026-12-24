@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Платіж Cashu</string>
     <string name="cashu_copy_token">Скопіювати токен</string>
     <string name="cashu_redeem_wallet">Отримати в гаманці</string>
-    <string name="cashu_redeem_web">Отримати на сайті</string>
+    <string name="cashu_no_wallet_title">Гаманець Cashu не знайдено</string>
+    <string name="cashu_no_wallet_message">Установіть застосунок-гаманець із підтримкою Cashu або скопіюйте токен і отримайте кошти деінде. Витратити токен може будь-хто, у кого він є.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Нікнейм</string>
     <string name="channel_password_hint">Пароль</string>
@@ -83,6 +84,7 @@
     <string name="group_cannot_demote_creator">засновник групи завжди залишається адміном</string>
     <string name="group_unavailable">ця приватна група недоступна</string>
     <string name="group_send_failed">не вдалося зашифрувати повідомлення</string>
+    <string name="group_message_too_long">не надіслано: повідомлення задовге для приватної групи</string>
     <string name="message_not_delivered_retry">Не доставлено · Торкніться, щоб повторити</string>
     <string name="media_retry_file_gone">Не можна надіслати знову: файлу більше немає на цьому телефоні.</string>
     <string name="group_message_not_delivered">Не доставлено</string>
@@ -99,11 +101,17 @@
     </plurals>
     <string name="crew_alert_sos">SOS від %1$s</string>
     <string name="crew_alert_need_help">%1$s: потрібна допомога</string>
-    <string name="crew_alert_share_to_see">Поділіться геопозицією, щоб побачити напрямок.</string>
+    <string name="crew_alert_show_position">Показати моє місцезнаходження, щоб побачити напрямок</string>
+    <string name="crew_show_position">Показувати моє місцезнаходження</string>
+    <string name="crew_show_position_note">Лише на цьому телефоні. Нікому не видно.</string>
+    <string name="crew_offer_share_title">Поділитися геопозицією?</string>
+    <string name="crew_offer_share_text">Щоб #%1$s могли вас знайти. Зупинити можна будь-коли.</string>
+    <string name="crew_offer_share_confirm">Поділитися</string>
+    <string name="crew_location_needs_precise">Потрібна точна геопозиція.</string>
     <string name="crew_alert_battery">заряд %1$d%%</string>
     <string name="crew_compass">Компас</string>
     <string name="cd_crew_compass">Компас: повертає радар разом із телефоном</string>
-    <string name="crew_radar_one_pin">Геопозицією ділиться лише %1$s. Поділіться своєю, щоб бачити відстані.</string>
+    <string name="crew_radar_one_pin">Геопозицією ділиться лише %1$s.</string>
     <string name="crew_radar_center_local">У центрі ви · іншим не видно</string>
     <string name="crew_radar_center_member">У центрі %1$s</string>
     <string name="crew_radar_center_middle">У центрі вся група</string>
@@ -249,6 +257,8 @@
     <string name="command_pass_next">Введіть новий пароль і надішліть</string>
     <string name="erase_everything">Стерти все</string>
     <string name="chat_empty_mesh">Поруч поки що нікого</string>
+    <string name="chat_empty_mesh_next">Попросіть когось поруч відкрити bitchat або спілкуйтеся через інтернет у каналі.</string>
+    <string name="chat_empty_mesh_channels">Відкрити канали</string>
     <string name="chat_empty">Повідомлень поки немає</string>
     <string name="chat_empty_private">Привітайтеся</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -256,6 +266,24 @@
     <string name="channels_teleport_subtitle">Виберіть місце на карті або введіть геохеш</string>
 
     <string name="skip">Пропустити</string>
+    <string name="first_hop_no_signal">Немає мережі</string>
+    <string name="first_hop_hi">привіт</string>
+    <string name="first_hop_reply">привіт!</string>
+    <string name="first_hop_hops">4 стрибки ✓✓</string>
+    <string name="first_hop_send_title">Немає мережі?\nУсе одно привітайтеся.</string>
+    <string name="first_hop_send_body">Навколо вас повно телефонів.</string>
+    <string name="first_hop_send_keep_holding">Утримуйте, доки кнопка не заповниться.</string>
+    <string name="first_hop_sending">Передається з телефона на телефон.</string>
+    <string name="first_hop_send_action">Утримуйте, щоб надіслати</string>
+    <string name="first_hop_delivered_title">Дійшло\nбез інтернету.</string>
+    <string name="first_hop_delivered_body">Повідомлення передали телефони навколо вас.</string>
+    <string name="first_hop_next">Далі</string>
+    <string name="first_hop_name_title">Як вас називати?</string>
+    <string name="first_hop_name_body">Без номера телефону й облікового запису.</string>
+    <string name="first_hop_name_action">Це я</string>
+    <string name="first_hop_live_title">А тепер по-справжньому</string>
+    <string name="first_hop_live_body">bitchat знаходить телефони навколо вас через Bluetooth.</string>
+    <string name="first_hop_live_action">Увімкнути чат поруч</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Повідомлень: %1$d, відправників: %2$d</string>
@@ -318,8 +346,8 @@
     <string name="cd_delivery_partial">Повідомлення надсилається, доставлено частин: %1$d з %2$d</string>
     <string name="a11y_incoming_message">Нове повідомлення від %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Голосове повідомлення</string>
-    <string name="offline_not_in_mesh">Офлайн · немає в mesh</string>
-    <string name="offline_reachable_via_nostr">Немає в mesh · доступний Nostr</string>
+    <string name="offline_not_in_mesh">Не поруч</string>
+    <string name="offline_reachable_via_nostr">Через інтернет</string>
     <string name="delete">Видалити</string>
     <string name="clear">Очистити</string>
     <string name="loading_conversations">Завантажуємо приватні чати…</string>
@@ -399,13 +427,12 @@
     <string name="wipe_incomplete_retrying">Стираємо…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Відкрити / Зберегти</string>
     <string name="cd_save_current_image">Зберегти це зображення</string>
+    <string name="cd_share_photo">Поділитися фото</string>
     <string name="cd_close">Закрити</string>
-    <string name="toast_image_saved">Зображення збережено в папку «Завантаження»</string>
-    <string name="toast_failed_to_save_image">Не вдалося зберегти зображення</string>
+    <string name="toast_saved_to_downloads">Збережено в «Завантаження»</string>
+    <string name="toast_not_saved">Не збережено. Спробуйте ще раз.</string>
     <string name="cd_image_index_of">Зображення %1$d з %2$d</string>
-    <string name="cd_pick_file">Вибрати файл</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Чат для своїх</string>
@@ -469,7 +496,6 @@
     <string name="about_debug_settings">Налаштування налагодження</string>
     <string name="about_footer">Відкритий код • Приватність понад усе • Без центру</string>
     <string name="close_plain">Закрити</string>
-    <string name="cancel_lower">Скасувати</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Поділитися bitchat</string>
@@ -487,13 +513,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Готово до надсилання • %1$s • %2$d МБ\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • завантажено %2$d%%</string>
-    <string name="prepare_apk_source_installed">Джерело: встановлений APK</string>
-    <string name="prepare_apk_source_installed_arm64">Джерело: встановлений APK • лише для пристроїв ARM64</string>
-    <string name="prepare_apk_source_downloaded">Джерело: завантажений і перевірений універсальний APK</string>
-    <string name="prepare_apk_update_available">Доступна версія %1$s. Можна й далі ділитися цим APK або завантажити оновлення.</string>
+    <string name="prepare_apk_source_installed">Версія на цьому телефоні</string>
+    <string name="prepare_apk_source_installed_arm64">Версія на цьому телефоні, лише для новіших телефонів</string>
+    <string name="prepare_apk_source_downloaded">Завантажена версія, для всіх телефонів</string>
+    <string name="prepare_apk_update_available">Доступна версія %1$s. Можна й далі ділитися цією або завантажити оновлення.</string>
     <string name="prepare_apk_update_warning">Доступна нова версія</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Завантажити універсальний APK</string>
+    <string name="prepare_apk_get_universal">Завантажити версію для всіх телефонів</string>
     <string name="prepare_apk_retry">Повторити завантаження</string>
     <string name="prepare_apk_status_downloading">Завантажуємо… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -505,10 +531,10 @@
     <string name="prepare_apk_phase_verifying_signature">Перевіряємо підпис…</string>
     <string name="prepare_apk_stop">Зупинити завантаження</string>
     <string name="prepare_apk_button_delete">Видалити</string>
-    <string name="prepare_apk_dialog_title">Завантажити універсальний APK?</string>
-    <string name="prepare_apk_update_dialog_title">Завантажити новішу версію універсального APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">З налаштованого джерела буде завантажено перевірений універсальний APK. Це потрібно зробити лише раз.</string>
-    <string name="prepare_apk_update_dialog_message">На GitHub доступна версія %1$s (%2$d МБ). Поки вона завантажується, можна ділитися поточним APK.</string>
+    <string name="prepare_apk_dialog_title">Завантажити застосунок?</string>
+    <string name="prepare_apk_update_dialog_title">Завантажити нову версію?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Буде завантажено версію bitchat, яка працює на всіх телефонах. Це потрібно зробити лише раз.</string>
+    <string name="prepare_apk_update_dialog_message">Версія %1$s доступна на GitHub (%2$d МБ). Під час завантаження можна й далі ділитися поточною версією.</string>
     <string name="prepare_apk_dialog_confirm">Завантажити</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -516,31 +542,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s: тимчасово перевищено ліміт запитів. Спробуйте пізніше.</string>
-    <string name="prepare_apk_error_no_universal">%1$s: універсального APK зараз немає.</string>
+    <string name="prepare_apk_error_no_universal">%1$s зараз не пропонує застосунок для завантаження.</string>
     <string name="prepare_apk_error_http">%1$s: помилка завантаження, HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Не вдалося завантажити. Спробуйте ще раз.</string>
     <string name="prepare_apk_error_storage_needed">Бракує місця: потрібно %1$s МБ, вільно %2$s МБ.</string>
-    <string name="prepare_apk_error_no_sources">Джерела для завантаження APK не налаштовано.</string>
     <string name="prepare_apk_error_tor_connecting">Tor ще підключається. Спробуйте, коли він буде готовий.</string>
-    <string name="prepare_apk_error_no_url">%1$s: немає придатного посилання на APK.</string>
     <string name="prepare_apk_error_unreachable">%1$s: не вдалося підключитися.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s: переспрямування на небезпечну адресу.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s: продовжити з місця зупинки не можна. Наступна спроба почне завантаження заново.</string>
     <string name="prepare_apk_error_incomplete">%1$s: завантаження обірвалося завчасно. Його можна продовжити.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s: хибна відповідь під час відновлення завантаження. Наступна спроба почне його заново.</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s: APK не підписано довіреним ключем bitchat.</string>
-    <string name="prepare_apk_error_not_universal">%1$s: отримано APK для однієї архітектури, а потрібен універсальний.</string>
-    <string name="prepare_apk_error_apk_unreadable">Не вдалося прочитати завантажений APK.</string>
-    <string name="prepare_apk_error_not_bitchat">Завантажений файл — не APK bitchat.</string>
-    <string name="prepare_apk_error_no_version">У завантаженому APK не вказано версію.</string>
+    <string name="prepare_apk_error_untrusted_key">Файл із %1$s не підписаний bitchat.</string>
+    <string name="prepare_apk_error_unusable">Завантажений файл не можна використати.</string>
     <string name="prepare_apk_error_source_failed">%1$s: не вдалося завантажити.</string>
-    <string name="prepare_apk_error_all_sources">Не вдалося завантажити APK з жодного джерела.</string>
-    <string name="prepare_apk_delete_confirm">Видалити збережений APK?</string>
+    <string name="prepare_apk_error_all_sources">Не вдалося завантажити застосунок. Спробуйте пізніше.</string>
+    <string name="prepare_apk_delete_confirm">Видалити завантажений застосунок?</string>
     <string name="prepare_apk_delete_message">Звільниться близько %1$d МБ.</string>
     <string name="prepare_apk_download_interrupted">Завантаження перервано</string>
     <string name="prepare_apk_download_cancelled">Завантаження скасовано</string>
-    <string name="apk_download_notification_title">Завантажується універсальний APK</string>
-    <string name="apk_download_channel_name">Завантаження APK</string>
+    <string name="apk_download_notification_title">Завантаження bitchat</string>
+    <string name="apk_download_channel_name">Завантаження застосунку</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Поділитися через точку доступу</string>
@@ -552,9 +573,9 @@
     <string name="hotspot_disconnect_confirm">Розірвати й запустити</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Напряму через Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Напряму через Bluetooth</string>
-    <string name="cd_routed_mesh">Через інші пристрої mesh</string>
+    <string name="cd_direct_wifi_aware">Поруч через Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Поруч через Bluetooth</string>
+    <string name="cd_routed_mesh">Поруч через інші телефони</string>
     <string name="cd_open_map">Відкрити карту</string>
     <string name="cd_remove_bookmark">Прибрати закладку</string>
     <string name="notification_action_quit_bitchat">Закрити bitchat</string>
@@ -569,7 +590,6 @@
     <string name="cd_cancel">Скасувати</string>
     <string name="cd_link">Посилання</string>
     <string name="cd_record_voice">Записати голосове повідомлення</string>
-    <string name="cd_pick_media">Вибрати медіа</string>
 
     <string name="image_unavailable">Зображення недоступне</string>
     <string name="remote_media_photo">Фото</string>
@@ -592,8 +612,6 @@
     <string name="unknown">Невідомо</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Виберіть дію для цього повідомлення або користувача</string>
-    <string name="choose_action_user">Виберіть дію для цього користувача</string>
     <string name="action_reply_title">Відповісти</string>
     <string name="reply_banner_title">Відповідь для @%1$s</string>
     <string name="cd_cancel_reply">Скасувати відповідь</string>
@@ -606,12 +624,11 @@
     <string name="reply_preview_file">Файл</string>
     <string name="reply_preview_video">Відео</string>
     <string name="action_save_photo_title">Зберегти фото</string>
+    <string name="action_save_file_title">Зберегти файл</string>
+    <string name="action_view_profile">Переглянути профіль</string>
     <string name="action_copy_message_title">Скопіювати повідомлення</string>
-    <string name="action_copy_message_subtitle">Скопіювати це повідомлення в буфер обміну</string>
     <string name="action_block_title">Заблокувати %1$s</string>
-    <string name="action_block_subtitle">Заблокувати всі повідомлення від цього користувача</string>
     <string name="action_private_message_title">Написати %1$s</string>
-    <string name="action_private_message_subtitle">Надіслати приватне повідомлення</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Канали</string>
@@ -626,14 +643,12 @@
     <string name="section_on_location">На місці</string>
     <string name="section_teleported_in">Через телепорт</string>
 
-    <string name="location_permission_denied">Доступ до геопозиції заборонено. Дозвольте його в налаштуваннях, щоб користуватися геоканалами.</string>
 
     <string name="finding_nearby_channels">Шукаємо канали поруч…</string>
     <string name="bookmarked">У закладках</string>
     <string name="geohash_placeholder">геохеш</string>
     <string name="teleport">Телепорт</string>
     <string name="disable_location_services">Скасувати доступ до геопозиції</string>
-    <string name="enable_location_services">Увімкнути служби геолокації</string>
     <string name="location_level_block">Квартал</string>
     <string name="location_level_neighborhood">Район</string>
     <string name="location_level_city">Місто</string>
@@ -743,7 +758,7 @@
     <string name="place_feed_picker_bookmarks">У закладках</string>
     <string name="place_feed_picker_custom">Будь-який геохеш</string>
     <string name="place_feed_picker_invalid">Неправильний геохеш</string>
-    <string name="place_feed_picker_open">Відкрити</string>
+    <string name="action_open">Відкрити</string>
     <string name="place_feed_enable_location">Використати мою геопозицію</string>
     <string name="place_feed_enable_location_desc">Залишається на цьому пристрої</string>
     <string name="place_feed_settings_title">Налаштування</string>
@@ -834,6 +849,7 @@
     <string name="verify_tab_my_qr">Мій QR</string>
     <string name="verify_tab_scan">Сканувати</string>
     <string name="verify_my_qr_title">Відскануйте, щоб перевірити мене</string>
+    <string name="qr_enlarge">Натисніть, щоб збільшити</string>
     <string name="verify_scan_prompt_friend">Відскануйте QR співрозмовника</string>
     <string name="verify_scan_someone">Відсканувати QR співрозмовника</string>
     <string name="verify_remove">Скасувати перевірку</string>
@@ -874,23 +890,13 @@
     <string name="debug_role_client">Як клієнт (підключаємося ми)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Потрібні служби геолокації</string>
-    <string name="background_location_settings_tip">На наступному екрані виберіть «Дозволити завжди».</string>
     <string name="open_location_settings">Відкрити налаштування геолокації</string>
-    <string name="location_services_unavailable">Служби геолокації недоступні</string>
-    <string name="enable_bluetooth">Увімкнути Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth не підтримується</string>
-    <string name="continue_btn">Продовжити</string>
-    <string name="initializing_mesh_network">Запускаємо mesh-мережу</string>
     <string name="setup_not_complete">Налаштування не завершено</string>
     <string name="try_again">Спробувати ще раз</string>
     <string name="open_settings">Відкрити налаштування</string>
-    <string name="grant_permissions">Надати дозволи</string>
     <string name="you_suffix">" (ви)"</string>
     <string name="type_a_message_placeholder">Введіть повідомлення…</string>
     <string name="mention">Згадати</string>
-    <string name="media_type_image">Зображення</string>
-    <string name="media_type_file">Файл</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Реакція: %1$s</string>
@@ -917,20 +923,6 @@
     <string name="cd_pause_voice">Пауза</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Без стеження. Чати через Bluetooth працюють без інтернету; чати за геохешем використовують інтернет.</string>
-    <string name="location_privacy_note">bitchat ніколи не відстежує ваше місцезнаходження.</string>
-    <string name="perm_granted">Дозволено</string>
-    <string name="perm_nearby_devices_desc">Спілкування з людьми поруч через Bluetooth.</string>
-    <string name="perm_location_desc">Android вимагає його для пошуку пристроїв Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Спілкування з людьми поруч через Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Пошук людей, коли застосунок закрито.</string>
-    <string name="perm_notifications_desc">Сповіщення про приватні повідомлення.</string>
-    <string name="perm_background_activity_desc">Зберігає з’єднання mesh, коли застосунок закрито.</string>
-    <string name="perm_type_nearby_devices">Пристрої поблизу</string>
-    <string name="perm_type_precise_location">Точна геопозиція</string>
-    <string name="perm_type_background_location">Геопозиція у фоні</string>
-    <string name="perm_type_notifications">Сповіщення</string>
-    <string name="perm_type_background_activity">Робота у фоні</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Введіть пароль каналу</string>
@@ -940,7 +932,7 @@
     <string name="cancel">Скасувати</string>
     <string name="tor_not_available_in_this_build">У цій збірці немає Tor</string>
     <string name="checking">Перевіряємо…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK не готовий. Спочатку підготуйте його.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Застосунком ще не можна поділитися. Спочатку завантажте його.</string>
 
     <!-- Plurals -->
 
@@ -951,7 +943,6 @@
         <item quantity="other">%d людини</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Радимо ввімкнути Bluetooth</string>
     <string name="about_language">Мова</string>
     <string name="about_app_language">Мова застосунку</string>
     <string name="about_system_default">Як у системі</string>
@@ -972,6 +963,8 @@
     <string name="walkie_title">Рація</string>
     <string name="cd_open_walkie">Відкрити рацію</string>
     <string name="walkie_nearby_count">поруч: %1$d</string>
+    <string name="walkie_online_count">онлайн: %1$d</string>
+    <string name="walkie_nearby_and_online_count">поруч: %1$d · онлайн: %2$d</string>
     <string name="walkie_hold_to_talk">утримуйте й говоріть</string>
     <string name="walkie_on_air">в ефірі</string>
     <string name="walkie_recording">запис</string>
@@ -990,9 +983,31 @@
     <string name="walkie_a11y_next_channel">Наступний канал</string>
     <string name="walkie_a11y_previous_channel">Попередній канал</string>
     <string name="walkie_alone_title">Поблизу поки що нікого</string>
+    <string name="walkie_alone_hint">Попросіть когось поруч відкрити bitchat. Говорити можна буде, щойно ця людина з’явиться.</string>
+    <string name="nearby_card_title">Увімкнути чат поблизу</string>
+    <string name="nearby_card_body">Пишіть людям поруч через Bluetooth. Інтернет не потрібен.</string>
+    <string name="nearby_card_location_note">Щоб знаходити пристрої Bluetooth, Android також потребує доступу до місцезнаходження. bitchat ніколи вас не відстежує.</string>
+    <string name="nearby_off">Чат поблизу вимкнено</string>
+    <string name="nearby_bluetooth_off">Bluetooth вимкнено</string>
+    <string name="nearby_location_off">Геолокацію вимкнено</string>
+    <string name="turn_on">Увімкнути</string>
+    <string name="location_use_precise">Використовувати точне місцезнаходження</string>
+    <string name="location_approximate_desc">Місцезнаходження приблизне, тому малі канали можуть бути неточними.</string>
+    <string name="not_now">Не зараз</string>
+    <string name="prompt_notifications">Повідомити, коли %1$s відповість?</string>
+    <string name="prompt_notifications_group">Повідомити, коли хтось напише у %1$s?</string>
+    <string name="prompt_notifications_messages">Повідомити, коли %1$s вам напише?</string>
+    <string name="prompt_notifications_mentions">Повідомити, коли вас хтось згадає?</string>
+    <string name="prompt_notifications_crew">Повідомити, коли комусь у %1$s знадобиться допомога?</string>
+    <string name="prompt_background_activity">Залишатися на зв’язку, коли bitchat закрито?</string>
+    <string name="location_find_chats_desc">Знайти чати навколо вас</string>
+    <string name="permissions_title">Дозволи</string>
+    <string name="permission_settings_hint">Натисніть «Дозволи», потім «%1$s»</string>
+    <string name="notifications_off">Сповіщення вимкнено</string>
+    <string name="background_restricted">Android може зупинити bitchat, коли застосунок закрито</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Міст mesh</string>
-    <string name="about_mesh_bridge_desc">З’єднує сусідні острівці mesh через інтернет і ділиться інтернетом з офлайн-пристроями для геоканалів</string>
+    <string name="about_mesh_bridge_desc">З’єднує групи телефонів поблизу через інтернет і дає телефонам без інтернету змогу користуватися геоканалами</string>
     <string name="about_mesh_bridge_cell">Комірка зустрічі: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Комірки зустрічі поки немає — потрібен доступ до геопозиції або пристрій із мостом поруч</string>
     <string name="bridge_people_section_title">За мостом</string>
@@ -1002,6 +1017,21 @@
     <string name="bridge_scope_nearby_only">Лише поруч</string>
     <string name="cd_bridged_message">Надійшло через міст mesh</string>
     <string name="cd_bridged_peers">Людей за мостом: %1$d</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Завантажити bitchat</string>
+    <string name="hotspot_page_size_mb">%1$d МБ</string>
+    <string name="hotspot_page_offline">Інтернет не потрібен</string>
+    <string name="hotspot_page_steps_title">Після завантаження</string>
+    <string name="hotspot_page_step_1_title">Відкрийте файл</string>
+    <string name="hotspot_page_step_1_body">Він у завантаженнях вашого браузера.</string>
+    <string name="hotspot_page_step_2_title">Дозвольте, якщо Android запитає</string>
+    <string name="hotspot_page_step_2_body">Увімкніть «Встановлювати невідомі додатки» для свого браузера.</string>
+    <string name="hotspot_page_step_3_title">Торкніться «Установити»</string>
+    <string name="hotspot_page_step_3_body">Потім відкрийте bitchat і привітайтеся.</string>
+    <string name="hotspot_page_note_title">bitchat уже встановлено?</string>
+    <string name="hotspot_page_note_body">Можливо, спочатку його доведеться видалити. Повідомлення в ньому теж видаляться.</string>
+    <string name="hotspot_page_apk_missing">Файл APK не знайдено</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Поділитися bitchat</string>
@@ -1037,12 +1067,89 @@
     <string name="hotspot_instructions_2">Відкрийте браузер на своєму пристрої</string>
     <string name="hotspot_instructions_3">Перейдіть за адресою вище або відскануйте QR-код</string>
     <string name="hotspot_instructions_4">Торкніться «Download bitchat»</string>
-    <string name="hotspot_instructions_5">Встановіть завантажений APK</string>
+    <string name="hotspot_instructions_5">Встановіть завантажений застосунок</string>
     <string name="hotspot_error_title">Помилка</string>
     <string name="cd_cancel_recording">Скасувати запис</string>
-    <string name="voice_slide_to_cancel">посуньте для скасування</string>
     <string name="voice_live_label">наживо</string>
     <string name="file_too_large_to_send">не вдалося надіслати %1$s: файл завеликий (%2$d МБ, максимум %3$d МБ)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Камера</string>
+    <string name="cd_attach">Прикріпити</string>
+    <string name="attachment_to">Кому: %1$s</string>
+    <string name="attachment_to_nearby">Усім поблизу</string>
+    <string name="media_waiting_for">Підключення до %1$s…</string>
+    <string name="media_not_sent">Не вдалося надіслати. Спробуйте ще раз.</string>
+    <string name="voice_seconds_left">лишилося %1$d с</string>
+    <string name="voice_recording_full">Усе. Відпустіть, щоб надіслати</string>
+    <string name="voice_hold_to_record">Утримуйте для запису</string>
+    <string name="composer_photo_unreadable">Не вдається відкрити це фото.</string>
+    <string name="composer_camera_unavailable">Не вдається відкрити камеру.</string>
+    <string name="composer_camera_blocked">Доступ до камери вимкнено.</string>
+    <string name="composer_file_unreadable">Не вдається відкрити цей файл.</string>
+    <string name="composer_file_too_large">Файл завеликий. Межа — %1$d МБ.</string>
+    <string name="composer_microphone_blocked">Доступ до мікрофона вимкнено.</string>
+    <string name="composer_recording_failed">Запис не вдався. Спробуйте ще раз.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Вийти з %1$s?</string>
+    <string name="channel_leave_text">Повідомлення каналу буде видалено з цього пристрою. Пізніше можна приєднатися знову.</string>
+    <string name="verify_remove_title">Скасувати перевірку?</string>
+    <string name="verify_remove_text">%1$s більше не матиме позначки «Перевірено». Щоб повернути її, перевірку доведеться пройти знову.</string>
+    <string name="cd_messages_alert">Повідомлення, комусь потрібна допомога</string>
+    <string name="notification_reply_not_sent_title">Відповідь для %1$s не надіслано</string>
+    <string name="place_feed_photo_open">Відкрити фото</string>
+    <string name="place_feed_copy_text">Скопіювати текст</string>
+    <string name="place_feed_error_not_posted">Це не опубліковано. Ваш текст досі тут.</string>
+    <string name="place_feed_error_pow">Доказ роботи тривав надто довго. Спробуйте меншу складність.</string>
+    <string name="place_feed_error_reaction">Реакцію не надіслано.</string>
+    <string name="place_feed_error_not_deleted">Це не видалено.</string>
+    <string name="place_feed_offline_title">Немає з’єднання з інтернетом</string>
+    <string name="place_feed_offline_body">Дописи завантажаться, коли з’явиться інтернет.</string>
+    <string name="location_not_found_yet">Ваше місцезнаходження ще не знайдено.</string>
+    <string name="verify_scan_not_a_code">Це не дійсний код bitchat.</string>
+    <string name="verify_scan_expired">Термін дії коду минув. Якщо й новий не спрацює, перевірте час на обох телефонах.</string>
+    <string name="verify_scan_own_code">Це ваш власний код.</string>
+    <string name="verify_scan_not_connected">Немає зв’язку з %1$s. Підійдіть ближче й відскануйте ще раз.</string>
+    <string name="verify_scan_checking">Перевіряємо код %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s не відповідає. Відскануйте код ще раз.</string>
+    <string name="cmd_usage">використання: %1$s</string>
+    <string name="cmd_joined_channel">ви в каналі %1$s</string>
+    <string name="cmd_chat_started">розпочато приватний чат: %1$s</string>
+    <string name="cmd_name_ambiguous">ім’я «%1$s» мають кілька людей; додайте #xxxx, що стоїть після імені у списку людей</string>
+    <string name="cmd_who">зараз тут: %1$s</string>
+    <string name="cmd_who_nobody">зараз тут більше нікого немає</string>
+    <string name="cmd_pass_no_channel">спершу відкрийте канал, щоб задати його пароль</string>
+    <string name="cmd_pass_not_creator">задати пароль може лише той, хто створив канал</string>
+    <string name="cmd_pass_changed">пароль каналу %1$s змінено</string>
+    <string name="cmd_no_channels">ви не приєдналися до жодного каналу</string>
+    <string name="cmd_channels">ваші канали: %1$s</string>
+    <string name="cmd_pay_invalid">це недійсний токен cashu, тому його не надіслано</string>
+    <string name="cmd_pay_confirm">будь-хто тут може погасити цей токен cashu. щоб усе одно надіслати, введіть: %1$s</string>
+    <string name="cmd_pay_sent">надіслано: %1$s. дістанеться тому, хто погасить першим</string>
+    <string name="cmd_unknown">невідома команда: %1$s. введіть /, щоб побачити всі команди</string>
+    <string name="channel_join_protected">не вдалося приєднатися до %1$s: канали з паролем ще не працюють</string>
+    <string name="channel_send_protected">не надіслано: у каналах із паролем ще не можна писати</string>
+    <string name="geohash_not_sent_location">не надіслано: ваше місцезнаходження більше недоступне. щоб писати там, увімкніть геолокацію або перемістіться туди через телепорт</string>
+    <string name="chat_blocked_person">ви заблокували %1$s. розблокуйте, щоб написати</string>
+    <string name="cmd_blocked">заблоковано: %1$s</string>
+    <string name="cmd_unblocked">розблоковано: %1$s</string>
+    <string name="cmd_not_blocked">немає блокування: %1$s</string>
+    <string name="cmd_blocked_count">заблоковано людей: %1$d</string>
+    <string name="favorite_removed_notice">Ви більше не в обраному в %1$s. Повідомлення через Nostr призупинено, доки ви знову не додасте одне одного до обраного.</string>
+    <string name="media_error_unreachable">Не надіслано. Цієї людини немає поруч, і з нею не можна зв’язатися через інтернет.</string>
+    <string name="media_error_busy">Не надіслано. Інший файл ще в дорозі. Спробуйте трохи згодом.</string>
+    <string name="media_error_too_large_nearby">Не надіслано. Цей файл завеликий, щоб надіслати його без інтернету.</string>
+    <string name="media_error_not_encrypted">Не надіслано. Застосунок цієї людини зараз не може отримувати зашифровані файли.</string>
+    <string name="private_media_legacy_warning">Телефони, які передадуть цей файл далі, зможуть його відкрити.</string>
+    <string name="hotspot_error_unsupported">Цей телефон не може поділитися застосунком через точку доступу.</string>
+    <string name="hotspot_error_permission">bitchat бракує дозволу для точки доступу. Надайте його й спробуйте ще раз.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct зараз зайнятий. Спробуйте трохи згодом.</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct недоступний. Вимкніть і знову ввімкніть Wi-Fi, а потім спробуйте ще раз.</string>
+    <string name="hotspot_error_failed">Не вдалося запустити точку доступу. Спробуйте ще раз.</string>
+    <string name="startup_error_failed">Не вдалося запустити bitchat. Спробуйте ще раз.</string>
+    <string name="composer_talking_now">%1$s зараз говорить</string>
+    <string name="cd_mention_person">Згадати %1$s</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Відео</string>
@@ -1075,8 +1182,7 @@
     <string name="video_quality_high_hint">Лише піри Wi-Fi Aware</string>
     <string name="cd_video">Відео</string>
     <string name="cd_save_video">Зберегти відео</string>
-    <string name="toast_video_saved">Відео збережено</string>
-    <string name="toast_failed_to_save_video">Не вдалося зберегти відео</string>
+    <string name="cd_share_video">Поділитися відео</string>
     <string name="cd_play_video">Відтворити відео</string>
     <string name="cd_pause_video">Призупинити відео</string>
     <string name="cd_mute">Вимкнути звук</string>
@@ -1085,7 +1191,6 @@
     <string name="camera_mode_photo">ФОТО</string>
     <string name="camera_hint_hold">Торкніться для фото · утримуйте для відео</string>
     <string name="camera_hint_lock">Проведіть праворуч, щоб продовжити запис</string>
-    <string name="media_tray_camera">Камера</string>
     <string name="media_tray_gallery">Галерея</string>
     <string name="media_tray_gallery_hint">Фото й відео</string>
     <string name="media_tray_go_live">Почати ефір</string>

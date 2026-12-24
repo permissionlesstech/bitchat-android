@@ -1,7 +1,6 @@
 package com.bitchat.watch.ui.media
 
 import android.graphics.BitmapFactory
-import android.media.MediaPlayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -162,45 +160,28 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
     val liveIDs by com.bitchat.android.features.voice.LiveVoiceManager
         .getInstance(context).liveMessageIDs.collectAsState()
     val isLive = messageID != null && messageID in liveIDs
-    var samples by remember { mutableStateOf(VoiceWaveformCache.get(path)) }
-    var playing by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var durationMs by remember { mutableIntStateOf(0) }
-    val player = remember { MediaPlayer() }
+    var samples by remember(path) { mutableStateOf(VoiceWaveformCache.get(path)) }
+    var progress by remember(path) { mutableFloatStateOf(0f) }
+    val player = remember(path) { VoiceNotePlayer(context) }
+    val playing = player.isPlaying
+    val durationMs = player.durationMs
 
     LaunchedEffect(path) {
-        if (samples == null) {
-            AudioWaveformExtractor.extractAsync(path) { extracted ->
-                if (extracted != null) {
-                    VoiceWaveformCache.put(path, extracted)
-                    samples = extracted
-                }
-            }
-        }
+        if (samples == null) samples = AudioWaveformExtractor.read(path)
     }
 
-    DisposableEffect(path) {
-        runCatching {
-            player.reset()
-            player.setDataSource(path)
-            player.setOnCompletionListener {
-                playing = false
-                progress = 0f
-            }
-            player.prepare()
-            durationMs = player.duration
-        }
-        onDispose {
-            runCatching { if (player.isPlaying) player.stop() }
-            runCatching { player.release() }
-        }
+    DisposableEffect(player) {
+        player.open(path)
+        onDispose(player::release)
     }
 
-    LaunchedEffect(playing) {
+    LaunchedEffect(player, playing) {
+        fun position() = player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1)
         while (playing) {
-            progress = if (durationMs > 0) player.currentPosition.toFloat() / durationMs else 0f
+            progress = position()
             delay(100)
         }
+        progress = position()
     }
 
     Row(
@@ -224,15 +205,7 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
                 .size(26.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary)
-                .clickable {
-                    if (playing) {
-                        player.pause()
-                        playing = false
-                    } else {
-                        runCatching { player.start() }
-                        playing = true
-                    }
-                },
+                .clickable(onClick = player::toggle),
             contentAlignment = Alignment.Center
         ) {
             Icon(

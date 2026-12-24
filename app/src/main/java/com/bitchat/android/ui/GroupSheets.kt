@@ -87,6 +87,7 @@ import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.walkie.WalkieTarget
 import com.bitchat.android.ui.theme.colorForPeer
@@ -102,7 +103,11 @@ private val StringSetSaver = listSaver<Set<String>, String>(
 )
 
 @Composable
-internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
+internal fun NewGroupSheet(
+    viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
+    onDismiss: () -> Unit
+) {
     var name by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -187,6 +192,7 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
                 else R.string.group_add_members,
                 count = selected.size
             )
+            NearbyOffCard(accessPrompts, Modifier.padding(bottom = 12.dp))
             CandidateList(
                 candidates = candidates,
                 selected = selected,
@@ -226,6 +232,7 @@ private fun GroupHeading(@StringRes title: Int, count: Int) {
 internal fun GroupInfoPage(
     group: BitchatGroup,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onOpenWalkieTalkie: (WalkieTarget) -> Unit,
     onOpenMember: (GroupMember) -> Unit,
@@ -372,6 +379,7 @@ internal fun GroupInfoPage(
         CrewRadarSheet(
             group = group,
             myFingerprint = myFingerprint,
+            accessPrompts = accessPrompts,
             onDismiss = { showsRadar = false }
         )
     }
@@ -379,6 +387,7 @@ internal fun GroupInfoPage(
         AddMembersSheet(
             group = group,
             viewModel = viewModel,
+            accessPrompts = accessPrompts,
             onAdd = { fingerprints ->
                 isAdding = false
                 change { invite(group.peerID, fingerprints) }
@@ -410,6 +419,7 @@ internal fun GroupInfoPage(
 private fun AddMembersSheet(
     group: BitchatGroup,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onAdd: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -427,6 +437,7 @@ private fun AddMembersSheet(
         }
     ) {
         item {
+            NearbyOffCard(accessPrompts, Modifier.padding(bottom = 12.dp))
             CandidateList(
                 candidates = candidates,
                 selected = selected,
@@ -684,6 +695,7 @@ internal fun ConfirmationDialog(
     @StringRes confirm: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    @StringRes dismiss: Int = android.R.string.cancel,
     confirmStyle: PaperButtonStyle = PaperButtonStyle.Destructive
 ) {
     PaperAlertDialog(
@@ -699,7 +711,7 @@ internal fun ConfirmationDialog(
             style = confirmStyle
         ),
         dismiss = PaperDialogAction(
-            text = stringResource(android.R.string.cancel),
+            text = stringResource(dismiss),
             onClick = onDismiss,
             style = PaperButtonStyle.Text
         )

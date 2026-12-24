@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,6 +47,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.launch
 
@@ -236,12 +238,12 @@ private fun ConversationRow(
     else splitSuffix(conversation.displayName)
     // People out of range read as inactive at a glance.
     val isOffline = group == null && !conversation.isConnected
-    val preview = conversationPreviewText(conversation)
-    val time = if (conversation.latestMessageAt > 0) {
-        conversationTimeLabel(conversation.latestMessageAt)
-    } else {
-        ""
-    }
+    // Someone asking for help comes before every message, and before a draft, until it ends.
+    val alerts = conversation.crewAlerts
+    val isAlert = alerts.isNotEmpty()
+    val preview = if (isAlert) crewAlertText(alerts) else conversationPreviewText(conversation)
+    val shownAt = alerts.firstOrNull()?.checkIn?.sentAtMs ?: conversation.latestMessageAt
+    val time = if (shownAt > 0) conversationTimeLabel(shownAt) else ""
     val memberCount = group?.let {
         pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
     }
@@ -301,7 +303,7 @@ private fun ConversationRow(
             },
             modifier = Modifier
                 // Opaque, so that swiping it reveals the action behind it.
-                .background(palette.card)
+                .background(if (isAlert) alertRowColor(palette) else palette.card)
                 .semantics(mergeDescendants = true) {
                     contentDescription = description
                     customActions = menu.map { action ->
@@ -316,12 +318,25 @@ private fun ConversationRow(
             onLongClick = { showsMenu = true },
             onLongClickLabel = stringResource(R.string.conversation_actions),
             details = {
+                if (isAlert) {
+                    Icon(
+                        imageVector = PaperIcons.Siren,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = palette.accentRed
+                    )
+                }
                 Text(
                     text = preview,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (hasDraft) FontWeight.Medium else FontWeight.Normal
+                        fontWeight = when {
+                            isAlert -> FontWeight.SemiBold
+                            hasDraft -> FontWeight.Medium
+                            else -> FontWeight.Normal
+                        }
                     ),
                     color = when {
+                        isAlert -> palette.accentRed
                         hasDraft -> palette.accentOrange
                         isUnread -> palette.ink
                         else -> palette.inkMuted
@@ -344,7 +359,7 @@ private fun ConversationRow(
                 NetworkName(
                     name = if (group != null) name else truncateNickname(name),
                     suffix = suffix,
-                    isEmphasized = isUnread,
+                    isEmphasized = isUnread || isAlert,
                     color = if (isOffline && !isUnread) palette.inkMuted else palette.ink
                 )
                 if (conversation.isPinned) StateGlyph(PaperIcons.Pin)
@@ -352,7 +367,11 @@ private fun ConversationRow(
             }
             MonoLabel(
                 text = time,
-                color = if (isUnread && !conversation.isMuted) palette.accentOrange else palette.inkFaint
+                color = when {
+                    isAlert -> palette.accentRed
+                    isUnread && !conversation.isMuted -> palette.accentOrange
+                    else -> palette.inkFaint
+                }
             )
         }
 
@@ -366,6 +385,10 @@ private fun ConversationRow(
         }
     }
 }
+
+/** A red wash, as on the radar's rows. Opaque, because a swipe action lies behind the row. */
+private fun alertRowColor(palette: PaperPalette): Color =
+    palette.accentRed.copy(alpha = if (palette.isDark) 0.14f else 0.08f).compositeOver(palette.card)
 
 /** Pinned or muted. The row's description and menu say the same in words. */
 @Composable

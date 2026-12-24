@@ -820,6 +820,22 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `a member without a visible name is named after their fingerprint`() {
+        val nameless = alice.person.member().copy(nickname = " ")
+        val invited = BitchatGroup(
+            ByteArray(16), "Trip", 1, listOf(nameless, bob.person.member()), alice.fingerprint
+        )
+        val key = GroupKey(ByteArray(32) { 5 })
+        bob.coordinator.onMessage(
+            message(invited, key, alice.person, "hello", nickname = "\u200B"), viaNostr = true
+        )
+        receive(bob, invited, alice, PendingState.INVITE, key)
+
+        val hello = bob.environment.messages[invited.peerID]!!.single { it.content == "hello" }
+        assertEquals("anon${alice.fingerprint.take(4)}", hello.sender)
+    }
+
+    @Test
     fun `messages from the future and messages without text are not shown`() {
         val group = trip(bob)
         fun receive(content: String, offsetMs: Long) = bob.coordinator.onMessage(
@@ -853,7 +869,7 @@ class GroupCoordinatorTest {
         assertEquals("NOTE-1", received.id)
         assertEquals("NOTE-1", received.wireMessageID)
         assertEquals(BitchatMessageType.Audio, received.type)
-        assertEquals("Sent a voice message", bob.environment.notifications.last())
+        assertEquals(text(R.string.reply_preview_voice), bob.environment.notifications.last())
     }
 
     @Test
@@ -900,7 +916,7 @@ class GroupCoordinatorTest {
         val reaction = MessageReactionCodec.encode("👍", target)
         send(alice, reaction)
         send(alice, reaction)
-        assertEquals(listOf("reacted 👍"), bob.environment.notifications.drop(before))
+        assertEquals(listOf(text(R.string.reaction_preview, "👍")), bob.environment.notifications.drop(before))
         assertEquals(2, bob.environment.messages[group]!!.count { it.content == reaction })
     }
 
@@ -915,7 +931,7 @@ class GroupCoordinatorTest {
         send(bob, reaction)
         send(carol, reaction)
         assertEquals(
-            listOf("reacted 👍", "reacted 👍"),
+            listOf(text(R.string.reaction_preview, "👍"), text(R.string.reaction_preview, "👍")),
             alice.environment.notifications.drop(before)
         )
     }
@@ -935,6 +951,7 @@ class GroupCoordinatorTest {
         val group = trip(bob)
         assertFalse(alice.coordinator.send("  ", group))
         assertFalse(alice.coordinator.send("x".repeat(60_001), group))
+        assertEquals(text(R.string.group_message_too_long), alice.environment.messages[group]?.last()?.content)
         assertFalse(alice.coordinator.send("hi", GroupIds.peerID(ByteArray(16))))
         alice.environment.signingWorks = false
         assertFalse(alice.coordinator.send("hi", group))

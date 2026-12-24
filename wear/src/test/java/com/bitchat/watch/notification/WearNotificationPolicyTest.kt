@@ -12,7 +12,7 @@ class WearNotificationPolicyTest {
         assertFalse(
             WearNotificationPolicy.shouldNotifyPrivateMessage(
                 senderPeerID = "peer-a",
-                senderIsSystem = true,
+                isAppNotice = true,
                 appInForeground = false,
                 openDmPeer = null
             )
@@ -24,7 +24,7 @@ class WearNotificationPolicyTest {
         assertFalse(
             WearNotificationPolicy.shouldNotifyPrivateMessage(
                 senderPeerID = "peer-a",
-                senderIsSystem = false,
+                isAppNotice = false,
                 appInForeground = true,
                 openDmPeer = "peer-a"
             )
@@ -36,7 +36,7 @@ class WearNotificationPolicyTest {
         assertTrue(
             WearNotificationPolicy.shouldNotifyPrivateMessage(
                 senderPeerID = "peer-a",
-                senderIsSystem = false,
+                isAppNotice = false,
                 appInForeground = false,
                 openDmPeer = "peer-a"
             )
@@ -48,7 +48,7 @@ class WearNotificationPolicyTest {
         assertTrue(
             WearNotificationPolicy.shouldNotifyPrivateMessage(
                 senderPeerID = "peer-a",
-                senderIsSystem = false,
+                isAppNotice = false,
                 appInForeground = true,
                 openDmPeer = "peer-b"
             )

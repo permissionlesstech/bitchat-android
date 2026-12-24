@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ادائیگی</string>
     <string name="cashu_copy_token">ٹوکن کاپی کریں</string>
     <string name="cashu_redeem_wallet">والٹ میں وصول کریں</string>
-    <string name="cashu_redeem_web">ویب پر وصول کریں</string>
+    <string name="cashu_no_wallet_title">کوئی Cashu والٹ نہیں ملا</string>
+    <string name="cashu_no_wallet_message">Cashu کو سپورٹ کرنے والی والٹ ایپ انسٹال کریں، یا ٹوکن کاپی کر کے کہیں اور وصول کریں۔ جس کے پاس ٹوکن ہو وہ اسے خرچ کر سکتا ہے۔</string>
     <string name="cashu_ticket_label">ای کیش</string>
     <string name="nickname_hint">عرفی نام</string>
     <string name="channel_password_hint">پاس ورڈ</string>
@@ -81,6 +82,7 @@
     <string name="group_cannot_demote_creator">گروپ بنانے والا ہمیشہ ایڈمن رہتا ہے</string>
     <string name="group_unavailable">یہ نجی گروپ دستیاب نہیں</string>
     <string name="group_send_failed">پیغام انکرپٹ نہیں ہو سکا</string>
+    <string name="group_message_too_long">نہیں بھیجا گیا: نجی گروپ کے لیے پیغام بہت لمبا ہے</string>
     <string name="message_not_delivered_retry">نہیں پہنچا · دوبارہ کوشش کے لیے ٹیپ کریں</string>
     <string name="media_retry_file_gone">دوبارہ نہیں بھیجا جا سکتا: فائل اب اس فون پر نہیں ہے۔</string>
     <string name="group_message_not_delivered">نہیں پہنچا</string>
@@ -95,11 +97,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s نے SOS بھیجا ہے</string>
     <string name="crew_alert_need_help">%1$s کو مدد چاہیے</string>
-    <string name="crew_alert_share_to_see">راستہ دیکھنے کے لیے اپنا مقام شیئر کریں۔</string>
+    <string name="crew_alert_show_position">راستہ دیکھنے کے لیے میرا مقام دکھائیں</string>
+    <string name="crew_show_position">میرا مقام دکھائیں</string>
+    <string name="crew_show_position_note">صرف اس فون پر۔ شیئر نہیں ہوتا۔</string>
+    <string name="crew_offer_share_title">اپنا مقام شیئر کریں؟</string>
+    <string name="crew_offer_share_text">تاکہ #%1$s آپ کو ڈھونڈ سکے۔ آپ کسی بھی وقت روک سکتے ہیں۔</string>
+    <string name="crew_offer_share_confirm">شیئر کریں</string>
+    <string name="crew_location_needs_precise">درست مقام درکار ہے۔</string>
     <string name="crew_alert_battery">بیٹری %1$d%%</string>
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار کو آپ کے فون کے ساتھ گھماتا ہے</string>
-    <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔ فاصلے دیکھنے کے لیے اپنا بھی شیئر کریں۔</string>
+    <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔</string>
     <string name="crew_radar_center_local">مرکز آپ ہیں · شیئر نہیں ہو رہا</string>
     <string name="crew_radar_center_member">%1$s سے فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ساتھیوں کے درمیان</string>
@@ -233,6 +241,8 @@
     <string name="command_pass_next">نیا پاس ورڈ لکھیں، پھر بھیجیں</string>
     <string name="erase_everything">سب کچھ مٹائیں</string>
     <string name="chat_empty_mesh">ابھی قریب کوئی نہیں</string>
+    <string name="chat_empty_mesh_next">قریب کسی سے bitchat کھولنے کو کہیں، یا کسی چینل میں انٹرنیٹ پر بات کریں۔</string>
+    <string name="chat_empty_mesh_channels">چینلز کھولیں</string>
     <string name="chat_empty">ابھی کوئی پیغام نہیں</string>
     <string name="chat_empty_private">سلام کہیں</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -240,6 +250,24 @@
     <string name="channels_teleport_subtitle">نقشے پر جگہ چنیں یا geohash لکھیں</string>
 
     <string name="skip">ابھی نہیں</string>
+    <string name="first_hop_no_signal">سگنل نہیں</string>
+    <string name="first_hop_hi">سلام</string>
+    <string name="first_hop_reply">سلام!</string>
+    <string name="first_hop_hops">4 ہاپ ✓✓</string>
+    <string name="first_hop_send_title">سگنل نہیں؟\nپھر بھی سلام کہیں۔</string>
+    <string name="first_hop_send_body">آپ کے آس پاس فون موجود ہیں۔</string>
+    <string name="first_hop_send_keep_holding">بٹن بھرنے تک دبائے رکھیں۔</string>
+    <string name="first_hop_sending">ایک فون سے دوسرے فون تک جا رہا ہے۔</string>
+    <string name="first_hop_send_action">بھیجنے کے لیے دبائے رکھیں</string>
+    <string name="first_hop_delivered_title">انٹرنیٹ کے بغیر\nپہنچ گیا۔</string>
+    <string name="first_hop_delivered_body">آپ کے آس پاس کے فونز نے اسے آگے پہنچایا۔</string>
+    <string name="first_hop_next">اگلا</string>
+    <string name="first_hop_name_title">لوگ آپ کو کس نام سے پکاریں؟</string>
+    <string name="first_hop_name_body">نہ فون نمبر، نہ اکاؤنٹ۔</string>
+    <string name="first_hop_name_action">یہ میں ہوں</string>
+    <string name="first_hop_live_title">اب سچ مچ آزمائیں</string>
+    <string name="first_hop_live_body">bitchat آپ کے آس پاس کے فون ڈھونڈنے کے لیے Bluetooth استعمال کرتا ہے۔</string>
+    <string name="first_hop_live_action">قریبی چیٹ آن کریں</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">پیغامات: %1$d · لوگ: %2$d</string>
@@ -300,8 +328,8 @@
     <string name="cd_delivery_partial">پیغام جا رہا ہے، %2$d میں سے %1$d حصے پہنچ گئے</string>
     <string name="a11y_incoming_message">%1$s کا نیا پیغام: %2$s</string>
     <string name="a11y_incoming_voice_message">صوتی پیغام</string>
-    <string name="offline_not_in_mesh">آف لائن · میش میں نہیں</string>
-    <string name="offline_reachable_via_nostr">میش سے آف لائن · Nostr دستیاب</string>
+    <string name="offline_not_in_mesh">قریب نہیں</string>
+    <string name="offline_reachable_via_nostr">انٹرنیٹ کے ذریعے</string>
     <string name="delete">حذف کریں</string>
     <string name="clear">صاف کریں</string>
     <string name="loading_conversations">نجی گفتگو لوڈ ہو رہی ہے…</string>
@@ -381,13 +409,12 @@
     <string name="wipe_incomplete_retrying">مٹایا جا رہا ہے…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 کھولیں / محفوظ کریں</string>
     <string name="cd_save_current_image">موجودہ تصویر محفوظ کریں</string>
+    <string name="cd_share_photo">تصویر شیئر کریں</string>
     <string name="cd_close">بند کریں</string>
-    <string name="toast_image_saved">تصویر ڈاؤن لوڈز میں محفوظ ہو گئی</string>
-    <string name="toast_failed_to_save_image">تصویر محفوظ نہیں ہو سکی</string>
+    <string name="toast_saved_to_downloads">ڈاؤن لوڈز میں محفوظ ہو گیا</string>
+    <string name="toast_not_saved">محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔</string>
     <string name="cd_image_index_of">تصویر، %2$d میں سے %1$d</string>
-    <string name="cd_pick_file">فائل منتخب کریں</string>
 
     <!-- About sheet -->
     <string name="about_tagline">اپنی ٹولی کی چیٹ</string>
@@ -451,7 +478,6 @@
     <string name="about_debug_settings">ڈیبگ سیٹنگز</string>
     <string name="about_footer">اوپن سورس • پرائیویسی پہلے • غیر مرکزی</string>
     <string name="close_plain">بند کریں</string>
-    <string name="cancel_lower">منسوخ کریں</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat شیئر کریں</string>
@@ -469,13 +495,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">شیئر کے لیے تیار • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% ڈاؤن لوڈ ہو گیا</string>
-    <string name="prepare_apk_source_installed">شیئر ہونے والی فائل: یہ انسٹال شدہ APK</string>
-    <string name="prepare_apk_source_installed_arm64">شیئر ہونے والی فائل: یہ انسٹال شدہ APK • صرف ARM64 آلات</string>
-    <string name="prepare_apk_source_downloaded">شیئر ہونے والی فائل: ڈاؤن لوڈ کیا گیا تصدیق شدہ یونیورسل APK</string>
-    <string name="prepare_apk_update_available">ورژن %1$s دستیاب ہے۔ آپ یہی APK شیئر کرتے رہ سکتے ہیں یا اپ ڈیٹ ڈاؤن لوڈ کر سکتے ہیں۔</string>
+    <string name="prepare_apk_source_installed">اس فون کا ورژن</string>
+    <string name="prepare_apk_source_installed_arm64">اس فون کا ورژن، صرف نئے فونز کے لیے</string>
+    <string name="prepare_apk_source_downloaded">ڈاؤن لوڈ کیا ہوا ورژن، ہر فون کے لیے</string>
+    <string name="prepare_apk_update_available">ورژن %1$s دستیاب ہے۔ آپ یہی ورژن شیئر کرتے رہ سکتے ہیں یا اپ ڈیٹ ڈاؤن لوڈ کر سکتے ہیں۔</string>
     <string name="prepare_apk_update_warning">نیا ورژن دستیاب ہے</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">یونیورسل APK ڈاؤن لوڈ کریں</string>
+    <string name="prepare_apk_get_universal">ہر فون کے لیے ورژن ڈاؤن لوڈ کریں</string>
     <string name="prepare_apk_retry">دوبارہ ڈاؤن لوڈ کریں</string>
     <string name="prepare_apk_status_downloading">ڈاؤن لوڈ ہو رہا ہے… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -487,10 +513,10 @@
     <string name="prepare_apk_phase_verifying_signature">دستخط کی تصدیق ہو رہی ہے…</string>
     <string name="prepare_apk_stop">ڈاؤن لوڈ روکیں</string>
     <string name="prepare_apk_button_delete">حذف کریں</string>
-    <string name="prepare_apk_dialog_title">یونیورسل APK ڈاؤن لوڈ کریں؟</string>
-    <string name="prepare_apk_update_dialog_title">نیا یونیورسل APK ڈاؤن لوڈ کریں؟</string>
-    <string name="prepare_apk_dialog_message_unknown_size">اس سے مقررہ ذریعے سے تصدیق شدہ یونیورسل APK ڈاؤن لوڈ ہوگا۔ یہ صرف ایک بار کرنا ہے۔</string>
-    <string name="prepare_apk_update_dialog_message">ورژن %1$s GitHub پر دستیاب ہے (%2$d MB)۔ ڈاؤن لوڈ کے دوران بھی آپ موجودہ APK شیئر کر سکتے ہیں۔</string>
+    <string name="prepare_apk_dialog_title">ایپ ڈاؤن لوڈ کریں؟</string>
+    <string name="prepare_apk_update_dialog_title">نیا ورژن ڈاؤن لوڈ کریں؟</string>
+    <string name="prepare_apk_dialog_message_unknown_size">bitchat کا وہ ورژن ڈاؤن لوڈ ہوگا جو ہر فون پر چلتا ہے۔ یہ صرف ایک بار کرنا ہوگا۔</string>
+    <string name="prepare_apk_update_dialog_message">ورژن %1$s GitHub پر دستیاب ہے (%2$d MB)۔ ڈاؤن لوڈ کے دوران بھی آپ موجودہ ورژن شیئر کر سکتے ہیں۔</string>
     <string name="prepare_apk_dialog_confirm">ڈاؤن لوڈ کریں</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -498,31 +524,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s نے عارضی طور پر درخواستیں محدود کر دی ہیں۔ بعد میں دوبارہ کوشش کریں۔</string>
-    <string name="prepare_apk_error_no_universal">%1$s پر ابھی یونیورسل APK موجود نہیں۔</string>
+    <string name="prepare_apk_error_no_universal">%1$s پر اس وقت ایپ ڈاؤن لوڈ کے لیے دستیاب نہیں۔</string>
     <string name="prepare_apk_error_http">%1$s سے ڈاؤن لوڈ ناکام: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">ڈاؤن لوڈ ناکام رہا۔ دوبارہ کوشش کریں۔</string>
     <string name="prepare_apk_error_storage_needed">اسٹوریج کافی نہیں: %1$s MB درکار، %2$s MB خالی۔</string>
-    <string name="prepare_apk_error_no_sources">APK ڈاؤن لوڈ کا کوئی ذریعہ مقرر نہیں۔</string>
     <string name="prepare_apk_error_tor_connecting">Tor ابھی جڑ رہا ہے۔ جب تیار ہو جائے تو دوبارہ کوشش کریں۔</string>
-    <string name="prepare_apk_error_no_url">%1$s پر APK کا کوئی قابلِ استعمال URL نہیں۔</string>
     <string name="prepare_apk_error_unreachable">%1$s سے رابطہ نہیں ہو سکا۔</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s نے ایک غیر محفوظ URL پر بھیج دیا۔</string>
     <string name="prepare_apk_error_resume_rejected">%1$s نے محفوظ کردہ جگہ سے ڈاؤن لوڈ جاری رکھنے سے انکار کر دیا۔ اگلی کوشش میں ڈاؤن لوڈ شروع سے ہوگا۔</string>
     <string name="prepare_apk_error_incomplete">%1$s سے ڈاؤن لوڈ پورا ہونے سے پہلے رک گیا۔ اسے وہیں سے جاری رکھا جا سکتا ہے۔</string>
     <string name="prepare_apk_error_invalid_resume">%1$s نے ڈاؤن لوڈ جاری رکھنے کا غلط جواب دیا۔ اگلی کوشش میں ڈاؤن لوڈ شروع سے ہوگا۔</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s سے ملنے والے APK پر bitchat کی قابلِ اعتماد ریلیز کلید کے دستخط نہیں ہیں۔</string>
-    <string name="prepare_apk_error_not_universal">%1$s نے مطلوبہ یونیورسل APK کے بجائے کسی خاص آرکیٹیکچر کا APK دیا۔</string>
-    <string name="prepare_apk_error_apk_unreadable">ڈاؤن لوڈ کیا گیا APK پڑھا نہیں جا سکا۔</string>
-    <string name="prepare_apk_error_not_bitchat">ڈاؤن لوڈ کی گئی فائل bitchat کا APK نہیں ہے۔</string>
-    <string name="prepare_apk_error_no_version">ڈاؤن لوڈ کیے گئے APK میں ورژن کی معلومات نہیں ہیں۔</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s کی فائل پر bitchat کے دستخط نہیں ہیں۔</string>
+    <string name="prepare_apk_error_unusable">ڈاؤن لوڈ کی گئی فائل استعمال نہیں ہو سکتی۔</string>
     <string name="prepare_apk_error_source_failed">%1$s سے ڈاؤن لوڈ ناکام رہا۔</string>
-    <string name="prepare_apk_error_all_sources">APK کے تمام مقررہ ذرائع ناکام رہے۔</string>
-    <string name="prepare_apk_delete_confirm">محفوظ شدہ APK حذف کریں؟</string>
+    <string name="prepare_apk_error_all_sources">ایپ ڈاؤن لوڈ نہیں ہو سکی۔ بعد میں دوبارہ کوشش کریں۔</string>
+    <string name="prepare_apk_delete_confirm">ڈاؤن لوڈ کی گئی ایپ حذف کریں؟</string>
     <string name="prepare_apk_delete_message">اس سے تقریباً %1$d MB جگہ خالی ہوگی۔</string>
     <string name="prepare_apk_download_interrupted">ڈاؤن لوڈ رک گیا</string>
     <string name="prepare_apk_download_cancelled">ڈاؤن لوڈ منسوخ ہو گیا</string>
-    <string name="apk_download_notification_title">یونیورسل APK ڈاؤن لوڈ ہو رہا ہے</string>
-    <string name="apk_download_channel_name">APK ڈاؤن لوڈز</string>
+    <string name="apk_download_notification_title">bitchat ڈاؤن لوڈ ہو رہی ہے</string>
+    <string name="apk_download_channel_name">ایپ ڈاؤن لوڈز</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">ہاٹ اسپاٹ سے شیئر کریں</string>
@@ -534,9 +555,9 @@
     <string name="hotspot_disconnect_confirm">منقطع کر کے شروع کریں</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">براہ راست Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">براہ راست Bluetooth</string>
-    <string name="cd_routed_mesh">میش کے ذریعے</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi کے ذریعے قریب</string>
+    <string name="cd_direct_bluetooth">Bluetooth کے ذریعے قریب</string>
+    <string name="cd_routed_mesh">دوسرے فونز کے ذریعے قریب</string>
     <string name="cd_open_map">نقشہ کھولیں</string>
     <string name="cd_remove_bookmark">بک مارک ہٹائیں</string>
     <string name="notification_action_quit_bitchat">bitchat بند کریں</string>
@@ -551,7 +572,6 @@
     <string name="cd_cancel">منسوخ کریں</string>
     <string name="cd_link">لنک</string>
     <string name="cd_record_voice">وائس نوٹ ریکارڈ کریں</string>
-    <string name="cd_pick_media">میڈیا منتخب کریں</string>
 
     <string name="image_unavailable">تصویر دستیاب نہیں</string>
     <string name="remote_media_photo">تصویر</string>
@@ -574,8 +594,6 @@
     <string name="unknown">نامعلوم</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">اس پیغام یا صارف کے لیے ایکشن منتخب کریں</string>
-    <string name="choose_action_user">اس صارف کے لیے ایکشن منتخب کریں</string>
     <string name="action_reply_title">جواب دیں</string>
     <string name="reply_banner_title">\@%1$s کو جواب</string>
     <string name="cd_cancel_reply">جواب منسوخ کریں</string>
@@ -588,12 +606,11 @@
     <string name="reply_preview_file">فائل</string>
     <string name="reply_preview_video">ویڈیو</string>
     <string name="action_save_photo_title">تصویر محفوظ کریں</string>
+    <string name="action_save_file_title">فائل محفوظ کریں</string>
+    <string name="action_view_profile">پروفائل دیکھیں</string>
     <string name="action_copy_message_title">پیغام کاپی کریں</string>
-    <string name="action_copy_message_subtitle">اس پیغام کو کلپ بورڈ پر کاپی کریں</string>
     <string name="action_block_title">%1$s کو بلاک کریں</string>
-    <string name="action_block_subtitle">اس صارف کے تمام پیغامات بلاک کریں</string>
     <string name="action_private_message_title">%1$s کو پیغام بھیجیں</string>
-    <string name="action_private_message_subtitle">نجی پیغام بھیجیں</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">چینلز</string>
@@ -608,14 +625,12 @@
     <string name="section_on_location">اسی جگہ موجود</string>
     <string name="section_teleported_in">ٹیلی پورٹ ہو کر آئے</string>
 
-    <string name="location_permission_denied">مقام کی اجازت نہیں دی گئی۔ مقامی چینلز استعمال کرنے کے لیے سیٹنگز میں اجازت دیں۔</string>
 
     <string name="finding_nearby_channels">قریبی چینلز تلاش ہو رہے ہیں…</string>
     <string name="bookmarked">بک مارک شدہ</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">ٹیلی پورٹ</string>
     <string name="disable_location_services">مقام تک رسائی ہٹائیں</string>
-    <string name="enable_location_services">مقام کی سروسز آن کریں</string>
     <string name="location_level_block">بلاک</string>
     <string name="location_level_neighborhood">محلہ</string>
     <string name="location_level_city">شہر</string>
@@ -723,7 +738,7 @@
     <string name="place_feed_picker_bookmarks">بک مارک شدہ</string>
     <string name="place_feed_picker_custom">کوئی بھی geohash</string>
     <string name="place_feed_picker_invalid">یہ geohash درست نہیں</string>
-    <string name="place_feed_picker_open">کھولیں</string>
+    <string name="action_open">کھولیں</string>
     <string name="place_feed_enable_location">میرا مقام استعمال کریں</string>
     <string name="place_feed_enable_location_desc">اسی آلے پر رہتا ہے</string>
     <string name="place_feed_settings_title">سیٹنگز</string>
@@ -814,6 +829,7 @@
     <string name="verify_tab_my_qr">میرا QR</string>
     <string name="verify_tab_scan">اسکین</string>
     <string name="verify_my_qr_title">میری تصدیق کے لیے اسکین کریں</string>
+    <string name="qr_enlarge">بڑا کرنے کے لیے ٹیپ کریں</string>
     <string name="verify_scan_prompt_friend">کسی اور کا QR اسکین کریں</string>
     <string name="verify_scan_someone">کسی اور کا QR اسکین کریں</string>
     <string name="verify_remove">تصدیق ہٹائیں</string>
@@ -854,23 +870,13 @@
     <string name="debug_role_client">بطور کلائنٹ (ہم جڑتے ہیں)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">مقام کی سروسز درکار ہیں</string>
-    <string name="background_location_settings_tip">اگلی اسکرین پر “ہر وقت اجازت دیں” منتخب کریں۔</string>
     <string name="open_location_settings">مقام کی سیٹنگز کھولیں</string>
-    <string name="location_services_unavailable">مقام کی سروسز دستیاب نہیں</string>
-    <string name="enable_bluetooth">Bluetooth آن کریں</string>
-    <string name="bluetooth_not_supported">Bluetooth سپورٹ نہیں</string>
-    <string name="continue_btn">جاری رکھیں</string>
-    <string name="initializing_mesh_network">میش نیٹ ورک شروع ہو رہا ہے</string>
     <string name="setup_not_complete">سیٹ اپ مکمل نہیں ہوا</string>
     <string name="try_again">دوبارہ کوشش کریں</string>
     <string name="open_settings">سیٹنگز کھولیں</string>
-    <string name="grant_permissions">اجازتیں دیں</string>
     <string name="you_suffix">" (آپ)"</string>
     <string name="type_a_message_placeholder">پیغام لکھیں…</string>
     <string name="mention">ذکر کریں</string>
-    <string name="media_type_image">تصویر</string>
-    <string name="media_type_file">فائل</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s ردعمل دیا</string>
@@ -897,20 +903,6 @@
     <string name="cd_pause_voice">روکیں</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">کوئی ٹریکنگ نہیں۔ Bluetooth چیٹس آف لائن رہتی ہیں؛ geohash چیٹس انٹرنیٹ استعمال کرتی ہیں۔</string>
-    <string name="location_privacy_note">bitchat کبھی آپ کا مقام ٹریک نہیں کرتا۔</string>
-    <string name="perm_granted">اجازت مل گئی</string>
-    <string name="perm_nearby_devices_desc">Bluetooth پر قریبی لوگوں سے چیٹ کریں۔</string>
-    <string name="perm_location_desc">Bluetooth آلات تلاش کرنے کے لیے Android کو یہ اجازت درکار ہے۔</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi پر قریبی لوگوں سے چیٹ کریں۔</string>
-    <string name="perm_background_location_desc">ایپ بند ہو تب بھی لوگوں کو تلاش کریں۔</string>
-    <string name="perm_notifications_desc">نجی پیغام آنے پر آپ کو پتا چل جائے۔</string>
-    <string name="perm_background_activity_desc">ایپ بند ہو تب بھی میش کنکشنز برقرار رکھیں۔</string>
-    <string name="perm_type_nearby_devices">قریبی آلات</string>
-    <string name="perm_type_precise_location">درست مقام</string>
-    <string name="perm_type_background_location">پس منظر میں مقام</string>
-    <string name="perm_type_notifications">اطلاعات</string>
-    <string name="perm_type_background_activity">پس منظر کی سرگرمی</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">چینل کا پاس ورڈ درج کریں</string>
@@ -920,7 +912,7 @@
     <string name="cancel">منسوخ کریں</string>
     <string name="tor_not_available_in_this_build">ایپ کے اس بلڈ میں Tor دستیاب نہیں</string>
     <string name="checking">جانچ ہو رہی ہے…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK تیار نہیں۔ پہلے اسے تیار کریں۔</string>
+    <string name="apk_not_ready_please_prepare_it_first">ایپ ابھی شیئر کرنے کے لیے تیار نہیں۔ پہلے اسے ڈاؤن لوڈ کریں۔</string>
 
     <!-- Plurals -->
 
@@ -929,7 +921,6 @@
         <item quantity="other">%d لوگ</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth تجویز کیا جاتا ہے</string>
     <string name="about_language">زبان</string>
     <string name="about_app_language">ایپ کی زبان</string>
     <string name="about_system_default">سسٹم ڈیفالٹ</string>
@@ -950,6 +941,8 @@
     <string name="walkie_title">واکی ٹاکی</string>
     <string name="cd_open_walkie">واکی ٹاکی کھولیں</string>
     <string name="walkie_nearby_count">قریب: %1$d</string>
+    <string name="walkie_online_count">آن لائن: %1$d</string>
+    <string name="walkie_nearby_and_online_count">قریب: %1$d · آن لائن: %2$d</string>
     <string name="walkie_hold_to_talk">دبائے رکھیں اور بولیں</string>
     <string name="walkie_on_air">آن ایئر</string>
     <string name="walkie_recording">ریکارڈ ہو رہا ہے</string>
@@ -968,9 +961,31 @@
     <string name="walkie_a11y_next_channel">اگلا چینل</string>
     <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
     <string name="walkie_alone_title">ابھی کوئی رینج میں نہیں</string>
+    <string name="walkie_alone_hint">قریب کسی سے bitchat کھولنے کو کہیں۔ ان کے نظر آتے ہی آپ بات کر سکتے ہیں۔</string>
+    <string name="nearby_card_title">قریبی چیٹ آن کریں</string>
+    <string name="nearby_card_body">بلوٹوتھ کے ذریعے اپنے آس پاس کے لوگوں کو پیغام بھیجیں۔ انٹرنیٹ کی ضرورت نہیں۔</string>
+    <string name="nearby_card_location_note">بلوٹوتھ آلات تلاش کرنے کے لیے Android کو مقام تک رسائی بھی درکار ہے۔ bitchat کبھی آپ کو ٹریک نہیں کرتا۔</string>
+    <string name="nearby_off">قریبی چیٹ بند ہے</string>
+    <string name="nearby_bluetooth_off">بلوٹوتھ بند ہے</string>
+    <string name="nearby_location_off">مقام بند ہے</string>
+    <string name="turn_on">آن کریں</string>
+    <string name="location_use_precise">درست مقام استعمال کریں</string>
+    <string name="location_approximate_desc">مقام تخمینی ہے، اس لیے چھوٹے چینل غلط ہو سکتے ہیں۔</string>
+    <string name="not_now">ابھی نہیں</string>
+    <string name="prompt_notifications">کیا آپ جاننا چاہتے ہیں جب %1$s جواب دے؟</string>
+    <string name="prompt_notifications_group">کیا آپ جاننا چاہتے ہیں جب کوئی %1$s میں لکھے؟</string>
+    <string name="prompt_notifications_messages">کیا آپ جاننا چاہتے ہیں جب %1$s آپ کو پیغام بھیجے؟</string>
+    <string name="prompt_notifications_mentions">کیا آپ جاننا چاہتے ہیں جب کوئی آپ کا ذکر کرے؟</string>
+    <string name="prompt_notifications_crew">کیا آپ جاننا چاہتے ہیں جب %1$s میں کسی کو مدد چاہیے ہو؟</string>
+    <string name="prompt_background_activity">bitchat بند ہونے پر بھی رابطے میں رہیں؟</string>
+    <string name="location_find_chats_desc">اپنے آس پاس کی چیٹس تلاش کریں</string>
+    <string name="permissions_title">اجازتیں</string>
+    <string name="permission_settings_hint">اجازتیں پر تھپتھپائیں، پھر %1$s</string>
+    <string name="notifications_off">اطلاعات بند ہیں</string>
+    <string name="background_restricted">بند ہونے پر Android bitchat کو روک سکتا ہے</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">میش پُل</string>
-    <string name="about_mesh_bridge_desc">قریب کے الگ الگ میش کو انٹرنیٹ سے جوڑتا ہے اور آف لائن پیئرز کو مقامی چینلز کے لیے انٹرنیٹ فراہم کرتا ہے</string>
+    <string name="about_mesh_bridge_desc">قریب کے فونز کے گروپوں کو انٹرنیٹ سے جوڑتا ہے اور انٹرنیٹ کے بغیر فونز کو مقامی چینلز استعمال کرنے دیتا ہے</string>
     <string name="about_mesh_bridge_cell">ملاپ کا خانہ: %1$s</string>
     <string name="about_mesh_bridge_no_cell">ابھی ملاپ کا کوئی خانہ نہیں — مقام کی اجازت یا قریب میں پُل والا کوئی پیئر درکار ہے</string>
     <string name="bridge_people_section_title">پُل کے پار</string>
@@ -980,6 +995,21 @@
     <string name="bridge_scope_nearby_only">صرف قریب</string>
     <string name="cd_bridged_message">میش پُل کے پار سے آیا</string>
     <string name="cd_bridged_peers">پُل کے پار لوگ: %1$d</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">bitchat ڈاؤن لوڈ کریں</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">انٹرنیٹ کی ضرورت نہیں</string>
+    <string name="hotspot_page_steps_title">ڈاؤن لوڈ کے بعد</string>
+    <string name="hotspot_page_step_1_title">فائل کھولیں</string>
+    <string name="hotspot_page_step_1_body">یہ آپ کے براؤزر کے ڈاؤن لوڈز میں ہے۔</string>
+    <string name="hotspot_page_step_2_title">اگر Android پوچھے تو اجازت دیں</string>
+    <string name="hotspot_page_step_2_body">اپنے براؤزر کے لیے “نامعلوم ایپس انسٹال کریں” کو فعال کریں۔</string>
+    <string name="hotspot_page_step_3_title">“انسٹال کریں” پر ٹیپ کریں</string>
+    <string name="hotspot_page_step_3_body">پھر bitchat کھولیں اور سلام کہیں۔</string>
+    <string name="hotspot_page_note_title">bitchat پہلے سے موجود ہے؟</string>
+    <string name="hotspot_page_note_body">شاید پہلے اسے اَن انسٹال کرنا پڑے۔ اس سے اس کے پیغامات حذف ہو جاتے ہیں۔</string>
+    <string name="hotspot_page_apk_missing">APK فائل نہیں ملی</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat شیئر کریں</string>
@@ -1015,12 +1045,89 @@
     <string name="hotspot_instructions_2">اپنے آلے پر ویب براؤزر کھولیں</string>
     <string name="hotspot_instructions_3">اوپر دیا گیا URL کھولیں یا QR کوڈ اسکین کریں</string>
     <string name="hotspot_instructions_4">“Download bitchat” پر ٹیپ کریں</string>
-    <string name="hotspot_instructions_5">ڈاؤن لوڈ کیا گیا APK انسٹال کریں</string>
+    <string name="hotspot_instructions_5">ڈاؤن لوڈ کی گئی ایپ انسٹال کریں</string>
     <string name="hotspot_error_title">خرابی</string>
     <string name="cd_cancel_recording">ریکارڈنگ منسوخ کریں</string>
-    <string name="voice_slide_to_cancel">سلائیڈ کر کے منسوخ کریں</string>
     <string name="voice_live_label">لائیو</string>
     <string name="file_too_large_to_send">%1$s نہیں بھیجا جا سکتا: فائل بہت بڑی ہے (%2$d MB، زیادہ سے زیادہ %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">کیمرا</string>
+    <string name="cd_attach">منسلک کریں</string>
+    <string name="attachment_to">%1$s کو</string>
+    <string name="attachment_to_nearby">قریب موجود سب کو</string>
+    <string name="media_waiting_for">%1$s سے رابطہ ہو رہا ہے…</string>
+    <string name="media_not_sent">یہ بھیجا نہیں جا سکا۔ دوبارہ کوشش کریں۔</string>
+    <string name="voice_seconds_left">%1$d سیکنڈ باقی</string>
+    <string name="voice_recording_full">بھر گیا۔ بھیجنے کے لیے چھوڑیں</string>
+    <string name="voice_hold_to_record">ریکارڈ کرنے کے لیے دبائے رکھیں</string>
+    <string name="composer_photo_unreadable">یہ تصویر نہیں کھل سکتی۔</string>
+    <string name="composer_camera_unavailable">کیمرا نہیں کھل سکتا۔</string>
+    <string name="composer_camera_blocked">کیمرے کی اجازت بند ہے۔</string>
+    <string name="composer_file_unreadable">یہ فائل نہیں کھل سکتی۔</string>
+    <string name="composer_file_too_large">یہ فائل بہت بڑی ہے۔ حد %1$d MB ہے۔</string>
+    <string name="composer_microphone_blocked">مائیکروفون کی اجازت بند ہے۔</string>
+    <string name="composer_recording_failed">ریکارڈنگ نہیں ہو سکی۔ دوبارہ کوشش کریں۔</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s چھوڑیں؟</string>
+    <string name="channel_leave_text">اس کے پیغامات اس ڈیوائس سے حذف ہو جائیں گے۔ آپ بعد میں دوبارہ شامل ہو سکتے ہیں۔</string>
+    <string name="verify_remove_title">تصدیق ہٹائیں؟</string>
+    <string name="verify_remove_text">%1$s اب تصدیق شدہ نہیں دکھے گا۔ واپس لانے کے لیے دوبارہ تصدیق کرنی ہوگی۔</string>
+    <string name="cd_messages_alert">پیغامات، کسی کو مدد چاہیے</string>
+    <string name="notification_reply_not_sent_title">%1$s کو جواب نہیں بھیجا گیا</string>
+    <string name="place_feed_photo_open">تصویر کھولیں</string>
+    <string name="place_feed_copy_text">متن کاپی کریں</string>
+    <string name="place_feed_error_not_posted">یہ پوسٹ نہیں ہوا۔ آپ کا متن یہیں ہے۔</string>
+    <string name="place_feed_error_pow">پروف آف ورک میں بہت وقت لگا۔ کم مشکل درجہ آزمائیں۔</string>
+    <string name="place_feed_error_reaction">آپ کا ردعمل نہیں بھیجا گیا۔</string>
+    <string name="place_feed_error_not_deleted">یہ حذف نہیں ہوا۔</string>
+    <string name="place_feed_offline_title">آپ آف لائن ہیں</string>
+    <string name="place_feed_offline_body">انٹرنیٹ سے جڑتے ہی پوسٹس لوڈ ہوں گی۔</string>
+    <string name="location_not_found_yet">آپ کا مقام ابھی تک نہیں ملا۔</string>
+    <string name="verify_scan_not_a_code">یہ درست bitchat کوڈ نہیں ہے۔</string>
+    <string name="verify_scan_expired">اس کوڈ کی میعاد ختم ہو گئی ہے۔ نیا کوڈ بھی کام نہ کرے تو دونوں فونز کا وقت دیکھیں۔</string>
+    <string name="verify_scan_own_code">یہ آپ کا اپنا کوڈ ہے۔</string>
+    <string name="verify_scan_not_connected">%1$s آپ سے جڑا نہیں ہے۔ قریب جا کر دوبارہ اسکین کریں۔</string>
+    <string name="verify_scan_checking">%1$s کا کوڈ جانچا جا رہا ہے…</string>
+    <string name="verify_scan_no_answer">%1$s سے جواب نہیں ملا۔ کوڈ دوبارہ اسکین کریں۔</string>
+    <string name="cmd_usage">استعمال: %1$s</string>
+    <string name="cmd_joined_channel">آپ چینل %1$s میں شامل ہو گئے</string>
+    <string name="cmd_chat_started">%1$s کے ساتھ نجی چیٹ شروع ہو گئی</string>
+    <string name="cmd_name_ambiguous">“%1$s” نام کے ایک سے زیادہ لوگ ہیں؛ لوگوں کی فہرست میں نام کے بعد والا #xxxx شامل کریں</string>
+    <string name="cmd_who">ابھی یہاں: %1$s</string>
+    <string name="cmd_who_nobody">ابھی یہاں کوئی اور نہیں ہے</string>
+    <string name="cmd_pass_no_channel">پاس ورڈ رکھنے کے لیے پہلے کوئی چینل کھولیں</string>
+    <string name="cmd_pass_not_creator">صرف چینل بنانے والا اس کا پاس ورڈ رکھ سکتا ہے</string>
+    <string name="cmd_pass_changed">چینل %1$s کا پاس ورڈ بدل گیا</string>
+    <string name="cmd_no_channels">آپ کسی چینل میں شامل نہیں ہیں</string>
+    <string name="cmd_channels">آپ کے چینلز: %1$s</string>
+    <string name="cmd_pay_invalid">یہ درست cashu ٹوکن نہیں، اس لیے نہیں بھیجا گیا</string>
+    <string name="cmd_pay_confirm">یہاں کوئی بھی یہ cashu ٹوکن کیش کر سکتا ہے۔ پھر بھی بھیجنے کے لیے لکھیں: %1$s</string>
+    <string name="cmd_pay_sent">%1$s بھیج دیا۔ جو پہلے کیش کرے گا اسی کا ہوگا</string>
+    <string name="cmd_unknown">نامعلوم کمانڈ: %1$s۔ تمام کمانڈز دیکھنے کے لیے / لکھیں</string>
+    <string name="channel_join_protected">%1$s میں شامل نہیں ہو سکے: پاس ورڈ والے چینلز ابھی کام نہیں کرتے</string>
+    <string name="channel_send_protected">نہیں بھیجا گیا: پاس ورڈ والے چینلز میں ابھی لکھا نہیں جا سکتا</string>
+    <string name="geohash_not_sent_location">نہیں بھیجا گیا: آپ کا مقام اب دستیاب نہیں۔ وہاں لکھنے کے لیے مقام آن کریں یا اس جگہ پر ٹیلی پورٹ کریں</string>
+    <string name="chat_blocked_person">آپ نے %1$s کو بلاک کیا ہے۔ لکھنے کے لیے ان بلاک کریں</string>
+    <string name="cmd_blocked">%1$s کو بلاک کر دیا</string>
+    <string name="cmd_unblocked">%1$s کو ان بلاک کر دیا</string>
+    <string name="cmd_not_blocked">%1$s بلاک نہیں ہے</string>
+    <string name="cmd_blocked_count">بلاک کیے گئے لوگ: %1$d</string>
+    <string name="favorite_removed_notice">آپ اب %1$s کی پسندیدہ فہرست میں نہیں ہیں۔ Nostr پیغامات تب تک رکے رہیں گے جب تک آپ دونوں ایک دوسرے کو پھر پسندیدہ نہ بنائیں۔</string>
+    <string name="media_error_unreachable">نہیں بھیجا گیا۔ یہ شخص قریب نہیں ہے اور انٹرنیٹ پر بھی رابطہ ممکن نہیں۔</string>
+    <string name="media_error_busy">نہیں بھیجا گیا۔ ایک اور فائل ابھی جا رہی ہے۔ تھوڑی دیر بعد کوشش کریں۔</string>
+    <string name="media_error_too_large_nearby">نہیں بھیجا گیا۔ یہ فائل انٹرنیٹ کے بغیر بھیجنے کے لیے بہت بڑی ہے۔</string>
+    <string name="media_error_not_encrypted">نہیں بھیجا گیا۔ ان کی ایپ ابھی انکرپٹڈ فائلیں وصول نہیں کر سکتی۔</string>
+    <string name="private_media_legacy_warning">جو فون یہ فائل آگے بھیجیں گے وہ اسے کھول سکیں گے۔</string>
+    <string name="hotspot_error_unsupported">یہ فون ہاٹ اسپاٹ سے ایپ شیئر نہیں کر سکتا۔</string>
+    <string name="hotspot_error_permission">bitchat کے پاس ہاٹ اسپاٹ کے لیے ضروری اجازت نہیں۔ اجازت دیں اور دوبارہ کوشش کریں۔</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct ابھی استعمال میں ہے۔ تھوڑی دیر بعد کوشش کریں۔</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct دستیاب نہیں۔ Wi-Fi بند کر کے دوبارہ چالو کریں، پھر کوشش کریں۔</string>
+    <string name="hotspot_error_failed">ہاٹ اسپاٹ شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔</string>
+    <string name="startup_error_failed">bitchat شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔</string>
+    <string name="composer_talking_now">%1$s ابھی بول رہے ہیں</string>
+    <string name="cd_mention_person">%1$s کا ذکر کریں</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">ویڈیو</string>
@@ -1053,8 +1160,7 @@
     <string name="video_quality_high_hint">صرف Wi-Fi Aware پیئرز</string>
     <string name="cd_video">ویڈیو</string>
     <string name="cd_save_video">ویڈیو محفوظ کریں</string>
-    <string name="toast_video_saved">ویڈیو محفوظ ہو گئی</string>
-    <string name="toast_failed_to_save_video">ویڈیو محفوظ نہیں ہو سکی</string>
+    <string name="cd_share_video">ویڈیو شیئر کریں</string>
     <string name="cd_play_video">ویڈیو چلائیں</string>
     <string name="cd_pause_video">ویڈیو روکیں</string>
     <string name="cd_mute">آواز بند کریں</string>
@@ -1063,7 +1169,6 @@
     <string name="camera_mode_photo">تصویر</string>
     <string name="camera_hint_hold">تصویر کے لیے تھپتھپائیں · ویڈیو کے لیے دبائے رکھیں</string>
     <string name="camera_hint_lock">ریکارڈنگ جاری رکھنے کے لیے تالے کی طرف سلائیڈ کریں</string>
-    <string name="media_tray_camera">کیمرا</string>
     <string name="media_tray_gallery">گیلری</string>
     <string name="media_tray_gallery_hint">تصاویر اور ویڈیوز</string>
     <string name="media_tray_go_live">لائیو جائیں</string>

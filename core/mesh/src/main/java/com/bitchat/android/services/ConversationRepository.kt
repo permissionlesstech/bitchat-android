@@ -10,6 +10,7 @@ import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -2074,7 +2075,7 @@ internal class ConversationDatabase(
             deliveryStatus = toDeliveryStatus(payload.deliveryText),
             senderNostrPubkey = payload.senderNostrPubkey,
             wireMessageID = payload.wireMessageID
-        )
+        ).withStoredAuthor(payload.author)
     }
 
     private fun Cursor.toLegacyMessage(): BitchatMessage = BitchatMessage(
@@ -2096,7 +2097,21 @@ internal class ConversationDatabase(
         isEncrypted = boolean("is_encrypted"),
         deliveryStatus = toDeliveryStatus(),
         senderNostrPubkey = nullableString("sender_nostr_pubkey")
-    )
+    ).withStoredAuthor(null)
+
+    /**
+     * Rows of older versions have no author. Those versions named their notices "system" and left
+     * out who the notice was for, while a message somebody sent always names its recipient.
+     */
+    private fun BitchatMessage.withStoredAuthor(stored: String?): BitchatMessage = when {
+        stored != null -> copy(
+            author = MessageAuthor.entries.firstOrNull { it.name == stored } ?: MessageAuthor.Other
+        )
+        sender == "system" && recipientNickname == null && senderNostrPubkey == null &&
+            deliveryStatus == null && type == BitchatMessageType.Message ->
+            copy(author = MessageAuthor.App)
+        else -> this
+    }
 
     private fun Cursor.toDeliveryStatus(deliveryText: String? = nullableString("delivery_text")):
         DeliveryStatus? = when (int("delivery_type")) {
@@ -2158,6 +2173,7 @@ internal class ConversationDatabase(
             putNullable("delivery_text", message.deliveryStatus.sensitiveText())
             putNullable("sender_nostr_pubkey", message.senderNostrPubkey)
             putNullable("wire_message_id", message.wireMessageID)
+            put("author", message.author.name)
         }
         return storageCipher.encrypt(
             json.toString().toByteArray(Charsets.UTF_8),
@@ -2186,7 +2202,8 @@ internal class ConversationDatabase(
             },
             deliveryText = json.optionalString("delivery_text"),
             senderNostrPubkey = json.optionalString("sender_nostr_pubkey"),
-            wireMessageID = json.optionalString("wire_message_id")
+            wireMessageID = json.optionalString("wire_message_id"),
+            author = json.optionalString("author")
         )
     }
 
@@ -2245,7 +2262,8 @@ internal class ConversationDatabase(
         val encryptedContent: ByteArray?,
         val deliveryText: String?,
         val senderNostrPubkey: String?,
-        val wireMessageID: String?
+        val wireMessageID: String?,
+        val author: String?
     )
 
     private val MESSAGE_COLUMNS = arrayOf(

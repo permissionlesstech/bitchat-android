@@ -5,6 +5,9 @@ import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.Collections
 import java.util.LinkedHashMap
@@ -44,6 +47,12 @@ object TransportBridgeService {
          * Send a packet to a specific peer via this transport (optional).
          */
         fun sendToPeer(peerID: String, packet: BitchatPacket) { }
+
+        /**
+         * [sendToPeer] at a pace that leaves room for more urgent traffic on this transport
+         * (optional).
+         */
+        suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) = sendToPeer(peerID, packet)
 
         /**
          * Whether this transport currently holds an established Noise session with [peerID].
@@ -215,6 +224,24 @@ object TransportBridgeService {
                 layer.sendToPeer(peerID, packet)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send local peer packet to $id: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * [sendToPeerFromLocal] for traffic that is not urgent. Every transport sends at its own pace,
+     * and this returns when the slowest has finished.
+     */
+    suspend fun sendBulkToPeerFromLocal(peerID: String, packet: BitchatPacket): Unit = coroutineScope {
+        transports.forEach { (id, layer) ->
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    layer.sendBulkToPeer(peerID, packet)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to send local bulk packet to $id: ${e.message}")
+                }
             }
         }
     }

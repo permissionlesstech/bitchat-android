@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.media
 
 import android.view.WindowManager
+import androidx.annotation.StringRes
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.animation.AnimatedVisibility
@@ -133,7 +134,7 @@ internal class CaptureLayout(
     val frameCorner: Float
 ) {
     companion object {
-        fun compute(width: Float, height: Float, topInset: Float, bottomInset: Float, density: Density): CaptureLayout =
+        fun compute(width: Float, height: Float, topInset: Float, bottomInset: Float, density: Density, withFileRow: Boolean): CaptureLayout =
             with(density) {
                 val sideMargin = 10.dp.toPx()
                 val topBar = 60.dp.toPx()
@@ -147,11 +148,12 @@ internal class CaptureLayout(
                 val gap = 8.dp.toPx()
                 val header = TRAY_HEADER.toPx()
                 val row = TRAY_ROW.toPx()
+                val fileRow = if (withFileRow) gap + TRAY_FILE_ROW.toPx() else 0f
                 val tileWidth = (width - 2 * pad - gap) * TILE_WEIGHT / (TILE_WEIGHT + 1f)
                 CaptureLayout(
                     frame = Rect(frameLeft, frameTop, frameLeft + frameWidth, frameTop + frameHeight),
                     tileInSheet = Rect(pad, header, pad + tileWidth, header + row),
-                    sheetHeight = header + row + TRAY_BOTTOM.toPx() + bottomInset,
+                    sheetHeight = header + row + fileRow + TRAY_BOTTOM.toPx() + bottomInset,
                     lockDistance = width / 2f - 28.dp.toPx() - 26.dp.toPx(),
                     tileCorner = 16.dp.toPx(),
                     frameCorner = 22.dp.toPx()
@@ -162,6 +164,7 @@ internal class CaptureLayout(
 
 internal val TRAY_HEADER = 26.dp
 internal val TRAY_ROW = 184.dp
+internal val TRAY_FILE_ROW = 56.dp
 internal val TRAY_BOTTOM = 16.dp
 internal const val TILE_WEIGHT = 1.4f
 
@@ -180,6 +183,8 @@ internal fun TraySheet(
     videoEnabled: Boolean,
     liveAvailable: Boolean,
     onGallery: () -> Unit,
+    /** Null where files cannot be sent. */
+    onFile: (() -> Unit)?,
     onVideo: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -253,6 +258,10 @@ internal fun TraySheet(
                 }
             }
         }
+        if (onFile != null) {
+            Spacer(Modifier.height(8.dp))
+            TrayFileRow(onClick = onFile)
+        }
     }
 }
 
@@ -297,10 +306,41 @@ private fun TrayTile(
     }
 }
 
+/** Files are the exception among what is attached, so they get a line rather than a tile. */
 @Composable
-internal fun TileLabel(cameraGranted: Boolean, modifier: Modifier = Modifier) {
+private fun TrayFileRow(onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction, pressedScale = 0.98f)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = PaperSpacing.Screen)
+            .fillMaxWidth()
+            .height(TRAY_FILE_ROW)
+            .scale(scale)
+            .paperSurface(palette, PaperShapes.CardSmall)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(PaperIcons.File, contentDescription = null, tint = palette.ink, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = stringResource(R.string.remote_media_file),
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(PaperIcons.ChevronRight, contentDescription = null, tint = palette.inkFaint, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+internal fun TileLabel(showsCamera: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.padding(10.dp)) {
-        if (!cameraGranted) {
+        if (!showsCamera) {
             PaperHeroIcon(
                 icon = PaperIcons.Camera,
                 tint = ViewerContent.copy(alpha = 0.6f),
@@ -313,12 +353,19 @@ internal fun TileLabel(cameraGranted: Boolean, modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
         ) {
             Text(
-                text = stringResource(R.string.media_tray_camera),
+                text = stringResource(R.string.attach_camera),
                 style = MaterialTheme.typography.labelMedium,
                 color = ViewerContent
             )
         }
     }
+}
+
+/** Why there is no picture, and what the button under it says if one can help. */
+internal enum class CameraProblem(@StringRes val text: Int, @StringRes val remedy: Int?) {
+    NOT_ALLOWED(R.string.video_camera_permission, R.string.video_grant_camera),
+    BLOCKED(R.string.composer_camera_blocked, R.string.crew_open_settings),
+    UNAVAILABLE(R.string.composer_camera_unavailable, null)
 }
 
 // MARK: - Stage
@@ -466,7 +513,7 @@ private fun LiveBorder(weak: Boolean, corner: Dp) {
 @Composable
 internal fun FrameOverlays(
     phase: CapturePhase,
-    cameraGranted: Boolean,
+    cameraProblem: CameraProblem?,
     recordingLive: Boolean,
     startedAt: Long,
     weakLink: Boolean,
@@ -494,7 +541,7 @@ internal fun FrameOverlays(
             RecordingTimer(startedAt = startedAt, live = recordingLive, weak = weakLink)
         }
 
-        if (!cameraGranted) {
+        if (cameraProblem != null) {
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -504,13 +551,15 @@ internal fun FrameOverlays(
                 PaperHeroIcon(icon = PaperIcons.Camera, tint = ViewerContent.copy(alpha = 0.7f))
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = stringResource(R.string.video_camera_permission),
+                    text = stringResource(cameraProblem.text),
                     color = ViewerContent.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(Modifier.height(16.dp))
-                PaperButton(text = stringResource(R.string.video_grant_camera), onClick = onGrantCamera)
+                if (cameraProblem.remedy != null) {
+                    Spacer(Modifier.height(16.dp))
+                    PaperButton(text = stringResource(cameraProblem.remedy), onClick = onGrantCamera)
+                }
             }
         }
 
@@ -592,6 +641,7 @@ private fun RecordingTimer(startedAt: Long, live: Boolean, weak: Boolean) {
 internal fun StageChrome(
     geometry: CaptureLayout,
     heightPx: Float,
+    recipient: String,
     topInset: Float,
     bottomInset: Float,
     mode: CameraMode,
@@ -625,7 +675,24 @@ internal fun StageChrome(
     val recording = phase == CapturePhase.RUNNING || phase == CapturePhase.STARTING
     val reviewing = phase == CapturePhase.REVIEW
     Box(modifier = modifier) {
-        // Top bar: close on the left, microphone on the right for video.
+        // Top bar: close on the left, who gets the picture in the middle, microphone on the right
+        // for video. A recording is sent as soon as it stops, so its recipient stays in view.
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(0, topInset.roundToInt()) }
+                .fillMaxWidth()
+                .height(60.dp)
+                .padding(horizontal = 14.dp + ViewerButtonSize + 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = recipient,
+                style = MaterialTheme.typography.titleSmall,
+                color = ViewerContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Row(
             modifier = Modifier
                 .offset { IntOffset(0, topInset.roundToInt()) }

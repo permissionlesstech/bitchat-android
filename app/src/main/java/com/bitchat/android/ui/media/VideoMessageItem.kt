@@ -1,12 +1,15 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -30,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,66 +44,50 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperProgressBar
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.video.LiveVideoStreamInfo
-import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
-import java.text.SimpleDateFormat
 
 /** Proportions assumed until the stream or the file says otherwise: the camera's own 3:4. */
 private const val DEFAULT_ASPECT = 3f / 4f
+
+/** The mat around the picture inside its card, as a photo has it. */
+private val PictureMat = 5.dp
 
 /** The picture's corners follow those of the card it is matted in, as a photo's do. */
 private val PictureShape = RoundedCornerShape(17.dp)
 
 /**
- * Chat row for a video message. While the sender is live it shows the decoded stream with a
- * LIVE badge and opens the full-screen live viewer; afterwards it is an ordinary video with a
- * poster frame, play button and duration that opens the full-screen player.
+ * A video in its card. While the sender is live it shows the decoded stream with a LIVE badge and
+ * opens the full-screen live viewer; afterwards it is an ordinary video with a poster frame, play
+ * button and duration that opens the full-screen player.
  */
 @Composable
-fun VideoMessageItem(
+internal fun VideoMessageContent(
     message: BitchatMessage,
-    currentUserNickname: String,
-    meshService: MeshService,
-    timeFormatter: SimpleDateFormat,
-    onNicknameClick: ((String) -> Unit)?,
-    onMessageLongPress: ((BitchatMessage) -> Unit)?,
-    onCancelTransfer: ((BitchatMessage) -> Unit)?,
-    modifier: Modifier = Modifier,
-    showSender: Boolean = true
+    myPeerID: String,
+    onCancelSend: (() -> Unit)?,
+    onLongPress: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val live by remember(context) { LiveVideoManager.getInstance(context) }.live.collectAsState()
     val stream = live[message.id]
     var showViewer by rememberSaveable(message.id) { mutableStateOf(false) }
 
-    MediaBubbleShell(
-        message = message,
-        currentUserNickname = currentUserNickname,
-        myPeerID = meshService.myPeerID,
-        showSender = showSender,
-        timeFormatter = timeFormatter,
-        onNicknameClick = onNicknameClick,
-        onLongPress = { onMessageLongPress?.invoke(message) },
-        modifier = modifier,
-        contentPadding = PaddingValues(5.dp),
-    ) {
-        val open = { showViewer = true }
-        val longPress = { onMessageLongPress?.invoke(message); Unit }
-        if (stream != null) {
-            LiveVideoCard(message.id, stream, onOpen = open, onLongPress = longPress)
-        } else {
-            VideoCard(message, currentUserNickname, onOpen = open, onLongPress = longPress, onCancelTransfer = onCancelTransfer)
-        }
+    val open = { showViewer = true }
+    val longPress = { onLongPress?.invoke(); Unit }
+    if (stream != null) {
+        LiveVideoCard(message.id, stream, onOpen = open, onLongPress = longPress)
+    } else {
+        VideoCard(message, onOpen = open, onLongPress = longPress, onCancelSend = onCancelSend)
     }
 
     if (showViewer) {
         VideoViewer(
             messageID = message.id,
             path = message.content.trim(),
-            senderNickname = message.sender,
+            caption = remember(message, myPeerID) { message.photoCaption { it.isFromSelf(myPeerID) } },
             onClose = { showViewer = false }
         )
     }
@@ -110,20 +98,20 @@ fun VideoMessageItem(
  * an "ended" card offering the replay, rather than cutting away mid-sentence.
  */
 @Composable
-fun VideoViewer(messageID: String, path: String, senderNickname: String, onClose: () -> Unit) {
+internal fun VideoViewer(messageID: String, path: String, caption: PhotoCaption, onClose: () -> Unit) {
     val isLive = isLiveVideo(messageID)
     val openedLive = remember { isLive }
     var replayRequested by remember { mutableStateOf(false) }
     if (isLive || (openedLive && !replayRequested)) {
         FullScreenLiveVideoViewer(
             messageID = messageID,
-            senderNickname = senderNickname,
+            senderNickname = caption.sender ?: stringResource(R.string.you),
             ended = !isLive,
             onReplay = { replayRequested = true },
             onClose = onClose
         )
     } else {
-        FullScreenVideoPlayer(path = path, title = senderNickname, onClose = onClose)
+        FullScreenVideoPlayer(path = path, caption = caption, onClose = onClose)
     }
 }
 
@@ -148,6 +136,7 @@ private fun PictureFrame(
     val aspect = (width.toFloat() / height).takeIf { it.isFinite() && it > 0f } ?: DEFAULT_ASPECT
     Box(
         modifier = Modifier
+            .padding(PictureMat)
             .widthIn(max = 264.dp)
             .heightIn(max = 360.dp)
             .aspectRatio(aspect)
@@ -192,16 +181,13 @@ private fun LiveVideoCard(messageID: String, stream: LiveVideoStreamInfo, onOpen
 @Composable
 private fun VideoCard(
     message: BitchatMessage,
-    currentUserNickname: String,
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
-    onCancelTransfer: ((BitchatMessage) -> Unit)?
+    onCancelSend: (() -> Unit)?
 ) {
     val palette = LocalPaperPalette.current
     val preview = rememberVideoPreview(message.content.trim())
-    val sending = (message.deliveryStatus as? DeliveryStatus.PartiallyDelivered)
-        ?.takeIf { message.sender == currentUserNickname }
-    val progress = sending?.let { if (it.total > 0) it.reached.toFloat() / it.total else 0f }
+    val sending = rememberSendProgress(message.sendProgress)
     PictureFrame(preview?.width ?: 0, preview?.height ?: 0, onOpen, onLongPress) {
         val thumbnail = preview?.thumbnail
         if (thumbnail != null) {
@@ -226,33 +212,40 @@ private fun VideoCard(
                 modifier = Modifier.size(26.dp)
             )
         }
-        if (progress != null && progress < 1f) {
-            PaperProgressBar(
-                fraction = progress,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(10.dp),
-                // On the picture, not on the page: white in both themes.
-                color = ViewerContent,
-                trackColor = ViewerContent.copy(alpha = 0.3f)
-            )
-        } else if (preview != null && preview.durationMs > 0) {
+        // Progress and length share the lower edge and take turns, so neither changes the card.
+        if (preview != null && preview.durationMs > 0) {
             PicturePill(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)
+                    .graphicsLayer { alpha = 1f - sending.presence }
             ) {
                 Text(text = formatVideoDuration(preview.durationMs), style = PaperType.monoLabel, color = ViewerContent)
             }
         }
-        if (sending != null) {
+        if (sending.isShown) {
+            PaperProgressBar(
+                fraction = sending.fraction,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(10.dp)
+                    .graphicsLayer { alpha = sending.presence },
+                // On the picture, not on the page: white in both themes.
+                color = ViewerContent,
+                trackColor = ViewerContent.copy(alpha = 0.3f)
+            )
+        }
+        AnimatedVisibility(
+            visible = onCancelSend != null,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.STANDARD_MS)),
+            modifier = Modifier.align(Alignment.TopEnd)
+        ) {
             PaperIconButton(
                 icon = PaperIcons.Close,
                 contentDescription = stringResource(R.string.cd_cancel),
-                onClick = { onCancelTransfer?.invoke(message) },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp),
+                onClick = { onCancelSend?.invoke() },
+                modifier = Modifier.padding(8.dp),
                 size = 30.dp,
                 iconSize = 15.dp,
                 filled = true,

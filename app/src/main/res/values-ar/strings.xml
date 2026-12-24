@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">دفعة Cashu</string>
     <string name="cashu_copy_token">نسخ الرمز</string>
     <string name="cashu_redeem_wallet">استرداد في المحفظة</string>
-    <string name="cashu_redeem_web">استرداد على الويب</string>
+    <string name="cashu_no_wallet_title">لم يتم العثور على محفظة Cashu</string>
+    <string name="cashu_no_wallet_message">ثبّت تطبيق محفظة يدعم Cashu، أو انسخ الرمز واسترده في مكان آخر. يمكن لأي شخص لديه الرمز أن ينفقه.</string>
     <string name="cashu_ticket_label">نقد إلكتروني</string>
     <string name="nickname_hint">الاسم المستعار</string>
     <string name="channel_password_hint">كلمة المرور</string>
@@ -85,6 +86,7 @@
     <string name="group_cannot_demote_creator">يبقى منشئ المجموعة مشرفًا دائمًا</string>
     <string name="group_unavailable">هذه المجموعة الخاصة غير متاحة</string>
     <string name="group_send_failed">تعذّر تشفير الرسالة</string>
+    <string name="group_message_too_long">لم يُرسل: الرسالة أطول من أن تُرسل في مجموعة خاصة</string>
     <string name="message_not_delivered_retry">لم يتم التسليم · اضغط لإعادة المحاولة</string>
     <string name="media_retry_file_gone">تتعذّر إعادة الإرسال: لم يعد الملف موجودًا على هذا الهاتف.</string>
     <string name="group_message_not_delivered">لم يتم التسليم</string>
@@ -103,11 +105,17 @@
     </plurals>
     <string name="crew_alert_sos">أرسل %1$s نداء SOS</string>
     <string name="crew_alert_need_help">يحتاج %1$s إلى مساعدة</string>
-    <string name="crew_alert_share_to_see">شارك موقعك لمعرفة الطريق.</string>
+    <string name="crew_alert_show_position">اعرض موقعي لمعرفة الطريق</string>
+    <string name="crew_show_position">اعرض موقعي</string>
+    <string name="crew_show_position_note">على هذا الهاتف فقط. لا تتم مشاركته.</string>
+    <string name="crew_offer_share_title">مشاركة موقعك؟</string>
+    <string name="crew_offer_share_text">ليتمكن #%1$s من العثور عليك. يمكنك الإيقاف في أي وقت.</string>
+    <string name="crew_offer_share_confirm">مشاركة</string>
+    <string name="crew_location_needs_precise">يلزم الموقع الدقيق.</string>
     <string name="crew_alert_battery">البطارية %1$d%%</string>
     <string name="crew_compass">البوصلة</string>
     <string name="cd_crew_compass">البوصلة، تدير الرادار مع حركة هاتفك</string>
-    <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s. شارك موقعك لمعرفة المسافات.</string>
+    <string name="crew_radar_one_pin">لا يشارك موقعه سوى %1$s.</string>
     <string name="crew_radar_center_local">أنت في المركز · موقعك غير مُشارَك</string>
     <string name="crew_radar_center_member">المسافات من %1$s</string>
     <string name="crew_radar_center_middle">المركز وسط الرفاق</string>
@@ -265,6 +273,8 @@
     <string name="command_pass_next">اكتب كلمة مرور جديدة ثم أرسل</string>
     <string name="erase_everything">محو كل شيء</string>
     <string name="chat_empty_mesh">لا أحد بالقرب منك بعد</string>
+    <string name="chat_empty_mesh_next">اطلب من شخص قريب أن يفتح bitchat، أو تحدّث عبر الإنترنت في إحدى القنوات.</string>
+    <string name="chat_empty_mesh_channels">فتح القنوات</string>
     <string name="chat_empty">لا رسائل بعد</string>
     <string name="chat_empty_private">ابدأ بالتحية</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -272,6 +282,24 @@
     <string name="channels_teleport_subtitle">اختر مكانًا على الخريطة أو اكتب geohash</string>
 
     <string name="skip">تخطٍّ</string>
+    <string name="first_hop_no_signal">لا توجد إشارة</string>
+    <string name="first_hop_hi">مرحبًا</string>
+    <string name="first_hop_reply">أهلًا!</string>
+    <string name="first_hop_hops">4 قفزات ✓✓</string>
+    <string name="first_hop_send_title">لا توجد إشارة؟\nقل مرحبًا على أي حال.</string>
+    <string name="first_hop_send_body">هناك هواتف في كل مكان حولك.</string>
+    <string name="first_hop_send_keep_holding">استمر في الضغط حتى يمتلئ الزر.</string>
+    <string name="first_hop_sending">تنتقل من هاتف إلى هاتف.</string>
+    <string name="first_hop_send_action">اضغط مطولًا للإرسال</string>
+    <string name="first_hop_delivered_title">وصلت\nبلا إنترنت.</string>
+    <string name="first_hop_delivered_body">الهواتف من حولك أوصلتها.</string>
+    <string name="first_hop_next">التالي</string>
+    <string name="first_hop_name_title">بماذا يناديك الناس؟</string>
+    <string name="first_hop_name_body">بلا رقم هاتف وبلا حساب.</string>
+    <string name="first_hop_name_action">هذا أنا</string>
+    <string name="first_hop_live_title">والآن جرّبها فعلًا</string>
+    <string name="first_hop_live_body">يستخدم bitchat تقنية Bluetooth للعثور على الهواتف من حولك.</string>
+    <string name="first_hop_live_action">تشغيل الدردشة القريبة</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">الرسائل: %1$d · الأشخاص: %2$d</string>
@@ -336,8 +364,8 @@
     <string name="cd_delivery_partial">جارٍ إرسال الرسالة، تم تسليم %1$d من %2$d من الأجزاء</string>
     <string name="a11y_incoming_message">رسالة جديدة من %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">رسالة صوتية</string>
-    <string name="offline_not_in_mesh">غير متصل · خارج شبكة mesh</string>
-    <string name="offline_reachable_via_nostr">خارج شبكة mesh · متاح عبر Nostr</string>
+    <string name="offline_not_in_mesh">ليس قريبًا</string>
+    <string name="offline_reachable_via_nostr">عبر الإنترنت</string>
     <string name="delete">حذف</string>
     <string name="clear">مسح</string>
     <string name="loading_conversations">جارٍ تحميل المحادثات الخاصة…</string>
@@ -417,13 +445,12 @@
     <string name="wipe_incomplete_retrying">جارٍ المحو…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 فتح / حفظ</string>
     <string name="cd_save_current_image">حفظ الصورة الحالية</string>
+    <string name="cd_share_photo">مشاركة الصورة</string>
     <string name="cd_close">إغلاق</string>
-    <string name="toast_image_saved">تم حفظ الصورة في «التنزيلات»</string>
-    <string name="toast_failed_to_save_image">تعذّر حفظ الصورة</string>
+    <string name="toast_saved_to_downloads">تم الحفظ في «التنزيلات»</string>
+    <string name="toast_not_saved">لم يُحفظ. حاول مرة أخرى.</string>
     <string name="cd_image_index_of">الصورة %1$d من %2$d</string>
-    <string name="cd_pick_file">اختيار ملف</string>
 
     <!-- About sheet -->
     <string name="about_tagline">للأحاديث الجانبية</string>
@@ -487,7 +514,6 @@
     <string name="about_debug_settings">إعدادات تصحيح الأخطاء</string>
     <string name="about_footer">مفتوح المصدر • الخصوصية أولًا • لامركزي</string>
     <string name="close_plain">إغلاق</string>
-    <string name="cancel_lower">إلغاء</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">مشاركة bitchat</string>
@@ -505,13 +531,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">جاهز للمشاركة • %1$s • %2$d ميغابايت\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • تم تنزيل %2$d%%</string>
-    <string name="prepare_apk_source_installed">مصدر المشاركة: ملف APK المثبّت هذا</string>
-    <string name="prepare_apk_source_installed_arm64">مصدر المشاركة: ملف APK المثبّت هذا • لأجهزة ARM64 فقط</string>
-    <string name="prepare_apk_source_downloaded">مصدر المشاركة: ملف APK شامل تم تنزيله والتحقق منه</string>
-    <string name="prepare_apk_update_available">الإصدار %1$s متاح. يمكنك مواصلة مشاركة ملف APK هذا أو تنزيل التحديث.</string>
+    <string name="prepare_apk_source_installed">الإصدار الموجود على هذا الهاتف</string>
+    <string name="prepare_apk_source_installed_arm64">الإصدار الموجود على هذا الهاتف، للهواتف الأحدث فقط</string>
+    <string name="prepare_apk_source_downloaded">إصدار تم تنزيله، لكل الهواتف</string>
+    <string name="prepare_apk_update_available">الإصدار %1$s متاح. يمكنك مواصلة مشاركة الإصدار الحالي أو تنزيل التحديث.</string>
     <string name="prepare_apk_update_warning">يتوفر إصدار جديد</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">تنزيل ملف APK الشامل</string>
+    <string name="prepare_apk_get_universal">تنزيل الإصدار المناسب لكل الهواتف</string>
     <string name="prepare_apk_retry">إعادة محاولة التنزيل</string>
     <string name="prepare_apk_status_downloading">جارٍ التنزيل… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -523,10 +549,10 @@
     <string name="prepare_apk_phase_verifying_signature">جارٍ التحقق من التوقيع…</string>
     <string name="prepare_apk_stop">إيقاف التنزيل</string>
     <string name="prepare_apk_button_delete">حذف</string>
-    <string name="prepare_apk_dialog_title">تنزيل ملف APK الشامل؟</string>
-    <string name="prepare_apk_update_dialog_title">تنزيل ملف APK شامل أحدث؟</string>
-    <string name="prepare_apk_dialog_message_unknown_size">سيتم تنزيل ملف APK شامل تم التحقق منه من مصدر معتمد. ما عليك فعل ذلك إلا مرة واحدة.</string>
-    <string name="prepare_apk_update_dialog_message">الإصدار %1$s متاح على GitHub (%2$d ميغابايت). يمكنك مواصلة مشاركة ملف APK الحالي أثناء التنزيل.</string>
+    <string name="prepare_apk_dialog_title">تنزيل التطبيق؟</string>
+    <string name="prepare_apk_update_dialog_title">تنزيل الإصدار الجديد؟</string>
+    <string name="prepare_apk_dialog_message_unknown_size">سيُنزَّل إصدار bitchat الذي يعمل على كل الهواتف. تحتاج إلى ذلك مرة واحدة فقط.</string>
+    <string name="prepare_apk_update_dialog_message">الإصدار %1$s متاح من GitHub (%2$d ميغابايت). يمكنك مشاركة إصدارك الحالي أثناء التنزيل.</string>
     <string name="prepare_apk_dialog_confirm">تنزيل</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -534,31 +560,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">بلغ %1$s حد الطلبات مؤقتًا. حاول مرة أخرى لاحقًا.</string>
-    <string name="prepare_apk_error_no_universal">لا يتوفر حاليًا ملف APK شامل على %1$s.</string>
+    <string name="prepare_apk_error_no_universal">لا يوفّر %1$s التطبيق للتنزيل حاليًا.</string>
     <string name="prepare_apk_error_http">فشل التنزيل من %1$s: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">فشل التنزيل. حاول مرة أخرى.</string>
     <string name="prepare_apk_error_storage_needed">مساحة التخزين غير كافية: يلزم %1$s ميغابايت، والمتاح %2$s ميغابايت.</string>
-    <string name="prepare_apk_error_no_sources">لم يتم إعداد أي مصادر لتنزيل ملف APK.</string>
     <string name="prepare_apk_error_tor_connecting">ما زال Tor قيد الاتصال. حاول مرة أخرى عندما يصبح جاهزًا.</string>
-    <string name="prepare_apk_error_no_url">لا يوفر %1$s رابط APK صالحًا.</string>
     <string name="prepare_apk_error_unreachable">تعذّر الوصول إلى %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">أعاد %1$s التوجيه إلى رابط غير آمن.</string>
     <string name="prepare_apk_error_resume_rejected">رفض %1$s متابعة التنزيل من الموضع المحفوظ. ستبدأ المحاولة التالية التنزيل من جديد.</string>
     <string name="prepare_apk_error_incomplete">انقطع التنزيل من %1$s قبل اكتماله. يمكن استئنافه.</string>
     <string name="prepare_apk_error_invalid_resume">أرسل %1$s استجابة غير صالحة لاستئناف التنزيل. ستبدأ المحاولة التالية التنزيل من جديد.</string>
-    <string name="prepare_apk_error_untrusted_key">ملف APK من %1$s غير موقّع بمفتاح إصدار موثوق من bitchat.</string>
-    <string name="prepare_apk_error_not_universal">أرسل %1$s ملف APK مخصصًا لمعمارية معيّنة، وليس ملف APK الشامل المطلوب.</string>
-    <string name="prepare_apk_error_apk_unreadable">تعذّرت قراءة ملف APK الذي تم تنزيله.</string>
-    <string name="prepare_apk_error_not_bitchat">الملف الذي تم تنزيله ليس ملف APK لتطبيق bitchat.</string>
-    <string name="prepare_apk_error_no_version">لا يحتوي ملف APK الذي تم تنزيله على معلومات الإصدار.</string>
+    <string name="prepare_apk_error_untrusted_key">الملف من %1$s غير موقّع من bitchat.</string>
+    <string name="prepare_apk_error_unusable">لا يمكن استخدام الملف الذي تم تنزيله.</string>
     <string name="prepare_apk_error_source_failed">فشل التنزيل من %1$s.</string>
-    <string name="prepare_apk_error_all_sources">فشلت جميع مصادر APK المعدّة.</string>
-    <string name="prepare_apk_delete_confirm">حذف ملف APK المحفوظ؟</string>
+    <string name="prepare_apk_error_all_sources">تعذّر تنزيل التطبيق. حاول مرة أخرى لاحقًا.</string>
+    <string name="prepare_apk_delete_confirm">حذف التطبيق الذي تم تنزيله؟</string>
     <string name="prepare_apk_delete_message">سيوفر ذلك نحو %1$d ميغابايت من مساحة التخزين.</string>
     <string name="prepare_apk_download_interrupted">انقطع التنزيل</string>
     <string name="prepare_apk_download_cancelled">أُلغي التنزيل</string>
-    <string name="apk_download_notification_title">جارٍ تنزيل ملف APK الشامل</string>
-    <string name="apk_download_channel_name">تنزيلات APK</string>
+    <string name="apk_download_notification_title">جارٍ تنزيل bitchat</string>
+    <string name="apk_download_channel_name">تنزيلات التطبيق</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">المشاركة عبر نقطة اتصال</string>
@@ -570,9 +591,9 @@
     <string name="hotspot_disconnect_confirm">قطع الاتصال والبدء</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">اتصال مباشر عبر Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">اتصال مباشر عبر Bluetooth</string>
-    <string name="cd_routed_mesh">عبر أجهزة أخرى في شبكة mesh</string>
+    <string name="cd_direct_wifi_aware">قريب عبر Wi-Fi</string>
+    <string name="cd_direct_bluetooth">قريب عبر Bluetooth</string>
+    <string name="cd_routed_mesh">قريب عبر هواتف أخرى</string>
     <string name="cd_open_map">فتح الخريطة</string>
     <string name="cd_remove_bookmark">إزالة الإشارة المرجعية</string>
     <string name="notification_action_quit_bitchat">إنهاء bitchat</string>
@@ -587,7 +608,6 @@
     <string name="cd_cancel">إلغاء</string>
     <string name="cd_link">رابط</string>
     <string name="cd_record_voice">تسجيل رسالة صوتية</string>
-    <string name="cd_pick_media">اختيار وسائط</string>
 
     <string name="image_unavailable">الصورة غير متاحة</string>
     <string name="remote_media_photo">صورة</string>
@@ -610,8 +630,6 @@
     <string name="unknown">غير معروف</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">اختر إجراءً لهذه الرسالة أو هذا المستخدم</string>
-    <string name="choose_action_user">اختر إجراءً لهذا المستخدم</string>
     <string name="action_reply_title">رد</string>
     <string name="reply_banner_title">الرد على @%1$s</string>
     <string name="cd_cancel_reply">إلغاء الرد</string>
@@ -624,12 +642,11 @@
     <string name="reply_preview_file">ملف</string>
     <string name="reply_preview_video">فيديو</string>
     <string name="action_save_photo_title">حفظ الصورة</string>
+    <string name="action_save_file_title">حفظ الملف</string>
+    <string name="action_view_profile">عرض الملف الشخصي</string>
     <string name="action_copy_message_title">نسخ الرسالة</string>
-    <string name="action_copy_message_subtitle">نسخ هذه الرسالة إلى الحافظة</string>
     <string name="action_block_title">حظر %1$s</string>
-    <string name="action_block_subtitle">حظر جميع الرسائل من هذا المستخدم</string>
     <string name="action_private_message_title">مراسلة %1$s</string>
-    <string name="action_private_message_subtitle">إرسال رسالة خاصة</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">القنوات</string>
@@ -644,14 +661,12 @@
     <string name="section_on_location">في المكان</string>
     <string name="section_teleported_in">وصلوا بالانتقال الآني</string>
 
-    <string name="location_permission_denied">تم رفض إذن الموقع. فعّله في الإعدادات لاستخدام قنوات الموقع.</string>
 
     <string name="finding_nearby_channels">جارٍ البحث عن قنوات قريبة…</string>
     <string name="bookmarked">الإشارات المرجعية</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">انتقال آني</string>
     <string name="disable_location_services">إلغاء إذن الموقع</string>
-    <string name="enable_location_services">تفعيل خدمات الموقع</string>
     <string name="location_level_block">مربّع سكني</string>
     <string name="location_level_neighborhood">حيّ</string>
     <string name="location_level_city">مدينة</string>
@@ -763,7 +778,7 @@
     <string name="place_feed_picker_bookmarks">الإشارات المرجعية</string>
     <string name="place_feed_picker_custom">أي geohash</string>
     <string name="place_feed_picker_invalid">هذا geohash غير صالح</string>
-    <string name="place_feed_picker_open">فتح</string>
+    <string name="action_open">فتح</string>
     <string name="place_feed_enable_location">استخدام موقعي</string>
     <string name="place_feed_enable_location_desc">يبقى على هذا الجهاز</string>
     <string name="place_feed_settings_title">الإعدادات</string>
@@ -854,6 +869,7 @@
     <string name="verify_tab_my_qr">رمز QR الخاص بي</string>
     <string name="verify_tab_scan">مسح الرمز</string>
     <string name="verify_my_qr_title">امسح الرمز للتحقق مني</string>
+    <string name="qr_enlarge">اضغط للتكبير</string>
     <string name="verify_scan_prompt_friend">امسح رمز QR لشخص آخر</string>
     <string name="verify_scan_someone">مسح رمز QR لشخص آخر</string>
     <string name="verify_remove">إزالة التحقق</string>
@@ -894,23 +910,13 @@
     <string name="debug_role_client">كعميل (نحن نتصل)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">خدمات الموقع مطلوبة</string>
-    <string name="background_location_settings_tip">اختر «السماح طوال الوقت» في الشاشة التالية.</string>
     <string name="open_location_settings">فتح إعدادات الموقع</string>
-    <string name="location_services_unavailable">خدمات الموقع غير متاحة</string>
-    <string name="enable_bluetooth">تفعيل Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth غير مدعوم</string>
-    <string name="continue_btn">متابعة</string>
-    <string name="initializing_mesh_network">جارٍ تهيئة شبكة mesh</string>
     <string name="setup_not_complete">لم يكتمل الإعداد</string>
     <string name="try_again">حاول مرة أخرى</string>
     <string name="open_settings">فتح الإعدادات</string>
-    <string name="grant_permissions">منح الأذونات</string>
     <string name="you_suffix">" (أنت)"</string>
     <string name="type_a_message_placeholder">اكتب رسالة…</string>
     <string name="mention">إشارة</string>
-    <string name="media_type_image">صورة</string>
-    <string name="media_type_file">ملف</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">تفاعل: %1$s</string>
@@ -937,20 +943,6 @@
     <string name="cd_pause_voice">إيقاف مؤقت</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">بلا تتبّع. محادثات Bluetooth تبقى بدون إنترنت، ومحادثات geohash تستخدم الإنترنت.</string>
-    <string name="location_privacy_note">لا يتتبّع bitchat موقعك أبدًا.</string>
-    <string name="perm_granted">تم منحه</string>
-    <string name="perm_nearby_devices_desc">تواصل مع القريبين منك عبر Bluetooth.</string>
-    <string name="perm_location_desc">يشترطه Android للبحث عن أجهزة Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">تواصل مع القريبين منك عبر Wi-Fi.</string>
-    <string name="perm_background_location_desc">العثور على الأشخاص والتطبيق مغلق.</string>
-    <string name="perm_notifications_desc">لتعرف عندما تصلك رسالة خاصة.</string>
-    <string name="perm_background_activity_desc">إبقاء اتصالات mesh نشطة والتطبيق مغلق.</string>
-    <string name="perm_type_nearby_devices">الأجهزة القريبة</string>
-    <string name="perm_type_precise_location">الموقع الدقيق</string>
-    <string name="perm_type_background_location">الموقع في الخلفية</string>
-    <string name="perm_type_notifications">الإشعارات</string>
-    <string name="perm_type_background_activity">النشاط في الخلفية</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">إدخال كلمة مرور القناة</string>
@@ -960,7 +952,7 @@
     <string name="cancel">إلغاء</string>
     <string name="tor_not_available_in_this_build">لا يتوفر Tor في هذه النسخة</string>
     <string name="checking">جارٍ التحقق…</string>
-    <string name="apk_not_ready_please_prepare_it_first">ملف APK غير جاهز. جهّزه أولًا.</string>
+    <string name="apk_not_ready_please_prepare_it_first">التطبيق غير جاهز للمشاركة بعد. نزّله أولًا.</string>
 
     <!-- Plurals -->
 
@@ -973,7 +965,6 @@
         <item quantity="other">%d شخص</item>
     </plurals>
 
-    <string name="bluetooth_recommended">يُنصح بتفعيل Bluetooth</string>
     <string name="about_language">اللغة</string>
     <string name="about_app_language">لغة التطبيق</string>
     <string name="about_system_default">إعداد النظام الافتراضي</string>
@@ -994,6 +985,8 @@
     <string name="walkie_title">اللاسلكي</string>
     <string name="cd_open_walkie">فتح اللاسلكي</string>
     <string name="walkie_nearby_count">بالقرب منك: %1$d</string>
+    <string name="walkie_online_count">متصل الآن: %1$d</string>
+    <string name="walkie_nearby_and_online_count">بالقرب منك: %1$d · متصل الآن: %2$d</string>
     <string name="walkie_hold_to_talk">اضغط مطوّلًا للتحدث</string>
     <string name="walkie_on_air">على الهواء</string>
     <string name="walkie_recording">جارٍ التسجيل</string>
@@ -1012,9 +1005,31 @@
     <string name="walkie_a11y_next_channel">القناة التالية</string>
     <string name="walkie_a11y_previous_channel">القناة السابقة</string>
     <string name="walkie_alone_title">لا أحد في النطاق بعد</string>
+    <string name="walkie_alone_hint">اطلب من شخص قريب أن يفتح bitchat. يمكنك التحدث فور ظهوره.</string>
+    <string name="nearby_card_title">تشغيل الدردشة القريبة</string>
+    <string name="nearby_card_body">راسِل من حولك عبر البلوتوث دون الحاجة إلى إنترنت.</string>
+    <string name="nearby_card_location_note">يحتاج Android أيضًا إلى الوصول إلى الموقع للعثور على أجهزة البلوتوث. لا يتتبّعك bitchat أبدًا.</string>
+    <string name="nearby_off">الدردشة القريبة متوقفة</string>
+    <string name="nearby_bluetooth_off">البلوتوث متوقف</string>
+    <string name="nearby_location_off">الموقع متوقف</string>
+    <string name="turn_on">تشغيل</string>
+    <string name="location_use_precise">استخدام الموقع الدقيق</string>
+    <string name="location_approximate_desc">الموقع تقريبي، لذا قد لا تكون القنوات الصغيرة صحيحة.</string>
+    <string name="not_now">ليس الآن</string>
+    <string name="prompt_notifications">هل تريد معرفة متى يرد %1$s؟</string>
+    <string name="prompt_notifications_group">هل تريد معرفة متى يكتب أحد في %1$s؟</string>
+    <string name="prompt_notifications_messages">هل تريد معرفة متى يراسلك %1$s؟</string>
+    <string name="prompt_notifications_mentions">هل تريد معرفة متى يذكرك أحد؟</string>
+    <string name="prompt_notifications_crew">هل تريد معرفة متى يحتاج أحد في %1$s إلى المساعدة؟</string>
+    <string name="prompt_background_activity">هل تريد أن تبقى متاحًا عند إغلاق bitchat؟</string>
+    <string name="location_find_chats_desc">اعثر على دردشات من حولك</string>
+    <string name="permissions_title">الأذونات</string>
+    <string name="permission_settings_hint">انقر على \"الأذونات\" ثم %1$s</string>
+    <string name="notifications_off">الإشعارات متوقفة</string>
+    <string name="background_restricted">قد يوقف Android تطبيق bitchat عند إغلاقه</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">جسر mesh</string>
-    <string name="about_mesh_bridge_desc">يربط شبكات mesh القريبة المنفصلة عبر الإنترنت، ويشارك الإنترنت مع الأقران غير المتصلين من أجل قنوات الموقع</string>
+    <string name="about_mesh_bridge_desc">يربط مجموعات الهواتف القريبة عبر الإنترنت، ويتيح للهواتف غير المتصلة بالإنترنت استخدام قنوات الموقع</string>
     <string name="about_mesh_bridge_cell">خلية الالتقاء: %1$s</string>
     <string name="about_mesh_bridge_no_cell">لا خلية التقاء بعد — يلزم إذن الموقع أو قرين قريب يعمل كجسر</string>
     <string name="bridge_people_section_title">عبر الجسر</string>
@@ -1024,6 +1039,21 @@
     <string name="bridge_scope_nearby_only">القريبون فقط</string>
     <string name="cd_bridged_message">وصلت عبر جسر mesh</string>
     <string name="cd_bridged_peers">الأشخاص عبر الجسر: %1$d</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">تنزيل bitchat</string>
+    <string name="hotspot_page_size_mb">%1$d ميغابايت</string>
+    <string name="hotspot_page_offline">دون الحاجة إلى إنترنت</string>
+    <string name="hotspot_page_steps_title">بعد التنزيل</string>
+    <string name="hotspot_page_step_1_title">افتح الملف</string>
+    <string name="hotspot_page_step_1_body">تجده في تنزيلات متصفحك.</string>
+    <string name="hotspot_page_step_2_title">اسمح بذلك إذا طلب Android</string>
+    <string name="hotspot_page_step_2_body">فعّل «تثبيت التطبيقات غير المعروفة» لمتصفحك.</string>
+    <string name="hotspot_page_step_3_title">اضغط على «تثبيت»</string>
+    <string name="hotspot_page_step_3_body">ثم افتح bitchat وقل مرحبًا.</string>
+    <string name="hotspot_page_note_title">هل لديك bitchat بالفعل؟</string>
+    <string name="hotspot_page_note_body">قد تحتاج إلى إزالته أولًا. سيؤدي ذلك إلى حذف رسائله.</string>
+    <string name="hotspot_page_apk_missing">لم يتم العثور على ملف APK</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">مشاركة bitchat</string>
@@ -1059,12 +1089,89 @@
     <string name="hotspot_instructions_2">افتح متصفح ويب على جهازك</string>
     <string name="hotspot_instructions_3">انتقل إلى الرابط أعلاه أو امسح رمز QR</string>
     <string name="hotspot_instructions_4">اضغط على «Download bitchat»</string>
-    <string name="hotspot_instructions_5">ثبّت ملف APK الذي تم تنزيله</string>
+    <string name="hotspot_instructions_5">ثبّت التطبيق الذي تم تنزيله</string>
     <string name="hotspot_error_title">خطأ</string>
     <string name="cd_cancel_recording">إلغاء التسجيل</string>
-    <string name="voice_slide_to_cancel">اسحب للإلغاء</string>
     <string name="voice_live_label">مباشر</string>
     <string name="file_too_large_to_send">لا يمكن إرسال %1$s: الملف كبير جدًا (%2$d ميغابايت، والحد الأقصى %3$d ميغابايت)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">الكاميرا</string>
+    <string name="cd_attach">إرفاق</string>
+    <string name="attachment_to">إلى %1$s</string>
+    <string name="attachment_to_nearby">إلى كل من بالقرب</string>
+    <string name="media_waiting_for">جارٍ الاتصال بـ %1$s…</string>
+    <string name="media_not_sent">تعذّر إرسال ذلك. حاول مرة أخرى.</string>
+    <string name="voice_seconds_left">بقي %1$d ث</string>
+    <string name="voice_recording_full">اكتمل. اتركه للإرسال</string>
+    <string name="voice_hold_to_record">اضغط مطوّلًا للتسجيل</string>
+    <string name="composer_photo_unreadable">تعذّر فتح هذه الصورة.</string>
+    <string name="composer_camera_unavailable">تعذّر فتح الكاميرا.</string>
+    <string name="composer_camera_blocked">الوصول إلى الكاميرا متوقف.</string>
+    <string name="composer_file_unreadable">تعذّر فتح هذا الملف.</string>
+    <string name="composer_file_too_large">هذا الملف كبير جدًا. الحد الأقصى %1$d ميغابايت.</string>
+    <string name="composer_microphone_blocked">الوصول إلى الميكروفون متوقف.</string>
+    <string name="composer_recording_failed">لم ينجح التسجيل. حاول مرة أخرى.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">مغادرة %1$s؟</string>
+    <string name="channel_leave_text">ستُحذف رسائلها من هذا الجهاز. يمكنك الانضمام مجددًا لاحقًا.</string>
+    <string name="verify_remove_title">إزالة التحقق؟</string>
+    <string name="verify_remove_text">لن يظهر %1$s كموثّق بعد الآن. للتراجع عليك التحقق من جديد.</string>
+    <string name="cd_messages_alert">الرسائل، هناك من يحتاج إلى مساعدة</string>
+    <string name="notification_reply_not_sent_title">لم يُرسل الرد إلى %1$s</string>
+    <string name="place_feed_photo_open">فتح الصورة</string>
+    <string name="place_feed_copy_text">نسخ النص</string>
+    <string name="place_feed_error_not_posted">لم يُنشر هذا. ما زال نصّك هنا.</string>
+    <string name="place_feed_error_pow">استغرق إثبات العمل وقتًا طويلًا. جرّب صعوبة أقل.</string>
+    <string name="place_feed_error_reaction">لم يُرسل تفاعلك.</string>
+    <string name="place_feed_error_not_deleted">لم يُحذف هذا.</string>
+    <string name="place_feed_offline_title">أنت غير متصل</string>
+    <string name="place_feed_offline_body">تُحمَّل المنشورات عند اتصالك بالإنترنت.</string>
+    <string name="location_not_found_yet">لم يُعثر على موقعك بعد.</string>
+    <string name="verify_scan_not_a_code">هذا ليس رمز bitchat صالحًا.</string>
+    <string name="verify_scan_expired">انتهت صلاحية هذا الرمز. إذا لم يعمل رمز جديد أيضًا، فتحقق من الوقت على الهاتفين.</string>
+    <string name="verify_scan_own_code">هذا رمزك أنت.</string>
+    <string name="verify_scan_not_connected">%1$s غير متصل بك. اقترب ثم امسح الرمز مرة أخرى.</string>
+    <string name="verify_scan_checking">جارٍ التحقق من رمز %1$s…</string>
+    <string name="verify_scan_no_answer">لم يصل رد من %1$s. امسح الرمز مرة أخرى.</string>
+    <string name="cmd_usage">الاستخدام: %1$s</string>
+    <string name="cmd_joined_channel">انضممت إلى القناة %1$s</string>
+    <string name="cmd_chat_started">بدأت محادثة خاصة مع %1$s</string>
+    <string name="cmd_name_ambiguous">أكثر من شخص يحمل الاسم «%1$s»؛ أضف #xxxx الظاهر بعد الاسم في قائمة الأشخاص</string>
+    <string name="cmd_who">هنا الآن: %1$s</string>
+    <string name="cmd_who_nobody">لا يوجد أحد غيرك هنا الآن</string>
+    <string name="cmd_pass_no_channel">افتح قناة أولًا لتعيين كلمة مرورها</string>
+    <string name="cmd_pass_not_creator">يمكن لمنشئ القناة وحده تعيين كلمة مرورها</string>
+    <string name="cmd_pass_changed">تغيّرت كلمة مرور القناة %1$s</string>
+    <string name="cmd_no_channels">لم تنضم إلى أي قناة</string>
+    <string name="cmd_channels">قنواتك: %1$s</string>
+    <string name="cmd_pay_invalid">رمز cashu هذا غير صالح، لذلك لم يُرسل</string>
+    <string name="cmd_pay_confirm">يمكن لأي شخص هنا صرف رمز cashu هذا. لإرساله رغم ذلك، اكتب: %1$s</string>
+    <string name="cmd_pay_sent">أُرسل %1$s. يحصل عليه أول من يصرفه</string>
+    <string name="cmd_unknown">أمر غير معروف: %1$s. اكتب / لعرض كل الأوامر</string>
+    <string name="channel_join_protected">تعذّر الانضمام إلى %1$s: القنوات المحمية بكلمة مرور لا تعمل بعد</string>
+    <string name="channel_send_protected">لم يُرسل: لا يمكن الكتابة بعد في القنوات المحمية بكلمة مرور</string>
+    <string name="geohash_not_sent_location">لم يُرسل: موقعك لم يعد متاحًا. للكتابة هناك، شغّل الموقع أو استخدم الانتقال الآني إلى ذلك المكان</string>
+    <string name="chat_blocked_person">لقد حظرت %1$s. ألغِ الحظر لتتمكن من الكتابة</string>
+    <string name="cmd_blocked">تم حظر %1$s</string>
+    <string name="cmd_unblocked">أُلغي حظر %1$s</string>
+    <string name="cmd_not_blocked">لا يوجد حظر على %1$s</string>
+    <string name="cmd_blocked_count">عدد المحظورين: %1$d</string>
+    <string name="favorite_removed_notice">لم تعد في مفضّلة %1$s. ستتوقف الرسائل عبر Nostr حتى يضيف كلٌّ منكما الآخر إلى المفضّلة من جديد.</string>
+    <string name="media_error_unreachable">لم يُرسل. هذا الشخص ليس قريبًا ولا يمكن الوصول إليه عبر الإنترنت.</string>
+    <string name="media_error_busy">لم يُرسل. ما زال ملف آخر قيد الإرسال. حاول مرة أخرى بعد قليل.</string>
+    <string name="media_error_too_large_nearby">لم يُرسل. هذا الملف أكبر من أن يُرسل بدون إنترنت.</string>
+    <string name="media_error_not_encrypted">لم يُرسل. لا يستطيع تطبيق الطرف الآخر استقبال ملفات مشفّرة الآن.</string>
+    <string name="private_media_legacy_warning">ستتمكن الهواتف التي تمرّر هذا الملف من فتحه.</string>
+    <string name="hotspot_error_unsupported">لا يستطيع هذا الهاتف مشاركة التطبيق عبر نقطة اتصال.</string>
+    <string name="hotspot_error_permission">ينقص bitchat إذن لازم لنقطة الاتصال. اسمح به ثم حاول مرة أخرى.</string>
+    <string name="hotspot_error_busy">ميزة Wi-Fi Direct مستخدمة الآن. حاول مرة أخرى بعد قليل.</string>
+    <string name="hotspot_error_unavailable">ميزة Wi-Fi Direct غير متاحة. أوقف Wi-Fi ثم شغّله وحاول مرة أخرى.</string>
+    <string name="hotspot_error_failed">تعذّر تشغيل نقطة الاتصال. حاول مرة أخرى.</string>
+    <string name="startup_error_failed">تعذّر تشغيل bitchat. حاول مرة أخرى.</string>
+    <string name="composer_talking_now">%1$s يتحدث الآن</string>
+    <string name="cd_mention_person">الإشارة إلى %1$s</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">فيديو</string>
@@ -1097,8 +1204,7 @@
     <string name="video_quality_high_hint">نظراء Wi-Fi Aware فقط</string>
     <string name="cd_video">فيديو</string>
     <string name="cd_save_video">حفظ الفيديو</string>
-    <string name="toast_video_saved">تم حفظ الفيديو</string>
-    <string name="toast_failed_to_save_video">تعذّر حفظ الفيديو</string>
+    <string name="cd_share_video">مشاركة الفيديو</string>
     <string name="cd_play_video">تشغيل الفيديو</string>
     <string name="cd_pause_video">إيقاف الفيديو مؤقتًا</string>
     <string name="cd_mute">كتم الصوت</string>
@@ -1107,7 +1213,6 @@
     <string name="camera_mode_photo">صورة</string>
     <string name="camera_hint_hold">انقر لالتقاط صورة · اضغط مطولاً للفيديو</string>
     <string name="camera_hint_lock">اسحب نحو القفل لمواصلة التسجيل</string>
-    <string name="media_tray_camera">الكاميرا</string>
     <string name="media_tray_gallery">المعرض</string>
     <string name="media_tray_gallery_hint">صور وفيديوهات</string>
     <string name="media_tray_go_live">ابدأ البث المباشر</string>

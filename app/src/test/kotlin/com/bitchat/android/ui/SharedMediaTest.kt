@@ -17,7 +17,8 @@ class SharedMediaTest {
                 message("video", BitchatMessageType.Video, "/media/video_0011223344556677.mp4"),
                 message("voice", BitchatMessageType.Audio, "/media/voice.m4a"),
                 message("file", BitchatMessageType.File, "/media/notes.pdf"),
-            )
+            ),
+            isOwn = { false }
         )
 
         assertEquals(listOf("file", "video", "photo"), media.map { it.messageID })
@@ -28,7 +29,7 @@ class SharedMediaTest {
     fun `a video still being streamed is not listed yet`() {
         val live = message("live", BitchatMessageType.Video, "/live/video_live_0011223344556677_peer_dm.mp4")
 
-        assertEquals(emptyList<SharedMediaItem>(), sharedMediaIn(listOf(live)))
+        assertEquals(emptyList<SharedMediaItem>(), sharedMediaIn(listOf(live), isOwn = { false }))
     }
 
     private fun message(id: String, type: BitchatMessageType, content: String) = BitchatMessage(

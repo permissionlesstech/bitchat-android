@@ -45,6 +45,11 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -62,7 +67,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.RowScope
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
-import com.bitchat.android.core.ui.component.button.TripleTapButton
+import com.bitchat.android.core.ui.component.button.QuickTapSlop
+import com.bitchat.android.core.ui.component.button.QuickTaps
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -112,6 +120,9 @@ private val HeaderCountStyle = TextStyle(
 /** Minimum tap target for every interactive element in the header. */
 private val HeaderTapTarget = 44.dp
 
+/** What a [BackButton] takes too. */
+private val HeaderButtonTarget = 48.dp
+
 /** Corner radius for the header's tappable label+icon clusters. */
 private val HeaderClusterShape = RoundedCornerShape(8.dp)
 
@@ -125,10 +136,8 @@ internal val HeaderInsetStart = 12.dp
 internal val HeaderInsetEnd = 8.dp
 
 /**
- * A minimum-48x40 tap target wrapping a small icon.
- *
- * The old header used bare 16.dp icons with `Modifier.clickable`, which produced tap targets far
- * below the accessibility minimum and made the channel/bookmark controls genuinely hard to hit.
+ * A header action: the paper disc of [BackButton] and every other header button, for content that
+ * is more than a single glyph.
  */
 @Composable
 private fun HeaderIconButton(
@@ -139,13 +148,19 @@ private fun HeaderIconButton(
 ) {
     Box(
         modifier = modifier
-            .size(HeaderTapTarget)
-            .clip(CircleShape)
+            .size(HeaderButtonTarget)
             .pressScaleClickable(onClick = onClick, role = Role.Button)
             .semantics { contentDescription?.let { this.contentDescription = it } },
         contentAlignment = Alignment.Center
     ) {
-        content()
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .paperSurface(LocalPaperPalette.current, CircleShape, elevation = PaperElevation.Raised),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
     }
 }
 
@@ -157,7 +172,7 @@ private fun HeaderIconButton(
  */
 internal data class TorConnectionVisual(
     val tint: Color,
-    /** True while Tor is enabled but not fully bootstrapped — drives the progress arc. */
+    /** True while Tor is enabled but not connected — drives the progress arc. */
     val isProgress: Boolean,
 )
 
@@ -173,9 +188,9 @@ internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
 
     val target = when {
         torStatus.mode == TorMode.OFF -> TorConnectionVisual(normal, isProgress = false)
-        torStatus.running && torStatus.bootstrapPercent >= 100 ->
-            TorConnectionVisual(normal, isProgress = false)
-        torStatus.running -> TorConnectionVisual(mutedConnecting, isProgress = true)
+        torStatus.isConnected -> TorConnectionVisual(normal, isProgress = false)
+        torStatus.running && torStatus.state != ArtiTorManager.TorState.ERROR ->
+            TorConnectionVisual(mutedConnecting, isProgress = true)
         else -> TorConnectionVisual(mutedFailed, isProgress = true)
     }
 
@@ -431,7 +446,7 @@ fun ChatHeaderContent(
     onBackClick: () -> Unit,
     onMessagesClick: () -> Unit,
     onProfileClick: () -> Unit,
-    onProfileTripleClick: () -> Unit,
+    avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit
 ) {
     when {
@@ -448,7 +463,7 @@ fun ChatHeaderContent(
             MainHeader(
                 nickname = nickname,
                 onProfileClick = onProfileClick,
-                onProfileTripleClick = onProfileTripleClick,
+                avatarTaps = avatarTaps,
                 onMessagesClick = onMessagesClick,
                 onLocationChannelsClick = onLocationChannelsClick,
                 viewModel = viewModel
@@ -477,13 +492,14 @@ private fun ChannelHeader(
 
 /**
  * Where you are and who wrote to you: your avatar, the current channel with its people count, and
- * your messages. The avatar opens the profile; three quick taps on it start the emergency wipe.
+ * your messages. The avatar opens the profile at once; two more quick taps on the same spot start
+ * the emergency wipe ([QuickTaps]).
  */
 @Composable
 private fun MainHeader(
     nickname: String,
     onProfileClick: () -> Unit,
-    onProfileTripleClick: () -> Unit,
+    avatarTaps: QuickTaps,
     onMessagesClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
     viewModel: ChatViewModel
@@ -499,51 +515,81 @@ private fun MainHeader(
             .padding(start = HeaderInsetStart, end = HeaderInsetEnd),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TripleTapButton(
-            onClick = onProfileClick,
-            onTripleClick = onProfileTripleClick,
-            contentDescription = stringResource(R.string.profile_title),
-            modifier = Modifier.size(HeaderTapTarget),
-        ) {
-            OwnAvatar(name = nickname, size = 32.dp)
-        }
+        AvatarButton(nickname = nickname, taps = avatarTaps, onClick = onProfileClick)
         // The channel is measured last, so its name yields before the messages button moves.
         Box(modifier = Modifier.weight(1f)) {
             ChannelButton(viewModel = viewModel, onClick = onLocationChannelsClick)
         }
         MessagesButton(
-            hasUnread = hasUnreadMessages(conversations, joinedChannels, unreadChannelMessages),
+            mark = messagesMark(conversations, joinedChannels, unreadChannelMessages),
             onClick = onMessagesClick
         )
     }
 }
 
-/** Whether something in Messages waits to be read. Muted conversations stay quiet. */
-internal fun hasUnreadMessages(
+@Composable
+private fun AvatarButton(nickname: String, taps: QuickTaps, onClick: () -> Unit) {
+    val label = stringResource(R.string.profile_title)
+    val slop = with(LocalDensity.current) { QuickTapSlop.toPx() }
+    // A plain holder: where the button is only matters once it is tapped.
+    val spot = remember { arrayOf(Rect.Zero) }
+    Box(
+        modifier = Modifier
+            .size(HeaderTapTarget)
+            .onGloballyPositioned { spot[0] = it.boundsInRoot() }
+            .pressScaleClickable(
+                onClick = {
+                    taps.start(spot[0].inflate(slop), SystemClock.uptimeMillis())
+                    onClick()
+                },
+                role = Role.Button
+            )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        OwnAvatar(name = nickname, size = 32.dp)
+    }
+}
+
+/** What waits behind the messages button. */
+internal enum class MessagesMark { NONE, UNREAD, ALERT }
+
+/**
+ * Someone asking for help in a group outranks everything until it ends, also in a muted group.
+ * Apart from that muted conversations stay quiet.
+ */
+internal fun messagesMark(
     conversations: List<ConversationSummary>,
     joinedChannels: Set<String>,
     unreadChannelMessages: Map<String, Int>
-): Boolean =
+): MessagesMark = when {
+    conversations.any { it.crewAlerts.isNotEmpty() } -> MessagesMark.ALERT
     conversations.any { !it.isMuted && (it.unreadCount > 0 || it.isNewGroup) } ||
-        joinedChannels.any { (unreadChannelMessages[it] ?: 0) > 0 }
+        joinedChannels.any { (unreadChannelMessages[it] ?: 0) > 0 } -> MessagesMark.UNREAD
+    else -> MessagesMark.NONE
+}
 
 @Composable
-private fun MessagesButton(hasUnread: Boolean, onClick: () -> Unit) {
+private fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
     val palette = LocalPaperPalette.current
     val description = stringResource(
-        if (hasUnread) R.string.cd_messages_unread else R.string.messages_title
+        when (mark) {
+            MessagesMark.ALERT -> R.string.cd_messages_alert
+            MessagesMark.UNREAD -> R.string.cd_messages_unread
+            MessagesMark.NONE -> R.string.messages_title
+        }
     )
     HeaderIconButton(onClick = onClick, contentDescription = description) {
         Box {
             Icon(
                 imageVector = PaperIcons.MessagesSquare,
                 contentDescription = null,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(HeaderIconSize),
                 tint = palette.ink
             )
             // The ring of paper keeps the dot apart from the strokes it sits on.
             androidx.compose.animation.AnimatedVisibility(
-                visible = hasUnread,
+                visible = mark == MessagesMark.UNREAD,
                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(tween(BitchatMotion.STANDARD_MS)),
                 exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(tween(BitchatMotion.QUICK_MS)),
                 modifier = Modifier
@@ -558,6 +604,33 @@ private fun MessagesButton(hasUnread: Boolean, onClick: () -> Unit) {
                         .background(palette.accentOrange, CircleShape)
                 )
             }
+            if (mark == MessagesMark.ALERT) AlertMark(Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp))
+        }
+    }
+}
+
+/** Bigger than the unread dot and with a `!`, so that it is not only the colour that differs. */
+@Composable
+private fun AlertMark(modifier: Modifier) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = modifier
+            .size(18.dp)
+            .background(palette.paper, CircleShape)
+            .padding(2.dp)
+            .background(palette.accentRed, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(width = 2.dp, height = 8.dp)) {
+            val stroke = size.width
+            drawLine(
+                color = palette.onAccentRed,
+                start = Offset(stroke / 2, stroke / 2),
+                end = Offset(stroke / 2, size.height * 0.55f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+            drawCircle(palette.onAccentRed, radius = stroke / 2, center = Offset(stroke / 2, size.height - stroke / 2))
         }
     }
 }
@@ -623,14 +696,27 @@ private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
                 tint = palette.accentGreen
             )
         }
-        Text(
-            text = if (geohash != null) "#$geohash" else stringResource(R.string.section_nearby),
-            style = if (geohash != null) HeaderGeohashStyle else HeaderTitleStyle,
-            color = palette.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.weight(1f, fill = false)
-        )
+        ) {
+            Text(
+                text = if (geohash != null) "#$geohash" else stringResource(R.string.section_nearby),
+                style = if (geohash != null) HeaderGeohashStyle else HeaderTitleStyle,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            // Right after the name, as in Place Feed: there are others to choose from.
+            Icon(
+                imageVector = PaperIcons.ChevronDown,
+                contentDescription = null,
+                tint = palette.inkFaint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)

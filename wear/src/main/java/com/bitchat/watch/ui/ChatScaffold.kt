@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,9 +51,7 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
-import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
-import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -86,9 +83,8 @@ fun ChatScaffold(
 ) {
     // Reactions travel as messages; only the messages people wrote are shown as rows.
     val reactionAggregator = remember { ReactionAggregator() }
-    val nickname by AppStateStore.nickname.collectAsState()
-    val shown = remember(timeline, myPeerID, nickname) {
-        reactionAggregator.timeline(timeline, OwnMessages.matcher(myPeerID, nickname))
+    val shown = remember(timeline, myPeerID) {
+        reactionAggregator.timeline(timeline, isOwn = { it.isFromSelf(myPeerID) })
     }
     val messages = shown.messages
     val reactions = shown.summary

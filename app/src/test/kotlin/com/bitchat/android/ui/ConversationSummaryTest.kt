@@ -1,9 +1,15 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.CrewCheckInPayload
+import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.CrewGroupPins
+import com.bitchat.android.groups.CrewMemberPin
+import com.bitchat.android.groups.CrewTimed
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,7 +33,7 @@ class ConversationSummaryTest {
         val conversations = buildConversationSummaries(
             unreadConversationIDs = emptySet(),
             privateChats = mapOf("alice-peer" to listOf(message)),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "my-peer-id",
             canonicalize = { it },
             isMessageRead = { true }
         )
@@ -51,7 +57,7 @@ class ConversationSummaryTest {
                 "mesh-alias" to listOf(first),
                 "nostr_alias" to listOf(first, second)
             ),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "my-peer-id",
             canonicalize = { "contact_alice" },
             isMessageRead = { false }
         )
@@ -122,7 +128,7 @@ class ConversationSummaryTest {
         val group = group(1, "Trip")
         val summary = groupSummaries(
             listOf(group),
-            privateChats = mapOf(group.peerID to listOf(incoming("m", "system", 100L)))
+            privateChats = mapOf(group.peerID to listOf(BitchatMessage.appNotice("notice", isPrivate = true)))
         ).single()
 
         assertNull(summary.latestSenderName)
@@ -141,8 +147,8 @@ class ConversationSummaryTest {
         ).single().latestMessageIsOutgoing
 
         assertTrue(isOutgoing("my-peer-id"))
-        assertTrue("sent in an earlier session", isOutgoing("my-old-peer-id"))
         assertFalse(isOutgoing(memberID))
+        assertFalse("somebody who has left", isOutgoing("a-former-member"))
     }
 
     @Test
@@ -180,7 +186,7 @@ class ConversationSummaryTest {
         val conversation = buildConversationSummaries(
             unreadConversationIDs = emptySet(),
             privateChats = mapOf("alice-peer" to listOf(first, second)),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "my-peer-id",
             canonicalize = { it },
             isMessageRead = { true }
         ).single()
@@ -202,7 +208,7 @@ class ConversationSummaryTest {
         val conversation = buildConversationSummaries(
             unreadConversationIDs = emptySet(),
             privateChats = mapOf("alice-peer" to listOf(message)),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "my-peer-id",
             canonicalize = { it },
             isMessageRead = { true }
         ).single()
@@ -218,7 +224,7 @@ class ConversationSummaryTest {
             sender = "Me",
             timestamp = 200L,
             content = "sent by me"
-        )
+        ).copy(author = MessageAuthor.Me)
 
         val conversations = buildConversationSummaries(
             unreadConversationIDs = emptySet(),
@@ -226,7 +232,7 @@ class ConversationSummaryTest {
                 "CONTACT_ALICE" to listOf(outgoing),
                 "contact_alice" to listOf(outgoing)
             ),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "my-peer-id",
             canonicalize = { it },
             isMessageRead = { true }
         )
@@ -248,7 +254,7 @@ class ConversationSummaryTest {
         val conversation = buildConversationSummaries(
             unreadConversationIDs = setOf("contact_alice"),
             privateChats = mapOf("contact_alice" to listOf(outgoing)),
-            currentUserIdentifiers = setOf("new nickname", "my-stable-peer-id"),
+            myPeerID = "my-stable-peer-id",
             canonicalize = { it },
             isMessageRead = { false },
             persistedUnreadCounts = emptyMap()
@@ -396,13 +402,30 @@ class ConversationSummaryTest {
     }
 
     @Test
+    fun `someone who takes our nickname is the other person`() {
+        val conversation = buildConversationSummaries(
+            unreadConversationIDs = setOf("contact_alice"),
+            privateChats = mapOf(
+                "contact_alice" to listOf(incoming("m", "me", 100L).copy(senderPeerID = "contact_alice"))
+            ),
+            myPeerID = "my-peer-id",
+            canonicalize = { it },
+            isMessageRead = { false }
+        ).single()
+
+        assertFalse(conversation.latestMessageIsOutgoing)
+        assertEquals("me", conversation.displayName)
+        assertEquals(1, conversation.unreadCount)
+    }
+
+    @Test
     fun `summary-only startup uses persisted unread count`() {
         val latest = incoming("latest", "alice", 300L)
 
         val conversation = buildConversationSummaries(
             unreadConversationIDs = setOf("contact_alice"),
             privateChats = mapOf("contact_alice" to listOf(latest)),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "my-peer-id",
             canonicalize = { it },
             isMessageRead = { false },
             persistedUnreadCounts = mapOf("contact_alice" to 47)
@@ -420,7 +443,7 @@ class ConversationSummaryTest {
         fun preview(vararg messages: BitchatMessage) = buildConversationSummaries(
             unreadConversationIDs = emptySet(),
             privateChats = mapOf("alice-peer" to messages.toList()),
-            currentUserIdentifiers = setOf("me"),
+            myPeerID = "my-peer-id",
             canonicalize = { it },
             isMessageRead = { true }
         ).single()
@@ -430,6 +453,55 @@ class ConversationSummaryTest {
         assertEquals(null, withdrawn.latestReaction)
         assertEquals("hello", withdrawn.latestMessagePreview)
     }
+
+    @Test
+    fun `a group where someone asks for help comes first until it ends`() {
+        val calm = group(1, "calm")
+        val alarmed = group(2, "alarmed")
+        val pinned = summary("pinned", isConnected = true, unreadCount = 0, activity = 900L)
+            .copy(isPinned = true)
+
+        fun order(status: CrewCheckInStatus): List<String> = sortConversationSummaries(
+            groupSummaries(
+                listOf(calm, alarmed),
+                addedAtMs = mapOf(calm.peerID to 200L, alarmed.peerID to 100L),
+                crewPins = mapOf(alarmed.peerID to checkIns("ab".repeat(32) to status))
+            ) + pinned
+        ).map { it.displayName }
+
+        assertEquals(listOf("alarmed", "pinned", "calm"), order(CrewCheckInStatus.SOS))
+        assertEquals(listOf("pinned", "calm", "alarmed"), order(CrewCheckInStatus.SAFE))
+    }
+
+    @Test
+    fun `our own call for help and one of a former member raise no alert`() {
+        val mine = "ab".repeat(32)
+        val group = group(1, "crew")
+
+        val summary = groupSummaries(
+            listOf(group),
+            crewPins = mapOf(
+                group.peerID to checkIns(
+                    mine to CrewCheckInStatus.SOS,
+                    "cd".repeat(32) to CrewCheckInStatus.SOS
+                )
+            ),
+            myFingerprint = mine
+        ).single()
+
+        assertTrue(summary.crewAlerts.isEmpty())
+    }
+
+    private fun checkIns(vararg statuses: Pair<String, CrewCheckInStatus>): CrewGroupPins =
+        statuses.associate { (fingerprint, status) ->
+            fingerprint to CrewMemberPin(
+                fingerprint = fingerprint,
+                nickname = "alice",
+                location = null,
+                checkIn = CrewTimed(CrewCheckInPayload(status), sentAtMs = 1L, expiresAtMs = 2L),
+                updatedAtMs = 1L
+            )
+        }
 
     private fun group(number: Int, name: String) = BitchatGroup(
         groupID = ByteArray(16) { number.toByte() },
@@ -443,7 +515,9 @@ class ConversationSummaryTest {
         groups: List<BitchatGroup>,
         newGroupIDs: Set<String> = emptySet(),
         addedAtMs: Map<String, Long> = emptyMap(),
-        privateChats: Map<String, List<BitchatMessage>> = emptyMap()
+        privateChats: Map<String, List<BitchatMessage>> = emptyMap(),
+        crewPins: Map<String, CrewGroupPins> = emptyMap(),
+        myFingerprint: String = ""
     ) = buildGroupConversationSummaries(
         groups = groups,
         newGroupIDs = newGroupIDs,
@@ -451,7 +525,8 @@ class ConversationSummaryTest {
         unreadConversationIDs = emptySet(),
         privateChats = privateChats,
         myPeerID = "my-peer-id",
-        myNickname = "me"
+        crewPins = crewPins,
+        myFingerprint = myFingerprint
     )
 
     private fun incoming(

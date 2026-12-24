@@ -1,35 +1,34 @@
 package com.bitchat.android.ui.media
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Resources
-import android.graphics.Bitmap
-import android.net.Uri
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.app.ActivityOptionsCompat
 import com.bitchat.android.R
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -59,6 +58,8 @@ class MediaCaptureSheetTest {
         .around(compose)
 
     private var launchedRequest: Int? = null
+    private val galleryOpenedWithVideos = mutableListOf<Boolean>()
+    private var filesOpened = 0
     private val pickers = object : ActivityResultRegistryOwner {
         override val activityResultRegistry = object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(
@@ -79,7 +80,7 @@ class MediaCaptureSheetTest {
     private fun Sheet(
         channel: String?,
         canSendVideo: Boolean = true,
-        onImageReady: (String?, String?, String) -> Unit = { _, _, _ -> }
+        canSendFiles: Boolean = true
     ) {
         val base = RuntimeEnvironment.getApplication().resources
         @Suppress("DEPRECATION")
@@ -93,52 +94,103 @@ class MediaCaptureSheetTest {
             MediaCaptureSheet(
                 openedForPeer = null,
                 openedForChannel = channel,
+                recipient = "everyone",
                 videoActions = VideoComposerActions(
                     canSendVideo = { _, _ -> canSendVideo },
-                    createLiveTarget = { _, _ -> null },
-                    onLiveFinished = { _, _, _ -> },
-                    onVideoReady = { _, _, _ -> }
+                    createLiveTarget = { _, _ -> null }
                 ),
+                canSendFiles = canSendFiles,
                 startInCamera = false,
-                onImageReady = onImageReady,
+                onCaptured = { _, _, _ -> },
+                onPickFromGallery = { galleryOpenedWithVideos += it },
+                onPickFile = { filesOpened++ },
                 onClose = {}
             )
         }
     }
 
-    @Test
-    fun `leaving the channel before a photo is sent does not make it public`() {
-        var channel by mutableStateOf<String?>("#synthetic")
-        val sent = mutableListOf<Pair<String?, String?>>()
-        compose.setContent {
-            Sheet(channel = channel, onImageReady = { peer, toChannel, _ -> sent += peer to toChannel })
-        }
-        val photo = File.createTempFile("synthetic", ".jpg").apply {
-            outputStream().use {
-                Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
-            }
-        }
-
-        compose.onNodeWithText(label(R.string.media_tray_gallery)).performSemanticsAction(SemanticsActions.OnClick)
+    private fun tap(id: Int) {
+        compose.onNodeWithText(label(id)).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
-        val request = launchedRequest
-        assertNotNull(request)
+    }
+
+    private fun answerCameraRequest(granted: Boolean) {
+        val app = RuntimeEnvironment.getApplication()
+        if (granted) shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+        val request = launchedRequest!!
+        launchedRequest = null
         compose.runOnIdle {
             pickers.activityResultRegistry.dispatchResult(
-                request!!, Activity.RESULT_OK, Intent().setData(Uri.fromFile(photo))
+                request, Activity.RESULT_OK,
+                Intent()
+                    .putExtra(
+                        ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSIONS,
+                        arrayOf(Manifest.permission.CAMERA)
+                    )
+                    .putExtra(
+                        ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSION_GRANT_RESULTS,
+                        intArrayOf(if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED)
+                    )
             )
         }
-        val send = label(R.string.cd_send_photo)
-        compose.waitUntil(5_000) {
-            shadowOf(Looper.getMainLooper()).idle()
-            compose.onAllNodesWithContentDescription(send).fetchSemanticsNodes().isNotEmpty()
-        }
-        // Back: the composer now belongs to the public chat.
-        compose.runOnIdle { channel = null }
-        compose.onNodeWithContentDescription(send).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); sent.isNotEmpty() }
+        compose.waitForIdle()
+    }
 
-        assertEquals(listOf<Pair<String?, String?>>(null to "#synthetic"), sent)
+    private fun openCamera() {
+        compose.onNodeWithContentDescription(label(R.string.attach_camera))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `the gallery offers videos only where one can be sent`() {
+        var canSendVideo by mutableStateOf(true)
+        compose.setContent { key(canSendVideo) { Sheet(channel = null, canSendVideo = canSendVideo) } }
+        tap(R.string.media_tray_gallery)
+        compose.runOnIdle { canSendVideo = false }
+        tap(R.string.media_tray_gallery)
+
+        assertEquals(listOf(true, false), galleryOpenedWithVideos)
+    }
+
+    @Test
+    fun `files are offered where they can be sent`() {
+        compose.setContent { Sheet(channel = null) }
+
+        tap(R.string.remote_media_file)
+
+        assertEquals(1, filesOpened)
+    }
+
+    @Test
+    fun `files are not offered where they cannot be sent`() {
+        compose.setContent { Sheet(channel = null, canSendFiles = false) }
+
+        compose.onAllNodesWithText(label(R.string.remote_media_file)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `opening the camera asks for it and says who gets the picture`() {
+        compose.setContent { Sheet(channel = null) }
+        openCamera()
+
+        assertNotNull(launchedRequest)
+        compose.onNodeWithText("everyone").assertExists()
+        compose.onNodeWithText(label(R.string.video_grant_camera)).assertExists()
+    }
+
+    @Test
+    fun `the final no to the camera says that settings are needed`() {
+        val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
+        packages.setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
+        compose.setContent { Sheet(channel = null) }
+        openCamera()
+        packages.setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, false)
+
+        answerCameraRequest(granted = false)
+
+        compose.onNodeWithText(label(R.string.composer_camera_blocked)).assertExists()
+        compose.onNodeWithText(label(R.string.crew_open_settings)).assertExists()
     }
 
     @Test

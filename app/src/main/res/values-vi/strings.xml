@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Thanh toán Cashu</string>
     <string name="cashu_copy_token">Sao chép token</string>
     <string name="cashu_redeem_wallet">Đổi vào ví</string>
-    <string name="cashu_redeem_web">Đổi trên web</string>
+    <string name="cashu_no_wallet_title">Không tìm thấy ví Cashu</string>
+    <string name="cashu_no_wallet_message">Cài đặt ứng dụng ví hỗ trợ Cashu, hoặc sao chép token và đổi ở nơi khác. Bất kỳ ai có token đều có thể tiêu nó.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Biệt danh</string>
     <string name="channel_password_hint">Mật khẩu</string>
@@ -80,6 +81,7 @@
     <string name="group_cannot_demote_creator">người tạo nhóm luôn là quản trị viên</string>
     <string name="group_unavailable">nhóm riêng tư này không khả dụng</string>
     <string name="group_send_failed">không thể mã hóa tin nhắn</string>
+    <string name="group_message_too_long">chưa gửi: tin nhắn quá dài đối với nhóm riêng tư</string>
     <string name="message_not_delivered_retry">Chưa gửi được · Chạm để thử lại</string>
     <string name="media_retry_file_gone">Không thể gửi lại: tệp không còn trên điện thoại này.</string>
     <string name="group_message_not_delivered">Chưa gửi được</string>
@@ -93,11 +95,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s đã gửi SOS</string>
     <string name="crew_alert_need_help">%1$s cần giúp đỡ</string>
-    <string name="crew_alert_share_to_see">Chia sẻ vị trí của bạn để xem đường đi.</string>
+    <string name="crew_alert_show_position">Hiện vị trí của tôi để xem đường đi</string>
+    <string name="crew_show_position">Hiện vị trí của tôi</string>
+    <string name="crew_show_position_note">Chỉ trên điện thoại này. Không chia sẻ.</string>
+    <string name="crew_offer_share_title">Chia sẻ vị trí của bạn?</string>
+    <string name="crew_offer_share_text">Để #%1$s có thể tìm thấy bạn. Bạn có thể dừng bất cứ lúc nào.</string>
+    <string name="crew_offer_share_confirm">Chia sẻ</string>
+    <string name="crew_location_needs_precise">Cần vị trí chính xác.</string>
     <string name="crew_alert_battery">pin %1$d%%</string>
     <string name="crew_compass">La bàn</string>
     <string name="cd_crew_compass">La bàn, xoay radar theo điện thoại của bạn</string>
-    <string name="crew_radar_one_pin">Chỉ có %1$s đang chia sẻ. Hãy chia sẻ vị trí của bạn để xem khoảng cách.</string>
+    <string name="crew_radar_one_pin">Chỉ có %1$s đang chia sẻ.</string>
     <string name="crew_radar_center_local">Lấy bạn làm tâm · không chia sẻ</string>
     <string name="crew_radar_center_member">Khoảng cách tính từ %1$s</string>
     <string name="crew_radar_center_middle">Lấy nhóm bạn làm tâm</string>
@@ -225,6 +233,8 @@
     <string name="command_pass_next">Nhập mật khẩu mới rồi gửi</string>
     <string name="erase_everything">Xóa mọi thứ</string>
     <string name="chat_empty_mesh">Chưa có ai ở gần</string>
+    <string name="chat_empty_mesh_next">Hãy nhờ ai đó ở gần mở bitchat, hoặc trò chuyện qua internet trong một kênh.</string>
+    <string name="chat_empty_mesh_channels">Mở các kênh</string>
     <string name="chat_empty">Chưa có tin nhắn</string>
     <string name="chat_empty_private">Gửi lời chào nhé</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -232,6 +242,24 @@
     <string name="channels_teleport_subtitle">Chọn một nơi trên bản đồ hoặc nhập geohash</string>
 
     <string name="skip">Bỏ qua</string>
+    <string name="first_hop_no_signal">Không có sóng</string>
+    <string name="first_hop_hi">chào</string>
+    <string name="first_hop_reply">chào nhé!</string>
+    <string name="first_hop_hops">4 chặng ✓✓</string>
+    <string name="first_hop_send_title">Không có sóng?\nCứ chào một tiếng.</string>
+    <string name="first_hop_send_body">Có nhiều điện thoại quanh bạn.</string>
+    <string name="first_hop_send_keep_holding">Giữ cho đến khi nút đầy.</string>
+    <string name="first_hop_sending">Đang chuyển từ máy này sang máy khác.</string>
+    <string name="first_hop_send_action">Giữ để gửi</string>
+    <string name="first_hop_delivered_title">Đã đến nơi\nmà không cần internet.</string>
+    <string name="first_hop_delivered_body">Các điện thoại quanh bạn đã chuyển tiếp.</string>
+    <string name="first_hop_next">Tiếp</string>
+    <string name="first_hop_name_title">Mọi người nên gọi bạn là gì?</string>
+    <string name="first_hop_name_body">Không cần số điện thoại, không cần tài khoản.</string>
+    <string name="first_hop_name_action">Là tôi đây</string>
+    <string name="first_hop_live_title">Giờ hãy thử thật</string>
+    <string name="first_hop_live_body">bitchat dùng Bluetooth để tìm các điện thoại quanh bạn.</string>
+    <string name="first_hop_live_action">Bật trò chuyện lân cận</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d tin nhắn từ %2$d người</string>
@@ -291,8 +319,8 @@
     <string name="cd_delivery_partial">Đang gửi tin nhắn, đã chuyển %1$d trên %2$d phần</string>
     <string name="a11y_incoming_message">Tin nhắn mới từ %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Tin nhắn thoại</string>
-    <string name="offline_not_in_mesh">Ngoại tuyến · không ở trong mesh</string>
-    <string name="offline_reachable_via_nostr">Ngoài mesh · Liên lạc được qua Nostr</string>
+    <string name="offline_not_in_mesh">Không ở gần</string>
+    <string name="offline_reachable_via_nostr">Qua internet</string>
     <string name="delete">Xóa</string>
     <string name="clear">Xóa</string>
     <string name="loading_conversations">Đang tải các cuộc trò chuyện riêng tư…</string>
@@ -372,13 +400,12 @@
     <string name="wipe_incomplete_retrying">Đang xóa…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Mở / Lưu</string>
     <string name="cd_save_current_image">Lưu hình ảnh hiện tại</string>
+    <string name="cd_share_photo">Chia sẻ ảnh</string>
     <string name="cd_close">Đóng</string>
-    <string name="toast_image_saved">Đã lưu hình ảnh vào thư mục Tải xuống</string>
-    <string name="toast_failed_to_save_image">Không thể lưu hình ảnh</string>
+    <string name="toast_saved_to_downloads">Đã lưu vào thư mục Tải xuống</string>
+    <string name="toast_not_saved">Chưa lưu được. Hãy thử lại.</string>
     <string name="cd_image_index_of">Hình ảnh %1$d trên %2$d</string>
-    <string name="cd_pick_file">Chọn tệp</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Góc trò chuyện của hội mình</string>
@@ -442,7 +469,6 @@
     <string name="about_debug_settings">Cài đặt gỡ lỗi</string>
     <string name="about_footer">Mã nguồn mở • Ưu tiên riêng tư • Phi tập trung</string>
     <string name="close_plain">Đóng</string>
-    <string name="cancel_lower">Hủy</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Chia sẻ bitchat</string>
@@ -460,13 +486,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Sẵn sàng chia sẻ • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • Đã tải xuống %2$d%%</string>
-    <string name="prepare_apk_source_installed">Nguồn chia sẻ: APK đang được cài đặt</string>
-    <string name="prepare_apk_source_installed_arm64">Nguồn chia sẻ: APK đang được cài đặt • chỉ cho thiết bị ARM64</string>
-    <string name="prepare_apk_source_downloaded">Nguồn chia sẻ: APK phổ dụng đã tải xuống và xác minh</string>
-    <string name="prepare_apk_update_available">Đã có phiên bản %1$s. Bạn có thể tiếp tục chia sẻ APK này hoặc tải bản cập nhật xuống.</string>
+    <string name="prepare_apk_source_installed">Phiên bản trên điện thoại này</string>
+    <string name="prepare_apk_source_installed_arm64">Phiên bản trên điện thoại này, chỉ dành cho điện thoại mới hơn</string>
+    <string name="prepare_apk_source_downloaded">Phiên bản đã tải xuống, cho mọi điện thoại</string>
+    <string name="prepare_apk_update_available">Đã có phiên bản %1$s. Bạn có thể tiếp tục chia sẻ phiên bản này hoặc tải bản cập nhật xuống.</string>
     <string name="prepare_apk_update_warning">Có phiên bản mới</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Tải APK phổ dụng xuống</string>
+    <string name="prepare_apk_get_universal">Tải phiên bản cho mọi điện thoại xuống</string>
     <string name="prepare_apk_retry">Tải lại</string>
     <string name="prepare_apk_status_downloading">Đang tải xuống… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -478,10 +504,10 @@
     <string name="prepare_apk_phase_verifying_signature">Đang xác minh chữ ký…</string>
     <string name="prepare_apk_stop">Dừng tải xuống</string>
     <string name="prepare_apk_button_delete">Xóa</string>
-    <string name="prepare_apk_dialog_title">Tải APK phổ dụng xuống?</string>
-    <string name="prepare_apk_update_dialog_title">Tải APK phổ dụng mới hơn xuống?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Một APK phổ dụng đã xác minh sẽ được tải xuống từ nguồn đã cấu hình. Bạn chỉ cần làm việc này một lần.</string>
-    <string name="prepare_apk_update_dialog_message">Phiên bản %1$s hiện có trên GitHub (%2$d MB). Bạn vẫn có thể chia sẻ APK hiện tại trong khi tải xuống.</string>
+    <string name="prepare_apk_dialog_title">Tải ứng dụng xuống?</string>
+    <string name="prepare_apk_update_dialog_title">Tải phiên bản mới xuống?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Thao tác này tải xuống phiên bản bitchat chạy được trên mọi điện thoại. Bạn chỉ cần làm một lần.</string>
+    <string name="prepare_apk_update_dialog_message">Phiên bản %1$s có trên GitHub (%2$d MB). Bạn vẫn có thể chia sẻ phiên bản hiện tại trong khi tải xuống.</string>
     <string name="prepare_apk_dialog_confirm">Tải xuống</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -489,31 +515,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s đang tạm thời giới hạn số lượt yêu cầu. Hãy thử lại sau.</string>
-    <string name="prepare_apk_error_no_universal">%1$s hiện không có APK phổ dụng.</string>
+    <string name="prepare_apk_error_no_universal">Hiện %1$s không cung cấp ứng dụng để tải xuống.</string>
     <string name="prepare_apk_error_http">Tải xuống từ %1$s thất bại: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Tải xuống thất bại. Vui lòng thử lại.</string>
     <string name="prepare_apk_error_storage_needed">Không đủ dung lượng: cần %1$s MB, còn trống %2$s MB.</string>
-    <string name="prepare_apk_error_no_sources">Chưa cấu hình nguồn tải APK nào.</string>
     <string name="prepare_apk_error_tor_connecting">Tor vẫn đang kết nối. Hãy thử lại khi Tor đã sẵn sàng.</string>
-    <string name="prepare_apk_error_no_url">%1$s không có URL APK dùng được.</string>
     <string name="prepare_apk_error_unreachable">Không thể kết nối đến %1$s.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s đã chuyển hướng đến một URL không an toàn.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s không chấp nhận vị trí tải đã lưu. Lần thử tiếp theo sẽ tải lại từ đầu.</string>
     <string name="prepare_apk_error_incomplete">Quá trình tải xuống từ %1$s đã dừng trước khi nhận đủ dữ liệu. Bạn có thể tải tiếp.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s trả về phản hồi tải tiếp không hợp lệ. Lần thử tiếp theo sẽ tải lại từ đầu.</string>
-    <string name="prepare_apk_error_untrusted_key">APK từ %1$s không được ký bằng khóa phát hành bitchat đáng tin cậy.</string>
-    <string name="prepare_apk_error_not_universal">%1$s trả về APK dành cho một kiến trúc cụ thể, không phải APK phổ dụng cần thiết.</string>
-    <string name="prepare_apk_error_apk_unreadable">Không thể đọc APK đã tải xuống.</string>
-    <string name="prepare_apk_error_not_bitchat">Tệp đã tải xuống không phải là APK bitchat.</string>
-    <string name="prepare_apk_error_no_version">APK đã tải xuống không có thông tin phiên bản.</string>
+    <string name="prepare_apk_error_untrusted_key">Tệp từ %1$s không có chữ ký của bitchat.</string>
+    <string name="prepare_apk_error_unusable">Không thể dùng tệp đã tải xuống.</string>
     <string name="prepare_apk_error_source_failed">Tải xuống từ %1$s thất bại.</string>
-    <string name="prepare_apk_error_all_sources">Tất cả nguồn APK đã cấu hình đều thất bại.</string>
-    <string name="prepare_apk_delete_confirm">Xóa APK đã lưu?</string>
+    <string name="prepare_apk_error_all_sources">Không thể tải ứng dụng xuống. Hãy thử lại sau.</string>
+    <string name="prepare_apk_delete_confirm">Xóa ứng dụng đã tải xuống?</string>
     <string name="prepare_apk_delete_message">Thao tác này sẽ giải phóng khoảng %1$d MB dung lượng.</string>
     <string name="prepare_apk_download_interrupted">Quá trình tải xuống bị gián đoạn</string>
     <string name="prepare_apk_download_cancelled">Đã hủy tải xuống</string>
-    <string name="apk_download_notification_title">Đang tải APK phổ dụng xuống</string>
-    <string name="apk_download_channel_name">Tải APK xuống</string>
+    <string name="apk_download_notification_title">Đang tải bitchat xuống</string>
+    <string name="apk_download_channel_name">Tải ứng dụng xuống</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Chia sẻ qua điểm phát sóng</string>
@@ -525,9 +546,9 @@
     <string name="hotspot_disconnect_confirm">Ngắt kết nối và bật</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware trực tiếp</string>
-    <string name="cd_direct_bluetooth">Bluetooth trực tiếp</string>
-    <string name="cd_routed_mesh">Chuyển tiếp qua mesh</string>
+    <string name="cd_direct_wifi_aware">Ở gần qua Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Ở gần qua Bluetooth</string>
+    <string name="cd_routed_mesh">Ở gần qua điện thoại khác</string>
     <string name="cd_open_map">Mở bản đồ</string>
     <string name="cd_remove_bookmark">Xóa dấu trang</string>
     <string name="notification_action_quit_bitchat">Thoát bitchat</string>
@@ -542,7 +563,6 @@
     <string name="cd_cancel">Hủy</string>
     <string name="cd_link">Liên kết</string>
     <string name="cd_record_voice">Ghi tin nhắn thoại</string>
-    <string name="cd_pick_media">Chọn nội dung đa phương tiện</string>
 
     <string name="image_unavailable">Hình ảnh không khả dụng</string>
     <string name="remote_media_photo">Ảnh</string>
@@ -565,8 +585,6 @@
     <string name="unknown">Không rõ</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Chọn thao tác cho tin nhắn hoặc người dùng này</string>
-    <string name="choose_action_user">Chọn thao tác cho người dùng này</string>
     <string name="action_reply_title">Trả lời</string>
     <string name="reply_banner_title">Đang trả lời @%1$s</string>
     <string name="cd_cancel_reply">Hủy trả lời</string>
@@ -579,12 +597,11 @@
     <string name="reply_preview_file">Tệp</string>
     <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">Lưu ảnh</string>
+    <string name="action_save_file_title">Lưu tệp</string>
+    <string name="action_view_profile">Xem hồ sơ</string>
     <string name="action_copy_message_title">Sao chép tin nhắn</string>
-    <string name="action_copy_message_subtitle">Sao chép tin nhắn này vào bảng nhớ tạm</string>
     <string name="action_block_title">Chặn %1$s</string>
-    <string name="action_block_subtitle">Chặn mọi tin nhắn từ người dùng này</string>
     <string name="action_private_message_title">Nhắn tin cho %1$s</string>
-    <string name="action_private_message_subtitle">Gửi tin nhắn riêng tư</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kênh</string>
@@ -599,14 +616,12 @@
     <string name="section_on_location">Đang có mặt</string>
     <string name="section_teleported_in">Dịch chuyển đến</string>
 
-    <string name="location_permission_denied">Quyền vị trí bị từ chối. Hãy bật trong cài đặt để dùng kênh vị trí.</string>
 
     <string name="finding_nearby_channels">Đang tìm các kênh ở gần…</string>
     <string name="bookmarked">Đã đánh dấu</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Dịch chuyển</string>
     <string name="disable_location_services">Gỡ quyền truy cập vị trí</string>
-    <string name="enable_location_services">Bật dịch vụ vị trí</string>
     <string name="location_level_block">Dãy phố</string>
     <string name="location_level_neighborhood">Khu phố</string>
     <string name="location_level_city">Thành phố</string>
@@ -713,7 +728,7 @@
     <string name="place_feed_picker_bookmarks">Đã đánh dấu</string>
     <string name="place_feed_picker_custom">Geohash bất kỳ</string>
     <string name="place_feed_picker_invalid">Geohash không hợp lệ</string>
-    <string name="place_feed_picker_open">Mở</string>
+    <string name="action_open">Mở</string>
     <string name="place_feed_enable_location">Dùng vị trí của tôi</string>
     <string name="place_feed_enable_location_desc">Chỉ lưu trên thiết bị này</string>
     <string name="place_feed_settings_title">Cài đặt</string>
@@ -804,6 +819,7 @@
     <string name="verify_tab_my_qr">Mã QR của tôi</string>
     <string name="verify_tab_scan">Quét</string>
     <string name="verify_my_qr_title">Quét để xác minh tôi</string>
+    <string name="qr_enlarge">Nhấn để phóng to</string>
     <string name="verify_scan_prompt_friend">Quét mã QR của người khác</string>
     <string name="verify_scan_someone">Quét mã QR của người khác</string>
     <string name="verify_remove">Gỡ xác minh</string>
@@ -844,23 +860,13 @@
     <string name="debug_role_client">Là máy khách (thiết bị này kết nối đi)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Cần bật dịch vụ vị trí</string>
-    <string name="background_location_settings_tip">Chọn “Luôn cho phép” ở màn hình tiếp theo.</string>
     <string name="open_location_settings">Mở cài đặt vị trí</string>
-    <string name="location_services_unavailable">Dịch vụ vị trí không khả dụng</string>
-    <string name="enable_bluetooth">Bật Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth không được hỗ trợ</string>
-    <string name="continue_btn">Tiếp tục</string>
-    <string name="initializing_mesh_network">Đang khởi tạo mạng mesh</string>
     <string name="setup_not_complete">Thiết lập chưa hoàn tất</string>
     <string name="try_again">Thử lại</string>
     <string name="open_settings">Mở cài đặt</string>
-    <string name="grant_permissions">Cấp quyền</string>
     <string name="you_suffix">" (bạn)"</string>
     <string name="type_a_message_placeholder">Nhập tin nhắn…</string>
     <string name="mention">Nhắc đến</string>
-    <string name="media_type_image">Hình ảnh</string>
-    <string name="media_type_file">Tệp</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Đã bày tỏ cảm xúc %1$s</string>
@@ -887,20 +893,6 @@
     <string name="cd_pause_voice">Tạm dừng</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Không theo dõi. Trò chuyện qua Bluetooth luôn ngoại tuyến; trò chuyện geohash dùng internet.</string>
-    <string name="location_privacy_note">bitchat không bao giờ theo dõi vị trí của bạn.</string>
-    <string name="perm_granted">Đã cấp</string>
-    <string name="perm_nearby_devices_desc">Trò chuyện với người ở gần qua Bluetooth.</string>
-    <string name="perm_location_desc">Android yêu cầu quyền này để quét thiết bị Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Trò chuyện với người ở gần qua Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Tìm người khi ứng dụng đã đóng.</string>
-    <string name="perm_notifications_desc">Biết khi bạn nhận được tin nhắn riêng tư.</string>
-    <string name="perm_background_activity_desc">Giữ kết nối mesh khi ứng dụng đã đóng.</string>
-    <string name="perm_type_nearby_devices">Thiết bị ở gần</string>
-    <string name="perm_type_precise_location">Vị trí chính xác</string>
-    <string name="perm_type_background_location">Vị trí trong nền</string>
-    <string name="perm_type_notifications">Thông báo</string>
-    <string name="perm_type_background_activity">Hoạt động trong nền</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Nhập mật khẩu kênh</string>
@@ -910,7 +902,7 @@
     <string name="cancel">Hủy</string>
     <string name="tor_not_available_in_this_build">Bản dựng này không có Tor</string>
     <string name="checking">Đang kiểm tra…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK chưa sẵn sàng. Vui lòng chuẩn bị APK trước.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Ứng dụng chưa sẵn sàng để chia sẻ. Hãy tải xuống trước.</string>
 
     <!-- Plurals -->
 
@@ -918,7 +910,6 @@
         <item quantity="other">%d người</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Nên bật Bluetooth</string>
     <string name="about_language">Ngôn ngữ</string>
     <string name="about_app_language">Ngôn ngữ ứng dụng</string>
     <string name="about_system_default">Mặc định của hệ thống</string>
@@ -939,6 +930,8 @@
     <string name="walkie_title">Bộ đàm</string>
     <string name="cd_open_walkie">Mở bộ đàm</string>
     <string name="walkie_nearby_count">%1$d người ở gần</string>
+    <string name="walkie_online_count">%1$d người trực tuyến</string>
+    <string name="walkie_nearby_and_online_count">%1$d người ở gần · %2$d người trực tuyến</string>
     <string name="walkie_hold_to_talk">giữ để nói</string>
     <string name="walkie_on_air">đang phát sóng</string>
     <string name="walkie_recording">đang ghi âm</string>
@@ -957,9 +950,31 @@
     <string name="walkie_a11y_next_channel">Kênh tiếp theo</string>
     <string name="walkie_a11y_previous_channel">Kênh trước</string>
     <string name="walkie_alone_title">Chưa có ai trong phạm vi</string>
+    <string name="walkie_alone_hint">Hãy nhờ ai đó ở gần mở bitchat. Bạn có thể nói ngay khi họ xuất hiện.</string>
+    <string name="nearby_card_title">Bật trò chuyện gần đây</string>
+    <string name="nearby_card_body">Nhắn tin cho người xung quanh qua Bluetooth. Không cần internet.</string>
+    <string name="nearby_card_location_note">Android cũng cần quyền vị trí để tìm thiết bị Bluetooth. bitchat không bao giờ theo dõi bạn.</string>
+    <string name="nearby_off">Trò chuyện gần đây đang tắt</string>
+    <string name="nearby_bluetooth_off">Bluetooth đang tắt</string>
+    <string name="nearby_location_off">Vị trí đang tắt</string>
+    <string name="turn_on">Bật</string>
+    <string name="location_use_precise">Dùng vị trí chính xác</string>
+    <string name="location_approximate_desc">Vị trí chỉ là gần đúng nên các kênh nhỏ có thể bị lệch.</string>
+    <string name="not_now">Để sau</string>
+    <string name="prompt_notifications">Bạn muốn biết khi %1$s trả lời?</string>
+    <string name="prompt_notifications_group">Bạn muốn biết khi có người viết trong %1$s?</string>
+    <string name="prompt_notifications_messages">Bạn muốn biết khi %1$s nhắn tin cho bạn?</string>
+    <string name="prompt_notifications_mentions">Bạn muốn biết khi có người nhắc đến bạn?</string>
+    <string name="prompt_notifications_crew">Bạn muốn biết khi có người trong %1$s cần giúp đỡ?</string>
+    <string name="prompt_background_activity">Vẫn giữ liên lạc khi đóng bitchat?</string>
+    <string name="location_find_chats_desc">Tìm cuộc trò chuyện quanh bạn</string>
+    <string name="permissions_title">Quyền</string>
+    <string name="permission_settings_hint">Nhấn vào Quyền, rồi %1$s</string>
+    <string name="notifications_off">Thông báo đang tắt</string>
+    <string name="background_restricted">Android có thể dừng bitchat khi ứng dụng đã đóng</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Cầu nối mesh</string>
-    <string name="about_mesh_bridge_desc">Nối các mạng mesh tách rời ở gần qua internet và chia sẻ internet cho thiết bị ngoại tuyến để dùng kênh vị trí</string>
+    <string name="about_mesh_bridge_desc">Kết nối các nhóm điện thoại ở gần qua internet và cho phép điện thoại không có internet dùng kênh vị trí</string>
     <string name="about_mesh_bridge_cell">Ô hẹn gặp: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Chưa có ô hẹn gặp — cần quyền truy cập vị trí hoặc một thiết bị cầu nối ở gần</string>
     <string name="bridge_people_section_title">Qua cầu nối</string>
@@ -969,6 +984,21 @@
     <string name="bridge_scope_nearby_only">Chỉ ở gần</string>
     <string name="cd_bridged_message">Đến qua cầu nối mesh</string>
     <string name="cd_bridged_peers">%1$d người qua cầu nối</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Tải bitchat xuống</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">Không cần internet</string>
+    <string name="hotspot_page_steps_title">Sau khi tải xuống</string>
+    <string name="hotspot_page_step_1_title">Mở tệp</string>
+    <string name="hotspot_page_step_1_body">Tệp nằm trong mục tải xuống của trình duyệt.</string>
+    <string name="hotspot_page_step_2_title">Cho phép nếu Android hỏi</string>
+    <string name="hotspot_page_step_2_body">Bật \"Cài ứng dụng không rõ nguồn\" cho trình duyệt của bạn.</string>
+    <string name="hotspot_page_step_3_title">Chạm vào \"Cài đặt\"</string>
+    <string name="hotspot_page_step_3_body">Sau đó mở bitchat và chào một tiếng.</string>
+    <string name="hotspot_page_note_title">Đã có bitchat?</string>
+    <string name="hotspot_page_note_body">Bạn có thể cần gỡ ứng dụng trước. Việc này sẽ xóa các tin nhắn trong đó.</string>
+    <string name="hotspot_page_apk_missing">Không tìm thấy tệp APK</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Chia sẻ bitchat</string>
@@ -1004,12 +1034,89 @@
     <string name="hotspot_instructions_2">Mở trình duyệt web trên thiết bị của bạn</string>
     <string name="hotspot_instructions_3">Truy cập URL ở trên hoặc quét mã QR</string>
     <string name="hotspot_instructions_4">Chạm vào \'Download bitchat\'</string>
-    <string name="hotspot_instructions_5">Cài đặt APK đã tải xuống</string>
+    <string name="hotspot_instructions_5">Cài đặt ứng dụng đã tải xuống</string>
     <string name="hotspot_error_title">Lỗi</string>
     <string name="cd_cancel_recording">Hủy ghi âm</string>
-    <string name="voice_slide_to_cancel">vuốt để hủy</string>
     <string name="voice_live_label">trực tiếp</string>
     <string name="file_too_large_to_send">không thể gửi %1$s: tệp quá lớn (%2$d MB, tối đa %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Máy ảnh</string>
+    <string name="cd_attach">Đính kèm</string>
+    <string name="attachment_to">Gửi đến %1$s</string>
+    <string name="attachment_to_nearby">Gửi đến mọi người ở gần</string>
+    <string name="media_waiting_for">Đang kết nối với %1$s…</string>
+    <string name="media_not_sent">Không gửi được. Hãy thử lại.</string>
+    <string name="voice_seconds_left">còn %1$d giây</string>
+    <string name="voice_recording_full">Đã đầy. Thả ra để gửi</string>
+    <string name="voice_hold_to_record">Giữ để ghi âm</string>
+    <string name="composer_photo_unreadable">Không mở được ảnh này.</string>
+    <string name="composer_camera_unavailable">Không mở được máy ảnh.</string>
+    <string name="composer_camera_blocked">Quyền truy cập máy ảnh đang tắt.</string>
+    <string name="composer_file_unreadable">Không mở được tệp này.</string>
+    <string name="composer_file_too_large">Tệp này quá lớn. Giới hạn là %1$d MB.</string>
+    <string name="composer_microphone_blocked">Quyền truy cập micrô đang tắt.</string>
+    <string name="composer_recording_failed">Ghi âm không thành công. Hãy thử lại.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Rời %1$s?</string>
+    <string name="channel_leave_text">Tin nhắn của kênh sẽ bị xóa khỏi thiết bị này. Bạn có thể tham gia lại sau.</string>
+    <string name="verify_remove_title">Gỡ xác minh?</string>
+    <string name="verify_remove_text">%1$s sẽ không còn được đánh dấu là đã xác minh. Để hoàn tác, bạn phải xác minh lại.</string>
+    <string name="cd_messages_alert">Tin nhắn, có người cần giúp đỡ</string>
+    <string name="notification_reply_not_sent_title">Chưa gửi được câu trả lời cho %1$s</string>
+    <string name="place_feed_photo_open">Mở ảnh</string>
+    <string name="place_feed_copy_text">Sao chép văn bản</string>
+    <string name="place_feed_error_not_posted">Chưa đăng được. Nội dung của bạn vẫn còn đây.</string>
+    <string name="place_feed_error_pow">Bằng chứng công việc mất quá nhiều thời gian. Hãy thử độ khó thấp hơn.</string>
+    <string name="place_feed_error_reaction">Chưa gửi được cảm xúc của bạn.</string>
+    <string name="place_feed_error_not_deleted">Chưa xóa được.</string>
+    <string name="place_feed_offline_title">Bạn đang ngoại tuyến</string>
+    <string name="place_feed_offline_body">Bài đăng sẽ tải khi bạn kết nối internet.</string>
+    <string name="location_not_found_yet">Chưa tìm thấy vị trí của bạn.</string>
+    <string name="verify_scan_not_a_code">Đây không phải mã bitchat hợp lệ.</string>
+    <string name="verify_scan_expired">Mã này đã hết hạn. Nếu mã mới cũng không dùng được, hãy kiểm tra giờ trên cả hai điện thoại.</string>
+    <string name="verify_scan_own_code">Đây là mã của chính bạn.</string>
+    <string name="verify_scan_not_connected">%1$s chưa kết nối với bạn. Hãy lại gần và quét lại.</string>
+    <string name="verify_scan_checking">Đang kiểm tra mã của %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s không trả lời. Hãy quét lại mã.</string>
+    <string name="cmd_usage">cách dùng: %1$s</string>
+    <string name="cmd_joined_channel">đã tham gia kênh %1$s</string>
+    <string name="cmd_chat_started">đã bắt đầu trò chuyện riêng với %1$s</string>
+    <string name="cmd_name_ambiguous">có nhiều người tên \'%1$s\'; hãy thêm #xxxx đứng sau tên trong danh sách</string>
+    <string name="cmd_who">đang ở đây: %1$s</string>
+    <string name="cmd_who_nobody">hiện không có ai khác ở đây</string>
+    <string name="cmd_pass_no_channel">hãy mở một kênh trước để đặt mật khẩu</string>
+    <string name="cmd_pass_not_creator">chỉ người tạo kênh mới đặt được mật khẩu</string>
+    <string name="cmd_pass_changed">đã đổi mật khẩu của kênh %1$s</string>
+    <string name="cmd_no_channels">bạn chưa tham gia kênh nào</string>
+    <string name="cmd_channels">các kênh của bạn: %1$s</string>
+    <string name="cmd_pay_invalid">đó không phải token cashu hợp lệ nên không được gửi</string>
+    <string name="cmd_pay_confirm">bất kỳ ai ở đây cũng có thể đổi token cashu này. để vẫn gửi, hãy nhập: %1$s</string>
+    <string name="cmd_pay_sent">đã gửi %1$s. ai đổi trước sẽ nhận được</string>
+    <string name="cmd_unknown">lệnh không rõ: %1$s. nhập / để xem mọi lệnh</string>
+    <string name="channel_join_protected">không thể tham gia %1$s: kênh có mật khẩu chưa hoạt động</string>
+    <string name="channel_send_protected">chưa gửi: chưa thể viết trong kênh có mật khẩu</string>
+    <string name="geohash_not_sent_location">chưa gửi: không còn dùng được vị trí của bạn. hãy bật vị trí hoặc dịch chuyển đến nơi đó để viết ở đó</string>
+    <string name="chat_blocked_person">bạn đã chặn %1$s. hãy bỏ chặn để nhắn tin</string>
+    <string name="cmd_blocked">đã chặn %1$s</string>
+    <string name="cmd_unblocked">đã bỏ chặn %1$s</string>
+    <string name="cmd_not_blocked">%1$s không bị chặn</string>
+    <string name="cmd_blocked_count">số người bị chặn: %1$d</string>
+    <string name="favorite_removed_notice">Bạn không còn trong mục yêu thích của %1$s. Tin nhắn qua Nostr tạm dừng cho đến khi hai bên lại thêm nhau vào mục yêu thích.</string>
+    <string name="media_error_unreachable">Chưa gửi. Người này không ở gần và không liên lạc được qua internet.</string>
+    <string name="media_error_busy">Chưa gửi. Một tệp khác vẫn đang được gửi. Hãy thử lại sau giây lát.</string>
+    <string name="media_error_too_large_nearby">Chưa gửi. Tệp này quá lớn để gửi khi không có internet.</string>
+    <string name="media_error_not_encrypted">Chưa gửi. Ứng dụng của họ hiện không nhận được tệp mã hóa.</string>
+    <string name="private_media_legacy_warning">Những điện thoại chuyển tiếp tệp này sẽ mở được nó.</string>
+    <string name="hotspot_error_unsupported">Điện thoại này không thể chia sẻ ứng dụng qua điểm phát sóng.</string>
+    <string name="hotspot_error_permission">bitchat thiếu một quyền cần cho điểm phát sóng. Hãy cho phép rồi thử lại.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct đang được dùng. Hãy thử lại sau giây lát.</string>
+    <string name="hotspot_error_unavailable">Không dùng được Wi-Fi Direct. Hãy tắt rồi bật lại Wi-Fi, sau đó thử lại.</string>
+    <string name="hotspot_error_failed">Không thể bật điểm phát sóng. Hãy thử lại.</string>
+    <string name="startup_error_failed">Không thể khởi động bitchat. Hãy thử lại.</string>
+    <string name="composer_talking_now">%1$s đang nói</string>
+    <string name="cd_mention_person">Nhắc đến %1$s</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Video</string>
@@ -1042,8 +1149,7 @@
     <string name="video_quality_high_hint">Chỉ peer Wi-Fi Aware</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Lưu video</string>
-    <string name="toast_video_saved">Đã lưu video</string>
-    <string name="toast_failed_to_save_video">Không thể lưu video</string>
+    <string name="cd_share_video">Chia sẻ video</string>
     <string name="cd_play_video">Phát video</string>
     <string name="cd_pause_video">Tạm dừng video</string>
     <string name="cd_mute">Tắt tiếng</string>
@@ -1052,7 +1158,6 @@
     <string name="camera_mode_photo">ẢNH</string>
     <string name="camera_hint_hold">Chạm để chụp ảnh · giữ để quay video</string>
     <string name="camera_hint_lock">Trượt sang phải để tiếp tục quay</string>
-    <string name="media_tray_camera">Máy ảnh</string>
     <string name="media_tray_gallery">Thư viện</string>
     <string name="media_tray_gallery_hint">Ảnh và video</string>
     <string name="media_tray_go_live">Phát trực tiếp</string>

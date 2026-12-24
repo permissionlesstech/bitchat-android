@@ -18,7 +18,10 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +42,10 @@ internal class CameraSession {
 
     /** A tiny upright snapshot of the scene, blurred on screen into the ambient fill around the frame. */
     val ambient = MutableStateFlow<ImageBitmap?>(null)
+
+    /** The camera could not be opened: there is none, or another app holds it. */
+    var isUnavailable by mutableStateOf(false)
+        internal set
 
     @Volatile var imageCapture: ImageCapture? = null
 
@@ -103,7 +110,11 @@ internal fun rememberCameraSession(enabled: Boolean, useFrontCamera: Boolean): C
         val bound = mutableListOf<UseCase>()
         providerFuture.addListener({
             if (effectDisposed) return@addListener
-            val cameraProvider = runCatching { providerFuture.get() }.getOrNull() ?: return@addListener
+            val cameraProvider = runCatching { providerFuture.get() }.getOrNull()
+            if (cameraProvider == null) {
+                session.isUnavailable = true
+                return@addListener
+            }
             if (effectDisposed) return@addListener
             provider = cameraProvider
             // Preview, analysis and stills all share the sensor's 4:3 field of view, so the
@@ -161,6 +172,7 @@ internal fun rememberCameraSession(enabled: Boolean, useFrontCamera: Boolean): C
                 cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
                 bound += listOf(preview, analysis)
             }.onFailure { Log.w(TAG, "Camera bind failed: ${it.message}") }
+            session.isUnavailable = bound.isEmpty()
         }, ContextCompat.getMainExecutor(context))
         onDispose {
             effectDisposed = true

@@ -18,6 +18,25 @@ enum class BitchatMessageType : Parcelable {
 }
 
 /**
+ * Whose words a message holds, set by the code that creates it. The sender's name cannot tell:
+ * anyone may pick any name.
+ *
+ * Local metadata, never sent. Everything that arrives from outside is [Other], the default, so
+ * nobody else can write a message that this device takes for its own.
+ */
+@Parcelize
+enum class MessageAuthor : Parcelable {
+    /** Somebody else. */
+    Other,
+
+    /** This user, whatever they were called then and whichever identity sent it. */
+    Me,
+
+    /** This app, telling its user something. */
+    App
+}
+
+/**
  * Delivery status for messages - exact same as iOS version
  */
 sealed class DeliveryStatus : Parcelable {
@@ -115,8 +134,23 @@ data class BitchatMessage(
      * Untrusted radio-copy hint recomputed from a bridged event's `m` tag. Used only to replace
      * a bridged row once the matching authenticated radio packet arrives; never owns bridge dedup.
      */
-    val bridgeRadioMessageIdHint: String? = null
+    val bridgeRadioMessageIdHint: String? = null,
+    /** See [MessageAuthor]. Stored with the message, never sent. */
+    val author: MessageAuthor = MessageAuthor.Other
 ) : Parcelable {
+
+    /** A line of the app itself rather than something a person wrote. */
+    val isAppNotice: Boolean get() = author == MessageAuthor.App
+
+    /**
+     * Whether this user wrote it. [myPeerID] recognises messages stored by versions that did not
+     * record an author: this device's own ID, which nobody else can send under.
+     */
+    fun isFromSelf(myPeerID: String): Boolean = when (author) {
+        MessageAuthor.Me -> true
+        MessageAuthor.App -> false
+        MessageAuthor.Other -> senderPeerID.equals(myPeerID, ignoreCase = true)
+    }
 
     /**
      * Convert message to binary payload format - exactly same as iOS version
@@ -218,6 +252,25 @@ data class BitchatMessage(
     }
 
     companion object {
+        /**
+         * Something the app itself says in a chat. [senderPeerID] names the conversation it
+         * belongs to, for those who file a message by its sender.
+         */
+        fun appNotice(
+            content: String,
+            timestamp: Date = Date(),
+            isPrivate: Boolean = false,
+            senderPeerID: String? = null
+        ): BitchatMessage = BitchatMessage(
+            // Never shown. Older versions know a stored notice by it.
+            sender = "system",
+            content = content,
+            timestamp = timestamp,
+            isPrivate = isPrivate,
+            senderPeerID = senderPeerID,
+            author = MessageAuthor.App
+        )
+
         /**
          * Parse message from binary payload - exactly same logic as iOS version
          */
@@ -378,6 +431,7 @@ data class BitchatMessage(
         if (isEncrypted != other.isEncrypted) return false
         if (deliveryStatus != other.deliveryStatus) return false
         if (wireMessageID != other.wireMessageID) return false
+        if (author != other.author) return false
 
         return true
     }
@@ -399,6 +453,7 @@ data class BitchatMessage(
         result = 31 * result + isEncrypted.hashCode()
         result = 31 * result + (deliveryStatus?.hashCode() ?: 0)
         result = 31 * result + (wireMessageID?.hashCode() ?: 0)
+        result = 31 * result + author.hashCode()
         return result
     }
 }

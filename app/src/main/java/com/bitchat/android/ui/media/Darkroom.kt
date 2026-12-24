@@ -132,10 +132,11 @@ internal fun rememberPullToClose(): PullToClose {
 
 /** Moves the picture with the finger and closes the viewer once it is let go far or fast enough. */
 @Composable
-internal fun Modifier.pullToClose(pull: PullToClose, onClose: () -> Unit): Modifier {
+internal fun Modifier.pullToClose(pull: PullToClose, enabled: Boolean = true, onClose: () -> Unit): Modifier {
     val scope = rememberCoroutineScope()
     return this
         .draggable(
+            enabled = enabled,
             orientation = Orientation.Vertical,
             state = rememberDraggableState { delta ->
                 scope.launch { pull.offset.snapTo(pull.offset.value + delta) }

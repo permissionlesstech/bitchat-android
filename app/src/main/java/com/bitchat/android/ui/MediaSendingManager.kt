@@ -1,17 +1,22 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.mesh.PrivateMediaRejection
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.model.DeliveryStatus
 import android.util.Log
 import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.InternetMediaSender
+import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.OutgoingMediaFileName
+import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.nostr.AccountNostrConversations
@@ -100,6 +105,72 @@ class MediaSendingManager(
     )
 
     private var pendingAutomaticPrivateMedia: PendingAutomaticPrivateMedia? = null
+        set(value) {
+            field = value
+            _waitingConversationID.value = null
+        }
+    private val _waitingConversationID = MutableStateFlow<String?>(null)
+
+    /** The private chat whose photo, voice note or file waits for a secure connection, if any. */
+    val waitingConversationID: StateFlow<String?> = _waitingConversationID.asStateFlow()
+
+    private val composerAttachments = ComposerAttachments()
+
+    /** What waits to be sent in each chat, by [attachmentChat]. */
+    val attachments: StateFlow<Map<String, ComposerAttachment>> = composerAttachments.waiting
+
+    fun attach(peerID: String?, channel: String?, attachment: ComposerAttachment) =
+        composerAttachments.put(attachmentChat(peerID, channel), attachment)
+
+    fun removeAttachment(peerID: String?, channel: String?) =
+        composerAttachments.discard(attachmentChat(peerID, channel))
+
+    /** Sends what waits in this chat. [onDone] runs once it is on screen, or cannot be sent. */
+    fun sendAttachment(peerID: String?, channel: String?, onDone: () -> Unit) {
+        val attachment = composerAttachments.take(attachmentChat(peerID, channel))
+        if (attachment == null) onDone() else send(peerID, channel, attachment, onDone)
+    }
+
+    /**
+     * Sends what the camera captured, without a stop above the field. The recording of a live
+     * stream can be too large to send again; then only this phone gets it, as its viewers keep
+     * the copy they put together from the stream.
+     */
+    fun sendCaptured(
+        peerID: String?, channel: String?, captured: ComposerAttachment, onDone: () -> Unit = {}
+    ) {
+        if (captured.kind == AttachmentKind.Video &&
+            java.io.File(captured.path).length() > LiveVideoLimits.MAX_VIDEO_FILE_BYTES
+        ) {
+            addLocalVideoMessage(peerID, channel, captured.path)
+            onDone()
+        } else {
+            send(peerID, channel, captured, onDone)
+        }
+    }
+
+    private fun send(peerID: String?, channel: String?, attachment: ComposerAttachment, onDone: () -> Unit) =
+        when (attachment.kind) {
+            AttachmentKind.Photo -> sendImageNote(peerID, channel, attachment.path, onDone)
+            AttachmentKind.Video -> sendVideoNote(peerID, channel, attachment.path, onDone)
+            AttachmentKind.File -> sendFileNote(peerID, channel, attachment.path, onDone)
+        }
+
+    /**
+     * Puts a photo, video or file that did not reach the chat back above the field, so that one tap sends
+     * it again. A message being retried still has its own place in the chat.
+     */
+    private fun returnToComposer(peerID: String, filePath: String, type: BitchatMessageType) {
+        val kind = when (type) {
+            BitchatMessageType.Image -> AttachmentKind.Photo
+            BitchatMessageType.Video -> AttachmentKind.Video
+            BitchatMessageType.File -> AttachmentKind.File
+            else -> return
+        }
+        if (synchronized(retriedMessages) { filePath in retriedMessages }) return
+        composerAttachments.putBack(attachmentChat(peerID, null), ComposerAttachment(filePath, kind))
+    }
+
     private var evaluatingAutomaticRequestId: String? = null
     private var automaticRetryRequestedFor: String? = null
     private var pendingAutomaticTimeoutRequestId: String? = null
@@ -120,39 +191,41 @@ class MediaSendingManager(
         val sizeMb = size / (1024 * 1024)
         val maxMb = MAX_FILE_SIZE / (1024 * 1024)
         val text = getString(R.string.file_too_large_to_send).format(file.name, sizeMb, maxMb)
-        when {
-            toPeerIDOrNull != null -> {
-                val sys = BitchatMessage(
-                    sender = "system",
-                    content = text,
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, sys)
-            }
-            channelOrNull != null -> {
-                val sys = BitchatMessage(
-                    sender = "system",
-                    content = text,
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addChannelMessage(channelOrNull, sys)
-            }
-            else -> messageManager.addSystemMessage(text)
-        }
+        addNotice(toPeerIDOrNull, channelOrNull, text)
         return true
     }
 
-    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath, ::voiceNoteNameAndType)
+    /** Says [text] in the conversation something could not be sent to. */
+    private fun addNotice(toPeerIDOrNull: String?, channelOrNull: String?, text: String) {
+        val notice = BitchatMessage.appNotice(text)
+        when {
+            toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, notice)
+            channelOrNull != null -> messageManager.addChannelMessage(channelOrNull, notice)
+            else -> messageManager.addSystemMessage(text)
+        }
+    }
 
-    fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath, ::imageNameAndType)
+    // In all of these, onDone runs once the message is on screen, or it is clear that it will not be
+    // for now.
 
-    /** Sends an MP4 already sized to [com.bitchat.android.features.video.LiveVideoLimits]. */
-    fun sendVideoNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath, ::videoNameAndType)
+    fun sendVoiceNote(
+        toPeerIDOrNull: String?,
+        channelOrNull: String?,
+        filePath: String,
+        walkieOptions: WalkieMediaSendOptions? = null,
+        onDone: () -> Unit = {}
+    ) = sendFile(
+        toPeerIDOrNull, channelOrNull, filePath, ::voiceNoteNameAndType, onDone, walkieOptions
+    )
+
+    fun sendImageNote(
+        toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
+    ) = sendFile(toPeerIDOrNull, channelOrNull, filePath, ::imageNameAndType, onDone)
+
+    /** Sends an MP4 already sized to [LiveVideoLimits]. */
+    fun sendVideoNote(
+        toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
+    ) = sendFile(toPeerIDOrNull, channelOrNull, filePath, ::videoNameAndType, onDone)
 
     /**
      * Whether a video can reach this conversation. Only the mesh carries video: a group's media and
@@ -164,8 +237,9 @@ class MediaSendingManager(
         else -> isOnMesh(PrivateMediaRecipientResolver.resolve(toPeerIDOrNull, meshService)?.meshPeerID)
     }
 
-    fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath, ::fileNameAndType)
+    fun sendFileNote(
+        toPeerIDOrNull: String?, channelOrNull: String?, filePath: String, onDone: () -> Unit = {}
+    ) = sendFile(toPeerIDOrNull, channelOrNull, filePath, ::fileNameAndType, onDone)
 
     private fun voiceNoteNameAndType(file: java.io.File) =
         LiveVoiceManager.outgoingVoiceNoteName(file.name) to "audio/mp4"
@@ -203,14 +277,25 @@ class MediaSendingManager(
                     )
                     return@launch
                 }
+                val retryWalkieOptions = if (
+                    GroupIds.isGroup(conversationPeerID) && message.type == BitchatMessageType.Audio
+                ) {
+                    val burstIDHex = LiveVoiceManager.burstIDFromVoiceFileName(java.io.File(filePath).name)
+                    WalkieMediaSendOptions(
+                        // Explicitly clear FLAG_AUTOPLAY_PTT on retry so stale retried walkie clips
+                        // never fall back to filename heuristics and autoplay hours later.
+                        walkiePtt = burstIDHex?.let {
+                            WalkiePttPayload.fromBurstIdHex(it, flags = WalkiePttPayload.FLAG_IS_FINAL)
+                        },
+                        streamedLiveOverMesh = false
+                    )
+                } else {
+                    null
+                }
                 readAndSend(
                     conversationPeerID, null, filePath,
-                    when (message.type) {
-                        BitchatMessageType.Image -> ::imageNameAndType
-                        BitchatMessageType.Audio -> ::voiceNoteNameAndType
-                        BitchatMessageType.Video -> ::videoNameAndType
-                        else -> ::fileNameAndType
-                    }
+                    nameAndTypeFor(message.type),
+                    walkieOptions = retryWalkieOptions
                 )
             } finally {
                 val isWaiting = isWaitingToBeSent(filePath)
@@ -223,6 +308,44 @@ class MediaSendingManager(
         }
     }
 
+    /**
+     * Sends a failed photo, voice note or file from `#mesh` or a channel again, as a new message
+     * in place of the failed one.
+     */
+    fun retryFailedPublic(message: BitchatMessage) {
+        val filePath = message.content.trim()
+        synchronized(retriedMessages) { if (!runningRetries.add(filePath)) return }
+        scope.launch {
+            try {
+                if (!isFailedPublicMessage(message.id)) return@launch
+                val exists = withContext(mediaWorkDispatcher) { java.io.File(filePath).isFile }
+                if (!exists) {
+                    addNotice(null, message.channel, getString(R.string.media_retry_file_gone))
+                    return@launch
+                }
+                readAndSend(
+                    null, message.channel, filePath, nameAndTypeFor(message.type),
+                    replacedMessageID = message.id
+                )
+            } finally {
+                synchronized(retriedMessages) { runningRetries.remove(filePath) }
+            }
+        }
+    }
+
+    private fun isFailedPublicMessage(messageID: String): Boolean =
+        (state.getChannelMessagesValue().values + listOf(state.getMessagesValue())).any { messages ->
+            messages.any { it.id == messageID && it.deliveryStatus is DeliveryStatus.Failed }
+        }
+
+    private fun nameAndTypeFor(type: BitchatMessageType): (java.io.File) -> Pair<String, String> =
+        when (type) {
+            BitchatMessageType.Image -> ::imageNameAndType
+            BitchatMessageType.Audio -> ::voiceNoteNameAndType
+            BitchatMessageType.Video -> ::videoNameAndType
+            else -> ::fileNameAndType
+        }
+
     private fun isWaitingToBeSent(filePath: String): Boolean = synchronized(pendingConsentLock) {
         pendingAutomaticPrivateMedia?.filePath == filePath || pendingPrivateMedia?.filePath == filePath
     }
@@ -231,7 +354,7 @@ class MediaSendingManager(
      * Shows the sender's own recording of a live stream that is too large to resend reliably;
      * viewers keep the copy they reconstructed from the live packets.
      */
-    fun addLocalVideoMessage(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
+    private fun addLocalVideoMessage(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
         val message = BitchatMessage(
             id = UUID.randomUUID().toString().uppercase(),
             sender = state.getNicknameValue() ?: meshService.myPeerID,
@@ -244,7 +367,8 @@ class MediaSendingManager(
                 runCatching { meshService.getPeerNicknames()[peer] }.getOrNull()
             },
             senderPeerID = meshService.myPeerID,
-            channel = channelOrNull
+            channel = channelOrNull,
+            author = MessageAuthor.Me
         )
         when {
             toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, message)
@@ -257,22 +381,35 @@ class MediaSendingManager(
         toPeerIDOrNull: String?,
         channelOrNull: String?,
         filePath: String,
-        nameAndMimeType: (java.io.File) -> Pair<String, String>
+        nameAndMimeType: (java.io.File) -> Pair<String, String>,
+        onDone: () -> Unit,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
-        scope.launch { readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType) }
+        scope.launch {
+            try {
+                readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType, walkieOptions)
+            } finally {
+                // Text that was typed along with a photo waits for this.
+                onDone()
+            }
+        }
     }
 
     private suspend fun readAndSend(
         toPeerIDOrNull: String?,
         channelOrNull: String?,
         filePath: String,
-        nameAndMimeType: (java.io.File) -> Pair<String, String>
+        nameAndMimeType: (java.io.File) -> Pair<String, String>,
+        walkieOptions: WalkieMediaSendOptions? = null,
+        /** The failed public message this one takes the place of. */
+        replacedMessageID: String? = null
     ) {
         try {
             val filePacket = withContext(mediaWorkDispatcher) {
                 val file = java.io.File(filePath)
                 if (!file.exists()) {
                     Log.e(TAG, "Media file does not exist")
+                    addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent))
                     return@withContext null
                 }
                 if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull)) {
@@ -289,14 +426,15 @@ class MediaSendingManager(
 
             val messageType = FileUtils.messageTypeForMime(filePacket.mimeType)
             if (toPeerIDOrNull != null) {
-                sendPrivateFile(toPeerIDOrNull, filePacket, filePath, messageType)
+                sendPrivateFile(toPeerIDOrNull, filePacket, filePath, messageType, walkieOptions)
             } else {
-                sendPublicFile(channelOrNull, filePacket, filePath, messageType)
+                sendPublicFile(channelOrNull, filePacket, filePath, messageType, replacedMessageID)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Media send failed: ${e.message}", e)
+            addNotice(toPeerIDOrNull, channelOrNull, getString(R.string.media_not_sent))
         }
     }
 
@@ -308,10 +446,11 @@ class MediaSendingManager(
         toPeerID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
         if (GroupIds.isGroup(toPeerID)) {
-            sendGroupFile(toPeerID, filePacket, filePath, messageType)
+            sendGroupFile(toPeerID, filePacket, filePath, messageType, walkieOptions)
             return
         }
         val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
@@ -330,14 +469,18 @@ class MediaSendingManager(
         if (recipient == null) {
             addPrivateMediaSystemMessage(
                 toPeerID,
-                "Private media was not sent because this contact is neither nearby nor reachable over the internet."
+                getString(R.string.media_error_unreachable)
             )
+            returnToComposer(toPeerID, filePath, messageType)
             return
         }
 
         val payload = withContext(mediaWorkDispatcher) { filePacket.encode() }
             ?: run {
                 Log.e(TAG, "Failed to encode file packet for private send")
+                addPrivateMediaSystemMessage(
+                    recipient.conversationID, getString(R.string.media_not_sent)
+                )
                 return
             }
 
@@ -358,8 +501,9 @@ class MediaSendingManager(
         if (!reserveAutomaticPending(pending)) {
             addPrivateMediaSystemMessage(
                 recipient.conversationID,
-                "Private media was not sent because another secure media send is still pending."
+                getString(R.string.media_error_busy)
             )
+            returnToComposer(recipient.conversationID, filePath, messageType)
             return
         }
         evaluateAutomaticPending(pending)
@@ -370,9 +514,10 @@ class MediaSendingManager(
         conversationID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
-        if (!sendOverInternet(conversationID, filePacket, filePath, messageType)) {
+        if (!sendOverInternet(conversationID, filePacket, filePath, messageType, walkieOptions)) {
             // We left the group in the meantime, so what was recorded or picked is for nobody any more.
             withContext(mediaWorkDispatcher) { java.io.File(filePath).delete() }
         }
@@ -386,12 +531,13 @@ class MediaSendingManager(
         peerID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ): Boolean {
         if (!internetMedia.canReach(peerID)) return false
         val rejectionReason = internetMedia.rejectionReason(filePacket)
         if (rejectionReason != null) {
-            addPrivateMediaSystemMessage(peerID, "Private media was not sent: $rejectionReason")
+            addPrivateMediaSystemMessage(peerID, getString(R.string.remote_media_not_sent).format(rejectionReason))
             return true
         }
         val recipientNickname = runCatching { ContactDirectory.resolve(peerID).displayName }.getOrNull()
@@ -406,7 +552,11 @@ class MediaSendingManager(
             id = messageID,
             wireMessageID = messageID
         ) ?: return true
-        internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket)
+        if (walkieOptions != null) {
+            internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket, walkieOptions)
+        } else {
+            internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket)
+        }
         return true
     }
 
@@ -448,7 +598,7 @@ class MediaSendingManager(
         if (!reserveAutomaticPending(automatic)) {
             addPrivateMediaSystemMessage(
                 pending.conversationID,
-                "Private media was not sent because another secure media send is still pending."
+                getString(R.string.media_error_busy)
             )
             return
         }
@@ -456,7 +606,9 @@ class MediaSendingManager(
     }
 
     fun cancelLegacyPrivateMedia(requestId: String) {
-        consumePendingConsent(requestId)
+        consumePendingConsent(requestId)?.let {
+            returnToComposer(it.conversationID, it.filePath, it.messageType)
+        }
     }
 
     fun clearPendingPrivateMediaConsent() {
@@ -469,6 +621,7 @@ class MediaSendingManager(
             _legacyPrivateMediaConsent.value = null
         }
         synchronized(retriedMessages) { retriedMessages.clear() }
+        composerAttachments.clear()
     }
 
     /** Retry the exact first-send intent after peer-state proof or watchdog resolution. */
@@ -557,7 +710,7 @@ class MediaSendingManager(
                     Log.w(TAG, "Legacy consent was consumed but policy still requested consent; send aborted")
                     addPrivateMediaSystemMessage(
                         pending.conversationID,
-                        "Private media was not sent because its security policy changed."
+                        getString(R.string.media_not_sent)
                     )
                     return
                 }
@@ -570,7 +723,7 @@ class MediaSendingManager(
                     requestId = UUID.randomUUID().toString(),
                     recipientNickname = nickname,
                     fileName = pending.filePacket.fileName,
-                    warning = preparation.warning
+                    warning = getString(R.string.private_media_legacy_warning)
                 )
                 synchronized(pendingConsentLock) {
                     if (pendingPrivateMedia != null) {
@@ -611,8 +764,15 @@ class MediaSendingManager(
                 Log.w(TAG, "Private media not sent: ${preparation.reason}")
                 addPrivateMediaSystemMessage(
                     pending.conversationID,
-                    "Private media was not sent: ${preparation.reason}"
+                    getString(
+                        when (preparation.cause) {
+                            PrivateMediaRejection.TOO_LARGE -> R.string.media_error_too_large_nearby
+                            PrivateMediaRejection.NOT_ENCRYPTABLE -> R.string.media_error_not_encrypted
+                            PrivateMediaRejection.OTHER -> R.string.media_not_sent
+                        }
+                    )
                 )
+                returnToComposer(pending.conversationID, pending.filePath, pending.messageType)
             }
         }
     }
@@ -630,6 +790,7 @@ class MediaSendingManager(
                 pendingAutomaticTimeoutRequestId == pending.requestId
             ) return@synchronized false
             pendingAutomaticTimeoutRequestId = pending.requestId
+            _waitingConversationID.value = pending.conversationID
             true
         }
         if (!shouldStart) return
@@ -650,9 +811,9 @@ class MediaSendingManager(
             }
             if (expired && !fallBackToInternet(pending)) {
                 addPrivateMediaSystemMessage(
-                    pending.conversationID,
-                    "Private media was not sent because secure session setup timed out."
+                    pending.conversationID, getString(R.string.media_not_sent)
                 )
+                returnToComposer(pending.conversationID, pending.filePath, pending.messageType)
             }
         }
     }
@@ -672,11 +833,8 @@ class MediaSendingManager(
     private fun addPrivateMediaSystemMessage(peerID: String, text: String) {
         messageManager.addPrivateMessageNoUnread(
             peerID,
-            BitchatMessage(
-                sender = "system",
+            BitchatMessage.appNotice(
                 content = text,
-                timestamp = Date(),
-                isRelay = false,
                 isPrivate = true,
                 senderPeerID = peerID
             )
@@ -738,7 +896,7 @@ class MediaSendingManager(
             Log.w(TAG, "Prepared private-media commit failed; local echo marked failed")
             addPrivateMediaSystemMessage(
                 conversationID,
-                "Private media was not sent because the prepared transfer could not be committed."
+                getString(R.string.media_not_sent)
             )
             return
         }
@@ -778,7 +936,10 @@ class MediaSendingManager(
             isPrivate = true,
             recipientNickname = recipientNickname,
             senderPeerID = meshService.myPeerID,
-            wireMessageID = wireMessageID
+            // Under way from the start, so its card first appears the way it looks while sending.
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
+            wireMessageID = wireMessageID,
+            author = MessageAuthor.Me
         )
         if (!messageManager.addPrivateMessageDurably(conversationID, message, forceRead = true)) {
             retried?.let {
@@ -787,15 +948,11 @@ class MediaSendingManager(
             Log.e(TAG, "Private-media message could not be persisted; send aborted")
             addPrivateMediaSystemMessage(
                 conversationID,
-                "Private media was not sent because the conversation could not be saved."
+                getString(R.string.media_not_sent)
             )
             return null
         }
         retried?.let { messageManager.removeMessageById(it.id) }
-        messageManager.updateMessageDeliveryStatus(
-            message.id,
-            com.bitchat.android.model.DeliveryStatus.PartiallyDelivered(0, 100)
-        )
         return message.id
     }
 
@@ -806,7 +963,8 @@ class MediaSendingManager(
         channelOrNull: String?,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        replacedMessageID: String?
     ) {
         if (!channelOrNull.isNullOrBlank()) {
             if (channelManager.refuseSendIfPasswordProtected(channelOrNull)) return
@@ -820,6 +978,7 @@ class MediaSendingManager(
         val payload = withContext(mediaWorkDispatcher) { filePacket.encode() }
             ?: run {
                 Log.e(TAG, "Failed to encode file packet for broadcast send")
+                addNotice(null, channelOrNull, getString(R.string.media_not_sent))
                 return
             }
 
@@ -835,9 +994,13 @@ class MediaSendingManager(
             timestamp = Date(),
             isRelay = false,
             senderPeerID = meshService.myPeerID,
-            channel = channelOrNull
+            channel = channelOrNull,
+            // Under way from the start, so its card first appears the way it looks while sending.
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
+            author = MessageAuthor.Me
         )
         
+        replacedMessageID?.let(messageManager::removeMessageById)
         if (!channelOrNull.isNullOrBlank()) {
             channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
         } else {
@@ -848,12 +1011,6 @@ class MediaSendingManager(
             transferMessageMap[transferId] = message.id
             messageTransferMap[message.id] = transferId
         }
-        
-        // Seed progress so animations start immediately
-        messageManager.updateMessageDeliveryStatus(
-            message.id,
-            com.bitchat.android.model.DeliveryStatus.PartiallyDelivered(0, 100)
-        )
         
         withContext(mediaWorkDispatcher) {
             meshService.sendFileBroadcast(filePacket)

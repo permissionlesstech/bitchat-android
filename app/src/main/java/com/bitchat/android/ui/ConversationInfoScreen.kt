@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -75,6 +76,7 @@ internal val OverviewAvatarSize = 88.dp
 internal fun ConversationInfoScreen(
     peerID: String,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     /** Called once this page has gone, whichever way. */
     onLeft: () -> Unit,
@@ -96,6 +98,7 @@ internal fun ConversationInfoScreen(
             GroupInfoPage(
                 group = group,
                 viewModel = viewModel,
+                accessPrompts = accessPrompts,
                 onDismiss = onDismiss,
                 onOpenWalkieTalkie = onOpenWalkieTalkie,
                 onOpenMember = onOpenMember,
@@ -348,13 +351,7 @@ private fun PersonInfoPage(
         item {
             OverviewHero(
                 name = person.title,
-                // Being off the mesh says nothing about someone who was never on it.
-                caption = if (person.isNostrPeer) null else reachabilityDescription(
-                    isConnected = person.isConnected,
-                    isReachableOverNostr = person.isReachedOverNostr,
-                    isWifiAware = person.isWifiAware,
-                    isDirect = person.isDirect
-                )
+                caption = person.reachability
             ) {
                 ConversationPersonAvatar(
                     person = person,

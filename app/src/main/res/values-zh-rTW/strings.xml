@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu 付款</string>
     <string name="cashu_copy_token">複製代幣</string>
     <string name="cashu_redeem_wallet">在錢包中兌換</string>
-    <string name="cashu_redeem_web">在網頁上兌換</string>
+    <string name="cashu_no_wallet_title">找不到 Cashu 錢包</string>
+    <string name="cashu_no_wallet_message">請安裝支援 Cashu 的錢包應用程式，或複製代幣到其他地方兌換。任何持有此代幣的人都可以花用它。</string>
     <string name="cashu_ticket_label">電子現金</string>
     <string name="nickname_hint">暱稱</string>
     <string name="channel_password_hint">密碼</string>
@@ -80,6 +81,7 @@
     <string name="group_cannot_demote_creator">群組的建立者一律是管理員</string>
     <string name="group_unavailable">這個私人群組無法使用</string>
     <string name="group_send_failed">無法加密這則訊息</string>
+    <string name="group_message_too_long">未傳送：訊息太長，無法傳到私人群組</string>
     <string name="message_not_delivered_retry">未送達 · 輕觸即可重試</string>
     <string name="media_retry_file_gone">無法重新傳送：檔案已不在這支手機上。</string>
     <string name="group_message_not_delivered">未送達</string>
@@ -93,11 +95,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s 發出了 SOS</string>
     <string name="crew_alert_need_help">%1$s 需要幫忙</string>
-    <string name="crew_alert_share_to_see">分享你的位置，就能查看方向。</string>
+    <string name="crew_alert_show_position">顯示我的位置以查看方向</string>
+    <string name="crew_show_position">顯示我的位置</string>
+    <string name="crew_show_position_note">只在這支手機上顯示，不會分享。</string>
+    <string name="crew_offer_share_title">要分享你的位置嗎？</string>
+    <string name="crew_offer_share_text">讓 #%1$s 能找到你。你隨時可以停止。</string>
+    <string name="crew_offer_share_confirm">分享</string>
+    <string name="crew_location_needs_precise">需要精確位置。</string>
     <string name="crew_alert_battery">電量 %1$d%%</string>
     <string name="crew_compass">指南針</string>
     <string name="cd_crew_compass">指南針，讓雷達隨手機轉動</string>
-    <string name="crew_radar_one_pin">只有 %1$s 在分享位置。你也分享後就能看到距離。</string>
+    <string name="crew_radar_one_pin">只有 %1$s 在分享位置。</string>
     <string name="crew_radar_center_local">以你為中心 · 未分享</string>
     <string name="crew_radar_center_member">與 %1$s 的距離</string>
     <string name="crew_radar_center_middle">以夥伴們為中心</string>
@@ -225,6 +233,8 @@
     <string name="command_pass_next">輸入新密碼，然後送出</string>
     <string name="erase_everything">清除所有資料</string>
     <string name="chat_empty_mesh">附近還沒有人</string>
+    <string name="chat_empty_mesh_next">請附近的人開啟 bitchat，或在頻道中透過網際網路聊天。</string>
+    <string name="chat_empty_mesh_channels">開啟頻道</string>
     <string name="chat_empty">還沒有訊息</string>
     <string name="chat_empty_private">打聲招呼吧</string>
     <string name="channels_nearby">藍牙</string>
@@ -232,6 +242,24 @@
     <string name="channels_teleport_subtitle">在地圖上選個地點，或輸入 geohash</string>
 
     <string name="skip">略過</string>
+    <string name="first_hop_no_signal">沒有訊號</string>
+    <string name="first_hop_hi">嗨</string>
+    <string name="first_hop_reply">嘿！</string>
+    <string name="first_hop_hops">4 跳 ✓✓</string>
+    <string name="first_hop_send_title">沒有訊號？\n照樣打個招呼。</string>
+    <string name="first_hop_send_body">你身邊到處都是手機。</string>
+    <string name="first_hop_send_keep_holding">請按住，直到按鈕填滿。</string>
+    <string name="first_hop_sending">正在從一支手機傳到另一支手機。</string>
+    <string name="first_hop_send_action">按住傳送</string>
+    <string name="first_hop_delivered_title">沒有網路，\n也送到了。</string>
+    <string name="first_hop_delivered_body">你身邊的手機一路傳了過去。</string>
+    <string name="first_hop_next">下一步</string>
+    <string name="first_hop_name_title">大家該怎麼稱呼你？</string>
+    <string name="first_hop_name_body">不需要電話號碼，也不需要帳號。</string>
+    <string name="first_hop_name_action">就叫這個</string>
+    <string name="first_hop_live_title">現在來真的</string>
+    <string name="first_hop_live_body">bitchat 使用藍牙尋找你身邊的手機。</string>
+    <string name="first_hop_live_action">開啟附近聊天</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">來自 %2$d 人的 %1$d 則訊息</string>
@@ -291,8 +319,8 @@
     <string name="cd_delivery_partial">訊息傳送中，已送達 %1$d 個部分，共 %2$d 個</string>
     <string name="a11y_incoming_message">來自 %1$s 的新訊息：%2$s</string>
     <string name="a11y_incoming_voice_message">語音訊息</string>
-    <string name="offline_not_in_mesh">離線 · 不在 mesh 中</string>
-    <string name="offline_reachable_via_nostr">不在 mesh 中 · 可透過 Nostr 聯絡</string>
+    <string name="offline_not_in_mesh">不在附近</string>
+    <string name="offline_reachable_via_nostr">透過網際網路</string>
     <string name="delete">刪除</string>
     <string name="clear">清除</string>
     <string name="loading_conversations">正在載入私人對話…</string>
@@ -372,13 +400,12 @@
     <string name="wipe_incomplete_retrying">正在清除…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 開啟／儲存</string>
     <string name="cd_save_current_image">儲存目前的圖片</string>
+    <string name="cd_share_photo">分享照片</string>
     <string name="cd_close">關閉</string>
-    <string name="toast_image_saved">圖片已儲存至「下載」資料夾</string>
-    <string name="toast_failed_to_save_image">無法儲存圖片</string>
+    <string name="toast_saved_to_downloads">已儲存至「下載」</string>
+    <string name="toast_not_saved">未儲存。請再試一次。</string>
     <string name="cd_image_index_of">第 %1$d 張圖片，共 %2$d 張</string>
-    <string name="cd_pick_file">選擇檔案</string>
 
     <!-- About sheet -->
     <string name="about_tagline">身邊的小圈圈聊天</string>
@@ -442,7 +469,6 @@
     <string name="about_debug_settings">除錯設定</string>
     <string name="about_footer">開放原始碼 • 隱私優先 • 去中心化</string>
     <string name="close_plain">關閉</string>
-    <string name="cancel_lower">取消</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">分享 bitchat</string>
@@ -460,13 +486,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">可以分享 • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • 已下載 %2$d%%</string>
-    <string name="prepare_apk_source_installed">分享來源：這部裝置安裝的 APK</string>
-    <string name="prepare_apk_source_installed_arm64">分享來源：這部裝置安裝的 APK • 僅限 ARM64 裝置</string>
-    <string name="prepare_apk_source_downloaded">分享來源：已下載並驗證的通用 APK</string>
-    <string name="prepare_apk_update_available">%1$s 版已推出。你可以繼續分享目前的 APK，或下載更新。</string>
+    <string name="prepare_apk_source_installed">這支手機上的版本</string>
+    <string name="prepare_apk_source_installed_arm64">這支手機上的版本，僅適用於較新的手機</string>
+    <string name="prepare_apk_source_downloaded">已下載的版本，適用於所有手機</string>
+    <string name="prepare_apk_update_available">已有 %1$s 版本。你可以繼續分享目前的版本，或下載更新。</string>
     <string name="prepare_apk_update_warning">有新版本</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">下載通用 APK</string>
+    <string name="prepare_apk_get_universal">下載適用於所有手機的版本</string>
     <string name="prepare_apk_retry">重新下載</string>
     <string name="prepare_apk_status_downloading">正在下載… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -478,10 +504,10 @@
     <string name="prepare_apk_phase_verifying_signature">正在驗證簽章…</string>
     <string name="prepare_apk_stop">停止下載</string>
     <string name="prepare_apk_button_delete">刪除</string>
-    <string name="prepare_apk_dialog_title">要下載通用 APK 嗎？</string>
-    <string name="prepare_apk_update_dialog_title">要下載較新的通用 APK 嗎？</string>
-    <string name="prepare_apk_dialog_message_unknown_size">這會從設定好的來源下載經過驗證的通用 APK。只需要下載一次。</string>
-    <string name="prepare_apk_update_dialog_message">GitHub 上已有 %1$s 版（%2$d MB）。下載期間仍可分享目前的 APK。</string>
+    <string name="prepare_apk_dialog_title">要下載 App 嗎？</string>
+    <string name="prepare_apk_update_dialog_title">要下載新版本嗎？</string>
+    <string name="prepare_apk_dialog_message_unknown_size">這會下載可在所有手機上執行的 bitchat 版本。只需要下載一次。</string>
+    <string name="prepare_apk_update_dialog_message">%1$s 版本可從 GitHub 下載（%2$d MB）。下載期間你仍可分享目前的版本。</string>
     <string name="prepare_apk_dialog_confirm">下載</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -489,31 +515,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s 暫時限制了要求次數。請稍後再試。</string>
-    <string name="prepare_apk_error_no_universal">%1$s 目前沒有通用 APK。</string>
+    <string name="prepare_apk_error_no_universal">%1$s 目前沒有提供 App 下載。</string>
     <string name="prepare_apk_error_http">從 %1$s 下載失敗：HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">下載失敗。請再試一次。</string>
     <string name="prepare_apk_error_storage_needed">儲存空間不足：需要 %1$s MB，剩餘 %2$s MB。</string>
-    <string name="prepare_apk_error_no_sources">尚未設定 APK 下載來源。</string>
     <string name="prepare_apk_error_tor_connecting">Tor 仍在連線。請等 Tor 就緒後再試一次。</string>
-    <string name="prepare_apk_error_no_url">%1$s 沒有可用的 APK 網址。</string>
     <string name="prepare_apk_error_unreachable">無法連線到 %1$s。</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s 重新導向到不安全的網址。</string>
     <string name="prepare_apk_error_resume_rejected">%1$s 拒絕從已儲存的進度繼續下載。下次會從頭開始下載。</string>
     <string name="prepare_apk_error_incomplete">從 %1$s 下載時，資料還沒收完就中斷了。你可以繼續下載。</string>
     <string name="prepare_apk_error_invalid_resume">%1$s 傳回無效的續傳回應。下次會從頭開始下載。</string>
-    <string name="prepare_apk_error_untrusted_key">來自 %1$s 的 APK 並非以受信任的 bitchat 發行金鑰簽署。</string>
-    <string name="prepare_apk_error_not_universal">%1$s 傳回的 APK 只適用於特定架構，不是所需的通用 APK。</string>
-    <string name="prepare_apk_error_apk_unreadable">無法讀取下載的 APK。</string>
-    <string name="prepare_apk_error_not_bitchat">下載的檔案不是 bitchat APK。</string>
-    <string name="prepare_apk_error_no_version">下載的 APK 沒有版本資訊。</string>
+    <string name="prepare_apk_error_untrusted_key">來自 %1$s 的檔案沒有 bitchat 簽章。</string>
+    <string name="prepare_apk_error_unusable">下載的檔案無法使用。</string>
     <string name="prepare_apk_error_source_failed">從 %1$s 下載失敗。</string>
-    <string name="prepare_apk_error_all_sources">所有設定好的 APK 來源都下載失敗。</string>
-    <string name="prepare_apk_delete_confirm">要刪除快取的 APK 嗎？</string>
+    <string name="prepare_apk_error_all_sources">無法下載 App。請稍後再試。</string>
+    <string name="prepare_apk_delete_confirm">要刪除已下載的 App 嗎？</string>
     <string name="prepare_apk_delete_message">這會釋出約 %1$d MB 的儲存空間。</string>
     <string name="prepare_apk_download_interrupted">下載中斷</string>
     <string name="prepare_apk_download_cancelled">下載已取消</string>
-    <string name="apk_download_notification_title">正在下載通用 APK</string>
-    <string name="apk_download_channel_name">APK 下載</string>
+    <string name="apk_download_notification_title">正在下載 bitchat</string>
+    <string name="apk_download_channel_name">App 下載</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">透過熱點分享</string>
@@ -525,9 +546,9 @@
     <string name="hotspot_disconnect_confirm">中斷並啟動</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware 直接連線</string>
-    <string name="cd_direct_bluetooth">藍牙直接連線</string>
-    <string name="cd_routed_mesh">經由 mesh 中繼</string>
+    <string name="cd_direct_wifi_aware">在附近，透過 Wi-Fi</string>
+    <string name="cd_direct_bluetooth">在附近，透過藍牙</string>
+    <string name="cd_routed_mesh">在附近，經由其他手機</string>
     <string name="cd_open_map">開啟地圖</string>
     <string name="cd_remove_bookmark">移除書籤</string>
     <string name="notification_action_quit_bitchat">結束 bitchat</string>
@@ -542,7 +563,6 @@
     <string name="cd_cancel">取消</string>
     <string name="cd_link">連結</string>
     <string name="cd_record_voice">錄製語音訊息</string>
-    <string name="cd_pick_media">選擇媒體</string>
 
     <string name="image_unavailable">圖片無法使用</string>
     <string name="remote_media_photo">照片</string>
@@ -565,8 +585,6 @@
     <string name="unknown">不明</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">選擇要對這則訊息或使用者執行的動作</string>
-    <string name="choose_action_user">選擇要對這位使用者執行的動作</string>
     <string name="action_reply_title">回覆</string>
     <string name="reply_banner_title">正在回覆 @%1$s</string>
     <string name="cd_cancel_reply">取消回覆</string>
@@ -579,12 +597,11 @@
     <string name="reply_preview_file">檔案</string>
     <string name="reply_preview_video">影片</string>
     <string name="action_save_photo_title">儲存照片</string>
+    <string name="action_save_file_title">儲存檔案</string>
+    <string name="action_view_profile">查看個人檔案</string>
     <string name="action_copy_message_title">複製訊息</string>
-    <string name="action_copy_message_subtitle">將這則訊息複製到剪貼簿</string>
     <string name="action_block_title">封鎖 %1$s</string>
-    <string name="action_block_subtitle">封鎖這位使用者的所有訊息</string>
     <string name="action_private_message_title">傳訊息給 %1$s</string>
-    <string name="action_private_message_subtitle">傳送私訊</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">頻道</string>
@@ -599,14 +616,12 @@
     <string name="section_on_location">在當地</string>
     <string name="section_teleported_in">瞬移而來</string>
 
-    <string name="location_permission_denied">位置權限遭拒。請在設定中開啟，才能使用位置頻道。</string>
 
     <string name="finding_nearby_channels">正在尋找附近的頻道…</string>
     <string name="bookmarked">已加入書籤</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">瞬移</string>
     <string name="disable_location_services">移除位置權限</string>
-    <string name="enable_location_services">開啟定位服務</string>
     <string name="location_level_block">街區</string>
     <string name="location_level_neighborhood">鄰里</string>
     <string name="location_level_city">城市</string>
@@ -713,7 +728,7 @@
     <string name="place_feed_picker_bookmarks">已加入書籤</string>
     <string name="place_feed_picker_custom">任何 geohash</string>
     <string name="place_feed_picker_invalid">不是有效的 geohash</string>
-    <string name="place_feed_picker_open">開啟</string>
+    <string name="action_open">開啟</string>
     <string name="place_feed_enable_location">使用我的位置</string>
     <string name="place_feed_enable_location_desc">只會留在這部裝置上</string>
     <string name="place_feed_settings_title">設定</string>
@@ -804,6 +819,7 @@
     <string name="verify_tab_my_qr">我的 QR 碼</string>
     <string name="verify_tab_scan">掃描</string>
     <string name="verify_my_qr_title">掃描以驗證我</string>
+    <string name="qr_enlarge">點一下放大</string>
     <string name="verify_scan_prompt_friend">掃描對方的 QR 碼</string>
     <string name="verify_scan_someone">掃描對方的 QR 碼</string>
     <string name="verify_remove">移除驗證</string>
@@ -844,23 +860,13 @@
     <string name="debug_role_client">作為用戶端（由我們連線）</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">需要定位服務</string>
-    <string name="background_location_settings_tip">請在下一個畫面選擇「一律允許」。</string>
     <string name="open_location_settings">開啟位置設定</string>
-    <string name="location_services_unavailable">定位服務無法使用</string>
-    <string name="enable_bluetooth">開啟藍牙</string>
-    <string name="bluetooth_not_supported">不支援藍牙</string>
-    <string name="continue_btn">繼續</string>
-    <string name="initializing_mesh_network">正在初始化 mesh 網路</string>
     <string name="setup_not_complete">設定尚未完成</string>
     <string name="try_again">再試一次</string>
     <string name="open_settings">開啟設定</string>
-    <string name="grant_permissions">授予權限</string>
     <string name="you_suffix">" (你)"</string>
     <string name="type_a_message_placeholder">輸入訊息…</string>
     <string name="mention">提及</string>
-    <string name="media_type_image">圖片</string>
-    <string name="media_type_file">檔案</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">回應了 %1$s</string>
@@ -887,20 +893,6 @@
     <string name="cd_pause_voice">暫停</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">不追蹤。藍牙聊天不需要連網；geohash 聊天會使用網際網路。</string>
-    <string name="location_privacy_note">bitchat 絕不追蹤你的位置。</string>
-    <string name="perm_granted">已授予</string>
-    <string name="perm_nearby_devices_desc">透過藍牙與附近的人聊天。</string>
-    <string name="perm_location_desc">Android 要求此權限才能掃描藍牙裝置。</string>
-    <string name="perm_wifi_aware_desc">透過 Wi‑Fi 與附近的人聊天。</string>
-    <string name="perm_background_location_desc">應用程式關閉後也能找到附近的人。</string>
-    <string name="perm_notifications_desc">收到私訊時通知你。</string>
-    <string name="perm_background_activity_desc">應用程式關閉後仍保持 mesh 連線。</string>
-    <string name="perm_type_nearby_devices">鄰近裝置</string>
-    <string name="perm_type_precise_location">精確位置</string>
-    <string name="perm_type_background_location">背景位置</string>
-    <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_background_activity">背景活動</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">輸入頻道密碼</string>
@@ -910,7 +902,7 @@
     <string name="cancel">取消</string>
     <string name="tor_not_available_in_this_build">此版本不支援 Tor</string>
     <string name="checking">正在檢查…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK 尚未就緒。請先準備。</string>
+    <string name="apk_not_ready_please_prepare_it_first">App 還不能分享。請先下載。</string>
 
     <!-- Plurals -->
 
@@ -918,7 +910,6 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-    <string name="bluetooth_recommended">建議開啟藍牙</string>
     <string name="about_language">語言</string>
     <string name="about_app_language">應用程式語言</string>
     <string name="about_system_default">系統預設</string>
@@ -939,6 +930,8 @@
     <string name="walkie_title">對講機</string>
     <string name="cd_open_walkie">開啟對講機</string>
     <string name="walkie_nearby_count">附近 %1$d 人</string>
+    <string name="walkie_online_count">%1$d 人在線上</string>
+    <string name="walkie_nearby_and_online_count">附近 %1$d 人 · %2$d 人在線上</string>
     <string name="walkie_hold_to_talk">按住說話</string>
     <string name="walkie_on_air">即時對講中</string>
     <string name="walkie_recording">錄音中</string>
@@ -957,9 +950,31 @@
     <string name="walkie_a11y_next_channel">下一個頻道</string>
     <string name="walkie_a11y_previous_channel">上一個頻道</string>
     <string name="walkie_alone_title">範圍內還沒有人</string>
+    <string name="walkie_alone_hint">請附近的人開啟 bitchat。對方一出現，你就可以說話。</string>
+    <string name="nearby_card_title">開啟附近聊天</string>
+    <string name="nearby_card_body">透過藍牙傳訊息給身邊的人，不需要網路。</string>
+    <string name="nearby_card_location_note">Android 還需要位置權限才能尋找藍牙裝置。bitchat 絕不會追蹤你。</string>
+    <string name="nearby_off">附近聊天已關閉</string>
+    <string name="nearby_bluetooth_off">藍牙已關閉</string>
+    <string name="nearby_location_off">定位已關閉</string>
+    <string name="turn_on">開啟</string>
+    <string name="location_use_precise">使用精確位置</string>
+    <string name="location_approximate_desc">目前為大略位置，小範圍頻道可能不準確。</string>
+    <string name="not_now">暫時不要</string>
+    <string name="prompt_notifications">想在 %1$s 回覆時收到通知嗎？</string>
+    <string name="prompt_notifications_group">想在 %1$s 有人發言時收到通知嗎？</string>
+    <string name="prompt_notifications_messages">想在 %1$s 傳訊息給你時收到通知嗎？</string>
+    <string name="prompt_notifications_mentions">想在有人提到你時收到通知嗎？</string>
+    <string name="prompt_notifications_crew">想在 %1$s 有人需要協助時收到通知嗎？</string>
+    <string name="prompt_background_activity">關閉 bitchat 後仍保持連線？</string>
+    <string name="location_find_chats_desc">尋找你周圍的聊天</string>
+    <string name="permissions_title">權限</string>
+    <string name="permission_settings_hint">輕觸「權限」，然後輕觸「%1$s」</string>
+    <string name="notifications_off">通知已關閉</string>
+    <string name="background_restricted">bitchat 關閉後，Android 可能會停止它</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">mesh 橋接</string>
-    <string name="about_mesh_bridge_desc">透過網際網路連接附近各自獨立的 mesh，並為離線節點提供網路，以使用位置頻道</string>
+    <string name="about_mesh_bridge_desc">透過網際網路連接附近的手機群組，並讓沒有網路的手機使用位置頻道</string>
     <string name="about_mesh_bridge_cell">會合區域：%1$s</string>
     <string name="about_mesh_bridge_no_cell">還沒有會合區域 — 需要位置權限，或附近有橋接節點</string>
     <string name="bridge_people_section_title">橋接的另一端</string>
@@ -969,6 +984,21 @@
     <string name="bridge_scope_nearby_only">僅限附近</string>
     <string name="cd_bridged_message">經由 mesh 橋接收到</string>
     <string name="cd_bridged_peers">橋接的另一端有 %1$d 人</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">下載 bitchat</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">不需要網路</string>
+    <string name="hotspot_page_steps_title">下載完成後</string>
+    <string name="hotspot_page_step_1_title">開啟檔案</string>
+    <string name="hotspot_page_step_1_body">檔案在瀏覽器的下載內容中。</string>
+    <string name="hotspot_page_step_2_title">如果 Android 詢問，請允許</string>
+    <string name="hotspot_page_step_2_body">為你的瀏覽器開啟「安裝不明應用程式」。</string>
+    <string name="hotspot_page_step_3_title">輕觸「安裝」</string>
+    <string name="hotspot_page_step_3_body">然後開啟 bitchat，打個招呼。</string>
+    <string name="hotspot_page_note_title">已經有 bitchat？</string>
+    <string name="hotspot_page_note_body">可能需要先解除安裝，其中的訊息會隨之刪除。</string>
+    <string name="hotspot_page_apk_missing">找不到 APK 檔案</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">分享 bitchat</string>
@@ -1004,12 +1034,89 @@
     <string name="hotspot_instructions_2">在裝置上開啟網頁瀏覽器</string>
     <string name="hotspot_instructions_3">前往上方的網址或掃描 QR 碼</string>
     <string name="hotspot_instructions_4">輕觸「Download bitchat」</string>
-    <string name="hotspot_instructions_5">安裝下載好的 APK</string>
+    <string name="hotspot_instructions_5">安裝下載的 App</string>
     <string name="hotspot_error_title">錯誤</string>
     <string name="cd_cancel_recording">取消錄音</string>
-    <string name="voice_slide_to_cancel">滑動即可取消</string>
     <string name="voice_live_label">即時</string>
     <string name="file_too_large_to_send">無法傳送 %1$s：檔案過大（%2$d MB，上限 %3$d MB）</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">相機</string>
+    <string name="cd_attach">附加</string>
+    <string name="attachment_to">傳送給 %1$s</string>
+    <string name="attachment_to_nearby">傳送給附近所有人</string>
+    <string name="media_waiting_for">正在連線至 %1$s…</string>
+    <string name="media_not_sent">無法傳送。請再試一次。</string>
+    <string name="voice_seconds_left">剩 %1$d 秒</string>
+    <string name="voice_recording_full">已滿，放開即傳送</string>
+    <string name="voice_hold_to_record">按住錄音</string>
+    <string name="composer_photo_unreadable">無法開啟這張照片。</string>
+    <string name="composer_camera_unavailable">無法開啟相機。</string>
+    <string name="composer_camera_blocked">相機權限已關閉。</string>
+    <string name="composer_file_unreadable">無法開啟此檔案。</string>
+    <string name="composer_file_too_large">檔案太大。上限為 %1$d MB。</string>
+    <string name="composer_microphone_blocked">麥克風權限已關閉。</string>
+    <string name="composer_recording_failed">錄音失敗。請再試一次。</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">要離開 %1$s 嗎？</string>
+    <string name="channel_leave_text">頻道訊息會從此裝置刪除。之後可以重新加入。</string>
+    <string name="verify_remove_title">要移除驗證嗎？</string>
+    <string name="verify_remove_text">%1$s 將不再標示為已驗證。若要復原，必須重新驗證。</string>
+    <string name="cd_messages_alert">訊息，有人需要幫忙</string>
+    <string name="notification_reply_not_sent_title">給 %1$s 的回覆未送出</string>
+    <string name="place_feed_photo_open">開啟照片</string>
+    <string name="place_feed_copy_text">複製文字</string>
+    <string name="place_feed_error_not_posted">未能發布。你的文字還在這裡。</string>
+    <string name="place_feed_error_pow">工作量證明花太久了。請試試較低的難度。</string>
+    <string name="place_feed_error_reaction">你的回應未送出。</string>
+    <string name="place_feed_error_not_deleted">未能刪除。</string>
+    <string name="place_feed_offline_title">你已離線</string>
+    <string name="place_feed_offline_body">連上網際網路後會載入貼文。</string>
+    <string name="location_not_found_yet">尚未找到你的位置。</string>
+    <string name="verify_scan_not_a_code">這不是有效的 bitchat QR 碼。</string>
+    <string name="verify_scan_expired">此 QR 碼已過期。如果新的也不行，請檢查兩支手機的時間。</string>
+    <string name="verify_scan_own_code">這是你自己的 QR 碼。</string>
+    <string name="verify_scan_not_connected">%1$s 未與你連線。請靠近後重新掃描。</string>
+    <string name="verify_scan_checking">正在檢查 %1$s 的 QR 碼…</string>
+    <string name="verify_scan_no_answer">%1$s 沒有回應。請重新掃描 QR 碼。</string>
+    <string name="cmd_usage">用法：%1$s</string>
+    <string name="cmd_joined_channel">已加入頻道 %1$s</string>
+    <string name="cmd_chat_started">已開始與 %1$s 私聊</string>
+    <string name="cmd_name_ambiguous">有多個人叫「%1$s」；請加上人員清單中名字後面的 #xxxx</string>
+    <string name="cmd_who">現在在這裡：%1$s</string>
+    <string name="cmd_who_nobody">現在沒有其他人在</string>
+    <string name="cmd_pass_no_channel">請先開啟一個頻道，再設定密碼</string>
+    <string name="cmd_pass_not_creator">只有頻道建立者可以設定密碼</string>
+    <string name="cmd_pass_changed">已變更頻道 %1$s 的密碼</string>
+    <string name="cmd_no_channels">你還沒有加入任何頻道</string>
+    <string name="cmd_channels">你的頻道：%1$s</string>
+    <string name="cmd_pay_invalid">這不是有效的 cashu 代幣，因此沒有傳送</string>
+    <string name="cmd_pay_confirm">這裡的任何人都可以兌換這個 cashu 代幣。仍要傳送，請輸入：%1$s</string>
+    <string name="cmd_pay_sent">已傳送 %1$s。誰先兌換就歸誰</string>
+    <string name="cmd_unknown">未知的指令：%1$s。輸入 / 查看所有指令</string>
+    <string name="channel_join_protected">無法加入 %1$s：尚不支援有密碼的頻道</string>
+    <string name="channel_send_protected">未傳送：目前還不能在有密碼的頻道中發言</string>
+    <string name="geohash_not_sent_location">未傳送：已無法使用你的位置。若要在那裡發言，請開啟定位或瞬移到那個地點</string>
+    <string name="chat_blocked_person">你已封鎖 %1$s。解除封鎖後才能傳訊息</string>
+    <string name="cmd_blocked">已封鎖 %1$s</string>
+    <string name="cmd_unblocked">已解除封鎖 %1$s</string>
+    <string name="cmd_not_blocked">%1$s 未被封鎖</string>
+    <string name="cmd_blocked_count">已封鎖人數：%1$d</string>
+    <string name="favorite_removed_notice">%1$s 不再將你加入最愛。在你們重新互相加入最愛之前，Nostr 訊息會暫停。</string>
+    <string name="media_error_unreachable">未傳送。對方不在附近，也無法透過網際網路聯絡到。</string>
+    <string name="media_error_busy">未傳送。另一個檔案還在傳送中，請稍後再試。</string>
+    <string name="media_error_too_large_nearby">未傳送。這個檔案太大，沒有網際網路時無法傳送。</string>
+    <string name="media_error_not_encrypted">未傳送。對方的 App 目前無法接收加密檔案。</string>
+    <string name="private_media_legacy_warning">轉送此檔案的手機將能夠開啟它。</string>
+    <string name="hotspot_error_unsupported">這支手機無法透過熱點分享 App。</string>
+    <string name="hotspot_error_permission">bitchat 缺少熱點所需的權限。請允許後再試一次。</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct 正在使用中，請稍後再試。</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct 無法使用。請關閉再開啟 Wi-Fi，然後再試一次。</string>
+    <string name="hotspot_error_failed">無法啟動熱點。請再試一次。</string>
+    <string name="startup_error_failed">無法啟動 bitchat。請再試一次。</string>
+    <string name="composer_talking_now">%1$s 正在說話</string>
+    <string name="cd_mention_person">提及 %1$s</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">影片</string>
@@ -1042,8 +1149,7 @@
     <string name="video_quality_high_hint">僅限 Wi-Fi Aware 節點</string>
     <string name="cd_video">影片</string>
     <string name="cd_save_video">儲存影片</string>
-    <string name="toast_video_saved">影片已儲存</string>
-    <string name="toast_failed_to_save_video">無法儲存影片</string>
+    <string name="cd_share_video">分享影片</string>
     <string name="cd_play_video">播放影片</string>
     <string name="cd_pause_video">暫停影片</string>
     <string name="cd_mute">靜音</string>
@@ -1052,7 +1158,6 @@
     <string name="camera_mode_photo">照片</string>
     <string name="camera_hint_hold">輕觸拍照 · 按住錄影</string>
     <string name="camera_hint_lock">向右滑動以繼續錄製</string>
-    <string name="media_tray_camera">相機</string>
     <string name="media_tray_gallery">相簿</string>
     <string name="media_tray_gallery_hint">照片和影片</string>
     <string name="media_tray_go_live">開始直播</string>

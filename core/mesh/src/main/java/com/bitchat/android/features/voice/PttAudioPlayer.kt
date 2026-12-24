@@ -7,18 +7,35 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import java.nio.ByteBuffer
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Speaker output for one live burst. */
+@VisibleForTesting
+interface LivePlaybackHandle {
+    fun enqueue(accessUnits: List<ByteArray>)
+
+    /** No more audio will come: play what is buffered, then finish. */
+    fun finishAfterDrain()
+
+    fun stop()
+}
+
 /**
  * Small jitter-buffered AAC player for foreground live bursts.
  *
  * [onLevel] receives the loudness (0..1) of each decoded chunk as it is written to the speaker, and
- * a final 0 when playback ends, so a UI can follow the voice it is actually hearing.
+ * a final 0 when playback ends, so a UI can follow the voice it is actually hearing. [onFinished]
+ * runs once on the playback thread when the speaker is released, however playback ended. That is
+ * later than the end of the burst, because buffered audio is still played out.
  */
-class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
+class PttAudioPlayer(
+    private val onLevel: ((Float) -> Unit)? = null,
+    private val onFinished: (() -> Unit)? = null
+) : LivePlaybackHandle {
     companion object {
         private const val TAG = "PttAudioPlayer"
         private const val SAMPLE_RATE = 16_000
@@ -26,6 +43,8 @@ class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
         private const val JITTER_FRAMES = 6
         private const val JITTER_DEADLINE_MS = 500L
         private const val CODEC_TIMEOUT_US = 10_000L
+        /** A decoder that never reports its end must not hold the speaker forever. */
+        private const val MAX_IDLE_POLLS_AFTER_EOS = 200
 
         /**
          * Live voice is heard like a walkie-talkie: out loud on the loudspeaker, or on whatever
@@ -45,16 +64,16 @@ class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
     private val startedAt = System.currentTimeMillis()
     private val worker = Thread(::playbackLoop, "bitchat-ptt-playback").also(Thread::start)
 
-    fun enqueue(accessUnits: List<ByteArray>) {
+    override fun enqueue(accessUnits: List<ByteArray>) {
         if (stopped.get()) return
         accessUnits.forEach { frames.offer(it.copyOf()) }
     }
 
-    fun finishAfterDrain() {
+    override fun finishAfterDrain() {
         finishing.set(true)
     }
 
-    fun stop() {
+    override fun stop() {
         stopped.set(true)
         worker.interrupt()
     }
@@ -104,7 +123,8 @@ class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
             var presentationUs = 0L
             var inputEnded = false
             var outputEnded = false
-            while (!stopped.get() && !outputEnded) {
+            var idlePollsAfterEos = 0
+            while (!stopped.get() && !outputEnded && idlePollsAfterEos < MAX_IDLE_POLLS_AFTER_EOS) {
                 if (!inputEnded) {
                     val frame = frames.poll(25L, TimeUnit.MILLISECONDS)
                     if (frame != null) {
@@ -135,9 +155,10 @@ class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
                 }
 
                 when (val index = decoder.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)) {
-                    MediaCodec.INFO_OUTPUT_FORMAT_CHANGED,
-                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> Unit
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> if (inputEnded) idlePollsAfterEos++
                     else -> if (index >= 0) {
+                        idlePollsAfterEos = 0
                         decoder.getOutputBuffer(index)?.let { output ->
                             if (info.size > 0) {
                                 output.position(info.offset)
@@ -159,11 +180,12 @@ class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
             Log.w(TAG, "Live playback stopped: ${error.message}")
         } finally {
             stopped.set(true)
-            onLevel?.invoke(0f)
+            runCatching { onLevel?.invoke(0f) }
             runCatching { track?.stop() }
             runCatching { track?.release() }
             runCatching { decoder?.stop() }
             runCatching { decoder?.release() }
+            runCatching { onFinished?.invoke() }
         }
     }
 }

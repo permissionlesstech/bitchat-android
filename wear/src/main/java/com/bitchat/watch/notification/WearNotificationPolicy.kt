@@ -6,11 +6,11 @@ package com.bitchat.watch.notification
 object WearNotificationPolicy {
     fun shouldNotifyPrivateMessage(
         senderPeerID: String,
-        senderIsSystem: Boolean,
+        isAppNotice: Boolean,
         appInForeground: Boolean,
         openDmPeer: String?
     ): Boolean {
-        if (senderIsSystem) return false
+        if (isAppNotice) return false
         return !appInForeground || openDmPeer != senderPeerID
     }
 

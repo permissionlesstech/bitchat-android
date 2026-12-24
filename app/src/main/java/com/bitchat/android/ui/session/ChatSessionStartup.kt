@@ -120,12 +120,11 @@ class ChatSessionStartup @Inject constructor(
                         val (canonicalChats, unreadConversationIDs) = withContext(Dispatchers.IO) {
                             val canonical = ContactDirectory.canonicalizePrivateChats(byPeer)
                             val unread = try {
-                                val myNick = state.getNicknameValue().ifBlank { meshAccess.myPeerID }
                                 canonical
                                     .filterValues { messages ->
                                         messages.any { message ->
-                                            message.sender != myNick &&
-                                                message.sender != "system" &&
+                                            !message.isFromSelf(meshAccess.myPeerID) &&
+                                                !message.isAppNotice &&
                                                 !AppStateStore.isPrivateMessageRead(message.id) &&
                                                 !seenMessageStore.hasBeenReadLocally(message.id)
                                         }

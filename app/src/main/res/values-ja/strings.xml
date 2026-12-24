@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu での支払い</string>
     <string name="cashu_copy_token">トークンをコピー</string>
     <string name="cashu_redeem_wallet">ウォレットで受け取る</string>
-    <string name="cashu_redeem_web">ウェブで受け取る</string>
+    <string name="cashu_no_wallet_title">Cashuウォレットが見つかりません</string>
+    <string name="cashu_no_wallet_message">Cashu対応のウォレットアプリをインストールするか、トークンをコピーしてほかの場所で受け取ってください。トークンを持っている人は誰でも使えます。</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">ニックネーム</string>
     <string name="channel_password_hint">パスワード</string>
@@ -80,6 +81,7 @@
     <string name="group_cannot_demote_creator">グループの作成者は常に管理者です</string>
     <string name="group_unavailable">このプライベートグループは利用できません</string>
     <string name="group_send_failed">メッセージを暗号化できませんでした</string>
+    <string name="group_message_too_long">未送信: メッセージが長すぎてプライベートグループに送れません</string>
     <string name="message_not_delivered_retry">未配信 · タップして再試行</string>
     <string name="media_retry_file_gone">再送信できません。ファイルがこのスマートフォンに残っていません。</string>
     <string name="group_message_not_delivered">未配信</string>
@@ -93,11 +95,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s が SOS を発信しました</string>
     <string name="crew_alert_need_help">%1$s が助けを求めています</string>
-    <string name="crew_alert_share_to_see">位置情報を共有すると、方向がわかります。</string>
+    <string name="crew_alert_show_position">自分の位置を表示して方向を確認</string>
+    <string name="crew_show_position">自分の位置を表示</string>
+    <string name="crew_show_position_note">この端末だけに表示され、共有されません。</string>
+    <string name="crew_offer_share_title">位置情報を共有しますか？</string>
+    <string name="crew_offer_share_text">#%1$s があなたを見つけられるようにします。いつでも停止できます。</string>
+    <string name="crew_offer_share_confirm">共有</string>
+    <string name="crew_location_needs_precise">正確な位置情報が必要です。</string>
     <string name="crew_alert_battery">バッテリー残量 %1$d%%</string>
     <string name="crew_compass">コンパス</string>
     <string name="cd_crew_compass">コンパス。スマートフォンの向きに合わせてレーダーが回転します</string>
-    <string name="crew_radar_one_pin">共有しているのは %1$s だけです。あなたも共有すると距離がわかります。</string>
+    <string name="crew_radar_one_pin">共有しているのは %1$s だけです。</string>
     <string name="crew_radar_center_local">自分が中心 · 共有していません</string>
     <string name="crew_radar_center_member">%1$s からの距離</string>
     <string name="crew_radar_center_middle">仲間全体が中心</string>
@@ -225,6 +233,8 @@
     <string name="command_pass_next">新しいパスワードを入力して送信</string>
     <string name="erase_everything">すべて消去</string>
     <string name="chat_empty_mesh">まだ近くに誰もいません</string>
+    <string name="chat_empty_mesh_next">近くの人に bitchat を開いてもらうか、チャンネルでインターネット経由でチャットしましょう。</string>
+    <string name="chat_empty_mesh_channels">チャンネルを開く</string>
     <string name="chat_empty">まだメッセージはありません</string>
     <string name="chat_empty_private">あいさつしてみましょう</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -232,6 +242,24 @@
     <string name="channels_teleport_subtitle">地図で場所を選ぶか、geohash を入力</string>
 
     <string name="skip">スキップ</string>
+    <string name="first_hop_no_signal">圏外</string>
+    <string name="first_hop_hi">やあ</string>
+    <string name="first_hop_reply">やあ！</string>
+    <string name="first_hop_hops">4ホップ ✓✓</string>
+    <string name="first_hop_send_title">圏外でも\nあいさつしよう。</string>
+    <string name="first_hop_send_body">まわりにはスマホがたくさんあります。</string>
+    <string name="first_hop_send_keep_holding">ボタンがいっぱいになるまで長押ししてください。</string>
+    <string name="first_hop_sending">スマホからスマホへ届けています。</string>
+    <string name="first_hop_send_action">長押しで送信</string>
+    <string name="first_hop_delivered_title">インターネットなしで\n届きました。</string>
+    <string name="first_hop_delivered_body">まわりのスマホがリレーしました。</string>
+    <string name="first_hop_next">次へ</string>
+    <string name="first_hop_name_title">どんな名前で呼ばれたいですか？</string>
+    <string name="first_hop_name_body">電話番号もアカウントも不要です。</string>
+    <string name="first_hop_name_action">この名前にする</string>
+    <string name="first_hop_live_title">では、実際に試しましょう</string>
+    <string name="first_hop_live_body">bitchat は Bluetooth でまわりのスマホを見つけます。</string>
+    <string name="first_hop_live_action">近くのチャットをオンにする</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d 人からの %1$d 件のメッセージ</string>
@@ -291,8 +319,8 @@
     <string name="cd_delivery_partial">メッセージを送信中、%2$d 個中 %1$d 個を配信済み</string>
     <string name="a11y_incoming_message">%1$s からの新着メッセージ: %2$s</string>
     <string name="a11y_incoming_voice_message">音声メッセージ</string>
-    <string name="offline_not_in_mesh">オフライン · メッシュ圏外</string>
-    <string name="offline_reachable_via_nostr">メッシュ圏外 · Nostr で連絡可能</string>
+    <string name="offline_not_in_mesh">近くにいません</string>
+    <string name="offline_reachable_via_nostr">インターネット経由</string>
     <string name="delete">削除</string>
     <string name="clear">クリア</string>
     <string name="loading_conversations">プライベートな会話を読み込み中…</string>
@@ -372,13 +400,12 @@
     <string name="wipe_incomplete_retrying">消去中…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 開く / 保存</string>
     <string name="cd_save_current_image">表示中の画像を保存</string>
+    <string name="cd_share_photo">写真を共有</string>
     <string name="cd_close">閉じる</string>
-    <string name="toast_image_saved">画像を「ダウンロード」に保存しました</string>
-    <string name="toast_failed_to_save_image">画像を保存できませんでした</string>
+    <string name="toast_saved_to_downloads">「ダウンロード」に保存しました</string>
+    <string name="toast_not_saved">保存されませんでした。もう一度お試しください。</string>
     <string name="cd_image_index_of">画像 %1$d / %2$d</string>
-    <string name="cd_pick_file">ファイルを選択</string>
 
     <!-- About sheet -->
     <string name="about_tagline">となりのグループチャット</string>
@@ -442,7 +469,6 @@
     <string name="about_debug_settings">デバッグ設定</string>
     <string name="about_footer">オープンソース • プライバシー第一 • 分散型</string>
     <string name="close_plain">閉じる</string>
-    <string name="cancel_lower">キャンセル</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat を共有</string>
@@ -460,13 +486,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">共有できます • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% ダウンロード済み</string>
-    <string name="prepare_apk_source_installed">共有元: インストール済みの APK</string>
-    <string name="prepare_apk_source_installed_arm64">共有元: インストール済みの APK • ARM64 デバイスのみ</string>
-    <string name="prepare_apk_source_downloaded">共有元: ダウンロードして検証済みのユニバーサル APK</string>
-    <string name="prepare_apk_update_available">バージョン %1$s があります。この APK をそのまま共有することも、更新版をダウンロードすることもできます。</string>
+    <string name="prepare_apk_source_installed">このスマートフォンのバージョン</string>
+    <string name="prepare_apk_source_installed_arm64">このスマートフォンのバージョン（新しい機種のみ）</string>
+    <string name="prepare_apk_source_downloaded">ダウンロードしたバージョン（すべての機種対応）</string>
+    <string name="prepare_apk_update_available">バージョン %1$s があります。このまま今のバージョンを共有することも、更新版をダウンロードすることもできます。</string>
     <string name="prepare_apk_update_warning">新しいバージョンがあります</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">ユニバーサル APK をダウンロード</string>
+    <string name="prepare_apk_get_universal">すべての機種に対応したバージョンをダウンロード</string>
     <string name="prepare_apk_retry">ダウンロードを再試行</string>
     <string name="prepare_apk_status_downloading">ダウンロード中… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -478,10 +504,10 @@
     <string name="prepare_apk_phase_verifying_signature">署名を検証中…</string>
     <string name="prepare_apk_stop">ダウンロードを停止</string>
     <string name="prepare_apk_button_delete">削除</string>
-    <string name="prepare_apk_dialog_title">ユニバーサル APK をダウンロードしますか？</string>
-    <string name="prepare_apk_update_dialog_title">新しいユニバーサル APK をダウンロードしますか？</string>
-    <string name="prepare_apk_dialog_message_unknown_size">設定済みのダウンロード元から、検証済みのユニバーサル APK をダウンロードします。この操作は一度だけで済みます。</string>
-    <string name="prepare_apk_update_dialog_message">GitHub にバージョン %1$s があります (%2$d MB)。ダウンロード中も現在の APK を共有できます。</string>
+    <string name="prepare_apk_dialog_title">アプリをダウンロードしますか？</string>
+    <string name="prepare_apk_update_dialog_title">新しいバージョンをダウンロードしますか？</string>
+    <string name="prepare_apk_dialog_message_unknown_size">すべての機種で動く bitchat をダウンロードします。必要なのは一度だけです。</string>
+    <string name="prepare_apk_update_dialog_message">バージョン %1$s が GitHub にあります（%2$d MB）。ダウンロード中も今のバージョンを共有できます。</string>
     <string name="prepare_apk_dialog_confirm">ダウンロード</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -489,31 +515,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s へのアクセスが一時的に制限されています。しばらくしてからもう一度お試しください。</string>
-    <string name="prepare_apk_error_no_universal">現在、%1$s にユニバーサル APK はありません。</string>
+    <string name="prepare_apk_error_no_universal">現在 %1$s ではアプリをダウンロードできません。</string>
     <string name="prepare_apk_error_http">%1$s からのダウンロードに失敗しました: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">ダウンロードに失敗しました。もう一度お試しください。</string>
     <string name="prepare_apk_error_storage_needed">ストレージの空きが足りません。必要な容量: %1$s MB、空き容量: %2$s MB。</string>
-    <string name="prepare_apk_error_no_sources">APK のダウンロード元が設定されていません。</string>
     <string name="prepare_apk_error_tor_connecting">Tor はまだ接続中です。Tor の準備ができてからもう一度お試しください。</string>
-    <string name="prepare_apk_error_no_url">%1$s に使用可能な APK の URL がありません。</string>
     <string name="prepare_apk_error_unreachable">%1$s に接続できませんでした。</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s が安全でない URL にリダイレクトしました。</string>
     <string name="prepare_apk_error_resume_rejected">%1$s で、保存した位置からの再開が拒否されました。次回は最初からダウンロードします。</string>
     <string name="prepare_apk_error_incomplete">%1$s からのダウンロードが途中で終了しました。続きから再開できます。</string>
     <string name="prepare_apk_error_invalid_resume">%1$s から無効な再開応答が返されました。次回は最初からダウンロードします。</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s の APK は、信頼できる bitchat のリリース鍵で署名されていません。</string>
-    <string name="prepare_apk_error_not_universal">%1$s から返されたのは特定のアーキテクチャ用の APK で、必要なユニバーサル APK ではありません。</string>
-    <string name="prepare_apk_error_apk_unreadable">ダウンロードした APK を読み取れませんでした。</string>
-    <string name="prepare_apk_error_not_bitchat">ダウンロードしたファイルは bitchat の APK ではありません。</string>
-    <string name="prepare_apk_error_no_version">ダウンロードした APK にバージョン情報がありません。</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s のファイルには bitchat の署名がありません。</string>
+    <string name="prepare_apk_error_unusable">ダウンロードしたファイルは使用できません。</string>
     <string name="prepare_apk_error_source_failed">%1$s からのダウンロードに失敗しました。</string>
-    <string name="prepare_apk_error_all_sources">設定済みのすべてのダウンロード元で APK を取得できませんでした。</string>
-    <string name="prepare_apk_delete_confirm">キャッシュした APK を削除しますか？</string>
+    <string name="prepare_apk_error_all_sources">アプリをダウンロードできませんでした。あとでもう一度お試しください。</string>
+    <string name="prepare_apk_delete_confirm">ダウンロードしたアプリを削除しますか？</string>
     <string name="prepare_apk_delete_message">約 %1$d MB のストレージが空きます。</string>
     <string name="prepare_apk_download_interrupted">ダウンロードが中断されました</string>
     <string name="prepare_apk_download_cancelled">ダウンロードをキャンセルしました</string>
-    <string name="apk_download_notification_title">ユニバーサル APK をダウンロード中</string>
-    <string name="apk_download_channel_name">APK のダウンロード</string>
+    <string name="apk_download_notification_title">bitchat をダウンロード中</string>
+    <string name="apk_download_channel_name">アプリのダウンロード</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">アクセスポイントで共有</string>
@@ -525,9 +546,9 @@
     <string name="hotspot_disconnect_confirm">切断して開始</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware で直接接続</string>
-    <string name="cd_direct_bluetooth">Bluetooth で直接接続</string>
-    <string name="cd_routed_mesh">メッシュ経由で中継</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi で近くにいます</string>
+    <string name="cd_direct_bluetooth">Bluetooth で近くにいます</string>
+    <string name="cd_routed_mesh">ほかのスマートフォン経由で近くにいます</string>
     <string name="cd_open_map">地図を開く</string>
     <string name="cd_remove_bookmark">ブックマークを削除</string>
     <string name="notification_action_quit_bitchat">bitchat を終了</string>
@@ -542,7 +563,6 @@
     <string name="cd_cancel">キャンセル</string>
     <string name="cd_link">リンク</string>
     <string name="cd_record_voice">音声メッセージを録音</string>
-    <string name="cd_pick_media">メディアを選択</string>
 
     <string name="image_unavailable">画像を利用できません</string>
     <string name="remote_media_photo">写真</string>
@@ -565,8 +585,6 @@
     <string name="unknown">不明</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">このメッセージまたはユーザーに対する操作を選択</string>
-    <string name="choose_action_user">このユーザーに対する操作を選択</string>
     <string name="action_reply_title">返信</string>
     <string name="reply_banner_title">\@%1$s に返信中</string>
     <string name="cd_cancel_reply">返信をキャンセル</string>
@@ -579,12 +597,11 @@
     <string name="reply_preview_file">ファイル</string>
     <string name="reply_preview_video">動画</string>
     <string name="action_save_photo_title">写真を保存</string>
+    <string name="action_save_file_title">ファイルを保存</string>
+    <string name="action_view_profile">プロフィールを見る</string>
     <string name="action_copy_message_title">メッセージをコピー</string>
-    <string name="action_copy_message_subtitle">このメッセージをクリップボードにコピー</string>
     <string name="action_block_title">%1$s をブロック</string>
-    <string name="action_block_subtitle">このユーザーからのメッセージをすべてブロック</string>
     <string name="action_private_message_title">%1$s にメッセージを送る</string>
-    <string name="action_private_message_subtitle">プライベートメッセージを送信</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">チャンネル</string>
@@ -599,14 +616,12 @@
     <string name="section_on_location">現地にいる人</string>
     <string name="section_teleported_in">テレポートで参加</string>
 
-    <string name="location_permission_denied">位置情報が許可されていません。ロケーションチャンネルを使うには、設定で許可してください。</string>
 
     <string name="finding_nearby_channels">近くのチャンネルを検索中…</string>
     <string name="bookmarked">ブックマーク済み</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">テレポート</string>
     <string name="disable_location_services">位置情報へのアクセスを解除</string>
-    <string name="enable_location_services">位置情報サービスを有効にする</string>
     <string name="location_level_block">街区</string>
     <string name="location_level_neighborhood">地区</string>
     <string name="location_level_city">都市</string>
@@ -713,7 +728,7 @@
     <string name="place_feed_picker_bookmarks">ブックマーク済み</string>
     <string name="place_feed_picker_custom">任意の geohash</string>
     <string name="place_feed_picker_invalid">有効な geohash ではありません</string>
-    <string name="place_feed_picker_open">開く</string>
+    <string name="action_open">開く</string>
     <string name="place_feed_enable_location">現在地を使用</string>
     <string name="place_feed_enable_location_desc">このデバイスの外には送信されません</string>
     <string name="place_feed_settings_title">設定</string>
@@ -804,6 +819,7 @@
     <string name="verify_tab_my_qr">マイ QR</string>
     <string name="verify_tab_scan">スキャン</string>
     <string name="verify_my_qr_title">スキャンして私を検証</string>
+    <string name="qr_enlarge">タップして拡大</string>
     <string name="verify_scan_prompt_friend">相手の QR をスキャン</string>
     <string name="verify_scan_someone">相手の QR をスキャン</string>
     <string name="verify_remove">検証を取り消す</string>
@@ -844,23 +860,13 @@
     <string name="debug_role_client">クライアントとして (こちらから接続)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">位置情報サービスが必要です</string>
-    <string name="background_location_settings_tip">次の画面で「常に許可」を選択してください。</string>
     <string name="open_location_settings">位置情報の設定を開く</string>
-    <string name="location_services_unavailable">位置情報サービスを利用できません</string>
-    <string name="enable_bluetooth">Bluetooth を有効にする</string>
-    <string name="bluetooth_not_supported">Bluetooth に対応していません</string>
-    <string name="continue_btn">続行</string>
-    <string name="initializing_mesh_network">メッシュネットワークを初期化中</string>
     <string name="setup_not_complete">設定が完了していません</string>
     <string name="try_again">再試行</string>
     <string name="open_settings">設定を開く</string>
-    <string name="grant_permissions">権限を許可</string>
     <string name="you_suffix">" (あなた)"</string>
     <string name="type_a_message_placeholder">メッセージを入力…</string>
     <string name="mention">メンション</string>
-    <string name="media_type_image">画像</string>
-    <string name="media_type_file">ファイル</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s でリアクションしました</string>
@@ -887,20 +893,6 @@
     <string name="cd_pause_voice">一時停止</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">追跡はありません。Bluetooth チャットはオフラインで動作し、geohash チャットはインターネットを使用します。</string>
-    <string name="location_privacy_note">bitchat があなたの位置を追跡することはありません。</string>
-    <string name="perm_granted">許可済み</string>
-    <string name="perm_nearby_devices_desc">Bluetooth で近くの人とチャットします。</string>
-    <string name="perm_location_desc">Android で Bluetooth デバイスをスキャンするために必要です。</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi で近くの人とチャットします。</string>
-    <string name="perm_background_location_desc">アプリを閉じていても人を見つけます。</string>
-    <string name="perm_notifications_desc">プライベートメッセージが届いたらお知らせします。</string>
-    <string name="perm_background_activity_desc">アプリを閉じていてもメッシュ接続を維持します。</string>
-    <string name="perm_type_nearby_devices">付近のデバイス</string>
-    <string name="perm_type_precise_location">正確な位置情報</string>
-    <string name="perm_type_background_location">バックグラウンドでの位置情報</string>
-    <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_background_activity">バックグラウンドでの動作</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">チャンネルのパスワードを入力</string>
@@ -910,7 +902,7 @@
     <string name="cancel">キャンセル</string>
     <string name="tor_not_available_in_this_build">このビルドでは Tor を利用できません</string>
     <string name="checking">確認中…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK の準備ができていません。先に準備してください。</string>
+    <string name="apk_not_ready_please_prepare_it_first">アプリはまだ共有できません。先にダウンロードしてください。</string>
 
     <!-- Plurals -->
 
@@ -918,7 +910,6 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth の使用をおすすめします</string>
     <string name="about_language">言語</string>
     <string name="about_app_language">アプリの言語</string>
     <string name="about_system_default">システムのデフォルト</string>
@@ -939,6 +930,8 @@
     <string name="walkie_title">トランシーバー</string>
     <string name="cd_open_walkie">トランシーバーを開く</string>
     <string name="walkie_nearby_count">近くに %1$d 人</string>
+    <string name="walkie_online_count">オンライン %1$d 人</string>
+    <string name="walkie_nearby_and_online_count">近くに %1$d 人 · オンライン %2$d 人</string>
     <string name="walkie_hold_to_talk">長押しで話す</string>
     <string name="walkie_on_air">オンエア中</string>
     <string name="walkie_recording">録音中</string>
@@ -957,9 +950,31 @@
     <string name="walkie_a11y_next_channel">次のチャンネル</string>
     <string name="walkie_a11y_previous_channel">前のチャンネル</string>
     <string name="walkie_alone_title">まだ圏内に誰もいません</string>
+    <string name="walkie_alone_hint">近くの人に bitchat を開いてもらいましょう。表示されたらすぐに話せます。</string>
+    <string name="nearby_card_title">近くのチャットをオンにする</string>
+    <string name="nearby_card_body">Bluetoothで周りの人にメッセージを送れます。インターネットは不要です。</string>
+    <string name="nearby_card_location_note">AndroidではBluetoothデバイスを見つけるために位置情報へのアクセスも必要です。bitchatがあなたを追跡することはありません。</string>
+    <string name="nearby_off">近くのチャットはオフです</string>
+    <string name="nearby_bluetooth_off">Bluetoothはオフです</string>
+    <string name="nearby_location_off">位置情報はオフです</string>
+    <string name="turn_on">オンにする</string>
+    <string name="location_use_precise">正確な位置情報を使用</string>
+    <string name="location_approximate_desc">位置情報がおおよそのため、狭い範囲のチャンネルはずれることがあります。</string>
+    <string name="not_now">今はしない</string>
+    <string name="prompt_notifications">%1$sさんからの返信をお知らせしますか？</string>
+    <string name="prompt_notifications_group">%1$sに投稿があったらお知らせしますか？</string>
+    <string name="prompt_notifications_messages">%1$sさんからのメッセージをお知らせしますか？</string>
+    <string name="prompt_notifications_mentions">あなたへのメンションをお知らせしますか？</string>
+    <string name="prompt_notifications_crew">%1$sで誰かが助けを求めたらお知らせしますか？</string>
+    <string name="prompt_background_activity">bitchatを閉じていてもメッセージを受け取りますか？</string>
+    <string name="location_find_chats_desc">周りのチャットを探す</string>
+    <string name="permissions_title">権限</string>
+    <string name="permission_settings_hint">「権限」をタップし、「%1$s」を選択</string>
+    <string name="notifications_off">通知がオフです</string>
+    <string name="background_restricted">bitchatを閉じている間、Androidが停止することがあります</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">メッシュブリッジ</string>
-    <string name="about_mesh_bridge_desc">近くにある離れたメッシュ同士をインターネット経由でつなぎ、オフラインのピアもロケーションチャンネルを使えるようにインターネットを共有します</string>
+    <string name="about_mesh_bridge_desc">近くのスマートフォンのグループ同士をインターネット経由でつなぎ、インターネットのない端末でもロケーションチャンネルを使えるようにします</string>
     <string name="about_mesh_bridge_cell">合流エリア: %1$s</string>
     <string name="about_mesh_bridge_no_cell">合流エリアはまだありません — 位置情報へのアクセスか、近くのブリッジピアが必要です</string>
     <string name="bridge_people_section_title">ブリッジの向こう側</string>
@@ -969,6 +984,21 @@
     <string name="bridge_scope_nearby_only">近くのみ</string>
     <string name="cd_bridged_message">メッシュブリッジ経由で届きました</string>
     <string name="cd_bridged_peers">ブリッジの向こう側に %1$d 人</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">bitchat をダウンロード</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">インターネット不要</string>
+    <string name="hotspot_page_steps_title">ダウンロードしたら</string>
+    <string name="hotspot_page_step_1_title">ファイルを開く</string>
+    <string name="hotspot_page_step_1_body">ブラウザのダウンロードにあります。</string>
+    <string name="hotspot_page_step_2_title">Android に確認されたら許可する</string>
+    <string name="hotspot_page_step_2_body">お使いのブラウザで「不明なアプリのインストール」をオンにします。</string>
+    <string name="hotspot_page_step_3_title">「インストール」をタップ</string>
+    <string name="hotspot_page_step_3_body">bitchat を開いて、あいさつしましょう。</string>
+    <string name="hotspot_page_note_title">bitchat がすでにある場合</string>
+    <string name="hotspot_page_note_body">先にアンインストールが必要なことがあります。その場合、メッセージは削除されます。</string>
+    <string name="hotspot_page_apk_missing">APK ファイルが見つかりません</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat を共有</string>
@@ -1004,12 +1034,89 @@
     <string name="hotspot_instructions_2">デバイスでウェブブラウザを開きます</string>
     <string name="hotspot_instructions_3">上記の URL にアクセスするか、QR コードをスキャンします</string>
     <string name="hotspot_instructions_4">「Download bitchat」をタップします</string>
-    <string name="hotspot_instructions_5">ダウンロードした APK をインストールします</string>
+    <string name="hotspot_instructions_5">ダウンロードしたアプリをインストールします</string>
     <string name="hotspot_error_title">エラー</string>
     <string name="cd_cancel_recording">録音をキャンセル</string>
-    <string name="voice_slide_to_cancel">スライドでキャンセル</string>
     <string name="voice_live_label">ライブ</string>
     <string name="file_too_large_to_send">%1$s を送信できません: ファイルが大きすぎます (%2$d MB、上限 %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">カメラ</string>
+    <string name="cd_attach">添付</string>
+    <string name="attachment_to">宛先: %1$s</string>
+    <string name="attachment_to_nearby">近くの全員へ</string>
+    <string name="media_waiting_for">%1$sに接続中…</string>
+    <string name="media_not_sent">送信できませんでした。もう一度お試しください。</string>
+    <string name="voice_seconds_left">残り%1$d秒</string>
+    <string name="voice_recording_full">上限です。離すと送信</string>
+    <string name="voice_hold_to_record">長押しで録音</string>
+    <string name="composer_photo_unreadable">この写真を開けません。</string>
+    <string name="composer_camera_unavailable">カメラを開けません。</string>
+    <string name="composer_camera_blocked">カメラへのアクセスがオフです。</string>
+    <string name="composer_file_unreadable">このファイルを開けません。</string>
+    <string name="composer_file_too_large">ファイルが大きすぎます。上限は%1$d MBです。</string>
+    <string name="composer_microphone_blocked">マイクへのアクセスがオフです。</string>
+    <string name="composer_recording_failed">録音できませんでした。もう一度お試しください。</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$sを退出しますか？</string>
+    <string name="channel_leave_text">メッセージはこの端末から削除されます。後でまた参加できます。</string>
+    <string name="verify_remove_title">検証を取り消しますか？</string>
+    <string name="verify_remove_text">%1$sは検証済みと表示されなくなります。元に戻すには、もう一度検証が必要です。</string>
+    <string name="cd_messages_alert">メッセージ、助けを求めている人がいます</string>
+    <string name="notification_reply_not_sent_title">%1$sへの返信は送信されませんでした</string>
+    <string name="place_feed_photo_open">写真を開く</string>
+    <string name="place_feed_copy_text">テキストをコピー</string>
+    <string name="place_feed_error_not_posted">投稿されませんでした。テキストは残っています。</string>
+    <string name="place_feed_error_pow">プルーフ・オブ・ワークに時間がかかりすぎました。難易度を下げてください。</string>
+    <string name="place_feed_error_reaction">リアクションは送信されませんでした。</string>
+    <string name="place_feed_error_not_deleted">削除されませんでした。</string>
+    <string name="place_feed_offline_title">オフラインです</string>
+    <string name="place_feed_offline_body">インターネットに接続すると投稿が読み込まれます。</string>
+    <string name="location_not_found_yet">位置情報がまだ見つかりません。</string>
+    <string name="verify_scan_not_a_code">有効な bitchat コードではありません。</string>
+    <string name="verify_scan_expired">このコードは期限切れです。新しいコードでもうまくいかない場合は、両方の端末の時刻を確認してください。</string>
+    <string name="verify_scan_own_code">これは自分のコードです。</string>
+    <string name="verify_scan_not_connected">%1$sとつながっていません。近づいてもう一度スキャンしてください。</string>
+    <string name="verify_scan_checking">%1$sのコードを確認中…</string>
+    <string name="verify_scan_no_answer">%1$sから応答がありません。もう一度コードをスキャンしてください。</string>
+    <string name="cmd_usage">使い方: %1$s</string>
+    <string name="cmd_joined_channel">チャンネル %1$s に参加しました</string>
+    <string name="cmd_chat_started">%1$s とのプライベートチャットを開始しました</string>
+    <string name="cmd_name_ambiguous">「%1$s」という名前の人が複数います。一覧で名前の後ろにある #xxxx を付けてください</string>
+    <string name="cmd_who">今いる人: %1$s</string>
+    <string name="cmd_who_nobody">今はほかに誰もいません</string>
+    <string name="cmd_pass_no_channel">パスワードを設定するには、先にチャンネルを開いてください</string>
+    <string name="cmd_pass_not_creator">パスワードを設定できるのはチャンネルを作った人だけです</string>
+    <string name="cmd_pass_changed">チャンネル %1$s のパスワードを変更しました</string>
+    <string name="cmd_no_channels">参加しているチャンネルはありません</string>
+    <string name="cmd_channels">参加中のチャンネル: %1$s</string>
+    <string name="cmd_pay_invalid">有効な cashu トークンではないため、送信しませんでした</string>
+    <string name="cmd_pay_confirm">ここにいる誰でもこの cashu トークンを受け取れます。それでも送るには次を入力: %1$s</string>
+    <string name="cmd_pay_sent">%1$s を送信しました。最初に引き換えた人のものになります</string>
+    <string name="cmd_unknown">不明なコマンド: %1$s。/ を入力するとすべてのコマンドが表示されます</string>
+    <string name="channel_join_protected">%1$s に参加できませんでした: パスワード付きチャンネルはまだ使えません</string>
+    <string name="channel_send_protected">未送信: パスワード付きチャンネルにはまだ書き込めません</string>
+    <string name="geohash_not_sent_location">未送信: 現在地を利用できなくなりました。そこに書き込むには、位置情報をオンにするか、その場所にテレポートしてください</string>
+    <string name="chat_blocked_person">%1$s をブロックしています。メッセージを送るにはブロックを解除してください</string>
+    <string name="cmd_blocked">%1$s をブロックしました</string>
+    <string name="cmd_unblocked">%1$s のブロックを解除しました</string>
+    <string name="cmd_not_blocked">%1$s はブロックされていません</string>
+    <string name="cmd_blocked_count">ブロック中の人数: %1$d</string>
+    <string name="favorite_removed_notice">%1$s があなたをお気に入りから外しました。お互いにもう一度お気に入りにするまで、Nostr のメッセージは止まります。</string>
+    <string name="media_error_unreachable">送信できませんでした。相手は近くにおらず、インターネットでもつながりません。</string>
+    <string name="media_error_busy">送信できませんでした。別のファイルを送信中です。少し待ってからお試しください。</string>
+    <string name="media_error_too_large_nearby">送信できませんでした。このファイルは大きすぎて、インターネットなしでは送れません。</string>
+    <string name="media_error_not_encrypted">送信できませんでした。相手のアプリは今、暗号化されたファイルを受け取れません。</string>
+    <string name="private_media_legacy_warning">このファイルを中継するスマートフォンは中身を開けます。</string>
+    <string name="hotspot_error_unsupported">このスマートフォンではホットスポットでアプリを共有できません。</string>
+    <string name="hotspot_error_permission">ホットスポットに必要な権限がありません。許可してからもう一度お試しください。</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct は使用中です。少し待ってからお試しください。</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct を利用できません。Wi-Fi をオフにしてからオンに戻し、もう一度お試しください。</string>
+    <string name="hotspot_error_failed">ホットスポットを開始できませんでした。もう一度お試しください。</string>
+    <string name="startup_error_failed">bitchat を起動できませんでした。もう一度お試しください。</string>
+    <string name="composer_talking_now">%1$s が話しています</string>
+    <string name="cd_mention_person">%1$s をメンション</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">動画</string>
@@ -1042,8 +1149,7 @@
     <string name="video_quality_high_hint">Wi-Fi Aware ピアのみ</string>
     <string name="cd_video">動画</string>
     <string name="cd_save_video">動画を保存</string>
-    <string name="toast_video_saved">動画を保存しました</string>
-    <string name="toast_failed_to_save_video">動画を保存できませんでした</string>
+    <string name="cd_share_video">動画を共有</string>
     <string name="cd_play_video">動画を再生</string>
     <string name="cd_pause_video">動画を一時停止</string>
     <string name="cd_mute">ミュート</string>
@@ -1052,7 +1158,6 @@
     <string name="camera_mode_photo">写真</string>
     <string name="camera_hint_hold">タップで写真 · 長押しで動画</string>
     <string name="camera_hint_lock">右にスライドして録画を続ける</string>
-    <string name="media_tray_camera">カメラ</string>
     <string name="media_tray_gallery">ギャラリー</string>
     <string name="media_tray_gallery_hint">写真と動画</string>
     <string name="media_tray_go_live">ライブ配信</string>

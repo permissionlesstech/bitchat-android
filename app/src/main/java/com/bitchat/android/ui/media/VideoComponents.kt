@@ -66,9 +66,7 @@ class VideoComposerActions(
     /** False where only photos can be sent, such as a group or a contact who left the mesh. */
     val canSendVideo: (peer: String?, channel: String?) -> Boolean,
     /** Null when the conversation cannot carry a live stream right now. */
-    val createLiveTarget: (peer: String?, channel: String?) -> LiveVideoTarget?,
-    val onLiveFinished: (peer: String?, channel: String?, path: String) -> Unit,
-    val onVideoReady: (peer: String?, channel: String?, path: String) -> Unit
+    val createLiveTarget: (peer: String?, channel: String?) -> LiveVideoTarget?
 )
 
 fun formatVideoDuration(ms: Long): String {

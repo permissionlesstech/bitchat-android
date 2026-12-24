@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ordainketa</string>
     <string name="cashu_copy_token">Kopiatu tokena</string>
     <string name="cashu_redeem_wallet">Trukatu zorroan</string>
-    <string name="cashu_redeem_web">Trukatu webean</string>
+    <string name="cashu_no_wallet_title">Ez da Cashu zorrorik aurkitu</string>
+    <string name="cashu_no_wallet_message">Instalatu Cashu onartzen duen zorro-aplikazio bat, edo kopiatu tokena eta trukatu beste nonbait. Tokena duen edonork gasta dezake.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Ezizena</string>
     <string name="channel_password_hint">Pasahitza</string>
@@ -81,6 +82,7 @@
     <string name="group_cannot_demote_creator">taldearen sortzailea beti da administratzailea</string>
     <string name="group_unavailable">talde pribatu hau ez dago erabilgarri</string>
     <string name="group_send_failed">ezin izan da mezua zifratu</string>
+    <string name="group_message_too_long">ez da bidali: mezua luzeegia da talde pribatu baterako</string>
     <string name="message_not_delivered_retry">Entregatu gabe · Sakatu berriro saiatzeko</string>
     <string name="media_retry_file_gone">Ezin da berriro bidali: fitxategia jada ez dago telefono honetan.</string>
     <string name="group_message_not_delivered">Entregatu gabe</string>
@@ -95,11 +97,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s erabiltzaileak SOS bidali du</string>
     <string name="crew_alert_need_help">%1$s erabiltzaileak laguntza behar du</string>
-    <string name="crew_alert_share_to_see">Partekatu zure kokapena bidea ikusteko.</string>
+    <string name="crew_alert_show_position">Erakutsi nire kokapena bidea ikusteko</string>
+    <string name="crew_show_position">Erakutsi nire kokapena</string>
+    <string name="crew_show_position_note">Telefono honetan bakarrik. Ez da partekatzen.</string>
+    <string name="crew_offer_share_title">Zure kokapena partekatu?</string>
+    <string name="crew_offer_share_text">#%1$s taldeak aurki zaitzan. Edonoiz utz diezaiokezu.</string>
+    <string name="crew_offer_share_confirm">Partekatu</string>
+    <string name="crew_location_needs_precise">Kokapen zehatza behar da.</string>
     <string name="crew_alert_battery">bateria %%%1$d</string>
     <string name="crew_compass">Norabidea</string>
     <string name="cd_crew_compass">Norabidea, iparrorratzak radarra telefonoarekin batera biratzen du</string>
-    <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen. Partekatu zurea distantziak ikusteko.</string>
+    <string name="crew_radar_one_pin">%1$s bakarrik ari da partekatzen.</string>
     <string name="crew_radar_center_local">Zu zaude erdian · partekatu gabe</string>
     <string name="crew_radar_center_member">Distantziak %1$s erabiltzailearengandik</string>
     <string name="crew_radar_center_middle">Koadrila erdian</string>
@@ -233,6 +241,8 @@
     <string name="command_pass_next">Idatzi pasahitz berri bat eta bidali</string>
     <string name="erase_everything">Ezabatu dena</string>
     <string name="chat_empty_mesh">Oraindik ez dago inor inguruan</string>
+    <string name="chat_empty_mesh_next">Eskatu inguruko norbaiti bitchat irekitzeko, edo txateatu Internet bidez kanal batean.</string>
+    <string name="chat_empty_mesh_channels">Ireki kanalak</string>
     <string name="chat_empty">Oraindik ez dago mezurik</string>
     <string name="chat_empty_private">Esan kaixo</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -240,6 +250,24 @@
     <string name="channels_teleport_subtitle">Aukeratu leku bat mapan edo idatzi geohash bat</string>
 
     <string name="skip">Saltatu</string>
+    <string name="first_hop_no_signal">Seinalerik ez</string>
+    <string name="first_hop_hi">kaixo</string>
+    <string name="first_hop_reply">aupa!</string>
+    <string name="first_hop_hops">4 jauzi ✓✓</string>
+    <string name="first_hop_send_title">Seinalerik ez?\nAgurtu hala ere.</string>
+    <string name="first_hop_send_body">Telefonoak dituzu inguruan.</string>
+    <string name="first_hop_send_keep_holding">Eduki sakatuta botoia bete arte.</string>
+    <string name="first_hop_sending">Telefonoz telefono doa.</string>
+    <string name="first_hop_send_action">Eduki sakatuta bidaltzeko</string>
+    <string name="first_hop_delivered_title">Iritsi da\ninternetik gabe.</string>
+    <string name="first_hop_delivered_body">Inguruko telefonoek eraman dute.</string>
+    <string name="first_hop_next">Hurrengoa</string>
+    <string name="first_hop_name_title">Nola deitu behar dizute?</string>
+    <string name="first_hop_name_body">Telefono-zenbakirik ez, konturik ez.</string>
+    <string name="first_hop_name_action">Hori naiz ni</string>
+    <string name="first_hop_live_title">Orain, benetan</string>
+    <string name="first_hop_live_body">bitchat-ek Bluetooth erabiltzen du inguruko telefonoak aurkitzeko.</string>
+    <string name="first_hop_live_action">Aktibatu inguruko txata</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mezu %2$d pertsonarengandik</string>
@@ -300,8 +328,8 @@
     <string name="cd_delivery_partial">Mezua bidaltzen, %1$d/%2$d zati entregatuta</string>
     <string name="a11y_incoming_message">%1$s erabiltzailearen mezu berria: %2$s</string>
     <string name="a11y_incoming_voice_message">Ahots-mezua</string>
-    <string name="offline_not_in_mesh">Lineaz kanpo · ez dago mesh sarean</string>
-    <string name="offline_reachable_via_nostr">Mesh saretik kanpo · Nostr erabilgarri</string>
+    <string name="offline_not_in_mesh">Ez dago hurbil</string>
+    <string name="offline_reachable_via_nostr">Internet bidez</string>
     <string name="delete">Ezabatu</string>
     <string name="clear">Garbitu</string>
     <string name="loading_conversations">Elkarrizketa pribatuak kargatzen…</string>
@@ -381,13 +409,12 @@
     <string name="wipe_incomplete_retrying">Ezabatzen…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_open_save">📂 Ireki / Gorde</string>
     <string name="cd_save_current_image">Gorde uneko irudia</string>
+    <string name="cd_share_photo">Partekatu argazkia</string>
     <string name="cd_close">Itxi</string>
-    <string name="toast_image_saved">Irudia Deskargak karpetan gorde da</string>
-    <string name="toast_failed_to_save_image">Ezin izan da irudia gorde</string>
+    <string name="toast_saved_to_downloads">Deskargak karpetan gorde da</string>
+    <string name="toast_not_saved">Ez da gorde. Saiatu berriro.</string>
     <string name="cd_image_index_of">%1$d. irudia, guztira %2$d</string>
-    <string name="cd_pick_file">Aukeratu fitxategia</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Aparteko taldearen txata</string>
@@ -451,7 +478,6 @@
     <string name="about_debug_settings">Arazketa-ezarpenak</string>
     <string name="about_footer">Kode irekia • Pribatutasuna lehenik • Deszentralizatua</string>
     <string name="close_plain">Itxi</string>
-    <string name="cancel_lower">Utzi</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Partekatu bitchat</string>
@@ -469,13 +495,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Partekatzeko prest • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %%%2$d deskargatuta</string>
-    <string name="prepare_apk_source_installed">Partekatzeko iturria: instalatutako APK hau</string>
-    <string name="prepare_apk_source_installed_arm64">Partekatzeko iturria: instalatutako APK hau • ARM64 gailuetarako soilik</string>
-    <string name="prepare_apk_source_downloaded">Partekatzeko iturria: deskargatutako APK unibertsal egiaztatua</string>
-    <string name="prepare_apk_update_available">%1$s bertsioa eskuragarri dago. APK hau partekatzen jarrai dezakezu, edo eguneraketa deskargatu.</string>
+    <string name="prepare_apk_source_installed">Telefono honetako bertsioa</string>
+    <string name="prepare_apk_source_installed_arm64">Telefono honetako bertsioa, telefono berrientzat bakarrik</string>
+    <string name="prepare_apk_source_downloaded">Deskargatutako bertsioa, telefono guztientzat</string>
+    <string name="prepare_apk_update_available">%1$s bertsioa eskuragarri dago. Hau partekatzen jarrai dezakezu, edo eguneraketa deskargatu.</string>
     <string name="prepare_apk_update_warning">Bertsio berria eskuragarri</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Deskargatu APK unibertsala</string>
+    <string name="prepare_apk_get_universal">Deskargatu telefono guztientzako bertsioa</string>
     <string name="prepare_apk_retry">Saiatu berriro deskargatzen</string>
     <string name="prepare_apk_status_downloading">Deskargatzen… %%%1$d</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -487,10 +513,10 @@
     <string name="prepare_apk_phase_verifying_signature">Sinadura egiaztatzen…</string>
     <string name="prepare_apk_stop">Gelditu deskarga</string>
     <string name="prepare_apk_button_delete">Ezabatu</string>
-    <string name="prepare_apk_dialog_title">APK unibertsala deskargatu?</string>
-    <string name="prepare_apk_update_dialog_title">APK unibertsal berriagoa deskargatu?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">APK unibertsal egiaztatu bat deskargatuko da konfiguratutako iturri batetik. Behin bakarrik egin behar duzu.</string>
-    <string name="prepare_apk_update_dialog_message">%1$s bertsioa GitHub-en eskuragarri dago (%2$d MB). Uneko APKa partekatzen jarrai dezakezu deskargak irauten duen bitartean.</string>
+    <string name="prepare_apk_dialog_title">Aplikazioa deskargatu?</string>
+    <string name="prepare_apk_update_dialog_title">Bertsio berria deskargatu?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Telefono guztietan dabilen bitchat bertsioa deskargatuko da. Behin bakarrik egin behar da.</string>
+    <string name="prepare_apk_update_dialog_message">%1$s bertsioa eskuragarri dago GitHub-en (%2$d MB). Deskargatzen den bitartean, oraingo bertsioa parteka dezakezu.</string>
     <string name="prepare_apk_dialog_confirm">Deskargatu</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -498,31 +524,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s iturriak eskaerak mugatu ditu aldi baterako. Saiatu berriro geroago.</string>
-    <string name="prepare_apk_error_no_universal">%1$s iturriak ez du APK unibertsalik une honetan.</string>
+    <string name="prepare_apk_error_no_universal">%1$s zerbitzuak ez du aplikazioa deskargatzeko eskaintzen une honetan.</string>
     <string name="prepare_apk_error_http">%1$s: deskargak huts egin du, HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Deskargak huts egin du. Saiatu berriro.</string>
     <string name="prepare_apk_error_storage_needed">Ez dago behar adina leku: %1$s MB behar dira, %2$s MB libre.</string>
-    <string name="prepare_apk_error_no_sources">Ez dago APKa deskargatzeko iturririk konfiguratuta.</string>
     <string name="prepare_apk_error_tor_connecting">Tor konektatzen ari da oraindik. Saiatu berriro Tor prest dagoenean.</string>
-    <string name="prepare_apk_error_no_url">%1$s iturriak ez du APK URL erabilgarririk.</string>
     <string name="prepare_apk_error_unreachable">Ezin izan da %1$s iturrira iritsi.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s iturriak segurua ez den URL batera birbideratu du.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s iturriak ez du onartu gordetako deskarga-posizioa. Hurrengo saiakeran deskarga hasieratik hasiko da.</string>
     <string name="prepare_apk_error_incomplete">%1$s: deskarga byte guztiak iritsi aurretik amaitu da. Berrekin daiteke.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s iturriak berrekiteko erantzun baliogabea itzuli du. Hurrengo saiakeran deskarga hasieratik hasiko da.</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s iturriko APKa ez dago bitchat-en bertsio-gako fidagarri batekin sinatuta.</string>
-    <string name="prepare_apk_error_not_universal">%1$s iturriak arkitektura jakin baterako APKa itzuli du, ez behar den APK unibertsala.</string>
-    <string name="prepare_apk_error_apk_unreadable">Ezin izan da deskargatutako APKa irakurri.</string>
-    <string name="prepare_apk_error_not_bitchat">Deskargatutako fitxategia ez da bitchat APK bat.</string>
-    <string name="prepare_apk_error_no_version">Deskargatutako APKak ez du bertsio-informaziorik.</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s zerbitzuko fitxategia ez dago bitchat-ek sinatuta.</string>
+    <string name="prepare_apk_error_unusable">Ezin da deskargatutako fitxategia erabili.</string>
     <string name="prepare_apk_error_source_failed">%1$s: deskargak huts egin du.</string>
-    <string name="prepare_apk_error_all_sources">Konfiguratutako APK iturri guztiek huts egin dute.</string>
-    <string name="prepare_apk_delete_confirm">Cachean gordetako APKa ezabatu?</string>
+    <string name="prepare_apk_error_all_sources">Ezin izan da aplikazioa deskargatu. Saiatu geroago.</string>
+    <string name="prepare_apk_delete_confirm">Deskargatutako aplikazioa ezabatu?</string>
     <string name="prepare_apk_delete_message">~%1$d MB biltegiratze-leku askatuko dira.</string>
     <string name="prepare_apk_download_interrupted">Deskarga eten da</string>
     <string name="prepare_apk_download_cancelled">Deskarga bertan behera utzi da</string>
-    <string name="apk_download_notification_title">APK unibertsala deskargatzen</string>
-    <string name="apk_download_channel_name">APK deskargak</string>
+    <string name="apk_download_notification_title">bitchat deskargatzen</string>
+    <string name="apk_download_channel_name">Aplikazioaren deskargak</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Partekatu Wi-Fi gune bidez</string>
@@ -534,9 +555,9 @@
     <string name="hotspot_disconnect_confirm">Deskonektatu eta abiarazi</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware zuzena</string>
-    <string name="cd_direct_bluetooth">Bluetooth zuzena</string>
-    <string name="cd_routed_mesh">Mesh bidez bideratua</string>
+    <string name="cd_direct_wifi_aware">Hurbil, Wi-Fi bidez</string>
+    <string name="cd_direct_bluetooth">Hurbil, Bluetooth bidez</string>
+    <string name="cd_routed_mesh">Hurbil, beste telefono batzuen bidez</string>
     <string name="cd_open_map">Ireki mapa</string>
     <string name="cd_remove_bookmark">Kendu laster-marka</string>
     <string name="notification_action_quit_bitchat">Irten bitchat-etik</string>
@@ -551,7 +572,6 @@
     <string name="cd_cancel">Utzi</string>
     <string name="cd_link">Esteka</string>
     <string name="cd_record_voice">Grabatu ahots-oharra</string>
-    <string name="cd_pick_media">Aukeratu multimedia</string>
 
     <string name="image_unavailable">Irudia ez dago erabilgarri</string>
     <string name="remote_media_photo">Argazkia</string>
@@ -574,8 +594,6 @@
     <string name="unknown">Ezezaguna</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Aukeratu ekintza bat mezu edo erabiltzaile honetarako</string>
-    <string name="choose_action_user">Aukeratu ekintza bat erabiltzaile honetarako</string>
     <string name="action_reply_title">Erantzun</string>
     <string name="reply_banner_title">\@%1$s erabiltzaileari erantzuten</string>
     <string name="cd_cancel_reply">Ezeztatu erantzuna</string>
@@ -588,12 +606,11 @@
     <string name="reply_preview_file">Fitxategia</string>
     <string name="reply_preview_video">Bideoa</string>
     <string name="action_save_photo_title">Gorde argazkia</string>
+    <string name="action_save_file_title">Gorde fitxategia</string>
+    <string name="action_view_profile">Ikusi profila</string>
     <string name="action_copy_message_title">Kopiatu mezua</string>
-    <string name="action_copy_message_subtitle">Kopiatu mezu hau arbelean</string>
     <string name="action_block_title">Blokeatu %1$s</string>
-    <string name="action_block_subtitle">Blokeatu erabiltzaile honen mezu guztiak</string>
     <string name="action_private_message_title">Idatzi %1$s erabiltzaileari</string>
-    <string name="action_private_message_subtitle">Bidali mezu pribatu bat</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanalak</string>
@@ -608,14 +625,12 @@
     <string name="section_on_location">Bertan</string>
     <string name="section_teleported_in">Teleportatuta</string>
 
-    <string name="location_permission_denied">Kokapen-baimena ukatu da. Gaitu ezarpenetan kokapen-kanalak erabiltzeko.</string>
 
     <string name="finding_nearby_channels">Inguruko kanalak bilatzen…</string>
     <string name="bookmarked">Laster-markak</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleportatu</string>
     <string name="disable_location_services">Kendu kokapenerako sarbidea</string>
-    <string name="enable_location_services">Gaitu kokapen-zerbitzuak</string>
     <string name="location_level_block">Etxadia</string>
     <string name="location_level_neighborhood">Auzoa</string>
     <string name="location_level_city">Hiria</string>
@@ -723,7 +738,7 @@
     <string name="place_feed_picker_bookmarks">Laster-markak</string>
     <string name="place_feed_picker_custom">Edozein geohash</string>
     <string name="place_feed_picker_invalid">Ez da baliozko geohash bat</string>
-    <string name="place_feed_picker_open">Ireki</string>
+    <string name="action_open">Ireki</string>
     <string name="place_feed_enable_location">Erabili nire kokapena</string>
     <string name="place_feed_enable_location_desc">Gailu honetan geratzen da</string>
     <string name="place_feed_settings_title">Ezarpenak</string>
@@ -814,6 +829,7 @@
     <string name="verify_tab_my_qr">Nire QRa</string>
     <string name="verify_tab_scan">Eskaneatu</string>
     <string name="verify_my_qr_title">Eskaneatu ni egiaztatzeko</string>
+    <string name="qr_enlarge">Sakatu handitzeko</string>
     <string name="verify_scan_prompt_friend">Eskaneatu beste norbaiten QRa</string>
     <string name="verify_scan_someone">Eskaneatu beste norbaiten QRa</string>
     <string name="verify_remove">Kendu egiaztapena</string>
@@ -854,23 +870,13 @@
     <string name="debug_role_client">Bezero gisa (gu konektatzen gara)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Kokapen-zerbitzuak behar dira</string>
-    <string name="background_location_settings_tip">Aukeratu “Baimendu beti” hurrengo pantailan.</string>
     <string name="open_location_settings">Ireki kokapen-ezarpenak</string>
-    <string name="location_services_unavailable">Kokapen-zerbitzuak ez daude erabilgarri</string>
-    <string name="enable_bluetooth">Gaitu Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth ez da onartzen</string>
-    <string name="continue_btn">Jarraitu</string>
-    <string name="initializing_mesh_network">Mesh sarea abiarazten</string>
     <string name="setup_not_complete">Konfigurazioa ez da osatu</string>
     <string name="try_again">Saiatu berriro</string>
     <string name="open_settings">Ireki ezarpenak</string>
-    <string name="grant_permissions">Eman baimenak</string>
     <string name="you_suffix">" (zu)"</string>
     <string name="type_a_message_placeholder">Idatzi mezu bat…</string>
     <string name="mention">Aipatu</string>
-    <string name="media_type_image">Irudia</string>
-    <string name="media_type_file">Fitxategia</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Erreakzioa: %1$s</string>
@@ -897,20 +903,6 @@
     <string name="cd_pause_voice">Pausatu</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Jarraipenik gabe. Bluetooth txatak lineaz kanpo dabiltza; geohash txatek internet erabiltzen dute.</string>
-    <string name="location_privacy_note">bitchat-ek ez du inoiz zure kokapena jarraitzen.</string>
-    <string name="perm_granted">Emanda</string>
-    <string name="perm_nearby_devices_desc">Txateatu inguruko jendearekin Bluetooth bidez.</string>
-    <string name="perm_location_desc">Androidek eskatzen du Bluetooth gailuak bilatzeko.</string>
-    <string name="perm_wifi_aware_desc">Txateatu inguruko jendearekin Wi‑Fi bidez.</string>
-    <string name="perm_background_location_desc">Aurkitu jendea aplikazioa itxita dagoenean.</string>
-    <string name="perm_notifications_desc">Jakin mezu pribatu bat jasotzen duzunean.</string>
-    <string name="perm_background_activity_desc">Mantendu mesh konexioak aplikazioa itxita dagoenean.</string>
-    <string name="perm_type_nearby_devices">Inguruko gailuak</string>
-    <string name="perm_type_precise_location">Kokapen zehatza</string>
-    <string name="perm_type_background_location">Atzeko planoko kokapena</string>
-    <string name="perm_type_notifications">Jakinarazpenak</string>
-    <string name="perm_type_background_activity">Atzeko planoko jarduera</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Idatzi kanalaren pasahitza</string>
@@ -920,7 +912,7 @@
     <string name="cancel">Utzi</string>
     <string name="tor_not_available_in_this_build">Tor ez dago erabilgarri bertsio honetan</string>
     <string name="checking">Egiaztatzen…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APKa ez dago prest. Prestatu lehenik.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Aplikazioa oraindik ez dago partekatzeko prest. Deskargatu lehenik.</string>
 
     <!-- Plurals -->
 
@@ -929,7 +921,6 @@
         <item quantity="other">%d pertsona</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth gomendatzen da</string>
     <string name="about_language">Hizkuntza</string>
     <string name="about_app_language">Aplikazio-hizkuntza</string>
     <string name="about_system_default">Sistemaren lehenetsia</string>
@@ -950,6 +941,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Ireki walkie-talkiea</string>
     <string name="walkie_nearby_count">%1$d inguruan</string>
+    <string name="walkie_online_count">%1$d konektatuta</string>
+    <string name="walkie_nearby_and_online_count">%1$d inguruan · %2$d konektatuta</string>
     <string name="walkie_hold_to_talk">eutsi hitz egiteko</string>
     <string name="walkie_on_air">airean</string>
     <string name="walkie_recording">grabatzen</string>
@@ -968,9 +961,31 @@
     <string name="walkie_a11y_next_channel">Hurrengo kanala</string>
     <string name="walkie_a11y_previous_channel">Aurreko kanala</string>
     <string name="walkie_alone_title">Oraindik ez dago inor irismenean</string>
+    <string name="walkie_alone_hint">Eskatu inguruko norbaiti bitchat irekitzeko. Agertu bezain laster hitz egin ahal izango duzu.</string>
+    <string name="nearby_card_title">Aktibatu inguruko txata</string>
+    <string name="nearby_card_body">Idatzi inguruko jendeari Bluetooth bidez. Internetik gabe.</string>
+    <string name="nearby_card_location_note">Androidek kokapena ere behar du Bluetooth gailuak aurkitzeko. bitchatek ez zaitu inoiz jarraitzen.</string>
+    <string name="nearby_off">Inguruko txata desaktibatuta dago</string>
+    <string name="nearby_bluetooth_off">Bluetootha desaktibatuta dago</string>
+    <string name="nearby_location_off">Kokapena desaktibatuta dago</string>
+    <string name="turn_on">Aktibatu</string>
+    <string name="location_use_precise">Erabili kokapen zehatza</string>
+    <string name="location_approximate_desc">Kokapena gutxi gorabeherakoa da; kanal txikiak okerrak izan daitezke.</string>
+    <string name="not_now">Orain ez</string>
+    <string name="prompt_notifications">%1$s erantzuten duenean jakin nahi duzu?</string>
+    <string name="prompt_notifications_group">%1$s taldean norbaitek idazten duenean jakin nahi duzu?</string>
+    <string name="prompt_notifications_messages">%1$s erabiltzaileak idazten dizunean jakin nahi duzu?</string>
+    <string name="prompt_notifications_mentions">Norbaitek aipatzen zaituenean jakin nahi duzu?</string>
+    <string name="prompt_notifications_crew">%1$s taldean norbaitek laguntza behar duenean jakin nahi duzu?</string>
+    <string name="prompt_background_activity">bitchat itxita dagoenean eskuragarri jarraitu?</string>
+    <string name="location_find_chats_desc">Aurkitu inguruko txatak</string>
+    <string name="permissions_title">Baimenak</string>
+    <string name="permission_settings_hint">Sakatu Baimenak, eta gero %1$s</string>
+    <string name="notifications_off">Jakinarazpenak desaktibatuta daude</string>
+    <string name="background_restricted">Baliteke Android-ek bitchat gelditzea itxita dagoenean</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh zubia</string>
-    <string name="about_mesh_bridge_desc">Inguruko mesh uharteak internet bidez lotzen ditu, eta interneta partekatzen du lineaz kanpoko kideekin kokapen-kanaletarako</string>
+    <string name="about_mesh_bridge_desc">Inguruko telefono-taldeak Internet bidez lotzen ditu, eta Internetik gabeko telefonoei kokapen-kanalak erabiltzen uzten die</string>
     <string name="about_mesh_bridge_cell">Elkartze-gelaxka: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Oraindik ez dago elkartze-gelaxkarik — kokapenerako sarbidea edo inguruan zubia duen kide bat behar da</string>
     <string name="bridge_people_section_title">Zubiaz bestaldean</string>
@@ -980,6 +995,21 @@
     <string name="bridge_scope_nearby_only">Inguruan soilik</string>
     <string name="cd_bridged_message">Mesh zubi batetik iritsi da</string>
     <string name="cd_bridged_peers">%1$d pertsona zubiaz bestaldean</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Deskargatu bitchat</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">Internetik gabe</string>
+    <string name="hotspot_page_steps_title">Deskargatu ondoren</string>
+    <string name="hotspot_page_step_1_title">Ireki fitxategia</string>
+    <string name="hotspot_page_step_1_body">Zure nabigatzailearen deskargetan dago.</string>
+    <string name="hotspot_page_step_2_title">Baimendu, Androidek eskatzen badu</string>
+    <string name="hotspot_page_step_2_body">Gaitu “Instalatu aplikazio ezezagunak” zure nabigatzailerako.</string>
+    <string name="hotspot_page_step_3_title">Sakatu “Instalatu”</string>
+    <string name="hotspot_page_step_3_body">Gero, ireki bitchat eta agurtu.</string>
+    <string name="hotspot_page_note_title">Badaukazu bitchat lehendik?</string>
+    <string name="hotspot_page_note_body">Baliteke lehenik desinstalatu behar izatea. Horrek bertako mezuak ezabatzen ditu.</string>
+    <string name="hotspot_page_apk_missing">Ez da aurkitu APK fitxategia</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Partekatu bitchat</string>
@@ -1015,12 +1045,89 @@
     <string name="hotspot_instructions_2">Ireki web-nabigatzaile bat zure gailuan</string>
     <string name="hotspot_instructions_3">Joan goiko URLra edo eskaneatu QR kodea</string>
     <string name="hotspot_instructions_4">Sakatu “Download bitchat”</string>
-    <string name="hotspot_instructions_5">Instalatu deskargatutako APKa</string>
+    <string name="hotspot_instructions_5">Instalatu deskargatutako aplikazioa</string>
     <string name="hotspot_error_title">Errorea</string>
     <string name="cd_cancel_recording">Ezeztatu grabaketa</string>
-    <string name="voice_slide_to_cancel">irristatu ezeztatzeko</string>
     <string name="voice_live_label">zuzenean</string>
     <string name="file_too_large_to_send">ezin da %1$s bidali: fitxategia handiegia da (%2$d MB, gehienez %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Kamera</string>
+    <string name="cd_attach">Erantsi</string>
+    <string name="attachment_to">Honi: %1$s</string>
+    <string name="attachment_to_nearby">Inguruko guztiei</string>
+    <string name="media_waiting_for">%1$s-rekin konektatzen…</string>
+    <string name="media_not_sent">Ezin izan da bidali. Saiatu berriro.</string>
+    <string name="voice_seconds_left">%1$d s falta</string>
+    <string name="voice_recording_full">Beteta. Askatu bidaltzeko</string>
+    <string name="voice_hold_to_record">Eduki sakatuta grabatzeko</string>
+    <string name="composer_photo_unreadable">Ezin da argazki hau ireki.</string>
+    <string name="composer_camera_unavailable">Ezin da kamera ireki.</string>
+    <string name="composer_camera_blocked">Kamerarako sarbidea itzalita dago.</string>
+    <string name="composer_file_unreadable">Ezin da fitxategi hau ireki.</string>
+    <string name="composer_file_too_large">Fitxategia handiegia da. Muga %1$d MB da.</string>
+    <string name="composer_microphone_blocked">Mikrofonorako sarbidea itzalita dago.</string>
+    <string name="composer_recording_failed">Grabaketak ez du funtzionatu. Saiatu berriro.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s kanaletik irten?</string>
+    <string name="channel_leave_text">Bere mezuak gailu honetatik ezabatuko dira. Geroago berriro sar zaitezke.</string>
+    <string name="verify_remove_title">Egiaztapena kendu?</string>
+    <string name="verify_remove_text">%1$s ez da gehiago egiaztatuta agertuko. Desegiteko, berriro egiaztatu beharko duzu.</string>
+    <string name="cd_messages_alert">Mezuak, norbaitek laguntza behar du</string>
+    <string name="notification_reply_not_sent_title">%1$s: erantzuna ez da bidali</string>
+    <string name="place_feed_photo_open">Ireki argazkia</string>
+    <string name="place_feed_copy_text">Kopiatu testua</string>
+    <string name="place_feed_error_not_posted">Hau ez da argitaratu. Zure testua hemen dago oraindik.</string>
+    <string name="place_feed_error_pow">Lan-frogak luzeegi jo du. Saiatu zailtasun txikiago batekin.</string>
+    <string name="place_feed_error_reaction">Zure erreakzioa ez da bidali.</string>
+    <string name="place_feed_error_not_deleted">Hau ez da ezabatu.</string>
+    <string name="place_feed_offline_title">Konexiorik gabe zaude</string>
+    <string name="place_feed_offline_body">Argitalpenak Internetera konektatzean kargatuko dira.</string>
+    <string name="location_not_found_yet">Zure kokapena ez da oraindik aurkitu.</string>
+    <string name="verify_scan_not_a_code">Hau ez da baliozko bitchat kode bat.</string>
+    <string name="verify_scan_expired">Kode hau iraungi da. Berri batek ere ez badu balio, begiratu bi telefonoetako ordua.</string>
+    <string name="verify_scan_own_code">Hau zure kodea da.</string>
+    <string name="verify_scan_not_connected">%1$s ez dago zurekin konektatuta. Hurbildu eta eskaneatu berriro.</string>
+    <string name="verify_scan_checking">%1$s: kodea egiaztatzen…</string>
+    <string name="verify_scan_no_answer">%1$s: ez dago erantzunik. Eskaneatu kodea berriro.</string>
+    <string name="cmd_usage">erabilera: %1$s</string>
+    <string name="cmd_joined_channel">%1$s kanalean sartu zara</string>
+    <string name="cmd_chat_started">%1$s erabiltzailearekin txat pribatua hasi da</string>
+    <string name="cmd_name_ambiguous">pertsona batek baino gehiagok du “%1$s” izena; gehitu zerrendan izenaren atzean dagoen #xxxx</string>
+    <string name="cmd_who">orain hemen: %1$s</string>
+    <string name="cmd_who_nobody">ez dago beste inor hemen une honetan</string>
+    <string name="cmd_pass_no_channel">ireki kanal bat lehenik pasahitza jartzeko</string>
+    <string name="cmd_pass_not_creator">kanala sortu duenak bakarrik jar dezake pasahitza</string>
+    <string name="cmd_pass_changed">%1$s kanalaren pasahitza aldatu da</string>
+    <string name="cmd_no_channels">ez zaude kanal batean ere</string>
+    <string name="cmd_channels">zure kanalak: %1$s</string>
+    <string name="cmd_pay_invalid">hori ez da baliozko cashu tokena; beraz, ez da bidali</string>
+    <string name="cmd_pay_confirm">hemen edonork truka dezake cashu token hau. hala ere bidaltzeko, idatzi: %1$s</string>
+    <string name="cmd_pay_sent">%1$s bidalita. lehenengo trukatzen duenak jasoko du</string>
+    <string name="cmd_unknown">komando ezezaguna: %1$s. idatzi / komando guztiak ikusteko</string>
+    <string name="channel_join_protected">ezin izan da %1$s kanalean sartu: pasahitza duten kanalek ez dute oraindik funtzionatzen</string>
+    <string name="channel_send_protected">ez da bidali: pasahitza duten kanaletan ezin da oraindik idatzi</string>
+    <string name="geohash_not_sent_location">ez da bidali: zure kokapena ez dago jada erabilgarri. han idazteko, aktibatu kokapena edo teleportatu leku horretara</string>
+    <string name="chat_blocked_person">%1$s blokeatu duzu. desblokeatu idazteko</string>
+    <string name="cmd_blocked">%1$s blokeatuta</string>
+    <string name="cmd_unblocked">%1$s desblokeatuta</string>
+    <string name="cmd_not_blocked">%1$s ez dago blokeatuta</string>
+    <string name="cmd_blocked_count">blokeatutako pertsonak: %1$d</string>
+    <string name="favorite_removed_notice">%1$s erabiltzaileak ez zaitu gogoko jada. Nostr bidezko mezuak geldirik egongo dira berriro elkar gogoko egin arte.</string>
+    <string name="media_error_unreachable">Ez da bidali. Pertsona hau ez dago gertu eta ezin da internet bidez aurkitu.</string>
+    <string name="media_error_busy">Ez da bidali. Beste fitxategi bat bidean da oraindik. Saiatu berriro pixka bat barru.</string>
+    <string name="media_error_too_large_nearby">Ez da bidali. Fitxategi hau handiegia da internetik gabe bidaltzeko.</string>
+    <string name="media_error_not_encrypted">Ez da bidali. Haren aplikazioak ezin du orain zifratutako fitxategirik jaso.</string>
+    <string name="private_media_legacy_warning">Fitxategi hau birbidaltzen duten telefonoek ireki ahal izango dute.</string>
+    <string name="hotspot_error_unsupported">Telefono honek ezin du aplikazioa wifi-gune bidez partekatu.</string>
+    <string name="hotspot_error_permission">bitchat-i wifi-gunerako baimen bat falta zaio. Eman eta saiatu berriro.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct erabiltzen ari da orain. Saiatu berriro pixka bat barru.</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct ez dago erabilgarri. Itzali eta piztu Wi-Fi-a, eta saiatu berriro.</string>
+    <string name="hotspot_error_failed">Ezin izan da wifi-gunea abiarazi. Saiatu berriro.</string>
+    <string name="startup_error_failed">Ezin izan da bitchat abiarazi. Saiatu berriro.</string>
+    <string name="composer_talking_now">%1$s hizketan ari da</string>
+    <string name="cd_mention_person">Aipatu %1$s</string>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Bideoa</string>
@@ -1053,8 +1160,7 @@
     <string name="video_quality_high_hint">Wi-Fi Aware peerak soilik</string>
     <string name="cd_video">Bideoa</string>
     <string name="cd_save_video">Gorde bideoa</string>
-    <string name="toast_video_saved">Bideoa gorde da</string>
-    <string name="toast_failed_to_save_video">Ezin izan da bideoa gorde</string>
+    <string name="cd_share_video">Partekatu bideoa</string>
     <string name="cd_play_video">Erreproduzitu bideoa</string>
     <string name="cd_pause_video">Pausatu bideoa</string>
     <string name="cd_mute">Desaktibatu audioa</string>
@@ -1063,7 +1169,6 @@
     <string name="camera_mode_photo">ARGAZKIA</string>
     <string name="camera_hint_hold">Sakatu argazkirako · eutsi bideorako</string>
     <string name="camera_hint_lock">Irristatu eskuinera grabatzen jarraitzeko</string>
-    <string name="media_tray_camera">Kamera</string>
     <string name="media_tray_gallery">Galeria</string>
     <string name="media_tray_gallery_hint">Argazkiak eta bideoak</string>
     <string name="media_tray_go_live">Zuzenean emititu</string>
