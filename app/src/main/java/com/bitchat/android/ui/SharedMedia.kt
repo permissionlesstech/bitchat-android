@@ -140,7 +140,8 @@ internal fun rememberSharedMediaOpener(media: List<SharedMediaItem>): SharedMedi
     val context = LocalContext.current
     val opener = remember(context) { SharedMediaOpener(context) }
     val item = opener.openedPhoto ?: return opener
-    val photos = remember(media) { media.filter { it.isPhoto } }
+    // As they were when it was opened: one that arrives or is deleted must not turn the page.
+    val photos = remember(item) { media.filter { it.isPhoto } }
     FullScreenPhotoViewer(
         photos = remember(photos) { photos.map { ViewerPhoto(it.path, it.caption) } },
         initialIndex = photos.indexOfFirst { it.messageID == item.messageID },

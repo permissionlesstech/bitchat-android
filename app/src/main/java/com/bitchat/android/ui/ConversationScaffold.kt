@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 /**
  * Height of the soft fade under a floating conversation header.
@@ -82,7 +83,8 @@ internal fun EmptyConversation(
     AnimatedVisibility(
         visibleState = visibility,
         enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS, delayMillis = EMPTY_DELAY_MS)),
-        modifier = modifier.fillMaxSize()
+        // Over the empty list, which would take the touches and hide all of it from TalkBack.
+        modifier = modifier.fillMaxSize().zIndex(1f)
     ) {
         Column(
             modifier = Modifier
@@ -155,7 +157,8 @@ internal fun ConversationScaffold(
             bottom = composerHeight.toDp(),
         )
         val messagePlaceables = subcompose(ConversationSlot.Messages) {
-            messages(contentPadding)
+            // One layer, whatever the order inside, so that the composer stays above all of it.
+            Box(propagateMinConstraints = true) { messages(contentPadding) }
         }.map { it.measure(constraints) }
 
         val fabPlaceables = if (scrollToBottom != null) {

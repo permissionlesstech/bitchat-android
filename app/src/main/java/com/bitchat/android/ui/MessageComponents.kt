@@ -436,7 +436,10 @@ fun MessagesList(
     
     // Saved like the scroll position, so what came in while another screen was open counts too.
     var lastSeenID by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
+    val countedMessages = remember(conversationKey) { arrayOf(emptyList<BitchatMessage>()) }
     LaunchedEffect(conversationKey, messages, firstVisibleAnchorKey) {
+        lastSeenID = lastSeenStillThere(before = countedMessages[0], now = messages, lastSeenID)
+        countedMessages[0] = messages
         val newestOnScreen = firstVisibleAnchorKey as? String
         if (newestOnScreen != null && isNewer(messages, newestOnScreen, lastSeenID)) lastSeenID = newestOnScreen
         onUnseenCountChanged?.invoke(
