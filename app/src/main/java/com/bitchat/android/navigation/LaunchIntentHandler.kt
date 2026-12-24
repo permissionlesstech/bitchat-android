@@ -40,47 +40,53 @@ internal class LaunchIntentHandler(
         )
 
         when {
-            shouldOpenPlaceFeed -> {
-                if (navigator.popTo(ChatRoute)) {
-                    navigator.goTo(PlaceFeedRoute)
-                    notificationManager.clearPlaceFeedNotifications()
-                }
+            shouldOpenPlaceFeed -> openPlaceFeed()
+            shouldOpenPrivateChat -> openPrivateChat(intent)
+            shouldOpenGeohashChat -> openGeohashChat(intent)
+        }
+    }
+
+    private fun openPlaceFeed() {
+        if (navigator.popTo(ChatRoute)) {
+            navigator.goTo(PlaceFeedRoute)
+            notificationManager.clearPlaceFeedNotifications()
+        }
+    }
+
+    private fun openPrivateChat(intent: Intent) {
+        val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
+        val openCrewRadar = GroupIds.isGroup(peerID) &&
+            intent.getBooleanExtra(NotificationManager.EXTRA_OPEN_CREW_RADAR, false)
+        if (peerID != null && openCrewRadar && pages.returnToOpenChat(peerID)) {
+            // A call for help also notifies over its own chat. Closing that chat to open
+            // it again could end it on the way, and with it the request for the radar.
+            chatViewModel.showCrewRadar(peerID)
+            chatViewModel.clearNotificationsForSender(peerID)
+        } else if (peerID != null && navigator.popTo(ChatRoute)) {
+            chatViewModel.showPrivateChatSheet(
+                peerID,
+                openCrewRadar = openCrewRadar,
+                onOpening = { navigator.goTo(MeshPeerListRoute) }
+            )
+            chatViewModel.clearNotificationsForSender(peerID)
+        }
+    }
+
+    private fun openGeohashChat(intent: Intent) {
+        val geohash = intent.getStringExtra(NotificationManager.EXTRA_GEOHASH)
+        if (geohash != null && navigator.popTo(ChatRoute)) {
+            val level = when (geohash.length) {
+                7 -> GeohashChannelLevel.BLOCK
+                6 -> GeohashChannelLevel.NEIGHBORHOOD
+                5 -> GeohashChannelLevel.CITY
+                4 -> GeohashChannelLevel.PROVINCE
+                2 -> GeohashChannelLevel.REGION
+                else -> GeohashChannelLevel.CITY
             }
-            shouldOpenPrivateChat -> {
-                val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
-                val openCrewRadar = GroupIds.isGroup(peerID) &&
-                    intent.getBooleanExtra(NotificationManager.EXTRA_OPEN_CREW_RADAR, false)
-                if (peerID != null && openCrewRadar && pages.returnToOpenChat(peerID)) {
-                    // A call for help also notifies over its own chat. Closing that chat to open
-                    // it again could end it on the way, and with it the request for the radar.
-                    chatViewModel.showCrewRadar(peerID)
-                    chatViewModel.clearNotificationsForSender(peerID)
-                } else if (peerID != null && navigator.popTo(ChatRoute)) {
-                    chatViewModel.showPrivateChatSheet(
-                        peerID,
-                        openCrewRadar = openCrewRadar,
-                        onOpening = { navigator.goTo(MeshPeerListRoute) }
-                    )
-                    chatViewModel.clearNotificationsForSender(peerID)
-                }
-            }
-            shouldOpenGeohashChat -> {
-                val geohash = intent.getStringExtra(NotificationManager.EXTRA_GEOHASH)
-                if (geohash != null && navigator.popTo(ChatRoute)) {
-                    val level = when (geohash.length) {
-                        7 -> GeohashChannelLevel.BLOCK
-                        6 -> GeohashChannelLevel.NEIGHBORHOOD
-                        5 -> GeohashChannelLevel.CITY
-                        4 -> GeohashChannelLevel.PROVINCE
-                        2 -> GeohashChannelLevel.REGION
-                        else -> GeohashChannelLevel.CITY
-                    }
-                    val channelId = ChannelID.Location(GeohashChannel(level, geohash))
-                    chatViewModel.selectLocationChannel(channelId)
-                    chatViewModel.setCurrentGeohash(geohash)
-                    chatViewModel.clearNotificationsForGeohash(geohash)
-                }
-            }
+            val channelId = ChannelID.Location(GeohashChannel(level, geohash))
+            chatViewModel.selectLocationChannel(channelId)
+            chatViewModel.setCurrentGeohash(geohash)
+            chatViewModel.clearNotificationsForGeohash(geohash)
         }
     }
 
