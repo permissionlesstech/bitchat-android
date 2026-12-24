@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">গ্রুপের নির্মাতা সব সময় অ্যাডমিন থাকেন</string>
     <string name="group_unavailable">এই ব্যক্তিগত গ্রুপটি উপলব্ধ নেই</string>
     <string name="group_send_failed">বার্তাটি এনক্রিপ্ট করা যায়নি</string>
+    <string name="group_message_too_long">পাঠানো হয়নি: ব্যক্তিগত গ্রুপের জন্য বার্তাটি খুব দীর্ঘ</string>
     <string name="message_not_delivered_retry">পৌঁছায়নি · আবার চেষ্টা করতে ট্যাপ করুন</string>
     <string name="media_retry_file_gone">আবার পাঠানো যাচ্ছে না: ফাইলটি এই ফোনে আর নেই।</string>
     <string name="group_message_not_delivered">পৌঁছায়নি</string>
@@ -1091,6 +1092,7 @@
     <string name="cmd_unknown">অজানা কমান্ড: %1$s। সব কমান্ড দেখতে / লিখুন</string>
     <string name="channel_join_protected">%1$s-এ যোগ দেওয়া যায়নি: পাসওয়ার্ড দেওয়া চ্যানেল এখনো কাজ করে না</string>
     <string name="channel_send_protected">পাঠানো হয়নি: পাসওয়ার্ড দেওয়া চ্যানেলে এখনো লেখা যায় না</string>
+    <string name="geohash_not_sent_location">পাঠানো হয়নি: আপনার অবস্থান আর পাওয়া যাচ্ছে না। সেখানে লিখতে অবস্থান চালু করুন বা সেই জায়গায় টেলিপোর্ট করুন</string>
     <string name="chat_blocked_person">আপনি %1$s-কে ব্লক করেছেন। লিখতে হলে আনব্লক করুন</string>
     <string name="cmd_blocked">%1$s-কে ব্লক করা হয়েছে</string>
     <string name="cmd_unblocked">%1$s-কে আনব্লক করা হয়েছে</string>

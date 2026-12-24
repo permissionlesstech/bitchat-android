@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">گروپ بناؤن والا ہمیشہ ایڈمن رہندا اے</string>
     <string name="group_unavailable">ایہہ نجی گروپ دستیاب نئیں</string>
     <string name="group_send_failed">سنیہا انکرپٹ نئیں ہو سکیا</string>
+    <string name="group_message_too_long">نئیں گھلیا: نجی گروپ لئی سنیہا بہت لما اے</string>
     <string name="message_not_delivered_retry">نئیں پہنچیا · دوبارہ کوشش لئی ٹیپ کرو</string>
     <string name="media_retry_file_gone">دوبارہ نئیں بھیجیا جا سکدا: فائل ہُن ایس فون تے نئیں اے۔</string>
     <string name="group_message_not_delivered">نئیں پہنچیا</string>
@@ -1091,6 +1092,7 @@
     <string name="cmd_unknown">انجان کمانڈ: %1$s۔ ساریاں کمانڈاں ویکھن لئی / لکھو</string>
     <string name="channel_join_protected">%1$s وچ نئیں رل سکے: پاس ورڈ والے چینل اجے کم نئیں کردے</string>
     <string name="channel_send_protected">نئیں گھلیا: پاس ورڈ والے چینلاں وچ اجے لکھیا نئیں جا سکدا</string>
+    <string name="geohash_not_sent_location">نئیں گھلیا: تہاڈا مقام ہن دستیاب نئیں۔ اوتھے لکھن لئی مقام چالو کرو یا اوس تھاں تے ٹیلی پورٹ کرو</string>
     <string name="chat_blocked_person">تسیں %1$s نوں بلاک کیتا اے۔ لکھن لئی بلاک ہٹاؤ</string>
     <string name="cmd_blocked">%1$s نوں بلاک کر دتا</string>
     <string name="cmd_unblocked">%1$s دا بلاک ہٹا دتا</string>

@@ -84,6 +84,7 @@
     <string name="group_cannot_demote_creator">założyciel grupy zawsze jest adminem</string>
     <string name="group_unavailable">ta grupa prywatna jest niedostępna</string>
     <string name="group_send_failed">nie udało się zaszyfrować wiadomości</string>
+    <string name="group_message_too_long">nie wysłano: wiadomość jest za długa dla grupy prywatnej</string>
     <string name="message_not_delivered_retry">Nie dostarczono · Dotknij, aby ponowić</string>
     <string name="media_retry_file_gone">Nie można wysłać ponownie: pliku nie ma już na tym telefonie.</string>
     <string name="group_message_not_delivered">Nie dostarczono</string>
@@ -1113,6 +1114,7 @@
     <string name="cmd_unknown">nieznane polecenie: %1$s. wpisz /, aby zobaczyć wszystkie polecenia</string>
     <string name="channel_join_protected">nie można dołączyć do %1$s: kanały z hasłem jeszcze nie działają</string>
     <string name="channel_send_protected">nie wysłano: w kanałach z hasłem nie można jeszcze pisać</string>
+    <string name="geohash_not_sent_location">nie wysłano: twoja lokalizacja nie jest już dostępna. aby tam pisać, włącz lokalizację lub teleportuj się w to miejsce</string>
     <string name="chat_blocked_person">ta osoba jest zablokowana: %1$s. odblokuj ją, aby napisać</string>
     <string name="cmd_blocked">zablokowano: %1$s</string>
     <string name="cmd_unblocked">odblokowano: %1$s</string>

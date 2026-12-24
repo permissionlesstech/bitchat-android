@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">taldearen sortzailea beti da administratzailea</string>
     <string name="group_unavailable">talde pribatu hau ez dago erabilgarri</string>
     <string name="group_send_failed">ezin izan da mezua zifratu</string>
+    <string name="group_message_too_long">ez da bidali: mezua luzeegia da talde pribatu baterako</string>
     <string name="message_not_delivered_retry">Entregatu gabe · Sakatu berriro saiatzeko</string>
     <string name="media_retry_file_gone">Ezin da berriro bidali: fitxategia jada ez dago telefono honetan.</string>
     <string name="group_message_not_delivered">Entregatu gabe</string>
@@ -1091,6 +1092,7 @@
     <string name="cmd_unknown">komando ezezaguna: %1$s. idatzi / komando guztiak ikusteko</string>
     <string name="channel_join_protected">ezin izan da %1$s kanalean sartu: pasahitza duten kanalek ez dute oraindik funtzionatzen</string>
     <string name="channel_send_protected">ez da bidali: pasahitza duten kanaletan ezin da oraindik idatzi</string>
+    <string name="geohash_not_sent_location">ez da bidali: zure kokapena ez dago jada erabilgarri. han idazteko, aktibatu kokapena edo teleportatu leku horretara</string>
     <string name="chat_blocked_person">%1$s blokeatu duzu. desblokeatu idazteko</string>
     <string name="cmd_blocked">%1$s blokeatuta</string>
     <string name="cmd_unblocked">%1$s desblokeatuta</string>

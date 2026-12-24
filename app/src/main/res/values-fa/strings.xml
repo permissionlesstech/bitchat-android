@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">سازندهٔ گروه همیشه مدیر است</string>
     <string name="group_unavailable">این گروه خصوصی در دسترس نیست</string>
     <string name="group_send_failed">پیام رمزگذاری نشد</string>
+    <string name="group_message_too_long">ارسال نشد: پیام برای گروه خصوصی بیش از حد طولانی است</string>
     <string name="message_not_delivered_retry">تحویل نشد · برای تلاش دوباره ضربه بزنید</string>
     <string name="media_retry_file_gone">ارسال دوباره ممکن نیست: فایل دیگر در این گوشی نیست.</string>
     <string name="group_message_not_delivered">تحویل نشد</string>
@@ -1091,6 +1092,7 @@
     <string name="cmd_unknown">فرمان ناشناخته: %1$s. برای دیدن همهٔ فرمان‌ها / را بنویسید</string>
     <string name="channel_join_protected">پیوستن به %1$s ممکن نشد: کانال‌های گذرواژه‌دار هنوز کار نمی‌کنند</string>
     <string name="channel_send_protected">ارسال نشد: هنوز نمی‌توان در کانال‌های گذرواژه‌دار نوشت</string>
+    <string name="geohash_not_sent_location">ارسال نشد: مکان شما دیگر در دسترس نیست. برای نوشتن در آنجا مکان را روشن کنید یا به آن محل تله‌پورت کنید</string>
     <string name="chat_blocked_person">شما %1$s را مسدود کرده‌اید. برای نوشتن، مسدودی را بردارید</string>
     <string name="cmd_blocked">%1$s مسدود شد</string>
     <string name="cmd_unblocked">مسدودی %1$s برداشته شد</string>

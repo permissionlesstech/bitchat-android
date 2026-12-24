@@ -161,6 +161,7 @@ class PrivateChatManager(
         )
 
         if (!messageManager.addPrivateMessageDurably(conversationID, message, forceRead = true)) {
+            replyToCommand(strings.get(R.string.media_not_sent))
             return false
         }
         onSendMessage(content, conversationID, recipientNickname ?: "", message.id)

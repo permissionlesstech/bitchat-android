@@ -81,6 +81,7 @@
     <string name="group_cannot_demote_creator">群組的建立者一律是管理員</string>
     <string name="group_unavailable">這個私人群組無法使用</string>
     <string name="group_send_failed">無法加密這則訊息</string>
+    <string name="group_message_too_long">未傳送：訊息太長，無法傳到私人群組</string>
     <string name="message_not_delivered_retry">未送達 · 輕觸即可重試</string>
     <string name="media_retry_file_gone">無法重新傳送：檔案已不在這支手機上。</string>
     <string name="group_message_not_delivered">未送達</string>
@@ -1080,6 +1081,7 @@
     <string name="cmd_unknown">未知的指令：%1$s。輸入 / 查看所有指令</string>
     <string name="channel_join_protected">無法加入 %1$s：尚不支援有密碼的頻道</string>
     <string name="channel_send_protected">未傳送：目前還不能在有密碼的頻道中發言</string>
+    <string name="geohash_not_sent_location">未傳送：已無法使用你的位置。若要在那裡發言，請開啟定位或瞬移到那個地點</string>
     <string name="chat_blocked_person">你已封鎖 %1$s。解除封鎖後才能傳訊息</string>
     <string name="cmd_blocked">已封鎖 %1$s</string>
     <string name="cmd_unblocked">已解除封鎖 %1$s</string>

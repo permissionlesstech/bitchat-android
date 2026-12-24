@@ -85,6 +85,7 @@
     <string name="group_cannot_demote_creator">the creator of a group is always an admin</string>
     <string name="group_unavailable">this private group is not available</string>
     <string name="group_send_failed">the message could not be encrypted</string>
+    <string name="group_message_too_long">not sent: the message is too long for a private group</string>
     <string name="message_not_delivered_retry">Not delivered · Tap to retry</string>
     <string name="media_retry_file_gone">Can’t send again: the file is no longer on this phone.</string>
     <string name="group_message_not_delivered">Not delivered</string>
@@ -1109,6 +1110,7 @@
     <string name="cmd_unknown">unknown command: %1$s. type / to see all commands</string>
     <string name="channel_join_protected">could not join %1$s: channels with a password don\'t work yet</string>
     <string name="channel_send_protected">not sent: you can\'t write in channels with a password yet</string>
+    <string name="geohash_not_sent_location">not sent: your location is no longer available. turn location on, or teleport to that place, to write there</string>
     <string name="chat_blocked_person">you blocked %1$s. unblock them to write to them</string>
     <string name="cmd_blocked">blocked %1$s</string>
     <string name="cmd_unblocked">unblocked %1$s</string>

@@ -951,6 +951,7 @@ class GroupCoordinatorTest {
         val group = trip(bob)
         assertFalse(alice.coordinator.send("  ", group))
         assertFalse(alice.coordinator.send("x".repeat(60_001), group))
+        assertEquals(text(R.string.group_message_too_long), alice.environment.messages[group]?.last()?.content)
         assertFalse(alice.coordinator.send("hi", GroupIds.peerID(ByteArray(16))))
         alice.environment.signingWorks = false
         assertFalse(alice.coordinator.send("hi", group))

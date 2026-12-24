@@ -84,6 +84,7 @@
     <string name="group_cannot_demote_creator">создатель группы всегда остаётся админом</string>
     <string name="group_unavailable">эта частная группа недоступна</string>
     <string name="group_send_failed">не удалось зашифровать сообщение</string>
+    <string name="group_message_too_long">не отправлено: сообщение слишком длинное для частной группы</string>
     <string name="message_not_delivered_retry">Не доставлено · Нажмите, чтобы повторить</string>
     <string name="media_retry_file_gone">Нельзя отправить снова: файла больше нет на этом телефоне.</string>
     <string name="group_message_not_delivered">Не доставлено</string>
@@ -1113,6 +1114,7 @@
     <string name="cmd_unknown">неизвестная команда: %1$s. введите /, чтобы увидеть все команды</string>
     <string name="channel_join_protected">не удалось войти в %1$s: каналы с паролем пока не работают</string>
     <string name="channel_send_protected">не отправлено: в каналах с паролем пока нельзя писать</string>
+    <string name="geohash_not_sent_location">не отправлено: ваше местоположение больше недоступно. чтобы писать там, включите геолокацию или переместитесь туда через телепорт</string>
     <string name="chat_blocked_person">вы заблокировали %1$s. разблокируйте, чтобы написать</string>
     <string name="cmd_blocked">заблокировано: %1$s</string>
     <string name="cmd_unblocked">разблокировано: %1$s</string>

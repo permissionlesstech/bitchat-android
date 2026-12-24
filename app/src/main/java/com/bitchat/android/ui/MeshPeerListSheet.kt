@@ -715,32 +715,17 @@ fun PrivateChatSheet(
                 var isScrolledUp by remember { mutableStateOf(false) }
                 var unseenCount by remember { mutableIntStateOf(0) }
                 var viewedPhotos by remember { mutableStateOf<Pair<List<ViewerPhoto>, Int>?>(null) }
-                var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
-                var messageText by remember {
-                    val initial = viewModel.conversationDraft(peerID)
-                    mutableStateOf(
-                        androidx.compose.ui.text.input.TextFieldValue(
-                            text = initial,
-                            selection = androidx.compose.ui.text.TextRange(initial.length)
-                        )
+                val draft = remember {
+                    PrivateDraftField(
+                        peerID = peerID,
+                        load = viewModel::conversationDraft,
+                        save = viewModel::setConversationDraft,
+                        canonicalize = ContactDirectory::canonicalConversationId
                     )
                 }
                 LaunchedEffect(peerID) {
-                    val resolved = resolvePrivateChatDraftOnPeerChange(
-                        previousPeerID = trackedDraftPeerID,
-                        newPeerID = peerID,
-                        currentValue = messageText,
-                        canonicalize = ContactDirectory::canonicalConversationId,
-                        loadDraft = viewModel::conversationDraft
-                    )
-                    trackedDraftPeerID = peerID
-                    if (resolved != messageText) {
-                        messageText = resolved
-                    }
-                    viewModel.conversationDrafts.collect {
-                        draftWithAddedText(messageText, viewModel.conversationDraft(peerID))
-                            ?.let { messageText = it }
-                    }
+                    draft.show(peerID)
+                    viewModel.conversationDrafts.collect { draft.refresh() }
                 }
 
                 val acceptsMedia = if (isGroupConversation) group != null else person.acceptsMedia
@@ -749,34 +734,22 @@ fun PrivateChatSheet(
                     .takeIf { acceptsMedia }
                 val waitingMediaID by viewModel.waitingMediaConversationID.collectAsStateWithLifecycle()
 
-                fun setDraft(draft: androidx.compose.ui.text.input.TextFieldValue) {
-                    messageText = draft
-                    viewModel.setConversationDraft(peerID, draft.text)
-                }
-
                 fun sendText() {
-                    viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
-                        if (accepted) {
-                            setDraft(androidx.compose.ui.text.input.TextFieldValue(""))
-                            forceScrollToBottom = !forceScrollToBottom
-                        }
+                    val text = draft.take().trim()
+                    if (text.isEmpty()) return
+                    viewModel.sendPrivateChatSheetComposerMessage(peerID, text) { accepted ->
+                        if (accepted) forceScrollToBottom = !forceScrollToBottom
                     }
                 }
 
-                /** Sends the attachment and then what is typed by now, whoever is on screen then. */
+                /** Sends the attachment and then the text typed with it, whoever is on screen then. */
                 fun sendAttachmentAndText() {
-                    val text = messageText.text.trim()
-                    setDraft(androidx.compose.ui.text.input.TextFieldValue(""))
+                    val text = draft.take().trim()
+                    val reply = if (text.isEmpty()) null else viewModel.takeReply(composerKey)
                     viewModel.sendAttachment(peerID, null) {
                         forceScrollToBottom = !forceScrollToBottom
-                        if (text.isEmpty()) return@sendAttachment
-                        viewModel.sendPrivateChatSheetComposerMessage(peerID, text) { accepted ->
-                            if (!accepted && viewModel.conversationDraft(peerID).isEmpty()) {
-                                viewModel.setConversationDraft(peerID, text)
-                                if (trackedDraftPeerID == peerID) {
-                                    messageText = androidx.compose.ui.text.input.TextFieldValue(text)
-                                }
-                            }
+                        if (text.isNotEmpty()) {
+                            viewModel.sendPrivateChatSheetComposerMessage(peerID, text, reply)
                         }
                     }
                 }
@@ -796,7 +769,7 @@ fun PrivateChatSheet(
                                 OwnMessages.matcher(myPeerID, nickname)
                             }
                             key(peerID) {
-                                val busy = messageText.text.isNotBlank() || attachment != null
+                                val busy = draft.value.text.isNotBlank() || attachment != null
                                 if (isGroupConversation) {
                                     // Groups are joined by being added, so opening one is the first moment.
                                     NotificationPrompt(
@@ -825,8 +798,8 @@ fun PrivateChatSheet(
                                 }
                             }
                             ChatInputSection(
-                                messageText = messageText,
-                                onMessageTextChange = ::setDraft,
+                                messageText = draft.value,
+                                onMessageTextChange = draft::edit,
                                 onSend = {
                                     if (attachment == null) sendText() else sendAttachmentAndText()
                                 },
@@ -907,8 +880,7 @@ fun PrivateChatSheet(
                                 onUnseenCountChanged = { unseenCount = it },
                                 mentionPeerIdentities = mentionPeerIdentities,
                                 onNicknameClick = { sender ->
-                                    messageText = appendMention(messageText, splitSuffix(sender).first)
-                                    viewModel.setConversationDraft(peerID, messageText.text)
+                                    draft.edit(appendMention(draft.value, splitSuffix(sender).first))
                                 },
                                 onReply = ::reply,
                                 reactionPicker = reactionPicker,

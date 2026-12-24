@@ -81,6 +81,7 @@
     <string name="group_cannot_demote_creator">pembuat grup selalu menjadi admin</string>
     <string name="group_unavailable">grup pribadi ini tidak tersedia</string>
     <string name="group_send_failed">pesan tidak bisa dienkripsi</string>
+    <string name="group_message_too_long">tidak dikirim: pesan terlalu panjang untuk grup pribadi</string>
     <string name="message_not_delivered_retry">Tidak terkirim · Ketuk untuk mencoba lagi</string>
     <string name="media_retry_file_gone">Tidak bisa dikirim ulang: file sudah tidak ada di ponsel ini.</string>
     <string name="group_message_not_delivered">Tidak terkirim</string>
@@ -1080,6 +1081,7 @@
     <string name="cmd_unknown">perintah tidak dikenal: %1$s. ketik / untuk melihat semua perintah</string>
     <string name="channel_join_protected">tidak bisa bergabung ke %1$s: channel dengan kata sandi belum berfungsi</string>
     <string name="channel_send_protected">tidak dikirim: channel dengan kata sandi belum bisa ditulisi</string>
+    <string name="geohash_not_sent_location">tidak dikirim: lokasimu tidak lagi tersedia. aktifkan lokasi atau teleportasi ke tempat itu untuk menulis di sana</string>
     <string name="chat_blocked_person">Anda memblokir %1$s. buka blokir untuk menulis</string>
     <string name="cmd_blocked">%1$s diblokir</string>
     <string name="cmd_unblocked">blokir %1$s dibuka</string>

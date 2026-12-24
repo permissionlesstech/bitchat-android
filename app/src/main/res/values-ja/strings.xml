@@ -81,6 +81,7 @@
     <string name="group_cannot_demote_creator">グループの作成者は常に管理者です</string>
     <string name="group_unavailable">このプライベートグループは利用できません</string>
     <string name="group_send_failed">メッセージを暗号化できませんでした</string>
+    <string name="group_message_too_long">未送信: メッセージが長すぎてプライベートグループに送れません</string>
     <string name="message_not_delivered_retry">未配信 · タップして再試行</string>
     <string name="media_retry_file_gone">再送信できません。ファイルがこのスマートフォンに残っていません。</string>
     <string name="group_message_not_delivered">未配信</string>
@@ -1080,6 +1081,7 @@
     <string name="cmd_unknown">不明なコマンド: %1$s。/ を入力するとすべてのコマンドが表示されます</string>
     <string name="channel_join_protected">%1$s に参加できませんでした: パスワード付きチャンネルはまだ使えません</string>
     <string name="channel_send_protected">未送信: パスワード付きチャンネルにはまだ書き込めません</string>
+    <string name="geohash_not_sent_location">未送信: 現在地を利用できなくなりました。そこに書き込むには、位置情報をオンにするか、その場所にテレポートしてください</string>
     <string name="chat_blocked_person">%1$s をブロックしています。メッセージを送るにはブロックを解除してください</string>
     <string name="cmd_blocked">%1$s をブロックしました</string>
     <string name="cmd_unblocked">%1$s のブロックを解除しました</string>

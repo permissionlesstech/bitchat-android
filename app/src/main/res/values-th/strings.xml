@@ -81,6 +81,7 @@
     <string name="group_cannot_demote_creator">ผู้สร้างกลุ่มเป็นผู้ดูแลเสมอ</string>
     <string name="group_unavailable">กลุ่มส่วนตัวนี้ใช้งานไม่ได้</string>
     <string name="group_send_failed">เข้ารหัสข้อความไม่ได้</string>
+    <string name="group_message_too_long">ไม่ได้ส่ง: ข้อความยาวเกินไปสำหรับกลุ่มส่วนตัว</string>
     <string name="message_not_delivered_retry">ส่งไม่ถึง · แตะเพื่อลองอีกครั้ง</string>
     <string name="media_retry_file_gone">ส่งอีกครั้งไม่ได้: ไฟล์ไม่อยู่ในโทรศัพท์เครื่องนี้แล้ว</string>
     <string name="group_message_not_delivered">ส่งไม่ถึง</string>
@@ -1080,6 +1081,7 @@
     <string name="cmd_unknown">ไม่รู้จักคำสั่ง: %1$s พิมพ์ / เพื่อดูคำสั่งทั้งหมด</string>
     <string name="channel_join_protected">เข้าร่วม %1$s ไม่ได้: ช่องที่มีรหัสผ่านยังใช้งานไม่ได้</string>
     <string name="channel_send_protected">ไม่ได้ส่ง: ยังเขียนในช่องที่มีรหัสผ่านไม่ได้</string>
+    <string name="geohash_not_sent_location">ไม่ได้ส่ง: ใช้ตำแหน่งของคุณไม่ได้แล้ว หากต้องการเขียนที่นั่น ให้เปิดตำแหน่งหรือเทเลพอร์ตไปยังที่นั้น</string>
     <string name="chat_blocked_person">คุณบล็อก %1$s อยู่ เลิกบล็อกก่อนจึงจะเขียนถึงได้</string>
     <string name="cmd_blocked">บล็อก %1$s แล้ว</string>
     <string name="cmd_unblocked">เลิกบล็อก %1$s แล้ว</string>

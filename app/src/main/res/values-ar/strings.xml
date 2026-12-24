@@ -86,6 +86,7 @@
     <string name="group_cannot_demote_creator">يبقى منشئ المجموعة مشرفًا دائمًا</string>
     <string name="group_unavailable">هذه المجموعة الخاصة غير متاحة</string>
     <string name="group_send_failed">تعذّر تشفير الرسالة</string>
+    <string name="group_message_too_long">لم يُرسل: الرسالة أطول من أن تُرسل في مجموعة خاصة</string>
     <string name="message_not_delivered_retry">لم يتم التسليم · اضغط لإعادة المحاولة</string>
     <string name="media_retry_file_gone">تتعذّر إعادة الإرسال: لم يعد الملف موجودًا على هذا الهاتف.</string>
     <string name="group_message_not_delivered">لم يتم التسليم</string>
@@ -1135,6 +1136,7 @@
     <string name="cmd_unknown">أمر غير معروف: %1$s. اكتب / لعرض كل الأوامر</string>
     <string name="channel_join_protected">تعذّر الانضمام إلى %1$s: القنوات المحمية بكلمة مرور لا تعمل بعد</string>
     <string name="channel_send_protected">لم يُرسل: لا يمكن الكتابة بعد في القنوات المحمية بكلمة مرور</string>
+    <string name="geohash_not_sent_location">لم يُرسل: موقعك لم يعد متاحًا. للكتابة هناك، شغّل الموقع أو استخدم الانتقال الآني إلى ذلك المكان</string>
     <string name="chat_blocked_person">لقد حظرت %1$s. ألغِ الحظر لتتمكن من الكتابة</string>
     <string name="cmd_blocked">تم حظر %1$s</string>
     <string name="cmd_unblocked">أُلغي حظر %1$s</string>

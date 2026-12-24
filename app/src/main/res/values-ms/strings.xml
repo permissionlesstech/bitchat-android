@@ -81,6 +81,7 @@
     <string name="group_cannot_demote_creator">pencipta kumpulan sentiasa menjadi admin</string>
     <string name="group_unavailable">kumpulan peribadi ini tidak tersedia</string>
     <string name="group_send_failed">mesej tidak dapat disulitkan</string>
+    <string name="group_message_too_long">tidak dihantar: mesej terlalu panjang untuk kumpulan peribadi</string>
     <string name="message_not_delivered_retry">Tidak dihantar · Ketik untuk cuba lagi</string>
     <string name="media_retry_file_gone">Tidak dapat dihantar semula: fail tiada lagi pada telefon ini.</string>
     <string name="group_message_not_delivered">Tidak dihantar</string>
@@ -1080,6 +1081,7 @@
     <string name="cmd_unknown">arahan tidak dikenali: %1$s. taip / untuk melihat semua arahan</string>
     <string name="channel_join_protected">tidak dapat menyertai %1$s: saluran dengan kata laluan belum berfungsi</string>
     <string name="channel_send_protected">tidak dihantar: belum boleh menulis dalam saluran dengan kata laluan</string>
+    <string name="geohash_not_sent_location">tidak dihantar: lokasi anda tidak lagi tersedia. hidupkan lokasi atau teleport ke tempat itu untuk menulis di sana</string>
     <string name="chat_blocked_person">anda menyekat %1$s. nyahsekat untuk menulis</string>
     <string name="cmd_blocked">%1$s disekat</string>
     <string name="cmd_unblocked">%1$s dinyahsekat</string>

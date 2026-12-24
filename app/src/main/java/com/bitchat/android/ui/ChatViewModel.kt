@@ -268,6 +268,7 @@ class ChatViewModel @Inject constructor(
                 privateChatSession = privateChatSession,
                 contactFavorites = contactFavorites,
                 mediaSendingManager = mediaSendingManager,
+                conversationListPreferences = conversationListPreferences,
                 meshAccess = meshAccess,
                 sessionScope = sessionScope
             )
@@ -683,6 +684,9 @@ class ChatViewModel @Inject constructor(
 
     fun startReply(composer: String, target: ReplyTarget) = messageSender.startReply(composer, target)
     fun cancelReply(composer: String) = messageSender.cancelReply(composer)
+    fun takeReply(composer: String): ReplyTarget? = messageSender.takeReply(composer)
+
+    internal val timelineDrafts: TimelineDrafts get() = messageSender.timelineDrafts
 
     fun currentPublicTimeline(): PublicTimeline = messageSender.currentPublicTimeline()
 
@@ -690,14 +694,16 @@ class ChatViewModel @Inject constructor(
         composer: String,
         text: String,
         timeline: PublicTimeline? = null,
+        reply: ReplyTarget? = takeReply(composer),
         onAccepted: (Boolean) -> Unit = {}
-    ) = messageSender.sendComposerMessage(composer, text, timeline, onAccepted)
+    ) = messageSender.sendComposerMessage(composer, text, timeline, reply, onAccepted)
 
     fun sendPrivateChatSheetComposerMessage(
         sheetPeerID: String,
         text: String,
+        reply: ReplyTarget? = takeReply(com.bitchat.android.ui.replies.privateComposerKey(sheetPeerID)),
         onAccepted: (Boolean) -> Unit = {}
-    ) = messageSender.sendPrivateChatSheetComposerMessage(sheetPeerID, text, onAccepted)
+    ) = messageSender.sendPrivateChatSheetComposerMessage(sheetPeerID, text, reply, onAccepted)
 
     fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) =
         messageSender.retryFailedMessage(message, conversationPeerID)

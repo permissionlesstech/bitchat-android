@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">grubun kurucusu her zaman yöneticidir</string>
     <string name="group_unavailable">bu özel grup kullanılamıyor</string>
     <string name="group_send_failed">mesaj şifrelenemedi</string>
+    <string name="group_message_too_long">gönderilmedi: mesaj özel grup için çok uzun</string>
     <string name="message_not_delivered_retry">İletilmedi · Yeniden denemek için dokun</string>
     <string name="media_retry_file_gone">Yeniden gönderilemiyor: dosya artık bu telefonda değil.</string>
     <string name="group_message_not_delivered">İletilmedi</string>
@@ -1091,6 +1092,7 @@
     <string name="cmd_unknown">bilinmeyen komut: %1$s. tüm komutlar için / yaz</string>
     <string name="channel_join_protected">%1$s kanalına katılınamadı: şifreli kanallar henüz çalışmıyor</string>
     <string name="channel_send_protected">gönderilmedi: şifreli kanallara henüz yazılamıyor</string>
+    <string name="geohash_not_sent_location">gönderilmedi: konumunuz artık kullanılamıyor. orada yazmak için konumu açın veya o yere ışınlanın</string>
     <string name="chat_blocked_person">%1$s kişisini engelledin. yazmak için engeli kaldır</string>
     <string name="cmd_blocked">%1$s engellendi</string>
     <string name="cmd_unblocked">%1$s için engel kaldırıldı</string>

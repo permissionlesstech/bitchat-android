@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">laging admin ang gumawa ng grupo</string>
     <string name="group_unavailable">hindi available ang pribadong grupong ito</string>
     <string name="group_send_failed">hindi na-encrypt ang mensahe</string>
+    <string name="group_message_too_long">hindi naipadala: masyadong mahaba ang mensahe para sa pribadong grupo</string>
     <string name="message_not_delivered_retry">Hindi naipadala · I-tap para subukan ulit</string>
     <string name="media_retry_file_gone">Hindi maipadala ulit: wala na ang file sa teleponong ito.</string>
     <string name="group_message_not_delivered">Hindi naipadala</string>
@@ -1091,6 +1092,7 @@
     <string name="cmd_unknown">hindi kilalang command: %1$s. i-type ang / para makita ang lahat ng command</string>
     <string name="channel_join_protected">hindi makasali sa %1$s: hindi pa gumagana ang mga channel na may password</string>
     <string name="channel_send_protected">hindi naipadala: hindi pa puwedeng magsulat sa mga channel na may password</string>
+    <string name="geohash_not_sent_location">hindi naipadala: hindi na available ang lokasyon mo. i-on ang lokasyon o mag-teleport sa lugar na iyon para makapagsulat doon</string>
     <string name="chat_blocked_person">bina-block mo si %1$s. i-unblock para makasulat</string>
     <string name="cmd_blocked">na-block si %1$s</string>
     <string name="cmd_unblocked">na-unblock si %1$s</string>

@@ -84,6 +84,7 @@
     <string name="group_cannot_demote_creator">засновник групи завжди залишається адміном</string>
     <string name="group_unavailable">ця приватна група недоступна</string>
     <string name="group_send_failed">не вдалося зашифрувати повідомлення</string>
+    <string name="group_message_too_long">не надіслано: повідомлення задовге для приватної групи</string>
     <string name="message_not_delivered_retry">Не доставлено · Торкніться, щоб повторити</string>
     <string name="media_retry_file_gone">Не можна надіслати знову: файлу більше немає на цьому телефоні.</string>
     <string name="group_message_not_delivered">Не доставлено</string>
@@ -1113,6 +1114,7 @@
     <string name="cmd_unknown">невідома команда: %1$s. введіть /, щоб побачити всі команди</string>
     <string name="channel_join_protected">не вдалося приєднатися до %1$s: канали з паролем ще не працюють</string>
     <string name="channel_send_protected">не надіслано: у каналах із паролем ще не можна писати</string>
+    <string name="geohash_not_sent_location">не надіслано: ваше місцезнаходження більше недоступне. щоб писати там, увімкніть геолокацію або перемістіться туди через телепорт</string>
     <string name="chat_blocked_person">ви заблокували %1$s. розблокуйте, щоб написати</string>
     <string name="cmd_blocked">заблоковано: %1$s</string>
     <string name="cmd_unblocked">розблоковано: %1$s</string>

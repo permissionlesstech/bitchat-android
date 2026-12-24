@@ -321,8 +321,12 @@ class MediaSendingManager(
         walkieOptions: WalkieMediaSendOptions? = null
     ) {
         scope.launch {
-            readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType, walkieOptions)
-            onDone()
+            try {
+                readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType, walkieOptions)
+            } finally {
+                // Text that was typed along with a photo waits for this.
+                onDone()
+            }
         }
     }
 

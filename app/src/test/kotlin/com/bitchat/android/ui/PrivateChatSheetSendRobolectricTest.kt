@@ -15,6 +15,14 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import kotlinx.coroutines.launch
 import android.app.Application
+import kotlinx.coroutines.test.TestScope
+import com.bitchat.android.services.ConversationListPreferences
+import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.geohash.GeohashChannelLevel
+import com.bitchat.android.geohash.GeohashChannel
+import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.R
 import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
@@ -107,6 +115,7 @@ class PrivateChatSheetSendRobolectricTest {
         notificationConstruction = Mockito.mockConstruction(NotificationManager::class.java)
         // Built lazily on an IO thread otherwise, where the thread-scoped stub above does not apply.
         SeenMessageStore.getInstance(application)
+        ConversationListPreferences.getInstance(application).clearInMemory()
         sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
         viewModel = ChatViewModel.createForTest(
             application = application,
@@ -262,6 +271,71 @@ class PrivateChatSheetSendRobolectricTest {
 
         viewModel.sendComposerMessage("channel:#synthetic", "/clear", pressedIn) { accepted = it }
         assertEquals(false, accepted)
+    }
+
+    private val place = GeohashChannel(GeohashChannelLevel.CITY, "s0000")
+    private val placeComposer = "timeline:geo:s0000"
+
+    /** Shows [place], then loses it before the screen hears of that. */
+    private fun TestScope.losePlace(sendFromPlace: () -> Unit) {
+        val locations = LocationChannelManager.getInstance(application)
+        try {
+            locations.selectManual(place)
+            runCurrent()
+            assertEquals(ChannelID.Location(place), viewModel.selectedLocationChannel.value)
+            locations.select(ChannelID.Mesh)
+            sendFromPlace()
+            runCurrent()
+        } finally {
+            locations.select(ChannelID.Mesh)
+        }
+    }
+
+    private fun meshNotices() =
+        AppStateStore.publicMessages.value.filter { it.sender == "system" }.map { it.content }
+
+    @Test
+    fun `text for a location channel that was just lost is refused, and the chat says so`() =
+        runTest(dispatcher) {
+            for (text in listOf("for that place only", "/hug fixture-otter")) {
+                var accepted: Boolean? = null
+
+                losePlace { viewModel.sendComposerMessage(placeComposer, text) { accepted = it } }
+
+                assertEquals(false, accepted)
+                assertEquals(
+                    listOf(EnglishStrings.get(R.string.geohash_not_sent_location)), meshNotices()
+                )
+                assertEquals(emptyMap<String, Any>(), AppStateStore.channelMessages.value.filterValues { it.isNotEmpty() })
+                verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
+                AppStateStore.clearPublicMessages()
+            }
+        }
+
+    @Test
+    fun `refused text and its reply return to the public chat they were typed in`() = runTest(dispatcher) {
+        val reply = ReplyTarget("m", "fixture-otter", "hi")
+        viewModel.startReply(placeComposer, reply)
+
+        losePlace {
+            viewModel.sendComposerMessage(placeComposer, "for that place only")
+            assertNull(viewModel.replyTargets.value[placeComposer])
+        }
+
+        assertEquals("for that place only", viewModel.timelineDrafts[placeComposer].text)
+        assertEquals("", viewModel.timelineDrafts["timeline:mesh"].text)
+        assertEquals(reply, viewModel.replyTargets.value[placeComposer])
+    }
+
+    @Test
+    fun `refused private text returns to its draft, also once its chat is closed`() = runTest(dispatcher) {
+        viewModel.showPrivateChatSheet(blockedPeerID)
+
+        viewModel.sendPrivateChatSheetComposerMessage(blockedPeerID, "too late")
+        runCurrent()
+
+        assertNull(viewModel.privateChatSheetPeer.value)
+        assertEquals("too late", viewModel.conversationDraft(blockedPeerID))
     }
 
     @Test

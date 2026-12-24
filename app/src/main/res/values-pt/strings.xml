@@ -83,6 +83,7 @@
     <string name="group_cannot_demote_creator">o criador de um grupo é sempre admin</string>
     <string name="group_unavailable">este grupo privado não está disponível</string>
     <string name="group_send_failed">não foi possível encriptar a mensagem</string>
+    <string name="group_message_too_long">não enviado: a mensagem é demasiado longa para um grupo privado</string>
     <string name="message_not_delivered_retry">Não entregue · Toque para tentar novamente</string>
     <string name="media_retry_file_gone">Não é possível reenviar: o ficheiro já não está neste telemóvel.</string>
     <string name="group_message_not_delivered">Não entregue</string>
@@ -1102,6 +1103,7 @@
     <string name="cmd_unknown">comando desconhecido: %1$s. escreva / para ver todos os comandos</string>
     <string name="channel_join_protected">não foi possível entrar em %1$s: os canais com palavra-passe ainda não funcionam</string>
     <string name="channel_send_protected">não enviado: ainda não é possível escrever em canais com palavra-passe</string>
+    <string name="geohash_not_sent_location">não enviado: a tua localização já não está disponível. ativa a localização ou teletransporta-te para esse local para escreveres lá</string>
     <string name="chat_blocked_person">bloqueou %1$s. desbloqueie esta pessoa para lhe escrever</string>
     <string name="cmd_blocked">bloqueou %1$s</string>
     <string name="cmd_unblocked">desbloqueou %1$s</string>
