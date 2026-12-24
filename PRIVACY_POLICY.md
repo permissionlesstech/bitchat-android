@@ -106,10 +106,10 @@ You have complete control:
 
 ## Location Data & Permissions
 
-To provide the core functionality of bitchat, we access your device's location data. This access is necessary for the following specific purposes:
+bitchat asks for location only when you use a feature that needs it, and never for the "all the time" location permission:
 
-### 1. Bluetooth Low Energy (BLE) Scanning
-- **Why we need it:** The Android operating system requires Location permission to scan for nearby Bluetooth LE devices (especially on Android 11 and lower). This is a system-level requirement because Bluetooth scans can theoretically be used to derive location.
+### 1. Bluetooth Low Energy (BLE) Scanning (Android 11 and lower only)
+- **Why we need it:** Android 11 and lower require Location permission to scan for nearby Bluetooth LE devices. This is a system-level requirement because Bluetooth scans can theoretically be used to derive location. On Android 12 and newer, nearby chat needs no location access, and bitchat declares to the system that it never derives location from Bluetooth scans.
 - **How we use it:** We use this permission strictly to discover other bitchat peers nearby for the "Bluetooth Mesh Chat" mode.
 - **Privacy protection:** We do not record or store your location during this process. The data is processed instantaneously by the Android system to facilitate the connection.
 
@@ -120,6 +120,13 @@ To provide the core functionality of bitchat, we access your device's location d
   - Your precise GPS coordinates are **never** sent to any server or peer.
   - Only the coarse geohash (representing an area, not a pinpoint) is shared with the Nostr network.
   - You can use the "Bluetooth Mesh Chat" mode without this feature if you prefer.
+
+### 3. Crew Radar in Private Groups
+- **Why we need it:** To show how far away, and in which direction, members of your group are.
+- **How we use it:** There are two separate switches, both off by default:
+  - **Show my position** reads your location only while the radar is open. It stays on your device and is never sent.
+  - **Share live location** sends your precise position to the members of that group for the time you choose. It keeps running with the app closed, a notification shows it, and you can stop it there at any time.
+- **Privacy protection:** Shared positions are end-to-end encrypted, kept in memory only, and disappear within two minutes after you stop sharing.
 
 **We do not collect, store, or share your location history.** Location data is processed locally on your device to enable these specific features.
 

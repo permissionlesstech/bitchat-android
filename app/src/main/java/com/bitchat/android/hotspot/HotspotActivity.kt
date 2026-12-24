@@ -2,8 +2,6 @@ package com.bitchat.android.hotspot
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.ExperimentalAnimationApi
-import com.bitchat.android.ui.placefeed.openAppDetailsSettings
-import com.bitchat.android.ui.media.isPermissionBlocked
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.platform.LocalContext
@@ -87,8 +85,7 @@ import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.util.UniversalApkManager
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import java.io.File
 
 /**
@@ -269,20 +266,13 @@ private fun StepsGroup(title: String, steps: List<String>) {
     }
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun IntroScreen(onStartHotspot: () -> Unit) {
     val palette = LocalPaperPalette.current
     val requiredPermissions = remember { HotspotPermissions.requiredForSdk() }
-    val context = LocalContext.current
-    // Android no longer asks: only its settings can turn the permission on.
-    var isBlocked by rememberSaveable { mutableStateOf(false) }
-    val permissionState = rememberMultiplePermissionsState(requiredPermissions) { results ->
-        val refused = requiredPermissions.filterNot { results[it] == true }
-        if (refused.isEmpty()) onStartHotspot()
-        isBlocked = refused.any(context::isPermissionBlocked)
+    val permission = rememberPermissionRequester(requiredPermissions) { granted ->
+        if (granted) onStartHotspot()
     }
-    val needsSettings = isBlocked && !permissionState.allPermissionsGranted
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -315,7 +305,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             )
 
             // Permission rationale (if needed)
-            if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale && !needsSettings) {
+            if (permission.wasDenied && !permission.isBlocked) {
                 HotspotPermissionCallout()
             }
 
@@ -328,7 +318,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
         }
 
         // Right above the button: it is the answer to the tap on it.
-        if (needsSettings) {
+        if (permission.isBlocked) {
             HotspotPermissionCallout(
                 Modifier
                     .padding(horizontal = PaperSpacing.Screen)
@@ -340,20 +330,14 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
         PaperButton(
             // Starting the hotspot is the user's action. Android will ask for the required
             // permission only when it has not already been granted.
-            text = stringResource(if (needsSettings) R.string.open_settings else R.string.hotspot_start),
+            text = stringResource(
+                if (permission.isBlocked) R.string.open_settings else R.string.hotspot_start
+            ),
             onClick = {
-                // Check permission before starting hotspot
-                if (needsSettings) {
-                    openAppDetailsSettings(context)
-                } else if (permissionState.allPermissionsGranted) {
-                    // No permission needed or already granted
-                    onStartHotspot()
-                } else {
-                    // Request permission (auto-start handled by onPermissionResult callback)
-                    permissionState.launchMultiplePermissionRequest()
-                }
+                // A refusal Android no longer asks about opens settings instead.
+                if (permission.isGranted) onStartHotspot() else permission.request()
             },
-            leadingIcon = if (needsSettings) null else PaperIcons.Wifi,
+            leadingIcon = if (permission.isBlocked) null else PaperIcons.Wifi,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PaperSpacing.Screen, vertical = PaperSpacing.Screen)

@@ -5,7 +5,6 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.ui.theme.animatePaperColorAsState
-import android.Manifest
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
@@ -95,15 +94,17 @@ import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
+import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.NearbyStatus
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.NearbyOffCard
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -149,21 +150,22 @@ private const val TAKE_VOICE_PREFIX = "self:"
 fun WalkieTalkieSheet(
     target: WalkieTarget,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit
 ) {
     BitchatBottomSheet(onDismissRequest = onDismiss) {
-        WalkieTalkieContent(initialTarget = target, viewModel = viewModel, onDismiss = onDismiss)
+        WalkieTalkieContent(target, viewModel, accessPrompts, onDismiss)
     }
 }
 
 /** The light beside the channel name: a live link, a voice-note-only link, or still looking. */
 private enum class LinkLamp { LIVE, NOTE, SEARCHING }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun WalkieTalkieContent(
     initialTarget: WalkieTarget,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -264,7 +266,7 @@ fun WalkieTalkieContent(
         onDispose { liveVoice.clearWalkieTuning() }
     }
 
-    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+    val micPermission = rememberPermissionRequester(MicrophonePermission)
     val scope = rememberCoroutineScope()
     val transmitter = remember(channel.channelKey) {
         val sendTo = channel.peerIDOrNull
@@ -496,13 +498,16 @@ fun WalkieTalkieContent(
 
     // While no one is in range the screen is a radar; it steps back behind anything on the tape.
     val tapeShowing by remember(river) { derivedStateOf { !river.isQuiet(frameMs, RIVER_VISIBLE_MS) } }
+    val access by accessPrompts.state.collectAsStateWithLifecycle()
+    // With nearby chat off nothing is being looked for, and the card above says so.
+    val isSearching = alone && access.nearby == NearbyStatus.READY
     val radarTarget = when {
-        !alone -> 0f
+        !isSearching -> 0f
         isTransmitting || tapeShowing -> 0.12f
         else -> 1f
     }
     val radarAlpha by animateFloatAsState(radarTarget, tween(600, easing = FastOutSlowInEasing), label = "walkieRadarAlpha")
-    val showAloneCopy = alone && !isTransmitting && !tapeShowing && outcome == null
+    val showAloneCopy = isSearching && !isTransmitting && !tapeShowing && outcome == null
     val aloneShown by animateFloatAsState(
         targetValue = if (showAloneCopy) 1f else 0f,
         animationSpec = tween(if (showAloneCopy) 420 else 180, easing = FastOutSlowInEasing),
@@ -567,6 +572,7 @@ fun WalkieTalkieContent(
                 }
             }
         )
+        NearbyOffCard(accessPrompts, Modifier.padding(horizontal = PaperSpacing.Screen, vertical = 8.dp))
         WalkieTuner(
             stations = stations,
             selectedIndex = selectedIndex,
@@ -699,8 +705,8 @@ fun WalkieTalkieContent(
             a11yTalk = stringResource(R.string.walkie_a11y_talk),
             a11ySend = stringResource(R.string.walkie_a11y_send),
             onPress = {
-                if (micPermission.status !is PermissionStatus.Granted) {
-                    micPermission.launchPermissionRequest()
+                if (!micPermission.isGranted) {
+                    micPermission.request()
                     false
                 } else {
                     outcome = null

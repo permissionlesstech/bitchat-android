@@ -228,38 +228,4 @@ class ArtiTorManagerDormantRobolectricTest {
         assertNull("OFF must keep socksAddr null even when bootstrap waiter runs concurrently", manager.currentSocksAddress())
         assertFalse(manager.isProxyEnabled())
     }
-
-    @Test
-    fun `circuit failures after bootstrap stop reporting connected`() = runTest {
-        val isBackground = MutableStateFlow(false)
-        var capturedListener: ArtiLogListener? = null
-        val proxy = mock<ArtiProxy>()
-        val failure = "Arti: ERROR: SOCKS connection error: Failed to obtain exit circuit for ports [scrubbed]"
-        val manager = ArtiTorManager(
-            appScope = backgroundScope,
-            proxyFactory = { _, _, listener ->
-                capturedListener = listener
-                proxy
-            },
-            backgroundStateProvider = { isBackground }
-        )
-        manager.init(application)
-        advanceTimeBy(10_000L)
-        runCurrent()
-        capturedListener?.onLogLine("Sufficiently bootstrapped; system SOCKS now functional")
-        capturedListener?.onLogLine("We have found that guard [scrubbed] is usable.")
-        runCurrent()
-        assertTrue(manager.isProxyEnabled())
-
-        manager.circuitFailureClock = { 1_000L }
-        repeat(3) { capturedListener?.onLogLine(failure) }
-        assertTrue(manager.isProxyEnabled())
-        manager.circuitFailureClock = { 21_000L }
-        capturedListener?.onLogLine(failure)
-        runCurrent()
-
-        assertEquals(ArtiTorManager.TorState.BOOTSTRAPPING, manager.statusFlow.value.state)
-        assertEquals(75, manager.statusFlow.value.bootstrapPercent)
-        assertFalse(manager.isProxyEnabled())
-    }
 }

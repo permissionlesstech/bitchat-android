@@ -1,5 +1,6 @@
 package com.bitchat.android
 
+import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ConversationInfoScreen
 import com.bitchat.android.navigation.ConversationRoute
 import com.bitchat.android.core.ui.component.button.QuickTaps
@@ -31,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -49,7 +51,9 @@ import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
-import com.bitchat.android.navigation.OnboardingRoute
+import com.bitchat.android.navigation.StartupErrorRoute
+import com.bitchat.android.navigation.WelcomeRoute
+import com.bitchat.android.navigation.LaunchIntentPolicy
 import com.bitchat.android.navigation.PlaceFeedRoute
 import com.bitchat.android.navigation.PrivateChatRoute
 import com.bitchat.android.services.ContactIdentityResolver
@@ -64,7 +68,9 @@ import com.bitchat.android.navigation.WalkieTalkieRoute
 import com.bitchat.android.navigation.rootRouteFor
 import com.bitchat.android.navigation.sheetEntry
 import com.bitchat.android.onboarding.AppPhase
-import com.bitchat.android.onboarding.OnboardingRouteContent
+import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.onboarding.StartupErrorScreen
+import com.bitchat.android.onboarding.FirstHopScreen
 import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.ProcessRestarter
@@ -109,6 +115,7 @@ class MainActivity : OrientationAwareActivity() {
 
     private var session: MainActivitySession? = null
     private val chatViewModel: ChatViewModel by viewModels()
+    private val accessPrompts: AccessPromptsViewModel by viewModels()
 
     private val foregroundServiceStartRetry by lazy {
         ForegroundServiceStartRetry(lifecycle) {
@@ -211,6 +218,7 @@ class MainActivity : OrientationAwareActivity() {
         val privateChatSession = activeSession.privateChatSession
         val chatSessionStartup = activeSession.chatSessionStartup
         val liveVoiceManager = activeSession.liveVoiceManager
+        val welcomeHistory = activeSession.welcomeHistory
 
         val staleSavedScreens = StartupWipe.takeStaleSavedScreens(this)
         val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
@@ -225,11 +233,7 @@ class MainActivity : OrientationAwareActivity() {
         startupGate.setForegroundServiceRequester(foregroundServiceStartRetry::requestStart)
         startupGate.startIfNeeded()
 
-        val initialRoot = rootRouteFor(
-            phase = startupGate.phase.value,
-            firstLaunch = startupGate.isFirstTimeLaunch,
-            retrying = startupGate.retrying.value
-        )
+        val initialRoot = rootRouteFor(startupGate.phase.value, welcomeHistory.isDue.value)
         if (navigator.backStack.isEmpty()) {
             val savedStack = if (staleSavedScreens) null else {
                 savedInstanceState?.getStringArrayList(KEY_NAV_BACK_STACK)
@@ -268,7 +272,7 @@ class MainActivity : OrientationAwareActivity() {
         setContent {
             BitchatTheme {
                 val phase by startupGate.phase.collectAsState()
-                val retrying by startupGate.retrying.collectAsState()
+                val welcomeDue by welcomeHistory.isDue.collectAsState()
                 var showPanicConfirmation by remember { mutableStateOf(false) }
                 val avatarTaps = remember { QuickTaps() }
                 var composerResetGeneration by remember { mutableIntStateOf(0) }
@@ -277,18 +281,13 @@ class MainActivity : OrientationAwareActivity() {
                     chatSessionStartup.start()
                 }
 
-                // Keep the Navigation 3 root synchronized with AppStartupGate.phase.
-                LaunchedEffect(phase, retrying) {
-                    val desiredRoot = rootRouteFor(
-                        phase = phase,
-                        firstLaunch = startupGate.isFirstTimeLaunch,
-                        retrying = retrying
-                    )
+                // Keep the Navigation 3 root synchronized with AppStartupGate.phase and the welcome.
+                LaunchedEffect(phase, welcomeDue) {
+                    val desiredRoot = rootRouteFor(phase, welcomeDue)
                     if (navigator.root != desiredRoot) {
                         navigator.switchRoot(desiredRoot)
                     }
-                    if (phase == AppPhase.READY) {
-                        startupGate.takeInitCompleted()
+                    if (LaunchIntentPolicy.canDeliver(phase, welcomeDue)) {
                         val pending = launchIntentState.consumePendingIntent()
                         if (pending != null) {
                             handleNotificationIntent(pending, navigator)
@@ -361,13 +360,36 @@ class MainActivity : OrientationAwareActivity() {
                         onExit = { moveTaskToBack(true) },
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        entry<OnboardingRoute>(metadata = ScreenTransitions.rootMetadata()) {
-                            OnboardingRouteContent(modifier = Modifier.fillMaxSize())
+                        entry<StartupErrorRoute>(metadata = ScreenTransitions.rootMetadata()) {
+                            val initError by startupGate.initError.collectAsState()
+                            val retrying by startupGate.retrying.collectAsState()
+                            StartupErrorScreen(
+                                errorMessage = initError?.let { stringResource(it) }.orEmpty(),
+                                retrying = retrying,
+                                onRetry = startupGate::retry
+                            )
+                        }
+
+                        entry<WelcomeRoute>(metadata = ScreenTransitions.rootMetadata()) {
+                            BitchatScreenContainer {
+                                FirstHopScreen(
+                                    modifier = Modifier.fillMaxSize(),
+                                    onFinish = finish@{ nickname, turnOnNearby ->
+                                        // A second tap while the welcome fades out must not ask twice.
+                                        if (!welcomeHistory.isDue.value) return@finish
+                                        nickname.trim().takeIf { it.isNotEmpty() }?.let(chatViewModel::setNickname)
+                                        // Chat asks, so that the answer lands where the user does.
+                                        if (turnOnNearby) accessPrompts.requestNearby()
+                                        welcomeHistory.finish()
+                                    }
+                                )
+                            }
                         }
 
                         entry<ChatRoute>(metadata = ScreenTransitions.rootMetadata()) {
                             ChatScreen(
                                 viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
@@ -382,6 +404,7 @@ class MainActivity : OrientationAwareActivity() {
                             MeshPeerListSheet(
                                 isPresented = true,
                                 viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(MeshPeerListRoute) },
                                 onShowVerification = { navigator.goTo(VerificationRoute()) }
                             )
@@ -392,6 +415,7 @@ class MainActivity : OrientationAwareActivity() {
                                 isPresented = true,
                                 peerID = route.conversationID,
                                 viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
                                 onDismiss = {
                                     chatViewModel.endPrivateChatIfShowing(route.conversationID)
                                     navigator.remove(route)
@@ -412,6 +436,7 @@ class MainActivity : OrientationAwareActivity() {
                             ConversationInfoScreen(
                                 peerID = route.conversationID,
                                 viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(route) },
                                 onLeft = { endChatUnlessStillOpen(route, navigator) },
                                 onVerify = {
@@ -449,6 +474,7 @@ class MainActivity : OrientationAwareActivity() {
                         entry<AboutRoute> {
                             AboutSheet(
                                 isPresented = true,
+                                accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(AboutRoute) },
                                 onShowDebug = { navigator.goTo(DebugSettingsRoute) },
                                 onEraseEverything = { showPanicConfirmation = true },
@@ -512,6 +538,7 @@ class MainActivity : OrientationAwareActivity() {
                             com.bitchat.android.ui.walkie.WalkieTalkieContent(
                                 initialTarget = route.toWalkieTarget(),
                                 viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(route) }
                             )
                         }
@@ -544,7 +571,7 @@ class MainActivity : OrientationAwareActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                readiness.observeSystemEvents().collect(startupGate::onSystemEvent)
+                readiness.radioChanges().collect { startupGate.onRadiosChanged() }
             }
         }
 
@@ -588,13 +615,17 @@ class MainActivity : OrientationAwareActivity() {
         val activeSession = session ?: return
         val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (launchedFromHistory) return
-        if (activeSession.startupGate.phase.value == AppPhase.READY) {
-            activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
+        activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
+        // Otherwise it stays pending until the root effect can deliver it.
+        // The root must have switched to chat too: right after the welcome it follows a frame later.
+        val canDeliver = LaunchIntentPolicy.canDeliver(
+            activeSession.startupGate.phase.value,
+            activeSession.welcomeHistory.isDue.value
+        ) && activeSession.navigator.root == ChatRoute
+        if (canDeliver) {
             val pending = activeSession.launchIntentState.consumePendingIntent() ?: return
             handleNotificationIntent(pending, activeSession.navigator)
             handleVerificationIntent(pending, activeSession.navigator)
-        } else {
-            activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
         }
     }
 
@@ -738,7 +769,7 @@ class MainActivity : OrientationAwareActivity() {
         val uri = intent.data ?: return
         if (uri.scheme != "bitchat" || uri.host != "verify") return
 
-        // Never push verification over onboarding or an uninitialized stack; always unwind
+        // Never push verification over the startup error or an uninitialized stack; always unwind
         // cleanly to ChatRoute first and pass peerID = null so stale private-chat selection
         // cannot bleed into an external verification deep link.
         if (!navigator.popTo(ChatRoute)) return

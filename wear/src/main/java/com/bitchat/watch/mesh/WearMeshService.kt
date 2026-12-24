@@ -131,6 +131,9 @@ class WearMeshService private constructor(private val context: Context) {
         override fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean =
             connectionManager.sendPacketToPeer(peerID, packet)
 
+        override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket): Boolean =
+            connectionManager.sendBulkToPeer(peerID, packet)
+
         override fun sendPacketToLink(
             relayAddress: String,
             ingressLinkID: String,

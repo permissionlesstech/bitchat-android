@@ -6,7 +6,9 @@ import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -172,6 +174,91 @@ class GossipSyncManagerTest {
         assertTrue(decodedRequests.any { it.types == GossipSyncManager.PRIMARY_SYNC_TYPES })
         assertTrue(decodedRequests.any { it.types == GossipSyncManager.MEDIA_SYNC_TYPES })
         manager.stop()
+    }
+
+    @Test
+    fun `sync reply goes at the pace of the link and a slow link holds up no other peer`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val sentByPeer = mutableMapOf<String, Int>()
+        val roomOnSlowLink = Channel<Unit>(Channel.UNLIMITED)
+        val manager = GossipSyncManager(
+            myPeerID = myPeerId,
+            scope = scope,
+            configProvider = defaultConfig(),
+            ioDispatcher = dispatcher,
+            monotonicClockMs = { 1_000L },
+            wallClockMs = { baseNowMs }
+        )
+        manager.delegate = object : GossipSyncManager.Delegate {
+            override fun sendPacket(packet: BitchatPacket) = Unit
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) = Unit
+            override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+                if (peerID == requesterA) roomOnSlowLink.receive()
+                sentByPeer.merge(peerID, 1, Int::plus)
+            }
+            override fun signPacketForBroadcast(packet: BitchatPacket) = packet
+        }
+        repeat(5) { manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs + it, "msg-$it")) }
+
+        val request = RequestSyncPacket(8, 1, ByteArray(0), SyncTypeFlags.MESSAGE)
+        manager.handleRequestSync(requesterA, request)
+        manager.handleRequestSync(requesterB, request)
+        scope.advanceUntilIdle()
+        assertEquals(mapOf(requesterB to 5), sentByPeer)
+
+        repeat(2) { roomOnSlowLink.trySend(Unit) }
+        scope.advanceUntilIdle()
+        assertEquals(2, sentByPeer[requesterA])
+
+        repeat(3) { roomOnSlowLink.trySend(Unit) }
+        scope.advanceUntilIdle()
+        assertEquals(5, sentByPeer[requesterA])
+
+        // The finished reply leaves nothing behind that would block the next one.
+        repeat(5) { roomOnSlowLink.trySend(Unit) }
+        manager.handleRequestSync(requesterA, request)
+        scope.advanceUntilIdle()
+        assertEquals(10, sentByPeer[requesterA])
+    }
+
+    @Test
+    fun `stopping ends a sync reply that waits for the link and a later one still works`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val sent = mutableListOf<BitchatPacket>()
+        var linkHasRoom = CompletableDeferred<Unit>()
+        val manager = GossipSyncManager(
+            myPeerID = myPeerId,
+            scope = scope,
+            configProvider = defaultConfig(),
+            ioDispatcher = dispatcher,
+            monotonicClockMs = { 1_000L },
+            wallClockMs = { baseNowMs }
+        )
+        manager.delegate = object : GossipSyncManager.Delegate {
+            override fun sendPacket(packet: BitchatPacket) = Unit
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) = Unit
+            override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+                linkHasRoom.await()
+                sent += packet
+            }
+            override fun signPacketForBroadcast(packet: BitchatPacket) = packet
+        }
+        manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs, "only-msg"))
+        val request = RequestSyncPacket(8, 1, ByteArray(0), SyncTypeFlags.MESSAGE)
+
+        manager.handleRequestSync(requesterA, request)
+        scope.runCurrent()
+        manager.stop()
+        linkHasRoom.complete(Unit)
+        scope.advanceUntilIdle()
+        assertTrue(sent.isEmpty())
+
+        linkHasRoom = CompletableDeferred(Unit)
+        manager.handleRequestSync(requesterA, request)
+        scope.advanceUntilIdle()
+        assertEquals(1, sent.size)
     }
 
     @Test

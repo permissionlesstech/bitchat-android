@@ -172,7 +172,7 @@ private fun HeaderIconButton(
  */
 internal data class TorConnectionVisual(
     val tint: Color,
-    /** True while Tor is enabled but not fully bootstrapped — drives the progress arc. */
+    /** True while Tor is enabled but not connected — drives the progress arc. */
     val isProgress: Boolean,
 )
 
@@ -188,9 +188,9 @@ internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
 
     val target = when {
         torStatus.mode == TorMode.OFF -> TorConnectionVisual(normal, isProgress = false)
-        torStatus.running && torStatus.bootstrapPercent >= 100 ->
-            TorConnectionVisual(normal, isProgress = false)
-        torStatus.running -> TorConnectionVisual(mutedConnecting, isProgress = true)
+        torStatus.isConnected -> TorConnectionVisual(normal, isProgress = false)
+        torStatus.running && torStatus.state != ArtiTorManager.TorState.ERROR ->
+            TorConnectionVisual(mutedConnecting, isProgress = true)
         else -> TorConnectionVisual(mutedFailed, isProgress = true)
     }
 

@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu での支払い</string>
     <string name="cashu_copy_token">トークンをコピー</string>
     <string name="cashu_redeem_wallet">ウォレットで受け取る</string>
-    <string name="cashu_redeem_web">ウェブで受け取る</string>
+    <string name="cashu_no_wallet_title">Cashuウォレットが見つかりません</string>
+    <string name="cashu_no_wallet_message">Cashu対応のウォレットアプリをインストールするか、トークンをコピーしてほかの場所で受け取ってください。トークンを持っている人は誰でも使えます。</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">ニックネーム</string>
     <string name="channel_password_hint">パスワード</string>
@@ -93,11 +94,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s が SOS を発信しました</string>
     <string name="crew_alert_need_help">%1$s が助けを求めています</string>
-    <string name="crew_alert_share_to_see">位置情報を共有すると、方向がわかります。</string>
+    <string name="crew_alert_show_position">自分の位置を表示して方向を確認</string>
+    <string name="crew_show_position">自分の位置を表示</string>
+    <string name="crew_show_position_note">この端末だけに表示され、共有されません。</string>
+    <string name="crew_offer_share_title">位置情報を共有しますか？</string>
+    <string name="crew_offer_share_text">#%1$s があなたを見つけられるようにします。いつでも停止できます。</string>
+    <string name="crew_offer_share_confirm">共有</string>
+    <string name="crew_location_needs_precise">正確な位置情報が必要です。</string>
     <string name="crew_alert_battery">バッテリー残量 %1$d%%</string>
     <string name="crew_compass">コンパス</string>
     <string name="cd_crew_compass">コンパス。スマートフォンの向きに合わせてレーダーが回転します</string>
-    <string name="crew_radar_one_pin">共有しているのは %1$s だけです。あなたも共有すると距離がわかります。</string>
+    <string name="crew_radar_one_pin">共有しているのは %1$s だけです。</string>
     <string name="crew_radar_center_local">自分が中心 · 共有していません</string>
     <string name="crew_radar_center_member">%1$s からの距離</string>
     <string name="crew_radar_center_middle">仲間全体が中心</string>
@@ -234,6 +241,24 @@
     <string name="channels_teleport_subtitle">地図で場所を選ぶか、geohash を入力</string>
 
     <string name="skip">スキップ</string>
+    <string name="first_hop_no_signal">圏外</string>
+    <string name="first_hop_hi">やあ</string>
+    <string name="first_hop_reply">やあ！</string>
+    <string name="first_hop_hops">4ホップ ✓✓</string>
+    <string name="first_hop_send_title">圏外でも\nあいさつしよう。</string>
+    <string name="first_hop_send_body">まわりにはスマホがたくさんあります。</string>
+    <string name="first_hop_send_keep_holding">ボタンがいっぱいになるまで長押ししてください。</string>
+    <string name="first_hop_sending">スマホからスマホへ届けています。</string>
+    <string name="first_hop_send_action">長押しで送信</string>
+    <string name="first_hop_delivered_title">インターネットなしで\n届きました。</string>
+    <string name="first_hop_delivered_body">まわりのスマホがリレーしました。</string>
+    <string name="first_hop_next">次へ</string>
+    <string name="first_hop_name_title">どんな名前で呼ばれたいですか？</string>
+    <string name="first_hop_name_body">電話番号もアカウントも不要です。</string>
+    <string name="first_hop_name_action">この名前にする</string>
+    <string name="first_hop_live_title">では、実際に試しましょう</string>
+    <string name="first_hop_live_body">bitchat は Bluetooth でまわりのスマホを見つけます。</string>
+    <string name="first_hop_live_action">近くのチャットをオンにする</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d 人からの %1$d 件のメッセージ</string>
@@ -589,14 +614,12 @@
     <string name="section_on_location">現地にいる人</string>
     <string name="section_teleported_in">テレポートで参加</string>
 
-    <string name="location_permission_denied">位置情報が許可されていません。ロケーションチャンネルを使うには、設定で許可してください。</string>
 
     <string name="finding_nearby_channels">近くのチャンネルを検索中…</string>
     <string name="bookmarked">ブックマーク済み</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">テレポート</string>
     <string name="disable_location_services">位置情報へのアクセスを解除</string>
-    <string name="enable_location_services">位置情報サービスを有効にする</string>
     <string name="location_level_block">街区</string>
     <string name="location_level_neighborhood">地区</string>
     <string name="location_level_city">都市</string>
@@ -835,17 +858,10 @@
     <string name="debug_role_client">クライアントとして (こちらから接続)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">次の画面で「常に許可」を選択してください。</string>
     <string name="open_location_settings">位置情報の設定を開く</string>
-    <string name="location_services_unavailable">位置情報サービスを利用できません</string>
-    <string name="enable_bluetooth">Bluetooth を有効にする</string>
-    <string name="bluetooth_not_supported">Bluetooth に対応していません</string>
-    <string name="continue_btn">続行</string>
-    <string name="initializing_mesh_network">メッシュネットワークを初期化中</string>
     <string name="setup_not_complete">設定が完了していません</string>
     <string name="try_again">再試行</string>
     <string name="open_settings">設定を開く</string>
-    <string name="grant_permissions">権限を許可</string>
     <string name="you_suffix">" (あなた)"</string>
     <string name="type_a_message_placeholder">メッセージを入力…</string>
     <string name="mention">メンション</string>
@@ -875,20 +891,6 @@
     <string name="cd_pause_voice">一時停止</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">追跡はありません。Bluetooth チャットはオフラインで動作し、geohash チャットはインターネットを使用します。</string>
-    <string name="location_privacy_note">bitchat があなたの位置を追跡することはありません。</string>
-    <string name="perm_granted">許可済み</string>
-    <string name="perm_nearby_devices_desc">Bluetooth で近くの人とチャットします。</string>
-    <string name="perm_location_desc">Android で Bluetooth デバイスをスキャンするために必要です。</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi で近くの人とチャットします。</string>
-    <string name="perm_background_location_desc">アプリを閉じていても人を見つけます。</string>
-    <string name="perm_notifications_desc">プライベートメッセージが届いたらお知らせします。</string>
-    <string name="perm_background_activity_desc">アプリを閉じていてもメッシュ接続を維持します。</string>
-    <string name="perm_type_nearby_devices">付近のデバイス</string>
-    <string name="perm_type_precise_location">正確な位置情報</string>
-    <string name="perm_type_background_location">バックグラウンドでの位置情報</string>
-    <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_background_activity">バックグラウンドでの動作</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">チャンネルのパスワードを入力</string>
@@ -906,7 +908,6 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth の使用をおすすめします</string>
     <string name="about_language">言語</string>
     <string name="about_app_language">アプリの言語</string>
     <string name="about_system_default">システムのデフォルト</string>
@@ -948,6 +949,27 @@
     <string name="walkie_a11y_previous_channel">前のチャンネル</string>
     <string name="walkie_alone_title">まだ圏内に誰もいません</string>
     <string name="walkie_alone_hint">近くの人に bitchat を開いてもらいましょう。表示されたらすぐに話せます。</string>
+    <string name="nearby_card_title">近くのチャットをオンにする</string>
+    <string name="nearby_card_body">Bluetoothで周りの人にメッセージを送れます。インターネットは不要です。</string>
+    <string name="nearby_card_location_note">AndroidではBluetoothデバイスを見つけるために位置情報へのアクセスも必要です。bitchatがあなたを追跡することはありません。</string>
+    <string name="nearby_off">近くのチャットはオフです</string>
+    <string name="nearby_bluetooth_off">Bluetoothはオフです</string>
+    <string name="nearby_location_off">位置情報はオフです</string>
+    <string name="turn_on">オンにする</string>
+    <string name="location_use_precise">正確な位置情報を使用</string>
+    <string name="location_approximate_desc">位置情報がおおよそのため、狭い範囲のチャンネルはずれることがあります。</string>
+    <string name="not_now">今はしない</string>
+    <string name="prompt_notifications">%1$sさんからの返信をお知らせしますか？</string>
+    <string name="prompt_notifications_group">%1$sに投稿があったらお知らせしますか？</string>
+    <string name="prompt_notifications_messages">%1$sさんからのメッセージをお知らせしますか？</string>
+    <string name="prompt_notifications_mentions">あなたへのメンションをお知らせしますか？</string>
+    <string name="prompt_notifications_crew">%1$sで誰かが助けを求めたらお知らせしますか？</string>
+    <string name="prompt_background_activity">bitchatを閉じていてもメッセージを受け取りますか？</string>
+    <string name="location_find_chats_desc">周りのチャットを探す</string>
+    <string name="permissions_title">権限</string>
+    <string name="permission_settings_hint">「権限」をタップし、「%1$s」を選択</string>
+    <string name="notifications_off">通知がオフです</string>
+    <string name="background_restricted">bitchatを閉じている間、Androidが停止することがあります</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">メッシュブリッジ</string>
     <string name="about_mesh_bridge_desc">近くのスマートフォンのグループ同士をインターネット経由でつなぎ、インターネットのない端末でもロケーションチャンネルを使えるようにします</string>
@@ -1020,9 +1042,6 @@
     <string name="composer_recording_failed">録音できませんでした。もう一度お試しください。</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">位置情報がオフです</string>
-    <string name="location_off_text">近くの新しい人を見つけられません。</string>
-    <string name="location_turn_on">オンにする</string>
     <string name="channel_leave_title">%1$sを退出しますか？</string>
     <string name="channel_leave_text">メッセージはこの端末から削除されます。後でまた参加できます。</string>
     <string name="verify_remove_title">検証を取り消しますか？</string>
@@ -1077,8 +1096,6 @@
     <string name="hotspot_error_busy">Wi-Fi Direct は使用中です。少し待ってからお試しください。</string>
     <string name="hotspot_error_unavailable">Wi-Fi Direct を利用できません。Wi-Fi をオフにしてからオンに戻し、もう一度お試しください。</string>
     <string name="hotspot_error_failed">ホットスポットを開始できませんでした。もう一度お試しください。</string>
-    <string name="startup_error_permissions_revoked">一部の権限が取り消されました。続けるにはもう一度許可してください。</string>
-    <string name="startup_error_permissions_needed">bitchat には Bluetooth と位置情報が必要です。設定で許可してください。</string>
     <string name="startup_error_failed">bitchat を起動できませんでした。もう一度お試しください。</string>
     <string name="composer_talking_now">%1$s が話しています</string>
     <string name="cd_mention_person">%1$s をメンション</string>

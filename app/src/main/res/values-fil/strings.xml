@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Bayad sa Cashu</string>
     <string name="cashu_copy_token">Kopyahin ang token</string>
     <string name="cashu_redeem_wallet">I-redeem sa wallet</string>
-    <string name="cashu_redeem_web">I-redeem sa web</string>
+    <string name="cashu_no_wallet_title">Walang nakitang Cashu wallet</string>
+    <string name="cashu_no_wallet_message">Mag-install ng wallet app na sumusuporta sa Cashu, o kopyahin ang token at i-redeem ito sa iba. Magagastos ng sinumang may hawak ng token ang laman nito.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Palayaw</string>
     <string name="channel_password_hint">Password</string>
@@ -95,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">Nagpadala ng SOS si %1$s</string>
     <string name="crew_alert_need_help">Kailangan ni %1$s ng tulong</string>
-    <string name="crew_alert_share_to_see">Ibahagi ang lokasyon mo para makita ang daan.</string>
+    <string name="crew_alert_show_position">Ipakita ang posisyon ko para makita ang daan</string>
+    <string name="crew_show_position">Ipakita ang posisyon ko</string>
+    <string name="crew_show_position_note">Sa teleponong ito lang. Hindi ibinabahagi.</string>
+    <string name="crew_offer_share_title">Ibahagi ang lokasyon mo?</string>
+    <string name="crew_offer_share_text">Para mahanap ka ng #%1$s. Puwede mo itong ihinto anumang oras.</string>
+    <string name="crew_offer_share_confirm">Ibahagi</string>
+    <string name="crew_location_needs_precise">Kailangan ng eksaktong lokasyon.</string>
     <string name="crew_alert_battery">baterya %1$d%%</string>
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, iniikot ang radar kasabay ng telepono mo</string>
-    <string name="crew_radar_one_pin">Si %1$s lang ang nagbabahagi. Ibahagi ang lokasyon mo para makita ang mga distansya.</string>
+    <string name="crew_radar_one_pin">Si %1$s lang ang nagbabahagi.</string>
     <string name="crew_radar_center_local">Nakasentro sa iyo · hindi ibinabahagi</string>
     <string name="crew_radar_center_member">Mga distansya mula kay %1$s</string>
     <string name="crew_radar_center_middle">Nakasentro sa barkada</string>
@@ -242,6 +249,24 @@
     <string name="channels_teleport_subtitle">Pumili ng lugar sa mapa o mag-type ng geohash</string>
 
     <string name="skip">Laktawan</string>
+    <string name="first_hop_no_signal">Walang signal</string>
+    <string name="first_hop_hi">hi</string>
+    <string name="first_hop_reply">hey!</string>
+    <string name="first_hop_hops">4 na talon ✓✓</string>
+    <string name="first_hop_send_title">Walang signal?\nMag-hi ka pa rin.</string>
+    <string name="first_hop_send_body">May mga telepono sa paligid mo.</string>
+    <string name="first_hop_send_keep_holding">Pindutin nang matagal hanggang mapuno ang button.</string>
+    <string name="first_hop_sending">Ipinapasa sa bawat telepono.</string>
+    <string name="first_hop_send_action">Pindutin nang matagal para ipadala</string>
+    <string name="first_hop_delivered_title">Nakarating ito\nnang walang internet.</string>
+    <string name="first_hop_delivered_body">Ipinasa ito ng mga telepono sa paligid mo.</string>
+    <string name="first_hop_next">Susunod</string>
+    <string name="first_hop_name_title">Ano ang itatawag sa iyo ng mga tao?</string>
+    <string name="first_hop_name_body">Walang numero ng telepono, walang account.</string>
+    <string name="first_hop_name_action">Ako iyan</string>
+    <string name="first_hop_live_title">Subukan na natin nang totoo</string>
+    <string name="first_hop_live_body">Gumagamit ang bitchat ng Bluetooth para mahanap ang mga telepono sa paligid mo.</string>
+    <string name="first_hop_live_action">I-on ang chat sa malapit</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mensahe mula sa %2$d tao</string>
@@ -598,14 +623,12 @@
     <string name="section_on_location">Nasa lokasyon</string>
     <string name="section_teleported_in">Nag-teleport papunta rito</string>
 
-    <string name="location_permission_denied">Hindi pinayagan ang lokasyon. I-enable ito sa mga setting para magamit ang mga channel ng lokasyon.</string>
 
     <string name="finding_nearby_channels">Naghahanap ng mga kalapit na channel…</string>
     <string name="bookmarked">Mga naka-bookmark</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleport</string>
     <string name="disable_location_services">Alisin ang access sa lokasyon</string>
-    <string name="enable_location_services">I-enable ang mga serbisyo ng lokasyon</string>
     <string name="location_level_block">Bloke</string>
     <string name="location_level_neighborhood">Barangay</string>
     <string name="location_level_city">Lungsod</string>
@@ -845,17 +868,10 @@
     <string name="debug_role_client">Bilang client (kami ang kumokonekta)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">Piliin ang “Payagan sa lahat ng oras” sa susunod na screen.</string>
     <string name="open_location_settings">Buksan ang mga setting ng lokasyon</string>
-    <string name="location_services_unavailable">Hindi available ang mga serbisyo ng lokasyon</string>
-    <string name="enable_bluetooth">I-enable ang Bluetooth</string>
-    <string name="bluetooth_not_supported">Hindi suportado ang Bluetooth</string>
-    <string name="continue_btn">Magpatuloy</string>
-    <string name="initializing_mesh_network">Inihahanda ang mesh network</string>
     <string name="setup_not_complete">Hindi kumpleto ang setup</string>
     <string name="try_again">Subukan ulit</string>
     <string name="open_settings">Buksan ang mga setting</string>
-    <string name="grant_permissions">Magbigay ng pahintulot</string>
     <string name="you_suffix">" (ikaw)"</string>
     <string name="type_a_message_placeholder">Mag-type ng mensahe…</string>
     <string name="mention">Banggitin</string>
@@ -885,20 +901,6 @@
     <string name="cd_pause_voice">I-pause</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Walang pag-track. Offline ang mga Bluetooth chat; gumagamit ng internet ang mga geohash chat.</string>
-    <string name="location_privacy_note">Hindi kailanman sinusubaybayan ng bitchat ang lokasyon mo.</string>
-    <string name="perm_granted">Pinayagan</string>
-    <string name="perm_nearby_devices_desc">Makipag-chat sa mga malapit sa iyo gamit ang Bluetooth.</string>
-    <string name="perm_location_desc">Kailangan ito ng Android para mag-scan ng mga Bluetooth device.</string>
-    <string name="perm_wifi_aware_desc">Makipag-chat sa mga malapit sa iyo gamit ang Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Maghanap ng mga tao habang nakasara ang app.</string>
-    <string name="perm_notifications_desc">Malaman kapag may natanggap kang pribadong mensahe.</string>
-    <string name="perm_background_activity_desc">Panatilihin ang mga koneksyon sa mesh habang nakasara ang app.</string>
-    <string name="perm_type_nearby_devices">Mga kalapit na device</string>
-    <string name="perm_type_precise_location">Eksaktong lokasyon</string>
-    <string name="perm_type_background_location">Lokasyon sa background</string>
-    <string name="perm_type_notifications">Mga notification</string>
-    <string name="perm_type_background_activity">Aktibidad sa background</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Ilagay ang password ng channel</string>
@@ -917,7 +919,6 @@
         <item quantity="other">%d tao</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Inirerekomenda ang Bluetooth</string>
     <string name="about_language">Wika</string>
     <string name="about_app_language">Wika ng app</string>
     <string name="about_system_default">Default ng system</string>
@@ -959,6 +960,27 @@
     <string name="walkie_a11y_previous_channel">Nakaraang channel</string>
     <string name="walkie_alone_title">Wala pang taong abot ng signal</string>
     <string name="walkie_alone_hint">Hilingin sa isang taong malapit na buksan ang bitchat. Puwede ka nang magsalita kapag lumitaw siya.</string>
+    <string name="nearby_card_title">I-on ang chat sa malapit</string>
+    <string name="nearby_card_body">Mag-message sa mga taong nasa paligid mo gamit ang Bluetooth. Hindi kailangan ng internet.</string>
+    <string name="nearby_card_location_note">Kailangan din ng Android ang access sa lokasyon para makahanap ng mga Bluetooth device. Hindi ka kailanman sinusubaybayan ng bitchat.</string>
+    <string name="nearby_off">Naka-off ang chat sa malapit</string>
+    <string name="nearby_bluetooth_off">Naka-off ang Bluetooth</string>
+    <string name="nearby_location_off">Naka-off ang lokasyon</string>
+    <string name="turn_on">I-on</string>
+    <string name="location_use_precise">Gamitin ang eksaktong lokasyon</string>
+    <string name="location_approximate_desc">Tinatayang lokasyon lang ito, kaya maaaring mali ang maliliit na channel.</string>
+    <string name="not_now">Hindi ngayon</string>
+    <string name="prompt_notifications">Gusto mo bang malaman kapag sumagot si %1$s?</string>
+    <string name="prompt_notifications_group">Gusto mo bang malaman kapag may sumulat sa %1$s?</string>
+    <string name="prompt_notifications_messages">Gusto mo bang malaman kapag nag-message sa iyo si %1$s?</string>
+    <string name="prompt_notifications_mentions">Gusto mo bang malaman kapag may nag-mention sa iyo?</string>
+    <string name="prompt_notifications_crew">Gusto mo bang malaman kapag may nangangailangan ng tulong sa %1$s?</string>
+    <string name="prompt_background_activity">Manatiling naaabot kapag nakasara ang bitchat?</string>
+    <string name="location_find_chats_desc">Humanap ng mga chat sa paligid mo</string>
+    <string name="permissions_title">Mga Pahintulot</string>
+    <string name="permission_settings_hint">I-tap ang Mga Pahintulot, tapos %1$s</string>
+    <string name="notifications_off">Naka-off ang mga notification</string>
+    <string name="background_restricted">Maaaring ihinto ng Android ang bitchat kapag nakasara ito</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh bridge</string>
     <string name="about_mesh_bridge_desc">Pinagdurugtong ang mga grupo ng magkakalapit na phone gamit ang internet, at pinapayagan ang mga phone na walang internet na gumamit ng mga channel ng lokasyon</string>
@@ -1031,9 +1053,6 @@
     <string name="composer_recording_failed">Hindi gumana ang pag-record. Subukan muli.</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">Naka-off ang lokasyon</string>
-    <string name="location_off_text">Hindi makikita ang mga bagong tao sa malapit.</string>
-    <string name="location_turn_on">I-on</string>
     <string name="channel_leave_title">Umalis sa %1$s?</string>
     <string name="channel_leave_text">Buburahin sa device na ito ang mga mensahe nito. Puwede kang sumali ulit mamaya.</string>
     <string name="verify_remove_title">Alisin ang pag-verify?</string>
@@ -1088,8 +1107,6 @@
     <string name="hotspot_error_busy">Ginagamit ngayon ang Wi-Fi Direct. Subukan muli mamaya.</string>
     <string name="hotspot_error_unavailable">Hindi available ang Wi-Fi Direct. I-off at i-on ang Wi-Fi, saka subukan muli.</string>
     <string name="hotspot_error_failed">Hindi masimulan ang hotspot. Subukan muli.</string>
-    <string name="startup_error_permissions_revoked">May mga pahintulot na inalis. Payagan muli ang mga ito para magpatuloy.</string>
-    <string name="startup_error_permissions_needed">Kailangan ng bitchat ang Bluetooth at lokasyon. Payagan ang mga ito sa Settings.</string>
     <string name="startup_error_failed">Hindi masimulan ang bitchat. Subukan muli.</string>
     <string name="composer_talking_now">Nagsasalita ngayon si %1$s</string>
     <string name="cd_mention_person">Banggitin si %1$s</string>
