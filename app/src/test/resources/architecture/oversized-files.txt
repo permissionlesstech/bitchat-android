@@ -9,7 +9,6 @@
 873 wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt
 871 app/src/main/java/com/bitchat/android/ui/ChatScreen.kt
 824 app/src/main/java/com/bitchat/android/ui/GroupSheets.kt
-796 core/mesh/src/main/java/com/bitchat/android/noise/NoiseSessionManager.kt
 750 app/src/main/java/com/bitchat/android/ui/ChatHeader.kt
 737 wear/src/main/java/com/bitchat/watch/MainActivity.kt
 728 app/src/main/java/com/bitchat/android/ui/reactions/emoji/EmojiPickerSheet.kt
