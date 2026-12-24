@@ -97,3 +97,11 @@ bridges, and vendored Noise code are excluded from first-party coverage metrics.
 The [composer panic regression](composer-panic-test.md) runs locally in a
 disposable emulator with a separate installation and blocked external egress.
 This destructive UI suite is opt-in; default JVM and CI commands do not execute it.
+
+## File size
+
+`FileSizeTest` fails when a source file under `src/main` or `src/debug` passes 600 lines. The
+files that were longer when the limit was added are listed in
+`app/src/test/resources/architecture/oversized-files.txt` with the size they may not exceed.
+Split a file by responsibility instead of raising its number, and drop it from the list once it
+fits.
