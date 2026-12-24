@@ -58,10 +58,10 @@ private const val QuoteInsetAlpha = 0.55f
  * author when it is on screen, or a neutral tone for someone who is not.
  */
 @Composable
-fun quoteAccentColor(quotedSender: String, quoted: BitchatMessage?, isOwnName: Boolean): Color {
+fun quoteAccentColor(quoted: BitchatMessage?, isOwn: Boolean): Color {
     val palette = LocalPaperPalette.current
     return when {
-        isOwnName -> palette.accentOrange
+        isOwn -> palette.accentOrange
         quoted != null -> colorForPeer(peerIdentityForMessage(quoted), palette)
         else -> palette.inkMuted
     }

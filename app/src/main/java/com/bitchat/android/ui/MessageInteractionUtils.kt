@@ -6,24 +6,6 @@ import androidx.core.net.toUri
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageReactionCodec
-
-internal fun BitchatMessage.isFromSelf(
-    currentUserNickname: String,
-    myPeerId: String,
-): Boolean {
-    val peerId = senderPeerID
-    if (peerId != null && !peerId.startsWith("geohash:")) {
-        return peerId == myPeerId
-    }
-    return sender == currentUserNickname ||
-        sender.startsWith("$currentUserNickname#")
-}
-
-/** A line of the app itself in a public chat. Anyone can go by "system", but they have an ID. */
-internal val BitchatMessage.isStatusLine: Boolean
-    get() = sender == MessageReactionCodec.SYSTEM_SENDER && senderPeerID == null
 
 internal fun normalizeMessageUrl(rawUrl: String): String =
     if (

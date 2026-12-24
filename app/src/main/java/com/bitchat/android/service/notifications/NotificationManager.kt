@@ -1,8 +1,6 @@
 package com.bitchat.android.service.notifications
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager as AndroidNotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -58,10 +56,10 @@ class NotificationManager(
 
     companion object {
         private const val TAG = "NotificationManager"
-        private const val CHANNEL_ID = "bitchat_dm_notifications"
-        private const val GEOHASH_CHANNEL_ID = "bitchat_geohash_notifications"
-        internal const val CREW_CHECK_IN_CHANNEL_ID = "bitchat_crew_checkin_notifications"
-        internal const val PLACE_FEED_CHANNEL_ID = "bitchat_place_feed_notifications"
+        private val CHANNEL_ID = AppNotificationChannel.DirectMessages.id
+        private val GEOHASH_CHANNEL_ID = AppNotificationChannel.Geohash.id
+        internal val CREW_CHECK_IN_CHANNEL_ID = AppNotificationChannel.CrewCheckIns.id
+        internal val PLACE_FEED_CHANNEL_ID = AppNotificationChannel.PlaceFeed.id
         private const val GROUP_KEY_DM = "bitchat_dm_group"
         private const val GROUP_KEY_GEOHASH = "bitchat_geohash_group"
         private const val NOTIFICATION_REQUEST_CODE = 1000
@@ -195,9 +193,6 @@ class NotificationManager(
         }
     }
 
-    private val systemNotificationManager =
-        context.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager
-    
     // Track pending notifications per sender to enable grouping
     private val pendingNotifications = ConcurrentHashMap<String, MutableList<PendingNotification>>()
     private val pendingGeohashNotifications = ConcurrentHashMap<String, MutableList<GeohashNotification>>()
@@ -237,65 +232,16 @@ class NotificationManager(
 
     init {
         synchronized(liveManagers) { liveManagers.add(this) }
-        createNotificationChannel()
+        createNotificationChannels()
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // DM notifications channel
-            val dmName = text(R.string.notification_channel_direct_messages)
-            val dmDescriptionText =
-                text(R.string.notification_channel_direct_messages_description)
-            val dmImportance = AndroidNotificationManager.IMPORTANCE_HIGH
-            val dmChannel = NotificationChannel(CHANNEL_ID, dmName, dmImportance).apply {
-                description = dmDescriptionText
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(dmChannel)
-
-            // Geohash notifications channel
-            val geohashName = text(R.string.notification_channel_geohash)
-            val geohashDescriptionText =
-                text(R.string.notification_channel_geohash_description)
-            val geohashImportance = AndroidNotificationManager.IMPORTANCE_HIGH
-            val geohashChannel = NotificationChannel(GEOHASH_CHANNEL_ID, geohashName, geohashImportance).apply {
-                description = geohashDescriptionText
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(geohashChannel)
-
-            // Crew Radar check-in & SOS notifications channel
-            val crewName = text(R.string.notification_channel_crew_check_ins)
-            val crewDescriptionText =
-                text(R.string.notification_channel_crew_check_ins_description)
-            val crewChannel = NotificationChannel(
-                CREW_CHECK_IN_CHANNEL_ID,
-                crewName,
-                AndroidNotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = crewDescriptionText
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(crewChannel)
-
-            // Place Feed notifications channel
-            val placeFeedName = text(R.string.notification_channel_place_feed)
-            val placeFeedDescription =
-                text(R.string.notification_channel_place_feed_description)
-            val placeFeedChannel = NotificationChannel(
-                PLACE_FEED_CHANNEL_ID,
-                placeFeedName,
-                AndroidNotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = placeFeedDescription
-                enableVibration(true)
-                setShowBadge(true)
-            }
-            systemNotificationManager.createNotificationChannel(placeFeedChannel)
-        }
+    private fun createNotificationChannels() {
+        listOf(
+            AppNotificationChannel.DirectMessages,
+            AppNotificationChannel.Geohash,
+            AppNotificationChannel.CrewCheckIns,
+            AppNotificationChannel.PlaceFeed,
+        ).forEach { channel -> channel.create(context) { text(it) } }
     }
 
     private fun text(resId: Int, vararg args: Any): String = resolveString(resId, args)

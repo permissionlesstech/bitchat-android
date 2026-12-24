@@ -22,6 +22,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.RemoteMediaReference
 import java.io.File
 import java.util.Date
@@ -108,7 +109,7 @@ class MediaMessageMotionTest {
         messages = messages.dropLast(1) + edit(messages.last())
     }
 
-    private fun media(type: BitchatMessageType, sender: String = "me", status: DeliveryStatus? = null): BitchatMessage {
+    private fun media(type: BitchatMessageType, mine: Boolean = true, status: DeliveryStatus? = null): BitchatMessage {
         val name = when (type) {
             BitchatMessageType.Audio -> "note.m4a"
             BitchatMessageType.Image -> "photo.jpg"
@@ -116,8 +117,9 @@ class MediaMessageMotionTest {
         }
         val file = File(files.root, name).apply { writeBytes(ByteArray(12_000)) }
         return BitchatMessage(
-            id = "media", sender = sender, content = file.path, type = type,
-            timestamp = Date(21_000), deliveryStatus = status
+            id = "media", sender = if (mine) "me" else "bob", content = file.path, type = type,
+            timestamp = Date(21_000), deliveryStatus = status,
+            author = if (mine) MessageAuthor.Me else MessageAuthor.Other
         )
     }
 
@@ -169,7 +171,7 @@ class MediaMessageMotionTest {
     @Test
     fun `received media grows into what was loaded`() {
         setContent()
-        val photo = media(BitchatMessageType.Image, sender = "bob")
+        val photo = media(BitchatMessageType.Image, mine = false)
         ImageBoundsCache.put(photo.content, 400, 300)
         val reference = RemoteMediaReference(
             url = "https://media.invalid/" + "a".repeat(64),

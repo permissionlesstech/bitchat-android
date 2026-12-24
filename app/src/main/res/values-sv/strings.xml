@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">gruppens skapare är alltid administratör</string>
     <string name="group_unavailable">den här privata gruppen är inte tillgänglig</string>
     <string name="group_send_failed">meddelandet kunde inte krypteras</string>
+    <string name="group_message_too_long">inte skickat: meddelandet är för långt för en privat grupp</string>
     <string name="message_not_delivered_retry">Inte levererat · Tryck för att försöka igen</string>
     <string name="media_retry_file_gone">Det går inte att skicka igen: filen finns inte kvar på telefonen.</string>
     <string name="group_message_not_delivered">Inte levererat</string>
@@ -1106,6 +1107,7 @@
     <string name="cmd_unknown">okänt kommando: %1$s. skriv / för att se alla kommandon</string>
     <string name="channel_join_protected">det gick inte att gå med i %1$s: kanaler med lösenord fungerar inte än</string>
     <string name="channel_send_protected">inte skickat: du kan inte skriva i kanaler med lösenord än</string>
+    <string name="geohash_not_sent_location">inte skickat: din plats är inte längre tillgänglig. slå på plats eller teleportera till den platsen för att skriva där</string>
     <string name="chat_blocked_person">du har blockerat %1$s. häv blockeringen för att skriva</string>
     <string name="cmd_blocked">%1$s är nu blockerad</string>
     <string name="cmd_unblocked">%1$s är inte längre blockerad</string>

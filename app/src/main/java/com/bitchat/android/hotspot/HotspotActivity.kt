@@ -1,6 +1,7 @@
 package com.bitchat.android.hotspot
 
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -14,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -91,7 +91,7 @@ import java.io.File
  * Activity for managing Wi-Fi P2P hotspot for offline APK sharing.
  * Pure Compose implementation, no fragments.
  */
-class HotspotActivity : ComponentActivity() {
+class HotspotActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_APK_PATH = "apk_path"

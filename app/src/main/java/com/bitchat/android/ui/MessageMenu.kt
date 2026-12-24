@@ -3,7 +3,6 @@ package com.bitchat.android.ui
 import com.bitchat.android.model.remoteMedia
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -190,10 +189,9 @@ internal fun messageMenuActions(
         onClick = { saveToDownloads(context, message.content.trim()) },
         icon = PaperIcons.Download
     ) else null
-    val myNickname by viewModel.nickname.collectAsState()
     if (onBlock == null ||
-        message.isStatusLine ||
-        message.isFromSelf(myNickname, viewModel.myPeerID)
+        message.isAppNotice ||
+        message.isFromSelf(viewModel.myPeerID)
     ) {
         return listOfNotNull(reply, copy, save)
     }

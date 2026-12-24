@@ -27,7 +27,6 @@ import java.text.SimpleDateFormat
 @Composable
 internal fun MediaMessageItem(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     timeFormatter: SimpleDateFormat,
     showSender: Boolean,
@@ -41,10 +40,9 @@ internal fun MediaMessageItem(
     val isRemote = remember(message.type, message.content) { message.remoteMedia != null }
     val onLongPress: (() -> Unit)? = onMessageLongPress?.let { { it(message) } }
     val onCancelSend: (() -> Unit)? =
-        if (message.canCancelSend(currentUserNickname)) ({ onCancelTransfer?.invoke(message) }) else null
+        if (message.canCancelSend(myPeerID)) ({ onCancelTransfer?.invoke(message) }) else null
     PaperMessageFrame(
         message = message,
-        currentUserNickname = currentUserNickname,
         myPeerID = myPeerID,
         showSender = showSender,
         timeFormatter = timeFormatter,

@@ -165,8 +165,7 @@ internal interface GroupEnvironment {
 internal fun GroupEnvironment.addGroupSystemMessage(conversationID: String, text: String) {
     appendMessage(
         conversationID,
-        BitchatMessage(
-            sender = "system",
+        BitchatMessage.appNotice(
             content = text,
             timestamp = java.util.Date(nowMs),
             isPrivate = true

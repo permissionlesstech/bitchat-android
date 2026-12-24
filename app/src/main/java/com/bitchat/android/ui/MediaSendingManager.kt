@@ -14,6 +14,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.OutgoingMediaFileName
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
@@ -173,12 +174,7 @@ class MediaSendingManager(
 
     /** Says [text] in the conversation something could not be sent to. */
     private fun addNotice(toPeerIDOrNull: String?, channelOrNull: String?, text: String) {
-        val notice = BitchatMessage(
-            sender = "system",
-            content = text,
-            timestamp = Date(),
-            isRelay = false
-        )
+        val notice = BitchatMessage.appNotice(text)
         when {
             toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, notice)
             channelOrNull != null -> messageManager.addChannelMessage(channelOrNull, notice)
@@ -321,8 +317,12 @@ class MediaSendingManager(
         walkieOptions: WalkieMediaSendOptions? = null
     ) {
         scope.launch {
-            readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType, walkieOptions)
-            onDone()
+            try {
+                readAndSend(toPeerIDOrNull, channelOrNull, filePath, nameAndMimeType, walkieOptions)
+            } finally {
+                // Text that was typed along with a photo waits for this.
+                onDone()
+            }
         }
     }
 
@@ -764,11 +764,8 @@ class MediaSendingManager(
     private fun addPrivateMediaSystemMessage(peerID: String, text: String) {
         messageManager.addPrivateMessageNoUnread(
             peerID,
-            BitchatMessage(
-                sender = "system",
+            BitchatMessage.appNotice(
                 content = text,
-                timestamp = Date(),
-                isRelay = false,
                 isPrivate = true,
                 senderPeerID = peerID
             )
@@ -872,7 +869,8 @@ class MediaSendingManager(
             senderPeerID = meshService.myPeerID,
             // Under way from the start, so its card first appears the way it looks while sending.
             deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
-            wireMessageID = wireMessageID
+            wireMessageID = wireMessageID,
+            author = MessageAuthor.Me
         )
         if (!messageManager.addPrivateMessageDurably(conversationID, message, forceRead = true)) {
             retried?.let {
@@ -929,7 +927,8 @@ class MediaSendingManager(
             senderPeerID = meshService.myPeerID,
             channel = channelOrNull,
             // Under way from the start, so its card first appears the way it looks while sending.
-            deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100)
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
+            author = MessageAuthor.Me
         )
         
         replacedMessageID?.let(messageManager::removeMessageById)

@@ -4,6 +4,7 @@ import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.mesh.PeerFingerprintManager
@@ -120,7 +121,8 @@ class PrivateChatManager(
             isPrivate = true,
             recipientNickname = recipientNickname,
             senderPeerID = myPeerID,
-            deliveryStatus = DeliveryStatus.Sending
+            deliveryStatus = DeliveryStatus.Sending,
+            author = MessageAuthor.Me
         )
 
         messageManager.addPrivateMessage(conversationID, message)
@@ -157,10 +159,12 @@ class PrivateChatManager(
             isPrivate = true,
             recipientNickname = recipientNickname,
             senderPeerID = myPeerID,
-            deliveryStatus = DeliveryStatus.Sending
+            deliveryStatus = DeliveryStatus.Sending,
+            author = MessageAuthor.Me
         )
 
         if (!messageManager.addPrivateMessageDurably(conversationID, message, forceRead = true)) {
+            replyToCommand(strings.get(R.string.media_not_sent))
             return false
         }
         onSendMessage(content, conversationID, recipientNickname ?: "", message.id)

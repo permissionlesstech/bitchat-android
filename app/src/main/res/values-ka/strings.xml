@@ -82,6 +82,7 @@
     <string name="group_cannot_demote_creator">ჯგუფის შემქმნელი ყოველთვის ადმინია</string>
     <string name="group_unavailable">ეს პირადი ჯგუფი მიუწვდომელია</string>
     <string name="group_send_failed">შეტყობინების დაშიფვრა ვერ მოხერხდა</string>
+    <string name="group_message_too_long">არ გაიგზავნა: შეტყობინება ძალიან გრძელია პირადი ჯგუფისთვის</string>
     <string name="message_not_delivered_retry">არ მიეწოდა · შეეხეთ ხელახლა საცდელად</string>
     <string name="media_retry_file_gone">ხელახლა ვერ გაიგზავნება: ფაილი ამ ტელეფონზე აღარ არის.</string>
     <string name="group_message_not_delivered">არ მიეწოდა</string>
@@ -1106,6 +1107,7 @@
     <string name="cmd_unknown">უცნობი ბრძანება: %1$s. ყველა ბრძანების სანახავად აკრიფეთ /</string>
     <string name="channel_join_protected">%1$s: შეერთება ვერ მოხერხდა, პაროლიანი არხები ჯერ არ მუშაობს</string>
     <string name="channel_send_protected">არ გაიგზავნა: პაროლიან არხებში წერა ჯერ არ შეიძლება</string>
+    <string name="geohash_not_sent_location">არ გაიგზავნა: თქვენი მდებარეობა აღარ არის ხელმისაწვდომი. იქ დასაწერად ჩართეთ მდებარეობა ან გადადით იმ ადგილას ტელეპორტით</string>
     <string name="chat_blocked_person">თქვენ დაბლოკეთ %1$s. მისაწერად მოხსენით ბლოკი</string>
     <string name="cmd_blocked">დაბლოკილია: %1$s</string>
     <string name="cmd_unblocked">ბლოკი მოხსნილია: %1$s</string>

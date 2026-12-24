@@ -823,23 +823,15 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
                 val notice = delegate?.favoriteNotice(control, peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
                     ?: return
-                val sys = com.bitchat.android.model.BitchatMessage(
-                    sender = "system",
-                    content = notice,
-                    timestamp = java.util.Date(),
-                    isRelay = false
-                )
+                val sys = com.bitchat.android.model.BitchatMessage.appNotice(notice)
                 delegate?.onMessageReceived(sys)
 
                 // Mirror the notice into the private conversation so it's visible while chatting
                 try {
                     val conversationID = com.bitchat.android.services.ContactDirectory
                         .canonicalConversationId(fromPeerID)
-                    val sysPrivate = com.bitchat.android.model.BitchatMessage(
-                        sender = "system",
+                    val sysPrivate = com.bitchat.android.model.BitchatMessage.appNotice(
                         content = notice,
-                        timestamp = java.util.Date(),
-                        isRelay = false,
                         isPrivate = true,
                         senderPeerID = conversationID
                     )

@@ -186,12 +186,7 @@ class ChannelManager(
         if (!isChannelPasswordProtected(channel)) return false
         addChannelMessage(
             channel,
-            BitchatMessage(
-                sender = "system",
-                content = strings.get(R.string.channel_send_protected),
-                timestamp = Date(),
-                isRelay = false
-            ),
+            BitchatMessage.appNotice(strings.get(R.string.channel_send_protected)),
             senderPeerID = null
         )
         return true

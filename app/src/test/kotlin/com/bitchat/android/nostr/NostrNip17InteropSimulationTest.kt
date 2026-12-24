@@ -23,7 +23,6 @@ import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager
-import com.bitchat.android.ui.isFromSelf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -645,7 +644,7 @@ class NostrNip17InteropSimulationTest {
         assertEquals("AndroidUser", mirrored.sender)
         // It stays outgoing after a nickname change, like messages sent from this device.
         assertEquals("1122334455667788", mirrored.senderPeerID)
-        assertTrue(mirrored.isFromSelf("RenamedUser", "1122334455667788"))
+        assertTrue(mirrored.isFromSelf("1122334455667788"))
         assertEquals(DeliveryStatus.Sent, mirrored.deliveryStatus)
         assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
         assertTrue(accountOutbound.isEmpty())

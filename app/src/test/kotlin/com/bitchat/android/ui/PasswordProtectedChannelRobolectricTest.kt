@@ -72,7 +72,7 @@ class PasswordProtectedChannelRobolectricTest {
             command,
             mesh,
             myPeerID,
-            { content, _, target, _ -> forwarded += content to target },
+            { content, _, target, _, _ -> forwarded += content to target },
             host = null
         )
     }
@@ -91,7 +91,7 @@ class PasswordProtectedChannelRobolectricTest {
 
     private fun timeline() = state.getChannelMessagesValue()[channel].orEmpty()
 
-    private fun userMessages() = timeline().filter { it.sender != "system" }
+    private fun userMessages() = timeline().filter { !it.isAppNotice }
 
     private fun assertRefusedVisibly() {
         assertTrue("nothing may reach the mesh: $forwarded", forwarded.isEmpty())

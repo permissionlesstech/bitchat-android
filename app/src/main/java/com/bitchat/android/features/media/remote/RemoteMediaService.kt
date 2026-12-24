@@ -42,7 +42,6 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 
 /** Progress of fetching one received file. A message without a state has not been asked for. */
@@ -211,10 +210,8 @@ class RemoteMediaService internal constructor(
         AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Failed(explanation))
         AppStateStore.addPrivateMessage(
             peerID = peerID,
-            msg = BitchatMessage(
-                sender = "system",
+            msg = BitchatMessage.appNotice(
                 content = context.getString(R.string.remote_media_not_sent, explanation),
-                timestamp = Date(),
                 isPrivate = true,
                 senderPeerID = peerID
             ),

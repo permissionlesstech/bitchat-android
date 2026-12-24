@@ -129,7 +129,7 @@ class WearMeshForegroundService : Service() {
 
     private fun handlePrivateMessage(message: BitchatMessage) {
         val senderPeerID = message.senderPeerID ?: return
-        if (message.sender == "system") return
+        if (message.isAppNotice) return
 
         if (!ReactionNotificationPolicy.shouldNotify(message, mesh.myPeerID)) return
 

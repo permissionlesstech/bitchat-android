@@ -1,9 +1,6 @@
 package com.bitchat.android.ui.media
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.media.MediaPlayer
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.getValue
@@ -11,6 +8,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.features.voice.VoiceSpeaker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +38,7 @@ internal interface VoiceNoteSound {
 
 /** The phone's speaker, shared with every other app. */
 internal fun interface VoiceNoteSpeaker {
-    /** Asks other apps to be quiet. [onLost] runs when one of them takes the speaker back. */
+    /** Asks other apps to be quiet. [onLost] runs when this note may not be heard any more. */
     fun take(onLost: () -> Unit): () -> Unit
 }
 
@@ -156,7 +154,8 @@ class VoiceNotePlayback internal constructor(
 
         private fun create(context: Context): VoiceNotePlayback {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-            val playback = VoiceNotePlayback(scope, systemSpeaker(context), ::openMediaPlayer)
+            val speaker = VoiceNoteSpeaker { onLost -> VoiceSpeaker.take(context, onLost) }
+            val playback = VoiceNotePlayback(scope, speaker, ::openMediaPlayer)
             // Someone talking live on the walkie-talkie is not talked over.
             scope.launch {
                 LiveVoiceManager.getInstance(context).playbackLevel.collect { if (it > 0f) playback.pause() }
@@ -166,27 +165,12 @@ class VoiceNotePlayback internal constructor(
     }
 }
 
-private val SpeechAttributes: AudioAttributes = AudioAttributes.Builder()
-    .setUsage(AudioAttributes.USAGE_MEDIA)
-    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-    .build()
-
-private fun systemSpeaker(context: Context) = VoiceNoteSpeaker { onLost ->
-    val audio = context.getSystemService(AudioManager::class.java)
-    val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-        .setAudioAttributes(SpeechAttributes)
-        .setOnAudioFocusChangeListener { change -> if (change < 0) onLost() }
-        .build()
-    audio?.requestAudioFocus(request)
-    ({ audio?.abandonAudioFocusRequest(request) })
-}
-
 /** Opening a file is a call into the media server, so it stays off the main thread. */
 private suspend fun openMediaPlayer(path: String): VoiceNoteSound = withContext(Dispatchers.IO) {
     val player = MediaPlayer()
     val end = CompletableDeferred<Unit>()
     try {
-        player.setAudioAttributes(SpeechAttributes)
+        player.setAudioAttributes(VoiceSpeaker.Attributes)
         player.setDataSource(path)
         // Made off a looper thread, the player reports back on the main one.
         player.setOnCompletionListener { end.complete(Unit) }

@@ -2,6 +2,7 @@ package com.bitchat.android.groups
 
 import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import java.util.Date
 import java.util.UUID
@@ -55,11 +56,13 @@ internal class GroupMessageDelivery(
      */
     private val awaitingRelays = mutableSetOf<String>()
 
-    /** Returns whether the message was accepted, so that a refused draft can be kept. */
+    /** Returns whether the message was accepted. If not, the group's chat says why. */
     fun send(content: String, conversationID: String): Boolean {
-        if (content.isBlank() ||
-            content.codePointCount(0, content.length) > MAX_CONTENT_LENGTH
-        ) {
+        if (content.isBlank()) return false
+        if (content.codePointCount(0, content.length) > MAX_CONTENT_LENGTH) {
+            environment.addGroupSystemMessage(
+                conversationID, environment.text(R.string.group_message_too_long)
+            )
             return false
         }
         val sealed = seal(conversationID, content, crew = null) ?: return false
@@ -369,7 +372,8 @@ internal class GroupMessageDelivery(
                 isPrivate = true,
                 recipientNickname = sealed.record.group.name,
                 senderPeerID = environment.myPeerID,
-                deliveryStatus = status
+                deliveryStatus = status,
+                author = MessageAuthor.Me
             )
         )
     }

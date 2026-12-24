@@ -28,8 +28,8 @@ internal val BitchatMessage.sendProgress: Float?
         ?.takeIf { it.total > 0 && it.reached < it.total }
         ?.let { it.reached.toFloat() / it.total }
 
-internal fun BitchatMessage.canCancelSend(currentUserNickname: String): Boolean =
-    sender == currentUserNickname && deliveryStatus is DeliveryStatus.PartiallyDelivered
+internal fun BitchatMessage.canCancelSend(myPeerID: String): Boolean =
+    isFromSelf(myPeerID) && deliveryStatus is DeliveryStatus.PartiallyDelivered
 
 /** The progress of a send as it is drawn. Read it while drawing; it changes on every frame. */
 @Stable

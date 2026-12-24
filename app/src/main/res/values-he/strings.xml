@@ -83,6 +83,7 @@
     <string name="group_cannot_demote_creator">מי שיצר את הקבוצה תמיד מנהל אותה</string>
     <string name="group_unavailable">הקבוצה הפרטית הזו לא זמינה</string>
     <string name="group_send_failed">לא ניתן להצפין את ההודעה</string>
+    <string name="group_message_too_long">לא נשלח: ההודעה ארוכה מדי לקבוצה פרטית</string>
     <string name="message_not_delivered_retry">לא נמסרה · יש להקיש כדי לנסות שוב</string>
     <string name="media_retry_file_gone">לא ניתן לשלוח שוב: הקובץ כבר לא נמצא בטלפון הזה.</string>
     <string name="group_message_not_delivered">לא נמסרה</string>
@@ -1117,6 +1118,7 @@
     <string name="cmd_unknown">פקודה לא מוכרת: %1$s. הקלדת / מציגה את כל הפקודות</string>
     <string name="channel_join_protected">לא ניתן להצטרף אל %1$s: ערוצים עם סיסמה עדיין לא פועלים</string>
     <string name="channel_send_protected">לא נשלח: עדיין אי אפשר לכתוב בערוצים עם סיסמה</string>
+    <string name="geohash_not_sent_location">לא נשלח: המיקום שלך כבר לא זמין. כדי לכתוב שם, צריך להפעיל את המיקום או לעבור לשם בטלפורט</string>
     <string name="chat_blocked_person">חסמת את %1$s. כדי לכתוב צריך לבטל את החסימה</string>
     <string name="cmd_blocked">%1$s בחסימה מעכשיו</string>
     <string name="cmd_unblocked">החסימה של %1$s בוטלה</string>

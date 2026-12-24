@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -393,6 +394,40 @@ class AppStateStoreTest {
             AppStateStore.privateMessages.value.getValue("peer-a").map { it.id }
         )
     }
+
+    @Test
+    fun `someone who takes our nickname is still somebody else`() {
+        AppStateStore.setNickname("me")
+
+        AppStateStore.addPrivateMessage("peer-a", from("peer-a", sender = "me"))
+
+        assertEquals(mapOf("peer-a" to 1), AppStateStore.unreadPrivateMessageCounts.value)
+        assertEquals("me", AppStateStore.privateConversationDisplayNames.value["peer-a"])
+    }
+
+    @Test
+    fun `a message we sent under an earlier name does not name the chat`() {
+        // As an older version stored it: nothing says that it is ours.
+        AppStateStore.addPrivateMessage("peer-a", from("my-peer-id", sender = "earlier"), forceRead = true)
+        AppStateStore.setNickname("me")
+
+        runBlocking {
+            AppStateStore.addPrivateMessageDurably(
+                "peer-a", from("my-peer-id", sender = "me").copy(author = MessageAuthor.Me), forceRead = false
+            )
+        }
+
+        assertEquals(null, AppStateStore.privateConversationDisplayNames.value["peer-a"])
+        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
+    }
+
+    private fun from(senderPeerID: String, sender: String) = BitchatMessage(
+        sender = sender,
+        content = "synthetic",
+        timestamp = Date(1),
+        isPrivate = true,
+        senderPeerID = senderPeerID
+    )
 
     @Test
     fun `long lived process applies the same bounded private history policy`() {

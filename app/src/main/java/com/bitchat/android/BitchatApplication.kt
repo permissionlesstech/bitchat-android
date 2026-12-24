@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import com.bitchat.android.language.LocalizedApplication
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorAppBackground
@@ -23,7 +24,7 @@ import javax.inject.Inject
  * Main application class for bitchat Android
  */
 @HiltAndroidApp
-class BitchatApplication : Application() {
+class BitchatApplication : LocalizedApplication() {
 
     @Inject lateinit var powerManager: Lazy<PowerManager>
     @Inject lateinit var torAppBackground: Lazy<TorAppBackground>
