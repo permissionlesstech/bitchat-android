@@ -994,6 +994,23 @@
     <string name="cd_bridged_message">மெஷ் பிரிட்ஜ் வழியாக வந்தது</string>
     <string name="cd_bridged_peers">பிரிட்ஜுக்கு அப்பால் %1$d பேர்</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">bitchat-ஐப் பதிவிறக்கவும்</string>
+    <string name="hotspot_page_subtitle">பாதுகாப்பான மெஷ் செய்தியனுப்பல்</string>
+    <string name="hotspot_page_version">பதிப்பு</string>
+    <string name="hotspot_page_version_unknown">தெரியாதது</string>
+    <string name="hotspot_page_size">அளவு</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_steps_title">நிறுவும் வழிமுறைகள்</string>
+    <string name="hotspot_page_step_1">மேலே உள்ள பதிவிறக்கப் பொத்தானைத் தட்டவும்</string>
+    <string name="hotspot_page_step_2">பதிவிறக்கம் முடியும் வரை காத்திருக்கவும்</string>
+    <string name="hotspot_page_step_3">பதிவிறக்கிய APK கோப்பைத் திறக்கவும்</string>
+    <string name="hotspot_page_step_4">கேட்கப்பட்டால், உங்கள் உலாவிக்கு \"தெரியாத ஆப்ஸ்களை நிறுவுதல்\" என்பதை இயக்கவும்</string>
+    <string name="hotspot_page_step_5">நிறுவுவதற்கான வழிமுறைகளைப் பின்பற்றவும்</string>
+    <string name="hotspot_page_note_title">குறிப்பு:</string>
+    <string name="hotspot_page_note_body">bitchat ஏற்கெனவே இருந்தால், இந்தப் பதிப்பை நிறுவும் முன் அதை நிறுவல்நீக்க வேண்டியிருக்கலாம். தேவைப்பட்டால் உங்கள் தரவைக் காப்புப் பிரதி எடுக்கவும்.</string>
+    <string name="hotspot_page_apk_missing">APK கோப்பு இல்லை</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat-ஐப் பகிர்</string>
     <string name="hotspot_intro_title">ஆஃப்லைன் ஆப் பகிர்வு</string>

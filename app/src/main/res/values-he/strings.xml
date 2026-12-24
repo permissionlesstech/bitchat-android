@@ -1005,6 +1005,23 @@
     <string name="cd_bridged_message">הגיעה דרך גשר mesh</string>
     <string name="cd_bridged_peers">אנשים מעבר לגשר: %1$d</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">הורדת bitchat</string>
+    <string name="hotspot_page_subtitle">הודעות מאובטחות ברשת mesh</string>
+    <string name="hotspot_page_version">גרסה</string>
+    <string name="hotspot_page_version_unknown">לא ידועה</string>
+    <string name="hotspot_page_size">גודל</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_steps_title">הוראות התקנה</string>
+    <string name="hotspot_page_step_1">יש להקיש על כפתור ההורדה שלמעלה</string>
+    <string name="hotspot_page_step_2">יש להמתין לסיום ההורדה</string>
+    <string name="hotspot_page_step_3">יש לפתוח את קובץ ה-APK שהורד</string>
+    <string name="hotspot_page_step_4">אם מופיעה בקשה, יש להפעיל ״התקנת אפליקציות לא מוכרות״ עבור הדפדפן</string>
+    <string name="hotspot_page_step_5">יש לפעול לפי הוראות ההתקנה במסך</string>
+    <string name="hotspot_page_note_title">לתשומת לבך:</string>
+    <string name="hotspot_page_note_body">אם bitchat כבר מותקנת, ייתכן שיהיה צורך להסיר אותה לפני התקנת הגרסה הזו. במקרה הצורך, כדאי לגבות את הנתונים.</string>
+    <string name="hotspot_page_apk_missing">קובץ ה-APK לא נמצא</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">שיתוף bitchat</string>
     <string name="hotspot_intro_title">שיתוף האפליקציה ללא אינטרנט</string>

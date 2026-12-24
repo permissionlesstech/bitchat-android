@@ -994,6 +994,23 @@
     <string name="cd_bridged_message">Mesh zubi batetik iritsi da</string>
     <string name="cd_bridged_peers">%1$d pertsona zubiaz bestaldean</string>
 
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Deskargatu bitchat</string>
+    <string name="hotspot_page_subtitle">Mesh mezularitza segurua</string>
+    <string name="hotspot_page_version">Bertsioa</string>
+    <string name="hotspot_page_version_unknown">Ezezaguna</string>
+    <string name="hotspot_page_size">Tamaina</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_steps_title">Instalatzeko argibideak</string>
+    <string name="hotspot_page_step_1">Sakatu goiko deskargatzeko botoia</string>
+    <string name="hotspot_page_step_2">Itxaron deskarga amaitu arte</string>
+    <string name="hotspot_page_step_3">Ireki deskargatutako APK fitxategia</string>
+    <string name="hotspot_page_step_4">Eskatzen bazaizu, gaitu “Instalatu aplikazio ezezagunak” zure nabigatzailerako</string>
+    <string name="hotspot_page_step_5">Jarraitu instalazioaren urratsei</string>
+    <string name="hotspot_page_note_title">Oharra:</string>
+    <string name="hotspot_page_note_body">Lehendik bitchat instalatuta badaukazu, baliteke bertsio hau instalatu aurretik desinstalatu behar izatea. Behar izanez gero, egin zure datuen babeskopia.</string>
+    <string name="hotspot_page_apk_missing">Ez da aurkitu APK fitxategia</string>
+
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Partekatu bitchat</string>
     <string name="hotspot_intro_title">Partekatu aplikazioa lineaz kanpo</string>
