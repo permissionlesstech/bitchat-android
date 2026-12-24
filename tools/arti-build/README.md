@@ -43,7 +43,12 @@ committed libraries.
    Rust.
 5. Run `tools/arti-build/rebuild-in-container.sh` twice from clean generated
    state and confirm `tools/arti-build/SHA256SUMS` is unchanged.
-6. Run the Android tests and the two-build release comparison described in
+6. `TorConnectOutcome` in `:core:tor` reads the outcome of each connect from the
+   log lines written by `src/lib.rs`, including the `Debug` form of Arti's error.
+   Arti does not promise to keep that form stable, so compare it with
+   `arti-client/src/err.rs`, `tor-circmgr/src/err.rs` and
+   `tor-proto/src/util/err.rs` in the new release.
+7. Run the Android tests and the two-build release comparison described in
    [`docs/reproducible-builds.md`](../../docs/reproducible-builds.md).
 
 Do not build release native libraries with an unpinned local NDK or Rust

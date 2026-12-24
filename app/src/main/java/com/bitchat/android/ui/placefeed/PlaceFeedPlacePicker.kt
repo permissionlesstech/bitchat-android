@@ -191,13 +191,7 @@ internal fun PlaceFeedPlacePicker(
                     when {
                         !locationAvailable -> EnableLocationRow(
                             title = stringResource(R.string.place_feed_enable_location),
-                            subtitle = stringResource(
-                                when (locationBlocker) {
-                                    PlaceFeedLocationBlocker.NONE -> R.string.place_feed_enable_location_desc
-                                    PlaceFeedLocationBlocker.PERMISSION_BLOCKED -> R.string.open_settings
-                                    PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF -> R.string.open_location_settings
-                                }
-                            ),
+                            subtitle = stringResource(locationBlocker.description),
                             onClick = onEnableLocation
                         )
                         nearby.isEmpty() -> LoadingRow(

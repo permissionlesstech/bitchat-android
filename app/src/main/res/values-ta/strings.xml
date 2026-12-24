@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu கட்டணம்</string>
     <string name="cashu_copy_token">டோக்கனை நகலெடு</string>
     <string name="cashu_redeem_wallet">வாலட்டில் பணமாக்கு</string>
-    <string name="cashu_redeem_web">இணையத்தில் பணமாக்கு</string>
+    <string name="cashu_no_wallet_title">Cashu வாலட் எதுவும் இல்லை</string>
+    <string name="cashu_no_wallet_message">Cashu-ஐ ஆதரிக்கும் வாலட் செயலியை நிறுவுங்கள், அல்லது டோக்கனை நகலெடுத்து வேறு இடத்தில் பணமாக்குங்கள். டோக்கன் வைத்திருக்கும் எவரும் அதைச் செலவிடலாம்.</string>
     <string name="cashu_ticket_label">இ-கேஷ்</string>
     <string name="nickname_hint">புனைப்பெயர்</string>
     <string name="channel_password_hint">கடவுச்சொல்</string>
@@ -95,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s SOS அனுப்பினார்</string>
     <string name="crew_alert_need_help">%1$s-க்கு உதவி தேவை</string>
-    <string name="crew_alert_share_to_see">வழியைப் பார்க்க உங்கள் இருப்பிடத்தைப் பகிரவும்.</string>
+    <string name="crew_alert_show_position">வழியைப் பார்க்க என் இருப்பிடத்தைக் காட்டு</string>
+    <string name="crew_show_position">என் இருப்பிடத்தைக் காட்டு</string>
+    <string name="crew_show_position_note">இந்த ஃபோனில் மட்டும். பகிரப்படாது.</string>
+    <string name="crew_offer_share_title">உங்கள் இருப்பிடத்தைப் பகிரவா?</string>
+    <string name="crew_offer_share_text">#%1$s உங்களைக் கண்டுபிடிக்க. எப்போது வேண்டுமானாலும் நிறுத்தலாம்.</string>
+    <string name="crew_offer_share_confirm">பகிர்</string>
+    <string name="crew_location_needs_precise">துல்லியமான இருப்பிடம் தேவை.</string>
     <string name="crew_alert_battery">பேட்டரி %1$d%%</string>
     <string name="crew_compass">திசைகாட்டி</string>
     <string name="cd_crew_compass">திசைகாட்டி, மொபைலுடன் சேர்ந்து ரேடாரும் திரும்பும்</string>
-    <string name="crew_radar_one_pin">%1$s மட்டுமே பகிர்கிறார். தொலைவைப் பார்க்க நீங்களும் பகிரவும்.</string>
+    <string name="crew_radar_one_pin">%1$s மட்டுமே பகிர்கிறார்.</string>
     <string name="crew_radar_center_local">மையத்தில் நீங்கள் · பகிரப்படவில்லை</string>
     <string name="crew_radar_center_member">%1$s-இடமிருந்து தொலைவு</string>
     <string name="crew_radar_center_middle">மையத்தில் முழு அணி</string>
@@ -240,6 +247,24 @@
     <string name="channels_teleport_subtitle">வரைபடத்தில் இடத்தைத் தேர்ந்தெடுக்கவும் அல்லது ஜியோஹாஷை எழுதவும்</string>
 
     <string name="skip">தவிர்</string>
+    <string name="first_hop_no_signal">சிக்னல் இல்லை</string>
+    <string name="first_hop_hi">ஹாய்</string>
+    <string name="first_hop_reply">ஹேய்!</string>
+    <string name="first_hop_hops">4 தாவல்கள் ✓✓</string>
+    <string name="first_hop_send_title">சிக்னல் இல்லையா?\nஇருந்தாலும் ஹாய் சொல்லுங்கள்.</string>
+    <string name="first_hop_send_body">உங்களைச் சுற்றி ஃபோன்கள் உள்ளன.</string>
+    <string name="first_hop_send_keep_holding">பொத்தான் நிரம்பும் வரை அழுத்திப் பிடிக்கவும்.</string>
+    <string name="first_hop_sending">ஒரு ஃபோனிலிருந்து மற்றொன்றுக்குச் செல்கிறது.</string>
+    <string name="first_hop_send_action">அனுப்ப அழுத்திப் பிடிக்கவும்</string>
+    <string name="first_hop_delivered_title">இணையம் இல்லாமலே\nசேர்ந்துவிட்டது.</string>
+    <string name="first_hop_delivered_body">உங்களைச் சுற்றியுள்ள ஃபோன்கள் இதைக் கடத்தின.</string>
+    <string name="first_hop_next">அடுத்து</string>
+    <string name="first_hop_name_title">மற்றவர்கள் உங்களை எப்படி அழைக்க வேண்டும்?</string>
+    <string name="first_hop_name_body">ஃபோன் எண் வேண்டாம், கணக்கு வேண்டாம்.</string>
+    <string name="first_hop_name_action">இதுதான் நான்</string>
+    <string name="first_hop_live_title">இப்போது நிஜமாக முயலுங்கள்</string>
+    <string name="first_hop_live_body">உங்களைச் சுற்றியுள்ள ஃபோன்களைக் கண்டறிய bitchat Bluetooth-ஐப் பயன்படுத்துகிறது.</string>
+    <string name="first_hop_live_action">அருகிலுள்ள அரட்டையை இயக்கு</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d பேரிடமிருந்து %1$d செய்திகள்</string>
@@ -608,14 +633,12 @@
     <string name="section_on_location">இங்கேயே இருப்பவர்கள்</string>
     <string name="section_teleported_in">டெலிபோர்ட் செய்து வந்தவர்கள்</string>
 
-    <string name="location_permission_denied">இருப்பிட அனுமதி மறுக்கப்பட்டது. இருப்பிடச் சேனல்களைப் பயன்படுத்த அமைப்புகளில் அனுமதிக்கவும்.</string>
 
     <string name="finding_nearby_channels">அருகிலுள்ள சேனல்களைக் கண்டறிகிறது…</string>
     <string name="bookmarked">புக்மார்க் செய்தவை</string>
     <string name="geohash_placeholder">ஜியோஹாஷ்</string>
     <string name="teleport">டெலிபோர்ட்</string>
     <string name="disable_location_services">இருப்பிட அனுமதியை அகற்று</string>
-    <string name="enable_location_services">இருப்பிடச் சேவைகளை இயக்கு</string>
     <string name="location_level_block">தெருப்பகுதி</string>
     <string name="location_level_neighborhood">அக்கம்பக்கம்</string>
     <string name="location_level_city">நகரம்</string>
@@ -854,18 +877,10 @@
     <string name="debug_role_client">கிளையன்டாக (நாம் இணைகிறோம்)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">இருப்பிடச் சேவைகள் தேவை</string>
-    <string name="background_location_settings_tip">அடுத்த திரையில் “எப்போதும் அனுமதி” என்பதைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="open_location_settings">இருப்பிட அமைப்புகளைத் திற</string>
-    <string name="location_services_unavailable">இருப்பிடச் சேவைகள் கிடைக்கவில்லை</string>
-    <string name="enable_bluetooth">Bluetooth-ஐ இயக்கு</string>
-    <string name="bluetooth_not_supported">Bluetooth ஆதரிக்கப்படவில்லை</string>
-    <string name="continue_btn">தொடர்</string>
-    <string name="initializing_mesh_network">மெஷ் நெட்வொர்க்கைத் தொடங்குகிறது</string>
     <string name="setup_not_complete">அமைவு முழுமையடையவில்லை</string>
     <string name="try_again">மீண்டும் முயல்</string>
     <string name="open_settings">அமைப்புகளைத் திற</string>
-    <string name="grant_permissions">அனுமதிகளை வழங்கு</string>
     <string name="you_suffix">" (நீங்கள்)"</string>
     <string name="type_a_message_placeholder">செய்தியை எழுதவும்…</string>
     <string name="mention">குறிப்பிடு</string>
@@ -897,20 +912,6 @@
     <string name="cd_pause_voice">இடைநிறுத்து</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">கண்காணிப்பு இல்லை. Bluetooth அரட்டைகள் ஆஃப்லைனிலேயே இருக்கும்; ஜியோஹாஷ் அரட்டைகள் இணையத்தைப் பயன்படுத்தும்.</string>
-    <string name="location_privacy_note">bitchat உங்கள் இருப்பிடத்தை ஒருபோதும் கண்காணிக்காது.</string>
-    <string name="perm_granted">அனுமதிக்கப்பட்டது</string>
-    <string name="perm_nearby_devices_desc">Bluetooth மூலம் அருகிலுள்ளவர்களுடன் அரட்டையடிக்கலாம்.</string>
-    <string name="perm_location_desc">Bluetooth சாதனங்களைத் தேட Android-க்கு இது தேவை.</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi மூலம் அருகிலுள்ளவர்களுடன் அரட்டையடிக்கலாம்.</string>
-    <string name="perm_background_location_desc">ஆப் மூடியிருக்கும்போதும் நபர்களைக் கண்டறியலாம்.</string>
-    <string name="perm_notifications_desc">தனிப்பட்ட செய்தி வரும்போது உடனே அறியலாம்.</string>
-    <string name="perm_background_activity_desc">ஆப் மூடியிருக்கும்போதும் மெஷ் இணைப்புகள் தொடரும்.</string>
-    <string name="perm_type_nearby_devices">அருகிலுள்ள சாதனங்கள்</string>
-    <string name="perm_type_precise_location">துல்லியமான இருப்பிடம்</string>
-    <string name="perm_type_background_location">பின்னணி இருப்பிடம்</string>
-    <string name="perm_type_notifications">அறிவிப்புகள்</string>
-    <string name="perm_type_background_activity">பின்னணிச் செயல்பாடு</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">சேனல் கடவுச்சொல்லை உள்ளிடவும்</string>
@@ -929,7 +930,6 @@
         <item quantity="other">%d பேர்</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth பரிந்துரைக்கப்படுகிறது</string>
     <string name="about_language">மொழி</string>
     <string name="about_app_language">ஆப் மொழி</string>
     <string name="about_system_default">சிஸ்டம் இயல்புநிலை</string>
@@ -970,6 +970,27 @@
     <string name="walkie_a11y_next_channel">அடுத்த சேனல்</string>
     <string name="walkie_a11y_previous_channel">முந்தைய சேனல்</string>
     <string name="walkie_alone_title">இன்னும் யாரும் வரம்பில் இல்லை</string>
+    <string name="nearby_card_title">அருகிலுள்ள அரட்டையை இயக்கு</string>
+    <string name="nearby_card_body">புளூடூத் மூலம் உங்களைச் சுற்றியுள்ளவர்களுக்குச் செய்தி அனுப்புங்கள். இணையம் தேவையில்லை.</string>
+    <string name="nearby_card_location_note">புளூடூத் சாதனங்களைக் கண்டறிய Android-க்கு இருப்பிட அணுகலும் தேவை. bitchat உங்களை ஒருபோதும் கண்காணிக்காது.</string>
+    <string name="nearby_off">அருகிலுள்ள அரட்டை முடக்கத்தில் உள்ளது</string>
+    <string name="nearby_bluetooth_off">புளூடூத் முடக்கத்தில் உள்ளது</string>
+    <string name="nearby_location_off">இருப்பிடம் முடக்கத்தில் உள்ளது</string>
+    <string name="turn_on">இயக்கு</string>
+    <string name="location_use_precise">துல்லியமான இருப்பிடத்தைப் பயன்படுத்து</string>
+    <string name="location_approximate_desc">இருப்பிடம் தோராயமானது, எனவே சிறிய சேனல்கள் தவறாக இருக்கலாம்.</string>
+    <string name="not_now">இப்போது வேண்டாம்</string>
+    <string name="prompt_notifications">%1$s பதிலளிக்கும்போது அறிய விரும்புகிறீர்களா?</string>
+    <string name="prompt_notifications_group">%1$s-இல் யாராவது எழுதும்போது அறிய விரும்புகிறீர்களா?</string>
+    <string name="prompt_notifications_messages">%1$s உங்களுக்குச் செய்தி அனுப்பும்போது அறிய விரும்புகிறீர்களா?</string>
+    <string name="prompt_notifications_mentions">யாராவது உங்களைக் குறிப்பிடும்போது அறிய விரும்புகிறீர்களா?</string>
+    <string name="prompt_notifications_crew">%1$s-இல் யாருக்காவது உதவி தேவைப்படும்போது அறிய விரும்புகிறீர்களா?</string>
+    <string name="prompt_background_activity">bitchat மூடியிருக்கும்போதும் தொடர்பில் இருக்கவா?</string>
+    <string name="location_find_chats_desc">உங்களைச் சுற்றியுள்ள அரட்டைகளைக் கண்டறியுங்கள்</string>
+    <string name="permissions_title">அனுமதிகள்</string>
+    <string name="permission_settings_hint">அனுமதிகள் என்பதைத் தட்டி, பிறகு %1$s என்பதைத் தட்டவும்</string>
+    <string name="notifications_off">அறிவிப்புகள் முடக்கப்பட்டுள்ளன</string>
+    <string name="background_restricted">மூடியிருக்கும்போது Android bitchat-ஐ நிறுத்தக்கூடும்</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">மெஷ் பிரிட்ஜ்</string>
     <string name="about_mesh_bridge_desc">அருகிலுள்ள தனித்தனி மெஷ்களை இணையம் வழியாக இணைத்து, இருப்பிடச் சேனல்களுக்காக ஆஃப்லைன் பியர்களுடன் இணையத்தைப் பகிரும்</string>

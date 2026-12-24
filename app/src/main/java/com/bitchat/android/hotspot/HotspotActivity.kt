@@ -79,8 +79,7 @@ import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.util.UniversalApkManager
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import java.io.File
 
 /**
@@ -259,15 +258,12 @@ private fun StepsGroup(title: String, steps: List<String>) {
     }
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun IntroScreen(onStartHotspot: () -> Unit) {
     val palette = LocalPaperPalette.current
     val requiredPermissions = remember { HotspotPermissions.requiredForSdk() }
-    val permissionState = rememberMultiplePermissionsState(requiredPermissions) { results ->
-        if (requiredPermissions.all { results[it] == true }) {
-            onStartHotspot()
-        }
+    val permission = rememberPermissionRequester(requiredPermissions) { granted ->
+        if (granted) onStartHotspot()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -301,7 +297,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             )
 
             // Permission rationale (if needed)
-            if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale) {
+            if (permission.wasDenied) {
                 PaperCallout(
                     icon = PaperIcons.Info,
                     title = stringResource(R.string.hotspot_permission_title),
@@ -329,16 +325,12 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
         PaperButton(
             // Starting the hotspot is the user's action. Android will ask for the required
             // permission only when it has not already been granted.
-            text = stringResource(R.string.hotspot_start),
+            text = stringResource(
+                if (permission.isBlocked) R.string.open_settings else R.string.hotspot_start
+            ),
             onClick = {
-                // Check permission before starting hotspot
-                if (permissionState.allPermissionsGranted) {
-                    // No permission needed or already granted
-                    onStartHotspot()
-                } else {
-                    // Request permission (auto-start handled by onPermissionResult callback)
-                    permissionState.launchMultiplePermissionRequest()
-                }
+                // A refusal Android no longer asks about opens settings instead.
+                if (permission.isGranted) onStartHotspot() else permission.request()
             },
             leadingIcon = PaperIcons.Wifi,
             modifier = Modifier

@@ -1,9 +1,5 @@
 package com.bitchat.android.ui.debug
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -11,12 +7,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDivider
@@ -28,17 +22,15 @@ import com.bitchat.android.diagnostics.ConnectedDevice
 import com.bitchat.android.diagnostics.ConnectionType
 import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.DebugSettingsManager
-import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.onboarding.PermissionManager
+import com.bitchat.android.onboarding.NearbyPermissions
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.sync.GCSFilter
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /** How this device talks: transports, Bluetooth roles and limits, and packet sync. */
 internal fun LazyListScope.debugRadioTab(
     manager: DebugSettingsManager,
-    meshService: BluetoothMeshService,
     connectedDevices: List<ConnectedDevice>
 ) {
     item(key = "transports") {
@@ -48,7 +40,7 @@ internal fun LazyListScope.debugRadioTab(
     item(key = "wifi_aware") { WifiAwareSection(manager) }
     item(key = "bluetooth") {
         DebugSectionHeader(stringResource(R.string.debug_bluetooth_roles))
-        BluetoothCard(manager, meshService, connectedDevices)
+        BluetoothCard(manager, connectedDevices)
         DebugFootnote(stringResource(R.string.debug_roles_hint))
     }
     item(key = "sync") {
@@ -141,41 +133,43 @@ private fun WifiAwarePeer(text: String) {
 }
 
 /**
- * Onboarding asks for the Wi-Fi Aware permissions only when the toggle is already on, and it is
- * off by default, so switching it on here has to request them or the controller never starts.
+ * Nothing else asks for the Wi-Fi Aware permissions while the transport is off, so switching it on
+ * here has to request them or the controller never starts. ACCESS_LOCAL_NETWORK is defensive and
+ * does not block startup.
  */
 @Composable
 private fun rememberEnableWifiAware(manager: DebugSettingsManager): () -> Unit {
     val context = LocalContext.current
-    val permissions = remember { PermissionManager(context).wifiAwarePermissions() }
-
-    fun isGranted(permission: String) =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ ->
-        // Check live state, not the result map: permissions already held were not requested.
-        // Only NEARBY_WIFI_DEVICES blocks startup; the other is defensive.
-        val nearby = Manifest.permission.NEARBY_WIFI_DEVICES
-        if (nearby !in permissions || isGranted(nearby)) {
+    val permission = rememberPermissionRequester(
+        permissions = remember { NearbyPermissions.wifiAware() },
+        required = remember { NearbyPermissions.wifiAwareRequired() }
+    ) {
+        if (NearbyPermissions.wifiAwareGranted(context)) {
             manager.setWifiAwareEnabled(true)
         } else {
             manager.addDebugMessage(
-                DebugMessage.SystemMessage("Wi‑Fi Aware needs the Nearby devices permission")
+                DebugMessage.SystemMessage(
+                    if (NearbyPermissions.wifiAwareNeedsLocation) {
+                        "Wi‑Fi Aware needs the precise location permission"
+                    } else {
+                        "Wi‑Fi Aware needs the Nearby devices permission"
+                    }
+                )
             )
         }
     }
     return {
-        val missing = permissions.filterNot(::isGranted)
-        if (missing.isEmpty()) manager.setWifiAwareEnabled(true) else launcher.launch(missing.toTypedArray())
+        if (NearbyPermissions.wifiAwareGranted(context)) {
+            manager.setWifiAwareEnabled(true)
+        } else {
+            permission.request()
+        }
     }
 }
 
 @Composable
 private fun BluetoothCard(
     manager: DebugSettingsManager,
-    meshService: BluetoothMeshService,
     connectedDevices: List<ConnectedDevice>
 ) {
     val serverEnabled by manager.gattServerEnabled.collectAsStateWithLifecycle()
@@ -184,8 +178,6 @@ private fun BluetoothCard(
     val maxServer by manager.maxServerConnections.collectAsStateWithLifecycle()
     val maxClient by manager.maxClientConnections.collectAsStateWithLifecycle()
     val serverCount = connectedDevices.count { it.connectionType == ConnectionType.GATT_SERVER }
-    val scope = rememberCoroutineScope()
-    val connections = meshService.connectionManager
 
     DebugCard {
         PaperToggleRow(
@@ -193,10 +185,7 @@ private fun BluetoothCard(
             title = stringResource(R.string.debug_gatt_server),
             subtitle = stringResource(R.string.debug_connections_fmt, serverCount, maxServer),
             checked = serverEnabled,
-            onCheckedChange = { on ->
-                manager.setGattServerEnabled(on)
-                scope.launch { if (on) connections.startServer() else connections.stopServer() }
-            }
+            onCheckedChange = manager::setGattServerEnabled
         )
         PaperDivider(startInset = PaperRowIconInset)
         PaperToggleRow(
@@ -206,10 +195,7 @@ private fun BluetoothCard(
                 R.string.debug_connections_fmt, connectedDevices.size - serverCount, maxClient
             ),
             checked = clientEnabled,
-            onCheckedChange = { on ->
-                manager.setGattClientEnabled(on)
-                scope.launch { if (on) connections.startClient() else connections.stopClient() }
-            }
+            onCheckedChange = manager::setGattClientEnabled
         )
         PaperDivider(startInset = PaperRowIconInset)
         ConnectionLimit(R.string.debug_max_server, maxServer, manager::setMaxServerConnections)

@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ادائیگی</string>
     <string name="cashu_copy_token">ٹوکن کاپی کریں</string>
     <string name="cashu_redeem_wallet">والٹ میں وصول کریں</string>
-    <string name="cashu_redeem_web">ویب پر وصول کریں</string>
+    <string name="cashu_no_wallet_title">کوئی Cashu والٹ نہیں ملا</string>
+    <string name="cashu_no_wallet_message">Cashu کو سپورٹ کرنے والی والٹ ایپ انسٹال کریں، یا ٹوکن کاپی کر کے کہیں اور وصول کریں۔ جس کے پاس ٹوکن ہو وہ اسے خرچ کر سکتا ہے۔</string>
     <string name="cashu_ticket_label">ای کیش</string>
     <string name="nickname_hint">عرفی نام</string>
     <string name="channel_password_hint">پاس ورڈ</string>
@@ -95,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s نے SOS بھیجا ہے</string>
     <string name="crew_alert_need_help">%1$s کو مدد چاہیے</string>
-    <string name="crew_alert_share_to_see">راستہ دیکھنے کے لیے اپنا مقام شیئر کریں۔</string>
+    <string name="crew_alert_show_position">راستہ دیکھنے کے لیے میرا مقام دکھائیں</string>
+    <string name="crew_show_position">میرا مقام دکھائیں</string>
+    <string name="crew_show_position_note">صرف اس فون پر۔ شیئر نہیں ہوتا۔</string>
+    <string name="crew_offer_share_title">اپنا مقام شیئر کریں؟</string>
+    <string name="crew_offer_share_text">تاکہ #%1$s آپ کو ڈھونڈ سکے۔ آپ کسی بھی وقت روک سکتے ہیں۔</string>
+    <string name="crew_offer_share_confirm">شیئر کریں</string>
+    <string name="crew_location_needs_precise">درست مقام درکار ہے۔</string>
     <string name="crew_alert_battery">بیٹری %1$d%%</string>
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار کو آپ کے فون کے ساتھ گھماتا ہے</string>
-    <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔ فاصلے دیکھنے کے لیے اپنا بھی شیئر کریں۔</string>
+    <string name="crew_radar_one_pin">صرف %1$s مقام شیئر کر رہے ہیں۔</string>
     <string name="crew_radar_center_local">مرکز آپ ہیں · شیئر نہیں ہو رہا</string>
     <string name="crew_radar_center_member">%1$s سے فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ساتھیوں کے درمیان</string>
@@ -240,6 +247,24 @@
     <string name="channels_teleport_subtitle">نقشے پر جگہ چنیں یا geohash لکھیں</string>
 
     <string name="skip">ابھی نہیں</string>
+    <string name="first_hop_no_signal">سگنل نہیں</string>
+    <string name="first_hop_hi">سلام</string>
+    <string name="first_hop_reply">سلام!</string>
+    <string name="first_hop_hops">4 ہاپ ✓✓</string>
+    <string name="first_hop_send_title">سگنل نہیں؟\nپھر بھی سلام کہیں۔</string>
+    <string name="first_hop_send_body">آپ کے آس پاس فون موجود ہیں۔</string>
+    <string name="first_hop_send_keep_holding">بٹن بھرنے تک دبائے رکھیں۔</string>
+    <string name="first_hop_sending">ایک فون سے دوسرے فون تک جا رہا ہے۔</string>
+    <string name="first_hop_send_action">بھیجنے کے لیے دبائے رکھیں</string>
+    <string name="first_hop_delivered_title">انٹرنیٹ کے بغیر\nپہنچ گیا۔</string>
+    <string name="first_hop_delivered_body">آپ کے آس پاس کے فونز نے اسے آگے پہنچایا۔</string>
+    <string name="first_hop_next">اگلا</string>
+    <string name="first_hop_name_title">لوگ آپ کو کس نام سے پکاریں؟</string>
+    <string name="first_hop_name_body">نہ فون نمبر، نہ اکاؤنٹ۔</string>
+    <string name="first_hop_name_action">یہ میں ہوں</string>
+    <string name="first_hop_live_title">اب سچ مچ آزمائیں</string>
+    <string name="first_hop_live_body">bitchat آپ کے آس پاس کے فون ڈھونڈنے کے لیے Bluetooth استعمال کرتا ہے۔</string>
+    <string name="first_hop_live_action">قریبی چیٹ آن کریں</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">پیغامات: %1$d · لوگ: %2$d</string>
@@ -608,14 +633,12 @@
     <string name="section_on_location">اسی جگہ موجود</string>
     <string name="section_teleported_in">ٹیلی پورٹ ہو کر آئے</string>
 
-    <string name="location_permission_denied">مقام کی اجازت نہیں دی گئی۔ مقامی چینلز استعمال کرنے کے لیے سیٹنگز میں اجازت دیں۔</string>
 
     <string name="finding_nearby_channels">قریبی چینلز تلاش ہو رہے ہیں…</string>
     <string name="bookmarked">بک مارک شدہ</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">ٹیلی پورٹ</string>
     <string name="disable_location_services">مقام تک رسائی ہٹائیں</string>
-    <string name="enable_location_services">مقام کی سروسز آن کریں</string>
     <string name="location_level_block">بلاک</string>
     <string name="location_level_neighborhood">محلہ</string>
     <string name="location_level_city">شہر</string>
@@ -854,18 +877,10 @@
     <string name="debug_role_client">بطور کلائنٹ (ہم جڑتے ہیں)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">مقام کی سروسز درکار ہیں</string>
-    <string name="background_location_settings_tip">اگلی اسکرین پر “ہر وقت اجازت دیں” منتخب کریں۔</string>
     <string name="open_location_settings">مقام کی سیٹنگز کھولیں</string>
-    <string name="location_services_unavailable">مقام کی سروسز دستیاب نہیں</string>
-    <string name="enable_bluetooth">Bluetooth آن کریں</string>
-    <string name="bluetooth_not_supported">Bluetooth سپورٹ نہیں</string>
-    <string name="continue_btn">جاری رکھیں</string>
-    <string name="initializing_mesh_network">میش نیٹ ورک شروع ہو رہا ہے</string>
     <string name="setup_not_complete">سیٹ اپ مکمل نہیں ہوا</string>
     <string name="try_again">دوبارہ کوشش کریں</string>
     <string name="open_settings">سیٹنگز کھولیں</string>
-    <string name="grant_permissions">اجازتیں دیں</string>
     <string name="you_suffix">" (آپ)"</string>
     <string name="type_a_message_placeholder">پیغام لکھیں…</string>
     <string name="mention">ذکر کریں</string>
@@ -897,20 +912,6 @@
     <string name="cd_pause_voice">روکیں</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">کوئی ٹریکنگ نہیں۔ Bluetooth چیٹس آف لائن رہتی ہیں؛ geohash چیٹس انٹرنیٹ استعمال کرتی ہیں۔</string>
-    <string name="location_privacy_note">bitchat کبھی آپ کا مقام ٹریک نہیں کرتا۔</string>
-    <string name="perm_granted">اجازت مل گئی</string>
-    <string name="perm_nearby_devices_desc">Bluetooth پر قریبی لوگوں سے چیٹ کریں۔</string>
-    <string name="perm_location_desc">Bluetooth آلات تلاش کرنے کے لیے Android کو یہ اجازت درکار ہے۔</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi پر قریبی لوگوں سے چیٹ کریں۔</string>
-    <string name="perm_background_location_desc">ایپ بند ہو تب بھی لوگوں کو تلاش کریں۔</string>
-    <string name="perm_notifications_desc">نجی پیغام آنے پر آپ کو پتا چل جائے۔</string>
-    <string name="perm_background_activity_desc">ایپ بند ہو تب بھی میش کنکشنز برقرار رکھیں۔</string>
-    <string name="perm_type_nearby_devices">قریبی آلات</string>
-    <string name="perm_type_precise_location">درست مقام</string>
-    <string name="perm_type_background_location">پس منظر میں مقام</string>
-    <string name="perm_type_notifications">اطلاعات</string>
-    <string name="perm_type_background_activity">پس منظر کی سرگرمی</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">چینل کا پاس ورڈ درج کریں</string>
@@ -929,7 +930,6 @@
         <item quantity="other">%d لوگ</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth تجویز کیا جاتا ہے</string>
     <string name="about_language">زبان</string>
     <string name="about_app_language">ایپ کی زبان</string>
     <string name="about_system_default">سسٹم ڈیفالٹ</string>
@@ -970,6 +970,27 @@
     <string name="walkie_a11y_next_channel">اگلا چینل</string>
     <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
     <string name="walkie_alone_title">ابھی کوئی رینج میں نہیں</string>
+    <string name="nearby_card_title">قریبی چیٹ آن کریں</string>
+    <string name="nearby_card_body">بلوٹوتھ کے ذریعے اپنے آس پاس کے لوگوں کو پیغام بھیجیں۔ انٹرنیٹ کی ضرورت نہیں۔</string>
+    <string name="nearby_card_location_note">بلوٹوتھ آلات تلاش کرنے کے لیے Android کو مقام تک رسائی بھی درکار ہے۔ bitchat کبھی آپ کو ٹریک نہیں کرتا۔</string>
+    <string name="nearby_off">قریبی چیٹ بند ہے</string>
+    <string name="nearby_bluetooth_off">بلوٹوتھ بند ہے</string>
+    <string name="nearby_location_off">مقام بند ہے</string>
+    <string name="turn_on">آن کریں</string>
+    <string name="location_use_precise">درست مقام استعمال کریں</string>
+    <string name="location_approximate_desc">مقام تخمینی ہے، اس لیے چھوٹے چینل غلط ہو سکتے ہیں۔</string>
+    <string name="not_now">ابھی نہیں</string>
+    <string name="prompt_notifications">کیا آپ جاننا چاہتے ہیں جب %1$s جواب دے؟</string>
+    <string name="prompt_notifications_group">کیا آپ جاننا چاہتے ہیں جب کوئی %1$s میں لکھے؟</string>
+    <string name="prompt_notifications_messages">کیا آپ جاننا چاہتے ہیں جب %1$s آپ کو پیغام بھیجے؟</string>
+    <string name="prompt_notifications_mentions">کیا آپ جاننا چاہتے ہیں جب کوئی آپ کا ذکر کرے؟</string>
+    <string name="prompt_notifications_crew">کیا آپ جاننا چاہتے ہیں جب %1$s میں کسی کو مدد چاہیے ہو؟</string>
+    <string name="prompt_background_activity">bitchat بند ہونے پر بھی رابطے میں رہیں؟</string>
+    <string name="location_find_chats_desc">اپنے آس پاس کی چیٹس تلاش کریں</string>
+    <string name="permissions_title">اجازتیں</string>
+    <string name="permission_settings_hint">اجازتیں پر تھپتھپائیں، پھر %1$s</string>
+    <string name="notifications_off">اطلاعات بند ہیں</string>
+    <string name="background_restricted">بند ہونے پر Android bitchat کو روک سکتا ہے</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">میش پُل</string>
     <string name="about_mesh_bridge_desc">قریب کے الگ الگ میش کو انٹرنیٹ سے جوڑتا ہے اور آف لائن پیئرز کو مقامی چینلز کے لیے انٹرنیٹ فراہم کرتا ہے</string>

@@ -291,10 +291,18 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     }
 
     override fun sendToPeer(peerID: String, packet: BitchatPacket) {
-        if (!isBleTransportEnabled()) return
-        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectBlePeer)) return
+        if (!maySendToPeer(packet)) return
         connectionManager.sendPacketToPeer(peerID, packet)
     }
+
+    override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+        if (!maySendToPeer(packet)) return
+        connectionManager.sendBulkToPeer(peerID, packet)
+    }
+
+    private fun maySendToPeer(packet: BitchatPacket): Boolean =
+        isBleTransportEnabled() &&
+            !NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectBlePeer)
 
     private fun broadcastRoutedPacket(routed: RoutedPacket): Boolean {
         if (!isBleTransportEnabled()) return false
@@ -338,6 +346,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 val published = if (isActive) peerIDs else emptyList()
                 // Update process-wide state first
                 try { com.bitchat.android.services.AppStateStore.setTransportPeers("BLE", published) } catch (_: Exception) { }
+                publishDirectPeers()
                 try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(published) } catch (_: Exception) { }
                 // Then notify UI delegate if attached
                 delegate?.didUpdatePeerList(published)
@@ -1698,14 +1707,22 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     /**
      * Collect up to 10 direct neighbors for gossip TLV.
      */
+    /** Tell the app which verified peers have a Bluetooth link right now. */
+    private fun publishDirectPeers(): Set<String> {
+        val direct = if (isActive) {
+            peerManager.getVerifiedPeers().filter { it.value.isDirectConnection }.keys.toSet()
+        } else {
+            emptySet()
+        }
+        try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers("BLE", direct) } catch (_: Exception) { }
+        return direct
+    }
+
     private fun getDirectPeerIDsForGossip(): List<String> {
         return try {
-            // Prefer verified peers that are currently marked as direct
-            val verified = peerManager.getVerifiedPeers()
-            val direct = verified.filter { it.value.isDirectConnection }.keys.toSet()
-            // Publish this transport's direct peers and gossip the cross-transport union so a
-            // node connected via multiple transports advertises a complete neighbor list.
-            try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers("BLE", direct) } catch (_: Exception) { }
+            // Gossip the cross-transport union so a node connected via multiple transports
+            // advertises a complete neighbor list.
+            val direct = publishDirectPeers()
             val union = try {
                 com.bitchat.android.services.AppStateStore.getDirectPeers().ifEmpty { direct }
             } catch (_: Exception) { direct }

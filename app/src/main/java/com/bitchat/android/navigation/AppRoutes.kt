@@ -11,7 +11,11 @@ import kotlinx.serialization.Serializable
 sealed interface AppRoute : NavKey
 
 @Serializable
-data object OnboardingRoute : AppRoute
+data object StartupErrorRoute : AppRoute
+
+/** The First Hop welcome, once, on a fresh install. */
+@Serializable
+data object WelcomeRoute : AppRoute
 
 @Serializable
 data object ChatRoute : AppRoute
@@ -79,7 +83,8 @@ object AppRouteCodec {
     private const val SEP = "\u001F"
 
     fun encode(route: NavKey): String? = when (route) {
-        OnboardingRoute -> "onboarding"
+        StartupErrorRoute -> "startup_error"
+        WelcomeRoute -> "welcome"
         ChatRoute -> "chat"
         MeshPeerListRoute -> "mesh_peer_list"
         is PrivateChatRoute -> "private_chat$SEP${route.conversationID}"
@@ -104,7 +109,8 @@ object AppRouteCodec {
     fun decode(encoded: String): AppRoute? {
         val parts = encoded.split(SEP)
         return when (parts.firstOrNull()) {
-            "onboarding" -> OnboardingRoute
+            "startup_error" -> StartupErrorRoute
+            "welcome" -> WelcomeRoute
             "chat" -> ChatRoute
             "mesh_peer_list" -> MeshPeerListRoute
             "private_chat" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::PrivateChatRoute)
@@ -144,20 +150,11 @@ object AppRouteCodec {
 }
 
 /**
- * Pure root-destination policy for [AppPhase].
- *
- * Returning users stay on [ChatRoute] during brief `CHECKING`/`INITIALIZING` transitions instead
- * of flashing an onboarding spinner, whereas first-time users and explicit error retries show
- * [OnboardingRoute].
+ * Everyone starts in chat, before anything is granted; a fresh install after the welcome. Only a
+ * failed start shows something else.
  */
-fun rootRouteFor(
-    phase: AppPhase,
-    firstLaunch: Boolean,
-    retrying: Boolean
-): AppRoute = when (phase) {
-    AppPhase.READY -> ChatRoute
-    AppPhase.ONBOARDING,
-    AppPhase.INIT_FAILED -> OnboardingRoute
-    AppPhase.CHECKING,
-    AppPhase.INITIALIZING -> if (firstLaunch || retrying) OnboardingRoute else ChatRoute
+fun rootRouteFor(phase: AppPhase, welcomeDue: Boolean = false): AppRoute = when {
+    phase == AppPhase.INIT_FAILED -> StartupErrorRoute
+    welcomeDue -> WelcomeRoute
+    else -> ChatRoute
 }
