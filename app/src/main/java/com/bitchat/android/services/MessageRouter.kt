@@ -781,25 +781,6 @@ class MessageRouter private constructor(
         }
     }
 
-    fun sendDeliveryAck(messageID: String, toPeerID: String) {
-        // Mesh delivery ACKs are sent by the receiver automatically.
-        // Only route via Nostr when mesh path isn't available or when this is a geohash DM.
-        val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
-        if (sourceGeohash != null) {
-            val recipientHex = GeohashAliasRegistry.get(toPeerID) ?: return
-            val geoIdentity = runCatching { NostrIdentityBridge.deriveIdentity(sourceGeohash, context) }.getOrNull()
-                ?: return
-            nostr.sendDeliveryAckGeohash(messageID, recipientHex, geoIdentity)
-            return
-        }
-        val resolution = ContactDirectory.resolve(toPeerID)
-        if (isStandardNip17PlaintextPeer(toPeerID, resolution.conversationID)) return
-        val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
-        if (!(meshTarget != null && (mesh.getPeerInfo(meshTarget)?.isConnected == true) && mesh.hasEstablishedSession(meshTarget))) {
-            nostr.sendDeliveryAck(messageID, resolution.noiseKeyHex ?: toPeerID)
-        }
-    }
-
     fun sendFavoriteNotification(toPeerID: String, isFavorite: Boolean) {
         val resolution = ContactDirectory.resolve(toPeerID)
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
