@@ -7,9 +7,11 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -44,6 +46,17 @@ class PacketRelayManagerTest {
             ttl = 5u,
             route = route
         )
+    }
+
+    @Test
+    fun `relayed TTL never exceeds what an origin would send`() = runTest {
+        val packet = createPacket(null).copy(ttl = UByte.MAX_VALUE)
+
+        packetRelayManager.handlePacketRelay(RoutedPacket(packet, otherPeerID))
+
+        val relayed = argumentCaptor<RoutedPacket>()
+        verify(delegate).broadcastPacket(relayed.capture())
+        assertEquals(6u.toUByte(), relayed.firstValue.packet.ttl)
     }
 
     @Test

@@ -61,9 +61,11 @@ class PacketRelayManager(private val myPeerID: String) {
             return
         }
         
-        // Decrement TTL by 1
+        // Cap, then decrement by 1. TTL is not signed, so an incoming value above the
+        // origin default must not extend a packet's reach (iOS caps the same way).
         val networkSize = delegate?.getNetworkSize() ?: 1
-        val decrementedTtl = (packet.ttl - 1u).toUByte()
+        val cappedTtl = minOf(packet.ttl, com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS)
+        val decrementedTtl = (cappedTtl - 1u).toUByte()
         val voiceTtl = if (
             MessageType.fromValue(packet.type) == MessageType.VOICE_FRAME && networkSize > 6
         ) minOf(decrementedTtl, 5u.toUByte()) else decrementedTtl
