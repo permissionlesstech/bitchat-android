@@ -7,6 +7,20 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_REACTION_ID_RETRIES = 8
 
+/** One tap on a reaction: the post and emoji, and what held when the user tapped. */
+private class ReactionToggle(
+    val deps: PlaceFeedDependencies,
+    val post: PlaceFeedPost,
+    val targetId: String,
+    val emoji: String,
+    /** The post's own cell, which the reaction and its retraction are scoped to. */
+    val geohash: String,
+    val centerGeohash: String,
+    val relays: List<String>,
+    val token: Long?,
+    val generation: Long
+)
+
 /**
  * Adds and retracts our own emoji reactions. Runs on the manager's (main) thread; after every
  * suspension it checks again that the place and the live-location consent still hold.
@@ -60,146 +74,21 @@ internal class PlaceFeedReactionPublisher(
         // A second tap while the first is still resolving keys would publish a duplicate
         // reaction whose event id we then lose track of (and could never delete).
         if (!inFlightReactionKeys.add(key)) return
-        val generation = session.generation
+        val toggle = ReactionToggle(
+            deps = deps,
+            post = post,
+            targetId = targetId,
+            emoji = normalizedEmoji,
+            geohash = targetGeohash,
+            centerGeohash = current.geohash,
+            relays = relays,
+            token = token,
+            generation = session.generation
+        )
 
         sender.launchTracked {
             try {
-                // New reactions are signed with the persona of the post's cell.
-                val placeIdentity = withContext(deps.ioDispatcher) {
-                    deps.deriveIdentity(targetGeohash)
-                }
-                val publicIdentity = withContext(deps.ioDispatcher) {
-                    runCatching { deps.publicIdentity() }.getOrNull()
-                }
-                if (generation != session.generation) return@launchTracked
-                if (token != null && !deps.acceptsLiveLocationToken(token)) {
-                    stopAndClearTarget()
-                    return@launchTracked
-                }
-
-                val ownPlaceHex = placeIdentity.publicKeyHex.lowercase()
-                ownKeys.rememberCell(ownPlaceHex, targetGeohash, current.geohash)
-                val publicHex = publicIdentity?.publicKeyHex?.lowercase()
-                publicHex?.let(ownKeys::rememberPublic)
-
-                val actors = reactions.actorsOf(targetId, normalizedEmoji)
-
-                // Our existing reaction may be signed by any of our cell personas (e.g. reacted
-                // while viewing a neighboring cell) or by the public key: retract with that key.
-                val ownActor = when {
-                    ownPlaceHex in actors -> ownPlaceHex
-                    publicHex != null && publicHex in actors -> publicHex
-                    else -> actors.firstOrNull { it in ownKeys.cellPubkeys.value }
-                }
-                val existingSigner: Pair<String, NostrIdentity>? = when (ownActor) {
-                    null -> null
-                    ownPlaceHex -> ownPlaceHex to placeIdentity
-                    publicHex -> publicIdentity?.let { ownActor to it }
-                    else -> {
-                        val cell = ownKeys.cellPubkeys.value[ownActor]
-                        val signer = cell?.let {
-                            withContext(deps.ioDispatcher) { runCatching { deps.deriveIdentity(it) }.getOrNull() }
-                        }
-                        if (generation != session.generation) return@launchTracked
-                        signer?.takeIf { it.publicKeyHex.equals(ownActor, ignoreCase = true) }
-                            ?.let { ownActor to it }
-                    }
-                }
-
-                if (existingSigner != null) {
-                    val (actorHex, signer) = existingSigner
-                    val reactionEventIds = reactions.ownEventIds(targetId, normalizedEmoji, actorHex)
-                    val signedWithPublicKey = publicIdentity != null &&
-                        actorHex == publicIdentity.publicKeyHex.lowercase()
-                    var allPublished = true
-                    for (reactionEventId in reactionEventIds) {
-                        val deletion = NostrProtocol.createDeleteEvent(
-                            eventID = reactionEventId,
-                            senderIdentity = signer,
-                            geohash = targetGeohash,
-                            createdAtSeconds = deps.nowSeconds().toInt()
-                        )
-                        if (generation != session.generation) return@launchTracked
-                        if (token != null && !deps.acceptsLiveLocationToken(token)) {
-                            stopAndClearTarget()
-                            return@launchTracked
-                        }
-                        val published = sender.publishToCell(
-                            deps, deletion, relays, token, cell = targetGeohash, centerGeohash = current.geohash
-                        )
-                        if (generation != session.generation) return@launchTracked
-                        if (token != null && !deps.acceptsLiveLocationToken(token)) {
-                            stopAndClearTarget()
-                            return@launchTracked
-                        }
-                        if (!published) {
-                            allPublished = false
-                            continue
-                        }
-                        if (signedWithPublicKey && relays.isNotEmpty()) {
-                            deps.sendToDefaultRelays(deletion, token)
-                        }
-                        reactions.forgetOwnEvent(reactionEventId, targetId, normalizedEmoji)
-                        deletions.recordDeleted(reactionEventId)
-                    }
-                    if (allPublished) {
-                        reactions.removeOwn(targetId, normalizedEmoji, actorHex)
-                    } else {
-                        session.error.value = PlaceFeedError.REACTION_FAILED
-                    }
-                } else {
-                    // Re-adding within the same second as a retracted reaction would rebuild the
-                    // exact same event (same id) that our deletion already covers: move the
-                    // timestamp forward until the id is one no deletion of ours targets.
-                    var createdAt = deps.nowSeconds().toInt()
-                    var reactionEvent = NostrProtocol.createGeohashReactionEvent(
-                        emoji = normalizedEmoji,
-                        targetEventID = targetId,
-                        targetAuthorPubkey = post.pubkey,
-                        geohash = targetGeohash,
-                        senderIdentity = placeIdentity,
-                        createdAtSeconds = createdAt
-                    )
-                    var attempts = 0
-                    while (deletions.isDeleted(reactionEvent.id.lowercase()) && attempts < MAX_REACTION_ID_RETRIES) {
-                        attempts++
-                        createdAt++
-                        reactionEvent = NostrProtocol.createGeohashReactionEvent(
-                            emoji = normalizedEmoji,
-                            targetEventID = targetId,
-                            targetAuthorPubkey = post.pubkey,
-                            geohash = targetGeohash,
-                            senderIdentity = placeIdentity,
-                            createdAtSeconds = createdAt
-                        )
-                    }
-                    check(!deletions.isDeleted(reactionEvent.id.lowercase())) { "reaction toggled too fast" }
-                    if (generation != session.generation) return@launchTracked
-                    if (token != null && !deps.acceptsLiveLocationToken(token)) {
-                        stopAndClearTarget()
-                        return@launchTracked
-                    }
-                    val published = sender.publishToCell(
-                        deps, reactionEvent, relays, token, cell = targetGeohash, centerGeohash = current.geohash
-                    )
-                    if (generation != session.generation) return@launchTracked
-                    if (token != null && !deps.acceptsLiveLocationToken(token)) {
-                        stopAndClearTarget()
-                        return@launchTracked
-                    }
-                    if (!published) {
-                        session.error.value = PlaceFeedError.REACTION_FAILED
-                        return@launchTracked
-                    }
-                    val reactionId = reactionEvent.id.lowercase()
-                    reactions.recordEventId(reactionId)
-                    reactions.apply(
-                        targetId = targetId,
-                        emoji = normalizedEmoji,
-                        actorPubkey = ownPlaceHex,
-                        eventId = reactionId
-                    )
-                }
+                publishToggle(toggle)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -209,5 +98,164 @@ internal class PlaceFeedReactionPublisher(
                 inFlightReactionKeys.remove(key)
             }
         }
+    }
+
+    private suspend fun publishToggle(toggle: ReactionToggle) {
+        val deps = toggle.deps
+        val token = toggle.token
+        // New reactions are signed with the persona of the post's cell.
+        val placeIdentity = withContext(deps.ioDispatcher) {
+            deps.deriveIdentity(toggle.geohash)
+        }
+        val publicIdentity = withContext(deps.ioDispatcher) {
+            runCatching { deps.publicIdentity() }.getOrNull()
+        }
+        if (toggle.generation != session.generation) return
+        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+            stopAndClearTarget()
+            return
+        }
+
+        val ownPlaceHex = placeIdentity.publicKeyHex.lowercase()
+        ownKeys.rememberCell(ownPlaceHex, toggle.geohash, toggle.centerGeohash)
+        val publicHex = publicIdentity?.publicKeyHex?.lowercase()
+        publicHex?.let(ownKeys::rememberPublic)
+
+        val actors = reactions.actorsOf(toggle.targetId, toggle.emoji)
+
+        // Our existing reaction may be signed by any of our cell personas (e.g. reacted
+        // while viewing a neighboring cell) or by the public key: retract with that key.
+        val ownActor = when {
+            ownPlaceHex in actors -> ownPlaceHex
+            publicHex != null && publicHex in actors -> publicHex
+            else -> actors.firstOrNull { it in ownKeys.cellPubkeys.value }
+        }
+        val existingSigner: Pair<String, NostrIdentity>? = when (ownActor) {
+            null -> null
+            ownPlaceHex -> ownPlaceHex to placeIdentity
+            publicHex -> publicIdentity?.let { ownActor to it }
+            else -> {
+                val cell = ownKeys.cellPubkeys.value[ownActor]
+                val signer = cell?.let {
+                    withContext(deps.ioDispatcher) { runCatching { deps.deriveIdentity(it) }.getOrNull() }
+                }
+                if (toggle.generation != session.generation) return
+                signer?.takeIf { it.publicKeyHex.equals(ownActor, ignoreCase = true) }
+                    ?.let { ownActor to it }
+            }
+        }
+
+        if (existingSigner != null) {
+            val (actorHex, signer) = existingSigner
+            val signedWithPublicKey = publicIdentity != null &&
+                actorHex == publicIdentity.publicKeyHex.lowercase()
+            retract(toggle, actorHex, signer, signedWithPublicKey)
+        } else {
+            add(toggle, placeIdentity)
+        }
+    }
+
+    /** Deletes every event behind our reaction; the reaction stays if one could not be sent. */
+    private suspend fun retract(
+        toggle: ReactionToggle,
+        actorHex: String,
+        signer: NostrIdentity,
+        signedWithPublicKey: Boolean
+    ) {
+        val deps = toggle.deps
+        val token = toggle.token
+        val reactionEventIds = reactions.ownEventIds(toggle.targetId, toggle.emoji, actorHex)
+        var allPublished = true
+        for (reactionEventId in reactionEventIds) {
+            val deletion = NostrProtocol.createDeleteEvent(
+                eventID = reactionEventId,
+                senderIdentity = signer,
+                geohash = toggle.geohash,
+                createdAtSeconds = deps.nowSeconds().toInt()
+            )
+            if (toggle.generation != session.generation) return
+            if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                stopAndClearTarget()
+                return
+            }
+            val published = sender.publishToCell(
+                deps, deletion, toggle.relays, token, cell = toggle.geohash, centerGeohash = toggle.centerGeohash
+            )
+            if (toggle.generation != session.generation) return
+            if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                stopAndClearTarget()
+                return
+            }
+            if (!published) {
+                allPublished = false
+                continue
+            }
+            if (signedWithPublicKey && toggle.relays.isNotEmpty()) {
+                deps.sendToDefaultRelays(deletion, token)
+            }
+            reactions.forgetOwnEvent(reactionEventId, toggle.targetId, toggle.emoji)
+            deletions.recordDeleted(reactionEventId)
+        }
+        if (allPublished) {
+            reactions.removeOwn(toggle.targetId, toggle.emoji, actorHex)
+        } else {
+            session.error.value = PlaceFeedError.REACTION_FAILED
+        }
+    }
+
+    private suspend fun add(toggle: ReactionToggle, placeIdentity: NostrIdentity) {
+        val deps = toggle.deps
+        val token = toggle.token
+        // Re-adding within the same second as a retracted reaction would rebuild the
+        // exact same event (same id) that our deletion already covers: move the
+        // timestamp forward until the id is one no deletion of ours targets.
+        var createdAt = deps.nowSeconds().toInt()
+        var reactionEvent = NostrProtocol.createGeohashReactionEvent(
+            emoji = toggle.emoji,
+            targetEventID = toggle.targetId,
+            targetAuthorPubkey = toggle.post.pubkey,
+            geohash = toggle.geohash,
+            senderIdentity = placeIdentity,
+            createdAtSeconds = createdAt
+        )
+        var attempts = 0
+        while (deletions.isDeleted(reactionEvent.id.lowercase()) && attempts < MAX_REACTION_ID_RETRIES) {
+            attempts++
+            createdAt++
+            reactionEvent = NostrProtocol.createGeohashReactionEvent(
+                emoji = toggle.emoji,
+                targetEventID = toggle.targetId,
+                targetAuthorPubkey = toggle.post.pubkey,
+                geohash = toggle.geohash,
+                senderIdentity = placeIdentity,
+                createdAtSeconds = createdAt
+            )
+        }
+        check(!deletions.isDeleted(reactionEvent.id.lowercase())) { "reaction toggled too fast" }
+        if (toggle.generation != session.generation) return
+        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+            stopAndClearTarget()
+            return
+        }
+        val published = sender.publishToCell(
+            deps, reactionEvent, toggle.relays, token, cell = toggle.geohash, centerGeohash = toggle.centerGeohash
+        )
+        if (toggle.generation != session.generation) return
+        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+            stopAndClearTarget()
+            return
+        }
+        if (!published) {
+            session.error.value = PlaceFeedError.REACTION_FAILED
+            return
+        }
+        val reactionId = reactionEvent.id.lowercase()
+        reactions.recordEventId(reactionId)
+        reactions.apply(
+            targetId = toggle.targetId,
+            emoji = toggle.emoji,
+            actorPubkey = placeIdentity.publicKeyHex.lowercase(),
+            eventId = reactionId
+        )
     }
 }
