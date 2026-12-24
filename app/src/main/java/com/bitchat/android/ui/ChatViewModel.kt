@@ -135,7 +135,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 dataManager = dataManager,
                 coroutineScope = scope,
-                strings = application::getString,
+                strings = application.appStrings(),
                 onSwitchToMeshLocation = {
                     runCatching { locationChannelManagerLazy.get().select(ChannelID.Mesh) }
                 }
@@ -159,7 +159,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 dataManager = dataManager,
                 noiseSessionDelegate = noiseDelegate,
-                strings = application::getString,
+                strings = application.appStrings(),
                 hasReadReceiptBeenSent = { seenMessageStore.hasReadReceiptBeenSent(it) },
                 markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
             )
@@ -168,7 +168,7 @@ class ChatViewModel @Inject constructor(
                 messageManager = messageManager,
                 channelManager = channelManager,
                 privateChatManager = privateChatManager,
-                strings = application::getString,
+                strings = application.appStrings(),
                 coroutineScope = scope
             )
             val notificationManager = NotificationManager(
@@ -190,7 +190,7 @@ class ChatViewModel @Inject constructor(
                 channelManager = channelManager,
                 scope = scope,
                 internetMedia = remoteMediaService,
-                getString = application::getString,
+                getString = application.appStrings()::get,
                 getMeshService = { meshAccess.unified }
             )
             val meshDelegateHandler = MeshDelegateHandler(
@@ -205,7 +205,7 @@ class ChatViewModel @Inject constructor(
                 },
                 getMyPeerID = { meshAccess.myPeerID },
                 getMeshService = { meshAccess.unified },
-                strings = application::getString,
+                strings = application.appStrings(),
                 markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
             )
             val geohashSession = GeohashSession(
@@ -835,14 +835,14 @@ class ChatViewModel @Inject constructor(
     fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
         if (pubkeyHex.isBlank()) return
         geohashSession.blockPubkey(pubkeyHex)
-        messageManager.addSystemMessage(getApplication<Application>().getString(R.string.cmd_blocked, targetNickname))
+        messageManager.addSystemMessage(getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname))
     }
 
     /** Blocks whoever wrote from [peerID], also once they are gone, and says so in the chat. */
     internal fun blockMeshUser(targetNickname: String, peerID: String) {
         if (!blockConversation(peerID)) return
         messageManager.addSystemMessageToActiveTimeline(
-            getApplication<Application>().getString(R.string.cmd_blocked, targetNickname)
+            getApplication<Application>().appStrings().get(R.string.cmd_blocked, targetNickname)
         )
     }
 

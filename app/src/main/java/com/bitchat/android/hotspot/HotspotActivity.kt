@@ -426,7 +426,9 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         PaperDot(color = palette.accentGreen, size = 6.dp)
-                        MonoLabel(text = "${state.connectedPeers} device(s) connected")
+                        MonoLabel(
+                            text = "${stringResource(R.string.debug_connected_devices)}: ${state.connectedPeers}"
+                        )
                     }
                 }
             }

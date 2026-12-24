@@ -1,5 +1,6 @@
 package com.bitchat.android.wifiaware
 
+import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.notice
 import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.Manifest
@@ -226,7 +227,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                     (delegate?.getNickname() ?: myPeerID).toByteArray(Charsets.UTF_8)
                 },
                 favoriteNotice = { control, peerName, weFavoriteThem ->
-                    control.notice(peerName, weFavoriteThem, context::getString)
+                    control.notice(peerName, weFavoriteThem, context.appStrings())
                 },
                 onPeerFavoritedUs = { conversationID, senderNickname, isMutual ->
                     try {

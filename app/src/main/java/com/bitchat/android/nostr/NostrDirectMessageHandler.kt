@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.notice
 import android.app.Application
 import android.util.Log
@@ -682,7 +683,7 @@ class NostrDirectMessageHandler(
                 content = control.notice(
                     displayName,
                     weFavoriteThem = relationship?.isFavorite == true,
-                    strings = application::getString
+                    strings = application.appStrings()
                 ),
                 timestamp = timestamp,
                 isRelay = false,

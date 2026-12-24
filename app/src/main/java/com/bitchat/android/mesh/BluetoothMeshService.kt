@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.notice
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.service.notifications.messagePreviewLabels
@@ -704,7 +705,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 control: FavoriteControlMessage,
                 peerName: String,
                 weFavoriteThem: Boolean
-            ): String = control.notice(peerName, weFavoriteThem, context::getString)
+            ): String = control.notice(peerName, weFavoriteThem, context.appStrings())
 
             override fun onPeerFavoritedUs(
                 conversationID: String,

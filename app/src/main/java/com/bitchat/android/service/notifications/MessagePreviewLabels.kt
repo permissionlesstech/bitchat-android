@@ -3,6 +3,7 @@ package com.bitchat.android.service.notifications
 import android.content.Context
 import com.bitchat.android.R
 import com.bitchat.android.ui.AppStrings
+import com.bitchat.android.ui.appStrings
 
 /** [NotificationTextUtils.Labels] in the user's language, in the words a quote uses. */
 fun messagePreviewLabels(strings: AppStrings) = NotificationTextUtils.Labels(
@@ -12,4 +13,4 @@ fun messagePreviewLabels(strings: AppStrings) = NotificationTextUtils.Labels(
     reaction = { emoji -> strings.get(R.string.reaction_preview, emoji) }
 )
 
-fun Context.messagePreviewLabels() = messagePreviewLabels(AppStrings(::getString))
+fun Context.messagePreviewLabels() = messagePreviewLabels(appStrings())

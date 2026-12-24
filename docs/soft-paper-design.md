@@ -386,7 +386,7 @@ read as a second family.
 - Every text exists in every language. A new or changed English text is translated in the same
   change, and one that is no longer used is removed from all files. `TranslationSyncTest` checks
   names and placeholders; lint reports what is missing.
-- No English in the code. What has no composable, such as `CommandProcessor`, takes an `AppStrings`;
+- No English in the code. What has no composable, such as `CommandProcessor`, takes `Context.appStrings()`;
   a state that can fail carries a `@StringRes`, never a finished sentence or an exception's message.
   Replies to commands are lowercase, like the commands.
 - Titles, labels and buttons are in sentence case. Only names keep their capitals: Place Feed, Tor,
