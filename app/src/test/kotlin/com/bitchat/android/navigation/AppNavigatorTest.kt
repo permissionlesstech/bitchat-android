@@ -142,6 +142,7 @@ class AppNavigatorTest {
         original.goTo(DebugSettingsRoute)
         original.goTo(LocationChannelsRoute)
         original.goTo(PlaceFeedRoute)
+        original.goTo(NoticesRoute)
         original.goTo(VerificationRoute(peerID = "peer-42"))
         original.goTo(SecurityVerificationRoute(conversationID = "conv-99"))
 
@@ -165,6 +166,7 @@ class AppNavigatorTest {
             DebugSettingsRoute,
             LocationChannelsRoute,
             PlaceFeedRoute,
+            NoticesRoute,
             VerificationRoute(null),
             VerificationRoute("peer-1"),
             VerificationRoute(scans = true),

@@ -1116,6 +1116,19 @@
     <string name="startup_error_failed">bitchat を起動できませんでした。もう一度お試しください。</string>
     <string name="composer_talking_now">%1$s が話しています</string>
     <string name="cd_mention_person">%1$s をメンション</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">掲示</string>
+    <string name="notices_channels_subtitle">近くの人に掲示を残す</string>
+    <string name="notices_composer_placeholder">掲示を書く</string>
+    <string name="notices_empty_title">まだ掲示はありません</string>
+    <string name="notices_empty_body">掲示は、あなたが離れたあとも近くの人全員に表示されます。</string>
+    <string name="notices_replaces_oldest">いちばん古い自分の掲示と入れ替わります。</string>
+    <string name="notices_hide">この端末で非表示にする</string>
+    <string name="notices_delete_title">掲示を削除しますか？</string>
+    <string name="notices_delete_text">近くの端末からも削除されます。ほかの端末からは、再び通信範囲に入ったときに削除されます。</string>
+    <plurals name="notices_from_others">
+        <item quantity="other">近くの人から %d 件</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">動画</string>

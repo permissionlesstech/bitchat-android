@@ -1127,6 +1127,20 @@
     <string name="startup_error_failed">Tsy nety nanomboka ny bitchat. Andramo indray.</string>
     <string name="composer_talking_now">Miteny izao i %1$s</string>
     <string name="cd_mention_person">Tonony i %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Filazana</string>
+    <string name="notices_channels_subtitle">Mametraha filazana ho an\'ny olona eo akaiky</string>
+    <string name="notices_composer_placeholder">Manorata filazana</string>
+    <string name="notices_empty_title">Mbola tsy misy filazana</string>
+    <string name="notices_empty_body">Mijanona ho an\'ny rehetra eo akaiky ny filazana, na dia efa lasa aza ianao.</string>
+    <string name="notices_replaces_oldest">Hisolo ny filazanao tranainy indrindra ity.</string>
+    <string name="notices_hide">Afeno amin\'ity finday ity</string>
+    <string name="notices_delete_title">Hamafa ny filazana?</string>
+    <string name="notices_delete_text">Hofafana amin\'ny finday eo akaiky koa izany. Hanaraka ny hafa rehefa tafiverina akaiky.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d avy amin\'ny olona eo akaiky</item>
+        <item quantity="other">%d avy amin\'ny olona eo akaiky</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Horonan-tsary</string>

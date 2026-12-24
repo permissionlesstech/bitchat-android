@@ -1127,6 +1127,20 @@
     <string name="startup_error_failed">bitchat চালু করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="composer_talking_now">%1$s এখন কথা বলছেন</string>
     <string name="cd_mention_person">%1$s-কে উল্লেখ করুন</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">নোটিশ</string>
+    <string name="notices_channels_subtitle">কাছাকাছি মানুষদের জন্য নোটিশ রেখে যান</string>
+    <string name="notices_composer_placeholder">নোটিশ লিখুন</string>
+    <string name="notices_empty_title">এখনও কোনো নোটিশ নেই</string>
+    <string name="notices_empty_body">আপনি চলে গেলেও কাছাকাছি সবার জন্য নোটিশটি থেকে যায়।</string>
+    <string name="notices_replaces_oldest">এটি আপনার সবচেয়ে পুরোনো নোটিশের জায়গা নেবে।</string>
+    <string name="notices_hide">এই ফোনে লুকান</string>
+    <string name="notices_delete_title">নোটিশ মুছবেন?</string>
+    <string name="notices_delete_text">কাছাকাছি ফোনগুলো থেকেও এটি মুছে যাবে। বাকিগুলো থেকে মুছবে সেগুলো আবার সীমার মধ্যে এলে।</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">কাছাকাছি মানুষের %dটি নোটিশ</item>
+        <item quantity="other">কাছাকাছি মানুষের %dটি নোটিশ</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">ভিডিও</string>

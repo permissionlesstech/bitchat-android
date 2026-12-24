@@ -1127,6 +1127,20 @@
     <string name="startup_error_failed">bitchat اجرا نشد. دوباره امتحان کنید.</string>
     <string name="composer_talking_now">%1$s اکنون در حال صحبت است</string>
     <string name="cd_mention_person">نام بردن از %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">اعلان‌ها</string>
+    <string name="notices_channels_subtitle">برای افراد نزدیک اعلانی بگذارید</string>
+    <string name="notices_composer_placeholder">اعلانی بنویسید</string>
+    <string name="notices_empty_title">هنوز اعلانی نیست</string>
+    <string name="notices_empty_body">اعلان برای همهٔ افراد نزدیک می‌ماند، حتی پس از رفتن شما.</string>
+    <string name="notices_replaces_oldest">این جای قدیمی‌ترین اعلان شما را می‌گیرد.</string>
+    <string name="notices_hide">پنهان کردن در این گوشی</string>
+    <string name="notices_delete_title">اعلان حذف شود؟</string>
+    <string name="notices_delete_text">از گوشی‌های نزدیک هم حذف می‌شود و از بقیه وقتی دوباره در محدوده باشند.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d اعلان از افراد نزدیک</item>
+        <item quantity="other">%d اعلان از افراد نزدیک</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">ویدیو</string>

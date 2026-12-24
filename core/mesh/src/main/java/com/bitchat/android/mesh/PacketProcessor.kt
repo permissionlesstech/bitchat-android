@@ -1,6 +1,7 @@
 package com.bitchat.android.mesh
 
 import android.util.Log
+import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.model.RoutedPacket
@@ -177,6 +178,7 @@ class PacketProcessor(
                 }
             }
             MessageType.GROUP_MESSAGE -> validPacket = handleGroupMessage(routed)
+            MessageType.BOARD_POST -> validPacket = MeshBoardTraffic.receive(packet, clockMs())
             MessageType.NOSTR_CARRIER -> {
                 val broadcastRecipient = delegate?.getBroadcastRecipient()
                 val isBroadcast = packet.recipientID == null ||
@@ -223,8 +225,12 @@ class PacketProcessor(
         // Update last seen timestamp
         if (validPacket) {
             // NOSTR_CARRIER outer senderID is unsigned and unbound to the inner Nostr signature,
-            // so it must never prove mesh peer liveness.
-            if (messageType != MessageType.NOSTR_CARRIER) {
+            // so it must never prove mesh peer liveness. Neither do notices: others replay them for
+            // days after their author has left.
+            if (messageType != MessageType.NOSTR_CARRIER &&
+                messageType != MessageType.BOARD_POST &&
+                !BroadcastPacketPolicy.isBoardFragment(packet)
+            ) {
                 delegate?.updatePeerLastSeen(peerID)
             }
             
