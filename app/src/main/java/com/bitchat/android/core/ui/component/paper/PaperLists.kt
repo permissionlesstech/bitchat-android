@@ -90,7 +90,9 @@ fun PaperSectionHeader(
             style = PaperType.monoSection,
             modifier = Modifier.weight(1f),
         )
-        trailing?.invoke(this)
+        PaperReveal(trailing, style = PaperRevealStyle.Inline) { shown ->
+            Row(verticalAlignment = Alignment.CenterVertically) { shown() }
+        }
     }
 }
 
@@ -135,6 +137,11 @@ fun PaperRow(
     onClick: (() -> Unit)? = null,
 ) {
     val palette = LocalPaperPalette.current
+    val shownTitleColor by animatePaperColorAsState(
+        targetValue = if (enabled) titleColor else palette.inkFaint,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "paperRowTitle",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -151,20 +158,23 @@ fun PaperRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         leading?.invoke()
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) titleColor else palette.inkFaint,
+                color = shownTitleColor,
+                modifier = Modifier.easedTextHeight(),
             )
-            if (subtitle != null) {
+            PaperReveal(subtitle) { shown ->
                 Row(
+                    modifier = Modifier.padding(top = 2.dp).easedTextHeight(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (subtitleDot != null) PaperDot(color = subtitleDot, size = 6.dp)
+                    PaperReveal(subtitleDot, style = PaperRevealStyle.Inline) { color ->
+                        PaperDot(color = color, modifier = Modifier.padding(end = 6.dp), size = 6.dp)
+                    }
                     Text(
-                        text = subtitle,
+                        text = shown,
                         style = MaterialTheme.typography.bodySmall,
                         color = subtitleColor,
                         maxLines = subtitleMaxLines,
@@ -222,23 +232,23 @@ fun PaperToggleRow(
         if (icon != null) {
             PaperRowIcon(icon = icon, tint = iconTint)
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = titleColor,
                 )
-                statusIndicator?.invoke()
+                PaperReveal(statusIndicator, style = PaperRevealStyle.Inline) { shown ->
+                    Box(Modifier.padding(start = 8.dp)) { shown() }
+                }
             }
-            if (subtitle != null) {
+            PaperReveal(subtitle) { shown ->
                 Text(
-                    text = subtitle,
+                    text = shown,
                     style = MaterialTheme.typography.bodySmall,
                     color = subtitleColor,
+                    modifier = Modifier.padding(top = 2.dp).easedTextHeight(),
                 )
             }
         }
@@ -270,12 +280,14 @@ fun PaperRowIcon(
     tint: Color = LocalPaperPalette.current.ink,
 ) {
     Box(modifier = modifier.size(PaperRowIconSlot), contentAlignment = Alignment.Center) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(PaperRowIconSize),
-        )
+        PaperSwap(icon to contentDescription, contentKey = { it.first }) { (shown, description) ->
+            Icon(
+                imageVector = shown,
+                contentDescription = description,
+                tint = tint,
+                modifier = Modifier.size(PaperRowIconSize),
+            )
+        }
     }
 }
 
@@ -336,6 +348,29 @@ fun PaperDivider(modifier: Modifier = Modifier, startInset: Dp = 0.dp) {
             .height(1.dp)
             .background(LocalPaperPalette.current.hairline),
     )
+}
+
+/**
+ * [items] as the rows of a card, one below the other with a rule between them. They ease in, out
+ * and to their new places like those of [PaperRevealEach].
+ */
+@Composable
+fun <T : Any> PaperRevealRows(
+    items: List<T>,
+    itemKey: (T) -> Any,
+    dividerInset: Dp = 0.dp,
+    content: @Composable (T) -> Unit,
+) {
+    val keys = items.map(itemKey)
+    PaperRevealEach(items, itemKey, container = { rows -> Column { rows() } }) { item ->
+        val held = remember { booleanArrayOf(false) }
+        // One on its way out keeps the rule it had.
+        if (itemKey(item) in keys) held[0] = itemKey(item) != keys.first()
+        Column {
+            PaperReveal(visible = held[0]) { PaperDivider(startInset = dividerInset) }
+            content(item)
+        }
+    }
 }
 
 /** A centred mono caption between two hairlines: day breaks, "new messages". */

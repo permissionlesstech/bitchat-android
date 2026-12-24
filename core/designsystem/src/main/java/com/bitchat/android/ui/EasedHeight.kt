@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.runtime.getValue
@@ -21,18 +22,25 @@ import kotlinx.coroutines.launch
  * Eases from one height to the next when the content changes size, so that what is above it glides.
  *
  * Unlike `animateContentSize` this leaves the width alone and does not clip. The content is centred
- * in the changing height, so a line of text that becomes a button of the same line stays in place.
+ * in the changing height, so a line of text that becomes a button of the same line stays in place;
+ * [alignment] holds it at the top or bottom instead.
+ *
+ * It clips nothing itself; put `clipToBounds()` before it where the content may not reach past it.
  */
-internal fun Modifier.easedHeight(spec: FiniteAnimationSpec<Float>): Modifier =
-    this then EasedHeightElement(spec)
+fun Modifier.easedHeight(
+    spec: FiniteAnimationSpec<Float>,
+    alignment: Alignment.Vertical = Alignment.CenterVertically,
+): Modifier = this then EasedHeightElement(spec, alignment)
 
 private data class EasedHeightElement(
     val spec: FiniteAnimationSpec<Float>,
+    val alignment: Alignment.Vertical,
 ) : ModifierNodeElement<EasedHeightNode>() {
-    override fun create() = EasedHeightNode(spec)
+    override fun create() = EasedHeightNode(spec, alignment)
 
     override fun update(node: EasedHeightNode) {
         node.spec = spec
+        node.alignment = alignment
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -42,6 +50,7 @@ private data class EasedHeightElement(
 
 private class EasedHeightNode(
     var spec: FiniteAnimationSpec<Float>,
+    var alignment: Alignment.Vertical,
 ) : Modifier.Node(), LayoutModifierNode {
     private var target = UNMEASURED
 
@@ -51,13 +60,16 @@ private class EasedHeightNode(
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val placeable = measurable.measure(constraints)
+        // A LookaheadScope asks for the final height too. Only the height shown is eased; following
+        // both would never come to rest.
+        if (isLookingAhead) return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         if (target != UNMEASURED && target != placeable.height) {
             easeFrom(target + difference - placeable.height)
         }
         target = placeable.height
         val height = (placeable.height + difference).coerceAtLeast(0)
         return layout(placeable.width, height) {
-            placeable.place(0, (height - placeable.height) / 2)
+            placeable.place(0, alignment.align(placeable.height, height))
         }
     }
 
