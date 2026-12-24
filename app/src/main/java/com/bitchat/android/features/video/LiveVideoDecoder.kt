@@ -101,25 +101,79 @@ internal class LiveVideoDecoder(
         worker.interrupt()
     }
 
-    private fun loop() {
-        var codec: MediaCodec? = null
-        var configuredSize = 0 to 0
-        var configuredSurface: Surface? = null
-        var needKeyframe = true
-        var baseMs: Long? = null
-        val pool = arrayOfNulls<Bitmap>(POOL_SIZE)
-        var poolIndex = 0
-        var pixels: IntArray? = null
-        val info = MediaCodec.BufferInfo()
+    private fun loop() = DecodeLoop().run()
 
-        fun release() {
-            runCatching { codec?.stop() }
-            runCatching { codec?.release() }
-            codec = null
-            configuredSurface = null
+    /** What only the worker touches: the codec, how it is set up, and the bitmaps it reuses. */
+    private inner class DecodeLoop {
+        private var codec: MediaCodec? = null
+        private var configuredSize = 0 to 0
+        private var configuredSurface: Surface? = null
+        private var needKeyframe = true
+        private var baseMs: Long? = null
+        private val pool = arrayOfNulls<Bitmap>(POOL_SIZE)
+        private var poolIndex = 0
+        private var pixels: IntArray? = null
+        private val info = MediaCodec.BufferInfo()
+
+        fun run() {
+            try {
+                while (!stopped.get()) {
+                    handleSurfaceChange()
+                    val unit = queue.poll(15L, TimeUnit.MILLISECONDS)
+                    if (unit != null) {
+                        decode(unit)
+                    } else if (finishing.get() && queue.isEmpty()) {
+                        codec?.let(::flushBufferedFrames)
+                        break
+                    } else {
+                        codec?.let { drainOutput(it) }
+                    }
+                }
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (error: Exception) {
+                Log.w(TAG, "Live video decode stopped: ${error.message}")
+            } finally {
+                release()
+            }
         }
 
-        fun configureCodec(csd: Pair<ByteArray, ByteArray>, targetSurface: Surface?): MediaCodec {
+        private fun decode(unit: QueuedUnit) {
+            if (resync.getAndSet(false)) needKeyframe = true
+            if (needKeyframe && !unit.keyframe) return
+            if (unit.keyframe) {
+                if (!prepareCodec(unit)) return
+                needKeyframe = false
+            }
+            val decoder = codec ?: return
+            try {
+                submitAndDrain(decoder, unit)
+            } catch (error: MediaCodec.CodecException) {
+                Log.w(TAG, "Decoder error; waiting for next keyframe: ${error.diagnosticInfo}")
+                release()
+                needKeyframe = true
+            } catch (error: IllegalStateException) {
+                Log.w(TAG, "Decoder state error; waiting for next keyframe: ${error.message}")
+                release()
+                needKeyframe = true
+            }
+        }
+
+        /** Sets the codec up anew if the picture size or the surface changed. False if it cannot be. */
+        private fun prepareCodec(unit: QueuedUnit): Boolean {
+            val size = width to height
+            val desiredSurface = surfaceRef.get()?.takeIf { it.isValid }
+            if (codec == null || size != configuredSize || desiredSurface !== configuredSurface) {
+                release()
+                val csd = H264NalUnits.parameterSets(unit.data) ?: return false
+                if (width <= 0 || height <= 0) return false
+                codec = configureCodec(csd, desiredSurface)
+                configuredSize = size
+            }
+            return true
+        }
+
+        private fun configureCodec(csd: Pair<ByteArray, ByteArray>, targetSurface: Surface?): MediaCodec {
             val surface = targetSurface?.takeIf { it.isValid }
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
                 setByteBuffer("csd-0", ByteBuffer.wrap(csd.first))
@@ -163,19 +217,59 @@ internal class LiveVideoDecoder(
             return decoder
         }
 
-        fun computeDueMs(ptsMs: Long): Long {
-            val now = System.currentTimeMillis()
-            var base = baseMs ?: (now - ptsMs + jitterMs).also { baseMs = it }
-            var due = base + ptsMs
-            if (due < now - REBASE_LATE_MS || due > now + REBASE_EARLY_MS) {
-                base = now - ptsMs + jitterMs
-                baseMs = base
-                due = base + ptsMs
+        private fun submitAndDrain(decoder: MediaCodec, unit: QueuedUnit) {
+            var queued = false
+            var attempts = 0
+            while (!queued && attempts++ < 20 && !stopped.get()) {
+                val index = decoder.dequeueInputBuffer(10_000L)
+                if (index >= 0) {
+                    decoder.getInputBuffer(index)?.apply {
+                        clear()
+                        put(unit.data)
+                    }
+                    decoder.queueInputBuffer(index, 0, unit.data.size, unit.ptsMs * 1_000L, 0)
+                    queued = true
+                } else {
+                    drainOutput(decoder)
+                }
             }
-            return due
+            drainOutput(decoder)
         }
 
-        fun present(index: Int, ptsUs: Long) {
+        /** Flushes any frames still buffered inside MediaCodec before exiting. */
+        private fun flushBufferedFrames(decoder: MediaCodec) {
+            runCatching {
+                val inIdx = decoder.dequeueInputBuffer(50_000L)
+                if (inIdx >= 0) {
+                    decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                }
+                val flushDeadline = System.nanoTime() + 400_000_000L
+                while (System.nanoTime() < flushDeadline && !stopped.get()) {
+                    if (drainOutput(decoder, waitUs = 10_000L)) break
+                }
+            }
+        }
+
+        private fun drainOutput(decoder: MediaCodec, waitUs: Long = 0L): Boolean {
+            while (true) {
+                val index = decoder.dequeueOutputBuffer(info, waitUs)
+                when {
+                    index >= 0 -> {
+                        val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                        if (info.size > 0 || !eos) {
+                            present(index, info.presentationTimeUs)
+                        } else {
+                            decoder.releaseOutputBuffer(index, false)
+                        }
+                        if (eos) return true
+                    }
+                    index == MediaCodec.INFO_TRY_AGAIN_LATER -> return false
+                    else -> Unit
+                }
+            }
+        }
+
+        private fun present(index: Int, ptsUs: Long) {
             val decoder = codec ?: return
             val ptsMs = ptsUs / 1_000L
             if (configuredSurface != null) {
@@ -222,7 +316,19 @@ internal class LiveVideoDecoder(
             }
         }
 
-        fun handleSurfaceChange() {
+        private fun computeDueMs(ptsMs: Long): Long {
+            val now = System.currentTimeMillis()
+            var base = baseMs ?: (now - ptsMs + jitterMs).also { baseMs = it }
+            var due = base + ptsMs
+            if (due < now - REBASE_LATE_MS || due > now + REBASE_EARLY_MS) {
+                base = now - ptsMs + jitterMs
+                baseMs = base
+                due = base + ptsMs
+            }
+            return due
+        }
+
+        private fun handleSurfaceChange() {
             if (!surfaceChanged.getAndSet(false)) return
             val desired = surfaceRef.get()?.takeIf { it.isValid }
             val decoder = codec ?: return
@@ -240,103 +346,11 @@ internal class LiveVideoDecoder(
             needKeyframe = true
         }
 
-        try {
-            while (!stopped.get()) {
-                handleSurfaceChange()
-                val unit = queue.poll(15L, TimeUnit.MILLISECONDS)
-                if (unit == null) {
-                    val active = codec
-                    if (finishing.get() && queue.isEmpty()) {
-                        if (active != null) {
-                            // Flush any frames still buffered inside MediaCodec before exiting.
-                            runCatching {
-                                val inIdx = active.dequeueInputBuffer(50_000L)
-                                if (inIdx >= 0) {
-                                    active.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                }
-                                val flushDeadline = System.nanoTime() + 400_000_000L
-                                while (System.nanoTime() < flushDeadline && !stopped.get()) {
-                                    if (drainOutput(active, info, ::present, waitUs = 10_000L)) break
-                                }
-                            }
-                        }
-                        break
-                    }
-                    active?.let { drainOutput(it, info, ::present) }
-                    continue
-                }
-                if (resync.getAndSet(false)) needKeyframe = true
-                if (needKeyframe && !unit.keyframe) continue
-                if (unit.keyframe) {
-                    val size = width to height
-                    val desiredSurface = surfaceRef.get()?.takeIf { it.isValid }
-                    if (codec == null || size != configuredSize || desiredSurface !== configuredSurface) {
-                        release()
-                        val csd = H264NalUnits.parameterSets(unit.data) ?: continue
-                        if (width <= 0 || height <= 0) continue
-                        codec = configureCodec(csd, desiredSurface)
-                        configuredSize = size
-                    }
-                    needKeyframe = false
-                }
-                val decoder = codec ?: continue
-                try {
-                    var queued = false
-                    var attempts = 0
-                    while (!queued && attempts++ < 20 && !stopped.get()) {
-                        val index = decoder.dequeueInputBuffer(10_000L)
-                        if (index >= 0) {
-                            decoder.getInputBuffer(index)?.apply {
-                                clear()
-                                put(unit.data)
-                            }
-                            decoder.queueInputBuffer(index, 0, unit.data.size, unit.ptsMs * 1_000L, 0)
-                            queued = true
-                        } else {
-                            drainOutput(decoder, info, ::present)
-                        }
-                    }
-                    drainOutput(decoder, info, ::present)
-                } catch (error: MediaCodec.CodecException) {
-                    Log.w(TAG, "Decoder error; waiting for next keyframe: ${error.diagnosticInfo}")
-                    release()
-                    needKeyframe = true
-                } catch (error: IllegalStateException) {
-                    Log.w(TAG, "Decoder state error; waiting for next keyframe: ${error.message}")
-                    release()
-                    needKeyframe = true
-                }
-            }
-        } catch (error: InterruptedException) {
-            Thread.currentThread().interrupt()
-        } catch (error: Exception) {
-            Log.w(TAG, "Live video decode stopped: ${error.message}")
-        } finally {
-            release()
-        }
-    }
-
-    private fun drainOutput(
-        decoder: MediaCodec,
-        info: MediaCodec.BufferInfo,
-        present: (Int, Long) -> Unit,
-        waitUs: Long = 0L
-    ): Boolean {
-        while (true) {
-            val index = decoder.dequeueOutputBuffer(info, waitUs)
-            when {
-                index >= 0 -> {
-                    val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                    if (info.size > 0 || !eos) {
-                        present(index, info.presentationTimeUs)
-                    } else {
-                        decoder.releaseOutputBuffer(index, false)
-                    }
-                    if (eos) return true
-                }
-                index == MediaCodec.INFO_TRY_AGAIN_LATER -> return false
-                else -> Unit
-            }
+        private fun release() {
+            runCatching { codec?.stop() }
+            runCatching { codec?.release() }
+            codec = null
+            configuredSurface = null
         }
     }
 }
