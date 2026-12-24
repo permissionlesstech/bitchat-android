@@ -69,6 +69,8 @@ import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.ui.notices.NoticesRow
+import com.bitchat.android.ui.notices.NoticesViewModel
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
@@ -100,7 +102,9 @@ fun LocationChannelsSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     onOpenPlaceFeed: () -> Unit,
+    onOpenNotices: () -> Unit,
     viewModel: ChatViewModel,
+    noticesViewModel: NoticesViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -120,6 +124,7 @@ fun LocationChannelsSheet(
     val bookmarkNames by bookmarksStore.bookmarkNames.collectAsStateWithLifecycle()
     val geohashParticipantCounts by viewModel.geohashParticipantCounts.collectAsStateWithLifecycle()
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
+    val notices by noticesViewModel.state.collectAsStateWithLifecycle()
     val wifiAwareEnabled by WifiAwareController.enabled.collectAsStateWithLifecycle()
     val activeMeshCount = remember(connectedPeers, viewModel.myPeerID) {
         connectedPeers.count { it != viewModel.myPeerID }
@@ -219,6 +224,8 @@ fun LocationChannelsSheet(
                                     onDismiss()
                                 }
                             )
+                            ChannelDivider()
+                            NoticesRow(state = notices, onOpen = onOpenNotices)
                         }
                     }
 

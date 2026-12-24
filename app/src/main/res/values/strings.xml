@@ -1145,6 +1145,21 @@
     <string name="startup_error_failed">bitchat could not start. Try again.</string>
     <string name="composer_talking_now">%1$s is talking now</string>
     <string name="cd_mention_person">Mention %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Notices</string>
+    <string name="notices_channels_subtitle">Leave a note for people nearby</string>
+    <string name="notices_composer_placeholder">Write a notice</string>
+    <string name="notices_empty_title">No notices yet</string>
+    <string name="notices_empty_body">A notice stays up for everyone nearby, even after you leave.</string>
+    <string name="notices_replaces_oldest">This will replace your oldest notice.</string>
+    <string name="notices_hide">Hide on this phone</string>
+    <string name="notices_delete_title">Delete notice?</string>
+    <string name="notices_delete_text">It’s removed from phones nearby too. Others follow when they are back in range.</string>
+    <string name="notices_strip" translatable="false">%1$s: %2$s</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d from people nearby</item>
+        <item quantity="other">%d from people nearby</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">Video</string>

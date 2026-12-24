@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.favorites.FavoriteControlMessage
 import android.content.Context
 import android.util.Log
@@ -1024,6 +1025,15 @@ class MeshCore(
             NoisePayload(NoisePayloadType.GROUP_KEY_UPDATE, payload),
             recipientPeerID
         )
+    }
+
+    fun sendBoardPayload(payload: ByteArray): Boolean {
+        val packet = signPacketBeforeBroadcast(
+            MeshBoardTraffic.createPacket(payload, MeshPacketUtils.hexStringToByteArray(myPeerID), maxTtl)
+        )
+        if (!MeshBoardTraffic.receive(packet, System.currentTimeMillis())) return false
+        scope.launch { dispatchGlobal(RoutedPacket(packet)) }
+        return true
     }
 
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) {
