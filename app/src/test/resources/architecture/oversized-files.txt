@@ -6,4 +6,3 @@
 995 app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt
 873 wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt
 824 app/src/main/java/com/bitchat/android/ui/GroupSheets.kt
-737 wear/src/main/java/com/bitchat/watch/MainActivity.kt

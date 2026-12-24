@@ -217,4 +217,4 @@ watch-specific.
 | Piece | File |
 | --- | --- |
 | Watch screen, pad, bezel clock, haptics | `wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt` |
-| `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/MainActivity.kt` |
+| `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/WearScreenContent.kt` |
