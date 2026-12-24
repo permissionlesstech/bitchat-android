@@ -15,10 +15,6 @@ import java.util.Locale
 import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.model.PeerIdentity
 
-private val HASHTAG_TOKEN_REGEX = Regex("#([a-zA-Z0-9_]+)")
-private const val EMAIL_LOCAL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_%+"
-private const val URL_TRAILING_PUNCTUATION = ".,;:!?'\""
-
 /**
  * Append the timestamp (and optional PoW difficulty) directly after the message body so it
  * trails the final words rather than occupying its own column.
@@ -79,16 +75,15 @@ fun formatTextMessageBody(
 ): AnnotatedString {
     val builder = AnnotatedString.Builder()
 
-    appendIOSFormattedContent(
+    MessageBodyWriter(
         builder = builder,
-        content = message.content,
         currentUserNickname = currentUserNickname,
         palette = palette,
         contentColor = contentColor,
         linkColor = linkColor,
         mentionPeerIdentities = mentionPeerIdentities,
         onInk = onInk,
-    )
+    ).append(message.content)
 
     if (includeTimestamp) {
         appendBodyTimestamp(builder, message, palette, timeFormatter)
@@ -109,272 +104,146 @@ fun formatTextMessageBody(
  *    paragraphs was the single biggest source of visual noise in the old layout; the mention
  *    chip carries that emphasis instead.
  */
-private fun appendIOSFormattedContent(
-    builder: AnnotatedString.Builder,
-    content: String,
-    currentUserNickname: String,
-    palette: PaperPalette,
-    contentColor: Color,
+private class MessageBodyWriter(
+    private val builder: AnnotatedString.Builder,
+    private val currentUserNickname: String,
+    private val palette: PaperPalette,
+    private val contentColor: Color,
     linkColor: Color,
-    mentionPeerIdentities: Map<String, PeerIdentity>,
-    onInk: Boolean = false,
+    private val mentionPeerIdentities: Map<String, PeerIdentity>,
+    private val onInk: Boolean,
 ) {
     // Sizes are inherited from the text style, so the same spans serve the sans Soft Paper
     // transcript and the mono Matrix one.
-    val plainStyle = SpanStyle(
+    private val plainStyle = SpanStyle(
         color = contentColor,
         fontWeight = FontWeight.Normal
     )
-    // Plain sentences are the common case. Compiling a hashtag pattern and
-    // running the URL detector on them dominated row formatting.
-    if (content.indexOf('@') < 0 && content.indexOf('#') < 0 &&
-        content.indexOf('.') < 0 && content.indexOf(':') < 0
-    ) {
-        if (content.isNotEmpty()) {
-            builder.pushStyle(plainStyle)
-            builder.append(content)
-            builder.pop()
-        }
-        return
-    }
-
-    val hashtagMatches = HASHTAG_TOKEN_REGEX.findAll(content).toList()
-    val mentionMatches = MENTION_TOKEN_REGEX.findAll(content).toList()
-    
-    // Combine and sort matches, but exclude hashtags that overlap with mentions
-    val mentionRanges = mentionMatches.map { it.range }
-    fun overlapsMention(range: IntRange): Boolean {
-        return mentionRanges.any { mentionRange ->
-            range.first < mentionRange.last && range.last > mentionRange.first
-        }
-    }
-    
-    val allMatches = mutableListOf<Pair<IntRange, String>>()
-    
-    // Add hashtag matches that don't overlap with mentions
-    for (match in hashtagMatches) {
-        if (!overlapsMention(match.range)) {
-            allMatches.add(match.range to "hashtag")
-        }
-    }
-    
-    // Add mention matches that are not the domain half of an email address.
-    for (match in mentionMatches) {
-        val before = content.getOrNull(match.range.first - 1)
-        if (before != null && before in EMAIL_LOCAL_CHARS) continue
-        allMatches.add(match.range to "mention")
-    }
-
-    // Add standalone geohash matches (e.g., "#9q") that are not part of another word
-    // We use MessageSpecialParser to find exact ranges; then merge with existing ranges avoiding overlaps
-    val geoMatches = MessageSpecialParser.findStandaloneGeohashes(content)
-    for (gm in geoMatches) {
-        val range = gm.start until gm.endExclusive
-        if (!overlapsMention(range)) {
-            allMatches.add(range to "geohash")
-        }
-    }
-
-    // Add URL matches (http/https/www/bare domains). Exclude overlaps with mentions.
-    val urlMatches = MessageSpecialParser.findUrls(content)
-    for (um in urlMatches) {
-        val range = um.start until um.endExclusive
-        if (!overlapsMention(range)) {
-            allMatches.add(range to "url")
-        }
-    }
-
-    // Remove generic hashtag matches that overlap with detected geohash ranges to avoid duplicate rendering
-    fun rangesOverlap(a: IntRange, b: IntRange): Boolean {
-        return a.first < b.last && a.last > b.first
-    }
-    val urlRanges = allMatches.filter { it.second == "url" }.map { it.first }
-    val geoRanges = allMatches.filter { it.second == "geohash" }.map { it.first }
-    if (geoRanges.isNotEmpty() || urlRanges.isNotEmpty()) {
-        val iterator = allMatches.listIterator()
-        while (iterator.hasNext()) {
-            val (range, type) = iterator.next()
-            // Remove generic hashtags that overlap with geohashes or URLs, and geohashes that overlap with URLs
-            val overlapsGeo = geoRanges.any { rangesOverlap(range, it) }
-            val overlapsUrl = urlRanges.any { rangesOverlap(range, it) }
-            if ((type == "hashtag" && (overlapsGeo || overlapsUrl)) || (type == "geohash" && overlapsUrl)) iterator.remove()
-        }
-    }
-    
-    allMatches.sortBy { it.first.first }
-
-    val linkStyle = SpanStyle(
+    private val linkStyle = SpanStyle(
         color = linkColor,
         fontWeight = FontWeight.Medium,
         textDecoration = TextDecoration.Underline
     )
 
-    var lastEnd = 0
-
-    for ((range, type) in allMatches) {
-        // Add text before match
-        if (lastEnd < range.first) {
-            val beforeText = content.substring(lastEnd, range.first)
-            if (beforeText.isNotEmpty()) {
-                builder.pushStyle(plainStyle)
-                builder.append(beforeText)
-                builder.pop()
-            }
+    fun append(content: String) {
+        // Plain sentences are the common case. Compiling a hashtag pattern and
+        // running the URL detector on them dominated row formatting.
+        if (content.indexOf('@') < 0 && content.indexOf('#') < 0 &&
+            content.indexOf('.') < 0 && content.indexOf(':') < 0
+        ) {
+            appendPlain(content)
+            return
         }
-        
-        // Add styled match
-        val matchText = content.substring(range.first, range.last + 1)
-        when (type) {
-            "mention" -> {
-                // iOS-style mention with hashtag suffix support
-                val mentionWithoutAt = matchText.removePrefix("@")
-                val (mBase, mSuffix) = splitSuffix(mentionWithoutAt)
 
-                // Mentions targeting you are the one thing worth shouting about.
-                val isMentionToMe = mBase == currentUserNickname
-                val mentionColor = if (onInk) {
-                    contentColor
-                } else if (isMentionToMe) {
-                    palette.accentOrange
-                } else {
-                    colorForMention(
-                        mention = mentionWithoutAt,
-                        mentionPeerIdentities = mentionPeerIdentities,
-                        palette = palette,
-                    )
-                }
-                val chipAlpha = if (isMentionToMe) MENTION_CHIP_ALPHA_SELF else MENTION_CHIP_ALPHA
-                val mentionWeight = if (isMentionToMe || onInk) FontWeight.Bold else FontWeight.SemiBold
-
-                // Coloured text only, except a mention of you, which gets a soft rounded
-                // background. Not on solid ink bubbles, where it would be a grey box.
-                val displayBase = "@${truncateNickname(mBase)}"
-                val isolated = RtlBidiHelper.isolateLtr(displayBase + mSuffix)
-                val tokenStart = builder.length + 1
-                builder.append(isolated)
-                val tokenEnd = builder.length - 1
-                val baseEnd = tokenStart + displayBase.length
-
-                if (isMentionToMe && !onInk) {
-                    builder.addStringAnnotation(
-                        tag = ROUNDED_HIGHLIGHT_TAG,
-                        annotation = mentionColor.copy(alpha = chipAlpha).value.toString(),
-                        start = tokenStart,
-                        end = tokenEnd
-                    )
-                }
-                builder.addStyle(
-                    SpanStyle(
-                        color = mentionColor,
-                        fontWeight = mentionWeight
-                    ),
-                    start = tokenStart,
-                    end = baseEnd
-                )
-
-                // Hashtag suffix in lighter color
-                if (mSuffix.isNotEmpty()) {
-                    builder.addStyle(
-                        SpanStyle(
-                            color = mentionColor.copy(alpha = SUFFIX_ALPHA),
-                            fontWeight = mentionWeight
-                        ),
-                        start = baseEnd,
-                        end = tokenEnd
-                    )
-                }
-            }
-            "hashtag" -> {
+        var lastEnd = 0
+        for (token in findBodyTokens(content)) {
+            val range = token.range
+            if (lastEnd < range.first) appendPlain(content.substring(lastEnd, range.first))
+            val text = content.substring(range.first, range.last + 1)
+            when (token.kind) {
+                BodyToken.Kind.Mention -> appendMentionToken(text)
                 // Render general hashtags like normal content
-                builder.pushStyle(plainStyle)
-                builder.append(RtlBidiHelper.isolateLtr(matchText))
-                builder.pop()
+                BodyToken.Kind.Hashtag -> appendPlain(RtlBidiHelper.isolateLtr(text))
+                BodyToken.Kind.Geohash ->
+                    appendLink(text, tag = "geohash_click", annotation = text.removePrefix("#").lowercase())
+                BodyToken.Kind.Url -> appendUrl(text)
             }
-            else -> {
-                if (type == "geohash") {
-                    // Style geohash as a link and add click annotation
-                    builder.pushStyle(linkStyle)
-                    val isolated = RtlBidiHelper.isolateLtr(matchText)
-                    val start = builder.length + 1
-                    builder.append(isolated)
-                    val end = builder.length - 1
-                    val geohash = matchText.removePrefix("#").lowercase()
-                    builder.addStringAnnotation(
-                        tag = "geohash_click",
-                        annotation = geohash,
-                        start = start,
-                        end = end
-                    )
-                    builder.pop()
-                } else if (type == "url") {
-                    // Keep wrapping punctuation outside the LTR isolate and link style,
-                    // while preserving balanced delimiters inside URLs (e.g. Wikipedia paths).
-                    val (linkText, trailing) = splitTrailingUrlPunctuation(matchText)
-                    if (linkText.isEmpty()) {
-                        builder.pushStyle(plainStyle)
-                        builder.append(matchText)
-                        builder.pop()
-                    } else {
-                        builder.pushStyle(linkStyle)
-                        val isolated = RtlBidiHelper.isolateLtr(linkText)
-                        val start = builder.length + 1
-                        builder.append(isolated)
-                        val end = builder.length - 1
-                        builder.addStringAnnotation(
-                            tag = "url_click",
-                            annotation = linkText,
-                            start = start,
-                            end = end
-                        )
-                        builder.pop()
-                        if (trailing.isNotEmpty()) {
-                            builder.pushStyle(plainStyle)
-                            builder.append(trailing)
-                            builder.pop()
-                        }
-                    }
-                } else {
-                    // Fallback: treat as normal text
-                    builder.pushStyle(plainStyle)
-                    builder.append(matchText)
-                    builder.pop()
-                }
-            }
+            lastEnd = range.last + 1
         }
-        
-        lastEnd = range.last + 1
+        if (lastEnd < content.length) appendPlain(content.substring(lastEnd))
     }
-    
-    // Add remaining text
-    if (lastEnd < content.length) {
-        val remainingText = content.substring(lastEnd)
+
+    private fun appendPlain(text: String) {
+        if (text.isEmpty()) return
         builder.pushStyle(plainStyle)
-        builder.append(remainingText)
+        builder.append(text)
         builder.pop()
     }
-}
 
-internal fun splitTrailingUrlPunctuation(url: String): Pair<String, String> {
-    var end = url.length
-    while (end > 0) {
-        val last = url[end - 1]
-        val shouldTrim = when (last) {
-            in URL_TRAILING_PUNCTUATION -> true
-            ')' -> countChar(url, ')', end) > countChar(url, '(', end)
-            ']' -> countChar(url, ']', end) > countChar(url, '[', end)
-            '}' -> countChar(url, '}', end) > countChar(url, '{', end)
-            else -> false
+    private fun appendMentionToken(text: String) {
+        // iOS-style mention with hashtag suffix support
+        val mentionWithoutAt = text.removePrefix("@")
+        val (mBase, mSuffix) = splitSuffix(mentionWithoutAt)
+
+        // Mentions targeting you are the one thing worth shouting about.
+        val isMentionToMe = mBase == currentUserNickname
+        val mentionColor = if (onInk) {
+            contentColor
+        } else if (isMentionToMe) {
+            palette.accentOrange
+        } else {
+            colorForMention(
+                mention = mentionWithoutAt,
+                mentionPeerIdentities = mentionPeerIdentities,
+                palette = palette,
+            )
         }
-        if (!shouldTrim) break
-        end--
-    }
-    return url.substring(0, end) to url.substring(end)
-}
+        val chipAlpha = if (isMentionToMe) MENTION_CHIP_ALPHA_SELF else MENTION_CHIP_ALPHA
+        val mentionWeight = if (isMentionToMe || onInk) FontWeight.Bold else FontWeight.SemiBold
 
-private fun countChar(text: String, target: Char, endExclusive: Int): Int {
-    var count = 0
-    for (i in 0 until endExclusive) {
-        if (text[i] == target) count++
+        // Coloured text only, except a mention of you, which gets a soft rounded
+        // background. Not on solid ink bubbles, where it would be a grey box.
+        val displayBase = "@${truncateNickname(mBase)}"
+        val isolated = RtlBidiHelper.isolateLtr(displayBase + mSuffix)
+        val tokenStart = builder.length + 1
+        builder.append(isolated)
+        val tokenEnd = builder.length - 1
+        val baseEnd = tokenStart + displayBase.length
+
+        if (isMentionToMe && !onInk) {
+            builder.addStringAnnotation(
+                tag = ROUNDED_HIGHLIGHT_TAG,
+                annotation = mentionColor.copy(alpha = chipAlpha).value.toString(),
+                start = tokenStart,
+                end = tokenEnd
+            )
+        }
+        builder.addStyle(
+            SpanStyle(
+                color = mentionColor,
+                fontWeight = mentionWeight
+            ),
+            start = tokenStart,
+            end = baseEnd
+        )
+
+        // Hashtag suffix in lighter color
+        if (mSuffix.isNotEmpty()) {
+            builder.addStyle(
+                SpanStyle(
+                    color = mentionColor.copy(alpha = SUFFIX_ALPHA),
+                    fontWeight = mentionWeight
+                ),
+                start = baseEnd,
+                end = tokenEnd
+            )
+        }
     }
-    return count
+
+    private fun appendUrl(text: String) {
+        // Keep wrapping punctuation outside the LTR isolate and link style,
+        // while preserving balanced delimiters inside URLs (e.g. Wikipedia paths).
+        val (linkText, trailing) = splitTrailingUrlPunctuation(text)
+        if (linkText.isEmpty()) {
+            appendPlain(text)
+        } else {
+            appendLink(linkText, tag = "url_click", annotation = linkText)
+            appendPlain(trailing)
+        }
+    }
+
+    private fun appendLink(text: String, tag: String, annotation: String) {
+        builder.pushStyle(linkStyle)
+        val isolated = RtlBidiHelper.isolateLtr(text)
+        val start = builder.length + 1
+        builder.append(isolated)
+        val end = builder.length - 1
+        builder.addStringAnnotation(
+            tag = tag,
+            annotation = annotation,
+            start = start,
+            end = end
+        )
+        builder.pop()
+    }
 }
