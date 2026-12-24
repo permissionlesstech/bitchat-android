@@ -2,11 +2,9 @@ package com.bitchat.android.bridge
 
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.mesh.BridgeOutboundPolicy
-import com.bitchat.android.model.MeshMessageIdentity
 import com.bitchat.android.model.NostrCarrierPacket
 import com.bitchat.android.nostr.NostrEvent
 import com.bitchat.android.nostr.NostrIdentity
-import com.bitchat.android.nostr.NostrKind
 import com.bitchat.android.nostr.NostrProtocol
 
 /**
@@ -73,11 +71,6 @@ internal class BridgeEngine(
         ): Boolean = action()
     }
 
-    private sealed interface ClassifiedEvent {
-        data object Presence : ClassifiedEvent
-        data class Message(val inbound: InboundBridgeMessage) : ClassifiedEvent
-    }
-
     private val relay = CarrierRelayEngine(
         config = CarrierRelayEngine.Config(
             maxQueuedUplinks = 20,
@@ -94,9 +87,10 @@ internal class BridgeEngine(
         jitterDelayMs = jitterDelayMs
     )
 
+    private val classifier = BridgeEventClassifier(isFresh = relay::isFresh)
+    private val timeline = BridgedTimeline(deps)
+    private val roster = BridgeParticipantRoster(nowMs, scheduleTimer, onChanged = ::emitState)
     private val receivedEventIds = BoundedIdSet(MAX_TRACKED_IDS)
-    private val injectedEventIds = BoundedIdSet(MAX_TRACKED_IDS)
-    private val observedRadioMessageIds = BoundedIdSet(MAX_TRACKED_IDS)
 
     private val globalInboundRate = BoundedRateTracker(
         maxEventsPerWindow = INBOUND_EVENTS_PER_MINUTE,
@@ -106,12 +100,6 @@ internal class BridgeEngine(
         maxEventsPerWindow = INBOUND_EVENTS_PER_MINUTE_PER_SIGNER,
         maxTrackedKeys = MAX_TRACKED_IDS
     )
-
-    // eventId -> untrusted radioMessageIdHint (liveness-pruned, mirroring iOS recordRadioAlias).
-    private val injectedRadioAliases = LinkedHashMap<String, String>()
-    private val participants = LinkedHashMap<String, BridgedParticipant>()
-    private var participantPruneScheduled = false
-    private var participantPruneGeneration = 0L
 
     var isEnabled: Boolean = false
         private set
@@ -148,7 +136,7 @@ internal class BridgeEngine(
         enabled = isEnabled,
         activeCell = activeCell,
         nearbyOnly = nearbyOnly,
-        participants = participants.values.sortedByDescending { it.lastSeenMs }
+        participants = roster.newestFirst()
     )
 
     fun setEnabled(enabled: Boolean) {
@@ -160,9 +148,7 @@ internal class BridgeEngine(
             relay.clearQueuesAndRateState()
             globalInboundRate.clear()
             perSignerInboundRate.clear()
-            participants.clear()
-            participantPruneScheduled = false
-            participantPruneGeneration++
+            roster.clear()
             val hadCell = activeCell != null
             activeCell = null
             activeCellLiveToken = null
@@ -246,7 +232,7 @@ internal class BridgeEngine(
 
     /** Periodic maintenance tick (every 4 minutes while enabled). */
     fun onMaintenanceTick() {
-        pruneParticipants()
+        roster.prune()
         if (!isEnabled) return
         if (activeCell == null) {
             refreshRendezvous()
@@ -308,7 +294,7 @@ internal class BridgeEngine(
             deps.publishToCellRelays(event, cell, cellLiveToken, isLocalOutbound = true)
         ) {
             relay.publishedEventIds.add(event.id)
-            injectedEventIds.add(event.id) // Our own timeline already holds this message.
+            timeline.markOwn(event.id) // Our own timeline already holds this message.
             return true
         }
         // Re-check policy before mesh bridge handoff as well.
@@ -329,7 +315,7 @@ internal class BridgeEngine(
         }
         if (!sent) return false
         relay.publishedEventIds.add(event.id)
-        injectedEventIds.add(event.id) // Our own timeline already holds this message.
+        timeline.markOwn(event.id) // Our own timeline already holds this message.
         uplinksSent++
         return true
     }
@@ -359,7 +345,7 @@ internal class BridgeEngine(
         if (!isEnabled) return
         val cell = event.tagValue("r") ?: return
         if (cell !in subscribedCells || relay.publishedEventIds.contains(event.id)) return
-        val classified = classify(event, cell) ?: return
+        val classified = classifier.classify(event, cell) ?: return
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return
         if (isOwnRendezvousEvent(event, cell)) {
             relay.publishedEventIds.add(event.id)
@@ -369,13 +355,13 @@ internal class BridgeEngine(
         if (!receivedEventIds.add(event.id) || !allowInbound(event.pubkey)) return
 
         when (classified) {
-            ClassifiedEvent.Presence -> recordParticipant(event.pubkey, nickname = null)
-            is ClassifiedEvent.Message -> {
+            ClassifiedBridgeEvent.Presence -> roster.record(event.pubkey, nickname = null)
+            is ClassifiedBridgeEvent.Message -> {
                 val message = classified.inbound
-                val localRadio = message.radioMessageIdHint?.let(::radioCopyAlreadyPresent) == true
-                if (!localRadio && inject(message)) {
+                val localRadio = message.radioMessageIdHint?.let(timeline::radioCopyAlreadyPresent) == true
+                if (!localRadio && timeline.inject(message)) {
                     rendezvousInjected++
-                    recordParticipant(event.pubkey, message.participantNickname)
+                    roster.record(event.pubkey, message.participantNickname)
                 }
                 if (!localRadio) {
                     relay.enqueueDownlink(
@@ -397,18 +383,10 @@ internal class BridgeEngine(
      */
     fun onAuthenticatedRadioMessage(stableMessageId: String) {
         if (stableMessageId.isBlank()) return
-        observedRadioMessageIds.add(stableMessageId)
-
-        val matchingEventIds = injectedRadioAliases.entries
-            .filter { it.value == stableMessageId }
-            .map { it.key }
-        for (eventId in matchingEventIds) {
-            deps.removeInjectedBridgeMessage(eventId)
-            injectedRadioAliases.remove(eventId)
-        }
+        timeline.onRadioCopy(stableMessageId)
 
         relay.removePendingDownlinks { pending ->
-            val classified = classify(pending.event, pending.scope) as? ClassifiedEvent.Message
+            val classified = classifier.classify(pending.event, pending.scope) as? ClassifiedBridgeEvent.Message
             classified?.inbound?.radioMessageIdHint == stableMessageId
         }
     }
@@ -439,7 +417,7 @@ internal class BridgeEngine(
      */
     fun verifyDirectedCarrierForRelay(carrier: NostrCarrierPacket): Boolean {
         if (carrier.direction != NostrCarrierPacket.Direction.TO_BRIDGE) return false
-        val (_, event) = structurallyValidEvent(carrier) ?: return false
+        val (_, event) = classifier.structurallyValidEvent(carrier) ?: return false
         if (relay.relayedDirectedEventIds.contains(event.id) ||
             relay.meshBroadcastEventIds.contains(event.id) ||
             relay.publishedEventIds.contains(event.id)
@@ -466,12 +444,7 @@ internal class BridgeEngine(
     fun onSenderBlocked(pubkeyHex: String) {
         val normalized = pubkeyHex.trim()
         if (normalized.isEmpty()) return
-        val removed = participants.entries.removeAll { (pubkey, _) ->
-            pubkey.equals(normalized, ignoreCase = true)
-        }
-        if (removed) {
-            emitState()
-        }
+        roster.remove(normalized)
     }
 
     fun wipe() {
@@ -484,12 +457,8 @@ internal class BridgeEngine(
         lastPresenceAtMs = Long.MIN_VALUE
         relay.resetAll()
         receivedEventIds.clear()
-        injectedEventIds.clear()
-        observedRadioMessageIds.clear()
-        injectedRadioAliases.clear()
-        participants.clear()
-        participantPruneScheduled = false
-        participantPruneGeneration++
+        timeline.clear()
+        roster.clear()
         globalInboundRate.clear()
         perSignerInboundRate.clear()
         if (hadCell) deps.onActiveCellChanged(null, null)
@@ -504,7 +473,7 @@ internal class BridgeEngine(
         if (!isEnabled) return false
         // Verify Schnorr before charging the per-depositor rate limit so spoofed unsigned
         // senderIDs with invalid signatures cannot exhaust a legitimate depositor's quota.
-        val (cell, event) = structurallyValidEvent(carrier) ?: return false
+        val (cell, event) = classifier.structurallyValidEvent(carrier) ?: return false
         if (relay.isAlreadyHandledForUplink(event.id)) return false
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
         if (!relay.allowUplinkDeposit(depositor)) return false
@@ -526,7 +495,7 @@ internal class BridgeEngine(
 
     private fun handleDownlinkBroadcast(carrier: NostrCarrierPacket): Boolean {
         // Passive radio reception: deliberately NOT gated on isEnabled.
-        val (cell, event) = structurallyValidEvent(carrier) ?: return false
+        val (cell, event) = classifier.structurallyValidEvent(carrier) ?: return false
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
         // Check publishedEventIds AFTER Schnorr verification so an attacker reusing a known
         // published event ID with bogus content/signature cannot be relayed across the mesh.
@@ -543,19 +512,19 @@ internal class BridgeEngine(
             return true
         }
         if (deps.isSenderBlocked(event.pubkey)) return true
-        val classified = classify(event, cell) as? ClassifiedEvent.Message ?: return true
+        val classified = classifier.classify(event, cell) as? ClassifiedBridgeEvent.Message ?: return true
         downlinksReceived++
-        if (inject(classified.inbound)) {
-            recordParticipant(event.pubkey, classified.inbound.participantNickname)
+        if (timeline.inject(classified.inbound)) {
+            roster.record(event.pubkey, classified.inbound.participantNickname)
         }
         return true
     }
 
     private fun shouldSuppressDownlinkAtSend(pending: CarrierRelayEngine.PendingDownlink): Boolean {
         if (!isEnabled || pending.scope !in subscribedCells) return true
-        val classified = classify(pending.event, pending.scope) as? ClassifiedEvent.Message
+        val classified = classifier.classify(pending.event, pending.scope) as? ClassifiedBridgeEvent.Message
             ?: return true
-        return classified.inbound.radioMessageIdHint?.let(::radioCopyAlreadyPresent) == true
+        return classified.inbound.radioMessageIdHint?.let(timeline::radioCopyAlreadyPresent) == true
     }
 
     private fun emitDownlinkBroadcast(pending: CarrierRelayEngine.PendingDownlink): Boolean {
@@ -579,33 +548,6 @@ internal class BridgeEngine(
         return true
     }
 
-    private fun inject(message: InboundBridgeMessage): Boolean {
-        if (!injectedEventIds.add(message.messageID)) return false
-        if (message.radioMessageIdHint?.let(::radioCopyAlreadyPresent) == true) return false
-        if (!deps.injectInboundBridgeMessage(message)) return false
-        message.radioMessageIdHint?.let { recordRadioAlias(message.messageID, it) }
-        return true
-    }
-
-    private fun radioCopyAlreadyPresent(stableMessageId: String): Boolean =
-        observedRadioMessageIds.contains(stableMessageId) ||
-            deps.isRadioMessagePresent(stableMessageId)
-
-    private fun recordRadioAlias(eventId: String, radioMessageId: String) {
-        if (eventId in injectedRadioAliases) return
-        injectedRadioAliases[eventId] = radioMessageId
-        if (injectedRadioAliases.size <= MAX_TRACKED_RADIO_ALIASES) return
-        var overflow = injectedRadioAliases.size - MAX_TRACKED_RADIO_ALIASES
-        val iter = injectedRadioAliases.entries.iterator()
-        while (iter.hasNext() && overflow > 0) {
-            val candidateId = iter.next().key
-            if (!deps.isInjectedBridgeMessagePresent(candidateId)) {
-                iter.remove()
-                overflow--
-            }
-        }
-    }
-
     private fun resolveCell(): Pair<String, Long?>? {
         deps.ownLocationCell()?.let { (rawCell, token) ->
             GeohashValidation.canonicalBridgeCell(rawCell)?.let { return it to token }
@@ -621,55 +563,6 @@ internal class BridgeEngine(
         subscribedCells = emptySet()
     }
 
-    private fun structurallyValidEvent(carrier: NostrCarrierPacket): Pair<String, NostrEvent>? {
-        if (carrier.eventJson.size > NostrCarrierPacket.MAX_EVENT_JSON_BYTES) return null
-        val cell = GeohashValidation.canonicalBridgeCell(carrier.geohash) ?: return null
-        if (cell != carrier.geohash) return null
-        val event = carrier.toNostrEvent() ?: return null
-        if (classify(event, cell) == null) return null
-        return cell to event
-    }
-
-    private fun classify(event: NostrEvent, cell: String): ClassifiedEvent? {
-        if (!relay.isFresh(event)) return null
-        if (GeohashValidation.canonicalBridgeCell(cell) != cell) return null
-        if (event.tags.none { it.size >= 2 && it[0] == "r" && it[1] == cell }) return null
-
-        return when (event.kind) {
-            NostrKind.GEOHASH_PRESENCE -> ClassifiedEvent.Presence
-            NostrKind.EPHEMERAL_EVENT -> {
-                val content = event.content
-                if (content.trim().isEmpty() ||
-                    content.toByteArray(Charsets.UTF_8).size > MAX_CONTENT_BYTES
-                ) {
-                    return null
-                }
-                val nickname = event.tagValue("n")?.trim()?.takeIf { it.isNotEmpty() }
-                val mTag = event.tags.firstOrNull { it.size >= 4 && it[0] == "m" }
-                val radioHint = if (mTag != null && MESH_PEER_ID_REGEX.matches(mTag[2])) {
-                    mTag[3].toLongOrNull()?.let { timestampMs ->
-                        MeshMessageIdentity.stableID(mTag[2], timestampMs, content)
-                    }
-                } else {
-                    null
-                }
-                val baseName = nickname ?: "anon"
-                ClassifiedEvent.Message(
-                    InboundBridgeMessage(
-                        messageID = event.id,
-                        radioMessageIdHint = radioHint,
-                        senderNickname = "$baseName#${event.pubkey.takeLast(4)}",
-                        participantNickname = nickname,
-                        senderPubkey = event.pubkey,
-                        content = content,
-                        timestampMs = event.createdAt.toLong() * 1000L
-                    )
-                )
-            }
-            else -> null
-        }
-    }
-
     private fun isOwnRendezvousEvent(event: NostrEvent, cell: String): Boolean {
         if (cell != activeCell && cell !in subscribedCells) return false
         val own = deps.deriveBridgeIdentity(cell) ?: return false
@@ -682,50 +575,9 @@ internal class BridgeEngine(
         return perSignerInboundRate.allow(signerPubkey, now)
     }
 
-    private fun recordParticipant(pubkey: String, nickname: String?) {
-        val now = nowMs()
-        pruneParticipantsLocked(now)
-        if (pubkey !in participants && participants.size >= MAX_PARTICIPANTS) {
-            participants.minByOrNull { it.value.lastSeenMs }?.key?.let(participants::remove)
-        }
-        val previous = participants[pubkey]
-        val resolvedName = nickname?.trim()?.takeIf { it.isNotEmpty() } ?: previous?.nickname
-        participants[pubkey] = BridgedParticipant(pubkey, resolvedName, now)
-        scheduleParticipantPruneIfNeeded()
-        emitState()
-    }
-
-    private fun scheduleParticipantPruneIfNeeded() {
-        if (participantPruneScheduled || participants.isEmpty()) return
-        val earliestLastSeen = participants.values.minOfOrNull { it.lastSeenMs } ?: return
-        val delayMs = (earliestLastSeen + PARTICIPANT_FRESHNESS_MS - nowMs()).coerceAtLeast(1_000L)
-        participantPruneScheduled = true
-        val gen = ++participantPruneGeneration
-        scheduleTimer(delayMs) {
-            if (gen != participantPruneGeneration) return@scheduleTimer
-            participantPruneScheduled = false
-            pruneParticipants()
-            scheduleParticipantPruneIfNeeded()
-        }
-    }
-
-    private fun pruneParticipants() {
-        val before = participants.size
-        pruneParticipantsLocked(nowMs())
-        if (participants.size != before) emitState()
-    }
-
-    private fun pruneParticipantsLocked(now: Long) {
-        val cutoff = now - PARTICIPANT_FRESHNESS_MS
-        participants.entries.removeAll { it.value.lastSeenMs < cutoff }
-    }
-
     private fun emitState() {
         deps.onStateChanged(uiState())
     }
-
-    private fun NostrEvent.tagValue(name: String): String? =
-        tags.firstOrNull { it.size >= 2 && it[0] == name }?.get(1)
 
     companion object {
         const val MAX_EVENT_AGE_MS = 15L * 60 * 1000
@@ -740,6 +592,5 @@ internal class BridgeEngine(
         const val INBOUND_EVENTS_PER_MINUTE_PER_SIGNER = 120
 
         private const val GLOBAL_RATE_KEY = "*"
-        private val MESH_PEER_ID_REGEX = Regex("^[0-9a-fA-F]{16}$")
     }
 }

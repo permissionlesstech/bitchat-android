@@ -26,7 +26,6 @@
 796 core/mesh/src/main/java/com/bitchat/android/noise/NoiseSessionManager.kt
 792 core/mesh/src/main/java/com/bitchat/android/mesh/BluetoothGattClientManager.kt
 750 app/src/main/java/com/bitchat/android/ui/ChatHeader.kt
-745 app/src/main/java/com/bitchat/android/bridge/BridgeEngine.kt
 737 wear/src/main/java/com/bitchat/watch/MainActivity.kt
 735 app/src/main/java/com/bitchat/android/ui/globe/GlobeView.kt
 728 app/src/main/java/com/bitchat/android/ui/reactions/emoji/EmojiPickerSheet.kt
