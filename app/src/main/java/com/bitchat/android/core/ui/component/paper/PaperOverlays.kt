@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.paper
 
+import android.view.WindowManager
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
@@ -142,7 +144,20 @@ private val MenuIconGap = 14.dp
 private val MenuTextInset = MenuRowPadding + MenuIconSize + MenuIconGap
 private const val MenuIconAlpha = 0.75f
 
-/** Material dropdown menu dressed as a Soft Paper card, for content other than plain lines. */
+/**
+ * Material's menu window, except that it leaves the keyboard alone. Material's own takes the input
+ * focus, which hides an open keyboard and drops the screen behind the menu. This one still takes
+ * the back gesture and the taps beside it, but nothing inside it can be typed into.
+ */
+private val MenuPopupProperties = PopupProperties(
+    flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+        WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+)
+
+/**
+ * Material dropdown menu dressed as a Soft Paper card, for content other than plain lines. Not for
+ * text fields: see [MenuPopupProperties].
+ */
 @Composable
 fun PaperDropdownMenu(
     expanded: Boolean,
@@ -156,6 +171,7 @@ fun PaperDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        properties = MenuPopupProperties,
         shape = shape,
         containerColor = palette.card,
         tonalElevation = 0.dp,
