@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">پرداخت Cashu</string>
     <string name="cashu_copy_token">کپی توکن</string>
     <string name="cashu_redeem_wallet">دریافت در کیف پول</string>
-    <string name="cashu_redeem_web">دریافت در وب</string>
+    <string name="cashu_no_wallet_title">کیف پول Cashu پیدا نشد</string>
+    <string name="cashu_no_wallet_message">یک برنامهٔ کیف پول با پشتیبانی از Cashu نصب کنید، یا توکن را کپی و در جای دیگری دریافت کنید. هر کسی که توکن را داشته باشد می‌تواند آن را خرج کند.</string>
     <string name="cashu_ticket_label">پول الکترونیکی</string>
     <string name="nickname_hint">نام مستعار</string>
     <string name="channel_password_hint">گذرواژه</string>
@@ -95,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s درخواست SOS فرستاد</string>
     <string name="crew_alert_need_help">%1$s کمک لازم دارد</string>
-    <string name="crew_alert_share_to_see">برای دیدن مسیر، موقعیت خود را به اشتراک بگذارید.</string>
+    <string name="crew_alert_show_position">نمایش موقعیت من برای دیدن مسیر</string>
+    <string name="crew_show_position">نمایش موقعیت من</string>
+    <string name="crew_show_position_note">فقط روی همین گوشی. به اشتراک گذاشته نمی‌شود.</string>
+    <string name="crew_offer_share_title">موقعیت خود را به اشتراک می‌گذارید؟</string>
+    <string name="crew_offer_share_text">تا #%1$s بتواند شما را پیدا کند. هر زمان بخواهید می‌توانید متوقفش کنید.</string>
+    <string name="crew_offer_share_confirm">اشتراک‌گذاری</string>
+    <string name="crew_location_needs_precise">به موقعیت دقیق نیاز دارد.</string>
     <string name="crew_alert_battery">باتری %1$d%%</string>
     <string name="crew_compass">قطب‌نما</string>
     <string name="cd_crew_compass">قطب‌نما، رادار را با گوشی شما می‌چرخاند</string>
-    <string name="crew_radar_one_pin">فقط %1$s موقعیتش را به اشتراک گذاشته است. برای دیدن فاصله‌ها، شما هم به اشتراک بگذارید.</string>
+    <string name="crew_radar_one_pin">فقط %1$s موقعیتش را به اشتراک گذاشته است.</string>
     <string name="crew_radar_center_local">شما در مرکز هستید · اشتراک‌گذاری نشده</string>
     <string name="crew_radar_center_member">فاصله‌ها از %1$s</string>
     <string name="crew_radar_center_middle">مرکز، میان همراهان</string>
@@ -240,6 +247,24 @@
     <string name="channels_teleport_subtitle">جایی را روی نقشه انتخاب کنید یا یک geohash بنویسید</string>
 
     <string name="skip">رد شدن</string>
+    <string name="first_hop_no_signal">بدون آنتن</string>
+    <string name="first_hop_hi">سلام</string>
+    <string name="first_hop_reply">سلام!</string>
+    <string name="first_hop_hops">۴ پرش ✓✓</string>
+    <string name="first_hop_send_title">آنتن ندارید؟\nبا این حال سلام کنید.</string>
+    <string name="first_hop_send_body">دور و بر شما پر از گوشی است.</string>
+    <string name="first_hop_send_keep_holding">تا پر شدن دکمه نگه دارید.</string>
+    <string name="first_hop_sending">گوشی به گوشی پیش می‌رود.</string>
+    <string name="first_hop_send_action">برای ارسال نگه دارید</string>
+    <string name="first_hop_delivered_title">بدون اینترنت\nرسید.</string>
+    <string name="first_hop_delivered_body">گوشی‌های اطراف شما آن را رساندند.</string>
+    <string name="first_hop_next">بعدی</string>
+    <string name="first_hop_name_title">دیگران شما را چه صدا کنند؟</string>
+    <string name="first_hop_name_body">بدون شماره تلفن، بدون حساب.</string>
+    <string name="first_hop_name_action">خودم هستم</string>
+    <string name="first_hop_live_title">حالا واقعاً امتحان کنید</string>
+    <string name="first_hop_live_body">bitchat با Bluetooth گوشی‌های اطراف شما را پیدا می‌کند.</string>
+    <string name="first_hop_live_action">روشن کردن گفتگوی نزدیک</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d پیام از %2$d نفر</string>
@@ -599,14 +624,12 @@
     <string name="section_on_location">در محل</string>
     <string name="section_teleported_in">با تله‌پورت آمده‌اند</string>
 
-    <string name="location_permission_denied">مجوز مکان رد شده است. برای استفاده از کانال‌های مکانی، آن را در تنظیمات فعال کنید.</string>
 
     <string name="finding_nearby_channels">در حال یافتن کانال‌های نزدیک…</string>
     <string name="bookmarked">نشانک‌شده</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">تله‌پورت</string>
     <string name="disable_location_services">لغو دسترسی به مکان</string>
-    <string name="enable_location_services">فعال کردن خدمات مکان</string>
     <string name="location_level_block">بلوک شهری</string>
     <string name="location_level_neighborhood">محله</string>
     <string name="location_level_city">شهر</string>
@@ -845,17 +868,10 @@
     <string name="debug_role_client">به‌عنوان کلاینت (ما متصل می‌شویم)</string>
 
     <!-- Onboarding screens -->
-    <string name="background_location_settings_tip">در صفحهٔ بعد «همیشه مجاز باشد» را انتخاب کنید.</string>
     <string name="open_location_settings">باز کردن تنظیمات مکان</string>
-    <string name="location_services_unavailable">خدمات مکان در دسترس نیست</string>
-    <string name="enable_bluetooth">فعال کردن Bluetooth</string>
-    <string name="bluetooth_not_supported">از Bluetooth پشتیبانی نمی‌شود</string>
-    <string name="continue_btn">ادامه</string>
-    <string name="initializing_mesh_network">در حال راه‌اندازی شبکهٔ مِش</string>
     <string name="setup_not_complete">راه‌اندازی کامل نشد</string>
     <string name="try_again">تلاش دوباره</string>
     <string name="open_settings">باز کردن تنظیمات</string>
-    <string name="grant_permissions">دادن مجوزها</string>
     <string name="you_suffix">" (شما)"</string>
     <string name="type_a_message_placeholder">پیام بنویسید…</string>
     <string name="mention">اشاره</string>
@@ -885,20 +901,6 @@
     <string name="cd_pause_voice">مکث</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">بدون ردیابی. گفتگوهای Bluetooth آفلاین می‌مانند؛ گفتگوهای geohash از اینترنت استفاده می‌کنند.</string>
-    <string name="location_privacy_note">برنامهٔ bitchat هرگز موقعیت شما را ردیابی نمی‌کند.</string>
-    <string name="perm_granted">داده شده</string>
-    <string name="perm_nearby_devices_desc">گفتگو با افراد نزدیک از طریق Bluetooth.</string>
-    <string name="perm_location_desc">اندروید برای جستجوی دستگاه‌های Bluetooth به آن نیاز دارد.</string>
-    <string name="perm_wifi_aware_desc">گفتگو با افراد نزدیک از طریق Wi-Fi.</string>
-    <string name="perm_background_location_desc">یافتن افراد هنگام بسته بودن برنامه.</string>
-    <string name="perm_notifications_desc">باخبر شدن از رسیدن پیام خصوصی.</string>
-    <string name="perm_background_activity_desc">حفظ اتصال‌های مِش هنگام بسته بودن برنامه.</string>
-    <string name="perm_type_nearby_devices">دستگاه‌های نزدیک</string>
-    <string name="perm_type_precise_location">مکان دقیق</string>
-    <string name="perm_type_background_location">مکان در پس‌زمینه</string>
-    <string name="perm_type_notifications">اعلان‌ها</string>
-    <string name="perm_type_background_activity">فعالیت در پس‌زمینه</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">گذرواژهٔ کانال را وارد کنید</string>
@@ -917,7 +919,6 @@
         <item quantity="other">%d نفر</item>
     </plurals>
 
-    <string name="bluetooth_recommended">روشن کردن Bluetooth توصیه می‌شود</string>
     <string name="about_language">زبان</string>
     <string name="about_app_language">زبان برنامه</string>
     <string name="about_system_default">پیش‌فرض سیستم</string>
@@ -958,6 +959,27 @@
     <string name="walkie_a11y_next_channel">کانال بعدی</string>
     <string name="walkie_a11y_previous_channel">کانال قبلی</string>
     <string name="walkie_alone_title">هنوز کسی در محدوده نیست</string>
+    <string name="nearby_card_title">روشن کردن گفتگوی نزدیک</string>
+    <string name="nearby_card_body">از طریق بلوتوث به اطرافیانتان پیام دهید. نیازی به اینترنت نیست.</string>
+    <string name="nearby_card_location_note">Android برای یافتن دستگاه‌های بلوتوث به دسترسی مکان هم نیاز دارد. bitchat هرگز شما را ردیابی نمی‌کند.</string>
+    <string name="nearby_off">گفتگوی نزدیک خاموش است</string>
+    <string name="nearby_bluetooth_off">بلوتوث خاموش است</string>
+    <string name="nearby_location_off">مکان خاموش است</string>
+    <string name="turn_on">روشن کردن</string>
+    <string name="location_use_precise">استفاده از مکان دقیق</string>
+    <string name="location_approximate_desc">مکان تقریبی است، بنابراین کانال‌های کوچک ممکن است درست نباشند.</string>
+    <string name="not_now">اکنون نه</string>
+    <string name="prompt_notifications">می‌خواهید بدانید %1$s چه زمانی پاسخ می‌دهد؟</string>
+    <string name="prompt_notifications_group">می‌خواهید بدانید چه زمانی کسی در %1$s می‌نویسد؟</string>
+    <string name="prompt_notifications_messages">می‌خواهید بدانید %1$s چه زمانی به شما پیام می‌دهد؟</string>
+    <string name="prompt_notifications_mentions">می‌خواهید بدانید چه زمانی کسی از شما نام می‌برد؟</string>
+    <string name="prompt_notifications_crew">می‌خواهید بدانید چه زمانی کسی در %1$s به کمک نیاز دارد؟</string>
+    <string name="prompt_background_activity">وقتی bitchat بسته است در دسترس بمانید؟</string>
+    <string name="location_find_chats_desc">گفتگوهای اطرافتان را پیدا کنید</string>
+    <string name="permissions_title">مجوزها</string>
+    <string name="permission_settings_hint">روی «مجوزها» و سپس %1$s بزنید</string>
+    <string name="notifications_off">اعلان‌ها خاموش است</string>
+    <string name="background_restricted">ممکن است Android وقتی bitchat بسته است آن را متوقف کند</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">پل مِش</string>
     <string name="about_mesh_bridge_desc">مِش‌های جدا از هم در نزدیکی را از طریق اینترنت به هم وصل می‌کند و برای کانال‌های مکانی، اینترنت را با همتاهای آفلاین به اشتراک می‌گذارد</string>
@@ -1030,9 +1052,6 @@
     <string name="composer_recording_failed">ضبط انجام نشد. دوباره امتحان کنید.</string>
 
     <!-- What stopped working, and questions before something is lost -->
-    <string name="location_off_title">مکان خاموش است</string>
-    <string name="location_off_text">افراد جدید در نزدیکی پیدا نمی‌شوند.</string>
-    <string name="location_turn_on">روشن کردن</string>
     <string name="channel_leave_title">%1$s را ترک می‌کنید؟</string>
     <string name="channel_leave_text">پیام‌های آن از این دستگاه پاک می‌شود. بعداً می‌توانید دوباره بپیوندید.</string>
     <string name="verify_remove_title">تأیید هویت لغو شود؟</string>

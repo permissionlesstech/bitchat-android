@@ -16,6 +16,10 @@ interface MeshTransport {
 
     fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean
 
+    /** [sendPacketToPeer] at a pace that leaves room for urgent traffic. */
+    suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket): Boolean =
+        sendPacketToPeer(peerID, packet)
+
     /**
      * Send through an exact transport generation rather than a reusable peer alias.
      * Transports that cannot prove the link identity must decline the operation.

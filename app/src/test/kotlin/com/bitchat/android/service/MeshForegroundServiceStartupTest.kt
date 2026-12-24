@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import com.bitchat.android.groups.CrewSharingNotificationState
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.R
@@ -15,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +44,7 @@ class MeshForegroundServiceStartupTest {
     @After
     fun tearDown() {
         MeshServiceHolder.clear()
+        CrewSharingNotificationState.clear()
     }
 
     @Test
@@ -128,6 +132,84 @@ class MeshForegroundServiceStartupTest {
         verify(service, never()).startForeground(any(), any(), any())
         verify(service, never()).startForeground(any(), any())
         assertEquals(null, MeshServiceHolder.meshService)
+    }
+
+    @Test
+    fun `location is a service type only while a crew share runs`() {
+        fun types(mesh: Boolean, location: Boolean, sharing: Boolean, legacyScan: Boolean = false) =
+            foregroundServiceTypes(mesh, location, sharing, scanNeedsLocation = legacyScan)
+        val connected = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+
+        assertEquals(connected, types(mesh = true, location = true, sharing = false))
+        assertEquals(connected or location, types(mesh = true, location = true, sharing = true))
+        assertEquals(location, types(mesh = false, location = true, sharing = true))
+        assertEquals(connected, types(mesh = true, location = false, sharing = true))
+        // Android 11 and older find peers in the background only with it.
+        assertEquals(
+            connected or location,
+            types(mesh = true, location = true, sharing = false, legacyScan = true)
+        )
+    }
+
+    @Test
+    fun `without Bluetooth access the service runs only while a crew share does`() {
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        assertFalse(MeshForegroundService.start(context))
+
+        CrewSharingNotificationState.update(listOf("Trail Crew"))
+        assertTrue(MeshForegroundService.start(context))
+        // Nothing else can arrive, so this is not what notifications may be offered for.
+        assertFalse(MeshForegroundService.hasMeshLease(context))
+
+        CrewSharingNotificationState.clear()
+        assertFalse(MeshForegroundService.start(context))
+    }
+
+    @Test
+    fun `with background running off the service runs for a crew share, without the mesh`() {
+        val service = attachedService()
+        MeshServicePreferences.setBackgroundEnabled(false)
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        assertFalse(MeshForegroundService.start(context))
+        stubNotificationCleanup(service)
+        doReturn("Live").whenever(service).getString(R.string.crew_service_notification_redacted)
+        doReturn("Sharing").whenever(service)
+            .getString(R.string.crew_service_notification_sharing_one, "Trail Crew")
+        doReturn("Stop sharing").whenever(service).getString(R.string.notification_action_stop_sharing)
+
+        CrewSharingNotificationState.update(listOf("Trail Crew"))
+        assertTrue(MeshForegroundService.start(context))
+        val start = Intent(context, MeshForegroundService::class.java)
+            .setAction(MeshForegroundService.ACTION_START)
+        assertEquals(Service.START_STICKY, service.onStartCommand(start, 0, 1))
+        verify(service, atLeastOnce())
+            .startForeground(any(), any(), eq(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION))
+        assertEquals(null, MeshServiceHolder.meshService)
+    }
+
+    @Test
+    fun `without Bluetooth access the service ends with the share`() {
+        val service = attachedService()
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        stubNotificationCleanup(service)
+        doReturn("Live").whenever(service).getString(R.string.crew_service_notification_redacted)
+        doReturn("Sharing").whenever(service)
+            .getString(R.string.crew_service_notification_sharing_one, "Trail Crew")
+        doReturn("Stop sharing").whenever(service).getString(R.string.notification_action_stop_sharing)
+        CrewSharingNotificationState.update(listOf("Trail Crew"))
+        val start = Intent(context, MeshForegroundService::class.java)
+            .setAction(MeshForegroundService.ACTION_START)
+        assertEquals(Service.START_STICKY, service.onStartCommand(start, 0, 1))
+        verify(service, atLeastOnce())
+            .startForeground(any(), any(), eq(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION))
+
+        val stop = Intent(context, MeshForegroundService::class.java)
+            .setAction(MeshForegroundService.ACTION_STOP_CREW_SHARING)
+        assertEquals(Service.START_NOT_STICKY, service.onStartCommand(stop, 0, 2))
+        verify(service, atLeastOnce()).stopSelf()
     }
 
     @Test
