@@ -178,6 +178,11 @@ class PrivateChatSession @Inject constructor(
         }
     }
 
+    /** Opens the Crew Radar of a group whose chat is already open. */
+    fun showCrewRadar(peerID: String) {
+        _pendingCrewRadarPeer.value = ContactDirectory.canonicalConversationId(peerID)
+    }
+
     fun consumePendingCrewRadar(peerID: String): Boolean {
         val pending = _pendingCrewRadarPeer.value ?: return false
         if (!isSameConversation(pending, peerID)) return false

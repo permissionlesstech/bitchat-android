@@ -442,6 +442,7 @@ internal class AndroidGroupEnvironment(
         conversationID: String,
         groupName: String,
         senderNickname: String,
+        senderFingerprint: String,
         checkIn: CrewCheckInPayload,
         hasLocation: Boolean
     ) {
@@ -450,6 +451,7 @@ internal class AndroidGroupEnvironment(
             groupPeerID = conversationID,
             groupName = groupName,
             senderNickname = senderNickname,
+            senderFingerprint = senderFingerprint,
             checkIn = checkIn,
             hasLocation = hasLocation
         )

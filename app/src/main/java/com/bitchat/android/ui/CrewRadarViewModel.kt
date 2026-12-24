@@ -14,6 +14,7 @@ import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.toBeacon
+import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -109,6 +110,11 @@ class CrewRadarViewModel(
             _lastCheckIn.value = CrewCheckInOutcome(status, isSent)
         }
     }
+
+    /** While the radar is on screen, check-ins of this group need no notification. */
+    fun onRadarShown() = NotificationManager.onCrewRadarShown(getApplication(), conversationID)
+
+    fun onRadarHidden() = NotificationManager.onCrewRadarHidden(conversationID)
 
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L

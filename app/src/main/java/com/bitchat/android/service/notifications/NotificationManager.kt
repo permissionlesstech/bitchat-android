@@ -66,7 +66,6 @@ class NotificationManager(
         private const val GEOHASH_NOTIFICATION_REQUEST_CODE = 2000
         private const val GROUP_INVITE_NOTIFICATION_REQUEST_CODE = 5000
         private const val CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE = 6000
-        private const val CREW_URGENT_NOTIFICATION_REQUEST_CODE = 7000
         private const val GROUP_EVENT_NOTIFICATION_REQUEST_CODE = 8000
         private const val FAVORITE_NOTIFICATION_REQUEST_CODE = 9000
         private const val PLACE_FEED_NOTIFICATION_REQUEST_CODE = 9500
@@ -103,8 +102,33 @@ class NotificationManager(
         internal fun favoriteNotificationId(conversationID: String): Int =
             "favorite:$conversationID".hashCode()
 
-        internal fun crewCheckInNotificationId(conversationID: String, isUrgent: Boolean): Int =
-            (if (isUrgent) "crew_urgent:" else "crew_checkin:").plus(conversationID).hashCode()
+        /** Shared by the check-ins of a group, so that they can be found and cleared together. */
+        internal fun crewCheckInNotificationTag(conversationID: String): String =
+            "crew_checkin:${conversationID.hashCode()}"
+
+        /** One for each member, so that a check-in replaces only what the same member sent before. */
+        internal fun crewCheckInNotificationId(memberFingerprint: String): Int =
+            memberFingerprint.lowercase().hashCode()
+
+        private fun cancelCrewCheckIns(compat: NotificationManagerCompat, conversationID: String) {
+            if (!GroupIds.isGroup(conversationID)) return
+            val tag = crewCheckInNotificationTag(conversationID)
+            compat.activeNotifications.filter { it.tag == tag }.forEach { compat.cancel(tag, it.id) }
+        }
+
+        /** The radar of [conversationID] is on screen: it shows every check-in by itself. */
+        fun onCrewRadarShown(context: Context, conversationID: String) {
+            val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+            NotificationFocusState.visibleCrewRadar = canonicalID
+            cancelCrewCheckIns(NotificationManagerCompat.from(context), canonicalID)
+        }
+
+        fun onCrewRadarHidden(conversationID: String) {
+            // The radar of another group may have come up in the meantime.
+            if (NotificationFocusState.visibleCrewRadar == ContactDirectory.canonicalConversationId(conversationID)) {
+                NotificationFocusState.visibleCrewRadar = null
+            }
+        }
 
         private val liveManagers: MutableSet<NotificationManager> =
             Collections.newSetFromMap(WeakHashMap<NotificationManager, Boolean>())
@@ -123,8 +147,7 @@ class NotificationManager(
                 compat.cancel(groupAdminNotificationId(canonicalID))
                 compat.cancel(groupRemovedNotificationId(canonicalID))
                 compat.cancel(favoriteNotificationId(canonicalID))
-                compat.cancel(crewCheckInNotificationId(canonicalID, isUrgent = false))
-                compat.cancel(crewCheckInNotificationId(canonicalID, isUrgent = true))
+                cancelCrewCheckIns(compat, canonicalID)
             } else {
                 managers.forEach { it.clearNotificationsForSenderLocal(canonicalID) }
                 reconcileDmSummary(managers)
@@ -623,25 +646,31 @@ class NotificationManager(
     /**
      * Show a dedicated Crew Radar check-in notification (Safe, Moving, At meetup, Need help, SOS).
      * Tapping opens the group chat with its Crew Radar sheet ready to view.
+     *
+     * Each member has one notification per group, which always is about their latest check-in. One
+     * that is not worth a notification still takes down the previous one, which no longer holds.
      */
     fun showCrewCheckInNotification(
         groupPeerID: String,
         groupName: String,
         senderNickname: String,
+        senderFingerprint: String,
         checkIn: CrewCheckInPayload,
         hasLocation: Boolean
     ) {
         val conversationID = ContactDirectory.canonicalConversationId(groupPeerID)
+        val notificationTag = crewCheckInNotificationTag(conversationID)
+        val notificationId = crewCheckInNotificationId(senderFingerprint)
         val isUrgent = checkIn.status.isUrgent
-        // Routine check-ins honor conversation mute; urgent help/SOS alerts break through soft mute
-        // so muting casual chat never silences an emergency check-in.
-        if (!isUrgent && isConversationMuted(conversationID)) {
-            Log.d(TAG, "Skipping muted crew check-in notification")
-            return
-        }
-        val shouldNotify = isAppInBackground || currentPrivateChatPeer != conversationID
-        if (!shouldNotify) {
-            Log.d(TAG, "Skipping crew check-in notification - viewing group")
+        val isRadarVisible = !isAppInBackground && NotificationFocusState.visibleCrewRadar == conversationID
+        val isChatVisible = !isAppInBackground && currentPrivateChatPeer == conversationID
+        // A call for help breaks through soft mute and an open chat, where it is easily missed
+        // between messages. Only the radar itself makes it plain enough.
+        val isSuppressed = isRadarVisible ||
+            (!isUrgent && (isChatVisible || isConversationMuted(conversationID)))
+        if (isSuppressed) {
+            Log.d(TAG, "Skipping crew check-in notification - muted or viewing group")
+            notificationManager.cancel(notificationTag, notificationId)
             return
         }
 
@@ -652,14 +681,9 @@ class NotificationManager(
             putExtra(EXTRA_PEER_ID, conversationID)
             putExtra(EXTRA_SENDER_NICKNAME, groupName)
         }
-        val requestCodeBase = if (isUrgent) {
-            CREW_URGENT_NOTIFICATION_REQUEST_CODE
-        } else {
-            CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE
-        }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            requestCodeBase + conversationID.hashCode(),
+            CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE + conversationID.hashCode(),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -717,9 +741,8 @@ class NotificationManager(
             .setShowWhen(true)
             .setWhen(System.currentTimeMillis())
 
-        val notificationId = crewCheckInNotificationId(conversationID, isUrgent)
-        notifySafely(notificationId, builder.build())
-        Log.d(TAG, "Displayed crew check-in notification (urgent=$isUrgent) with ID $notificationId")
+        notifySafely(notificationId, builder.build(), notificationTag)
+        Log.d(TAG, "Displayed crew check-in notification (urgent=$isUrgent)")
     }
 
     private fun crewCheckInStatusLabelRes(status: CrewCheckInStatus): Int = when (status) {
@@ -1069,8 +1092,7 @@ class NotificationManager(
         notificationManager.cancel(groupAdminNotificationId(conversationID))
         notificationManager.cancel(groupRemovedNotificationId(conversationID))
         notificationManager.cancel(favoriteNotificationId(conversationID))
-        notificationManager.cancel(crewCheckInNotificationId(conversationID, isUrgent = false))
-        notificationManager.cancel(crewCheckInNotificationId(conversationID, isUrgent = true))
+        cancelCrewCheckIns(notificationManager, conversationID)
         
         Log.d(TAG, "Cleared notifications for conversation: $conversationID")
     }
@@ -1537,7 +1559,11 @@ class NotificationManager(
         Log.d(TAG, "Cleared all notifications")
     }
 
-    private fun notifySafely(notificationID: Int, notification: android.app.Notification) {
+    private fun notifySafely(
+        notificationID: Int,
+        notification: android.app.Notification,
+        tag: String? = null
+    ) {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -1548,7 +1574,7 @@ class NotificationManager(
             return
         }
         try {
-            notificationManager.notify(notificationID, notification)
+            notificationManager.notify(tag, notificationID, notification)
         } catch (error: SecurityException) {
             Log.w(TAG, "Notification permission was revoked: ${error.message}")
         }

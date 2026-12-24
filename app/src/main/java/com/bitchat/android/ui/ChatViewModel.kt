@@ -803,6 +803,7 @@ class ChatViewModel @Inject constructor(
             }
         }
     fun cancelPendingChatOpen() = privateChatSession.cancelPendingOpen()
+    fun showCrewRadar(peerID: String) = privateChatSession.showCrewRadar(peerID)
     fun consumePendingCrewRadar(peerID: String): Boolean =
         privateChatSession.consumePendingCrewRadar(peerID)
     fun hidePrivateChatSheet() = privateChatSession.hideSheet()
