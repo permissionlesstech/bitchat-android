@@ -6,17 +6,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.BitchatScreenContainer
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.features.walkie.WalkieTarget
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupMember
@@ -64,12 +68,15 @@ fun PrivateChatSheet(
             showCrewRadar = true
         }
     }
-    if (isPresented && showCrewRadar && group != null) {
+    // Slides away with the group it was opened for, should that go.
+    val radarGroup = key(peerID, showCrewRadar) { lastShown(group.takeIf { isPresented && showCrewRadar }) }
+    if (radarGroup != null) {
         CrewRadarSheet(
-            group = group,
+            group = radarGroup,
             myFingerprint = myFingerprint,
             accessPrompts = accessPrompts,
-            onDismiss = { showCrewRadar = false }
+            onDismiss = { showCrewRadar = false },
+            isOpen = isPresented && group != null
         )
     }
 
@@ -114,15 +121,17 @@ fun PrivateChatSheet(
     val mentionPeerIdentities = rememberMentionPeerIdentities(messages, knownMentionPeers, "dm:$peerID")
 
     val conversationAvatar: @Composable () -> Unit = {
-        if (group != null) {
-            GroupAvatar(
-                name = group.name,
-                color = person.color,
-                members = groupAvatarMembers(group.members, myFingerprint, palette),
-                size = 40.dp
-            )
-        } else {
-            ConversationPersonAvatar(person)
+        PaperSwap(group, alignment = Alignment.Center, contentKey = { it != null }) { shown ->
+            if (shown != null) {
+                GroupAvatar(
+                    name = shown.name,
+                    color = person.color,
+                    members = groupAvatarMembers(shown.members, myFingerprint, palette),
+                    size = 40.dp
+                )
+            } else {
+                ConversationPersonAvatar(person)
+            }
         }
     }
     // Live voice runs over Noise sessions on the mesh: with one person, or each group member.

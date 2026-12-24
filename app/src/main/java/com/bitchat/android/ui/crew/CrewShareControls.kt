@@ -1,7 +1,6 @@
 package com.bitchat.android.ui.crew
 
 import android.text.format.DateUtils
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
@@ -12,14 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,11 +47,14 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperCard
-import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.groups.crew.CrewPinSharer
 import com.bitchat.android.groups.crew.CrewShare
 import com.bitchat.android.groups.crew.CrewShareDuration
@@ -71,15 +70,16 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun CrewShareControl(state: CrewRadarState, actions: CrewRadarActions) {
-    val share = state.share
-    if (share != null && state.blocker == CrewLocationBlocker.NONE) {
-        LiveShareCard(share, state, actions)
-    } else {
-        // Inside the card, so the card itself grows and shrinks with what it holds.
-        PaperCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.animateContentSize()) {
-                ShareCard(state, actions)
-            }
+    // The state goes along, so that the card on its way out keeps what it said.
+    PaperSwap(
+        state = state,
+        contentKey = { it.share != null && it.blocker == CrewLocationBlocker.NONE }
+    ) { shown ->
+        val share = shown.share
+        if (share != null && shown.blocker == CrewLocationBlocker.NONE) {
+            LiveShareCard(share, shown, actions)
+        } else {
+            PaperCard(modifier = Modifier.fillMaxWidth()) { ShareCard(shown, actions) }
         }
     }
 }
@@ -114,15 +114,14 @@ private fun ShareRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .defaultMinSize(minHeight = 64.dp)
             .padding(end = PaperSpacing.Card),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
+            // Taller than the switch, so that this alone gives the row its height.
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .defaultMinSize(minHeight = 64.dp),
             contentAlignment = Alignment.CenterStart,
             content = text
         )
@@ -157,7 +156,7 @@ internal fun CrewSwitchRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isProblem) palette.accentRed else palette.inkMuted,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    modifier = Modifier.easedTextHeight().semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
         },
@@ -188,7 +187,6 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
             .crewTintedCard(tint)
             // The whole card answers a press, not just the part beside the switch.
             .indication(press, LocalIndication.current)
-            .animateContentSize()
     ) {
         ShareRow(
             text = {
@@ -216,15 +214,21 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.shareHealth == CrewShareHealth.LIVE) {
-                            PaperDot(color = tint, size = 7.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
+                        PaperReveal(
+                            visible = state.shareHealth == CrewShareHealth.LIVE,
+                            style = PaperRevealStyle.Inline
+                        ) {
+                            PaperDot(
+                                color = palette.accentGreen,
+                                size = 7.dp,
+                                modifier = Modifier.padding(end = 8.dp)
+                            )
                         }
                         Text(
                             text = status,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = tint,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            modifier = Modifier.easedTextHeight().semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
                     Row(
@@ -259,7 +263,7 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                 )
             }
         )
-        if (isChoosing) {
+        PaperReveal(visible = isChoosing) {
             Box(
                 modifier = Modifier.padding(
                     start = PaperSpacing.Card,
@@ -292,10 +296,7 @@ private fun ShareCard(state: CrewRadarState, actions: CrewRadarActions) {
         onChange = actions.onSharingChange,
         isProblem = isProblem
     )
-    if (state.blocker != CrewLocationBlocker.NONE) {
-        PaperDivider()
-        CrewLocationBlockerRow(state.blocker, actions.onResolveShareBlocker)
-    }
+    CrewRevealedBlocker(state.blocker, actions.onResolveShareBlocker)
     Column(
         modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = 2.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)

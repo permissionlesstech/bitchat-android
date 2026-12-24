@@ -169,17 +169,23 @@ fun MessageInput(
         SendOrRecordSwap(
             // Removing the microphone cancels its recording, so a photo that gets ready, or a
             // draft that is put back, has to wait until the finger lifts.
-            showSend = canSend && !recording.isRecording,
+            action = when {
+                canSend && !recording.isRecording -> ComposerAction.Send
+                showMediaButtons -> ComposerAction.Microphone
+                else -> ComposerAction.None
+            },
             modifier = Modifier.padding(end = ComposerButtonInset, bottom = ComposerButtonInset)
-        ) { showSend ->
-            if (showSend) {
-                SendButton(
+        ) { action ->
+            when (action) {
+                ComposerAction.Send -> SendButton(
                     isAccented = latestSelectedPeer.value != null || latestChannel.value != null,
                     onSend = onSend
                 )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (showMediaButtons) {
+                // No media in this context, so keep an inert send button rather than
+                // leaving a hole where the action cluster should be.
+                ComposerAction.None -> SendButton(isAccented = false, onSend = {}, enabled = false)
+                ComposerAction.Microphone -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         RecordingControls(
                             recording = recording,
                             cancelSlide = cancelSlide,
@@ -208,10 +214,6 @@ fun MessageInput(
                                 latestOnSendVoiceNote.value(peer, channel, path)
                             }
                         )
-                    } else {
-                        // No media in this context, so keep an inert send button rather than
-                        // leaving a hole where the action cluster should be.
-                        SendButton(isAccented = false, onSend = {}, enabled = false)
                     }
                 }
             }

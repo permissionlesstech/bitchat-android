@@ -76,7 +76,7 @@ fun PlaceFeedSheetPresenter(
         // System back walks the sub-view stack first; only the feed itself lets back close the screen.
         BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
 
-        PlaceFeedPageHost(navigator) { route ->
+        PlaceFeedPageHost(navigator) { route, isLeaving ->
             when (route) {
                 PlaceFeedRoute.Feed -> PlaceFeedFeedPage(
                     sheet = sheet,
@@ -105,6 +105,7 @@ fun PlaceFeedSheetPresenter(
                     sheet = sheet,
                     view = view,
                     rootId = route.rootId,
+                    isLeaving = isLeaving,
                     drafts = drafts,
                     ui = ui,
                     onSendReply = { root, draft, replyingTo ->
@@ -132,6 +133,7 @@ fun PlaceFeedSheetPresenter(
                     sheet = sheet,
                     view = view,
                     route = route,
+                    isLeaving = isLeaving,
                     nowSeconds = ui.nowSeconds,
                     onUnblock = { viewModel.unblockPlaceFeedAuthor(route.pubkey) },
                     onClose = onDismiss

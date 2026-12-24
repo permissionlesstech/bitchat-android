@@ -303,8 +303,9 @@ internal fun FirstHopScene(state: FirstHopSceneState, name: String, modifier: Mo
                     )
                     if (state.reply.value > 0f) {
                         val left = route.measure.length * (1f - state.reply.value)
+                        val setOff = (state.reply.value / 0.1f).coerceAtMost(1f)
                         drawBubble(
-                            text.answer, route.position(left), answerOpen, hopping,
+                            text.answer, route.position(left), answerOpen, hopping * setOff,
                             palette.card, palette.ink, palette.hairline,
                         )
                     }

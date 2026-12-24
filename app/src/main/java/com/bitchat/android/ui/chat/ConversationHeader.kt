@@ -3,7 +3,6 @@ package com.bitchat.android.ui.chat
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.pressScaleClickable
 import com.bitchat.android.core.ui.rememberPressScale
@@ -112,6 +113,7 @@ fun ConversationHeader(
      * a narrow screen, where it would be the first thing cut from a single long title.
      */
     subtitle: String? = null,
+    /** Set side by side. A gap goes inside the action it belongs to, to come and go with it. */
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -156,21 +158,25 @@ fun ConversationHeader(
                     leading()
                 }
                 Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    Text(
-                        text = title,
-                        style = HeaderTitleStyle,
-                        color = LocalPaperPalette.current.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (subtitle != null) {
+                    PaperSwap(title) { shown ->
                         Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
-                            color = LocalPaperPalette.current.inkMuted,
+                            text = shown,
+                            style = HeaderTitleStyle,
+                            color = LocalPaperPalette.current.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    PaperReveal(subtitle) { line ->
+                        PaperSwap(line) { shown ->
+                            Text(
+                                text = shown,
+                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                                color = LocalPaperPalette.current.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -178,7 +184,6 @@ fun ConversationHeader(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
             content = actions
         )
     }

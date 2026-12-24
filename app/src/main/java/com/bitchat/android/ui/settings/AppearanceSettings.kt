@@ -57,7 +57,7 @@ private fun <T> AppearanceChoiceRow(
 
 /** Theme and transcript style, each a segmented choice. */
 @Composable
-internal fun AppearanceGroup() {
+internal fun AppearanceGroup(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val themePref by ThemePreferenceManager.themeFlow.collectAsState()
     val chatUiMode by ChatUiModeManager.modeFlow.collectAsState()
@@ -69,7 +69,7 @@ internal fun AppearanceGroup() {
     val matrixLabel = stringResource(R.string.chat_ui_matrix)
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.about_section_theme)

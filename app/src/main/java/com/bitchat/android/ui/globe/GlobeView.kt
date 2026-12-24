@@ -5,6 +5,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 import com.bitchat.android.nostr.geohash.GeohashChannelActivity
+import com.bitchat.android.ui.theme.BitchatMotion
 import kotlin.math.min
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -92,12 +95,20 @@ fun GlobeView(
         GlobeLabelStyle(labelTypeface, labelTypefaceBold, density)
     }
 
-    val markerLayer = remember { GlobeMarkerLayer(durationScale = animatorDurationScale(view.context)) }
+    val animationScale = remember { animatorDurationScale(view.context) }
+    val markerLayer = remember { GlobeMarkerLayer(durationScale = animationScale) }
+    val mapAnimator = remember { GlobeMapAnimator(durationScale = animationScale) }
     val markerPulse = rememberInfiniteTransition(label = "markers").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Restart),
         label = "markerPulse"
+    )
+    // The borders are read after the land, which is on screen by then.
+    val bordersAlpha by animateFloatAsState(
+        targetValue = if (borders.isEmpty()) 0f else 1f,
+        animationSpec = tween(BitchatMotion.EMPHASIZED_MS),
+        label = "borders"
     )
     val currentOnMarkerTap = rememberUpdatedState(onMarkerTap)
     val currentOnBackgroundTap = rememberUpdatedState(onBackgroundTap)
@@ -133,15 +144,18 @@ fun GlobeView(
             val frame = GlobeFrame(
                 size.width / 2f, size.height / 2f, state.globeRadiusPx, state.centerLat, state.centerLon
             )
-            val selected = state.selectedGeohash
-            drawGlobe(frame, selected, land, borders, colors, shading, renderer)
+            drawGlobe(
+                frame, state.selectedGeohash, land, borders, bordersAlpha, colors, shading, renderer, mapAnimator
+            )
             with(labels) {
                 // The names keep clear of the circles, so both layers lay them out alike.
                 val markers = if (activityColors == null) emptyList() else layoutMarkers(state, activity)
-                beginFrame(frame, selected, obstacles, origin, markers)
-                if (selected.isNotEmpty()) drawGeohashLabels(frame, selected, colors, labelStyle)
-                drawCities(frame, cities, state.zoom, colors, labelStyle)
+                beginFrame(frame, mapAnimator.selectedCell, obstacles, origin, markers)
+                drawGeohashLabels(frame, mapAnimator, colors, labelStyle)
+                drawCities(frame, cities, mapAnimator, state.zoom, colors, labelStyle)
             }
+            // Only while something is on its way: a settled map stops redrawing.
+            if (mapAnimator.isAnimating) redrawWith(markerPulse)
         }
 
         // The crosshair pulses forever; its own layer keeps that from re-drawing the globe.
@@ -165,6 +179,9 @@ fun GlobeView(
         }
     }
 }
+
+/** Has the canvas drawn again on the next frame, by reading a [clock] that never stands still. */
+private fun redrawWith(clock: State<Float>): Float = clock.value
 
 /** Plays the opening rotation, and ticks for each cell that is dragged across. */
 @Composable
@@ -218,9 +235,11 @@ private fun DrawScope.drawGlobe(
     selected: String,
     land: List<LandData.Ring>,
     borders: List<LandData.Ring>,
+    bordersAlpha: Float,
     colors: GlobeColors,
     shading: GlobeShading,
-    renderer: GlobeRenderer
+    renderer: GlobeRenderer,
+    animator: GlobeMapAnimator
 ) {
     val cx = frame.cx
     val cy = frame.cy
@@ -245,17 +264,18 @@ private fun DrawScope.drawGlobe(
             coastline = colors.coastline,
             coastlineWidth = COASTLINE_WIDTH_PX
         )
-        drawBorders(borders, frame.projector, cx, cy, r, colors.border, BORDER_WIDTH_PX)
+        val border = colors.border.copy(alpha = colors.border.alpha * bordersAlpha)
+        drawBorders(borders, frame.projector, cx, cy, r, border, BORDER_WIDTH_PX)
     }
 
     // Sphere shading: dark limb + night side for 3D depth
     drawCircle(brush = shading.limb, radius = r + 1, center = center)
     drawCircle(brush = shading.night, radius = r + 1, center = center)
 
-    if (selected.isNotEmpty()) {
-        with(renderer) {
-            drawGeohashGrid(selected, frame.preciseProjector, cx, cy, r, colors.accent, colors.grid)
-        }
+    animator.beginFrame(System.nanoTime())
+    animator.updateCells(selected)
+    with(renderer) {
+        drawGeohashGrid(animator.cells, frame.preciseProjector, cx, cy, r, colors.accent, colors.grid)
     }
 }
 

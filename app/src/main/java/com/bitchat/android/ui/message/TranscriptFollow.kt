@@ -128,6 +128,7 @@ internal fun StopFollowingWhenScrolledAway(
 internal fun CountUnseenMessages(
     conversationKey: Any?,
     messages: List<BitchatMessage>,
+    rowKeys: MessageRowKeys,
     myPeerID: String,
     anchorKey: State<Any?>,
     onUnseenCountChanged: ((Int) -> Unit)?,
@@ -139,7 +140,7 @@ internal fun CountUnseenMessages(
     LaunchedEffect(conversationKey, messages, firstVisibleAnchorKey) {
         lastSeenID = lastSeenStillThere(before = countedMessages[0], now = messages, lastSeenID)
         countedMessages[0] = messages
-        val newestOnScreen = firstVisibleAnchorKey as? String
+        val newestOnScreen = (firstVisibleAnchorKey as? String)?.let(rowKeys::messageIDOf)
         if (newestOnScreen != null && isNewer(messages, newestOnScreen, lastSeenID)) lastSeenID = newestOnScreen
         onUnseenCountChanged?.invoke(
             countUnseenBelow(messages, lastSeenID) { it.isFromSelf(myPeerID) }

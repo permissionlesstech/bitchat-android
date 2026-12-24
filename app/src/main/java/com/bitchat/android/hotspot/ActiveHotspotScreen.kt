@@ -1,5 +1,12 @@
 package com.bitchat.android.hotspot
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +55,8 @@ import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperCard
+import com.bitchat.android.navigation.ScreenTransitions
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
@@ -105,16 +115,30 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
             modifier = Modifier.padding(horizontal = PaperSpacing.Screen, vertical = 8.dp)
         )
 
-        // Tab content
-        when (selectedTab) {
-            0 -> WifiTabContent(
-                ssid = state.ssid,
-                password = state.password
-            )
-            1 -> WebsiteTabContent(
-                ipAddress = state.ipAddress,
-                port = state.port
-            )
+        // Tab content, coming from the side its tab is on.
+        val layoutDirection = LocalLayoutDirection.current
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                val towardEnd = if (targetState > initialState) 1 else -1
+                val side = towardEnd * ScreenTransitions.directionSign(layoutDirection)
+                (fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    slideInHorizontally(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) {
+                        side * it / 6
+                    }) togetherWith fadeOut(tween(BitchatMotion.QUICK_MS))
+            },
+            label = "hotspotTab"
+        ) { tab ->
+            when (tab) {
+                0 -> WifiTabContent(
+                    ssid = state.ssid,
+                    password = state.password
+                )
+                1 -> WebsiteTabContent(
+                    ipAddress = state.ipAddress,
+                    port = state.port
+                )
+            }
         }
     }
 }

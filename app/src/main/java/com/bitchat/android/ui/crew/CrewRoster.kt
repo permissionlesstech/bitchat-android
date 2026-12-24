@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -39,10 +40,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.groups.crew.CrewMemberPin
 import com.bitchat.android.groups.crew.CrewRadarCenter
+import com.bitchat.android.groups.crew.CrewRelativeVector
 import com.bitchat.android.ui.people.PeerAvatar
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -75,6 +81,12 @@ private fun CrewRow(modifier: Modifier = Modifier, content: @Composable RowScope
     )
 }
 
+/** The line beneath a member's name. The passing of time does not make it another [kind]. */
+@Immutable
+private data class CrewRowStatus(val icon: ImageVector?, val detail: String?, val age: String?) {
+    val kind: Any get() = Triple(icon, detail, age != null)
+}
+
 /** A name with what we know about the member beneath it: a status, how long ago, or both. */
 @Composable
 private fun RowScope.CrewRowText(
@@ -104,26 +116,36 @@ private fun RowScope.CrewRowText(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        InlineOrStacked(
-            first = detail?.let {
-                {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (icon != null) {
-                            Icon(
-                                icon,
-                                contentDescription = null,
-                                tint = detailColor,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
+        val status = CrewRowStatus(icon, detail, age)
+        PaperSwap(status, contentKey = { it.kind }) { shown ->
+            Box(
+                modifier = Modifier
+                    .easedTextHeight()
+                    // Only the current one is read out while they change over.
+                    .then(if (shown.kind == status.kind) Modifier else Modifier.clearAndSetSemantics { })
+            ) {
+                InlineOrStacked(
+                    first = shown.detail?.let {
+                        {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (shown.icon != null) {
+                                    Icon(
+                                        shown.icon,
+                                        contentDescription = null,
+                                        tint = detailColor,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
+                                detailText(it)
+                            }
                         }
-                        detailText(it)
-                    }
-                }
-            },
-            separator = { Box(modifier = Modifier.padding(horizontal = 4.dp)) { detailText("·") } },
-            second = age?.let { { detailText(it) } }
-        )
+                    },
+                    separator = { Box(modifier = Modifier.padding(horizontal = 4.dp)) { detailText("·") } },
+                    second = shown.age?.let { { detailText(it) } }
+                )
+            }
+        }
     }
     Spacer(modifier = Modifier.width(8.dp))
 }
@@ -202,7 +224,10 @@ internal fun CrewOwnRow(
             icon = status?.takeIf { !hasFailed }?.let(::crewStatusIcon),
             isUrgent = hasFailed || status?.isUrgent == true
         )
-        pin?.location?.value?.accuracyMeters?.takeIf { it in 1 until 0xFFFF }?.let {
+        PaperReveal(
+            pin?.location?.value?.accuracyMeters?.takeIf { it in 1 until 0xFFFF },
+            style = PaperRevealStyle.Inline
+        ) {
             Text(
                 text = stringResource(R.string.crew_accuracy, formatCrewDistance(it.toDouble())),
                 style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
@@ -218,7 +243,7 @@ internal fun CrewMemberRow(
     pin: CrewMemberPin,
     center: CrewRadarCenter?,
     nowMs: Long,
-    heading: () -> Float?
+    heading: () -> Float
 ) {
     val palette = LocalPaperPalette.current
     val checkIn = pin.checkIn
@@ -274,40 +299,49 @@ internal fun CrewMemberRow(
     ) {
         CrewMemberAvatar(pin)
         CrewRowText(pin.nickname, detail, age, status?.let(::crewStatusIcon), isUrgent)
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (vector != null && fromName == null) {
-                    CrewBearingArrow(
-                        vector,
-                        if (isUrgent) palette.accentRed else crewMemberColor(pin, isSelf = false),
-                        15.dp,
-                        heading
+        Column(horizontalAlignment = Alignment.End) {
+            PaperSwap(
+                CrewRowPlace(trailing, vector, hasArrow = vector != null && fromName == null),
+                alignment = Alignment.CenterEnd,
+                contentKey = { it.kind }
+            ) { shown ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (shown.vector != null && shown.hasArrow) {
+                        CrewBearingArrow(
+                            shown.vector,
+                            if (isUrgent) palette.accentRed else crewMemberColor(pin, isSelf = false),
+                            15.dp,
+                            heading
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = shown.text,
+                        style = if (shown.vector != null) {
+                            PaperType.monoValue.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        } else {
+                            PaperType.monoValue
+                        },
+                        color = if (shown.vector != null) palette.ink else palette.inkFaint
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
                 }
-                Text(
-                    text = trailing,
-                    style = if (vector != null) {
-                        PaperType.monoValue.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    } else {
-                        PaperType.monoValue
-                    },
-                    color = if (vector != null) palette.ink else palette.inkFaint
-                )
             }
-            pin.batteryPercent?.let { BatteryLevel(it) }
+            PaperReveal(pin.batteryPercent) { BatteryLevel(it, modifier = Modifier.padding(top = 2.dp)) }
         }
     }
 }
 
+/** Where a member is, at the end of their row. Another distance does not make it another [kind]. */
+@Immutable
+private data class CrewRowPlace(val text: String, val vector: CrewRelativeVector?, val hasArrow: Boolean) {
+    val kind: Any get() = if (vector != null) hasArrow else text
+}
+
 @Composable
-private fun BatteryLevel(percent: Int) {
+private fun BatteryLevel(percent: Int, modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
     val tint = if (percent > LOW_BATTERY_PERCENT) palette.inkFaint else palette.accentOrange
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Canvas(modifier = Modifier.size(width = 17.dp, height = 9.dp)) {
             val line = 1.dp.toPx()
             val body = Size(14.dp.toPx(), size.height)

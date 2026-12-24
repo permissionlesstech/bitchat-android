@@ -9,7 +9,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,9 +23,10 @@ import kotlin.math.abs
 /** How far past either end the rail stretches before it resists. */
 private const val OVERSCROLL_RESISTANCE = 0.32f
 
-/** Where the rail is, and everything that moves it: the thumb, a settle onto a chip, a glide back. */
+/** Everything that moves the rail: the thumb, a settle onto a chip, a glide back. */
 @Stable
 internal class TunerMotion(
+    private val rail: TunerRail,
     selectedIndex: State<Int>,
     stations: State<List<TunerStation>>,
     stops: State<FloatArray>,
@@ -40,10 +40,6 @@ internal class TunerMotion(
     private val onSelect by onSelect
     private var settleJob: Job? = null
 
-    /** The position on the rail that is under the centre. */
-    var offset by mutableFloatStateOf(stops.value.getOrElse(selectedIndex.value) { 0f })
-        private set
-
     /** True from the first touch until the rail has settled. */
     var interacting by mutableStateOf(false)
         private set
@@ -54,22 +50,24 @@ internal class TunerMotion(
     }
 
     fun drag(delta: Float) {
-        val next = offset - delta
+        val next = rail.offset - delta
         val maxOffset = stops.lastOrNull() ?: 0f
-        offset = if (next < 0f || next > maxOffset) offset - delta * OVERSCROLL_RESISTANCE else next
+        rail.travel -= if (next < 0f || next > maxOffset) delta * OVERSCROLL_RESISTANCE else delta
     }
 
     /** Coasts on from a flick, onto the chip nearest to where it would have stopped. */
     fun release(velocity: Float, decay: DecayAnimationSpec<Float>) {
         // Dragging right moves the rail right, which tunes to earlier stations.
         val railVelocity = -velocity
-        val target = decay.calculateTargetValue(offset, railVelocity)
+        val target = decay.calculateTargetValue(rail.offset, railVelocity)
         settle(TunerStops.nearest(target, stops), railVelocity)
     }
 
     fun tap(fromCenter: Float) {
-        val tapped = offset + fromCenter
-        settle(TunerStops.nearest(tapped, stops), 0f)
+        val key = rail.keyAt(rail.offset + fromCenter)
+        val index = stations.indexOfFirst { it.key == key }
+        // Someone on their way out can no longer be tuned to.
+        if (index >= 0) settle(index, 0f)
     }
 
     /** Tunes [by] stations on from the current one. */
@@ -79,21 +77,21 @@ internal class TunerMotion(
         val count = stations.size
         if (count == 0) return
         val index = target.coerceIn(0, count - 1)
-        val goal = stops.getOrElse(index) { 0f }
+        val goal = stops.getOrElse(index) { 0f } - rail.base
         settleJob?.cancel()
         interacting = true
         // Commit at once, so the channel line and the key answer before the rail comes to rest.
         if (index != selectedIndex) onSelect(index)
         settleJob = scope.launch {
-            var locked = abs(offset - goal) < 1f
+            var locked = abs(rail.travel - goal) < 1f
             try {
                 animate(
-                    initialValue = offset,
+                    initialValue = rail.travel,
                     targetValue = goal,
                     initialVelocity = velocity,
                     animationSpec = spring(dampingRatio = 0.72f, stiffness = 240f)
                 ) { value, _ ->
-                    offset = value
+                    rail.travel = value
                     if (!locked && abs(value - goal) < 2f) {
                         locked = true
                         haptics.perform(WalkieHaptic.LOCK)
@@ -106,9 +104,13 @@ internal class TunerMotion(
     }
 
     suspend fun glideTo(goal: Float) {
-        if (abs(offset - goal) > 0.5f) {
-            animate(offset, goal, animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f)) { value, _ ->
-                offset = value
+        if (abs(rail.offset - goal) > 0.5f) {
+            animate(
+                rail.travel,
+                goal - rail.base,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f)
+            ) { value, _ ->
+                rail.travel = value
             }
         }
     }
@@ -116,6 +118,7 @@ internal class TunerMotion(
 
 @Composable
 internal fun rememberTunerMotion(
+    rail: TunerRail,
     stations: List<TunerStation>,
     selectedIndex: Int,
     stops: FloatArray,
@@ -130,13 +133,13 @@ internal fun rememberTunerMotion(
     val latestOnSelect = rememberUpdatedState(onSelect)
     val latestOnFocus by rememberUpdatedState(onFocus)
     val motion = remember {
-        TunerMotion(latestSelected, latestStations, latestStops, latestOnSelect, haptics, scope)
+        TunerMotion(rail, latestSelected, latestStations, latestStops, latestOnSelect, haptics, scope)
     }
 
-    // Glide to the tuned chip whenever it moves for another reason: people join or leave around
-    // it, a name arrives and widens a chip, or the station a settle was heading for dropped out of
-    // the list. Waits for the thumb and re-checks the moment a settle finishes, so the rail always
-    // comes to rest under the channel that is actually tuned.
+    // Glide to the tuned chip whenever it is not under the centre for another reason, such as the
+    // station a settle was heading for dropping out of the list. Waits for the thumb and re-checks
+    // the moment a settle finishes, so the rail always comes to rest under the channel that is
+    // actually tuned.
     LaunchedEffect(selectedIndex, stops, motion.interacting) {
         if (motion.interacting) return@LaunchedEffect
         motion.glideTo(stops.getOrElse(selectedIndex) { 0f })
@@ -145,7 +148,7 @@ internal fun rememberTunerMotion(
     // Name the chip under the centre as it changes, with a click for each one crossed by hand.
     LaunchedEffect(Unit) {
         var last = -1
-        snapshotFlow { TunerStops.nearest(motion.offset, latestStops.value) }.collect { nearest ->
+        snapshotFlow { TunerStops.nearest(rail.offset, latestStops.value) }.collect { nearest ->
             if (nearest == last) return@collect
             val first = last == -1
             last = nearest

@@ -23,8 +23,14 @@ internal class GlobeMarkerLayer(durationScale: Float) {
         typeface: Typeface?
     ) {
         layout.markers = markers
-        val frames = animator.frame(markers, System.nanoTime())
         val nowSeconds = System.currentTimeMillis() / 1000
+        val frames = animator.frame(
+            markers = markers,
+            nowNanos = System.nanoTime(),
+            selectedGeohash = selectedGeohash,
+            labelRadius = LABEL_MIN_RADIUS_DP * density,
+            nowSeconds = nowSeconds
+        )
         // Read the animation clock only while something moves: entering, leaving or
         // pulsing markers. A settled, quiet globe then stops redrawing this layer.
         val anyRecent = markers.any {
@@ -34,9 +40,7 @@ internal class GlobeMarkerLayer(durationScale: Float) {
         drawGlobeMarkers(
             frames = frames,
             colors = colors,
-            selectedGeohash = selectedGeohash,
-            pulsePhase = if (anyRecent) pulsePhase else 0f,
-            nowSeconds = nowSeconds,
+            pulsePhase = pulsePhase,
             textPaint = textPaint,
             typeface = typeface,
             density = density

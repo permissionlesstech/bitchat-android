@@ -57,7 +57,12 @@ class CrewRadarViewModel(
      */
     val pins: StateFlow<List<CrewMemberPin>> = runtime.crewPins
         .map { CrewRadarStore.byRecency(it[conversationID]) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            // Right from the start, or everyone would come in after the radar has opened.
+            CrewRadarStore.byRecency(runtime.crewPins.value[conversationID])
+        )
 
     /** Our live location share with this group, or null when we do not share. */
     val share: StateFlow<CrewShare?> = runtime.crewSharing

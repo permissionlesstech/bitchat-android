@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.chat.actionLineOf
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -82,7 +83,10 @@ fun MessageItem(
             namesSpeaker = namesSpeaker,
             reactions = reactions,
             onToggleReaction = { emoji -> latestToggleReaction?.invoke(emoji) },
-            onRetryFailed = if (canRetry) ({ latestRetry?.invoke(latestMessage) }) else null,
+            onRetryFailed = if (canRetry) ({
+                // The label can still be pressed while it fades out, which must not send it twice.
+                if (latestMessage.deliveryStatus is DeliveryStatus.Failed) latestRetry?.invoke(latestMessage)
+            }) else null,
         )
     }
 
@@ -191,21 +195,18 @@ private fun MessageTextWithClickableNicknames(
         return
     }
 
-    // An action that failed stays a bubble, which is where a failure is shown and retried.
-    val actionLine = remember(message) {
-        actionLineOf(message).takeUnless { message.deliveryStatus is DeliveryStatus.Failed }
-    }
-    if (message.isAppNotice || actionLine != null) {
+    val line: @Composable (BitchatMessage, String) -> Unit = { shown, text ->
         PaperSystemLine(
-            message = message,
-            text = actionLine ?: message.content,
+            message = shown,
+            text = text,
             timeFormatter = timeFormatter,
             onLongPress = onMessageLongPress?.let { { it(message) } },
             modifier = modifier,
         )
-    } else {
+    }
+    val bubble: @Composable (BitchatMessage) -> Unit = { shown ->
         TextMessageLayout(
-            message = message,
+            message = shown,
             shownQuote = shownQuote,
             onQuoteClick = onQuoteClick,
             currentUserNickname = currentUserNickname,
@@ -217,5 +218,15 @@ private fun MessageTextWithClickableNicknames(
             onMessageLongPress = onMessageLongPress,
             modifier = modifier,
         )
+    }
+    val actionLine = remember(message) { actionLineOf(message) }
+    when {
+        message.isAppNotice -> line(message, message.content)
+        // An action that failed turns into a bubble, which is where a failure is shown and retried.
+        actionLine != null -> PaperSwap(
+            state = message,
+            contentKey = { it.deliveryStatus is DeliveryStatus.Failed },
+        ) { shown -> if (shown.deliveryStatus is DeliveryStatus.Failed) bubble(shown) else line(shown, actionLine) }
+        else -> bubble(message)
     }
 }

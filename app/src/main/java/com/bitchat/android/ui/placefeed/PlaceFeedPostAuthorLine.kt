@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -46,7 +47,7 @@ internal fun PlaceFeedAuthorLine(
     val tint = authorTint(post, meta.isOwn)
     val dotSize = if (avatarSize >= 30) 9.dp else 8.dp
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
@@ -70,13 +71,15 @@ internal fun PlaceFeedAuthorLine(
                         .padding(start = 2.dp)
                         .weight(1f, fill = false)
                 )
-                Text(
-                    text = RtlBidiHelper.isolateLtr("#${post.authorSuffix}"),
-                    style = PaperType.monoValue,
-                    color = palette.inkFaint,
-                    maxLines = 1
-                )
-                PlaceFeedTrustMark(meta.trust)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = RtlBidiHelper.isolateLtr("#${post.authorSuffix}"),
+                        style = PaperType.monoValue,
+                        color = palette.inkFaint,
+                        maxLines = 1
+                    )
+                    PlaceFeedTrustMark(meta.trust)
+                }
             }
             Text(
                 text = relativeTimeLabel(post.createdAtSeconds, nowSeconds),
@@ -87,10 +90,9 @@ internal fun PlaceFeedAuthorLine(
             )
             PlaceFeedOverflowMenu(post = post, meta = meta, actions = actions, menu = menu)
         }
-        PlaceFeedMetaLine(
-            items = postMetaItems(post = post, meta = meta, nowSeconds = nowSeconds),
-            modifier = Modifier.padding(end = 8.dp)
-        )
+        PaperReveal(postMetaItems(post, meta, nowSeconds).takeIf { it.isNotEmpty() }) { items ->
+            PlaceFeedMetaLine(items = items, modifier = Modifier.padding(end = 8.dp, top = 2.dp))
+        }
     }
 }
 

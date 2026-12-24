@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,10 +22,13 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.ArtiTorManager.TorState
@@ -36,7 +40,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** Tor routing (with live status) and the mesh bridge. */
 @Composable
-internal fun NetworkGroup() {
+internal fun NetworkGroup(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
 
@@ -55,7 +59,7 @@ internal fun NetworkGroup() {
     )
 
     PaperGroup(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group),
         title = stringResource(R.string.about_network),
@@ -78,12 +82,14 @@ internal fun NetworkGroup() {
                 { PaperDot(color = torDisplay.color) }
             } else null
         )
-        RowDetail(visible = torMode.value == TorMode.ON) {
+        RowDetail(torDisplay.takeIf { torMode.value == TorMode.ON }) { shown ->
             Text(
-                text = torDisplay.label.replaceFirstChar { it.titlecase(LocalConfiguration.current.locales[0]) },
+                text = shown.label.replaceFirstChar { it.titlecase(LocalConfiguration.current.locales[0]) },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (torStatus.state == TorState.ERROR) palette.accentRed else palette.inkMuted,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .easedTextHeight()
             )
         }
 
@@ -106,16 +112,17 @@ internal fun NetworkGroup() {
                 }
             } else null
         )
-        RowDetail(visible = bridgeState.enabled) {
-            Text(
-                text = bridgeState.activeCell?.let { cell ->
-                    stringResource(R.string.about_mesh_bridge_cell, cell)
-                } ?: stringResource(R.string.about_mesh_bridge_no_cell),
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkMuted
-            )
+        RowDetail(bridgeState.activeCell.orEmpty().takeIf { bridgeState.enabled }) { activeCell ->
+            PaperSwap(activeCell) { cell ->
+                Text(
+                    text = if (cell.isEmpty()) stringResource(R.string.about_mesh_bridge_no_cell)
+                        else stringResource(R.string.about_mesh_bridge_cell, cell),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted
+                )
+            }
         }
-        if (bridgeState.enabled && bridgeState.activeCell == null) BridgeLocationRow()
+        PaperReveal(bridgeState.enabled && bridgeState.activeCell == null) { BridgeLocationRow() }
     }
 }
 
@@ -127,14 +134,17 @@ private fun BridgeLocationRow() {
     val access = rememberPlaceFeedLocationAccess(locationManager)
     val permission by locationManager.permissionState.collectAsStateWithLifecycle()
     val isLocationOn by locationManager.effectiveLocationEnabled.collectAsStateWithLifecycle()
-    if (isLocationOn && permission == LocationChannelManager.PermissionState.AUTHORIZED) return
-    PaperDivider(startInset = PaperRowDividerInset)
-    PaperRow(
-        title = stringResource(R.string.place_feed_enable_location),
-        subtitle = if (access.blocker == PlaceFeedLocationBlocker.NONE) null
-            else stringResource(access.blocker.description),
-        leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
-        trailing = { RowChevron() },
-        onClick = access.request
-    )
+    PaperReveal(!isLocationOn || permission != LocationChannelManager.PermissionState.AUTHORIZED) {
+        Column {
+            PaperDivider(startInset = PaperRowDividerInset)
+            PaperRow(
+                title = stringResource(R.string.place_feed_enable_location),
+                subtitle = if (access.blocker == PlaceFeedLocationBlocker.NONE) null
+                    else stringResource(access.blocker.description),
+                leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
+                trailing = { RowChevron() },
+                onClick = access.request
+            )
+        }
+    }
 }

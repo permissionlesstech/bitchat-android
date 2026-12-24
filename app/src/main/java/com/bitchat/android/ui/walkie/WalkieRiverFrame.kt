@@ -134,7 +134,7 @@ internal class RiverFrame(
      * One flag per stretch, newest first. A flag that would collide with a newer one waits,
      * unless it is the only name its speaker has on screen: then it moves aside.
      */
-    fun drawFlags(flags: RiverFlags, textMeasurer: TextMeasurer, oldestVisible: Long) {
+    fun drawFlags(flags: RiverFlags, tags: RiverTags, textMeasurer: TextMeasurer, oldestVisible: Long) {
         var occupiedLeft = Float.MAX_VALUE
         flags.named.clear()
         for (run in buffer.runs(oldestVisible, LABEL_MERGE_GAP)) {
@@ -144,9 +144,8 @@ internal class RiverFrame(
             val runLeft = xOf(run.oldestColumn)
             if (runRight < left) continue
             val ink = if (style.ghost) colors.ghost else style.color
-            val fade = style.alpha
 
-            if (style.ghost) drawStrike(ink.copy(alpha = 0.9f * fade), runLeft, runRight)
+            if (style.ghost) drawStrike(ink.copy(alpha = 0.9f * style.alpha), runLeft, runRight)
 
             val layout = flags.layoutOf(style.label, textMeasurer)
             val padH = 6.dp.toPx()
@@ -154,13 +153,19 @@ internal class RiverFrame(
             val pillHeight = layout.size.height + 3.dp.toPx()
             val ownX = runLeft.coerceAtLeast(left).coerceAtMost((runRight - pillWidth).coerceAtLeast(left))
             val freeX = occupiedLeft - 4.dp.toPx() - pillWidth
-            val pillX = minOf(ownX, freeX)
-            if (pillX < ownX && (style.label in flags.named || pillX < left)) continue
-            flags.named += style.label
-            occupiedLeft = pillX
+            val place = minOf(ownX, freeX)
+            val fits = place >= ownX || (style.label !in flags.named && place >= left)
+            if (fits) {
+                flags.named += style.label
+                occupiedLeft = place
+            }
+            val tag = tags.tagOf(run, place.takeIf { fits }, isAside = place < ownX)
+            if (tag.alpha <= 0f) continue
+            val pillX = tag.x
+            val fade = style.alpha * tag.alpha
             val pillY = 4.dp.toPx()
 
-            drawStem(run, style, ink, runLeft, pillX, pillWidth, pillY + pillHeight)
+            drawStem(run, style.ghost, ink, fade, runLeft, pillX, pillWidth, pillY + pillHeight)
             drawPill(layout, ink, fade, padH, Offset(pillX, pillY), Size(pillWidth, pillHeight))
         }
     }
@@ -182,8 +187,9 @@ internal class RiverFrame(
     /** The stem: from the flag down to the top of the wave where the stretch begins. */
     private fun drawStem(
         run: WalkieRiverBuffer.Run,
-        style: RiverVoiceStyle,
+        isGhost: Boolean,
         ink: Color,
+        fade: Float,
         runLeft: Float,
         pillX: Float,
         pillWidth: Float,
@@ -197,16 +203,16 @@ internal class RiverFrame(
                 stemLevel = buffer.levelAt(stemColumn, place).coerceAtLeast(PRESENCE_LEVEL)
             }
         }
-        val stemBottom = mid - (stemLevel.pow(0.8f) * maxHeight * if (style.ghost) 0.3f else 0.5f) - 3.dp.toPx()
+        val stemBottom = mid - (stemLevel.pow(0.8f) * maxHeight * if (isGhost) 0.3f else 0.5f) - 3.dp.toPx()
         val isAtStretch = stemX <= pillX + pillWidth
-        if (stemBottom > stemTop + 2.dp.toPx() && !style.ghost && isAtStretch) {
+        if (stemBottom > stemTop + 2.dp.toPx() && !isGhost && isAtStretch) {
             drawLine(
-                color = ink.copy(alpha = 0.6f * style.alpha),
+                color = ink.copy(alpha = 0.6f * fade),
                 start = Offset(stemX, stemTop),
                 end = Offset(stemX, stemBottom),
                 strokeWidth = 1.dp.toPx()
             )
-            drawCircle(ink.copy(alpha = style.alpha), radius = 1.6.dp.toPx(), center = Offset(stemX, stemBottom))
+            drawCircle(ink.copy(alpha = fade), radius = 1.6.dp.toPx(), center = Offset(stemX, stemBottom))
         }
     }
 

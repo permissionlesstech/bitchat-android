@@ -3,6 +3,7 @@ package com.bitchat.watch.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -19,10 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.foundation.SwipeToDismissKeys
 import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import androidx.wear.compose.material3.SwipeToDismissBox
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.watch.ui.wearTween
+import kotlinx.coroutines.flow.collectLatest
 
 /** Shows the current screen, opens what a launch asks for, and goes back by swipe or button. */
 @Composable
@@ -68,10 +72,19 @@ internal fun WearNavHost(
     // sits over the header of the screen being revealed.
     val timeTextAlpha = LocalTimeTextAlpha.current
     val swipeFadeDistance = with(LocalDensity.current) { 48.dp.toPx() }
-    LaunchedEffect(swipeState) {
-        snapshotFlow { swipeState.offset }.collect { offset ->
-            timeTextAlpha.floatValue =
+    val timeTextSpec = wearTween<Float>(BitchatMotion.STANDARD_MS)
+    LaunchedEffect(swipeState, timeTextSpec) {
+        snapshotFlow { swipeState.offset }.collectLatest { offset ->
+            val alpha =
                 if (offset.isNaN()) 1f else (1f - offset / swipeFadeDistance).coerceIn(0f, 1f)
+            // A completed swipe puts the offset back in one frame; the clock then eases in.
+            if (alpha == 1f && timeTextAlpha.floatValue < 1f) {
+                animate(timeTextAlpha.floatValue, 1f, animationSpec = timeTextSpec) { value, _ ->
+                    timeTextAlpha.floatValue = value
+                }
+            } else {
+                timeTextAlpha.floatValue = alpha
+            }
         }
     }
     // Native Wear back: the screen follows the finger and reveals the one underneath, instead
@@ -114,8 +127,10 @@ internal fun WearNavHost(
  * Only the incoming screen animates, so two screens are never seen through each other.
  */
 @Composable
-private fun ScreenEntrance(key: String, move: WearNavMove, content: @Composable () -> Unit) {
-    val progress = remember(key) { Animatable(if (move == WearNavMove.Swipe) 1f else 0f) }
+internal fun ScreenEntrance(key: String, move: WearNavMove, content: @Composable () -> Unit) {
+    val reduceMotion = LocalReduceMotion.current
+    val progress =
+        remember(key) { Animatable(if (move == WearNavMove.Swipe || reduceMotion) 1f else 0f) }
     LaunchedEffect(key) {
         progress.animateTo(1f, tween(BitchatMotion.EMPHASIZED_MS, easing = WearEnterEasing))
     }

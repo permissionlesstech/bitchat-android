@@ -1,12 +1,6 @@
 package com.bitchat.android.ui.settings
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +24,7 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
@@ -37,7 +32,6 @@ import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.icon.BitChatIcon
-import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
@@ -271,23 +265,19 @@ internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
     }
 }
 
-/** Detail block revealed under a row inside a group, aligned with the row's text column. */
+/** What a row says about its [value], revealed under it and aligned with its text column. */
 @Composable
-internal fun RowDetail(
-    visible: Boolean,
-    content: @Composable () -> Unit
+internal fun <T : Any> RowDetail(
+    value: T?,
+    content: @Composable (T) -> Unit
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(),
-        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically()
-    ) {
+    PaperReveal(value) { shown ->
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = PaperRowDividerInset, end = PaperSpacing.Card, bottom = 14.dp)
         ) {
-            content()
+            content(shown)
         }
     }
 }

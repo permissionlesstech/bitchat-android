@@ -65,18 +65,21 @@ internal fun RowScope.SideActionSlot(isVisible: Boolean, content: @Composable ()
     }
 }
 
+/** What the button at the end of the field does. */
+internal enum class ComposerAction { Send, Microphone, None }
+
 /**
  * The microphone turns into send once there is something to send. AnimatedContent cross-fades and
  * scales between the two, and SizeTransform animates the width change.
  */
 @Composable
 internal fun SendOrRecordSwap(
-    showSend: Boolean,
+    action: ComposerAction,
     modifier: Modifier = Modifier,
-    content: @Composable (showSend: Boolean) -> Unit,
+    content: @Composable (action: ComposerAction) -> Unit,
 ) {
     AnimatedContent(
-        targetState = showSend,
+        targetState = action,
         contentAlignment = Alignment.CenterEnd,
         transitionSpec = {
             (
@@ -103,8 +106,8 @@ internal fun SendOrRecordSwap(
         },
         modifier = modifier,
         label = "composerActions"
-    ) { showsSend ->
-        content(showsSend)
+    ) { shownAction ->
+        content(shownAction)
     }
 }
 

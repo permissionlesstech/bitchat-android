@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.Color
+import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -43,6 +44,9 @@ internal class WalkieTape(private val scope: CoroutineScope) {
     /** Thrown-away takes: grey ghosts fading out (1 to 0), then wiped from the tape. */
     private val ghosts = mutableStateMapOf<String, Float>()
 
+    /** Takes with nothing to show for them: they fade as they are, then are wiped as well. */
+    private val fading = mutableStateMapOf<String, Float>()
+
     /** The take on air now, or the last one until its outcome arrives. Not observable. */
     var currentTake: String? = null
         private set
@@ -70,12 +74,22 @@ internal class WalkieTape(private val scope: CoroutineScope) {
         scope.launch {
             delay(GHOST_HOLD_MS)
             animate(1f, 0f, animationSpec = tween(GHOST_FADE_MS)) { value, _ -> ghosts[voice] = value }
-            eraseTake(voice)
+            wipe(voice)
             ghosts.remove(voice)
         }
     }
 
     fun eraseTake(voice: String) {
+        if (voice in ghosts || voice in fading) return
+        fading[voice] = 1f
+        scope.launch {
+            animate(1f, 0f, animationSpec = tween(BitchatMotion.STANDARD_MS)) { value, _ -> fading[voice] = value }
+            wipe(voice)
+            fading.remove(voice)
+        }
+    }
+
+    private fun wipe(voice: String) {
         rivers.values.forEach { it.erase(it.voiceId(voice)) }
     }
 
@@ -85,7 +99,11 @@ internal class WalkieTape(private val scope: CoroutineScope) {
 
     fun styleOf(voice: String, ghostColor: Color, youLabel: String): RiverVoiceStyle? {
         val fade = ghosts[voice]
-        return if (fade != null) RiverVoiceStyle(ghostColor, youLabel, ghost = true, alpha = fade) else riverStyles[voice]
+        return if (fade != null) {
+            RiverVoiceStyle(ghostColor, youLabel, ghost = true, alpha = fade)
+        } else {
+            riverStyles[voice]?.let { style -> fading[voice]?.let { style.copy(alpha = it) } ?: style }
+        }
     }
 
     /** True while anything heard on [river] is still on screen. */

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,15 +25,20 @@ internal fun AddMembersSheet(
     onDismiss: () -> Unit
 ) {
     var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
+    var isDone by remember { mutableStateOf(false) }
     val candidates = inviteCandidates(viewModel)?.filterNot { group.isMember(it.fingerprint) }
     GroupSheet(
         title = R.string.group_add_members,
         onDismiss = onDismiss,
+        isOpen = !isDone,
         bottomBar = {
             GroupSheetButton(
                 text = stringResource(R.string.group_add_selected),
-                isEnabled = selected.isNotEmpty(),
-                onClick = { onAdd(selected.toList()) }
+                isEnabled = selected.isNotEmpty() && !isDone,
+                onClick = {
+                    isDone = true
+                    onAdd(selected.toList())
+                }
             )
         }
     ) {

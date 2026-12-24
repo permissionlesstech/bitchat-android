@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
@@ -47,32 +49,41 @@ import com.bitchat.android.ui.theme.PaperType
 internal fun NewGroupSheet(
     viewModel: ChatViewModel,
     accessPrompts: AccessPromptsViewModel,
+    /** The group is there and its chat opens. The sheet has yet to slide away. */
+    onCreated: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
+    var isDone by remember { mutableStateOf(false) }
     val candidates = inviteCandidates(viewModel)
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val palette = LocalPaperPalette.current
 
     fun create() {
-        if (name.isBlank() || isCreating) return
+        if (name.isBlank() || isCreating || isDone) return
         isCreating = true
         viewModel.createGroup(name, selected.toList()) { result ->
             isCreating = false
-            if (result.success) onDismiss() else problem = result.message
+            if (result.success) {
+                isDone = true
+                onCreated()
+            } else {
+                problem = result.message
+            }
         }
     }
 
     GroupSheet(
         title = R.string.group_new,
         onDismiss = onDismiss,
+        isOpen = !isDone,
         bottomBar = {
             GroupSheetButton(
                 text = stringResource(R.string.group_create_action),
-                isEnabled = name.isNotBlank() && !isCreating,
+                isEnabled = name.isNotBlank() && !isCreating && !isDone,
                 onClick = ::create
             )
         }
@@ -96,30 +107,44 @@ internal fun NewGroupSheet(
                     modifier = Modifier.clearAndSetSemantics { }
                 )
                 val nameLabel = stringResource(R.string.group_name_hint)
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it
-                        problem = null
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = nameLabel },
-                    placeholder = { Text(nameLabel) },
-                    singleLine = true,
-                    isError = problem != null,
-                    supportingText = problem?.let { message ->
-                        { Text(message, color = palette.accentRed) }
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { create() }),
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    colors = paperTextFieldColors(),
-                    shape = PaperShapes.CardSmall
-                )
+                Column {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = {
+                            name = it
+                            problem = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                contentDescription = nameLabel
+                                problem?.let { error(it) }
+                            },
+                        placeholder = { Text(nameLabel) },
+                        singleLine = true,
+                        isError = problem != null,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { create() }),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        colors = paperTextFieldColors(),
+                        shape = PaperShapes.CardSmall
+                    )
+                    // Not the field's supporting text, whose room comes and goes in one frame. The
+                    // field itself says it to screen readers.
+                    PaperReveal(problem) { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.accentRed,
+                            modifier = Modifier
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp)
+                                .clearAndSetSemantics { }
+                        )
+                    }
+                }
                 SecondaryText(
                     text = stringResource(R.string.group_create_explanation),
                     textAlign = TextAlign.Center,

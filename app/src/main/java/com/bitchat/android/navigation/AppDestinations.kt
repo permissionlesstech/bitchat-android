@@ -5,6 +5,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.EntryProviderScope
@@ -14,6 +17,7 @@ import com.bitchat.android.core.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.onboarding.AppPhase
 import com.bitchat.android.onboarding.FirstHopScreen
 import com.bitchat.android.onboarding.StartupErrorScreen
 import com.bitchat.android.ui.chat.ChatScreen
@@ -76,9 +80,13 @@ internal class AppDestinations(
         entry<StartupErrorRoute>(metadata = ScreenTransitions.rootMetadata()) {
             val initError by startupGate.initError.collectAsState()
             val retrying by startupGate.retrying.collectAsState()
+            val phase by startupGate.phase.collectAsState()
+            // A retry that worked clears both; this screen keeps them while it fades out.
+            var lastError by remember { mutableStateOf(initError) }
+            LaunchedEffect(initError) { initError?.let { lastError = it } }
             StartupErrorScreen(
-                errorMessage = initError?.let { stringResource(it) }.orEmpty(),
-                retrying = retrying,
+                errorMessage = (initError ?: lastError)?.let { stringResource(it) }.orEmpty(),
+                retrying = retrying || phase == AppPhase.READY,
                 onRetry = startupGate::retry
             )
         }
@@ -278,14 +286,16 @@ internal class AppDestinations(
         selectedLocationChannel: () -> ChannelID?
     ) {
         sheetEntry<WalkieTalkieRoute> { route ->
-            if (route.peerID == null &&
+            val hasLeftMesh = route.peerID == null &&
                 (currentChannel() != null || selectedLocationChannel() !is ChannelID.Mesh)
-            ) {
+            if (hasLeftMesh) {
                 LaunchedEffect(route, currentChannel(), selectedLocationChannel()) {
                     navigator.remove(route)
                 }
-                return@sheetEntry
             }
+            // What was on screen stays in the sheet while that slides away.
+            val wasShown = remember(route) { !hasLeftMesh }
+            if (!wasShown) return@sheetEntry
             WalkieTalkieContent(
                 initialTarget = route.toWalkieTarget(),
                 viewModel = chatViewModel,

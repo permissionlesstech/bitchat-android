@@ -19,10 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.ui.theme.BitchatMotion
 import kotlin.math.abs
 
 /** One station on the tuner rail. */
@@ -104,8 +105,10 @@ internal fun WalkieTuner(
     onFocus: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val rail = rememberTunerRail(stations, colors)
-    val motion = rememberTunerMotion(stations, selectedIndex, rail.stops, haptics, onSelect, onFocus)
+    val laidOut = rememberTunerLayout(stations, colors)
+    val chips = stations.mapIndexed { i, station -> TunerChip(station, laidOut.layouts[i], laidOut.widths[i]) }
+    val rail = rememberTunerRail(chips, laidOut.stops, selectedIndex)
+    val motion = rememberTunerMotion(rail, stations, selectedIndex, laidOut.stops, haptics, onSelect, onFocus)
     val decay = rememberSplineBasedDecay<Float>()
 
     val enabledFraction by animateFloatAsState(
@@ -114,8 +117,14 @@ internal fun WalkieTuner(
         label = "walkieTunerEnabled"
     )
 
-    val appear = rememberArrivals(stations)
-    val phase = rememberTunerPhase(animated = searching || stations.any { it.live })
+    val fades = rememberTunerFades(stations, chips, rail)
+    val ghosts = animateFloatAsState(
+        targetValue = if (searching) 1f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "walkieTunerGhosts"
+    )
+    val hasGhosts by remember { derivedStateOf { ghosts.value > 0f } }
+    val phase = rememberTunerPhase(animated = searching || hasGhosts || fades.isFading || stations.any { it.live })
 
     val count = stations.size
     val selected = stations.getOrNull(selectedIndex)
@@ -158,27 +167,36 @@ internal fun WalkieTuner(
         val time = phase?.value ?: 0f
         val reach = 72.dp.toPx()
 
-        if (searching && count > 0) {
-            drawGhostSlots(colors, centerX + rail.stops[0] - motion.offset, rail.widths[0], centerY, time)
+        if (hasGhosts && count > 0) {
+            val first = stations[0].key
+            drawGhostSlots(
+                colors,
+                centerX + rail.centerOf(first) - rail.offset,
+                rail.widthOf(first),
+                centerY,
+                time,
+                ghosts.value
+            )
         }
 
-        stations.forEachIndexed { index, station ->
-            val width = rail.widths.getOrNull(index) ?: return@forEachIndexed
-            val layout = rail.layouts.getOrNull(index) ?: return@forEachIndexed
-            val x = centerX + rail.stops[index] - motion.offset
-            if (x + width < 0f || x - width > size.width) return@forEachIndexed
+        (rail.leaving + chips).forEach { chip ->
+            val layout = chip.layout ?: return@forEach
+            val width = rail.widthOf(chip.key)
+            val x = centerX + rail.centerOf(chip.key) - rail.offset
+            if (x + width < 0f || x - width > size.width) return@forEach
             val tuned = (1f - abs(x - centerX) / reach).coerceIn(0f, 1f)
-            val shown = appear[station.key] ?: 1f
-            val dim = if (index == selectedIndex) 1f else 0.4f + 0.6f * enabledFraction
+            val shown = fades.presences[chip.key]?.value ?: 1f
+            val dim = if (chip.key == selected?.key) 1f else 0.4f + 0.6f * enabledFraction
             val scale = (1f + (TUNED_SCALE - 1f) * tuned) * (0.8f + 0.2f * shown)
             withTransform({ scale(scale, scale, Offset(x, centerY)) }) {
                 drawChip(
-                    station = station,
+                    station = chip.station,
                     layout = layout,
                     left = x - width / 2f,
                     width = width,
                     centerY = centerY,
                     tuned = tuned,
+                    live = fades.lives[chip.key]?.value ?: 0f,
                     alpha = (dim * shown).coerceIn(0f, 1f),
                     time = time,
                     colors = colors
@@ -188,21 +206,48 @@ internal fun WalkieTuner(
     }
 }
 
-/** How far each station has popped in, by key. */
+/** How much of each chip is there, and how much it shows of someone talking, by key. Read while drawing. */
+private class TunerFades(
+    val presences: Map<String, Animatable<Float, *>>,
+    val lives: Map<String, State<Float>>,
+    /** Still changing back from talking. */
+    val isFading: Boolean
+)
+
 @Composable
-private fun rememberArrivals(stations: List<TunerStation>): Map<String, Float> {
-    // Newcomers pop in; whoever was already here when the sheet opened does not.
+private fun rememberTunerFades(stations: List<TunerStation>, chips: List<TunerChip>, rail: TunerRail): TunerFades {
+    // Newcomers pop in and those who leave fade out; whoever was already here when the sheet opened
+    // is simply there.
     val opening = remember { booleanArrayOf(true) }
-    val appear = HashMap<String, Float>(stations.size)
-    stations.forEach { station ->
-        key(station.key) {
-            val progress = remember { Animatable(if (opening[0]) 1f else 0f) }
-            LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f)) }
-            appear[station.key] = progress.value
+    val presences = remember { HashMap<String, Animatable<Float, *>>() }
+    val lives = remember { HashMap<String, State<Float>>() }
+    val stationKeys = stations.mapTo(HashSet()) { it.key }
+    var isFading = false
+    (chips + rail.leaving).forEach { chip ->
+        key(chip.key) {
+            val isHere = chip.key in stationKeys
+            val presence = remember { Animatable(if (opening[0]) 1f else 0f) }
+            LaunchedEffect(isHere) {
+                if (isHere) {
+                    presence.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f))
+                } else {
+                    presence.animateTo(0f, tween(BitchatMotion.QUICK_MS))
+                    rail.forget(chip.key)
+                }
+            }
+            presences[chip.key] = presence
+            val live = animateFloatAsState(
+                targetValue = if (chip.station.live) 1f else 0f,
+                animationSpec = tween(BitchatMotion.STANDARD_MS),
+                label = "walkieTunerLive"
+            )
+            lives[chip.key] = live
+            val isLit by remember { derivedStateOf { live.value > 0f } }
+            isFading = isFading || isLit
         }
     }
     LaunchedEffect(Unit) { opening[0] = false }
-    return appear
+    return TunerFades(presences, lives, isFading)
 }
 
 /** Runs the dancing bars and the pulsing slots; null while nothing on the rail is [animated]. */

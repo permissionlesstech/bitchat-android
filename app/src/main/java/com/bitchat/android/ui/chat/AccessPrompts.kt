@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.chat
 
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
@@ -110,13 +113,15 @@ internal fun rememberNearbySwitch(viewModel: AccessPromptsViewModel, status: Nea
         if (granted && viewModel.nearbyStatus() == NearbyStatus.BLUETOOTH_OFF) enableBluetooth()
     }
 
-    return NearbySwitch(
-        opensSettings = when (status) {
-            NearbyStatus.NEEDS_PERMISSION -> requester.isBlocked
-            NearbyStatus.LOCATION_OFF -> true
-            else -> false
-        }
-    ) {
+    // Once nothing is missing, the button on its way out keeps its label.
+    val opensSettings = remember { booleanArrayOf(false) }
+    when (status) {
+        NearbyStatus.NEEDS_PERMISSION -> opensSettings[0] = requester.isBlocked
+        NearbyStatus.LOCATION_OFF -> opensSettings[0] = true
+        NearbyStatus.BLUETOOTH_OFF -> opensSettings[0] = false
+        NearbyStatus.READY -> Unit
+    }
+    return NearbySwitch(opensSettings = opensSettings[0]) {
         when (status) {
             NearbyStatus.NEEDS_PERMISSION -> requester.request()
             NearbyStatus.BLUETOOTH_OFF -> enableBluetooth()
@@ -147,22 +152,24 @@ internal fun NearbyCard(
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            PaperHeroIcon(icon = status.icon())
-            Text(
-                text = stringResource(
-                    when (status) {
-                        NearbyStatus.BLUETOOTH_OFF -> R.string.nearby_bluetooth_off
-                        NearbyStatus.LOCATION_OFF -> R.string.nearby_location_off
-                        else -> R.string.nearby_card_title
-                    }
-                ),
-                modifier = Modifier
-                    .padding(top = 16.dp)
-                    .semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.ink,
-                textAlign = TextAlign.Center
-            )
+            PaperSwap(status.icon()) { PaperHeroIcon(icon = it) }
+            PaperSwap(status, alignment = Alignment.TopCenter) { shown ->
+                Text(
+                    text = stringResource(
+                        when (shown) {
+                            NearbyStatus.BLUETOOTH_OFF -> R.string.nearby_bluetooth_off
+                            NearbyStatus.LOCATION_OFF -> R.string.nearby_location_off
+                            else -> R.string.nearby_card_title
+                        }
+                    ),
+                    modifier = Modifier
+                        .padding(top = 16.dp)
+                        .semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.ink,
+                    textAlign = TextAlign.Center
+                )
+            }
             val body = stringResource(R.string.nearby_card_body)
             Text(
                 text = if (NearbyPermissions.scanNeedsLocation) {
@@ -241,12 +248,14 @@ internal fun AccessRow(icon: ImageVector, text: String, action: String, onAction
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 PaperRowIcon(icon = icon, tint = palette.inkMuted)
-                Text(
-                    text = text,
-                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.ink
-                )
+                PaperSwap(text, Modifier.weight(1f), Alignment.CenterStart) { shown ->
+                    Text(
+                        text = shown,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.ink
+                    )
+                }
             }
             PaperButton(
                 text = action,
@@ -269,16 +278,32 @@ internal fun AccessRow(icon: ImageVector, text: String, action: String, onAction
     }
 }
 
-/** For screens that list or reach people nearby: says why there is no one, while that is why. */
+/**
+ * For screens that list or reach people nearby: says why there is no one, while that is why and the
+ * card [isWanted].
+ */
 @Composable
-internal fun NearbyOffCard(viewModel: AccessPromptsViewModel, modifier: Modifier = Modifier) {
+internal fun NearbyOffCard(
+    viewModel: AccessPromptsViewModel,
+    modifier: Modifier = Modifier,
+    isWanted: Boolean = true
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val nearbySwitch = rememberNearbySwitch(viewModel, state.nearby)
     RefreshOnResume(viewModel)
-    if (state.nearby == NearbyStatus.READY) return
-    PaperCard(modifier.fillMaxWidth()) {
-        NearbyRow(state.nearby, nearbySwitch)
+    // The caller's padding is inside, so that it folds away with the card.
+    PaperReveal(state.nearby.takeIf { isWanted && it != NearbyStatus.READY }) { status ->
+        PaperCard(modifier.fillMaxWidth()) {
+            NearbyRow(status, nearbySwitch)
+        }
     }
+}
+
+/** One row of [MissingAccessSection]. */
+private sealed interface MissingAccess {
+    data class Nearby(val status: NearbyStatus) : MissingAccess
+    data object Notifications : MissingAccess
+    data object BackgroundActivity : MissingAccess
 }
 
 /**
@@ -295,35 +320,36 @@ internal fun MissingAccessSection(viewModel: AccessPromptsViewModel, modifier: M
     val allowBackgroundActivity = rememberBackgroundActivityRequest(viewModel)
     RefreshOnResume(viewModel)
 
-    val rows = buildList<@Composable () -> Unit> {
-        if (state.nearby != NearbyStatus.READY) add { NearbyRow(state.nearby, nearbySwitch) }
-        if (state.notificationsOff) add {
-            AccessRow(
-                icon = PaperIcons.BellOff,
-                text = stringResource(R.string.notifications_off),
-                action = notifications.label(),
-                onAction = notifications::request
-            )
-        }
-        if (state.backgroundRestricted) add {
-            AccessRow(
-                icon = PaperIcons.Battery,
-                text = stringResource(R.string.background_restricted),
-                action = stringResource(R.string.turn_on),
-                onAction = allowBackgroundActivity
-            )
-        }
+    val missing = buildList {
+        if (state.nearby != NearbyStatus.READY) add(MissingAccess.Nearby(state.nearby))
+        if (state.notificationsOff) add(MissingAccess.Notifications)
+        if (state.backgroundRestricted) add(MissingAccess.BackgroundActivity)
     }
-    if (rows.isEmpty()) return
-    PaperGroup(
-        modifier = modifier
-            .padding(horizontal = AboutHorizontalPadding)
-            .padding(top = PaperSpacing.Group),
-        title = stringResource(R.string.permissions_title)
-    ) {
-        rows.forEachIndexed { index, row ->
-            if (index > 0) PaperDivider(startInset = PaperRowDividerInset)
-            row()
+    // The last row leaves with its card and heading, rather than out of them.
+    PaperReveal(missing.takeIf { it.isNotEmpty() }) { shown ->
+        PaperGroup(
+            modifier = modifier
+                .padding(horizontal = AboutHorizontalPadding)
+                .padding(top = PaperSpacing.Group),
+            title = stringResource(R.string.permissions_title)
+        ) {
+            PaperRevealRows(shown, itemKey = { it.javaClass }, dividerInset = PaperRowDividerInset) { access ->
+                when (access) {
+                    is MissingAccess.Nearby -> NearbyRow(access.status, nearbySwitch)
+                    MissingAccess.Notifications -> AccessRow(
+                        icon = PaperIcons.BellOff,
+                        text = stringResource(R.string.notifications_off),
+                        action = notifications.label(),
+                        onAction = notifications::request
+                    )
+                    MissingAccess.BackgroundActivity -> AccessRow(
+                        icon = PaperIcons.Battery,
+                        text = stringResource(R.string.background_restricted),
+                        action = stringResource(R.string.turn_on),
+                        onAction = allowBackgroundActivity
+                    )
+                }
+            }
         }
     }
 }
@@ -409,8 +435,29 @@ internal fun MentionPrompt(
     messages: List<BitchatMessage>,
     myPeerID: String,
     nickname: String,
-    busy: Boolean
-) = key(conversationKey) {
+    busy: Boolean,
+    /** Password and #channels do not notify about mentions. */
+    isOffered: Boolean = true
+) {
+    // The card itself stays, so that it leaves over time when another chat is opened.
+    val isRelevant = key(conversationKey) { rememberFollows(viewModel, messages, myPeerID, nickname) }
+    NotificationPrompt(
+        viewModel = viewModel,
+        moment = AccessPrompt.MENTIONS,
+        text = stringResource(R.string.prompt_notifications_mentions),
+        relevant = isOffered && isRelevant,
+        busy = busy
+    )
+}
+
+/** Whether the user takes part in a public chat, or has been reading it for a while. */
+@Composable
+private fun rememberFollows(
+    viewModel: AccessPromptsViewModel,
+    messages: List<BitchatMessage>,
+    myPeerID: String,
+    nickname: String
+): Boolean {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val askable = AccessPrompt.MENTIONS in state.notificationMoments
     val interest = remember(askable, messages, myPeerID, nickname) {
@@ -424,14 +471,7 @@ internal fun MentionPrompt(
             stayed = true
         }
     }
-    NotificationPrompt(
-        viewModel = viewModel,
-        moment = AccessPrompt.MENTIONS,
-        text = stringResource(R.string.prompt_notifications_mentions),
-        relevant = interest == PublicChatInterest.ADDRESSED ||
-            (interest == PublicChatInterest.ACTIVE && stayed),
-        busy = busy
-    )
+    return interest == PublicChatInterest.ADDRESSED || (interest == PublicChatInterest.ACTIVE && stayed)
 }
 
 private const val FOLLOWING_AFTER_MS = 60_000L

@@ -51,7 +51,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** App language: the row shows the current one and opens [LanguagePage] to change it. */
 @Composable
-internal fun LanguageGroup(onOpen: () -> Unit) {
+internal fun LanguageGroup(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
     val supportedLanguages = remember(context) {
@@ -64,7 +64,7 @@ internal fun LanguageGroup(onOpen: () -> Unit) {
         ?: stringResource(R.string.about_system_default)
 
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group)
             .fillMaxWidth()

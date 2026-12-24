@@ -3,22 +3,20 @@ package com.bitchat.android.ui.crew
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,11 +35,15 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.groups.crew.CrewCheckInStatus
 import com.bitchat.android.groups.crew.CrewGeo
 import com.bitchat.android.groups.crew.CrewLocationBeacon
 import com.bitchat.android.groups.crew.CrewMemberPin
+import com.bitchat.android.groups.crew.CrewRelativeVector
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
@@ -59,11 +61,17 @@ internal fun crewAlertText(alerts: List<CrewMemberPin>): String {
 /** A red bar under a group chat's header while someone asks for help. Opens the radar. */
 @Composable
 internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    if (alerts.isEmpty()) return
+    PaperReveal(alerts.takeIf { it.isNotEmpty() }, modifier, PaperRevealStyle.Bar) { shown ->
+        CrewAlertBarContent(shown, onOpen)
+    }
+}
+
+@Composable
+private fun CrewAlertBarContent(alerts: List<CrewMemberPin>, onOpen: () -> Unit) {
     val palette = LocalPaperPalette.current
     val text = crewAlertText(alerts)
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = CrewAlertBarHeight)
             .background(palette.accentRed)
@@ -87,21 +95,6 @@ internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modif
 }
 
 internal val CrewAlertBarHeight = 44.dp
-
-/**
- * Keeps a list that is at its top there when an alert arrives. A lazy list otherwise holds on to
- * what was first, which would leave the alert out of sight above it. A list scrolled further down
- * stays put, so that nothing moves under a finger.
- */
-@Composable
-internal fun rememberCrewAlertListState(urgentFingerprints: List<String>): LazyListState {
-    val listState = rememberLazyListState()
-    DisposableEffect(urgentFingerprints) {
-        if (!listState.canScrollBackward) listState.requestScrollToItem(0)
-        onDispose { }
-    }
-    return listState
-}
 
 /** Confirms Need help or SOS, which alert the whole group at once. */
 @Composable
@@ -135,7 +128,7 @@ internal fun CrewAlertCard(
     pin: CrewMemberPin,
     reference: CrewLocationBeacon?,
     nowMs: Long,
-    heading: () -> Float?,
+    heading: () -> Float,
     /** Null once we show or share our position, and only wait for it or for [blocker]. */
     onShowPosition: (() -> Unit)?,
     blocker: CrewLocationBlocker,
@@ -197,13 +190,12 @@ internal fun CrewAlertCard(
                     MonoLabel(text = meta, color = palette.inkMuted)
                 }
             }
-            if (vector != null) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CrewBearingArrow(vector, palette.accentRed, 30.dp, heading)
+            PaperReveal(vector?.let { AlertWay(it, distance!!, direction!!, detail) }) { way ->
+                Row(modifier = Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CrewBearingArrow(way.vector, palette.accentRed, 30.dp, heading)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = distance!!,
+                        text = way.distance,
                         fontFamily = BitchatFontFamily,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
@@ -212,33 +204,61 @@ internal fun CrewAlertCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = direction!!,
+                            text = way.direction,
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.ink
                         )
-                        if (detail.isNotEmpty()) {
-                            MonoLabel(text = detail, color = palette.inkFaint)
+                        if (way.detail.isNotEmpty()) {
+                            MonoLabel(text = way.detail, color = palette.inkFaint)
                         }
                     }
                 }
             }
         }
         // What is missing before the way can be shown.
-        if (vector == null && location != null) when {
-            blocker != CrewLocationBlocker.NONE -> CrewLocationBlockerRow(blocker, onResolveBlocker)
-            onShowPosition == null -> Text(
-                text = stringResource(R.string.crew_share_locating),
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkMuted,
-                modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = 14.dp)
-            )
-            else -> PaperButton(
-                text = stringResource(R.string.crew_alert_show_position),
-                onClick = onShowPosition,
-                style = PaperButtonStyle.Tonal,
-                compact = true,
-                modifier = Modifier.padding(start = PaperSpacing.Card, bottom = 10.dp)
-            )
+        val missing = when {
+            vector != null || location == null -> null
+            blocker != CrewLocationBlocker.NONE -> AlertMissing.Access(blocker)
+            onShowPosition == null -> AlertMissing.Fix
+            else -> AlertMissing.Position(onShowPosition)
+        }
+        PaperReveal(missing) { needed ->
+            PaperSwap(needed, modifier = Modifier.fillMaxWidth(), contentKey = { it::class }) { shown ->
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    when (shown) {
+                        is AlertMissing.Access -> CrewLocationBlockerRow(shown.blocker, onResolveBlocker)
+                        AlertMissing.Fix -> Text(
+                            text = stringResource(R.string.crew_share_locating),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkMuted,
+                            modifier = Modifier.padding(
+                                start = PaperSpacing.Card,
+                                end = PaperSpacing.Card,
+                                bottom = 14.dp
+                            )
+                        )
+                        is AlertMissing.Position -> PaperButton(
+                            text = stringResource(R.string.crew_alert_show_position),
+                            onClick = shown.onShow,
+                            style = PaperButtonStyle.Tonal,
+                            compact = true,
+                            modifier = Modifier.padding(start = PaperSpacing.Card, bottom = 10.dp)
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+/** The way to someone who asked for help, in words. */
+@Immutable
+private data class AlertWay(val vector: CrewRelativeVector, val distance: String, val direction: String, val detail: String)
+
+/** What keeps the way to someone who asked for help from being shown. */
+@Immutable
+private sealed interface AlertMissing {
+    class Access(val blocker: CrewLocationBlocker) : AlertMissing
+    data object Fix : AlertMissing
+    class Position(val onShow: () -> Unit) : AlertMissing
 }

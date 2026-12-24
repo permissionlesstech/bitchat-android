@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -66,63 +67,76 @@ internal fun PlaceTitle(
             tint = palette.ink,
             modifier = Modifier.size(24.dp)
         )
-        Column(modifier = Modifier.weight(1f, fill = false)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        PaperSwap(
+            state = place to locating,
+            modifier = Modifier.weight(1f, fill = false),
+            contentKey = { it.first?.geohash }
+        ) { (shownPlace, isLocating) ->
+            PlaceName(place = shownPlace, locating = isLocating)
+        }
+    }
+}
+
+/** The place and its status, for [PlaceTitle]. */
+@Composable
+private fun PlaceName(place: PlaceFeedTarget?, locating: Boolean) {
+    val palette = LocalPaperPalette.current
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = place?.let { RtlBidiHelper.isolateLtr("#${it.geohash}") } ?: stringResource(R.string.place_feed_title),
+                style = if (place != null) {
+                    PlaceFeedTitleStyle.copy(fontFamily = BitchatFontFamily, letterSpacing = 0.sp)
+                } else {
+                    PlaceFeedTitleStyle
+                },
+                fontSize = 18.sp,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (place != null) {
+                Icon(
+                    imageVector = PaperIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = palette.inkFaint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        val subtitle = when {
+            place == null && locating -> stringResource(R.string.place_feed_scope_live)
+            place == null -> stringResource(R.string.place_feed_choose_place)
+            place.isLiveDerived -> place.locationName?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.place_feed_scope_live)
+            else -> place.locationName?.takeIf { it.isNotBlank() }
+        }
+        // "teleported" is never the part that gets cut: a long place name gives way first.
+        val teleported = place != null && !place.isLiveDerived
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (subtitle != null) {
                 Text(
-                    text = place?.let { RtlBidiHelper.isolateLtr("#${it.geohash}") } ?: stringResource(R.string.place_feed_title),
-                    style = if (place != null) {
-                        PlaceFeedTitleStyle.copy(fontFamily = BitchatFontFamily, letterSpacing = 0.sp)
-                    } else {
-                        PlaceFeedTitleStyle
-                    },
-                    fontSize = 18.sp,
-                    color = palette.ink,
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (onClick != null) {
-                    Icon(
-                        imageVector = PaperIcons.ChevronDown,
-                        contentDescription = null,
-                        tint = palette.inkFaint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
-            val subtitle = when {
-                place == null && locating -> stringResource(R.string.place_feed_scope_live)
-                place == null -> stringResource(R.string.place_feed_choose_place)
-                place.isLiveDerived -> place.locationName?.takeIf { it.isNotBlank() }
-                    ?: stringResource(R.string.place_feed_scope_live)
-                else -> place.locationName?.takeIf { it.isNotBlank() }
-            }
-            // "teleported" is never the part that gets cut: a long place name gives way first.
-            val teleported = place != null && !place.isLiveDerived
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                }
-                if (teleported) {
-                    Text(
-                        text = if (subtitle != null) {
-                            " · " + stringResource(R.string.place_feed_scope_remote)
-                        } else {
-                            stringResource(R.string.place_feed_scope_remote)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkMuted,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+            if (teleported) {
+                Text(
+                    text = if (subtitle != null) {
+                        " · " + stringResource(R.string.place_feed_scope_remote)
+                    } else {
+                        stringResource(R.string.place_feed_scope_remote)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }

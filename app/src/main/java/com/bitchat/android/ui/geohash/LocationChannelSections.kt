@@ -5,28 +5,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
-import com.bitchat.android.ui.notices.NoticesRow
-import com.bitchat.android.ui.notices.NoticesState
 import com.bitchat.android.core.ui.LocationSearchRow
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannel
+import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.ui.notices.NoticesRow
+import com.bitchat.android.ui.notices.NoticesState
 import com.bitchat.android.ui.placefeed.PlaceFeedLocationAccess
 import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
 import com.bitchat.android.ui.settings.RowChevron
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
-// These build list items rather than composables with parameters, which Compose may skip: the
-// bookmark store's answer for a channel is no state, so each new list has to ask for it again.
+/** What the channels card has for the places around the user. */
+internal enum class LocationBlock { ASK, SEARCHING, CHANNELS }
 
 /** The people around us, without any location, and the notices they left. */
 internal fun LazyListScope.nearbyPeopleSection(
@@ -58,41 +64,43 @@ internal fun LazyListScope.nearbyPeopleSection(
     }
 }
 
-/** The active [channel], when it is none of the nearby ones. */
+/** The active channel, when it is none of the nearby ones: [selectedOutsideNearby]. */
 internal fun LazyListScope.teleportedChannelSection(
-    channel: GeohashChannel,
+    selectedOutsideNearby: GeohashChannel?,
     state: LocationChannelsState,
     bookmarksStore: GeohashBookmarksStore,
     locationManager: LocationChannelManager,
     onDismiss: () -> Unit
 ) {
     item(key = "teleported_card") {
-        val isBookmarked = bookmarksStore.isBookmarked(channel.geohash)
+        PaperReveal(selectedOutsideNearby) { channel ->
+            val isBookmarked = channel.geohash.lowercase() in state.bookmarks
 
-        PaperGroup(
-            modifier = ChannelSectionModifier,
-            title = stringResource(R.string.cd_teleported)
-        ) {
-            LocationChannelRow(
-                title = geohashTitle(channel.geohash),
-                titleIsGeohash = true,
-                subtitle = state.bookmarkNames[channel.geohash]
-                    ?: levelName(channel.level),
-                isSelected = true,
-                participantCount = state.participantCounts[channel.geohash] ?: 0,
-                trailingContent = {
-                    ChannelBookmarkButton(
-                        bookmarked = isBookmarked,
-                        onClick = {
-                            bookmarksStore.toggle(channel.geohash)
-                        }
-                    )
-                },
-                onClick = {
-                    locationManager.select(ChannelID.Location(channel))
-                    onDismiss()
-                }
-            )
+            PaperGroup(
+                modifier = ChannelSectionBelowModifier,
+                title = stringResource(R.string.cd_teleported)
+            ) {
+                LocationChannelRow(
+                    title = geohashTitle(channel.geohash),
+                    titleIsGeohash = true,
+                    subtitle = state.bookmarkNames[channel.geohash]
+                        ?: levelName(channel.level),
+                    isSelected = channel == selectedOutsideNearby,
+                    participantCount = state.participantCounts[channel.geohash] ?: 0,
+                    trailingContent = {
+                        ChannelBookmarkButton(
+                            bookmarked = isBookmarked,
+                            onClick = {
+                                bookmarksStore.toggle(channel.geohash)
+                            }
+                        )
+                    },
+                    onClick = {
+                        locationManager.select(ChannelID.Location(channel))
+                        onDismiss()
+                    }
+                )
+            }
         }
     }
 }
@@ -103,8 +111,9 @@ internal fun LazyListScope.teleportedChannelSection(
  */
 internal fun LazyListScope.locationChannelsSection(
     state: LocationChannelsState,
+    locationBlock: LocationBlock,
     nearbyChannels: List<GeohashChannel>,
-    showNearbyLoading: Boolean,
+    locationNames: Map<GeohashChannelLevel, String>,
     locationAccess: PlaceFeedLocationAccess,
     bookmarksStore: GeohashBookmarksStore,
     locationManager: LocationChannelManager,
@@ -112,31 +121,13 @@ internal fun LazyListScope.locationChannelsSection(
     onDismiss: () -> Unit
 ) {
     item(key = "channels_card") {
-        Column(modifier = ChannelSectionModifier) {
+        Column(modifier = ChannelSectionBelowModifier) {
             PaperSectionHeader(
                 text = stringResource(R.string.location_channels_heading)
             )
             PaperCard(modifier = Modifier.fillMaxWidth()) {
-                if (!state.locationServicesEnabled ||
-                    state.permissionState != LocationChannelManager.PermissionState.AUTHORIZED
-                ) {
-                    // Location is asked for here, by the feature that needs it.
-                    PaperRow(
-                        title = stringResource(R.string.place_feed_enable_location),
-                        subtitle = stringResource(
-                            if (locationAccess.blocker == PlaceFeedLocationBlocker.NONE) {
-                                R.string.location_find_chats_desc
-                            } else {
-                                locationAccess.blocker.description
-                            }
-                        ),
-                        leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
-                        trailing = { RowChevron() },
-                        onClick = locationAccess.request
-                    )
-                    LocationChannelDivider()
-                } else {
-                    if (locationAccess.isApproximate) {
+                PaperReveal(locationBlock != LocationBlock.ASK && locationAccess.isApproximate) {
+                    Column {
                         PaperRow(
                             title = stringResource(R.string.location_use_precise),
                             subtitle = stringResource(R.string.location_approximate_desc),
@@ -146,34 +137,59 @@ internal fun LazyListScope.locationChannelsSection(
                         )
                         LocationChannelDivider()
                     }
-                    nearbyChannels.forEach { channel ->
-                        val geohash = channel.geohash
-                        val isBookmarked = bookmarksStore.isBookmarked(geohash)
-                        LocationChannelRow(
-                            title = levelName(channel.level),
-                            subtitle = state.locationNames[channel.level] ?: geohashTitle(geohash),
-                            isSelected = isChannelSelected(channel, state.selectedChannel),
-                            participantCount = state.participantCounts[geohash] ?: 0,
-                            trailingContent = {
-                                ChannelBookmarkButton(
-                                    bookmarked = isBookmarked,
-                                    onClick = { bookmarksStore.toggle(geohash) }
-                                )
-                            },
-                            onClick = {
-                                if (locationManager.selectNearby(channel)) {
-                                    onDismiss()
-                                }
-                            }
-                        )
-                        LocationChannelDivider()
+                }
+                val askReason = lastShown(
+                    when {
+                        locationBlock != LocationBlock.ASK -> null
+                        locationAccess.blocker == PlaceFeedLocationBlocker.NONE ->
+                            R.string.location_find_chats_desc
+                        else -> locationAccess.blocker.description
                     }
-                    if (showNearbyLoading) {
-                        LocationSearchRow(
-                            text = stringResource(R.string.finding_nearby_channels),
-                            onRetry = locationManager::refreshChannels
-                        )
-                        LocationChannelDivider()
+                )
+                // Clipped: its rows would otherwise lie over the one below until it made room.
+                PaperSwap(locationBlock, modifier = Modifier.clipToBounds()) { block ->
+                    Column {
+                        when (block) {
+                            // Location is asked for here, by the feature that needs it.
+                            LocationBlock.ASK -> {
+                                PaperRow(
+                                    title = stringResource(R.string.place_feed_enable_location),
+                                    subtitle = askReason?.let { stringResource(it) },
+                                    leading = { PaperRowIcon(icon = PaperIcons.LocateFixed) },
+                                    trailing = { RowChevron() },
+                                    onClick = locationAccess.request
+                                )
+                                LocationChannelDivider()
+                            }
+                            LocationBlock.SEARCHING -> {
+                                LocationSearchRow(
+                                    text = stringResource(R.string.finding_nearby_channels),
+                                    onRetry = locationManager::refreshChannels
+                                )
+                                LocationChannelDivider()
+                            }
+                            LocationBlock.CHANNELS -> nearbyChannels.forEach { channel ->
+                                val geohash = channel.geohash
+                                LocationChannelRow(
+                                    title = levelName(channel.level),
+                                    subtitle = locationNames[channel.level] ?: geohashTitle(geohash),
+                                    isSelected = isChannelSelected(channel, state.selectedChannel),
+                                    participantCount = state.participantCounts[geohash] ?: 0,
+                                    trailingContent = {
+                                        ChannelBookmarkButton(
+                                            bookmarked = geohash in state.bookmarks,
+                                            onClick = { bookmarksStore.toggle(geohash) }
+                                        )
+                                    },
+                                    onClick = {
+                                        if (locationManager.selectNearby(channel)) {
+                                            onDismiss()
+                                        }
+                                    }
+                                )
+                                LocationChannelDivider()
+                            }
+                        }
                     }
                 }
                 PaperRow(
@@ -200,40 +216,42 @@ internal fun LazyListScope.bookmarkedChannelsSection(
     onDismiss: () -> Unit
 ) {
     item(key = "bookmarks_card") {
-        PaperGroup(
-            modifier = ChannelSectionModifier,
-            title = stringResource(R.string.bookmarked)
-        ) {
-            bookmarks.forEachIndexed { index, gh ->
-                if (index > 0) LocationChannelDivider()
-                val level = geohashLevelForLength(gh.length)
-                val channel = GeohashChannel(level = level, geohash = gh)
-                LocationChannelRow(
-                    title = geohashTitle(gh),
-                    titleIsGeohash = true,
-                    subtitle = state.bookmarkNames[gh] ?: levelName(level),
-                    isSelected = isChannelSelected(channel, state.selectedChannel),
-                    participantCount = state.participantCounts[gh] ?: 0,
-                    trailingContent = {
-                        ChannelBookmarkButton(
-                            bookmarked = true,
-                            onClick = { bookmarksStore.toggle(gh) }
-                        )
-                    },
-                    onClick = {
-                        val inRegional =
-                            state.availableChannels.any { it.geohash == gh }
-                        locationManager.selectManual(
-                            channel = channel,
-                            teleported = !state.appLocationEnabled ||
-                                state.availableChannels.isEmpty() ||
-                                !inRegional
-                        )
-                        onDismiss()
+        PaperReveal(bookmarks.takeIf { it.isNotEmpty() }) { shown ->
+            PaperGroup(
+                modifier = ChannelSectionBelowModifier,
+                title = stringResource(R.string.bookmarked)
+            ) {
+                PaperRevealRows(shown, itemKey = { it }, dividerInset = ChannelDividerInset) { gh ->
+                    val level = geohashLevelForLength(gh.length)
+                    val channel = GeohashChannel(level = level, geohash = gh)
+                    LocationChannelRow(
+                        title = geohashTitle(gh),
+                        titleIsGeohash = true,
+                        subtitle = state.bookmarkNames[gh] ?: levelName(level),
+                        isSelected = isChannelSelected(channel, state.selectedChannel),
+                        participantCount = state.participantCounts[gh] ?: 0,
+                        trailingContent = {
+                            ChannelBookmarkButton(
+                                // Tapped again on its way out, the row comes back.
+                                bookmarked = gh in state.bookmarks,
+                                onClick = { bookmarksStore.toggle(gh) }
+                            )
+                        },
+                        onClick = {
+                            val inRegional =
+                                state.availableChannels.any { it.geohash == gh }
+                            locationManager.selectManual(
+                                channel = channel,
+                                teleported = !state.appLocationEnabled ||
+                                    state.availableChannels.isEmpty() ||
+                                    !inRegional
+                            )
+                            onDismiss()
+                        }
+                    )
+                    LaunchedEffect(gh) {
+                        bookmarksStore.resolveNameIfNeeded(gh)
                     }
-                )
-                LaunchedEffect(gh) {
-                    bookmarksStore.resolveNameIfNeeded(gh)
                 }
             }
         }
@@ -242,7 +260,7 @@ internal fun LazyListScope.bookmarkedChannelsSection(
 
 internal fun LazyListScope.placeFeedSection(onOpenPlaceFeed: () -> Unit) {
     item(key = "place_feed") {
-        PaperCard(modifier = ChannelSectionModifier) {
+        PaperCard(modifier = ChannelSectionBelowModifier) {
             PaperRow(
                 title = stringResource(R.string.place_feed_title),
                 subtitle = stringResource(R.string.place_feed_channels_subtitle),
@@ -254,25 +272,30 @@ internal fun LazyListScope.placeFeedSection(onOpenPlaceFeed: () -> Unit) {
     }
 }
 
-internal fun LazyListScope.disableLocationSection(locationManager: LocationChannelManager) {
+internal fun LazyListScope.disableLocationSection(
+    state: LocationChannelsState,
+    locationManager: LocationChannelManager
+) {
     item(key = "location_toggle") {
         val palette = LocalPaperPalette.current
-        // Removing access is legitimate but rarely wanted: a quiet card row in
-        // red, not a solid red button that would dominate the sheet.
-        PaperCard(
-            modifier = ChannelSectionModifier
-        ) {
-            PaperRow(
-                title = stringResource(R.string.disable_location_services),
-                titleColor = palette.accentRed,
-                leading = {
-                    PaperRowIcon(
-                        icon = PaperIcons.MapPinOff,
-                        tint = palette.accentRed
-                    )
-                },
-                onClick = { locationManager.disableLocationServices() }
-            )
+        PaperReveal(state.appLocationEnabled) {
+            // Removing access is legitimate but rarely wanted: a quiet card row in
+            // red, not a solid red button that would dominate the sheet.
+            PaperCard(
+                modifier = ChannelSectionBelowModifier
+            ) {
+                PaperRow(
+                    title = stringResource(R.string.disable_location_services),
+                    titleColor = palette.accentRed,
+                    leading = {
+                        PaperRowIcon(
+                            icon = PaperIcons.MapPinOff,
+                            tint = palette.accentRed
+                        )
+                    },
+                    onClick = { locationManager.disableLocationServices() }
+                )
+            }
         }
     }
 }

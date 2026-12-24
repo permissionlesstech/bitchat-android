@@ -56,6 +56,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -142,8 +143,10 @@ internal fun PlaceFeedPlacePicker(
                 .imePadding(),
             contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
         ) {
-            if (activeChannel != null) {
-                item(key = "active") {
+            // Every section is always an item and folds away inside it, gap included, so that all
+            // of the page moves on one clock with the nearby places.
+            item(key = "active") {
+                PaperReveal(activeChannel) { activeChannel ->
                     ActiveChannelSection(channel = activeChannel, current = current, onPick = onPick)
                 }
             }
@@ -161,8 +164,8 @@ internal fun PlaceFeedPlacePicker(
                 )
             }
 
-            if (bookmarks.isNotEmpty()) {
-                item(key = "bookmarks") {
+            item(key = "bookmarks") {
+                PaperReveal(bookmarks.takeIf { it.isNotEmpty() }) { bookmarks ->
                     BookmarksSection(
                         current = current,
                         bookmarks = bookmarks,

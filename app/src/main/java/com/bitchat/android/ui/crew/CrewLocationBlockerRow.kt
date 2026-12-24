@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.crew
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,8 +18,22 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.ui.theme.LocalPaperPalette
+
+/** A [CrewLocationBlockerRow] under a rule while there is something to resolve. */
+@Composable
+internal fun CrewRevealedBlocker(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
+    PaperReveal(blocker.takeIf { it != CrewLocationBlocker.NONE }) { shown ->
+        Column {
+            PaperDivider()
+            CrewLocationBlockerRow(shown, onResolve)
+        }
+    }
+}
 
 @Composable
 internal fun CrewLocationBlockerRow(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
@@ -46,6 +61,7 @@ internal fun CrewLocationBlockerRow(blocker: CrewLocationBlocker, onResolve: () 
             color = palette.accentRed,
             modifier = Modifier
                 .weight(1f)
+                .easedTextHeight()
                 .semantics { liveRegion = LiveRegionMode.Polite }
         )
         PaperButton(

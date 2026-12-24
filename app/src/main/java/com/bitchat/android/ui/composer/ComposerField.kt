@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.ComposerTextStyle
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.features.cashu.CashuTokenDecoder
@@ -109,7 +111,7 @@ internal fun ComposerField(
                 }
         )
 
-        cashuToken?.let { token ->
+        PaperReveal(cashuToken, style = PaperRevealStyle.Overlay) { token ->
             CashuPaymentChip(
                 token = token,
                 onClick = { focusRequester.requestFocus() },
@@ -146,29 +148,41 @@ private fun ComposerPlaceholder(
         label = "placeholderAlpha"
     )
     if (isEmpty && placeholderAlpha > 0f) {
-        Text(
+        val hint = FieldHint(
             text = when {
                 showsHoldHint -> stringResource(R.string.voice_hold_to_record)
                 publicTalker != null -> stringResource(R.string.composer_talking_now, publicTalker)
                 else -> stringResource(R.string.type_a_message_placeholder)
             },
-            style = ComposerTextStyle,
-            color = if (showsHoldHint) palette.ink else palette.inkFaint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .then(
-                    if (showsHoldHint) {
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    } else Modifier
-                )
-                .fillMaxWidth()
-                // Clear of the cursor, which otherwise covers the first letter.
-                .padding(start = 2.dp)
-                .alpha(placeholderAlpha)
+            isAnswer = showsHoldHint
         )
+        PaperSwap(hint, Modifier.fillMaxWidth().alpha(placeholderAlpha)) { shown ->
+            Text(
+                text = shown.text,
+                style = ComposerTextStyle,
+                color = if (shown.isAnswer) palette.ink else palette.inkFaint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .then(
+                        if (shown.isAnswer) {
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        } else Modifier
+                    )
+                    .fillMaxWidth()
+                    // Clear of the cursor, which otherwise covers the first letter.
+                    .padding(start = 2.dp)
+            )
+        }
     }
 }
+
+/** What stands in the empty field. */
+private data class FieldHint(
+    val text: String,
+    /** Answers a tap, rather than inviting one. */
+    val isAnswer: Boolean
+)
 
 /** Recording visualiser, layered over the (empty) field. */
 @Composable
@@ -178,8 +192,16 @@ private fun BoxScope.RecordingOverField(recording: ComposerRecordingState, isOve
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "waveformAlpha"
     )
+    // Over the cancel button, letting go does the opposite. Held while it fades out, when the finger
+    // is nowhere any more.
+    val showsFull = remember { booleanArrayOf(false) }
+    if (recording.isRecording) showsFull[0] = recording.isFull && !isOverCancel
     if (waveformAlpha > 0f) {
-        Row(
+        RecordingStatus(
+            elapsedMs = recording.elapsedMs,
+            amplitude = recording.amplitude,
+            isLive = recording.isLive,
+            isFull = showsFull[0],
             modifier = Modifier
                 // Level with the buttons, also where large text makes the field taller.
                 .align(Alignment.BottomStart)
@@ -188,16 +210,7 @@ private fun BoxScope.RecordingOverField(recording: ComposerRecordingState, isOve
                 // (and the separator above it) does not change size when the
                 // recording visualizer replaces the field.
                 .height(22.dp)
-                .alpha(waveformAlpha),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RecordingStatus(
-                elapsedMs = recording.elapsedMs,
-                amplitude = recording.amplitude,
-                isLive = recording.isLive,
-                // Over the cancel button, letting go does the opposite.
-                isFull = recording.isFull && !isOverCancel
-            )
-        }
+                .alpha(waveformAlpha)
+        )
     }
 }

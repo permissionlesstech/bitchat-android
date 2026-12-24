@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.message
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -96,6 +97,9 @@ fun MessagesList(
 
     VoiceNotesStayInConversation(conversationKey, messages)
 
+    val rowKeys = remember(conversationKey) { MessageRowKeys() }
+    remember(rowKeys, messages) { rowKeys.update(messages) }
+
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
 
@@ -115,7 +119,7 @@ fun MessagesList(
     FollowNewestMessage(conversationKey, messages, listState, following, reactionPicker)
     val anchorKey = rememberFirstVisibleAnchorKey(listState)
     StopFollowingWhenScrolledAway(conversationKey, listState, anchorKey, following, onScrolledUpChanged)
-    CountUnseenMessages(conversationKey, messages, myPeerID, anchorKey, onUnseenCountChanged)
+    CountUnseenMessages(conversationKey, messages, rowKeys, myPeerID, anchorKey, onUnseenCountChanged)
     ScrollToNewestWhenToggled(forceScrollToBottom, conversationKey, messages, listState, following)
 
     // Recomputed only when the list actually gains or loses a message, and synchronously, so the
@@ -136,7 +140,7 @@ fun MessagesList(
 
     // Keyed on the newest message as well as the count: at the retention cap every arrival evicts
     // the oldest message, so the count alone stops changing.
-    val listShape = messages.size to messages.lastOrNull()?.id
+    val listShape = messages.size to messages.lastOrNull()?.let(rowKeys::keyOf)
     val placementArmed = rememberPlacementArmed(conversationKey, listShape)
     val risesInPlace = rememberRisesInPlace(conversationKey, listShape, listState, following, reactionPicker)
 
@@ -158,17 +162,21 @@ fun MessagesList(
         val reversed = messages.asReversed()
         itemsIndexed(
             items = reversed,
-            key = { _, message -> message.id },
+            key = { _, message -> rowKeys.keyOf(message) },
             // Lets a scrolled-off photo row be reused for the next photo, not for a line of text.
             contentType = { _, message -> messageRowContentType(message) }
         ) { reversedIndex, message ->
             val place = placeInTranscript(messages, reversedIndex)
             // The time label moves on to an arrival by the same sender, as part of its movement.
             val handsOnTime = !place.endsRun && risesInPlace && placementArmed && place.next?.id in enteringIds
+            // Eased, as the message before this one can go away while it is on screen.
+            val topSpacing by animateDpAsState(place.topSpacing, RunChangeSpec, label = "topSpacing")
             val shownQuote = rememberShownQuote(message, messages, replyLabels)
             TranscriptRow(
                 message = message,
+                rowKey = rowKeys.keyOf(message),
                 place = place,
+                topSpacing = topSpacing,
                 handsOnTime = handsOnTime,
                 enteringIds = enteringIds,
                 risesInPlace = risesInPlace,
@@ -192,7 +200,7 @@ fun MessagesList(
                     spamVerdict = spamFlags[message.id],
                     reactions = reactions.byMessageID[message.id].orEmpty(),
                     onToggleReaction = { emoji -> onToggleReaction?.invoke(message, emoji) },
-                    topSpacing = place.topSpacing,
+                    topSpacing = topSpacing,
                     onNicknameClick = onNicknameClick,
                     // Null where nothing would open: a press that knocks must lead somewhere.
                     onMessageLongPress = reactionPicker?.let { picker ->

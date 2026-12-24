@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.chat
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -46,6 +49,7 @@ import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.ui.replies.QuotedReplies
 import com.bitchat.android.ui.replies.rememberReplyPreviewLabels
+import com.bitchat.android.ui.theme.BitchatMotion
 
 /**
  * What a private chat shows: its messages, the header over them, the message field below them, and
@@ -179,17 +183,20 @@ internal fun PrivateChatPage(
                 )
             },
             messages = { listPadding ->
-                if (timeline != null && !timeline.hasVisibleMessages()) {
-                    EmptyConversation(
-                        title = title,
-                        text = stringResource(R.string.chat_empty_private),
-                        contentPadding = listPadding,
-                        leading = avatar
-                    )
-                }
-                if (timeline != null) {
+                EmptyConversation(
+                    isVisible = timeline != null && !timeline.hasVisibleMessages(),
+                    title = title,
+                    text = stringResource(R.string.chat_empty_private),
+                    contentPadding = listPadding,
+                    leading = avatar
+                )
+                // Here at once, unless the page opened before the history was read.
+                AnimatedVisibility(
+                    visible = timeline != null,
+                    enter = fadeIn(tween(BitchatMotion.STANDARD_MS))
+                ) {
                     MessagesList(
-                        timeline = timeline,
+                        timeline = messages,
                         currentUserNickname = nickname,
                         meshService = viewModel.meshServiceFacade,
                         modifier = Modifier.fillMaxSize(),

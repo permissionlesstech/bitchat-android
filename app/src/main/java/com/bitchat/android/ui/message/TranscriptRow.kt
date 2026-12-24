@@ -84,7 +84,11 @@ internal fun rememberShownQuote(
 @Composable
 internal fun LazyItemScope.TranscriptRow(
     message: BitchatMessage,
+    /** See [MessageRowKeys]. */
+    rowKey: String,
     place: TranscriptPlace,
+    /** That of [place], or on its way there. */
+    topSpacing: Dp,
     handsOnTime: Boolean,
     enteringIds: Set<String>,
     risesInPlace: Boolean,
@@ -98,10 +102,10 @@ internal fun LazyItemScope.TranscriptRow(
 ) {
     val highlightColor = LocalPaperPalette.current.link
     val rowModifier = Modifier
-        .reportsPickedRow(reactionPicker, message.id, place.topSpacing)
+        .reportsPickedRow(reactionPicker, message.id, topSpacing)
         .then(
             if (quoteHighlight.messageID == message.id) {
-                Modifier.litUp(quoteHighlight, highlightColor, place.topSpacing)
+                Modifier.litUp(quoteHighlight, highlightColor, topSpacing)
             } else {
                 Modifier
             }
@@ -118,11 +122,9 @@ internal fun LazyItemScope.TranscriptRow(
                 fadeOutSpec = MessageFadeOutSpec
             )
             .riseWithList(enabled = handsOnTime, spec = MessageEntrySpec)
-            .risesFromComposer(message.id, enteringIds, risesInPlace && placementArmed, listState)
+            .risesFromComposer(message.id, rowKey, enteringIds, risesInPlace && placementArmed, listState)
     ) {
-        if (place.startsDay) {
-            PaperDayDivider(date = message.timestamp)
-        }
+        AnimatedRowSlot(if (place.startsDay) ({ PaperDayDivider(date = message.timestamp) }) else null)
         SwipeToReply(
             enabled = onReply != null && QuotedReplies.canReply(message),
             onReply = { onReply?.invoke(message) }
@@ -142,16 +144,17 @@ internal fun LazyItemScope.TranscriptRow(
 @Composable
 private fun Modifier.risesFromComposer(
     messageID: String,
+    rowKey: String,
     enteringIds: Set<String>,
     arrivalsRise: Boolean,
     listState: LazyListState,
 ): Modifier {
-    val arrivedWith = remember(messageID) {
+    val arrivedWith = remember(rowKey) {
         enteringIds.takeIf { arrivalsRise && messageID in it }
     }
     if (arrivedWith == null) return this
-    val entry = remember(messageID) { Animatable(0f) }
-    LaunchedEffect(messageID) { entry.animateTo(1f, MessageEntrySpec) }
+    val entry = remember(rowKey) { Animatable(0f) }
+    LaunchedEffect(rowKey) { entry.animateTo(1f, MessageEntrySpec) }
     // A draw-time transform only: no measure, no layout, and no recomposition of the
     // message content on any frame of the animation.
     return graphicsLayer {

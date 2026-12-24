@@ -1,5 +1,15 @@
 package com.bitchat.android.ui.reactions.emoji
 
+import androidx.compose.foundation.lazy.grid.LazyGridState
+
+/** What is under the search field: every emoji, or what a search found. */
+internal class PickerPage(
+    val content: PickerContent,
+    val isSearch: Boolean,
+    val query: String,
+    val gridState: LazyGridState,
+)
+
 /** A grid row: a section label or one emoji. */
 internal sealed interface PickerItem {
     val key: String

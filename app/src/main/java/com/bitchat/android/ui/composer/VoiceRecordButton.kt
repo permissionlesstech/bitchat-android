@@ -2,6 +2,8 @@ package com.bitchat.android.ui.composer
 
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +46,7 @@ import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.onboarding.MicrophonePermission
 import com.bitchat.android.onboarding.PermissionRequester
 import com.bitchat.android.onboarding.rememberPermissionRequester
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
@@ -140,6 +144,11 @@ fun VoiceRecordButton(
     var buttonCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val scope = rememberCoroutineScope()
     val recording = remember { HeldRecording(scope, callbacks, view, haptic) }
+    val ringStrength = animateFloatAsState(
+        targetValue = if (recording.isCapturing) 1f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "limitRing"
+    )
 
     // Set when this instance was composed, so presses inherited from whatever occupied this spot
     // beforehand can be rejected.
@@ -160,7 +169,7 @@ fun VoiceRecordButton(
         } else Color.Unspecified,
         modifier = modifier
             .onGloballyPositioned { buttonCoords = it }
-            .limitRing(recording, LocalPaperPalette.current.accentRed)
+            .limitRing(recording, LocalPaperPalette.current.accentRed, ringStrength)
             .opensWalkieTalkie(onOpenWalkieTalkie, stringResource(R.string.cd_open_walkie))
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -266,15 +275,20 @@ private suspend fun AwaitPointerEventScope.trackUntilLifted(
 }
 
 /** Fills up around the button as the recording does. */
-private fun Modifier.limitRing(recording: HeldRecording, color: Color): Modifier = drawBehind {
-    if (!recording.isCapturing) return@drawBehind
+private fun Modifier.limitRing(
+    recording: HeldRecording,
+    color: Color,
+    ringStrength: State<Float>
+): Modifier = drawBehind {
+    val strength = ringStrength.value
+    if (strength == 0f) return@drawBehind
     val width = LimitRingWidth.toPx()
     val diameter = LimitRingSize.toPx() - width
     val arc = Size(diameter, diameter)
     val corner = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
-    drawArc(color.copy(alpha = 0.2f), 0f, 360f, false, corner, arc, style = Stroke(width))
+    drawArc(color.copy(alpha = 0.2f * strength), 0f, 360f, false, corner, arc, style = Stroke(width))
     drawArc(
-        color, -90f, 360f * recording.usedUp, false, corner, arc,
+        color.copy(alpha = strength), -90f, 360f * recording.usedUp, false, corner, arc,
         style = Stroke(width, cap = StrokeCap.Round)
     )
 }

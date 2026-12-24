@@ -1,8 +1,11 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,8 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.itemMotion
 import com.bitchat.android.core.ui.rememberIsTakingTooLong
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedState
@@ -117,7 +122,11 @@ internal fun FeedBusyLine(visible: Boolean) {
             .fillMaxWidth()
             .height(2.dp)
     ) {
-        if (visible) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS))
+        ) {
             LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -220,7 +229,7 @@ internal fun FeedNotice(body: FeedBody, onRetry: () -> Unit, onClearFilters: () 
 
 @Composable
 internal fun FeedPosts(
-    posts: List<PlaceFeedPost>,
+    posts: ArrangedItems<List<PlaceFeedPost>>,
     ui: PlaceFeedUi,
     listState: LazyListState,
     onOpenThread: (PlaceFeedPost) -> Unit
@@ -236,14 +245,14 @@ internal fun FeedPosts(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(posts, key = { it.id }) { post ->
+        items(posts.current, key = { it.id }) { post ->
             PlaceFeedPostCard(
                 post = post,
                 meta = ui.metaFor(post, null),
                 actions = ui.actionsFor(post, { onOpenThread(post) }, true),
                 nowSeconds = ui.nowSeconds,
                 autoLoadMedia = ui.autoLoadMedia,
-                modifier = Modifier.animateItem()
+                modifier = itemMotion(posts)
             )
         }
     }

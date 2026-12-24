@@ -6,15 +6,21 @@ import com.bitchat.android.conversations.ConversationStoreState
 import com.bitchat.android.core.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.ConfirmationDialog
 import com.bitchat.android.core.ui.SearchField
+import com.bitchat.android.core.ui.easedHeight
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import android.content.Context
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import com.bitchat.android.R
 import com.bitchat.android.ui.chat.ChatViewModel
 import com.bitchat.android.ui.chat.NearbyOffCard
 import com.bitchat.android.ui.groups.NewGroupSheet
 import com.bitchat.android.util.RtlBidiHelper
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,6 +40,7 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import kotlinx.coroutines.launch
@@ -93,9 +100,25 @@ fun MeshPeerListSheet(
         others = if (isLocationChannel) emptyList() else people?.others.orEmpty(),
         bridgedPeople = bridgedPeople
     )
-    val shown = entries.matching(search)
+    val matching = entries.matching(search)
+    val arranged = rememberArrangedItems(
+        MeshPeerListContent(
+            hasNearbyCard = !isLocationChannel,
+            notice = when {
+                conversations.isEmpty() && storeState is ConversationStoreState.Loading -> NetworkNoticeKind.LOADING
+                conversations.isEmpty() && storeState is ConversationStoreState.Error -> NetworkNoticeKind.ERROR
+                isSearching && matching.count == 0 -> NetworkNoticeKind.NO_RESULTS
+                entries.count == 0 && people != null -> NetworkNoticeKind.EMPTY
+                else -> null
+            },
+            entries = matching
+        ),
+        MeshPeerListContent::arrangement
+    )
 
     var showsNewGroup by rememberSaveable { mutableStateOf(false) }
+    // Not saved: this page may be gone, under the chat of the new group, before the sheet is.
+    var isNewGroupClosing by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf<ConversationSummary?>(null) }
     var leavingChannel by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -175,8 +198,8 @@ fun MeshPeerListSheet(
         ) {
             // Also in a short list: as a fixed first item it keeps the list at the top when a
             // conversation moves up or people are added.
-            if (entries.count > 0 || isSearching) {
-                item(key = "search", contentType = "search") {
+            item(key = "search", contentType = "search") {
+                PaperReveal(visible = entries.count > 0 || isSearching) {
                     SearchField(
                         query = query,
                         onQueryChange = { query = it },
@@ -188,25 +211,24 @@ fun MeshPeerListSheet(
                 }
             }
 
-            if (!isLocationChannel && !isSearching) {
+            val content = arranged.current
+            val shown = content.entries
+            if (content.hasNearbyCard) {
                 item(key = "nearby_off") {
                     NearbyOffCard(
                         accessPrompts,
-                        Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 12.dp)
+                        Modifier.padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, bottom = 12.dp),
+                        isWanted = !isSearching
                     )
                 }
             }
 
-            peerListNoticeItem(
-                isLoading = conversations.isEmpty() && storeState is ConversationStoreState.Loading,
-                hasFailed = conversations.isEmpty() && storeState is ConversationStoreState.Error,
-                hasNoMatch = isSearching && shown.count == 0,
-                isEmpty = entries.count == 0 && people != null
-            )
+            peerListNoticeItem(content.notice, arranged)
 
             conversationCardItems(
                 conversations = shown.conversations,
                 favorites = shown.favorites,
+                arranged = arranged,
                 directPeerIDs = directPeerIDs,
                 wifiAwarePeerIDs = wifiAwarePeerIDs,
                 viewModel = viewModel,
@@ -216,6 +238,7 @@ fun MeshPeerListSheet(
             )
             joinedChannelItems(
                 channels = shown.channels,
+                arranged = arranged,
                 isSelected = isCurrentChannel,
                 unreadCount = unreadCountOf,
                 onOpen = openChannel,
@@ -224,12 +247,18 @@ fun MeshPeerListSheet(
             shown.geohashPeople?.let {
                 geohashPeopleItems(
                     people = it,
+                    arranged = arranged,
                     viewModel = viewModel,
                     onOpen = { person -> viewModel.startGeohashDM(person.id) }
                 )
             }
-            nearbyPeopleItems(people = shown.others, viewModel = viewModel, onOpen = openPerson)
-            bridgedPeopleItems(shown.bridgedPeople)
+            nearbyPeopleItems(
+                people = shown.others,
+                arranged = arranged,
+                viewModel = viewModel,
+                onOpen = openPerson
+            )
+            bridgedPeopleItems(shown.bridgedPeople, arranged)
         }
 
         MeshPeerListTopBar(
@@ -254,12 +283,19 @@ fun MeshPeerListSheet(
         )
     }
 
-    if (showsNewGroup) {
+    if (showsNewGroup || isNewGroupClosing) {
         NewGroupSheet(
             viewModel = viewModel,
             accessPrompts = accessPrompts,
             // A created group opens its own chat on top of this page.
-            onDismiss = { showsNewGroup = false }
+            onCreated = {
+                isNewGroupClosing = true
+                showsNewGroup = false
+            },
+            onDismiss = {
+                isNewGroupClosing = false
+                showsNewGroup = false
+            }
         )
     }
     unblocking?.let { (conversationID, name) ->
@@ -342,19 +378,27 @@ private fun MeshPeerListFooter(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (showsNewGroupButton) {
+        PaperReveal(visible = showsNewGroupButton, style = PaperRevealStyle.Overlay) {
             NewGroupButton(isExpanded = isExpanded, onClick = onNewGroup)
         }
-        SnackbarHost(hostState = snackbarHostState) { data ->
-            Snackbar(
-                snackbarData = data,
-                shape = PaperShapes.CardSmall,
-                containerColor = palette.ink,
-                contentColor = palette.onInk,
-                actionColor = palette.onInk,
-                actionContentColor = palette.onInk,
-                dismissActionContentColor = palette.onInk.copy(alpha = 0.7f)
+        // The bar itself only fades, at the bottom of the room that opens for it.
+        Box(
+            Modifier.easedHeight(
+                tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                Alignment.Bottom
             )
+        ) {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = PaperShapes.CardSmall,
+                    containerColor = palette.ink,
+                    contentColor = palette.onInk,
+                    actionColor = palette.onInk,
+                    actionContentColor = palette.onInk,
+                    dismissActionContentColor = palette.onInk.copy(alpha = 0.7f)
+                )
+            }
         }
     }
 }

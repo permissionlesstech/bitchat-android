@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
 import com.bitchat.android.core.ui.LocationSearchRow
+import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.ui.geohash.levelName
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.layout.Arrangement
@@ -27,9 +28,12 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
@@ -73,40 +77,57 @@ internal fun NearbySection(
         label = stringResource(R.string.place_feed_picker_nearby),
         modifier = Modifier.selectableGroup()
     ) {
-        when {
-            !locationAvailable -> EnableLocationRow(
-                title = stringResource(R.string.place_feed_enable_location),
-                subtitle = stringResource(locationBlocker.description),
-                onClick = onEnableLocation
-            )
-            nearby.isEmpty() -> LocationSearchRow(
-                text = stringResource(R.string.place_feed_picker_locating),
-                onRetry = onRetryLocation
-            )
-            else -> nearby.forEachIndexed { index, channel ->
-                if (index > 0) PlaceFeedRowDivider()
-                val name = locationNames[channel.level]
-                PlaceRow(
-                    title = name ?: levelName(channel.level),
-                    subtitle = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
-                    caption = if (name != null) levelName(channel.level) else null,
-                    icon = PaperIcons.MapPin,
-                    selected = current?.geohash == channel.geohash,
-                    onClick = {
-                        onPick(
-                            PlaceFeedTarget(
-                                geohash = channel.geohash,
-                                locationName = name,
-                                isLiveDerived = true,
-                                isTeleported = false
-                            )
+        val block = when {
+            !locationAvailable -> NearbyBlock.ASK
+            nearby.isEmpty() -> NearbyBlock.SEARCHING
+            else -> NearbyBlock.PLACES
+        }
+        val shownBlocker = lastShown(locationBlocker.takeIf { block == NearbyBlock.ASK })
+        // Together, so that names from before location was switched off never end up on
+        // other places.
+        val (shownPlaces, shownNames) = lastShown((nearby to locationNames).takeIf { nearby.isNotEmpty() })
+            ?: (nearby to locationNames)
+        PaperSwap(block) { shown ->
+            Column {
+                when (shown) {
+                    NearbyBlock.ASK -> EnableLocationRow(
+                        title = stringResource(R.string.place_feed_enable_location),
+                        subtitle = stringResource((shownBlocker ?: locationBlocker).description),
+                        onClick = onEnableLocation
+                    )
+                    NearbyBlock.SEARCHING -> LocationSearchRow(
+                        text = stringResource(R.string.place_feed_picker_locating),
+                        onRetry = onRetryLocation
+                    )
+                    NearbyBlock.PLACES -> shownPlaces.forEachIndexed { index, channel ->
+                        if (index > 0) PlaceFeedRowDivider()
+                        val name = shownNames[channel.level]
+                        PlaceRow(
+                            title = name ?: levelName(channel.level),
+                            subtitle = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
+                            caption = if (name != null) levelName(channel.level) else null,
+                            icon = PaperIcons.MapPin,
+                            selected = current?.geohash == channel.geohash,
+                            onClick = {
+                                onPick(
+                                    PlaceFeedTarget(
+                                        geohash = channel.geohash,
+                                        locationName = name,
+                                        isLiveDerived = true,
+                                        isTeleported = false
+                                    )
+                                )
+                            }
                         )
                     }
-                )
+                }
             }
         }
     }
 }
+
+/** What the nearby section has to show. */
+private enum class NearbyBlock { ASK, SEARCHING, PLACES }
 
 @Composable
 internal fun BookmarksSection(
@@ -167,16 +188,18 @@ private fun PlaceRow(
     ) {
         PaperRowIcon(icon = icon, tint = if (selected) palette.ink else palette.inkMuted)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else null,
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            PaperSwap(title) { shown ->
+                Text(
+                    text = shown,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else null,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (subtitle != null || caption != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
@@ -186,10 +209,13 @@ private fun PlaceRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (caption != null) MonoLabel(text = caption)
+                    PaperReveal(caption, style = PaperRevealStyle.Inline) { shown ->
+                        MonoLabel(text = shown, modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }
+        // Every place but one is without it, and has its room for the name.
         if (selected) {
             Icon(
                 imageVector = PaperIcons.Check,

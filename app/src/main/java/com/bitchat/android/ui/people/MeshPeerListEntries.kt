@@ -3,8 +3,30 @@ package com.bitchat.android.ui.people
 import com.bitchat.android.bridge.BridgedParticipant
 import com.bitchat.android.chat.ConversationSummary
 
+internal enum class NetworkNoticeKind { LOADING, ERROR, NO_RESULTS, EMPTY }
+
+/** What [MeshPeerListSheet] lists. */
+internal data class MeshPeerListContent(
+    val hasNearbyCard: Boolean,
+    val notice: NetworkNoticeKind?,
+    val entries: MeshPeerListEntries
+) {
+    /** Which items there are and in what order, whatever they show. */
+    fun arrangement(): List<Any?> = buildList {
+        add(hasNearbyCard)
+        add(notice)
+        add(entries.conversations.map { it.conversationID })
+        add(entries.favorites.map { it.peerID })
+        add(entries.channels)
+        add(entries.geohashPeople?.sections?.onLocation?.map { it.id })
+        add(entries.geohashPeople?.sections?.teleportedIn?.map { it.id })
+        add(entries.others.map { it.peerID })
+        add(entries.bridgedPeople.map { it.pubkey })
+    }
+}
+
 /** Everyone and everything the people list has to show, section by section. */
-internal class MeshPeerListEntries(
+internal data class MeshPeerListEntries(
     val conversations: List<ConversationSummary>,
     val favorites: List<NetworkPerson>,
     val channels: List<String>,

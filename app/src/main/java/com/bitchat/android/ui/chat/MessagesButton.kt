@@ -22,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.chat.ConversationSummary
@@ -79,17 +81,21 @@ internal fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
                         .background(palette.accentOrange, CircleShape)
                 )
             }
-            if (mark == MessagesMark.ALERT) AlertMark(Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp))
+            PaperReveal(
+                visible = mark == MessagesMark.ALERT,
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp),
+                style = PaperRevealStyle.Overlay
+            ) { AlertMark() }
         }
     }
 }
 
 /** Bigger than the unread dot and with a `!`, so that it is not only the colour that differs. */
 @Composable
-private fun AlertMark(modifier: Modifier) {
+private fun AlertMark() {
     val palette = LocalPaperPalette.current
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(18.dp)
             .background(palette.paper, CircleShape)
             .padding(2.dp)

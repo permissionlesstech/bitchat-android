@@ -40,14 +40,14 @@ private val GhostWidth = 42.dp
 private const val GHOST_SLOTS = 2
 
 /** The rail laid out: each chip's measured name and width, and where it rests. */
-internal class TunerRail(
+internal class TunerLayout(
     val layouts: List<TextLayoutResult>,
     val widths: FloatArray,
     val stops: FloatArray
 )
 
 @Composable
-internal fun rememberTunerRail(stations: List<TunerStation>, colors: WalkieDeckColors): TunerRail {
+internal fun rememberTunerLayout(stations: List<TunerStation>, colors: WalkieDeckColors): TunerLayout {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = remember(colors.nameFont) {
@@ -84,7 +84,7 @@ internal fun rememberTunerRail(stations: List<TunerStation>, colors: WalkieDeckC
         }
     }
     val stops = remember(widths, density) { TunerStops.centers(widths, with(density) { ChipGap.toPx() }) }
-    return remember(layouts, widths, stops) { TunerRail(layouts, widths, stops) }
+    return remember(layouts, widths, stops) { TunerLayout(layouts, widths, stops) }
 }
 
 internal fun DrawScope.drawChip(
@@ -94,6 +94,8 @@ internal fun DrawScope.drawChip(
     width: Float,
     centerY: Float,
     tuned: Float,
+    /** From the dot of a silent channel, 0, to the bars of one where someone talks, 1. */
+    live: Float,
     alpha: Float,
     time: Float,
     colors: WalkieDeckColors
@@ -160,23 +162,25 @@ internal fun DrawScope.drawChip(
 
     // The signal: a lit dot, or dancing bars while someone is talking.
     val slotCenter = Offset(left + ChipPadStart.toPx() + SignalSlot.toPx() / 2f, centerY)
-    if (station.live) {
+    if (live > 0f) {
         val barWidth = 1.8.dp.toPx()
         for (bar in 0..2) {
             val wave = abs(sin((time * 6f + bar * 0.37f) * PI.toFloat()))
-            val barHeight = 3.dp.toPx() + 7.dp.toPx() * wave
+            val barHeight = 3.dp.toPx() + 7.dp.toPx() * wave * live
             val x = slotCenter.x + (bar - 1) * 3.2.dp.toPx()
             drawLine(
-                color = tint.copy(alpha = alpha),
+                color = tint.copy(alpha = alpha * live),
                 start = Offset(x, centerY - barHeight / 2f),
                 end = Offset(x, centerY + barHeight / 2f),
                 strokeWidth = barWidth,
                 cap = StrokeCap.Round
             )
         }
-    } else {
-        if (!colors.isFlat) drawCircle(tint.copy(alpha = 0.3f * alpha), radius = 5.dp.toPx(), center = slotCenter)
-        drawCircle(tint.copy(alpha = alpha), radius = 3.dp.toPx(), center = slotCenter)
+    }
+    if (live < 1f) {
+        val dot = alpha * (1f - live)
+        if (!colors.isFlat) drawCircle(tint.copy(alpha = 0.3f * dot), radius = 5.dp.toPx(), center = slotCenter)
+        drawCircle(tint.copy(alpha = dot), radius = 3.dp.toPx(), center = slotCenter)
     }
 
     val textLeft = left + ChipPadStart.toPx() + SignalSlot.toPx() + SignalGap.toPx()
@@ -225,7 +229,8 @@ internal fun DrawScope.drawGhostSlots(
     stationX: Float,
     stationWidth: Float,
     centerY: Float,
-    time: Float
+    time: Float,
+    shown: Float
 ) {
     val width = GhostWidth.toPx()
     val height = ChipHeight.toPx() - 2.dp.toPx()
@@ -236,7 +241,7 @@ internal fun DrawScope.drawGhostSlots(
             val distance = stationWidth / 2f + gap + width / 2f + slot * (width + gap)
             val x = stationX + side * distance
             val pulse = 0.5f + 0.5f * sin(((time - slot * 0.12f) * 2f * PI).toFloat())
-            val alpha = 0.3f + 0.5f * pulse
+            val alpha = (0.3f + 0.5f * pulse) * shown
             drawRoundRect(
                 color = colors.ghost.copy(alpha = alpha),
                 topLeft = Offset(x - width / 2f, centerY - height / 2f),

@@ -40,7 +40,8 @@ internal fun WalkieHoldPad(
             } else {
                 hold.cancelArmed = false
                 hold.outcome = null
-                transmitter.press()
+                // Not when it ended: the time ring and the clock are still fading out then.
+                transmitter.press().also { hasStarted -> if (hasStarted) hold.elapsedMs = 0L }
             }
         },
         onCancelArmedChange = { armed ->

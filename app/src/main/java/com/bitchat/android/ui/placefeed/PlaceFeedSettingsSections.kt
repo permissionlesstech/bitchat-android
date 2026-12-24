@@ -40,11 +40,14 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRevealRows
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
+import com.bitchat.android.core.ui.lastShown
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.nostr.PoWPreferenceManager
@@ -218,17 +221,23 @@ internal fun MediaPrivacySection(autoLoadMedia: Boolean, torStatus: ArtiTorManag
 @Composable
 internal fun BlockedSection(blockedPubkeys: List<String>, onUnblock: (String) -> Unit) {
     PlaceFeedSection(stringResource(R.string.place_feed_settings_blocked)) {
-        if (blockedPubkeys.isEmpty()) {
-            Text(
-                text = stringResource(R.string.place_feed_settings_blocked_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalPaperPalette.current.inkMuted,
-                modifier = Modifier.padding(horizontal = PaperSpacing.Card, vertical = 18.dp)
-            )
-        } else {
-            blockedPubkeys.forEachIndexed { index, pubkey ->
-                if (index > 0) PlaceFeedRowDivider(startInset = PaperSpacing.Card + BlockedAvatarSize + 14.dp)
-                BlockedRow(pubkey = pubkey, onUnblock = { onUnblock(pubkey) })
+        val shownKeys = lastShown(blockedPubkeys.takeIf { it.isNotEmpty() }).orEmpty()
+        PaperSwap(blockedPubkeys.isEmpty()) { isEmpty ->
+            if (isEmpty) {
+                Text(
+                    text = stringResource(R.string.place_feed_settings_blocked_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalPaperPalette.current.inkMuted,
+                    modifier = Modifier.padding(horizontal = PaperSpacing.Card, vertical = 18.dp)
+                )
+            } else {
+                PaperRevealRows(
+                    items = shownKeys,
+                    itemKey = { it },
+                    dividerInset = PaperSpacing.Card + BlockedAvatarSize + 14.dp
+                ) { pubkey ->
+                    BlockedRow(pubkey = pubkey, onUnblock = { onUnblock(pubkey) })
+                }
             }
         }
     }
