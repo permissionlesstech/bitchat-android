@@ -165,6 +165,18 @@ class WearMotionTest {
     }
 
     @Test
+    fun `a tap while the list glides does not keep it from the newest message`() {
+        showChat(*messages(12))
+        val rest = top("message 12")
+        timeline += message(13)
+        ui.frames(6)
+        ui.tapCenter()
+        ui.frames(60)
+        assertEquals(rest, top("message 13"), 0.5f)
+        assertFalse(ui.isMoving)
+    }
+
+    @Test
     fun `a finger takes the list over while it glides`() {
         showChat(*messages(12))
         val rest = top("message 12")

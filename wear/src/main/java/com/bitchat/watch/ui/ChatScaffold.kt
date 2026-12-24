@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -58,6 +59,9 @@ import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -173,12 +177,24 @@ fun ChatScaffold(
                 }
                 // Do not seize the list from an active drag/crown gesture, or follow an
                 // append whose measurement completed after the user entered history.
-                followNewestWhenIdle(
-                    scrolling = snapshotFlow { columnState.isScrollInProgress },
-                    shouldFollow = { scrollIntent.followsNewest }
-                ) {
-                    columnState.scrollToNewest(eased)
-                    hasOpened = true
+                var hasArrived = false
+                while (!hasArrived) {
+                    try {
+                        followNewestWhenIdle(
+                            scrolling = snapshotFlow { columnState.isScrollInProgress },
+                            shouldFollow = { scrollIntent.followsNewest }
+                        ) {
+                            columnState.scrollToNewest(eased)
+                            hasOpened = true
+                        }
+                        hasArrived = true
+                    } catch (_: CancellationException) {
+                        // A touch or the crown stopped the list on its way. It goes on once that
+                        // lets go, unless the user has turned to older messages meanwhile.
+                        currentCoroutineContext().ensureActive()
+                        // What took over only starts to scroll now; until then it seems idle.
+                        withFrameNanos { }
+                    }
                 }
             }
         }

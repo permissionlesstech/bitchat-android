@@ -392,8 +392,7 @@ fun WalkieTalkieScreen(
                         cancelArmed = false
                         outcome = null
                         // Not when it ended: the time ring and the clock are still fading out then.
-                        if (!isTransmitting) elapsedMs = 0L
-                        transmitter.press()
+                        transmitter.press().also { hasStarted -> if (hasStarted) elapsedMs = 0L }
                     }
                 }
             },

@@ -88,6 +88,13 @@ class WearMotionRule : ExternalResource() {
         onEach()
     }
 
+    fun tapCenter() {
+        val view = controller.get().window.decorView
+        touch(MotionEvent.ACTION_DOWN, view.width / 2f, view.height / 2f)
+        frames(2)
+        touch(MotionEvent.ACTION_UP, view.width / 2f, view.height / 2f)
+    }
+
     /** Where [text] stands: at first, and on each frame that follows [change]. */
     fun track(text: String, count: Int = 45, change: () -> Unit): List<Rect?> {
         val seen = mutableListOf(boundsOf(text))
