@@ -28,7 +28,6 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshService
-import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.TransferProgressManager
 import com.bitchat.android.mesh.UnifiedMeshService
@@ -63,7 +62,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -330,16 +328,16 @@ object TestHookDriver {
             else -> MeshServiceHolder.meshService
         }
         if (bluetooth != null) {
-            val peerManager = runCatching {
-                BluetoothMeshService::class.java.getDeclaredField("peerManager").run {
+            val meshCore = runCatching {
+                BluetoothMeshService::class.java.getDeclaredField("meshCore").run {
                     isAccessible = true
-                    get(bluetooth) as? PeerManager
+                    get(bluetooth) as? MeshCore
                 }
             }.getOrNull()
-            if (peerManager != null) {
-                val existed = peerManager.getPeerInfo(peerID) != null ||
-                    peerManager.getPeerNickname(peerID) != null
-                peerManager.removePeer(peerID)
+            if (meshCore != null) {
+                val existed = meshCore.getPeerInfo(peerID) != null ||
+                    meshCore.getPeerNickname(peerID) != null
+                meshCore.removePeer(peerID)
                 removed = removed || existed
             }
         }

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.model.BitchatMessage
@@ -41,9 +42,13 @@ class SyntheticPeerTestHookTest {
         application = ApplicationProvider.getApplicationContext()
         peerManager = PeerManager()
         bluetooth = mock()
-        BluetoothMeshService::class.java.getDeclaredField("peerManager").apply {
+        val meshCore = mock<MeshCore>()
+        whenever(meshCore.getPeerInfo(any())).thenAnswer { peerManager.getPeerInfo(it.getArgument(0)) }
+        whenever(meshCore.getPeerNickname(any())).thenAnswer { peerManager.getPeerNickname(it.getArgument(0)) }
+        whenever(meshCore.removePeer(any())).thenAnswer { peerManager.removePeer(it.getArgument(0)) }
+        BluetoothMeshService::class.java.getDeclaredField("meshCore").apply {
             isAccessible = true
-            set(bluetooth, peerManager)
+            set(bluetooth, meshCore)
         }
         whenever(bluetooth.myPeerID).thenReturn("0011223344556677")
         whenever(bluetooth.isReusable()).thenReturn(true)

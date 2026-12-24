@@ -63,7 +63,7 @@ This project is released into the public domain. See the [LICENSE](LICENSE.md) f
 
 - Kotlin, Jetpack Compose (Material 3), MVVM
 - Coroutines and Flow for all networking and state
-- Core components: `MeshForegroundService` (persistent connectivity), `BluetoothMeshService` / `WifiAwareMeshService` (transports), `UnifiedMeshService` (transport selection), `NoiseSessionManager` (encryption sessions), `MessageRouter` (mesh/Nostr routing with outbox retry)
+- Core components: `MeshForegroundService` (persistent connectivity), `MeshCore` (the mesh engine every transport runs on), `BluetoothMeshService` / `WifiAwareMeshService` (transports), `UnifiedMeshService` (transport selection), `NoiseSessionManager` (encryption sessions), `MessageRouter` (mesh/Nostr routing with outbox retry)
 
 ## Building
 
