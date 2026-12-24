@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Haritadan bir yer seç veya geohash yaz</string>
 
     <string name="skip">Atla</string>
-    <string name="first_hop_no_signal">Sinyal yok</string>
     <string name="first_hop_hi">selam</string>
     <string name="first_hop_reply">hey!</string>
     <string name="first_hop_hops">4 atlama ✓✓</string>
     <string name="first_hop_send_title">Sinyal yok mu?\nYine de selam ver.</string>
-    <string name="first_hop_send_body">Etrafın telefonlarla dolu.</string>
+    <string name="first_hop_send_body">bitchat internet olmadan da çalışır.</string>
     <string name="first_hop_send_keep_holding">Düğme dolana kadar basılı tut.</string>
     <string name="first_hop_sending">Telefondan telefona geçiyor.</string>
     <string name="first_hop_send_action">Göndermek için basılı tut</string>

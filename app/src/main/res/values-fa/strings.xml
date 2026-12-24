@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">جایی را روی نقشه انتخاب کنید یا یک geohash بنویسید</string>
 
     <string name="skip">رد شدن</string>
-    <string name="first_hop_no_signal">بدون آنتن</string>
     <string name="first_hop_hi">سلام</string>
     <string name="first_hop_reply">سلام!</string>
     <string name="first_hop_hops">۴ پرش ✓✓</string>
     <string name="first_hop_send_title">آنتن ندارید؟\nبا این حال سلام کنید.</string>
-    <string name="first_hop_send_body">دور و بر شما پر از گوشی است.</string>
+    <string name="first_hop_send_body">بدون اینترنت هم bitchat کار می‌کند.</string>
     <string name="first_hop_send_keep_holding">تا پر شدن دکمه نگه دارید.</string>
     <string name="first_hop_sending">گوشی به گوشی پیش می‌رود.</string>
     <string name="first_hop_send_action">برای ارسال نگه دارید</string>

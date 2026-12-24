@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">نقشے پر جگہ چنیں یا geohash لکھیں</string>
 
     <string name="skip">ابھی نہیں</string>
-    <string name="first_hop_no_signal">سگنل نہیں</string>
     <string name="first_hop_hi">سلام</string>
     <string name="first_hop_reply">سلام!</string>
     <string name="first_hop_hops">4 ہاپ ✓✓</string>
     <string name="first_hop_send_title">سگنل نہیں؟\nپھر بھی سلام کہیں۔</string>
-    <string name="first_hop_send_body">آپ کے آس پاس فون موجود ہیں۔</string>
+    <string name="first_hop_send_body">انٹرنیٹ کے بغیر بھی bitchat چلتا ہے۔</string>
     <string name="first_hop_send_keep_holding">بٹن بھرنے تک دبائے رکھیں۔</string>
     <string name="first_hop_sending">ایک فون سے دوسرے فون تک جا رہا ہے۔</string>
     <string name="first_hop_send_action">بھیجنے کے لیے دبائے رکھیں</string>

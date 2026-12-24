@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Misafidiana toerana eo amin\'ny sarintany na manorata geohash</string>
 
     <string name="skip">Handingana</string>
-    <string name="first_hop_no_signal">Tsy misy tambajotra</string>
     <string name="first_hop_hi">salama</string>
     <string name="first_hop_reply">salama!</string>
     <string name="first_hop_hops">Dingana 4 ✓✓</string>
     <string name="first_hop_send_title">Tsy misy tambajotra?\nMiarahabà ihany.</string>
-    <string name="first_hop_send_body">Misy finday manodidina anao.</string>
+    <string name="first_hop_send_body">Mandeha koa ny bitchat na tsy misy aterineto aza.</string>
     <string name="first_hop_send_keep_holding">Tazony mandra-pahafeno ny bokotra.</string>
     <string name="first_hop_sending">Mifindra amin\'ny finday iray mankany amin\'ny iray hafa.</string>
     <string name="first_hop_send_action">Tazony raha handefa</string>

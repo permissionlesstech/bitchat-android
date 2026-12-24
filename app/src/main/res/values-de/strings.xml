@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">Wähle einen Ort auf der Karte oder gib einen Geohash ein</string>
 
     <string name="skip">Überspringen</string>
-    <string name="first_hop_no_signal">Kein Netz</string>
     <string name="first_hop_hi">hi</string>
     <string name="first_hop_reply">hey!</string>
     <string name="first_hop_hops">4 Sprünge ✓✓</string>
     <string name="first_hop_send_title">Kein Netz?\nSag trotzdem hi.</string>
-    <string name="first_hop_send_body">Überall um dich herum sind Handys.</string>
+    <string name="first_hop_send_body">bitchat funktioniert auch ohne Internet.</string>
     <string name="first_hop_send_keep_holding">Halte gedrückt, bis der Button voll ist.</string>
     <string name="first_hop_sending">Wandert von Handy zu Handy.</string>
     <string name="first_hop_send_action">Zum Senden halten</string>

@@ -242,12 +242,11 @@
     <string name="channels_teleport_subtitle">เลือกสถานที่บนแผนที่หรือพิมพ์ geohash</string>
 
     <string name="skip">ข้าม</string>
-    <string name="first_hop_no_signal">ไม่มีสัญญาณ</string>
     <string name="first_hop_hi">หวัดดี</string>
     <string name="first_hop_reply">ว่าไง!</string>
     <string name="first_hop_hops">4 ฮอป ✓✓</string>
     <string name="first_hop_send_title">ไม่มีสัญญาณเหรอ\nทักทายได้อยู่ดี</string>
-    <string name="first_hop_send_body">มีโทรศัพท์อยู่รอบตัวคุณ</string>
+    <string name="first_hop_send_body">bitchat ใช้ได้แม้ไม่มีอินเทอร์เน็ต</string>
     <string name="first_hop_send_keep_holding">กดค้างไว้จนปุ่มเต็ม</string>
     <string name="first_hop_sending">กำลังส่งต่อจากเครื่องหนึ่งไปอีกเครื่อง</string>
     <string name="first_hop_send_action">กดค้างเพื่อส่ง</string>

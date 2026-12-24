@@ -250,12 +250,11 @@
     <string name="channels_teleport_subtitle">ম্যাপে একটি জায়গা বেছে নিন বা জিওহ্যাশ লিখুন</string>
 
     <string name="skip">এড়িয়ে যান</string>
-    <string name="first_hop_no_signal">সিগন্যাল নেই</string>
     <string name="first_hop_hi">হাই</string>
     <string name="first_hop_reply">হেই!</string>
     <string name="first_hop_hops">৪ হপ ✓✓</string>
     <string name="first_hop_send_title">সিগন্যাল নেই?\nতবু হাই বলুন।</string>
-    <string name="first_hop_send_body">আপনার চারপাশে অনেক ফোন আছে।</string>
+    <string name="first_hop_send_body">ইন্টারনেট ছাড়াও bitchat কাজ করে।</string>
     <string name="first_hop_send_keep_holding">বোতামটি পূর্ণ না হওয়া পর্যন্ত চেপে ধরে রাখুন।</string>
     <string name="first_hop_sending">এক ফোন থেকে আরেক ফোনে যাচ্ছে।</string>
     <string name="first_hop_send_action">পাঠাতে চেপে ধরুন</string>
