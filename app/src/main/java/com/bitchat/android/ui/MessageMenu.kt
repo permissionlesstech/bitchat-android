@@ -192,7 +192,7 @@ internal fun messageMenuActions(
     ) else null
     val myNickname by viewModel.nickname.collectAsState()
     if (onBlock == null ||
-        message.isStatusLine ||
+        message.isAppNotice ||
         message.isFromSelf(myNickname, viewModel.myPeerID)
     ) {
         return listOfNotNull(reply, copy, save)

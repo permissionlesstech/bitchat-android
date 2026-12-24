@@ -63,7 +63,7 @@ object MessageReactionCodec {
 
     /** The reaction carried by [message], or null when it should be shown as a normal message. */
     fun parse(message: BitchatMessage): ParsedReaction? =
-        if (message.type != BitchatMessageType.Message || message.sender == SYSTEM_SENDER) null
+        if (message.type != BitchatMessageType.Message || message.isAppNotice) null
         else parse(message.content)
 
     fun isReaction(message: BitchatMessage): Boolean = parse(message) != null
@@ -75,8 +75,6 @@ object MessageReactionCodec {
         while (characters.next() != BreakIterator.DONE) count++
         return count
     }
-
-    const val SYSTEM_SENDER = "system"
 }
 
 /** Which message a reaction names, by the ID every device knows it by. */
@@ -89,7 +87,7 @@ object ReactionTargets {
      * and an own location-channel message that has not been published yet.
      */
     fun targetID(message: BitchatMessage): String? {
-        if (message.sender == MessageReactionCodec.SYSTEM_SENDER) return null
+        if (message.isAppNotice) return null
         if (message.type != BitchatMessageType.Message) {
             // Private photos and voice notes share an ID with the other end, whether sent over the
             // mesh or the internet; other media does not.

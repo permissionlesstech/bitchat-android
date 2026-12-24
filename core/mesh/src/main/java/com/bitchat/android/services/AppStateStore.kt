@@ -545,7 +545,7 @@ object AppStateStore {
         _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
 
         val isRead = forceRead ||
-            msg.sender == "system" ||
+            msg.isAppNotice ||
             msg.sender == _nickname.value ||
             MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
@@ -561,7 +561,7 @@ object AppStateStore {
         val aliases = privateConversationAliases(peerID, conversationID)
         val displayName = ContactDirectory.resolve(conversationID).displayName
             ?: msg.sender.takeUnless {
-                it.isBlank() || it == "system" || it == _nickname.value
+                msg.isAppNotice || it.isBlank() || it == _nickname.value
             }
         displayName
             ?.takeUnless {
@@ -589,7 +589,7 @@ object AppStateStore {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val existingMessages = _privateMessages.value[conversationID].orEmpty()
         val isRead = forceRead ||
-            msg.sender == "system" ||
+            msg.isAppNotice ||
             msg.sender == _nickname.value ||
             MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
@@ -600,7 +600,7 @@ object AppStateStore {
             ?: (existingMessages + msg)
                 .lastOrNull { candidate ->
                     candidate.sender.isNotBlank() &&
-                        candidate.sender != "system" &&
+                        !candidate.isAppNotice &&
                         candidate.sender != _nickname.value
                 }
                 ?.sender
@@ -1043,7 +1043,7 @@ object AppStateStore {
             readMessageIDs = readIDs,
             unreadMessageCount = messages.count { message ->
                 message.id !in readIDs &&
-                    message.sender != "system" &&
+                    !message.isAppNotice &&
                     message.sender != _nickname.value
             }
         )

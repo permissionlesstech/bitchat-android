@@ -37,7 +37,7 @@ internal object MeshBackgroundNotificationHelper {
         }
     ) {
         if (isPanicSuspended()) return
-        if (message.isPrivate || message.channel != null || message.sender == "system") return
+        if (message.isPrivate || message.channel != null || message.isAppNotice) return
         val senderPeerID = message.senderPeerID
         if (senderPeerID != null && senderPeerID.equals(myPeerID, ignoreCase = true)) return
         if (MessageReactionCodec.isReaction(message)) return

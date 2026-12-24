@@ -127,7 +127,7 @@ class ConversationSummaryTest {
         val group = group(1, "Trip")
         val summary = groupSummaries(
             listOf(group),
-            privateChats = mapOf(group.peerID to listOf(incoming("m", "system", 100L)))
+            privateChats = mapOf(group.peerID to listOf(BitchatMessage.appNotice("notice", isPrivate = true)))
         ).single()
 
         assertNull(summary.latestSenderName)

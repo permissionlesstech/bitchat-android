@@ -37,6 +37,6 @@ internal fun publicChatInterest(
     }
 }
 
-/** A message a person wrote, rather than a system line, a reaction or one of our own. */
+/** A message a person wrote, rather than an app notice, a reaction or one of our own. */
 internal fun BitchatMessage.isFromSomeoneElse(isOwn: (BitchatMessage) -> Boolean): Boolean =
-    sender != MessageReactionCodec.SYSTEM_SENDER && !isOwn(this) && !MessageReactionCodec.isReaction(this)
+    !isAppNotice && !isOwn(this) && !MessageReactionCodec.isReaction(this)

@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
-import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 import com.bitchat.android.service.notifications.NotificationManager
 
@@ -391,7 +390,7 @@ class VerificationHandler(
         val me = attempt { meshService.myPeerID }
         return conversationIDs.firstNotNullOfOrNull { id ->
             state.privateChats.value[id].orEmpty().lastOrNull {
-                it.sender != "system" && it.senderPeerID != me && it.sender != state.nickname.value
+                !it.isAppNotice && it.senderPeerID != me && it.sender != state.nickname.value
             }?.sender.usable()
         }
     }
@@ -417,11 +416,8 @@ class VerificationHandler(
     }
 
     private fun addVerificationSystemMessage(peerID: String, text: String) {
-        val msg = BitchatMessage(
-            sender = "system",
+        val msg = BitchatMessage.appNotice(
             content = text,
-            timestamp = Date(),
-            isRelay = false,
             isPrivate = true,
             senderPeerID = peerID
         )

@@ -103,6 +103,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
@@ -1018,7 +1019,7 @@ private fun MessageTextWithClickableNicknames(
     val cashuTokens = remember(message.content) {
         CashuTokenDecoder.extractTokens(message.content)
     }
-    if (cashuTokens.isNotEmpty() && message.sender != "system") {
+    if (cashuTokens.isNotEmpty() && !message.isAppNotice) {
         CashuMessageContent(
             message = message,
             tokens = cashuTokens,
@@ -1040,7 +1041,7 @@ private fun MessageTextWithClickableNicknames(
     val actionLine = remember(message) {
         actionLineOf(message).takeUnless { message.deliveryStatus is DeliveryStatus.Failed }
     }
-    if (message.sender == "system" || actionLine != null) {
+    if (message.isAppNotice || actionLine != null) {
         PaperSystemLine(
             message = message,
             text = actionLine ?: message.content,
@@ -1712,7 +1713,7 @@ private val DeliveryIconSize = 15.sp
 
 /** Rows of one kind share a layout, so the list can reuse a scrolled-off row for the next. */
 private fun messageRowContentType(message: BitchatMessage): Any =
-    if (message.sender == "system") "system" else message.type
+    if (message.isAppNotice) MessageAuthor.App else message.type
 
 /**
  * The caller's padding plus the transcript's own. Wider side gutters than the old 12.dp: the

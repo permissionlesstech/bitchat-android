@@ -374,10 +374,8 @@ class MessageSender @Inject constructor(
                 // A command acts on the selected chat, and this one could not be selected.
                 messageManager.addPrivateMessageNoUnread(
                     sheetPeerID,
-                    BitchatMessage(
-                        sender = "system",
+                    BitchatMessage.appNotice(
                         content = application.appStrings().get(R.string.media_not_sent),
-                        timestamp = Date(),
                         isPrivate = true
                     )
                 )

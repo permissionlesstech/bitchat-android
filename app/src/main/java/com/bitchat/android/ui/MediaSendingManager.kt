@@ -173,12 +173,7 @@ class MediaSendingManager(
 
     /** Says [text] in the conversation something could not be sent to. */
     private fun addNotice(toPeerIDOrNull: String?, channelOrNull: String?, text: String) {
-        val notice = BitchatMessage(
-            sender = "system",
-            content = text,
-            timestamp = Date(),
-            isRelay = false
-        )
+        val notice = BitchatMessage.appNotice(text)
         when {
             toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, notice)
             channelOrNull != null -> messageManager.addChannelMessage(channelOrNull, notice)
@@ -768,11 +763,8 @@ class MediaSendingManager(
     private fun addPrivateMediaSystemMessage(peerID: String, text: String) {
         messageManager.addPrivateMessageNoUnread(
             peerID,
-            BitchatMessage(
-                sender = "system",
+            BitchatMessage.appNotice(
                 content = text,
-                timestamp = Date(),
-                isRelay = false,
                 isPrivate = true,
                 senderPeerID = peerID
             )

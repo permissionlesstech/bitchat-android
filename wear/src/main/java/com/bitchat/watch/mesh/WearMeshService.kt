@@ -252,7 +252,7 @@ class WearMeshService private constructor(private val context: Context) {
                 try { onPrivateMessage?.invoke(message) } catch (_: Exception) { }
                 true
             }
-            !SpamFilter.isLocalNotice(message) &&
+            !message.isAppNotice &&
                 SpamFilter.shared.shouldHide(message, SpamFilter.meshSenderKey(message)) -> false
             message.channel != null -> {
                 val channel = message.channel ?: return false

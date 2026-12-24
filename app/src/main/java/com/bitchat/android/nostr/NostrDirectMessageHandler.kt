@@ -678,15 +678,13 @@ class NostrDirectMessageHandler(
                 ?.peerNickname
                 ?.takeUnless { it.equals("Unknown", ignoreCase = true) }
                 ?: senderNickname
-            val systemMessage = BitchatMessage(
-                sender = "system",
+            val systemMessage = BitchatMessage.appNotice(
                 content = control.notice(
                     displayName,
                     weFavoriteThem = relationship?.isFavorite == true,
                     strings = application.appStrings()
                 ),
                 timestamp = timestamp,
-                isRelay = false,
                 isPrivate = true,
                 senderPeerID = targetConversationID
             )

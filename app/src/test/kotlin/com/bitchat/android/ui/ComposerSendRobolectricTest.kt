@@ -161,7 +161,7 @@ class ComposerSendRobolectricTest {
     }
 
     private fun sentTexts() = AppStateStore.privateMessages.value.values.flatten()
-        .filter { it.sender != "system" }.map { it.content }
+        .filter { !it.isAppNotice }.map { it.content }
 
     @Test
     fun `text typed while a private message is still being sent stays in the field`() {

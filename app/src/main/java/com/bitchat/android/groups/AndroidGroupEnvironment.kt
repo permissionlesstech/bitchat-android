@@ -29,7 +29,6 @@ import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
-import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -409,7 +408,7 @@ internal class AndroidGroupEnvironment(
     }
 
     override fun addSystemMessage(text: String) = AppStateStore.addPublicMessage(
-        BitchatMessage(sender = "system", content = text, timestamp = Date(), isRelay = false)
+        BitchatMessage.appNotice(text)
     )
 
     override fun isViewing(conversationID: String): Boolean =

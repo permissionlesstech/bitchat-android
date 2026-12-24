@@ -220,7 +220,7 @@ internal object GroupTestHook {
         val group = intent.required("group")
         require(GroupIds.isGroup(group))
         val messageCount = AppStateStore.privateMessages.value[group].orEmpty()
-            .count { it.sender != "system" }
+            .count { !it.isAppNotice }
         return JSONObject()
             .put("status", "ok")
             .put("group", group)
@@ -245,7 +245,7 @@ internal object GroupTestHook {
             if (absent) return current == null
             if (current == null || current.epoch < epoch) return false
             return contains == null || AppStateStore.privateMessages.value[group].orEmpty()
-                .any { it.sender != "system" && it.content.contains(contains) }
+                .any { !it.isAppNotice && it.content.contains(contains) }
         }
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_TIMEOUT_MS)
         val done = withTimeoutOrNull(timeoutMs) {

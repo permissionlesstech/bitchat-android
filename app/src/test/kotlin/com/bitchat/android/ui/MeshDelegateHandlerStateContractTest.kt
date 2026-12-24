@@ -201,6 +201,38 @@ class MeshDelegateHandlerStateContractTest {
     }
 
     @Test
+    fun `a private message from someone who goes by system notifies like any other`() {
+        val peerID = "1122334455667788"
+        val incoming = BitchatMessage(
+            sender = "system",
+            content = "hello",
+            timestamp = Date(1),
+            isPrivate = true,
+            recipientNickname = "Résumé",
+            senderPeerID = peerID
+        )
+
+        handler.didReceiveMessage(incoming)
+
+        verify(privateChats).handleIncomingPrivateMessage(incoming)
+        verify(notifications).showPrivateMessageNotification(
+            senderPeerID = eq(peerID),
+            senderNickname = eq("system"),
+            messageContent = eq("hello")
+        )
+    }
+
+    @Test
+    fun `a notice of the app in a private chat stays quiet`() {
+        val notice = BitchatMessage.appNotice("notice", isPrivate = true, senderPeerID = "1122334455667788")
+
+        handler.didReceiveMessage(notice)
+
+        verify(privateChats).handleIncomingPrivateMessage(notice, suppressUnread = true)
+        verify(notifications, never()).showPrivateMessageNotification(any(), any(), any())
+    }
+
+    @Test
     fun `channel inbound increments unread only when conversation is not focused`() {
         state.setJoinedChannels(setOf("#room"))
         val incoming = message(id = "channel-1", channel = "#room")

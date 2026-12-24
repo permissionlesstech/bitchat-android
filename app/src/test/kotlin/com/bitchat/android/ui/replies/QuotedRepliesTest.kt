@@ -60,8 +60,8 @@ class QuotedRepliesTest {
     }
 
     @Test
-    fun `system lines and reactions cannot be replied to`() {
-        assertNull(QuotedReplies.target(message("system", "Tor started"), labels))
+    fun `app notices and reactions cannot be replied to`() {
+        assertNull(QuotedReplies.target(BitchatMessage.appNotice("Tor started"), labels))
         assertNull(QuotedReplies.target(message("alice", "[react:abcd1234:👍]"), labels))
     }
 

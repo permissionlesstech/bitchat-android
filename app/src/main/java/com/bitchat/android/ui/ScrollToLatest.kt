@@ -23,7 +23,6 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.ui.theme.BitchatMotion
 
 /**
@@ -41,7 +40,7 @@ internal fun countUnseenBelow(
     for (index in messages.indices.reversed()) {
         val message = messages[index]
         if (message.id == lastSeenID) return unseen
-        if (message.sender != MessageReactionCodec.SYSTEM_SENDER && !isOwn(message)) unseen++
+        if (!message.isAppNotice && !isOwn(message)) unseen++
     }
     return 0
 }

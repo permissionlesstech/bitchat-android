@@ -125,7 +125,7 @@ class ChatSessionStartup @Inject constructor(
                                     .filterValues { messages ->
                                         messages.any { message ->
                                             message.sender != myNick &&
-                                                message.sender != "system" &&
+                                                !message.isAppNotice &&
                                                 !AppStateStore.isPrivateMessageRead(message.id) &&
                                                 !seenMessageStore.hasBeenReadLocally(message.id)
                                         }

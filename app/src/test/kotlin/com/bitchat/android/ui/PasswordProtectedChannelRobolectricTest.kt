@@ -91,7 +91,7 @@ class PasswordProtectedChannelRobolectricTest {
 
     private fun timeline() = state.getChannelMessagesValue()[channel].orEmpty()
 
-    private fun userMessages() = timeline().filter { it.sender != "system" }
+    private fun userMessages() = timeline().filter { !it.isAppNotice }
 
     private fun assertRefusedVisibly() {
         assertTrue("nothing may reach the mesh: $forwarded", forwarded.isEmpty())

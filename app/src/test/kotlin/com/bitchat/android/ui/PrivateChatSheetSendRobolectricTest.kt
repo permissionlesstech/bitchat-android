@@ -292,7 +292,7 @@ class PrivateChatSheetSendRobolectricTest {
     }
 
     private fun meshNotices() =
-        AppStateStore.publicMessages.value.filter { it.sender == "system" }.map { it.content }
+        AppStateStore.publicMessages.value.filter { it.isAppNotice }.map { it.content }
 
     @Test
     fun `text for a location channel that was just lost is refused, and the chat says so`() =
@@ -793,6 +793,6 @@ class PrivateChatSheetSendRobolectricTest {
 
     private fun sentTextIn(conversationID: String): List<String> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
-            .filter { it.sender != "system" }
+            .filter { !it.isAppNotice }
             .map { it.content }
 }

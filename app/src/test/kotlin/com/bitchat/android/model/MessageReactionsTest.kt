@@ -84,8 +84,8 @@ class MessageReactionsTest {
     }
 
     @Test
-    fun `system lines and media are never reactions`() {
-        assertFalse(MessageReactionCodec.isReaction(message("[react:abcd1234:👍]", sender = "system")))
+    fun `app notices and media are never reactions`() {
+        assertFalse(MessageReactionCodec.isReaction(BitchatMessage.appNotice("[react:abcd1234:👍]")))
         assertFalse(
             MessageReactionCodec.isReaction(
                 message("[react:abcd1234:👍]").copy(type = BitchatMessageType.File)

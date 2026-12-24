@@ -117,10 +117,8 @@ class CommandProcessor(
         if (destination != null) {
             messageManager.addPrivateMessage(
                 destination,
-                BitchatMessage(
-                    sender = "system",
+                BitchatMessage.appNotice(
                     content = message,
-                    timestamp = Date(),
                     isPrivate = true
                 )
             )

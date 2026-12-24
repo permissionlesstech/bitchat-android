@@ -417,12 +417,7 @@ class GeohashSession @Inject constructor(
         } else {
             application.appStrings().get(R.string.group_user_not_found, targetNickname)
         }
-        val message = com.bitchat.android.model.BitchatMessage(
-            sender = "system",
-            content = feedback,
-            timestamp = Date(),
-            isRelay = false
-        )
+        val message = com.bitchat.android.model.BitchatMessage.appNotice(feedback)
         if (geohash != null) messageManager.addChannelMessage("geo:$geohash", message)
         else messageManager.addMessage(message)
     }

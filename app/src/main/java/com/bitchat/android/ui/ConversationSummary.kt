@@ -103,7 +103,7 @@ internal fun buildConversationSummaries(
         val preview = previewedMessage(messages, latest, ::isOutgoing)
 
         val incoming = messages.filterNot {
-            isOutgoing(it) || it.sender == "system"
+            isOutgoing(it) || it.isAppNotice
         }
         val latestIncoming = incoming.maxWithOrNull(messageArrivalOrder)
         val canonicalUnread = conversationID.lowercase() in unreadCanonicalIDs
@@ -127,7 +127,7 @@ internal fun buildConversationSummaries(
             ?: latest.recipientNickname
                 ?.takeIf { it.isNotBlank() }
             ?: latest.sender.takeIf {
-                it.isNotBlank() && it !in currentUsers && it != "system"
+                it.isNotBlank() && it !in currentUsers && !latest.isAppNotice
             }
             ?: unnamedLabel
 
@@ -200,7 +200,7 @@ internal fun buildGroupConversationSummaries(
         nostrPubkey = null,
         identityAliases = setOf(conversationID),
         group = group,
-        latestSenderName = preview?.sender?.takeUnless { it.isBlank() || it == "system" },
+        latestSenderName = preview?.takeUnless { it.isAppNotice }?.sender?.takeIf(String::isNotBlank),
         isNewGroup = conversationID in newGroupIDs,
         crewAlerts = crewPins[conversationID]?.let { pins ->
             val members = group.members.mapTo(HashSet()) { it.fingerprint }
