@@ -38,11 +38,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.animatePaperColorAsState
@@ -98,7 +100,8 @@ internal const val SHUTTER_HOLD_TIMEOUT_MS = 320L
 
 /**
  * Photo: a white disc. Video: a red disc (labelled LIVE when it will stream). Recording: a red
- * stop square, or — while held — a red disc that follows the finger toward the lock.
+ * stop square, or — while held — a red disc that follows the finger toward the lock. Without a
+ * camera it is dimmed and does nothing.
  */
 @Composable
 internal fun CaptureShutter(
@@ -111,7 +114,9 @@ internal fun CaptureShutter(
     contentDescription: String,
     onGesture: (ShutterGesture) -> Unit,
     onHoldDrag: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** False while there is no camera to take a picture with. */
+    hasCamera: Boolean = true
 ) {
     val palette = LocalPaperPalette.current
     val latestGesture by rememberUpdatedState(onGesture)
@@ -154,16 +159,22 @@ internal fun CaptureShutter(
         label = "shutterRing"
     )
     val starting = phase == CapturePhase.STARTING
-    val enabled = phase == CapturePhase.IDLE || recording
+    val enabled = hasCamera && (phase == CapturePhase.IDLE || recording)
+    val presence by animateFloatAsState(
+        targetValue = if (hasCamera) 1f else 0.3f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "shutterPresence"
+    )
     val thumbOffset = if (holding) dragPx.coerceIn(0f, lockDistancePx) * direction else 0f
 
     Box(
         modifier = modifier
             .size(84.dp)
+            .graphicsLayer { alpha = presence }
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
-                onClick { latestGesture(ShutterGesture.TAP); true }
+                if (hasCamera) onClick { latestGesture(ShutterGesture.TAP); true } else disabled()
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput

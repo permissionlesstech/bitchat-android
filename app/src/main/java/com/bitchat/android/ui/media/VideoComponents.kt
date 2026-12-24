@@ -80,7 +80,6 @@ fun formatVideoDuration(ms: Long): String {
 /** Red "● LIVE 0:42" pill with a breathing dot. */
 @Composable
 fun LiveBadge(startedAtMs: Long?, modifier: Modifier = Modifier) {
-    val palette = LocalPaperPalette.current
     val transition = rememberInfiniteTransition(label = "liveDot")
     val dotAlpha by transition.animateFloat(
         initialValue = 1f,
@@ -95,18 +94,22 @@ fun LiveBadge(startedAtMs: Long?, modifier: Modifier = Modifier) {
             delay(500)
         }
     }
-    Row(
-        modifier = modifier
-            .clip(PaperShapes.Pill)
-            .background(palette.accentRed)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        PaperDot(color = palette.onAccentRed, size = 6.dp, modifier = Modifier.graphicsLayer { alpha = dotAlpha })
-        Text(text = stringResource(R.string.video_live_badge), style = PaperType.monoLabel, color = palette.onAccentRed)
-        if (startedAtMs != null) {
-            Text(text = formatVideoDuration(now - startedAtMs), style = PaperType.monoLabel, color = palette.onAccentRed)
+    // It lies on the picture, so it has the picture's red whatever the theme.
+    Darkroom {
+        val palette = LocalPaperPalette.current
+        Row(
+            modifier = modifier
+                .clip(PaperShapes.Pill)
+                .background(palette.accentRed)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            PaperDot(color = palette.onAccentRed, size = 6.dp, modifier = Modifier.graphicsLayer { alpha = dotAlpha })
+            Text(text = stringResource(R.string.video_live_badge), style = PaperType.monoLabel, color = palette.onAccentRed)
+            if (startedAtMs != null) {
+                Text(text = formatVideoDuration(now - startedAtMs), style = PaperType.monoLabel, color = palette.onAccentRed)
+            }
         }
     }
 }
@@ -226,7 +229,7 @@ fun LiveVideoFrameView(
     }
 }
 
-private fun applyVideoTransform(
+internal fun applyVideoTransform(
     view: android.view.TextureView,
     viewWidth: Int,
     viewHeight: Int,

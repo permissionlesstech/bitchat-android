@@ -23,6 +23,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -75,6 +76,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.video.LiveVideoCapture
 import com.bitchat.android.features.video.LiveVideoLimits
@@ -107,22 +109,31 @@ private const val TAG = "MediaCaptureSheet"
 private const val PHOTO_DRAFT_MAX_DIM = 1600
 
 /**
- * Finishes what the user has already sent. Leaving the conversation meanwhile must not drop a photo
- * still being scaled or a clip still being written.
+ * Finishes what the user has already kept or streamed. Leaving the conversation meanwhile must not
+ * drop a photo still being scaled or a recording still being written.
  */
 private val CaptureDeliveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-private class PhotoDraft(val path: String, val bitmap: ImageBitmap)
+/** What was just taken and is being looked at. It is the user's only once they keep it. */
+private sealed interface CaptureDraft {
+    val path: String
+}
+
+private class PhotoDraft(override val path: String, val bitmap: ImageBitmap) : CaptureDraft
+
+private class ClipDraft(override val path: String) : CaptureDraft
 
 /**
  * The composer's attachment tray and camera in one surface.
  *
  * The tray shows a live camera tile beside Gallery and (when video is possible) Go live, and File
  * below them where files can be sent. Gallery and File leave to the phone's own pickers. Tapping
- * the tile grows it into a full camera without rebinding: tap the shutter for a photo (reviewed
- * before sending), hold it to record video, or switch to VIDEO. Video streams live to the
- * conversation when a live path exists and otherwise records a clip. The lens can be flipped at
- * any time, including mid-recording.
+ * the tile grows it into a full camera without rebinding: tap the shutter for a photo, hold it to
+ * record video, or switch to VIDEO. Video streams live to the conversation when a live path exists
+ * and otherwise records a clip. The lens can be flipped at any time, including mid-recording.
+ *
+ * A photo or clip is looked at first and then waits above the message field, like what comes from
+ * the gallery. Only a live stream goes out by itself, as its viewers have seen it already.
  *
  * Whatever is captured goes to the conversation the sheet was opened in, even when another one is on
  * screen by the time it is ready. The tray is paper; the camera is a [Darkroom] in every theme.
@@ -137,7 +148,10 @@ internal fun MediaCaptureSheet(
     videoActions: VideoComposerActions?,
     canSendFiles: Boolean,
     startInCamera: Boolean,
-    onCaptured: (peer: String?, channel: String?, ComposerAttachment) -> Unit,
+    /** Gets a photo or clip the user keeps. */
+    onAttach: (peer: String?, channel: String?, ComposerAttachment) -> Unit,
+    /** Gets the recording of a live stream once it is over. */
+    onStreamEnded: (peer: String?, channel: String?, path: String) -> Unit,
     onPickFromGallery: (withVideos: Boolean) -> Unit,
     onPickFile: () -> Unit,
     onClose: () -> Unit
@@ -146,7 +160,8 @@ internal fun MediaCaptureSheet(
     val hostView = LocalView.current
     val scope = rememberCoroutineScope()
     val latestOnClose by rememberUpdatedState(onClose)
-    val latestOnCaptured by rememberUpdatedState(onCaptured)
+    val latestOnAttach by rememberUpdatedState(onAttach)
+    val latestOnStreamEnded by rememberUpdatedState(onStreamEnded)
 
     val peer = remember { openedForPeer }
     val channel = remember { openedForChannel }
@@ -179,15 +194,15 @@ internal fun MediaCaptureSheet(
     var startedAt by remember { mutableLongStateOf(0L) }
     var weakLink by remember { mutableStateOf(false) }
     var clipProgress by remember { mutableFloatStateOf(0f) }
-    var photo by remember { mutableStateOf<PhotoDraft?>(null) }
-    var sendingPhoto by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf<CaptureDraft?>(null) }
+    var keepingDraft by remember { mutableStateOf(false) }
     var processingLabel by remember { mutableStateOf(R.string.video_finishing) }
     var closing by remember { mutableStateOf(false) }
     var flipTurns by remember { mutableFloatStateOf(0f) }
     var askedForCamera by remember { mutableStateOf(false) }
     var askedForMic by remember { mutableStateOf(false) }
     val captureRef = remember { AtomicReference<LiveVideoCapture?>(null) }
-    val draftRef = remember { AtomicReference<PhotoDraft?>(null) }
+    val draftRef = remember { AtomicReference<CaptureDraft?>(null) }
     val disposed = remember { AtomicBoolean(false) }
     val videoDir = remember { videoOutgoingDirectory(context) }
     val imageDir = remember { File(context.filesDir, "images/outgoing").apply { mkdirs() } }
@@ -259,8 +274,14 @@ internal fun MediaCaptureSheet(
     }
 
     fun discardDraft() {
-        draftRef.getAndSet(null)?.let { draft -> Thread { File(draft.path).delete() }.start() }
-        photo = null
+        draftRef.getAndSet(null)?.let { discarded -> Thread { File(discarded.path).delete() }.start() }
+        draft = null
+    }
+
+    fun review(taken: CaptureDraft) {
+        draftRef.set(taken)
+        draft = taken
+        phase = CapturePhase.REVIEW
     }
 
     fun finish(canceled: Boolean) {
@@ -282,7 +303,7 @@ internal fun MediaCaptureSheet(
                 return@launch
             }
             if (wasLive) {
-                latestOnCaptured(peer, channel, ComposerAttachment(file.absolutePath, AttachmentKind.Video))
+                latestOnStreamEnded(peer, channel, file.absolutePath)
                 dismiss()
                 return@launch
             }
@@ -293,17 +314,20 @@ internal fun MediaCaptureSheet(
                 if (file.renameTo(clip)) clip else file
             } else {
                 phase = CapturePhase.PROCESSING
-                processingLabel = R.string.video_compressing
+                processingLabel = R.string.video_preparing
                 withContext(Dispatchers.IO) {
                     VideoTranscoder.transcode(context, Uri.fromFile(file), clip)?.file.also { file.delete() }
                 }
             }
-            if (ready != null) {
-                latestOnCaptured(peer, channel, ComposerAttachment(ready.absolutePath, AttachmentKind.Video))
-                dismiss()
-            } else {
-                toast(R.string.video_prepare_failed)
-                phase = CapturePhase.IDLE
+            when {
+                ready == null -> {
+                    toast(R.string.video_prepare_failed)
+                    phase = CapturePhase.IDLE
+                }
+                // Nobody is left to look at it here, but above the field it is not lost.
+                disposed.get() ->
+                    latestOnAttach(peer, channel, ComposerAttachment(ready.absolutePath, AttachmentKind.Video))
+                else -> review(ClipDraft(ready.absolutePath))
             }
         }
     }
@@ -381,7 +405,7 @@ internal fun MediaCaptureSheet(
         val main = ContextCompat.getMainExecutor(context)
         stills.takePicture(Dispatchers.IO.asExecutor(), object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
-                val draft = try {
+                val taken = try {
                     buildPhotoDraft(image, mirror, imageDir)
                 } catch (e: Exception) {
                     Log.w(TAG, "Photo processing failed: ${e.message}")
@@ -391,16 +415,14 @@ internal fun MediaCaptureSheet(
                 }
                 main.execute {
                     if (disposed.get()) {
-                        draft?.let { File(it.path).delete() }
+                        taken?.let { File(it.path).delete() }
                         return@execute
                     }
-                    if (draft == null) {
+                    if (taken == null) {
                         toast(R.string.photo_capture_failed)
                         phase = CapturePhase.IDLE
                     } else {
-                        draftRef.set(draft)
-                        photo = draft
-                        phase = CapturePhase.REVIEW
+                        review(taken)
                     }
                 }
             }
@@ -417,25 +439,30 @@ internal fun MediaCaptureSheet(
         })
     }
 
-    fun sendPhoto() {
-        val draft = photo ?: return
-        if (phase != CapturePhase.REVIEW || sendingPhoto) return
-        sendingPhoto = true
+    fun keepDraft() {
+        val kept = draft ?: return
+        if (phase != CapturePhase.REVIEW || keepingDraft || closing) return
         haptic(HapticFeedbackConstants.VIRTUAL_KEY)
-        // Sent from here on, so closing the sheet no longer discards it.
+        // The user's from here on, so closing the sheet no longer discards it.
         draftRef.set(null)
+        if (kept is ClipDraft) {
+            latestOnAttach(peer, channel, ComposerAttachment(kept.path, AttachmentKind.Video))
+            dismiss()
+            return
+        }
+        keepingDraft = true
         CaptureDeliveryScope.launch {
             val out = withContext(Dispatchers.IO) {
-                ImageUtils.downscalePathAndSaveToAppFiles(context, draft.path).also { File(draft.path).delete() }
+                ImageUtils.downscalePathAndSaveToAppFiles(context, kept.path).also { File(kept.path).delete() }
             }
             if (out.isNullOrBlank()) {
                 toast(R.string.photo_capture_failed)
-                photo = null
-                sendingPhoto = false
+                draft = null
+                keepingDraft = false
                 phase = CapturePhase.IDLE
                 return@launch
             }
-            latestOnCaptured(peer, channel, ComposerAttachment(out, AttachmentKind.Photo))
+            latestOnAttach(peer, channel, ComposerAttachment(out, AttachmentKind.Photo))
             dismiss()
         }
     }
@@ -494,7 +521,7 @@ internal fun MediaCaptureSheet(
     fun onBack() {
         if (closing) return
         when (phase) {
-            CapturePhase.REVIEW -> if (!sendingPhoto) {
+            CapturePhase.REVIEW -> if (!keepingDraft && !closing) {
                 discardDraft()
                 phase = CapturePhase.IDLE
             }
@@ -540,22 +567,28 @@ internal fun MediaCaptureSheet(
             // unfinished clip or photo so disposal never sends unconfirmed media.
             captureRef.getAndSet(null)?.let { capture ->
                 val wasLive = recordingLive
-                val send = latestOnCaptured
+                val sendStream = latestOnStreamEnded
                 CaptureDeliveryScope.launch {
                     val file = withContext(Dispatchers.IO) { capture.stop(canceled = !wasLive) }
                     if (file != null && wasLive) {
-                        send(peer, channel, ComposerAttachment(file.absolutePath, AttachmentKind.Video))
+                        sendStream(peer, channel, file.absolutePath)
                     }
                 }
             }
-            draftRef.getAndSet(null)?.let { draft -> Thread { File(draft.path).delete() }.start() }
+            draftRef.getAndSet(null)?.let { left -> Thread { File(left.path).delete() }.start() }
         }
     }
 
-    val liveUnavailableText = if (publicLiveBlockedBy != null) {
-        stringResource(R.string.video_live_busy, publicLiveBlockedBy)
-    } else {
-        stringResource(R.string.video_live_unavailable)
+    val liveUnavailableText = when {
+        publicLiveBlockedBy != null -> stringResource(R.string.video_live_busy, publicLiveBlockedBy)
+        peer == null && channel == null -> stringResource(R.string.video_live_nobody_nearby)
+        else -> stringResource(R.string.video_live_not_in_chat)
+    }
+    val cameraProblem = when {
+        session.isUnavailable -> CameraProblem.UNAVAILABLE
+        cameraGranted -> null
+        cameraPermission.isBlocked -> CameraProblem.BLOCKED
+        else -> CameraProblem.NOT_ALLOWED
     }
 
     Dialog(
@@ -688,27 +721,23 @@ internal fun MediaCaptureSheet(
                         }
                     )
             ) {
-                val cameraProblem = when {
-                    session.isUnavailable -> CameraProblem.UNAVAILABLE
-                    cameraGranted -> null
-                    cameraPermission.isBlocked -> CameraProblem.BLOCKED
-                    else -> CameraProblem.NOT_ALLOWED
-                }
                 Viewfinder(session = session, cameraGranted = cameraGranted, flipTurns = flipTurns)
 
                 AnimatedVisibility(
-                    visible = photo != null,
+                    visible = draft != null,
                     enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(initialScale = 1.03f, animationSpec = tween(BitchatMotion.EMPHASIZED_MS)),
                     exit = fadeOut(tween(BitchatMotion.QUICK_MS))
                 ) {
-                    val bitmap = remember { photo?.bitmap }
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap,
+                    // Kept through the exit, which would otherwise have nothing left to show.
+                    when (val shown = remember { draft }) {
+                        is PhotoDraft -> Image(
+                            bitmap = shown.bitmap,
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
+                        is ClipDraft -> ClipReview(path = shown.path, modifier = Modifier.fillMaxSize())
+                        null -> Unit
                     }
                 }
 
@@ -728,6 +757,14 @@ internal fun MediaCaptureSheet(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = (1f - progress.value * 4f).coerceIn(0f, 1f) }
+                            // Edged like the cards beside it, or it has no shape until the first frame.
+                            .then(
+                                if (palette.useCardHairline) {
+                                    Modifier.border(1.dp, palette.hairline, PaperShapes.CardSmall)
+                                } else {
+                                    Modifier
+                                }
+                            )
                     )
                 }
 
@@ -740,7 +777,7 @@ internal fun MediaCaptureSheet(
                             startedAt = startedAt,
                             weakLink = weakLink,
                             frameCorner = with(density) { geometry.frameCorner.toDp() },
-                            showQuality = phase == CapturePhase.IDLE && mode == CameraMode.VIDEO && liveAvailable && photo == null,
+                            showQuality = phase == CapturePhase.IDLE && mode == CameraMode.VIDEO && liveAvailable && draft == null,
                             quality = quality,
                             processingLabel = processingLabel,
                             onQuality = {
@@ -778,7 +815,8 @@ internal fun MediaCaptureSheet(
                         captureHasAudio = captureHasAudio,
                         clipProgress = clipProgress,
                         flipTurns = flipTurns,
-                        sendingPhoto = sendingPhoto,
+                        keepingDraft = keepingDraft,
+                        hasCamera = cameraProblem == null,
                         onBack = ::onBack,
                         onMic = ::onMic,
                         onFlip = ::onFlip,
@@ -787,13 +825,12 @@ internal fun MediaCaptureSheet(
                         onShutter = ::onShutter,
                         onHoldDrag = { holdProgress = it },
                         onRetake = {
-                            if (!sendingPhoto) {
+                            if (!keepingDraft && !closing) {
                                 discardDraft()
                                 phase = CapturePhase.IDLE
                             }
                         },
-                        accentedSend = peer != null || channel != null,
-                        onSendPhoto = ::sendPhoto,
+                        onKeep = ::keepDraft,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = ((progress.value - 0.55f) / 0.45f).coerceIn(0f, 1f) }

@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">Kan deze video niet voorbereiden voor het mesh</string>
     <string name="video_camera_failed">Camera of video-encoder niet beschikbaar</string>
     <string name="video_trimmed">Lange video ingekort tot de eerste minuut</string>
-    <string name="video_camera_permission">Cameratoegang is nodig om op te nemen of live te gaan</string>
+    <string name="video_camera_permission">Cameratoegang is nodig om foto’s en video’s te maken</string>
     <string name="video_grant_camera">Camera toestaan</string>
-    <string name="video_compressing">Comprimeren voor het mesh…</string>
+    <string name="video_preparing">Video voorbereiden…</string>
     <string name="video_finishing">Afronden…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_unavailable">Live vereist een mesh-peer in de buurt (of een versleutelde sessie in een privébericht)</string>
+    <string name="video_live_nobody_nearby">Niemand in de buurt om live te kijken. In plaats daarvan wordt een clip opgenomen.</string>
+    <string name="video_live_not_in_chat">Live kan nog niet in deze chat. In plaats daarvan wordt een clip opgenomen.</string>
     <string name="video_live_busy">%1$s is al live op de mesh</string>
     <string name="video_quality_low">Laag</string>
     <string name="video_quality_medium">Gemiddeld</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">Live gaan</string>
     <string name="media_tray_live_hint">Naar deze chat streamen</string>
     <string name="media_tray_clip_hint">Neem een korte clip op</string>
-    <string name="cd_send_photo">Foto verzenden</string>
     <string name="cd_retake_photo">Opnieuw</string>
     <string name="photo_capture_failed">Kan de foto niet maken</string>
     <string name="cd_shutter">Maak een foto of neem video op</string>

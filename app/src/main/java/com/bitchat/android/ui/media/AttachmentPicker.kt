@@ -59,6 +59,10 @@ class AttachmentPicker internal constructor(
 
     /** Something was chosen and is being copied or scaled down. */
     val isPreparing: Boolean get() = preparations > 0
+
+    /** What is being prepared, once that is known. A video takes long enough to say so. */
+    var preparing by mutableStateOf<AttachmentKind?>(null)
+        internal set
 }
 
 /**
@@ -84,13 +88,19 @@ internal fun rememberAttachmentPicker(
     val latestOnProblem by rememberUpdatedState(onProblem)
     val pickerRef = remember { arrayOfNulls<AttachmentPicker>(1) }
 
-    fun prepare(work: suspend () -> PreparedAttachment) {
+    fun prepare(uri: Uri, work: suspend () -> PreparedAttachment) {
         val picker = pickerRef[0]
         val ready = latestOnReady
         val toPeerID = forPeerID
         val toChannel = forChannel
-        if (picker != null) picker.preparations++
+        if (picker != null) {
+            picker.preparations++
+            picker.preparing = null
+        }
         PreparationScope.launch {
+            if (picker != null && isVideo(appContext, uri)) {
+                withContext(Dispatchers.Main) { picker.preparing = AttachmentKind.Video }
+            }
             val prepared = work()
             withContext(Dispatchers.Main) {
                 if (picker != null) picker.preparations--
@@ -101,11 +111,11 @@ internal fun rememberAttachmentPicker(
     }
 
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) prepare { prepareMedia(appContext, uri) }
+        if (uri != null) prepare(uri) { prepareMedia(appContext, uri) }
     }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // The picker's temporary grant covers the copy; a persisted one would outlive a panic wipe.
-        if (uri != null) prepare { preparePickedFile(appContext, uri) }
+        if (uri != null) prepare(uri) { preparePickedFile(appContext, uri) }
     }
 
     fun <I> open(launcher: ActivityResultLauncher<I>, input: I, problem: ComposerProblem) {
@@ -133,9 +143,11 @@ internal fun rememberAttachmentPicker(
     }
 }
 
+private fun isVideo(context: Context, uri: Uri): Boolean =
+    runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty().startsWith("video/")
+
 private suspend fun preparePickedMedia(context: Context, uri: Uri): PreparedAttachment {
-    val type = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
-    if (type.startsWith("video/")) return preparePickedVideo(context, uri)
+    if (isVideo(context, uri)) return preparePickedVideo(context, uri)
     val path = ImageUtils.downscaleAndSaveToAppFiles(context, uri)
     return if (path.isNullOrBlank()) PreparedAttachment(problem = ComposerProblem.PhotoUnreadable)
     else PreparedAttachment(ComposerAttachment(path, AttachmentKind.Photo))

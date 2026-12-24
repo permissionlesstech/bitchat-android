@@ -589,13 +589,13 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** Sends what the camera captured to the conversation it was captured in. */
-    internal fun sendCaptured(
+    /** Sends the recording of a live stream that has ended to the conversation it was shown in. */
+    internal fun sendStreamRecording(
         toPeerIDOrNull: String?,
         channelOrNull: String?,
-        captured: ComposerAttachment,
+        path: String,
         onDone: () -> Unit = {}
-    ) = mediaSendingManager.sendCaptured(toPeerIDOrNull, channelOrNull, captured, onDone)
+    ) = mediaSendingManager.sendStreamRecording(toPeerIDOrNull, channelOrNull, path, onDone)
 
     internal val videoComposerActions = com.bitchat.android.ui.media.VideoComposerActions(
         canSendVideo = { peer, _ -> mediaSendingManager.canSendVideo(peer) },

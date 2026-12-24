@@ -1156,12 +1156,13 @@
     <string name="video_prepare_failed">Não foi possível preparar este vídeo para a rede mesh</string>
     <string name="video_camera_failed">Câmara ou codificador de vídeo indisponível</string>
     <string name="video_trimmed">Vídeo longo cortado para o primeiro minuto</string>
-    <string name="video_camera_permission">É necessário acesso à câmara para gravar ou transmitir em direto</string>
+    <string name="video_camera_permission">É necessário acesso à câmara para tirar fotos e gravar vídeos</string>
     <string name="video_grant_camera">Permitir câmara</string>
-    <string name="video_compressing">A comprimir para a rede mesh…</string>
+    <string name="video_preparing">A preparar o vídeo…</string>
     <string name="video_finishing">A concluir…</string>
     <string name="video_mode_clip">VÍDEO</string>
-    <string name="video_live_unavailable">A transmissão em direto requer um peer mesh próximo (ou uma sessão encriptada numa mensagem direta)</string>
+    <string name="video_live_nobody_nearby">Ninguém nas proximidades para ver em direto. Será gravado um clip.</string>
+    <string name="video_live_not_in_chat">Ainda não é possível transmitir em direto nesta conversa. Será gravado um clip.</string>
     <string name="video_live_busy">%1$s já está em direto na rede mesh</string>
     <string name="video_quality_low">Baixa</string>
     <string name="video_quality_medium">Média</string>
@@ -1185,7 +1186,6 @@
     <string name="media_tray_go_live">Emitir em direto</string>
     <string name="media_tray_live_hint">Transmitir para esta conversa</string>
     <string name="media_tray_clip_hint">Gravar um clip curto</string>
-    <string name="cd_send_photo">Enviar foto</string>
     <string name="cd_retake_photo">Repetir</string>
     <string name="photo_capture_failed">Não foi possível tirar a foto</string>
     <string name="cd_shutter">Tirar uma foto ou gravar vídeo</string>

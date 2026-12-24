@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -101,7 +102,8 @@ class MediaCaptureSheetTest {
                 ),
                 canSendFiles = canSendFiles,
                 startInCamera = false,
-                onCaptured = { _, _, _ -> },
+                onAttach = { _, _, _ -> },
+                onStreamEnded = { _, _, _ -> },
                 onPickFromGallery = { galleryOpenedWithVideos += it },
                 onPickFile = { filesOpened++ },
                 onClose = {}
@@ -177,6 +179,8 @@ class MediaCaptureSheetTest {
         assertNotNull(launchedRequest)
         compose.onNodeWithText("everyone").assertExists()
         compose.onNodeWithText(label(R.string.video_grant_camera)).assertExists()
+        // There is nothing to take a picture with yet.
+        compose.onNodeWithContentDescription(label(R.string.cd_shutter)).assertIsNotEnabled()
     }
 
     @Test

@@ -1134,12 +1134,13 @@
     <string name="video_prepare_failed">이 동영상을 mesh용으로 준비할 수 없습니다</string>
     <string name="video_camera_failed">카메라 또는 동영상 인코더를 사용할 수 없음</string>
     <string name="video_trimmed">긴 동영상을 처음 1분으로 잘랐습니다</string>
-    <string name="video_camera_permission">녹화하거나 라이브를 하려면 카메라 접근 권한이 필요합니다</string>
+    <string name="video_camera_permission">사진과 동영상을 찍으려면 카메라 접근 권한이 필요합니다</string>
     <string name="video_grant_camera">카메라 허용</string>
-    <string name="video_compressing">mesh용으로 압축 중…</string>
+    <string name="video_preparing">동영상 준비 중…</string>
     <string name="video_finishing">마무리 중…</string>
     <string name="video_mode_clip">동영상</string>
-    <string name="video_live_unavailable">라이브하려면 근처에 mesh 피어(또는 개인 메시지의 암호화된 세션)가 필요합니다</string>
+    <string name="video_live_nobody_nearby">라이브를 볼 사람이 주변에 없습니다. 대신 클립을 녹화합니다.</string>
+    <string name="video_live_not_in_chat">이 채팅에서는 아직 라이브를 할 수 없습니다. 대신 클립을 녹화합니다.</string>
     <string name="video_live_busy">%1$s님이 이미 mesh에서 라이브 중입니다</string>
     <string name="video_quality_low">낮음</string>
     <string name="video_quality_medium">보통</string>
@@ -1163,7 +1164,6 @@
     <string name="media_tray_go_live">라이브 시작</string>
     <string name="media_tray_live_hint">이 채팅으로 스트리밍</string>
     <string name="media_tray_clip_hint">짧은 클립 녹화</string>
-    <string name="cd_send_photo">사진 보내기</string>
     <string name="cd_retake_photo">다시 찍기</string>
     <string name="photo_capture_failed">사진을 찍을 수 없습니다</string>
     <string name="cd_shutter">사진 찍기 또는 동영상 녹화</string>

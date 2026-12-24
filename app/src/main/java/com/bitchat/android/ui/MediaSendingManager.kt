@@ -132,20 +132,18 @@ class MediaSendingManager(
     }
 
     /**
-     * Sends what the camera captured, without a stop above the field. The recording of a live
-     * stream can be too large to send again; then only this phone gets it, as its viewers keep
-     * the copy they put together from the stream.
+     * Sends the recording of a live stream that has ended, which its viewers have seen already. It
+     * can be too large to send again; then only this phone gets it, as its viewers keep the copy
+     * they put together from the stream.
      */
-    fun sendCaptured(
-        peerID: String?, channel: String?, captured: ComposerAttachment, onDone: () -> Unit = {}
+    fun sendStreamRecording(
+        peerID: String?, channel: String?, path: String, onDone: () -> Unit = {}
     ) {
-        if (captured.kind == AttachmentKind.Video &&
-            java.io.File(captured.path).length() > LiveVideoLimits.MAX_VIDEO_FILE_BYTES
-        ) {
-            addLocalVideoMessage(peerID, channel, captured.path)
+        if (java.io.File(path).length() > LiveVideoLimits.MAX_VIDEO_FILE_BYTES) {
+            addLocalVideoMessage(peerID, channel, path)
             onDone()
         } else {
-            send(peerID, channel, captured, onDone)
+            sendVideoNote(peerID, channel, path, onDone)
         }
     }
 
@@ -334,9 +332,11 @@ class MediaSendingManager(
     }
 
     private fun isFailedPublicMessage(messageID: String): Boolean =
-        (state.getChannelMessagesValue().values + listOf(state.getMessagesValue())).any { messages ->
-            messages.any { it.id == messageID && it.deliveryStatus is DeliveryStatus.Failed }
-        }
+        publicMessage(messageID)?.deliveryStatus is DeliveryStatus.Failed
+
+    private fun publicMessage(messageID: String): BitchatMessage? =
+        (state.getChannelMessagesValue().values + listOf(state.getMessagesValue()))
+            .firstNotNullOfOrNull { messages -> messages.find { it.id == messageID } }
 
     private fun nameAndTypeFor(type: BitchatMessageType): (java.io.File) -> Pair<String, String> =
         when (type) {
@@ -1089,6 +1089,14 @@ class MediaSendingManager(
                 synchronized(transferMessageMap) {
                     val msgIdRemoved = transferMessageMap.remove(evt.transferId)
                     if (msgIdRemoved != null) messageTransferMap.remove(msgIdRemoved)
+                }
+            } else if (evt.unsent) {
+                // The mesh keeps what is public for whoever comes near, as it does with text. The
+                // transfer stays known, as another transport may still be sending it.
+                if (publicMessage(msgId) != null) {
+                    messageManager.updateMessageDeliveryStatus(
+                        msgId, com.bitchat.android.model.DeliveryStatus.Sent
+                    )
                 }
             } else {
                 messageManager.updateMessageDeliveryStatus(

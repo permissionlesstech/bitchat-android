@@ -379,7 +379,10 @@ class BluetoothConnectionManager internal constructor(
      * Automatically fragments large packets to fit within BLE MTU limits
      */
     fun broadcastPacket(routed: RoutedPacket): Boolean {
-        if (!isActive) return false
+        if (!isActive) {
+            routed.transferId?.let(TransferProgressManager::unsent)
+            return false
+        }
 
         return packetBroadcaster.broadcastPacket(
             routed,

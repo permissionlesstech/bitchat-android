@@ -1167,12 +1167,13 @@
     <string name="video_prepare_failed">Nie udało się przygotować tego wideo dla sieci mesh</string>
     <string name="video_camera_failed">Kamera lub koder wideo niedostępne</string>
     <string name="video_trimmed">Długie wideo przycięte do pierwszej minuty</string>
-    <string name="video_camera_permission">Dostęp do kamery jest potrzebny do nagrywania lub transmisji na żywo</string>
+    <string name="video_camera_permission">Dostęp do kamery jest potrzebny do robienia zdjęć i filmów</string>
     <string name="video_grant_camera">Zezwól na kamerę</string>
-    <string name="video_compressing">Kompresowanie dla sieci mesh…</string>
+    <string name="video_preparing">Przygotowywanie filmu…</string>
     <string name="video_finishing">Kończenie…</string>
     <string name="video_mode_clip">WIDEO</string>
-    <string name="video_live_unavailable">Transmisja na żywo wymaga pobliskiego peera mesh (lub szyfrowanej sesji w wiadomości prywatnej)</string>
+    <string name="video_live_nobody_nearby">W pobliżu nie ma nikogo, kto mógłby oglądać na żywo. Zamiast tego zostanie nagrany klip.</string>
+    <string name="video_live_not_in_chat">Transmisja na żywo nie jest jeszcze możliwa w tym czacie. Zamiast tego zostanie nagrany klip.</string>
     <string name="video_live_busy">%1$s już nadaje na żywo w sieci mesh</string>
     <string name="video_quality_low">Niska</string>
     <string name="video_quality_medium">Średnia</string>
@@ -1196,7 +1197,6 @@
     <string name="media_tray_go_live">Nadawaj na żywo</string>
     <string name="media_tray_live_hint">Transmituj do tego czatu</string>
     <string name="media_tray_clip_hint">Nagraj krótki klip</string>
-    <string name="cd_send_photo">Wyślij zdjęcie</string>
     <string name="cd_retake_photo">Powtórz</string>
     <string name="photo_capture_failed">Nie udało się zrobić zdjęcia</string>
     <string name="cd_shutter">Zrób zdjęcie lub nagraj wideo</string>

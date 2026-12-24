@@ -1163,12 +1163,13 @@
     <string name="video_prepare_failed">Couldn\'t prepare this video for the mesh</string>
     <string name="video_camera_failed">Camera or video encoder unavailable</string>
     <string name="video_trimmed">Long video trimmed to its first minute</string>
-    <string name="video_camera_permission">Camera access is needed to record or go live</string>
+    <string name="video_camera_permission">Camera access is needed to take photos and videos</string>
     <string name="video_grant_camera">Allow camera</string>
-    <string name="video_compressing">Compressing for the mesh…</string>
+    <string name="video_preparing">Preparing video…</string>
     <string name="video_finishing">Finishing…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_unavailable">Live needs a nearby mesh peer (or an encrypted session in a DM)</string>
+    <string name="video_live_nobody_nearby">Nobody nearby to watch live. This records a clip instead.</string>
+    <string name="video_live_not_in_chat">Live isn’t possible in this chat yet. This records a clip instead.</string>
     <string name="video_live_busy">%1$s is already live on the mesh</string>
     <string name="video_quality_low">Low</string>
     <string name="video_quality_medium">Medium</string>
@@ -1192,7 +1193,6 @@
     <string name="media_tray_go_live">Go live</string>
     <string name="media_tray_live_hint">Stream to this chat</string>
     <string name="media_tray_clip_hint">Record a short clip</string>
-    <string name="cd_send_photo">Send photo</string>
     <string name="cd_retake_photo">Retake</string>
     <string name="photo_capture_failed">Couldn\'t take the photo</string>
     <string name="cd_shutter">Take a photo or record video</string>

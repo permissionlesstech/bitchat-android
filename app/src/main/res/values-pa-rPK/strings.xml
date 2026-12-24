@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">ایس ویڈیو نوں mesh لئی تیار نہیں کیتا جا سکیا</string>
     <string name="video_camera_failed">کیمرا یا ویڈیو انکوڈر دستیاب نہیں</string>
     <string name="video_trimmed">لمی ویڈیو نوں اوہدے پہلے منٹ تک کٹ دتا گیا</string>
-    <string name="video_camera_permission">ریکارڈ کرن یا لائیو جان لئی کیمرے تک رسائی چاہیدی اے</string>
+    <string name="video_camera_permission">تصویراں تے ویڈیوز بنان لئی کیمرے تک رسائی چاہیدی اے</string>
     <string name="video_grant_camera">کیمرے دی اجازت دیو</string>
-    <string name="video_compressing">mesh لئی کمپریس ہو رہی اے…</string>
+    <string name="video_preparing">ویڈیو تیار ہو رہی اے…</string>
     <string name="video_finishing">مکمل ہو رہیا اے…</string>
     <string name="video_mode_clip">ویڈیو</string>
-    <string name="video_live_unavailable">لائیو لئی نیڑے دا mesh پیئر (یا نجی سنیہے وچ خفیہ سیشن) چاہیدا اے</string>
+    <string name="video_live_nobody_nearby">لائیو ویکھن لئی نیڑے کوئی نہیں۔ ایہدی تھاں اک کلپ ریکارڈ ہووے گی۔</string>
+    <string name="video_live_not_in_chat">ایس چیٹ وچ حالے لائیو ممکن نہیں۔ ایہدی تھاں اک کلپ ریکارڈ ہووے گی۔</string>
     <string name="video_live_busy">%1$s پہلاں ای mesh تے لائیو اے</string>
     <string name="video_quality_low">گھٹ</string>
     <string name="video_quality_medium">درمیانہ</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">لائیو جاؤ</string>
     <string name="media_tray_live_hint">ایس چیٹ وچ سٹریم کرو</string>
     <string name="media_tray_clip_hint">اک چھوٹی کلپ ریکارڈ کرو</string>
-    <string name="cd_send_photo">تصویر بھیجو</string>
     <string name="cd_retake_photo">فیر کھچو</string>
     <string name="photo_capture_failed">تصویر نہیں کھچی جا سکی</string>
     <string name="cd_shutter">تصویر کھچو یا ویڈیو ریکارڈ کرو</string>

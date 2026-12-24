@@ -50,9 +50,15 @@ internal val ViewerButtonSize = 44.dp
 /** Behind text and glyphs that lie on the picture itself, which may be any colour. */
 internal val PictureScrim = Color.Black.copy(alpha = 0.55f)
 
+/** On air, recording, or a signal about to break: one strong red on every picture, in every theme. */
+private val PictureRed = Color(0xFFDC2F26)
+
+private val PaperNight = DarkPaperPalette.copy(accentRed = PictureRed, onAccentRed = Color.White)
+private val MatrixNight = DarkMatrixPalette.copy(accentRed = PictureRed, onAccentRed = Color.White)
+
 /** The night palette of the same theme: Paper stays Paper and Matrix stays Matrix. */
 private val PaperPalette.night: PaperPalette
-    get() = if (flatInstruments) DarkPaperPalette else DarkMatrixPalette
+    get() = if (flatInstruments) PaperNight else MatrixNight
 
 /** Draws [content] with the night palette, whatever the app's brightness, so the kit fits on black. */
 @Composable

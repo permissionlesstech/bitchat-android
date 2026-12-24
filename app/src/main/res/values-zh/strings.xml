@@ -1134,12 +1134,13 @@
     <string name="video_prepare_failed">无法为 mesh 准备此视频</string>
     <string name="video_camera_failed">摄像头或视频编码器不可用</string>
     <string name="video_trimmed">长视频已裁剪为前一分钟</string>
-    <string name="video_camera_permission">录制或直播需要摄像头权限</string>
+    <string name="video_camera_permission">拍摄照片和视频需要相机权限</string>
     <string name="video_grant_camera">允许使用摄像头</string>
-    <string name="video_compressing">正在为 mesh 压缩…</string>
+    <string name="video_preparing">正在准备视频…</string>
     <string name="video_finishing">正在完成…</string>
     <string name="video_mode_clip">视频</string>
-    <string name="video_live_unavailable">直播需要附近的 mesh 节点（或私信中的加密会话）</string>
+    <string name="video_live_nobody_nearby">附近没有人可以观看直播，将改为录制短片。</string>
+    <string name="video_live_not_in_chat">此聊天暂时无法直播，将改为录制短片。</string>
     <string name="video_live_busy">%1$s 已在 mesh 上直播</string>
     <string name="video_quality_low">低</string>
     <string name="video_quality_medium">中</string>
@@ -1163,7 +1164,6 @@
     <string name="media_tray_go_live">开始直播</string>
     <string name="media_tray_live_hint">直播到此聊天</string>
     <string name="media_tray_clip_hint">录制一段短片</string>
-    <string name="cd_send_photo">发送照片</string>
     <string name="cd_retake_photo">重拍</string>
     <string name="photo_capture_failed">无法拍摄照片</string>
     <string name="cd_shutter">拍照或录像</string>

@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">آماده‌سازی این ویدیو برای mesh ممکن نشد</string>
     <string name="video_camera_failed">دوربین یا رمزگذار ویدیو در دسترس نیست</string>
     <string name="video_trimmed">ویدیوی طولانی به دقیقهٔ اول آن کوتاه شد</string>
-    <string name="video_camera_permission">برای ضبط یا پخش زنده به دسترسی دوربین نیاز است</string>
+    <string name="video_camera_permission">برای گرفتن عکس و ویدیو به دسترسی دوربین نیاز است</string>
     <string name="video_grant_camera">اجازه دادن به دوربین</string>
-    <string name="video_compressing">در حال فشرده‌سازی برای mesh…</string>
+    <string name="video_preparing">در حال آماده‌سازی ویدیو…</string>
     <string name="video_finishing">در حال اتمام…</string>
     <string name="video_mode_clip">ویدیو</string>
-    <string name="video_live_unavailable">پخش زنده به یک همتای mesh در نزدیکی (یا یک جلسهٔ رمزگذاری‌شده در پیام خصوصی) نیاز دارد</string>
+    <string name="video_live_nobody_nearby">کسی در نزدیکی نیست که پخش زنده را ببیند. به‌جای آن یک کلیپ ضبط می‌شود.</string>
+    <string name="video_live_not_in_chat">پخش زنده هنوز در این گفتگو ممکن نیست. به‌جای آن یک کلیپ ضبط می‌شود.</string>
     <string name="video_live_busy">%1$s همین حالا در mesh پخش زنده دارد</string>
     <string name="video_quality_low">پایین</string>
     <string name="video_quality_medium">متوسط</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">پخش زنده</string>
     <string name="media_tray_live_hint">پخش در این گفتگو</string>
     <string name="media_tray_clip_hint">یک کلیپ کوتاه ضبط کنید</string>
-    <string name="cd_send_photo">ارسال عکس</string>
     <string name="cd_retake_photo">گرفتن دوباره</string>
     <string name="photo_capture_failed">گرفتن عکس ممکن نشد</string>
     <string name="cd_shutter">عکس بگیرید یا ویدیو ضبط کنید</string>

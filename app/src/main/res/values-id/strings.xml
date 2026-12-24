@@ -1134,12 +1134,13 @@
     <string name="video_prepare_failed">Tidak dapat menyiapkan video ini untuk mesh</string>
     <string name="video_camera_failed">Kamera atau encoder video tidak tersedia</string>
     <string name="video_trimmed">Video panjang dipotong ke menit pertamanya</string>
-    <string name="video_camera_permission">Akses kamera diperlukan untuk merekam atau siaran langsung</string>
+    <string name="video_camera_permission">Akses kamera diperlukan untuk mengambil foto dan video</string>
     <string name="video_grant_camera">Izinkan kamera</string>
-    <string name="video_compressing">Mengompresi untuk mesh…</string>
+    <string name="video_preparing">Menyiapkan video…</string>
     <string name="video_finishing">Menyelesaikan…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_unavailable">Siaran langsung memerlukan peer mesh di dekat Anda (atau sesi terenkripsi di pesan langsung)</string>
+    <string name="video_live_nobody_nearby">Tidak ada orang di sekitar yang bisa menonton langsung. Sebagai gantinya, klip akan direkam.</string>
+    <string name="video_live_not_in_chat">Siaran langsung belum bisa di chat ini. Sebagai gantinya, klip akan direkam.</string>
     <string name="video_live_busy">%1$s sudah siaran langsung di mesh</string>
     <string name="video_quality_low">Rendah</string>
     <string name="video_quality_medium">Sedang</string>
@@ -1163,7 +1164,6 @@
     <string name="media_tray_go_live">Siaran langsung</string>
     <string name="media_tray_live_hint">Siarkan ke obrolan ini</string>
     <string name="media_tray_clip_hint">Rekam klip pendek</string>
-    <string name="cd_send_photo">Kirim foto</string>
     <string name="cd_retake_photo">Ambil ulang</string>
     <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
     <string name="cd_shutter">Ambil foto atau rekam video</string>

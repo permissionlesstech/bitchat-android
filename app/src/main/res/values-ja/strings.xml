@@ -1134,12 +1134,13 @@
     <string name="video_prepare_failed">この動画を mesh 用に準備できませんでした</string>
     <string name="video_camera_failed">カメラまたは動画エンコーダーを利用できません</string>
     <string name="video_trimmed">長い動画は最初の 1 分にカットされました</string>
-    <string name="video_camera_permission">録画やライブ配信にはカメラへのアクセスが必要です</string>
+    <string name="video_camera_permission">写真や動画を撮るにはカメラへのアクセスが必要です</string>
     <string name="video_grant_camera">カメラを許可</string>
-    <string name="video_compressing">mesh 用に圧縮中…</string>
+    <string name="video_preparing">動画を準備中…</string>
     <string name="video_finishing">仕上げ中…</string>
     <string name="video_mode_clip">動画</string>
-    <string name="video_live_unavailable">ライブには近くの mesh ピア（またはダイレクトメッセージでの暗号化セッション）が必要です</string>
+    <string name="video_live_nobody_nearby">ライブを見られる人が近くにいません。代わりにクリップを録画します。</string>
+    <string name="video_live_not_in_chat">このチャットではまだライブ配信できません。代わりにクリップを録画します。</string>
     <string name="video_live_busy">%1$s がすでに mesh でライブ配信中です</string>
     <string name="video_quality_low">低</string>
     <string name="video_quality_medium">中</string>
@@ -1163,7 +1164,6 @@
     <string name="media_tray_go_live">ライブ配信</string>
     <string name="media_tray_live_hint">このチャットに配信</string>
     <string name="media_tray_clip_hint">短いクリップを録画</string>
-    <string name="cd_send_photo">写真を送信</string>
     <string name="cd_retake_photo">撮り直す</string>
     <string name="photo_capture_failed">写真を撮影できませんでした</string>
     <string name="cd_shutter">写真を撮るか動画を録画</string>

@@ -311,8 +311,8 @@ fun ChatScreen(
                                 forceScrollToBottom = !forceScrollToBottom
                             }
                         },
-                        onSendCaptured = { peer, channel, captured ->
-                            viewModel.sendCaptured(peer, channel, captured) {
+                        onStreamEnded = { peer, channel, path ->
+                            viewModel.sendStreamRecording(peer, channel, path) {
                                 forceScrollToBottom = !forceScrollToBottom
                             }
                         },
@@ -523,7 +523,8 @@ fun ChatInputSection(
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
     /** Gets the chat the camera was opened in, which may no longer be this one. */
-    onSendCaptured: (peerID: String?, channel: String?, ComposerAttachment) -> Unit = { _, _, _ -> },
+    /** Gets the recording of a live stream once it is over. */
+    onStreamEnded: (peerID: String?, channel: String?, path: String) -> Unit = { _, _, _ -> },
     commandContext: CommandContext,
     /** The names an `@` can complete to in this chat, best first. Asked for while one is typed. */
     mentionCandidates: () -> List<String>,
@@ -700,7 +701,7 @@ fun ChatInputSection(
             }
             // In here too, so on a short screen the photo shrinks and the field does not.
             ComposerPanel(
-                ShownAttachment(attachment).takeIf { attachment != null || attachmentPicker.isPreparing }
+                ShownAttachment(attachment, attachmentPicker.preparing).takeIf { attachment != null || attachmentPicker.isPreparing }
             ) {
                 ComposerAttachmentCard(
                     shown = it,
@@ -742,7 +743,8 @@ fun ChatInputSection(
             focusRequestKey = replyTarget?.messageID,
             onSend = onSend,
             onSendVoiceNote = onSendVoiceNote,
-            onSendCaptured = onSendCaptured,
+            onStreamEnded = onStreamEnded,
+            onAttach = onAttach,
             attachmentPicker = attachmentPicker,
             attachmentRecipient = attachmentRecipient,
             canSendFiles = canSendFiles,

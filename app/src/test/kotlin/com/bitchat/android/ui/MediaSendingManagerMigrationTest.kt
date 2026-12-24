@@ -5,12 +5,15 @@ import com.bitchat.android.mesh.PrivateMediaRejection
 import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.features.video.LiveVideoLimits
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PreparedPrivateMediaTransfer
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.mesh.PrivateMediaWireMode
+import com.bitchat.android.mesh.TransferProgressEvent
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
@@ -30,6 +33,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -878,7 +882,7 @@ class MediaSendingManagerMigrationTest {
         file.writeBytes(ByteArray(LiveVideoLimits.MAX_VIDEO_FILE_BYTES.toInt() + 1))
         var done = 0
 
-        manager.sendCaptured(null, null, ComposerAttachment(file.absolutePath, AttachmentKind.Video)) { done++ }
+        manager.sendStreamRecording(null, null, file.absolutePath) { done++ }
 
         verify(mesh, never()).sendFileBroadcast(any())
         val shown = state.messages.value.single()
@@ -896,11 +900,31 @@ class MediaSendingManagerMigrationTest {
         peerIsConnected(true)
         val clip = ComposerAttachment(file.absolutePath, AttachmentKind.Video)
 
-        manager.sendCaptured(peerID, null, clip)
+        manager.attach(peerID, null, clip)
+        manager.sendAttachment(peerID, null) {}
         scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
         scheduler.runCurrent()
 
         assertEquals(mapOf(attachmentChat(peerID, null) to clip), manager.attachments.value)
+    }
+
+    /** The transfer of the one public message, as the mesh reports on it. */
+    private fun report(event: (transferID: String) -> TransferProgressEvent) {
+        val sent = argumentCaptor<BitchatFilePacket>()
+        verify(mesh).sendFileBroadcast(sent.capture())
+        manager.handleTransferProgressEvent(event(MeshPacketUtils.sha256Hex(sent.firstValue.encode()!!)))
+    }
+
+    @Test
+    fun `a photo no link takes stops loading and can still arrive`() {
+        manager.sendImageNote(null, null, file.absolutePath)
+        assertTrue(state.messages.value.single().deliveryStatus is DeliveryStatus.PartiallyDelivered)
+
+        report { TransferProgressEvent(it, 0, 0, completed = false, unsent = true) }
+        assertEquals(DeliveryStatus.Sent, state.messages.value.single().deliveryStatus)
+
+        report { TransferProgressEvent(it, 1, 1, completed = true) }
+        assertTrue(state.messages.value.single().deliveryStatus is DeliveryStatus.Delivered)
     }
 
     @Test

@@ -1167,12 +1167,13 @@
     <string name="video_prepare_failed">Не удалось подготовить это видео для mesh-сети</string>
     <string name="video_camera_failed">Камера или видеокодер недоступны</string>
     <string name="video_trimmed">Длинное видео обрезано до первой минуты</string>
-    <string name="video_camera_permission">Для записи или эфира нужен доступ к камере</string>
+    <string name="video_camera_permission">Чтобы снимать фото и видео, нужен доступ к камере</string>
     <string name="video_grant_camera">Разрешить камеру</string>
-    <string name="video_compressing">Сжатие для mesh-сети…</string>
+    <string name="video_preparing">Подготовка видео…</string>
     <string name="video_finishing">Завершение…</string>
     <string name="video_mode_clip">ВИДЕО</string>
-    <string name="video_live_unavailable">Для эфира нужен mesh-пир поблизости (или зашифрованный сеанс в личных сообщениях)</string>
+    <string name="video_live_nobody_nearby">Поблизости нет никого, кто мог бы смотреть эфир. Вместо этого запишется клип.</string>
+    <string name="video_live_not_in_chat">Эфир в этом чате пока невозможен. Вместо этого запишется клип.</string>
     <string name="video_live_busy">%1$s уже в эфире в mesh</string>
     <string name="video_quality_low">Низкое</string>
     <string name="video_quality_medium">Среднее</string>
@@ -1196,7 +1197,6 @@
     <string name="media_tray_go_live">Начать эфир</string>
     <string name="media_tray_live_hint">Трансляция в этот чат</string>
     <string name="media_tray_clip_hint">Записать короткий клип</string>
-    <string name="cd_send_photo">Отправить фото</string>
     <string name="cd_retake_photo">Переснять</string>
     <string name="photo_capture_failed">Не удалось сделать фото</string>
     <string name="cd_shutter">Сделать фото или записать видео</string>

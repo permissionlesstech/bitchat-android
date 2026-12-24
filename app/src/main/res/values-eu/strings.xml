@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">Ezin izan da bideo hau mesh-erako prestatu</string>
     <string name="video_camera_failed">Kamera edo bideo-kodetzailea ez dago erabilgarri</string>
     <string name="video_trimmed">Bideo luzea lehen minutura moztu da</string>
-    <string name="video_camera_permission">Kamerarako sarbidea behar da grabatzeko edo zuzenean emateko</string>
+    <string name="video_camera_permission">Kamerarako sarbidea behar da argazkiak eta bideoak egiteko</string>
     <string name="video_grant_camera">Baimendu kamera</string>
-    <string name="video_compressing">Mesh-erako konprimatzen…</string>
+    <string name="video_preparing">Bideoa prestatzen…</string>
     <string name="video_finishing">Amaitzen…</string>
     <string name="video_mode_clip">BIDEOA</string>
-    <string name="video_live_unavailable">Zuzenekoak inguruko mesh peer bat behar du (edo saio zifratu bat mezu zuzen batean)</string>
+    <string name="video_live_nobody_nearby">Ez dago inor inguruan zuzenekoa ikusteko. Horren ordez, klip bat grabatuko da.</string>
+    <string name="video_live_not_in_chat">Oraindik ezin da zuzenean eman txat honetan. Horren ordez, klip bat grabatuko da.</string>
     <string name="video_live_busy">%1$s zuzenean dago dagoeneko mesh sarean</string>
     <string name="video_quality_low">Baxua</string>
     <string name="video_quality_medium">Ertaina</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">Zuzenean emititu</string>
     <string name="media_tray_live_hint">Transmititu txat honetara</string>
     <string name="media_tray_clip_hint">Grabatu klip labur bat</string>
-    <string name="cd_send_photo">Bidali argazkia</string>
     <string name="cd_retake_photo">Berriro atera</string>
     <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
     <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>

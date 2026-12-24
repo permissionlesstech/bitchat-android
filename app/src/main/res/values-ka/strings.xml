@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">ამ ვიდეოს mesh-ისთვის მომზადება ვერ მოხერხდა</string>
     <string name="video_camera_failed">კამერა ან ვიდეო ენკოდერი მიუწვდომელია</string>
     <string name="video_trimmed">გრძელი ვიდეო შემოკლდა პირველ წუთამდე</string>
-    <string name="video_camera_permission">ჩაწერისთვის ან პირდაპირი ეთერისთვის საჭიროა კამერაზე წვდომა</string>
+    <string name="video_camera_permission">ფოტოებისა და ვიდეოების გადასაღებად საჭიროა კამერაზე წვდომა</string>
     <string name="video_grant_camera">კამერის დაშვება</string>
-    <string name="video_compressing">შეკუმშვა mesh-ისთვის…</string>
+    <string name="video_preparing">ვიდეო მზადდება…</string>
     <string name="video_finishing">სრულდება…</string>
     <string name="video_mode_clip">ვიდეო</string>
-    <string name="video_live_unavailable">პირდაპირ ეთერს სჭირდება ახლომდებარე mesh peer (ან დაშიფრული სესია პირად შეტყობინებაში)</string>
+    <string name="video_live_nobody_nearby">ახლომახლო არავინაა, ვინც პირდაპირ ეთერს უყურებს. ამის ნაცვლად ჩაიწერება კლიპი.</string>
+    <string name="video_live_not_in_chat">ამ ჩატში პირდაპირი ეთერი ჯერ შეუძლებელია. ამის ნაცვლად ჩაიწერება კლიპი.</string>
     <string name="video_live_busy">%1$s უკვე პირდაპირ ეთერშია mesh-ში</string>
     <string name="video_quality_low">დაბალი</string>
     <string name="video_quality_medium">საშუალო</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">პირდაპირი ეთერი</string>
     <string name="media_tray_live_hint">ტრანსლაცია ამ ჩატში</string>
     <string name="media_tray_clip_hint">ჩაწერეთ მოკლე კლიპი</string>
-    <string name="cd_send_photo">ფოტოს გაგზავნა</string>
     <string name="cd_retake_photo">თავიდან გადაღება</string>
     <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
     <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>

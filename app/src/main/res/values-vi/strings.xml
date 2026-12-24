@@ -1134,12 +1134,13 @@
     <string name="video_prepare_failed">Không thể chuẩn bị video này cho mesh</string>
     <string name="video_camera_failed">Camera hoặc bộ mã hóa video không khả dụng</string>
     <string name="video_trimmed">Video dài đã được cắt còn phút đầu tiên</string>
-    <string name="video_camera_permission">Cần quyền truy cập camera để quay hoặc phát trực tiếp</string>
+    <string name="video_camera_permission">Cần quyền truy cập camera để chụp ảnh và quay video</string>
     <string name="video_grant_camera">Cho phép camera</string>
-    <string name="video_compressing">Đang nén cho mesh…</string>
+    <string name="video_preparing">Đang chuẩn bị video…</string>
     <string name="video_finishing">Đang hoàn tất…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_unavailable">Phát trực tiếp cần một peer mesh ở gần (hoặc một phiên mã hóa trong tin nhắn riêng)</string>
+    <string name="video_live_nobody_nearby">Không có ai ở gần để xem trực tiếp. Thay vào đó sẽ quay một clip.</string>
+    <string name="video_live_not_in_chat">Chưa thể phát trực tiếp trong cuộc trò chuyện này. Thay vào đó sẽ quay một clip.</string>
     <string name="video_live_busy">%1$s đang phát trực tiếp trên mesh rồi</string>
     <string name="video_quality_low">Thấp</string>
     <string name="video_quality_medium">Trung bình</string>
@@ -1163,7 +1164,6 @@
     <string name="media_tray_go_live">Phát trực tiếp</string>
     <string name="media_tray_live_hint">Phát tới cuộc trò chuyện này</string>
     <string name="media_tray_clip_hint">Quay một đoạn ngắn</string>
-    <string name="cd_send_photo">Gửi ảnh</string>
     <string name="cd_retake_photo">Chụp lại</string>
     <string name="photo_capture_failed">Không thể chụp ảnh</string>
     <string name="cd_shutter">Chụp ảnh hoặc quay video</string>

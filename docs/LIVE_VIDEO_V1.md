@@ -236,9 +236,10 @@ media packets cannot recreate it.
 
 - **Capture surface.** The composer's "+" opens one tray and camera
   (`MediaCaptureSheet`) for photos and video. Tapping the shutter takes a
-  photo for review; holding it records video (slide to the lock to continue
-  hands-free), or VIDEO mode toggles on tap. Video streams live whenever a live
-  target exists and otherwise records a clip. The lens can flip mid-stream: the
+  photo; holding it records video (slide to the lock to continue hands-free),
+  or VIDEO mode toggles on tap. Video streams live whenever a live target exists
+  and otherwise records a clip. Photos and clips are reviewed before they are
+  kept. The lens can flip mid-stream: the
   encoder rescales whatever geometry and rotation the new lens delivers, so the
   wire format is unchanged. Front-lens frames are streamed unmirrored; only the
   sender's own preview (and captured selfie photos) are mirrored.
@@ -250,8 +251,10 @@ media packets cannot recreate it.
   photos only, and a video is never sent there by another route.
 - **Destination.** A photo, clip or stream goes to the conversation the tray was
   opened in, even if another one is on screen by the time it is ready. The top
-  of the camera names it. A stream or clip is sent when it stops; a video picked
-  from the gallery is transcoded first and waits above the message field.
+  of the camera names it. The recording of a stream is sent when it stops, as its
+  viewers have seen it. Photos and clips wait above the message field until the
+  user sends them, whether they come from the camera or the gallery; videos from
+  the gallery are transcoded first.
 
 ### Final file
 

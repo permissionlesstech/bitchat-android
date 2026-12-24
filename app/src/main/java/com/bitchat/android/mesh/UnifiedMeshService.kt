@@ -194,6 +194,8 @@ class UnifiedMeshService(
         when {
             isBleEnabled() -> bluetooth.sendFileBroadcast(file)
             else -> wifiService()?.sendFileBroadcast(file)
+                // There is no mesh at all to keep it, so it has to be sent again.
+                ?: file.encode()?.let { TransferProgressManager.fail(MeshPacketUtils.sha256Hex(it)) }
         }
     }
 

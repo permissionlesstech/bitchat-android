@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -78,6 +79,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -115,6 +117,7 @@ import com.bitchat.android.features.video.LiveVideoQuality
 import com.bitchat.android.ui.rememberPressScale
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import kotlin.math.min
@@ -202,6 +205,7 @@ internal fun TraySheet(
             .graphicsLayer { alpha = (1f - progress.value * 1.6f).coerceIn(0f, 1f) }
             .clip(PaperShapes.Sheet)
             .background(palette.paper)
+            .sheetEdge(palette)
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta ->
@@ -242,7 +246,7 @@ internal fun TraySheet(
                     icon = PaperIcons.Image,
                     title = stringResource(R.string.media_tray_gallery),
                     subtitle = stringResource(
-                        if (videoEnabled) R.string.media_tray_gallery_hint else R.string.reply_preview_photo
+                        if (videoEnabled) R.string.media_tray_gallery_hint else R.string.shared_media_photos
                     ),
                     onClick = onGallery,
                     modifier = Modifier.weight(1f)
@@ -264,6 +268,29 @@ internal fun TraySheet(
         }
     }
 }
+
+/** Tells the tray from a chat that is as black as it is. Only the top shows; the rest is off screen. */
+private fun Modifier.sheetEdge(palette: PaperPalette): Modifier =
+    if (!palette.useCardHairline) this else drawWithCache {
+        val stroke = 1.dp.toPx()
+        val radius = PaperShapes.Sheet.topStart.toPx(size, this)
+        val top = Path().apply {
+            moveTo(stroke / 2, size.height)
+            lineTo(stroke / 2, radius)
+            arcTo(Rect(stroke / 2, stroke / 2, 2 * radius, 2 * radius), 180f, 90f, false)
+            lineTo(size.width - radius, stroke / 2)
+            arcTo(Rect(size.width - 2 * radius, stroke / 2, size.width - stroke / 2, 2 * radius), 270f, 90f, false)
+            lineTo(size.width - stroke / 2, size.height)
+        }
+        // Down the sides it would only frame the screen, so it runs out below the corners.
+        val brush = Brush.verticalGradient(
+            0f to palette.hairline, 0.5f to palette.hairline, 1f to Color.Transparent, endY = 2 * radius
+        )
+        onDrawWithContent {
+            drawContent()
+            drawPath(top, brush, style = Stroke(stroke))
+        }
+    }
 
 /** One thing to attach: a bare glyph over its name, on a card of its own. */
 @Composable
@@ -656,7 +683,8 @@ internal fun StageChrome(
     captureHasAudio: Boolean,
     clipProgress: Float,
     flipTurns: Float,
-    sendingPhoto: Boolean,
+    keepingDraft: Boolean,
+    hasCamera: Boolean,
     onBack: () -> Unit,
     onMic: () -> Unit,
     onFlip: () -> Unit,
@@ -665,9 +693,7 @@ internal fun StageChrome(
     onShutter: (ShutterGesture) -> Unit,
     onHoldDrag: (Float) -> Unit,
     onRetake: () -> Unit,
-    /** Private chats and channels send in orange, like the composer. */
-    accentedSend: Boolean,
-    onSendPhoto: () -> Unit,
+    onKeep: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -676,7 +702,7 @@ internal fun StageChrome(
     val reviewing = phase == CapturePhase.REVIEW
     Box(modifier = modifier) {
         // Top bar: close on the left, who gets the picture in the middle, microphone on the right
-        // for video. A recording is sent as soon as it stops, so its recipient stays in view.
+        // for video. A live stream is seen at once, so its recipient stays in view.
         Box(
             modifier = Modifier
                 .offset { IntOffset(0, topInset.roundToInt()) }
@@ -728,7 +754,7 @@ internal fun StageChrome(
         ) {
             Crossfade(targetState = reviewing, animationSpec = tween(BitchatMotion.STANDARD_MS), label = "band") { review ->
                 if (review) {
-                    ReviewControls(sending = sendingPhoto, accented = accentedSend, onRetake = onRetake, onSend = onSendPhoto)
+                    ReviewControls(keeping = keepingDraft, onRetake = onRetake, onKeep = onKeep)
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         ShutterRow(
@@ -740,6 +766,7 @@ internal fun StageChrome(
                             clipProgress = clipProgress,
                             lockDistance = geometry.lockDistance,
                             flipTurns = flipTurns,
+                            hasCamera = hasCamera,
                             onGallery = onGallery,
                             onFlip = onFlip,
                             onShutter = onShutter,
@@ -758,7 +785,7 @@ internal fun StageChrome(
                         Spacer(Modifier.height(2.dp))
                         val hint = when {
                             hold == HoldState.HOLDING && recording -> stringResource(R.string.camera_hint_lock)
-                            !idle -> ""
+                            !idle || !hasCamera -> ""
                             mode == CameraMode.PHOTO -> if (videoEnabled) stringResource(R.string.camera_hint_hold) else ""
                             liveAvailable -> stringResource(quality.hintRes())
                             else -> liveUnavailableText
@@ -796,6 +823,7 @@ private fun ShutterRow(
     clipProgress: Float,
     lockDistance: Float,
     flipTurns: Float,
+    hasCamera: Boolean,
     onGallery: () -> Unit,
     onFlip: () -> Unit,
     onShutter: (ShutterGesture) -> Unit,
@@ -840,7 +868,8 @@ private fun ShutterRow(
             lockDistancePx = lockDistance,
             contentDescription = stringResource(if (recording) R.string.cd_stop_recording else R.string.cd_shutter),
             onGesture = onShutter,
-            onHoldDrag = onHoldDrag
+            onHoldDrag = onHoldDrag,
+            hasCamera = hasCamera
         )
         Box(Modifier.size(SideButtonSize), contentAlignment = Alignment.Center) {
             Crossfade(targetState = holding, animationSpec = tween(BitchatMotion.STANDARD_MS), label = "rightSlot") { showLock ->
@@ -854,7 +883,7 @@ private fun ShutterRow(
                         )
                     }
                 } else {
-                    val canFlip = phase == CapturePhase.IDLE || phase == CapturePhase.RUNNING
+                    val canFlip = hasCamera && (phase == CapturePhase.IDLE || phase == CapturePhase.RUNNING)
                     ViewerButton(
                         icon = PaperIcons.SwitchCamera,
                         contentDescription = stringResource(R.string.cd_switch_camera),
@@ -922,9 +951,8 @@ private fun ModeTab(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ReviewControls(sending: Boolean, accented: Boolean, onRetake: () -> Unit, onSend: () -> Unit) {
+private fun ReviewControls(keeping: Boolean, onRetake: () -> Unit, onKeep: () -> Unit) {
     val palette = LocalPaperPalette.current
-    val onContainer = if (accented) palette.onAccentOrange else palette.onAction
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -934,24 +962,25 @@ private fun ReviewControls(sending: Boolean, accented: Boolean, onRetake: () -> 
             text = stringResource(R.string.cd_retake_photo),
             onClick = onRetake,
             style = PaperButtonStyle.Text,
-            enabled = !sending,
+            enabled = !keeping,
             leadingIcon = PaperIcons.RotateCcw,
             modifier = Modifier.align(Alignment.CenterStart)
         )
         Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
             PaperIconButton(
-                icon = PaperIcons.ArrowUp,
-                contentDescription = stringResource(R.string.cd_send_photo),
-                onClick = onSend,
+                // A check rather than the arrow: it goes above the field, where it can still be left out.
+                icon = PaperIcons.Check,
+                contentDescription = stringResource(R.string.cd_attach),
+                onClick = onKeep,
                 size = 76.dp,
                 iconSize = 32.dp,
                 filled = true,
-                enabled = !sending,
-                container = if (accented) palette.accentOrange else palette.action,
-                tint = if (sending) Color.Transparent else onContainer
+                enabled = !keeping,
+                container = palette.action,
+                tint = if (keeping) Color.Transparent else palette.onAction
             )
-            if (sending) {
-                CircularProgressIndicator(color = onContainer, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
+            if (keeping) {
+                CircularProgressIndicator(color = palette.onAction, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
             }
         }
     }

@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">Bu video mesh için hazırlanamadı</string>
     <string name="video_camera_failed">Kamera veya video kodlayıcı kullanılamıyor</string>
     <string name="video_trimmed">Uzun video ilk dakikasına kırpıldı</string>
-    <string name="video_camera_permission">Kayıt yapmak veya canlı yayına geçmek için kamera erişimi gerekiyor</string>
+    <string name="video_camera_permission">Fotoğraf ve video çekmek için kamera erişimi gerekiyor</string>
     <string name="video_grant_camera">Kameraya izin ver</string>
-    <string name="video_compressing">Mesh için sıkıştırılıyor…</string>
+    <string name="video_preparing">Video hazırlanıyor…</string>
     <string name="video_finishing">Tamamlanıyor…</string>
     <string name="video_mode_clip">VİDEO</string>
-    <string name="video_live_unavailable">Canlı yayın için yakında bir mesh eşi (veya özel mesajda şifreli bir oturum) gerekir</string>
+    <string name="video_live_nobody_nearby">Yakında canlı izleyecek kimse yok. Bunun yerine bir klip kaydedilecek.</string>
+    <string name="video_live_not_in_chat">Bu sohbette henüz canlı yayın yapılamıyor. Bunun yerine bir klip kaydedilecek.</string>
     <string name="video_live_busy">%1$s zaten mesh\'te canlı yayında</string>
     <string name="video_quality_low">Düşük</string>
     <string name="video_quality_medium">Orta</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">Canlı yayına geç</string>
     <string name="media_tray_live_hint">Bu sohbete yayın yap</string>
     <string name="media_tray_clip_hint">Kısa bir klip kaydet</string>
-    <string name="cd_send_photo">Fotoğrafı gönder</string>
     <string name="cd_retake_photo">Yeniden çek</string>
     <string name="photo_capture_failed">Fotoğraf çekilemedi</string>
     <string name="cd_shutter">Fotoğraf çek veya video kaydet</string>

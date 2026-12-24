@@ -1156,12 +1156,13 @@
     <string name="video_prepare_failed">לא ניתן היה להכין את הסרטון הזה עבור ה-mesh</string>
     <string name="video_camera_failed">המצלמה או מקודד הווידאו אינם זמינים</string>
     <string name="video_trimmed">סרטון ארוך קוצר לדקה הראשונה שלו</string>
-    <string name="video_camera_permission">נדרשת גישה למצלמה כדי להקליט או לשדר בשידור חי</string>
+    <string name="video_camera_permission">נדרשת גישה למצלמה כדי לצלם תמונות וסרטונים</string>
     <string name="video_grant_camera">אפשר גישה למצלמה</string>
-    <string name="video_compressing">דוחס עבור ה-mesh…</string>
+    <string name="video_preparing">הסרטון בהכנה…</string>
     <string name="video_finishing">מסיים…</string>
     <string name="video_mode_clip">וידאו</string>
-    <string name="video_live_unavailable">שידור חי דורש עמית mesh בקרבת מקום (או סשן מוצפן בהודעה פרטית)</string>
+    <string name="video_live_nobody_nearby">אין אף אחד בקרבת מקום שיכול לצפות בשידור חי. במקום זאת יוקלט קליפ.</string>
+    <string name="video_live_not_in_chat">עדיין אי אפשר לשדר בשידור חי בצ׳אט הזה. במקום זאת יוקלט קליפ.</string>
     <string name="video_live_busy">%1$s כבר בשידור חי ב-mesh</string>
     <string name="video_quality_low">נמוכה</string>
     <string name="video_quality_medium">בינונית</string>
@@ -1185,7 +1186,6 @@
     <string name="media_tray_go_live">שידור חי</string>
     <string name="media_tray_live_hint">שידור לצ׳אט הזה</string>
     <string name="media_tray_clip_hint">הקלטת קליפ קצר</string>
-    <string name="cd_send_photo">שליחת התמונה</string>
     <string name="cd_retake_photo">צילום מחדש</string>
     <string name="photo_capture_failed">לא ניתן היה לצלם</string>
     <string name="cd_shutter">צילום תמונה או הקלטת וידאו</string>

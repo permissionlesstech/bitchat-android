@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">Tsy voaomana ho an\'ny mesh ity horonan-tsary ity</string>
     <string name="video_camera_failed">Tsy misy ny fakan-tsary na ny encoder horonan-tsary</string>
     <string name="video_trimmed">Notapahina ho minitra voalohany ilay horonan-tsary lava</string>
-    <string name="video_camera_permission">Ilaina ny fidirana amin\'ny fakan-tsary mba handraketana na handefasana mivantana</string>
+    <string name="video_camera_permission">Ilaina ny fidirana amin’ny fakan-tsary mba haka sary sy horonan-tsary</string>
     <string name="video_grant_camera">Avelao ny fakan-tsary</string>
-    <string name="video_compressing">Mampihena ny habeny ho an\'ny mesh…</string>
+    <string name="video_preparing">Manomana ny horonan-tsary…</string>
     <string name="video_finishing">Mamarana…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_unavailable">Mila peer mesh akaiky ny mivantana (na fivoriana voaro amin\'ny hafatra mivantana)</string>
+    <string name="video_live_nobody_nearby">Tsy misy olona akaiky afaka mijery mivantana. Horonan-tsary fohy no horaketina.</string>
+    <string name="video_live_not_in_chat">Mbola tsy azo atao ny mivantana amin’ity resaka ity. Horonan-tsary fohy no horaketina.</string>
     <string name="video_live_busy">Efa mandefa mivantana ao amin\'ny mesh i %1$s</string>
     <string name="video_quality_low">Ambany</string>
     <string name="video_quality_medium">Antonony</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">Mandefa mivantana</string>
     <string name="media_tray_live_hint">Alefaso amin\'ity resaka ity</string>
     <string name="media_tray_clip_hint">Mandraketa horonan-tsary fohy</string>
-    <string name="cd_send_photo">Alefaso ny sary</string>
     <string name="cd_retake_photo">Avereno alaina</string>
     <string name="photo_capture_failed">Tsy afaka naka ny sary</string>
     <string name="cd_shutter">Maka sary na mandrakitra horonan-tsary</string>

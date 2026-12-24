@@ -810,8 +810,8 @@ fun PrivateChatSheet(
                                         forceScrollToBottom = !forceScrollToBottom
                                     }
                                 },
-                                onSendCaptured = { peer, channel, captured ->
-                                    viewModel.sendCaptured(peer, channel, captured) {
+                                onStreamEnded = { peer, channel, path ->
+                                    viewModel.sendStreamRecording(peer, channel, path) {
                                         forceScrollToBottom = !forceScrollToBottom
                                     }
                                 },

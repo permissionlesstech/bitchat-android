@@ -362,8 +362,11 @@ fun MessageInput(
     focusRequestKey: Any? = null,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
-    /** Gets the chat the camera was opened in, which may no longer be this one. */
-    onSendCaptured: (peerID: String?, channel: String?, ComposerAttachment) -> Unit = { _, _, _ -> },
+    // Both get the chat the camera was opened in, which may no longer be this one.
+    /** Gets the recording of a live stream once it is over. */
+    onStreamEnded: (peerID: String?, channel: String?, path: String) -> Unit = { _, _, _ -> },
+    /** Gets a photo or clip from the camera, to wait above the field. */
+    onAttach: (peerID: String?, channel: String?, ComposerAttachment) -> Unit = { _, _, _ -> },
     selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
@@ -400,7 +403,8 @@ fun MessageInput(
             videoActions = videoActions,
             canSendFiles = canSendFiles,
             startInCamera = startInCamera,
-            onCaptured = onSendCaptured,
+            onAttach = onAttach,
+            onStreamEnded = onStreamEnded,
             onPickFromGallery = attachmentPicker.pickFromGallery,
             onPickFile = attachmentPicker.pickFile,
             onClose = { captureStartsInCamera = null }

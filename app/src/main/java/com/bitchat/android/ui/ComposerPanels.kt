@@ -96,8 +96,11 @@ internal fun <T : Any> ComposerPanel(content: T?, body: @Composable (T) -> Unit)
     }
 }
 
-/** What [ComposerAttachmentCard] shows: the attachment, or null while it is still being prepared. */
-internal data class ShownAttachment(val attachment: ComposerAttachment?)
+/**
+ * What [ComposerAttachmentCard] shows: the attachment, or null while it is still being prepared.
+ * [preparing] then says what it will be, once that is known.
+ */
+internal data class ShownAttachment(val attachment: ComposerAttachment?, val preparing: AttachmentKind? = null)
 
 /** The photo, video or file about to be sent, and who gets it. */
 @Composable
@@ -137,7 +140,10 @@ internal fun ComposerAttachmentCard(
                         val file = File(attachment.path)
                         "${file.name} · ${FileUtils.formatFileSize(file.length())}"
                     }
-                    null -> stringResource(R.string.remote_media_loading)
+                    null -> stringResource(
+                        if (shown.preparing == AttachmentKind.Video) R.string.video_preparing
+                        else R.string.remote_media_loading
+                    )
                 },
                 style = MaterialTheme.typography.titleSmall,
                 color = palette.ink,

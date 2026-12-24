@@ -1189,12 +1189,13 @@
     <string name="video_prepare_failed">تعذّر تجهيز هذا الفيديو لشبكة mesh</string>
     <string name="video_camera_failed">الكاميرا أو مُرمِّز الفيديو غير متاح</string>
     <string name="video_trimmed">تم قص الفيديو الطويل إلى دقيقته الأولى</string>
-    <string name="video_camera_permission">يلزم الوصول إلى الكاميرا للتسجيل أو البث المباشر</string>
+    <string name="video_camera_permission">يلزم الوصول إلى الكاميرا لالتقاط الصور والفيديوهات</string>
     <string name="video_grant_camera">السماح بالكاميرا</string>
-    <string name="video_compressing">جارٍ الضغط لشبكة mesh…</string>
+    <string name="video_preparing">جارٍ تجهيز الفيديو…</string>
     <string name="video_finishing">جارٍ الإنهاء…</string>
     <string name="video_mode_clip">فيديو</string>
-    <string name="video_live_unavailable">يتطلب البث المباشر نظيرًا قريبًا على شبكة mesh (أو جلسة مشفرة في رسالة مباشرة)</string>
+    <string name="video_live_nobody_nearby">لا أحد بالقرب لمشاهدة البث المباشر. سيُسجَّل مقطع بدلًا من ذلك.</string>
+    <string name="video_live_not_in_chat">البث المباشر غير ممكن في هذه المحادثة بعد. سيُسجَّل مقطع بدلًا من ذلك.</string>
     <string name="video_live_busy">%1$s في بث مباشر بالفعل على mesh</string>
     <string name="video_quality_low">منخفضة</string>
     <string name="video_quality_medium">متوسطة</string>
@@ -1218,7 +1219,6 @@
     <string name="media_tray_go_live">ابدأ البث المباشر</string>
     <string name="media_tray_live_hint">بث إلى هذه المحادثة</string>
     <string name="media_tray_clip_hint">سجّل مقطعًا قصيرًا</string>
-    <string name="cd_send_photo">إرسال الصورة</string>
     <string name="cd_retake_photo">إعادة الالتقاط</string>
     <string name="photo_capture_failed">تعذّر التقاط الصورة</string>
     <string name="cd_shutter">التقط صورة أو سجّل فيديو</string>

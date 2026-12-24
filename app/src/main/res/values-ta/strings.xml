@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">இந்த வீடியோவை mesh-க்குத் தயார் செய்ய முடியவில்லை</string>
     <string name="video_camera_failed">கேமரா அல்லது வீடியோ என்கோடர் கிடைக்கவில்லை</string>
     <string name="video_trimmed">நீண்ட வீடியோ அதன் முதல் நிமிடத்திற்குக் குறைக்கப்பட்டது</string>
-    <string name="video_camera_permission">பதிவு செய்ய அல்லது நேரலைக்குச் செல்ல கேமரா அணுகல் தேவை</string>
+    <string name="video_camera_permission">புகைப்படங்களும் வீடியோக்களும் எடுக்க கேமரா அணுகல் தேவை</string>
     <string name="video_grant_camera">கேமராவை அனுமதி</string>
-    <string name="video_compressing">mesh-க்காகச் சுருக்குகிறது…</string>
+    <string name="video_preparing">வீடியோ தயாராகிறது…</string>
     <string name="video_finishing">முடிக்கிறது…</string>
     <string name="video_mode_clip">வீடியோ</string>
-    <string name="video_live_unavailable">நேரலைக்கு அருகிலுள்ள mesh பியர் (அல்லது தனிப்பட்ட செய்தியில் மறைகுறியாக்கப்பட்ட அமர்வு) தேவை</string>
+    <string name="video_live_nobody_nearby">நேரலையைப் பார்க்க அருகில் யாரும் இல்லை. அதற்குப் பதிலாக ஒரு கிளிப் பதிவாகும்.</string>
+    <string name="video_live_not_in_chat">இந்த அரட்டையில் இன்னும் நேரலை சாத்தியமில்லை. அதற்குப் பதிலாக ஒரு கிளிப் பதிவாகும்.</string>
     <string name="video_live_busy">%1$s ஏற்கனவே mesh-இல் நேரலையில் உள்ளார்</string>
     <string name="video_quality_low">குறைவு</string>
     <string name="video_quality_medium">நடுத்தரம்</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">நேரலைக்குச் செல்</string>
     <string name="media_tray_live_hint">இந்த அரட்டைக்கு ஒளிபரப்பு</string>
     <string name="media_tray_clip_hint">ஒரு சிறிய கிளிப்பைப் பதிவுசெய்</string>
-    <string name="cd_send_photo">புகைப்படத்தை அனுப்பு</string>
     <string name="cd_retake_photo">மீண்டும் எடு</string>
     <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
     <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>

@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">Hindi maihanda ang video na ito para sa mesh</string>
     <string name="video_camera_failed">Hindi available ang camera o video encoder</string>
     <string name="video_trimmed">Pinutol ang mahabang video sa unang minuto nito</string>
-    <string name="video_camera_permission">Kailangan ng access sa camera para mag-record o mag-live</string>
+    <string name="video_camera_permission">Kailangan ng access sa camera para kumuha ng mga larawan at video</string>
     <string name="video_grant_camera">Payagan ang camera</string>
-    <string name="video_compressing">Kino-compress para sa mesh…</string>
+    <string name="video_preparing">Inihahanda ang video…</string>
     <string name="video_finishing">Tinatapos…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_unavailable">Kailangan ng live ng kalapit na mesh peer (o naka-encrypt na session sa isang direct message)</string>
+    <string name="video_live_nobody_nearby">Walang malapit na makakapanood nang live. Magre-record na lang ng clip.</string>
+    <string name="video_live_not_in_chat">Hindi pa puwedeng mag-live sa chat na ito. Magre-record na lang ng clip.</string>
     <string name="video_live_busy">Naka-live na si %1$s sa mesh</string>
     <string name="video_quality_low">Mababa</string>
     <string name="video_quality_medium">Katamtaman</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">Mag-live</string>
     <string name="media_tray_live_hint">Mag-stream sa chat na ito</string>
     <string name="media_tray_clip_hint">Mag-record ng maikling clip</string>
-    <string name="cd_send_photo">Ipadala ang larawan</string>
     <string name="cd_retake_photo">Kunan muli</string>
     <string name="photo_capture_failed">Hindi makakuha ng larawan</string>
     <string name="cd_shutter">Kumuha ng larawan o mag-record ng video</string>

@@ -1156,12 +1156,13 @@
     <string name="video_prepare_failed">Impossible de préparer cette vidéo pour le mesh</string>
     <string name="video_camera_failed">Caméra ou encodeur vidéo indisponible</string>
     <string name="video_trimmed">Vidéo longue raccourcie à sa première minute</string>
-    <string name="video_camera_permission">L’accès à la caméra est nécessaire pour enregistrer ou passer en direct</string>
+    <string name="video_camera_permission">L’accès à la caméra est nécessaire pour prendre des photos et des vidéos</string>
     <string name="video_grant_camera">Autoriser la caméra</string>
-    <string name="video_compressing">Compression pour le mesh…</string>
+    <string name="video_preparing">Préparation de la vidéo…</string>
     <string name="video_finishing">Finalisation…</string>
     <string name="video_mode_clip">VIDÉO</string>
-    <string name="video_live_unavailable">Le direct nécessite un pair mesh à proximité (ou une session chiffrée en message privé)</string>
+    <string name="video_live_nobody_nearby">Personne à proximité pour regarder en direct. Un clip sera enregistré à la place.</string>
+    <string name="video_live_not_in_chat">Le direct n’est pas encore possible dans cette discussion. Un clip sera enregistré à la place.</string>
     <string name="video_live_busy">%1$s est déjà en direct sur le mesh</string>
     <string name="video_quality_low">Basse</string>
     <string name="video_quality_medium">Moyenne</string>
@@ -1185,7 +1186,6 @@
     <string name="media_tray_go_live">Passer en direct</string>
     <string name="media_tray_live_hint">Diffuser dans cette discussion</string>
     <string name="media_tray_clip_hint">Enregistrer un court clip</string>
-    <string name="cd_send_photo">Envoyer la photo</string>
     <string name="cd_retake_photo">Reprendre</string>
     <string name="photo_capture_failed">Impossible de prendre la photo</string>
     <string name="cd_shutter">Prendre une photo ou enregistrer une vidéo</string>

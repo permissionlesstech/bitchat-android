@@ -1156,12 +1156,13 @@
     <string name="video_prepare_failed">No se pudo preparar este video para la red mesh</string>
     <string name="video_camera_failed">Cámara o codificador de video no disponible</string>
     <string name="video_trimmed">Video largo recortado a su primer minuto</string>
-    <string name="video_camera_permission">Se necesita acceso a la cámara para grabar o transmitir en vivo</string>
+    <string name="video_camera_permission">Se necesita acceso a la cámara para hacer fotos y vídeos</string>
     <string name="video_grant_camera">Permitir cámara</string>
-    <string name="video_compressing">Comprimiendo para la red mesh…</string>
+    <string name="video_preparing">Preparando el vídeo…</string>
     <string name="video_finishing">Finalizando…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_unavailable">La transmisión en vivo necesita un peer mesh cercano (o una sesión cifrada en un mensaje directo)</string>
+    <string name="video_live_nobody_nearby">No hay nadie cerca que pueda verte en vivo. Se grabará un clip.</string>
+    <string name="video_live_not_in_chat">Aún no se puede transmitir en vivo en este chat. Se grabará un clip.</string>
     <string name="video_live_busy">%1$s ya está en vivo en la red mesh</string>
     <string name="video_quality_low">Baja</string>
     <string name="video_quality_medium">Media</string>
@@ -1185,7 +1186,6 @@
     <string name="media_tray_go_live">Emitir en directo</string>
     <string name="media_tray_live_hint">Transmitir a este chat</string>
     <string name="media_tray_clip_hint">Graba un clip corto</string>
-    <string name="cd_send_photo">Enviar foto</string>
     <string name="cd_retake_photo">Repetir</string>
     <string name="photo_capture_failed">No se pudo tomar la foto</string>
     <string name="cd_shutter">Tomar una foto o grabar vídeo</string>

@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">यो भिडियो mesh का लागि तयार गर्न सकिएन</string>
     <string name="video_camera_failed">क्यामेरा वा भिडियो इन्कोडर उपलब्ध छैन</string>
     <string name="video_trimmed">लामो भिडियोलाई पहिलो मिनेटसम्म काटियो</string>
-    <string name="video_camera_permission">रेकर्ड गर्न वा लाइभ जान क्यामेरा पहुँच आवश्यक छ</string>
+    <string name="video_camera_permission">फोटो र भिडियो खिच्न क्यामेरा पहुँच आवश्यक छ</string>
     <string name="video_grant_camera">क्यामेरा अनुमति दिनुहोस्</string>
-    <string name="video_compressing">mesh का लागि कम्प्रेस गर्दै…</string>
+    <string name="video_preparing">भिडियो तयार हुँदै छ…</string>
     <string name="video_finishing">सम्पन्न गर्दै…</string>
     <string name="video_mode_clip">भिडियो</string>
-    <string name="video_live_unavailable">लाइभका लागि नजिकको mesh पियर (वा निजी सन्देशमा इन्क्रिप्टेड सत्र) आवश्यक छ</string>
+    <string name="video_live_nobody_nearby">लाइभ हेर्न नजिकै कोही छैन। यसको सट्टा क्लिप रेकर्ड हुनेछ।</string>
+    <string name="video_live_not_in_chat">यो च्याटमा अहिले लाइभ सम्भव छैन। यसको सट्टा क्लिप रेकर्ड हुनेछ।</string>
     <string name="video_live_busy">%1$s पहिले नै mesh मा लाइभ हुनुहुन्छ</string>
     <string name="video_quality_low">न्यून</string>
     <string name="video_quality_medium">मध्यम</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">लाइभ जानुहोस्</string>
     <string name="media_tray_live_hint">यो च्याटमा स्ट्रिम गर्नुहोस्</string>
     <string name="media_tray_clip_hint">छोटो क्लिप रेकर्ड गर्नुहोस्</string>
-    <string name="cd_send_photo">फोटो पठाउनुहोस्</string>
     <string name="cd_retake_photo">फेरि खिच्नुहोस्</string>
     <string name="photo_capture_failed">फोटो खिच्न सकिएन</string>
     <string name="cd_shutter">फोटो खिच्नुहोस् वा भिडियो रेकर्ड गर्नुहोस्</string>

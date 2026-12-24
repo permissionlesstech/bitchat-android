@@ -1145,12 +1145,13 @@
     <string name="video_prepare_failed">اس ویڈیو کو mesh کے لیے تیار نہیں کیا جا سکا</string>
     <string name="video_camera_failed">کیمرا یا ویڈیو انکوڈر دستیاب نہیں</string>
     <string name="video_trimmed">لمبی ویڈیو کو اس کے پہلے منٹ تک مختصر کر دیا گیا</string>
-    <string name="video_camera_permission">ریکارڈ کرنے یا لائیو جانے کے لیے کیمرے تک رسائی درکار ہے</string>
+    <string name="video_camera_permission">تصاویر اور ویڈیوز بنانے کے لیے کیمرے تک رسائی درکار ہے</string>
     <string name="video_grant_camera">کیمرے کی اجازت دیں</string>
-    <string name="video_compressing">mesh کے لیے کمپریس ہو رہی ہے…</string>
+    <string name="video_preparing">ویڈیو تیار ہو رہی ہے…</string>
     <string name="video_finishing">مکمل ہو رہا ہے…</string>
     <string name="video_mode_clip">ویڈیو</string>
-    <string name="video_live_unavailable">لائیو کے لیے قریبی mesh پیئر (یا نجی پیغام میں خفیہ کردہ سیشن) درکار ہے</string>
+    <string name="video_live_nobody_nearby">لائیو دیکھنے کے لیے قریب کوئی نہیں۔ اس کے بجائے ایک کلپ ریکارڈ ہوگی۔</string>
+    <string name="video_live_not_in_chat">اس چیٹ میں ابھی لائیو ممکن نہیں۔ اس کے بجائے ایک کلپ ریکارڈ ہوگی۔</string>
     <string name="video_live_busy">%1$s پہلے ہی mesh پر لائیو ہے</string>
     <string name="video_quality_low">کم</string>
     <string name="video_quality_medium">درمیانہ</string>
@@ -1174,7 +1175,6 @@
     <string name="media_tray_go_live">لائیو جائیں</string>
     <string name="media_tray_live_hint">اس چیٹ میں سٹریم کریں</string>
     <string name="media_tray_clip_hint">ایک مختصر کلپ ریکارڈ کریں</string>
-    <string name="cd_send_photo">تصویر بھیجیں</string>
     <string name="cd_retake_photo">دوبارہ لیں</string>
     <string name="photo_capture_failed">تصویر نہیں لی جا سکی</string>
     <string name="cd_shutter">تصویر لیں یا ویڈیو ریکارڈ کریں</string>
