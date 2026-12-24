@@ -5,6 +5,14 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.bitchat.android.R
 import com.bitchat.android.bridge.BridgeUiState
+import com.bitchat.android.chat.CommandSuggestion
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.canonicalNicknameBase
+import com.bitchat.android.chat.disambiguatedGeohashDisplayName
+import com.bitchat.android.chat.disambiguatedMeshDisplayName
+import com.bitchat.android.chat.duplicateGeohashBaseNames
+import com.bitchat.android.chat.duplicateMeshBaseNames
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.groups.BitchatGroup
 import java.util.Locale
 

@@ -6,6 +6,7 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.annotation.StringRes
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 import com.bitchat.android.nostr.placefeed.PlaceFeedError
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.focus.onFocusChanged
@@ -47,9 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,13 +75,11 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
-import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
 import com.bitchat.android.nostr.placefeed.PostExpiry
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart

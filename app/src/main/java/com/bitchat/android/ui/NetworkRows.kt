@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.util.RtlBidiHelper
 import java.util.Date
 import android.text.format.DateUtils

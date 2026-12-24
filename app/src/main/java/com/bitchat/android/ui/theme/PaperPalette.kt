@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.model.PeerIdentity
 
 /**
  * Colour tokens for the Android phone client across its four themes:

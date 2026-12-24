@@ -3,7 +3,7 @@ package com.bitchat.android.nostr
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.bitchat.android.ui.ChatState
+import com.bitchat.android.chat.ChatState
 import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope

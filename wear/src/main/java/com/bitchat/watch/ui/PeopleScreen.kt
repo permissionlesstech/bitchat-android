@@ -33,10 +33,10 @@ import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
-import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens

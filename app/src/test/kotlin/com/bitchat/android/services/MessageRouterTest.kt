@@ -15,7 +15,6 @@ import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrTransport
-import com.bitchat.android.services.DataManager
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.security.KeyStoreException

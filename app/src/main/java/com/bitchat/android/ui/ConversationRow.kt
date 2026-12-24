@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.ConversationSummary
+import com.bitchat.android.chat.DirectMessageTransport
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +48,7 @@ import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette

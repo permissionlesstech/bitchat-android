@@ -4,6 +4,7 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -99,7 +100,6 @@ import com.bitchat.android.onboarding.NearbyStatus
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.NearbyOffCard
-import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette

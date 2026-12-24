@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.QrScan
+import com.bitchat.android.chat.VerificationHandler
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService

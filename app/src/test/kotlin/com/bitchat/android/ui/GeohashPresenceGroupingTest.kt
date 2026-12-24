@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.disambiguatedGeohashDisplayName
+import com.bitchat.android.chat.duplicateGeohashBaseNames
+import com.bitchat.android.chat.geohashIdentitySuffix
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

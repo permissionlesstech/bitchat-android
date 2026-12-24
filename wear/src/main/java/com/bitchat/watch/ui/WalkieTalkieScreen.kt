@@ -93,6 +93,7 @@ import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.VoiceRecorder
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.walkie.WalkieOutcome
 import com.bitchat.android.ui.walkie.WalkieReadiness
@@ -103,7 +104,6 @@ import com.bitchat.android.ui.walkie.WalkieTransmitter
 import com.bitchat.android.ui.walkie.asWalkieRecorder
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
-import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer

@@ -17,17 +17,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.canonicalNicknameBase
+import com.bitchat.android.chat.duplicateGeohashBaseNames
+import com.bitchat.android.chat.geohashIdentitySuffix
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.R
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import java.util.*
-
-data class GeoPerson(
-    val id: String,           // pubkey hex (lowercased) - matches iOS
-    val displayName: String,  // nickname with #suffix - matches iOS
-    val lastSeen: Date        // activity timestamp - matches iOS
-)
 
 /** The people of the selected location channel, ready to list. */
 @Immutable
@@ -182,38 +181,6 @@ internal data class GeohashPeopleSections(
     val onLocation: List<GeoPerson>,
     val teleportedIn: List<GeoPerson>
 )
-
-/**
- * Names that require a short identity suffix, calculated across both people sections.
- *
- * Matching is case-insensitive to mirror geohash chat's nickname collision handling.
- */
-internal fun duplicateGeohashBaseNames(people: List<GeoPerson>): Set<String> =
-    people
-        .groupingBy { canonicalNicknameBase(it.displayName) }
-        .eachCount()
-        .filterValues { it > 1 }
-        .keys
-
-/**
- * The same `#abcd` disambiguator used by geohash chat.
- *
- * Presence rows normally carry only a base nickname, so derive the suffix from the full Nostr
- * public key when a collision exists. Announced suffixes cannot override that identity.
- */
-internal fun geohashIdentitySuffix(person: GeoPerson, showHashSuffix: Boolean): String {
-    if (!showHashSuffix) return ""
-    return "#${person.id.takeLast(4)}"
-}
-
-internal fun disambiguatedGeohashDisplayName(
-    person: GeoPerson,
-    duplicateBaseNames: Set<String>,
-): String {
-    val baseName = splitSuffix(person.displayName.trim()).first
-    val showSuffix = canonicalNicknameBase(baseName) in duplicateBaseNames
-    return baseName + geohashIdentitySuffix(person, showSuffix)
-}
 
 /**
  * Split announced identities by how they entered this geohash. Bare `anon` heartbeat identities

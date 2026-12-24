@@ -1,6 +1,9 @@
 package com.bitchat.android.ui
 
 import androidx.activity.compose.LocalActivity
+import com.bitchat.android.chat.actionLineOf
+import com.bitchat.android.features.cashu.CashuTokenDecoder
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.replies.SwipeToReply
 import androidx.compose.runtime.snapshots.Snapshot
@@ -87,7 +90,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -152,8 +154,6 @@ import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.PaperType
 import java.text.SimpleDateFormat
 
-
-// VoiceNotePlayer moved to com.bitchat.android.ui.media.VoiceNotePlayer
 
 /**
  * Message display components for ChatScreen
@@ -1607,10 +1607,6 @@ private fun messagePreviewForAccessibility(context: Context, message: BitchatMes
             getStringOrFallback(context, R.string.cd_file, "File")
     }.ifBlank { "…" }
 }
-
-/** What a person is called when nobody told us their name. */
-internal fun unknownPersonLabel(context: Context): String =
-    getStringOrFallback(context, R.string.unknown, "Unknown")
 
 private fun getStringOrFallback(
     context: Context,

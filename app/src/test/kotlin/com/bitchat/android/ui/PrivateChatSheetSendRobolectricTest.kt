@@ -1,13 +1,13 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.session.ConversationDeletionNotice
+import com.bitchat.android.chat.session.ConversationDirectory
+import com.bitchat.android.chat.session.MessageSender
+import com.bitchat.android.chat.session.PublicTimeline
 import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertFalse
-import com.bitchat.android.ui.session.PublicTimeline
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.GroupIds
-import com.bitchat.android.ui.session.MessageSender
-import com.bitchat.android.ui.session.ConversationDirectory
-import com.bitchat.android.ui.session.ConversationDeletionNotice
 import org.junit.Assert.assertTrue
 import java.util.Date
 import com.bitchat.android.model.DeliveryStatus
@@ -434,7 +434,7 @@ class PrivateChatSheetSendRobolectricTest {
             val sessionField = ChatViewModel::class.java.getDeclaredField("privateChatSession").apply {
                 isAccessible = true
             }
-            val privateChatSession = sessionField.get(viewModel) as com.bitchat.android.ui.session.PrivateChatSession
+            val privateChatSession = sessionField.get(viewModel) as com.bitchat.android.chat.session.PrivateChatSession
             privateChatSession.onClosePrivateChat = { closedConversationID = it }
 
             viewModel.startPrivateChat(blockedPeerID)
@@ -777,10 +777,10 @@ class PrivateChatSheetSendRobolectricTest {
         deliveryStatus = DeliveryStatus.Failed("timeout")
     )
 
-    private fun privateChatSession(): com.bitchat.android.ui.session.PrivateChatSession =
+    private fun privateChatSession(): com.bitchat.android.chat.session.PrivateChatSession =
         ChatViewModel::class.java.getDeclaredField("privateChatSession")
             .apply { isAccessible = true }
-            .get(viewModel) as com.bitchat.android.ui.session.PrivateChatSession
+            .get(viewModel) as com.bitchat.android.chat.session.PrivateChatSession
 
     /** History is read on a real IO thread, which virtual time does not wait for. */
     private fun kotlinx.coroutines.test.TestScope.awaitRealIo(done: () -> Boolean) {

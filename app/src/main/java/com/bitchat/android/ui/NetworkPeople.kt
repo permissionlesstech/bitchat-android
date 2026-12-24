@@ -7,6 +7,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.chat.canonicalNicknameBase
+import com.bitchat.android.chat.meshIdentitySuffix
+import com.bitchat.android.chat.unknownPersonLabel
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.services.ContactDirectory

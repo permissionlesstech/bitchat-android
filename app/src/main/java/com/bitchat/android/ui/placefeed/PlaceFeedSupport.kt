@@ -2,6 +2,7 @@ package com.bitchat.android.ui.placefeed
 
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.layout.heightIn
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.avatarInitial
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.ClipData
@@ -57,7 +58,6 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostExpiry
-import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette

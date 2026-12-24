@@ -1,10 +1,19 @@
 package com.bitchat.android.panic
 
-import com.bitchat.android.ui.session.ConversationDirectory
 import android.app.Application
 import android.content.Intent
 import android.util.Log
 import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.chat.ChannelManager
+import com.bitchat.android.chat.MediaSendingManager
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.chat.session.ChatSessionScope
+import com.bitchat.android.chat.session.ChatSessionStartup
+import com.bitchat.android.chat.session.ConversationDirectory
+import com.bitchat.android.chat.session.GeohashSession
+import com.bitchat.android.chat.session.MeshAccess
+import com.bitchat.android.chat.session.MessageSender
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.features.voice.LiveVoiceManager
@@ -17,15 +26,6 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.sync.GossipMessageArchive
-import com.bitchat.android.ui.ChannelManager
-import com.bitchat.android.ui.MediaSendingManager
-import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.PrivateChatManager
-import com.bitchat.android.ui.session.ChatSessionScope
-import com.bitchat.android.ui.session.ChatSessionStartup
-import com.bitchat.android.ui.session.GeohashSession
-import com.bitchat.android.ui.session.MeshAccess
-import com.bitchat.android.ui.session.MessageSender
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped

@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.core.app.ActivityOptionsCompat
+import com.bitchat.android.chat.AttachmentKind
+import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.ui.media.AttachmentPicker
 import com.bitchat.android.ui.media.PreparedAttachment
 import com.bitchat.android.ui.media.rememberAttachmentPicker

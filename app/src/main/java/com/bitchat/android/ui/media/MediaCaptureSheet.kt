@@ -76,6 +76,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.bitchat.android.R
+import com.bitchat.android.chat.AttachmentKind
+import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.video.LiveVideoCapture
@@ -86,8 +88,6 @@ import com.bitchat.android.features.video.VideoTranscoder
 import com.bitchat.android.onboarding.CameraPermission
 import com.bitchat.android.onboarding.MicrophonePermission
 import com.bitchat.android.onboarding.rememberPermissionRequester
-import com.bitchat.android.ui.AttachmentKind
-import com.bitchat.android.ui.ComposerAttachment
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CoroutineScope

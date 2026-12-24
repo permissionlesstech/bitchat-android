@@ -4,8 +4,8 @@ import android.app.Application
 import com.bitchat.android.BitchatApplication
 import com.bitchat.android.MainActivity
 import com.bitchat.android.MainActivity_MembersInjector
+import com.bitchat.android.chat.session.MainActivitySession
 import com.bitchat.android.service.AppShutdownCoordinator
-import com.bitchat.android.ui.session.MainActivitySession
 import dagger.Lazy
 import dagger.internal.Provider
 import org.junit.After

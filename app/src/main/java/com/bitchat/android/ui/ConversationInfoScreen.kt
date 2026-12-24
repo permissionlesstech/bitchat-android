@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable

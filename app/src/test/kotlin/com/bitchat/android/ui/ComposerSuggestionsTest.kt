@@ -5,6 +5,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.bitchat.android.R
 import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.bridge.BridgedParticipant
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupMember
 import java.util.Date

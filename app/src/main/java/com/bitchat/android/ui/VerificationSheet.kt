@@ -8,6 +8,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Row
 import android.content.Context
 import android.os.SystemClock
+import com.bitchat.android.chat.QrScan
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.CancellationException

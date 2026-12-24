@@ -1,10 +1,40 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.R
+import com.bitchat.android.chat.ChannelManager
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.ChatViewModelUtils
+import com.bitchat.android.chat.CommandProcessor
+import com.bitchat.android.chat.ComposerAttachment
+import com.bitchat.android.chat.ConversationSummary
+import com.bitchat.android.chat.GeoPerson
+import com.bitchat.android.chat.LegacyPrivateMediaConsentRequest
+import com.bitchat.android.chat.MediaSendingManager
+import com.bitchat.android.chat.MeshDelegateHandler
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.NoiseSessionDelegate
+import com.bitchat.android.chat.PrivateChatManager
+import com.bitchat.android.chat.PrivateMediaRecipientResolver
+import com.bitchat.android.chat.QrScan
+import com.bitchat.android.chat.TimelineDrafts
+import com.bitchat.android.chat.VerificationHandler
+import com.bitchat.android.chat.session.ChatMeshDelegate
+import com.bitchat.android.chat.session.ChatSessionScope
+import com.bitchat.android.chat.session.ChatSessionStartup
+import com.bitchat.android.chat.session.ContactFavorites
+import com.bitchat.android.chat.session.ConversationDeletionNotice
+import com.bitchat.android.chat.session.ConversationDirectory
+import com.bitchat.android.chat.session.GeohashSession
+import com.bitchat.android.chat.session.GroupChatSession
+import com.bitchat.android.chat.session.MeshAccess
+import com.bitchat.android.chat.session.MessageSender
+import com.bitchat.android.chat.session.PrivateChatSession
+import com.bitchat.android.chat.session.PublicTimeline
+import com.bitchat.android.language.appStrings
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.app.Application
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
@@ -43,17 +73,6 @@ import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.diagnostics.DebugSettingsManager
-import com.bitchat.android.ui.session.ChatMeshDelegate
-import com.bitchat.android.ui.session.ChatSessionScope
-import com.bitchat.android.ui.session.ChatSessionStartup
-import com.bitchat.android.ui.session.ContactFavorites
-import com.bitchat.android.ui.session.ConversationDirectory
-import com.bitchat.android.ui.session.GeohashSession
-import com.bitchat.android.ui.session.GroupChatSession
-import com.bitchat.android.ui.session.MeshAccess
-import com.bitchat.android.ui.session.MessageSender
-import com.bitchat.android.ui.session.PublicTimeline
-import com.bitchat.android.ui.session.PrivateChatSession
 import com.bitchat.android.ui.walkie.WalkieRecordedClip
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -734,7 +753,7 @@ class ChatViewModel @Inject constructor(
     fun sendPrivateChatSheetComposerMessage(
         sheetPeerID: String,
         text: String,
-        reply: ReplyTarget? = takeReply(com.bitchat.android.ui.replies.privateComposerKey(sheetPeerID)),
+        reply: ReplyTarget? = takeReply(com.bitchat.android.chat.privateComposerKey(sheetPeerID)),
         onAccepted: (Boolean) -> Unit = {}
     ) = messageSender.sendPrivateChatSheetComposerMessage(sheetPeerID, text, reply, onAccepted)
 

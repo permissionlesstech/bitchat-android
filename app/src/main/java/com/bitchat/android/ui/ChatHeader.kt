@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
+import com.bitchat.android.chat.ConversationSummary
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics

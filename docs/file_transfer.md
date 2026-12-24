@@ -487,7 +487,7 @@ UI composition and view model coordination:
 - `app/src/main/java/com/bitchat/android/ui/InputComponents.kt` — input field, overlays (recording), picker button, mic.
 - `app/src/main/java/com/bitchat/android/ui/MessageComponents.kt` — message rendering for text/audio/images including progress UIs and cancel overlays.
 - `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` — sendVoiceNote/sendImageNote, progress mapping, cancelMediaSend.
-- `app/src/main/java/com/bitchat/android/ui/MessageManager.kt` — add/remove/update messages across main, private, and channels.
+- `app/src/main/java/com/bitchat/android/chat/MessageManager.kt` — add/remove/update messages across main, private, and channels.
 
 Fullscreen image:
 

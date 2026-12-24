@@ -1,5 +1,9 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.NoiseSessionDelegate
+import com.bitchat.android.chat.PrivateChatManager
 import com.bitchat.android.ui.EnglishStrings
 import android.os.Build
 import com.bitchat.android.features.media.remote.RemoteMediaFixture
@@ -10,12 +14,8 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.SeenMessageStore
-import com.bitchat.android.ui.ChatState
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.service.notifications.NotificationTextUtils
-import com.bitchat.android.ui.PrivateChatManager
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

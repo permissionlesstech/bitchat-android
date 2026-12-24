@@ -54,6 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.R
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.bitchat.android.chat.PublicChatInterest
+import com.bitchat.android.chat.publicChatInterest
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard

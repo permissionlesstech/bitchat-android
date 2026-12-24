@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.bitchat.android.chat.withTextBefore
 
 /**
  * Resolves the composer [TextFieldValue] when a private chat's active `peerID` changes.

@@ -21,11 +21,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.bitchat.android.R
+import com.bitchat.android.chat.AttachmentKind
+import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.features.video.VideoTranscoder
-import com.bitchat.android.ui.AttachmentKind
-import com.bitchat.android.ui.ComposerAttachment
 import com.bitchat.android.ui.ComposerProblem
 import com.bitchat.android.util.AppConstants
 import java.io.File

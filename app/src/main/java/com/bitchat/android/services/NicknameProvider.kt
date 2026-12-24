@@ -1,7 +1,6 @@
 package com.bitchat.android.services
 
 import android.content.Context
-import com.bitchat.android.services.DataManager
 
 /**
  * Provides current user's nickname for announcements and leave messages.

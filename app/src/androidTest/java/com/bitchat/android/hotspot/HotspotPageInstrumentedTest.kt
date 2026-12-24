@@ -3,7 +3,7 @@ package com.bitchat.android.hotspot
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.R
-import com.bitchat.android.ui.LanguagePreferenceManager
+import com.bitchat.android.language.LanguagePreferenceManager
 import java.net.Socket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

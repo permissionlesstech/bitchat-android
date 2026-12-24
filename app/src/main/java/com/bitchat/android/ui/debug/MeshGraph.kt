@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.services.meshgraph.MeshGraphService.GraphEdge
 import com.bitchat.android.services.meshgraph.MeshGraphService.GraphNode
-import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlin.math.cos

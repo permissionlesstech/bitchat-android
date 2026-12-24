@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.ConversationSummary
+import com.bitchat.android.chat.DirectMessageTransport
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.CrewMemberPin

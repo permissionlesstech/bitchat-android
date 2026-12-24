@@ -2,6 +2,7 @@ package com.bitchat.android.ui.placefeed
 
 import com.bitchat.android.core.ui.component.paper.onHoldAnywhere
 import androidx.compose.runtime.mutableStateOf
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
 import com.bitchat.android.nostr.placefeed.PlaceFeedError
 import androidx.compose.ui.zIndex
 import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha

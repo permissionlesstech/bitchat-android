@@ -1,9 +1,9 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.model.remoteMedia
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource

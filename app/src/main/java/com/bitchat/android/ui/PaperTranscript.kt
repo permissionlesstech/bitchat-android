@@ -1,6 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.core.ui.component.paper.onHold
+import com.bitchat.android.model.peerIdentityForMessage
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,7 +31,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size

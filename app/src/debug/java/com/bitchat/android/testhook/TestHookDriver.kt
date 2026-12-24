@@ -3,6 +3,7 @@ package com.bitchat.android.testhook
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.bitchat.android.chat.PrivateMediaRecipientResolver
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.RemoteMediaService
@@ -49,7 +50,6 @@ import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.PrivateMediaRecipientResolver
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart

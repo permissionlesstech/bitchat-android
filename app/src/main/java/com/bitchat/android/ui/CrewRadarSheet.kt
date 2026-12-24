@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.theme.sosHoldFill
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.launch

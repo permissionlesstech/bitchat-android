@@ -1,5 +1,7 @@
 package com.bitchat.android
 
+import com.bitchat.android.chat.session.MainActivitySession
+import com.bitchat.android.onboarding.WipeIncompleteScreen
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.ConversationInfoScreen
 import com.bitchat.android.navigation.ConversationRoute
@@ -76,7 +78,6 @@ import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.panic.StartupWipe
-import com.bitchat.android.panic.WipeIncompleteScreen
 import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
@@ -93,7 +94,6 @@ import com.bitchat.android.ui.SecurityVerificationSheet
 import com.bitchat.android.ui.VerificationSheet
 import com.bitchat.android.ui.debug.DebugSettingsSheet
 import com.bitchat.android.ui.placefeed.PlaceFeedSheetPresenter
-import com.bitchat.android.ui.session.MainActivitySession
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.ui.walkie.WalkieTarget
 import com.bitchat.android.util.AppConstants

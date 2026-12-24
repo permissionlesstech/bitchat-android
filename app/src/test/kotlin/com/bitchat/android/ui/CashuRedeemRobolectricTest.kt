@@ -3,6 +3,7 @@ package com.bitchat.android.ui
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import com.bitchat.android.features.cashu.CashuTokenDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import org.junit.Assert.assertEquals

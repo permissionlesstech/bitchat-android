@@ -37,6 +37,9 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraft
+import com.bitchat.android.nostr.placefeed.PlaceFeedDraftStore
+import com.bitchat.android.nostr.placefeed.PlaceFeedDrafts
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.media.FullScreenPhotoViewer
 import com.bitchat.android.ui.media.PhotoCaption

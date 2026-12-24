@@ -2,11 +2,15 @@ package com.bitchat.android.ui
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.combinedClickable
+import com.bitchat.android.chat.CommandSuggestion
+import com.bitchat.android.chat.ComposerAttachment
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
+import com.bitchat.android.features.cashu.CashuTokenDecoder
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import com.bitchat.android.core.ui.component.paper.PaperDot

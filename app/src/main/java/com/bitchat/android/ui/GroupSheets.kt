@@ -87,6 +87,7 @@ import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.walkie.WalkieTarget

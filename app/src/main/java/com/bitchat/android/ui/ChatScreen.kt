@@ -1,6 +1,15 @@
 package com.bitchat.android.ui
 
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.bitchat.android.chat.CommandSuggestion
+import com.bitchat.android.chat.ComposerAttachment
+import com.bitchat.android.chat.attachmentChat
+import com.bitchat.android.chat.disambiguatedGeohashDisplayName
+import com.bitchat.android.chat.disambiguatedMeshDisplayName
+import com.bitchat.android.chat.duplicateGeohashBaseNames
+import com.bitchat.android.chat.duplicateMeshBaseNames
+import com.bitchat.android.chat.splitSuffix
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.NearbyStatus
@@ -140,7 +149,7 @@ fun ChatScreen(
         }
     }
 
-    val composerKey = com.bitchat.android.ui.replies.timelineComposerKey(conversationKey)
+    val composerKey = com.bitchat.android.chat.timelineComposerKey(conversationKey)
     val replyTarget = replyTargets[composerKey]
     val messageText = drafts[composerKey]
 

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.replies
 
+import com.bitchat.android.chat.ComposerReplies
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReplyCodec

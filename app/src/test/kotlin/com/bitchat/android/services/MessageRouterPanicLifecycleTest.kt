@@ -1,5 +1,6 @@
 package com.bitchat.android.services
 
+import com.bitchat.android.chat.session.ChatSessionScope
 import com.bitchat.android.ui.EnglishApplication
 import android.app.Application
 import android.content.Context
@@ -12,7 +13,6 @@ import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.session.ChatSessionScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

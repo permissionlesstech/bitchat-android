@@ -3,6 +3,7 @@ package com.bitchat.android.ui
 import android.app.Application
 import android.content.res.Resources
 import com.bitchat.android.R
+import com.bitchat.android.language.AppStrings
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 

@@ -3,6 +3,11 @@ package com.bitchat.android.ui
 import android.app.Application
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.chat.ChannelManager
+import com.bitchat.android.chat.ChatState
+import com.bitchat.android.chat.MessageManager
+import com.bitchat.android.chat.session.ChatSessionScope
+import com.bitchat.android.chat.session.GeohashSession
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -10,8 +15,6 @@ import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.session.ChatSessionScope
-import com.bitchat.android.ui.session.GeohashSession
 import com.google.android.gms.common.GoogleApiAvailability
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope

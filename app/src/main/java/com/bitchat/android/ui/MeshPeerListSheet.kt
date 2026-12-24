@@ -1,16 +1,21 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.chat.ConversationSummary
+import com.bitchat.android.chat.attachmentChat
+import com.bitchat.android.chat.isFromSomeoneElse
+import com.bitchat.android.chat.session.ConversationDeletionNotice
+import com.bitchat.android.chat.session.MessageSender
+import com.bitchat.android.chat.splitSuffix
 import com.bitchat.android.model.BitchatMessage
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
-import com.bitchat.android.ui.session.MessageSender
-import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.content.Context
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.withStrokeScale
+import com.bitchat.android.model.PeerIdentity
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
@@ -701,7 +706,7 @@ fun PrivateChatSheet(
         ) {
             val reactionPicker = rememberReactionPickerState()
             val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
-            val composerKey = com.bitchat.android.ui.replies.privateComposerKey(peerID)
+            val composerKey = com.bitchat.android.chat.privateComposerKey(peerID)
             val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
             val replyTarget = replyTargets[composerKey]
             fun reply(message: BitchatMessage) {
