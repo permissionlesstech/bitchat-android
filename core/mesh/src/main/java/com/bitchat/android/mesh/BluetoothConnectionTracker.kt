@@ -70,42 +70,9 @@ class BluetoothConnectionTracker(
             }
     }
 
-    private data class AddressLinks(
-        val client: DeviceConnection? = null,
-        val server: DeviceConnection? = null
-    ) {
-        fun get(role: ConnectionRole): DeviceConnection? = when (role) {
-            ConnectionRole.CLIENT -> client
-            ConnectionRole.SERVER -> server
-        }
-
-        fun with(conn: DeviceConnection): AddressLinks = when (conn.role) {
-            ConnectionRole.CLIENT -> copy(client = conn)
-            ConnectionRole.SERVER -> copy(server = conn)
-        }
-
-        fun without(role: ConnectionRole): AddressLinks = when (role) {
-            ConnectionRole.CLIENT -> copy(client = null)
-            ConnectionRole.SERVER -> copy(server = null)
-        }
-
-        fun findByLinkID(linkID: String): DeviceConnection? =
-            client?.takeIf { it.linkID == linkID } ?: server?.takeIf { it.linkID == linkID }
-
-        val isEmpty: Boolean
-            get() = client == null && server == null
-
-        val count: Int
-            get() = (if (client != null) 1 else 0) + (if (server != null) 1 else 0)
-
-        fun preferredObservedPeerID(): String? = server?.observedPeerID ?: client?.observedPeerID
-
-        fun all(): List<DeviceConnection> = listOfNotNull(server, client)
-    }
-
     private val connectionStateLock = Any()
     // Guarded exclusively by connectionStateLock.
-    private val linksByAddress = HashMap<String, AddressLinks>()
+    private val linksByAddress = HashMap<String, BluetoothAddressLinks>()
     // RSSI tracking from scan results (for devices we discover before connecting or as servers).
     private val scanRSSI = ConcurrentHashMap<String, Int>()
 
@@ -166,7 +133,7 @@ class BluetoothConnectionTracker(
     fun addDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection): DeviceConnection? {
         Log.d(TAG, "Tracker: Adding ${deviceConn.role} connection for $deviceAddress")
         val displaced = synchronized(connectionStateLock) {
-            val existing = linksByAddress[deviceAddress] ?: AddressLinks()
+            val existing = linksByAddress[deviceAddress] ?: BluetoothAddressLinks()
             val previous = existing.get(deviceConn.role)
             linksByAddress[deviceAddress] = existing.with(deviceConn)
             previous
@@ -340,61 +307,11 @@ class BluetoothConnectionTracker(
         }
 
     /**
-     * Calculate which connections should be evicted to satisfy limits.
-     *
-     * 1. Enforce role limits ([maxClient], [maxServer]), prioritizing redundant links (dual-role
-     *    links whose sibling in the opposite role is ready) and unsubscribed servers before
-     *    evicting sole connections to unique peers.
-     * 2. Enforce overall limit ([maxOverall]), preferring clients over servers and redundant links
-     *    over sole links.
+     * Calculate which connections should be evicted to satisfy limits, by [BluetoothEvictionPolicy].
      */
     fun getConnectionsToEvict(maxOverall: Int, maxServer: Int, maxClient: Int): List<DeviceConnection> {
         val snapshot = synchronized(connectionStateLock) { linksByAddress.toMap() }
-        val currentDevices = snapshot.values.flatMap { it.all() }
-        val toEvict = LinkedHashSet<DeviceConnection>()
-
-        fun hasSubscribedServerSibling(conn: DeviceConnection): Boolean {
-            val server = snapshot[conn.device.address]?.server ?: return false
-            return server.isSubscribed && server !in toEvict
-        }
-
-        fun hasReadyClientSibling(conn: DeviceConnection): Boolean {
-            val client = snapshot[conn.device.address]?.client ?: return false
-            return client.isReady && client !in toEvict
-        }
-
-        val clientOrder = compareByDescending<DeviceConnection> { hasSubscribedServerSibling(it) }
-            .thenBy { it.connectedAt }
-        val serverOrder = compareBy<DeviceConnection> { it.isSubscribed }
-            .thenByDescending { hasReadyClientSibling(it) }
-            .thenBy { it.connectedAt }
-
-        // 1. Enforce role limits
-        val clients = currentDevices.filter { it.isClient }.sortedWith(clientOrder)
-        if (clients.size > maxClient) {
-            toEvict.addAll(clients.take(clients.size - maxClient))
-        }
-
-        val servers = currentDevices.filter { !it.isClient }.sortedWith(serverOrder)
-        if (servers.size > maxServer) {
-            toEvict.addAll(servers.take(servers.size - maxServer))
-        }
-
-        // 2. Enforce overall limit, preferring redundant clients -> sole clients -> servers
-        val remaining = currentDevices.filter { it !in toEvict }
-        if (remaining.size > maxOverall) {
-            var needed = remaining.size - maxOverall
-            val fromClients = remaining.filter { it.isClient }.sortedWith(clientOrder).take(needed)
-            toEvict.addAll(fromClients)
-            needed -= fromClients.size
-
-            if (needed > 0) {
-                val fromServers = remaining.filter { !it.isClient }.sortedWith(serverOrder).take(needed)
-                toEvict.addAll(fromServers)
-            }
-        }
-
-        return toEvict.toList()
+        return BluetoothEvictionPolicy.getConnectionsToEvict(snapshot, maxOverall, maxServer, maxClient)
     }
 
     /**
