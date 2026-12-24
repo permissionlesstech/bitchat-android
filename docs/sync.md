@@ -112,7 +112,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 ## Android Integration
 
 - Wire & filter types:
-  - `MessageType.REQUEST_SYNC` (`0x21`) in `protocol/BinaryProtocol.kt`
+  - `MessageType.REQUEST_SYNC` (`0x21`) in `protocol/MessageType.kt`
   - `RequestSyncPacket` in `model/RequestSyncPacket.kt`
   - `GCSFilter`, `PacketIdUtil`, `SyncTypeFlags`, `GossipMessageArchive`, `GossipSyncManager` in `sync/`
   - `BroadcastPacketPolicy` in `mesh/BroadcastPacketPolicy.kt`
