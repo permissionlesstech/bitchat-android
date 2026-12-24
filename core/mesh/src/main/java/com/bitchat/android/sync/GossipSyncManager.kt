@@ -32,9 +32,9 @@ import java.util.concurrent.atomic.AtomicLong
  * - Broadcast FRAGMENT / FILE_TRANSFER: up to 15 minutes (with 2-minute future-skew tolerance)
  * - BOARD_POST: kept outside this class, in [com.bitchat.android.board.BoardStore], until it expires
  *
- * Sends type-scoped sync rounds (primary round for ANNOUNCE + MESSAGE + GROUP_MESSAGE; separate
- * rounds for FRAGMENT + FILE_TRANSFER and for BOARD_POST) and emits TLV 0x05 `sinceTimestamp` whenever the GCS filter
- * could not cover all fresh non-announce candidates.
+ * Sends type-scoped sync rounds (primary round for ANNOUNCE + MESSAGE + GROUP_MESSAGE, and BOARD_POST
+ * if everything fits one filter; separate round for FRAGMENT + FILE_TRANSFER) and emits TLV 0x05
+ * `sinceTimestamp` whenever the GCS filter could not cover all fresh non-announce candidates.
  */
 class GossipSyncManager(
     private val myPeerID: String,
@@ -106,6 +106,7 @@ class GossipSyncManager(
         const val RESPONSE_RATE_LIMIT_WINDOW_MS: Long = 30_000L
         private const val MAX_PENDING_SYNC_RESPONSES: Int = 32
         private const val MEDIA_SYNC_EVERY_N_ROUNDS: Int = 3
+        /** For notices that need a request of their own. */
         private const val BOARD_SYNC_EVERY_N_ROUNDS: Int = 2
         private const val HISTORICAL_ANNOUNCE_ORPHAN_GRACE_MS: Long = 30_000L
         internal const val MAX_ORPHAN_HISTORICAL_ANNOUNCEMENTS: Int = 64
@@ -458,8 +459,7 @@ class GossipSyncManager(
         scope.launch(ioDispatcher) {
             delay(delayMs)
             if (hasPeersProvider()) {
-                sendRequestSync(PRIMARY_SYNC_TYPES)
-                if (boardPacketsProvider != null) sendRequestSync(SyncTypeFlags.BOARD)
+                primaryRequests(isBoardRound = true).forEach(::sendRequestSync)
             }
         }
     }
@@ -467,8 +467,7 @@ class GossipSyncManager(
     fun scheduleInitialSyncToPeer(peerID: String, delayMs: Long = 5_000L) {
         scope.launch(ioDispatcher) {
             delay(delayMs)
-            sendRequestSyncToPeer(peerID, PRIMARY_SYNC_TYPES)
-            if (boardPacketsProvider != null) sendRequestSyncToPeer(peerID, SyncTypeFlags.BOARD)
+            primaryRequests(isBoardRound = true).forEach { sendRequestSyncToPeer(peerID, it) }
         }
     }
 
@@ -595,13 +594,29 @@ class GossipSyncManager(
     }
 
     private fun sendPeriodicSyncRounds(roundNumber: Int) {
-        sendRequestSync(PRIMARY_SYNC_TYPES)
+        primaryRequests(isBoardRound = roundNumber % BOARD_SYNC_EVERY_N_ROUNDS == 0).forEach(::sendRequestSync)
         if (hasFreshMediaCandidates() || roundNumber % MEDIA_SYNC_EVERY_N_ROUNDS == 0) {
-            sendRequestSync(MEDIA_SYNC_TYPES)
+            sendRequestSync(buildGcsPayload(MEDIA_SYNC_TYPES))
         }
-        if (boardPacketsProvider != null && roundNumber % BOARD_SYNC_EVERY_N_ROUNDS == 0) {
-            sendRequestSync(SyncTypeFlags.BOARD)
-        }
+    }
+
+    /**
+     * Payloads that ask for public messages and notices, in one request if one filter holds all we
+     * have. Android up to 2.2.0 ignores the requested types: a request for notices alone tells it
+     * that we have no messages, and it sends all of its own.
+     *
+     * If they do not fit, [SyncSnapshot.sinceTimestamp] would cut off either old notices or old
+     * messages, so notices get a request of their own, only in a round where [isBoardRound] is set.
+     */
+    private fun primaryRequests(isBoardRound: Boolean): List<ByteArray> {
+        if (boardPacketsProvider == null) return listOf(buildGcsPayload(PRIMARY_SYNC_TYPES))
+        val types = PRIMARY_SYNC_TYPES.union(SyncTypeFlags.BOARD)
+        val everything = buildSyncSnapshot(types)
+        if (everything.sinceTimestamp == null) return listOf(everything.toRequest(types))
+        return listOfNotNull(
+            buildGcsPayload(PRIMARY_SYNC_TYPES),
+            if (isBoardRound) buildGcsPayload(SyncTypeFlags.BOARD) else null
+        )
     }
 
     private fun boardCandidates(types: SyncTypeFlags): List<Pair<String, BitchatPacket>> {
@@ -621,8 +636,7 @@ class GossipSyncManager(
         }
     }
 
-    private fun sendRequestSync(types: SyncTypeFlags = PRIMARY_SYNC_TYPES) {
-        val payload = buildGcsPayload(types)
+    private fun sendRequestSync(payload: ByteArray) {
         val packet = BitchatPacket(
             type = MessageType.REQUEST_SYNC.value,
             senderID = myPeerIDBytes,
@@ -634,8 +648,7 @@ class GossipSyncManager(
         delegate?.sendPacket(signed)
     }
 
-    private fun sendRequestSyncToPeer(peerID: String, types: SyncTypeFlags = PRIMARY_SYNC_TYPES) {
-        val payload = buildGcsPayload(types)
+    private fun sendRequestSyncToPeer(peerID: String, payload: ByteArray) {
         val packet = BitchatPacket(
             type = MessageType.REQUEST_SYNC.value,
             senderID = myPeerIDBytes,
@@ -1030,7 +1043,15 @@ class GossipSyncManager(
         val packets: List<Pair<String, BitchatPacket>>,
         val filter: GCSFilter.Params,
         val sinceTimestamp: ULong?
-    )
+    ) {
+        fun toRequest(types: SyncTypeFlags): ByteArray = RequestSyncPacket(
+            p = filter.p,
+            m = filter.m.coerceAtLeast(1),
+            data = filter.data,
+            types = types,
+            sinceTimestamp = sinceTimestamp
+        ).encode()
+    }
 
     private fun buildSyncSnapshot(types: SyncTypeFlags): SyncSnapshot {
         val maxBytes = try { configProvider.gcsMaxBytes() } catch (_: Exception) { defaultMaxBytes }
@@ -1209,14 +1230,7 @@ class GossipSyncManager(
                 cached.gcsPayload?.let { return it }
             }
         }
-        val params = snapshot.filter
-        val encoded = RequestSyncPacket(
-            p = params.p,
-            m = params.m.coerceAtLeast(1),
-            data = params.data,
-            types = types,
-            sinceTimestamp = snapshot.sinceTimestamp
-        ).encode()
+        val encoded = snapshot.toRequest(types)
         synchronized(snapshotCacheLock) {
             val cached = snapshotCache[types]
             if (cached != null && cached.snapshot === snapshot) {

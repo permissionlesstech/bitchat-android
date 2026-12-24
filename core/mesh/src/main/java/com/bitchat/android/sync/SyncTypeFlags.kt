@@ -72,7 +72,7 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
          * Returns true only for public broadcast packet types that may be fragmented and replayed
          * through gossip sync. Ephemeral types (`NOSTR_CARRIER`, `VOICE_FRAME`), nested fragments,
          * local control frames, and directed Noise frames are rejected fail-closed. Fragments of a
-         * `BOARD_POST` are left out too: notices have a sync round of their own that serves them whole.
+         * `BOARD_POST` are left out too: a sync of notices serves them whole.
          */
         fun isSyncableFragmentOriginalType(type: MessageType): Boolean = when (type) {
             MessageType.ANNOUNCE,

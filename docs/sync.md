@@ -11,7 +11,7 @@ This document specifies the gossip-based synchronization feature for BitChat, in
   - Broadcast fragments (`MessageType.FRAGMENT`) and broadcast file transfers (`MessageType.FILE_TRANSFER`): retained for up to 15 minutes (with 2-minute future-skew tolerance), bounded to 600 fragments / 4 MiB and 200 file transfers / 4 MiB. Broadcast `FRAGMENT` packets are admitted only after decoding their 13-byte `FragmentPayload` header and verifying `originalType` is a syncable public type (`ANNOUNCE`, `MESSAGE`, `FILE_TRANSFER`, or `GROUP_MESSAGE`); fragmented `NOSTR_CARRIER`, `VOICE_FRAME`, nested `FRAGMENT`, non-syncable, or malformed fragments are rejected fail-closed.
 - Nodes compute a GCS filter on demand when sending a `REQUEST_SYNC` rather than maintaining a rolling Bloom filter.
 - Sync rounds are type-scoped so fragment bursts cannot crowd out public or group messages:
-  - **Primary round**: `ANNOUNCE | MESSAGE | GROUP_MESSAGE` (sent every periodic tick and on initial per-peer sync).
+  - **Primary round**: `ANNOUNCE | MESSAGE | GROUP_MESSAGE` (sent every periodic tick and on initial per-peer sync). Devices that keep notices add `BOARD_POST` when one filter holds everything (see [MESH_NOTICES.md](MESH_NOTICES.md#sync)).
   - **Media round**: `FRAGMENT | FILE_TRANSFER` (sent as a separate `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick).
 - Every 30 seconds in foreground (scaled on battery/background power profiles), a node sends a `REQUEST_SYNC` packet to immediate neighbors (`TTL = 0`, local only; not relayed).
 - After receiving a direct announcement from a peer, a node schedules an initial unicast `REQUEST_SYNC` to that peer (`TTL = 0`, local only; not relayed).
@@ -72,8 +72,8 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 
 ### Sender behavior
 
-- Periodic: every 30 seconds by default in the foreground (60 s in foreground low-battery modes; 120–300 s while backgrounded), send a primary `REQUEST_SYNC` (`ANNOUNCE | MESSAGE | GROUP_MESSAGE`) when peers are connected. Send a separate `FRAGMENT | FILE_TRANSFER` `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick, and a separate `BOARD_POST` one every 2nd tick on devices that keep notices.
-- Initial per-peer: upon observing a direct announcement from a peer, schedule a unicast primary `REQUEST_SYNC` to that peer (`TTL = 0`), followed by one for `BOARD_POST`.
+- Periodic: every 30 seconds by default in the foreground (60 s in foreground low-battery modes; 120–300 s while backgrounded), send a primary `REQUEST_SYNC` (`ANNOUNCE | MESSAGE | GROUP_MESSAGE`) when peers are connected. Send a separate `FRAGMENT | FILE_TRANSFER` `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick. If notices do not fit the filter of the primary request, send a separate `BOARD_POST` one every 2nd tick.
+- Initial per-peer: upon observing a direct announcement from a peer, schedule a unicast primary `REQUEST_SYNC` to that peer (`TTL = 0`), followed by one for `BOARD_POST` if notices do not fit it.
 - Include TLV `0x05` (`sinceTimestamp`) whenever the built filter trimmed away older fresh non-announce packets, preventing peers with larger caches or filter budgets from repeatedly retransmitting older packets that cannot fit in the requester's filter.
 
 ### Receiver behavior

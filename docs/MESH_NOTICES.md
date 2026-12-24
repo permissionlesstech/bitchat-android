@@ -54,8 +54,13 @@ relayed unless it is invalid, expired, deleted, or dated impossibly (more than o
 
 ## Sync
 
-Bit 8 of the type field in `REQUEST_SYNC` asks for notices (see [sync.md](sync.md)). They have a round
-of their own: with every new neighbor, and every second periodic round.
+Bit 8 of the type field in `REQUEST_SYNC` asks for notices (see [sync.md](sync.md)). It is set in the
+request for public messages: with every new neighbor, and in every periodic round. Only if messages and
+notices together do not fit one filter do notices get a request of their own, with every new neighbor
+and every second round.
+
+A request for notices alone is best avoided: Android up to 2.2.0 ignores the type field, takes it for a
+phone without any messages, and sends all of its own.
 
 Two things matter for notices that are replayed long after they were posted:
 
@@ -63,7 +68,7 @@ Two things matter for notices that are replayed long after they were posted:
   it. A reply that is sent in fragments has the flag on every fragment. The flag is not signed, and
   Android ignores it when receiving.
 - **Fragments of a notice may be as old as a notice**, not just 15 minutes, because they carry the time
-  of the original packet. They are not stored for fragment sync: the board round serves whole notices.
+  of the original packet. They are not stored for fragment sync: a sync of notices serves them whole.
 
 The `board` capability bit is not announced, as on iOS. Clients that do not know bit 8 ignore it.
 
