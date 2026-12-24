@@ -35,6 +35,9 @@ The author signs these bytes, where `str` is a 2-byte big-endian length followed
   created at, expires at, flags
 - Tombstone: `0x14 "bitchat-board-del-v1"`, post ID, deleted at
 
+Texts must not start with a byte order mark (U+FEFF): iOS drops it when reading, and the signature no
+longer matches. Android removes it before signing.
+
 This inner signature is what counts. The outer one belongs to a sender who may be long gone, so it is
 not checked, and a notice never makes its sender look present.
 

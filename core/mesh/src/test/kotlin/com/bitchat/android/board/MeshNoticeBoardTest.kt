@@ -50,6 +50,17 @@ class MeshNoticeBoardTest {
     }
 
     @Test
+    fun `texts do not start with a byte order mark, which iOS would drop`() {
+        board.post("\uFEFF \uFEFFHello", "\uFEFF\uFEFFtester", DAY_MS, isUrgent = false)
+        assertFalse(board.post("\uFEFF", "tester", DAY_MS, isUrgent = false))
+
+        val post = sent.single() as BoardPost
+        assertEquals("Hello", post.content)
+        assertEquals("tester", post.authorNickname)
+        assertTrue(post.hasValidSignature())
+    }
+
+    @Test
     fun `only our own notices can be deleted`() {
         assertFalse(board.delete(TestAuthor(2).post(1)))
         assertTrue(sent.isEmpty())

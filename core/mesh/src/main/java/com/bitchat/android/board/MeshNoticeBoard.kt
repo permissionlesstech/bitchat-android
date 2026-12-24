@@ -17,13 +17,13 @@ class MeshNoticeBoard(
      * or longer than [BoardWire.MAX_CONTENT_BYTES].
      */
     fun post(content: String, nickname: String, lifetimeMs: Long, isUrgent: Boolean): Boolean {
-        val trimmed = content.trim()
+        val trimmed = content.trim { it.isWhitespace() || it == BYTE_ORDER_MARK }
         if (trimmed.isEmpty() || trimmed.encodeToByteArray().size > BoardWire.MAX_CONTENT_BYTES) return false
         if (lifetimeMs !in 1..BoardWire.MAX_LIFETIME_MS) return false
         val mesh = mesh()
         val key = mesh.getSigningPublicKey() ?: return false
         val postID = ByteArray(BoardWire.POST_ID_LENGTH).also(SecureRandom()::nextBytes)
-        val shownName = nickname.takeUtf8Bytes(BoardWire.MAX_NICKNAME_BYTES)
+        val shownName = nickname.trimStart(BYTE_ORDER_MARK).takeUtf8Bytes(BoardWire.MAX_NICKNAME_BYTES)
         val createdAtMs = clockMs().toULong()
         val expiresAtMs = createdAtMs + lifetimeMs.toULong()
         val flags = (if (isUrgent) BoardPost.FLAG_URGENT else 0).toByte()
@@ -49,6 +49,12 @@ class MeshNoticeBoard(
 
     private companion object {
         const val MESH_BOARD = ""
+
+        /**
+         * Invisible, and sometimes pasted along with text. iOS drops one at the start of a text when
+         * reading it, after which the signature no longer matches.
+         */
+        const val BYTE_ORDER_MARK = '\uFEFF'
 
         /** The longest start of this text that fits, without cutting through a character. */
         fun String.takeUtf8Bytes(limit: Int): String {
