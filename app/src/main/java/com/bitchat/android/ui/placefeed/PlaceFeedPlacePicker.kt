@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
-import com.bitchat.android.util.RtlBidiHelper
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,7 +17,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,13 +30,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,13 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,12 +52,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -75,9 +63,7 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
-import com.bitchat.android.ui.levelName
 import com.bitchat.android.ui.GeohashPickerActivity
-import com.bitchat.android.ui.LocationSearchRow
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -124,15 +110,7 @@ internal fun PlaceFeedPlacePicker(
     fun submitCustom() = openGeohash(custom)
 
     // The location sheet's globe picker; a picked cell opens exactly as a typed one would.
-    val context = LocalContext.current
-    val mapPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val picked = result.data?.getStringExtra(GeohashPickerActivity.EXTRA_RESULT_GEOHASH)
-            if (!picked.isNullOrBlank()) openGeohash(picked)
-        }
-    }
+    val launchMapPicker = rememberGeohashMapPicker(onPicked = ::openGeohash)
     fun openMap() {
         val typed = custom.trim().lowercase()
         // Start from what is typed, else the place already open, else the active channel. With
@@ -143,10 +121,7 @@ internal fun PlaceFeedPlacePicker(
             activeChannel != null -> activeChannel.geohash
             else -> ""
         }
-        mapPickerLauncher.launch(
-            Intent(context, GeohashPickerActivity::class.java)
-                .putExtra(GeohashPickerActivity.EXTRA_INITIAL_GEOHASH, initial)
-        )
+        launchMapPicker(initial)
     }
 
     val listState = rememberLazyListState()
@@ -169,199 +144,101 @@ internal fun PlaceFeedPlacePicker(
         ) {
             if (activeChannel != null) {
                 item(key = "active") {
-                    PlaceFeedSection(
-                        label = stringResource(R.string.place_feed_picker_active),
-                        modifier = Modifier.selectableGroup()
-                    ) {
-                        PlaceRow(
-                            title = activeChannel.locationName ?: stringResource(R.string.place_feed_picker_active_channel),
-                            subtitle = RtlBidiHelper.isolateLtr("#${activeChannel.geohash}"),
-                            icon = PaperIcons.Globe,
-                            selected = current?.geohash == activeChannel.geohash,
-                            onClick = { onPick(activeChannel) }
-                        )
-                    }
+                    ActiveChannelSection(channel = activeChannel, current = current, onPick = onPick)
                 }
             }
 
             item(key = "nearby") {
-                PlaceFeedSection(
-                    label = stringResource(R.string.place_feed_picker_nearby),
-                    modifier = Modifier.selectableGroup()
-                ) {
-                    when {
-                        !locationAvailable -> EnableLocationRow(
-                            title = stringResource(R.string.place_feed_enable_location),
-                            subtitle = stringResource(locationBlocker.description),
-                            onClick = onEnableLocation
-                        )
-                        nearby.isEmpty() -> LocationSearchRow(
-                            text = stringResource(R.string.place_feed_picker_locating),
-                            onRetry = onRetryLocation
-                        )
-                        else -> nearby.forEachIndexed { index, channel ->
-                            if (index > 0) PlaceFeedRowDivider()
-                            val name = locationNames[channel.level]
-                            PlaceRow(
-                                title = name ?: levelName(channel.level),
-                                subtitle = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
-                                caption = if (name != null) levelName(channel.level) else null,
-                                icon = PaperIcons.MapPin,
-                                selected = current?.geohash == channel.geohash,
-                                onClick = {
-                                    onPick(
-                                        PlaceFeedTarget(
-                                            geohash = channel.geohash,
-                                            locationName = name,
-                                            isLiveDerived = true,
-                                            isTeleported = false
-                                        )
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
+                NearbySection(
+                    current = current,
+                    locationAvailable = locationAvailable,
+                    nearby = nearby,
+                    locationNames = locationNames,
+                    locationBlocker = locationBlocker,
+                    onEnableLocation = onEnableLocation,
+                    onRetryLocation = onRetryLocation,
+                    onPick = onPick
+                )
             }
 
             if (bookmarks.isNotEmpty()) {
                 item(key = "bookmarks") {
-                    PlaceFeedSection(
-                        label = stringResource(R.string.place_feed_picker_bookmarks),
-                        modifier = Modifier.selectableGroup()
-                    ) {
-                        bookmarks.forEachIndexed { index, geohash ->
-                            if (index > 0) PlaceFeedRowDivider()
-                            val name = bookmarkNames[geohash]
-                            PlaceRow(
-                                title = name ?: RtlBidiHelper.isolateLtr("#$geohash"),
-                                subtitle = if (name != null) RtlBidiHelper.isolateLtr("#$geohash") else null,
-                                icon = PaperIcons.Bookmark,
-                                selected = current?.geohash == geohash,
-                                onClick = {
-                                    onPick(
-                                        PlaceFeedTarget(
-                                            geohash = geohash,
-                                            locationName = name,
-                                            isLiveDerived = false,
-                                            isTeleported = true
-                                        )
-                                    )
-                                }
-                            )
-                        }
-                    }
+                    BookmarksSection(
+                        current = current,
+                        bookmarks = bookmarks,
+                        bookmarkNames = bookmarkNames,
+                        onPick = onPick
+                    )
                 }
             }
 
             item(key = "custom") {
-                PlaceFeedSection(stringResource(R.string.place_feed_picker_custom)) {
-                    GeohashRow(
-                        value = custom,
-                        onValueChange = {
-                            custom = it.filter { ch -> !ch.isWhitespace() && ch != '#' }.take(12)
-                            customError = false
-                        },
-                        onSubmit = ::submitCustom,
-                        onOpenMap = ::openMap
-                    )
-                }
-                AnimatedVisibility(
-                    visible = customError,
-                    enter = expandVertically(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) +
-                        fadeIn(tween(BitchatMotion.STANDARD_MS)),
-                    exit = shrinkVertically(tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)) +
-                        fadeOut(tween(BitchatMotion.QUICK_MS))
-                ) {
-                    Text(
-                        text = stringResource(R.string.place_feed_picker_invalid),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalPaperPalette.current.accentRed,
-                        modifier = Modifier.padding(start = PaperSpacing.Screen + 6.dp, end = PaperSpacing.Screen, top = 8.dp)
-                    )
-                }
+                CustomGeohashSection(
+                    value = custom,
+                    isInvalid = customError,
+                    onValueChange = {
+                        custom = it.filter { ch -> !ch.isWhitespace() && ch != '#' }.take(12)
+                        customError = false
+                    },
+                    onSubmit = ::submitCustom,
+                    onOpenMap = ::openMap
+                )
             }
         }
     }
 }
 
-/**
- * A place to read: a glyph, a sans title, and the geohash as a mono value. The selected place's
- * glyph turns ink, its title bold, and it carries a check, the mark every pick-one list here uses.
- */
+/** Opens the globe picker at a geohash (or its own default for ""); [onPicked] gets the chosen cell. */
 @Composable
-private fun PlaceRow(
-    title: String,
-    subtitle: String?,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    caption: String? = null
+private fun rememberGeohashMapPicker(onPicked: (String) -> Unit): (initialGeohash: String) -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val picked = result.data?.getStringExtra(GeohashPickerActivity.EXTRA_RESULT_GEOHASH)
+            if (!picked.isNullOrBlank()) onPicked(picked)
+        }
+    }
+    return { initial ->
+        launcher.launch(
+            Intent(context, GeohashPickerActivity::class.java)
+                .putExtra(GeohashPickerActivity.EXTRA_INITIAL_GEOHASH, initial)
+        )
+    }
+}
+
+/** Any geohash, typed by hand or found on the map, and a note when it is not one. */
+@Composable
+private fun CustomGeohashSection(
+    value: String,
+    isInvalid: Boolean,
+    onValueChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onOpenMap: () -> Unit
 ) {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        PaperRowIcon(icon = icon, tint = if (selected) palette.ink else palette.inkMuted)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else null,
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle != null || caption != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            style = PaperType.monoValue,
-                            color = palette.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (caption != null) MonoLabel(text = caption)
-                }
-            }
-        }
-        if (selected) {
-            Icon(
-                imageVector = PaperIcons.Check,
-                contentDescription = null,
-                tint = palette.ink,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+    PlaceFeedSection(stringResource(R.string.place_feed_picker_custom)) {
+        GeohashRow(
+            value = value,
+            onValueChange = onValueChange,
+            onSubmit = onSubmit,
+            onOpenMap = onOpenMap
+        )
     }
-}
-
-/** "Use my location": an action row, so it ends in a chevron rather than a selection mark. */
-@Composable
-private fun EnableLocationRow(title: String, subtitle: String, onClick: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    PaperRow(
-        title = title,
-        subtitle = subtitle,
-        leading = { PaperRowIcon(icon = PaperIcons.MapPin) },
-        trailing = {
-            Icon(
-                imageVector = PaperIcons.ChevronRight,
-                contentDescription = null,
-                tint = palette.inkFaint,
-                modifier = Modifier.size(20.dp)
-            )
-        },
-        onClick = onClick
-    )
+    AnimatedVisibility(
+        visible = isInvalid,
+        enter = expandVertically(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) +
+            fadeIn(tween(BitchatMotion.STANDARD_MS)),
+        exit = shrinkVertically(tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)) +
+            fadeOut(tween(BitchatMotion.QUICK_MS))
+    ) {
+        Text(
+            text = stringResource(R.string.place_feed_picker_invalid),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalPaperPalette.current.accentRed,
+            modifier = Modifier.padding(start = PaperSpacing.Screen + 6.dp, end = PaperSpacing.Screen, top = 8.dp)
+        )
+    }
 }
 
 /**
