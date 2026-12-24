@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -61,7 +62,21 @@ import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.features.cashu.CashuTokenDecoder
 
-@OptIn(ExperimentalFoundationApi::class)
+/** What a payment says of itself, for [CashuPaymentChip]. */
+private class CashuPayment(
+    /** Null where the token cannot be read. A wallet may still know what to do with it. */
+    val info: CashuTokenDecoder.TokenInfo?,
+    /** The amount and the mint, as far as they are known. */
+    val label: String,
+    val description: String,
+) {
+    val amount: String? get() = info?.displayAmount?.let(RtlBidiHelper::isolateLtr)
+}
+
+/**
+ * A Cashu token: a ticket to redeem in the transcript or, without [showActions], a small pill that
+ * stands for it in the composer.
+ */
 @Composable
 internal fun CashuPaymentChip(
     token: String,
@@ -70,11 +85,104 @@ internal fun CashuPaymentChip(
     showActions: Boolean = true,
     onClear: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
     val info = remember(token) { CashuTokenDecoder.decode(token) }
-    val primaryLabel = listOfNotNull(info?.displayAmount?.let(RtlBidiHelper::isolateLtr), info?.mintHost)
-        .joinToString(" · ")
-        .ifEmpty { stringResource(R.string.cashu_pay_via) }
+    val payment = CashuPayment(
+        info = info,
+        label = listOfNotNull(info?.displayAmount?.let(RtlBidiHelper::isolateLtr), info?.mintHost)
+            .joinToString(" · ")
+            .ifEmpty { stringResource(R.string.cashu_pay_via) },
+        description = stringResource(R.string.cashu_payment_description),
+    )
+    if (showActions) {
+        CashuTicketWithMenu(token, payment, onClick, modifier)
+    } else {
+        CashuPill(payment, onClick, onClear, modifier)
+    }
+}
+
+/**
+ * Compact inline pill for the composer so narrow screens never clip the send button and
+ * outgoing drafts never show receiver-only "Redeem in wallet" text.
+ */
+@Composable
+private fun CashuPill(
+    payment: CashuPayment,
+    onClick: (() -> Unit)?,
+    onClear: (() -> Unit)?,
+    modifier: Modifier,
+) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = modifier
+            .paperSurface(palette = palette, shape = PaperShapes.Chip, color = palette.sunken, elevation = PaperElevation.Flat)
+            .clickable(onClick = onClick ?: {})
+            .padding(start = 12.dp, end = if (onClear != null) 6.dp else 12.dp, top = 6.dp, bottom = 6.dp)
+            .semantics {
+                contentDescription = "${payment.description}: ${payment.label}"
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MonoLabel(text = stringResource(R.string.cashu_ticket_label), color = palette.accentOrange)
+        Row(modifier = Modifier.weight(1f, fill = false)) {
+            val mintHost = payment.info?.mintHost
+            val amount = payment.amount
+            val style = MaterialTheme.typography.labelLarge
+            if (amount != null || mintHost == null) {
+                Text(
+                    text = when {
+                        amount == null -> payment.label
+                        mintHost == null -> amount
+                        else -> "$amount · "
+                    },
+                    style = style,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // The ₿ can come from a taller fallback font, which moves the line down.
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
+            if (mintHost != null) {
+                CashuMintHost(
+                    host = mintHost,
+                    style = style,
+                    color = palette.ink,
+                    modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+                )
+            }
+        }
+        if (onClear != null) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        role = Role.Button,
+                        onClick = onClear,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = PaperIcons.Close,
+                    contentDescription = stringResource(R.string.clear),
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The ticket, what a long press offers, and what to do where no wallet is installed. */
+@Composable
+private fun CashuTicketWithMenu(
+    token: String,
+    payment: CashuPayment,
+    onClick: (() -> Unit)?,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
     var showMenu by remember(token) { mutableStateOf(false) }
     var showNoWallet by remember(token) { mutableStateOf(false) }
     val redeem = { showNoWallet = !openInCashuWallet(token, context::startActivity) }
@@ -82,143 +190,13 @@ internal fun CashuPaymentChip(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("Cashu token", token))
     }
-
-    val palette = LocalPaperPalette.current
-    val ticketLabel = stringResource(R.string.cashu_ticket_label)
-    val paymentDescription = stringResource(R.string.cashu_payment_description)
-    if (!showActions) {
-        // Compact inline pill for the composer so narrow screens never clip the send button and
-        // outgoing drafts never show receiver-only "Redeem in wallet" text.
-        Row(
-            modifier = modifier
-                .paperSurface(palette = palette, shape = PaperShapes.Chip, color = palette.sunken, elevation = PaperElevation.Flat)
-                .clickable(onClick = onClick ?: {})
-                .padding(start = 12.dp, end = if (onClear != null) 6.dp else 12.dp, top = 6.dp, bottom = 6.dp)
-                .semantics {
-                    contentDescription = "$paymentDescription: $primaryLabel"
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MonoLabel(text = ticketLabel, color = palette.accentOrange)
-            Row(modifier = Modifier.weight(1f, fill = false)) {
-                val mintHost = info?.mintHost
-                val amount = info?.displayAmount?.let(RtlBidiHelper::isolateLtr)
-                val style = MaterialTheme.typography.labelLarge
-                if (amount != null || mintHost == null) {
-                    Text(
-                        text = when {
-                            amount == null -> primaryLabel
-                            mintHost == null -> amount
-                            else -> "$amount · "
-                        },
-                        style = style,
-                        color = palette.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        // The ₿ can come from a taller fallback font, which moves the line down.
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                }
-                if (mintHost != null) {
-                    CashuMintHost(
-                        host = mintHost,
-                        style = style,
-                        color = palette.ink,
-                        modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
-                    )
-                }
-            }
-            if (onClear != null) {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            role = androidx.compose.ui.semantics.Role.Button,
-                            onClick = onClear,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = PaperIcons.Close,
-                        contentDescription = stringResource(R.string.clear),
-                        tint = palette.inkMuted,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-        }
-        return
-    }
     Box {
-        Row(
-            modifier = modifier
-                .widthIn(min = 220.dp, max = 300.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f))
-                .height(IntrinsicSize.Min)
-                .paperSurface(palette = palette, shape = PaperShapes.CardSmall, elevation = PaperElevation.Raised)
-                .combinedClickable(
-                    onClick = onClick ?: redeem,
-                    onLongClick = { showMenu = true }
-                )
-                .semantics {
-                    contentDescription = buildString {
-                        append(paymentDescription)
-                        append(": ")
-                        append(primaryLabel)
-                        info?.memo?.let { append(", $it") }
-                    }
-                },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Stub: the amount, on a warm tint, torn off along a dotted perforation.
-            Column(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .background(palette.accentOrange.copy(alpha = if (palette.isDark) 0.16f else 0.10f))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                MonoLabel(text = ticketLabel, color = palette.accentOrange)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = info?.displayAmount?.let(RtlBidiHelper::isolateLtr) ?: "🥜",
-                    style = PaperType.title,
-                    color = palette.ink,
-                    maxLines = 1,
-                )
-            }
-            CashuPerforation(color = palette.hairline)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                CashuMintHost(
-                    host = info?.mintHost,
-                    style = PaperType.monoValue,
-                    color = palette.inkMuted,
-                )
-                info?.memo?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.cashu_redeem_wallet),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.link,
-                    // Wraps with large text; the ticket is measured by its content and grows.
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        CashuTicket(
+            payment = payment,
+            onClick = onClick ?: redeem,
+            onLongClick = { showMenu = true },
+            modifier = modifier,
+        )
         PaperDropdownMenu(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
@@ -252,6 +230,84 @@ internal fun CashuPaymentChip(
                     onClick = { showNoWallet = false },
                     style = PaperButtonStyle.Text
                 )
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CashuTicket(
+    payment: CashuPayment,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = modifier
+            .widthIn(min = 220.dp, max = 300.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f))
+            .height(IntrinsicSize.Min)
+            .paperSurface(palette = palette, shape = PaperShapes.CardSmall, elevation = PaperElevation.Raised)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .semantics {
+                contentDescription = buildString {
+                    append(payment.description)
+                    append(": ")
+                    append(payment.label)
+                    payment.info?.memo?.let { append(", $it") }
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Stub: the amount, on a warm tint, torn off along a dotted perforation.
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .background(palette.accentOrange.copy(alpha = if (palette.isDark) 0.16f else 0.10f))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            MonoLabel(text = stringResource(R.string.cashu_ticket_label), color = palette.accentOrange)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = payment.amount ?: "🥜",
+                style = PaperType.title,
+                color = palette.ink,
+                maxLines = 1,
+            )
+        }
+        CashuPerforation(color = palette.hairline)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            CashuMintHost(
+                host = payment.info?.mintHost,
+                style = PaperType.monoValue,
+                color = palette.inkMuted,
+            )
+            payment.info?.memo?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = stringResource(R.string.cashu_redeem_wallet),
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.link,
+                // Wraps with large text; the ticket is measured by its content and grows.
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
