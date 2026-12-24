@@ -7,6 +7,9 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.net.ArtiTorManager
+import com.bitchat.android.net.TorCircuitHealth
+import com.bitchat.android.net.TorCircuits
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +38,11 @@ class NostrRelayManager internal constructor(
         } else {
             true
         }
+    },
+    private val torCircuits: Flow<TorCircuits> =
+        ArtiTorManager.getInstance().statusFlow.map { it.circuits },
+    private val tryTorCircuit: suspend (host: String, port: Int) -> Unit = { host, port ->
+        ArtiTorManager.getInstance().tryCircuit(host, port)
     },
     private val backgroundStateFlow: StateFlow<Boolean>? = null,
     private val closestRelaysForGeohash: (String, Int) -> List<String> = RelayDirectory::closestRelaysForGeohash,
@@ -266,6 +274,78 @@ class NostrRelayManager internal constructor(
         }
     }
 
+    /** Tries one relay after another for as long as [health] leaves a question open. */
+    private suspend fun probeTor(health: TorCircuitHealth) {
+        val probed = mutableListOf<String>()
+        var probes = 0
+        var elapsedMs = 0L
+        while (true) {
+            val delayMs = TorProbePolicy.nextDelayMs(health, probes, elapsedMs, isAppBackgrounded())
+                ?: return
+            delay(delayMs)
+            elapsedMs += delayMs
+            if (!desiredConnected.get() || !networkAvailable.get()) continue
+            val relay = nextRelayToProbe(probed) ?: continue
+            probes++
+            probed.remove(relay.url)
+            probed.add(relay.url)
+            // Not children of this coroutine: an answer ends the probing, but not the connect.
+            if (relay.isConnected) {
+                scope.launchIfAllowed(relay.url) { tryOpenRelay(relay.url) }
+            } else {
+                backgroundThrottledRelays.remove(relay.url)
+                reconnectJobs.remove(relay.url)?.cancel()
+                scope.launchIfAllowed(relay.url) { connectToRelay(relay.url, it) }
+            }
+        }
+    }
+
+    /** An open socket reveals nothing by itself: it may be idle, or dead unnoticed. */
+    private suspend fun tryOpenRelay(url: String) {
+        val job = currentCoroutineContext().job
+        openRelayTries.add(job)
+        try {
+            if (!desiredConnected.get() || !networkAvailable.get()) return
+            val address = Request.Builder().url(url).build().url
+            tryTorCircuit(address.host, address.port)
+        } finally {
+            openRelayTries.remove(job)
+        }
+    }
+
+    /**
+     * The relay tried longest ago, because only different relays settle the matter. Relays that are
+     * connecting are left out, as they will have an answer soon.
+     */
+    private fun nextRelayToProbe(probed: List<String>): Relay? {
+        val candidates = synchronized(relaysList) {
+            relaysList
+                .sortedWith(compareBy({ probed.indexOf(it.url) }, { it.lastDisconnectedAt ?: 0L }))
+                .map { it.copy() }
+        }
+        return candidates.firstOrNull {
+            it.isConnected == connections.containsKey(it.url) && authorizeRelayConnection(it.url).first
+        }
+    }
+
+    /**
+     * Runs [action] if the relay may be contacted. Losing access to the live location cancels it
+     * when the relay depends on that access. The job is registered before access is checked again,
+     * so that a revocation at any moment is seen either by the check or by the job.
+     */
+    private fun CoroutineScope.launchIfAllowed(url: String, action: suspend (liveToken: Long?) -> Unit) {
+        val (allowed, liveToken) = authorizeRelayConnection(url)
+        if (!allowed) return
+        val job = launch(start = CoroutineStart.LAZY) {
+            if (authorizeRelayConnection(url, liveToken).first) action(liveToken)
+        }
+        if (liveToken != null) {
+            liveLocationConnectionJobs.add(job)
+            job.invokeOnCompletion { liveLocationConnectionJobs.remove(job) }
+        }
+        job.start()
+    }
+
     internal fun reconnectDisconnectedRelays(resetBackoff: Boolean) {
         if (!desiredConnected.get()) return
         val snapshot = synchronized(relaysList) {
@@ -282,18 +362,7 @@ class NostrRelayManager internal constructor(
         scope.launch {
             snapshot.forEach { url ->
                 if (!desiredConnected.get()) return@launch
-                if (!connections.containsKey(url)) {
-                    val (allowed, liveToken) = authorizeRelayConnection(url)
-                    if (allowed) {
-                        val job = launch {
-                            connectToRelay(url, liveToken)
-                        }
-                        if (liveToken != null) {
-                            liveLocationConnectionJobs.add(job)
-                            job.invokeOnCompletion { liveLocationConnectionJobs.remove(job) }
-                        }
-                    }
-                }
+                if (!connections.containsKey(url)) launchIfAllowed(url) { connectToRelay(url, it) }
             }
         }
     }
@@ -332,6 +401,7 @@ class NostrRelayManager internal constructor(
      */
     private val directMessageExtraRelayUrls = LinkedHashMap<String, Unit>(16, 0.75f, true)
     private val liveLocationConnectionJobs = ConcurrentHashMap.newKeySet<Job>()
+    private val openRelayTries = ConcurrentHashMap.newKeySet<Job>()
 
     // --- Public API for geohash-specific operation ---
 
@@ -1005,6 +1075,17 @@ class NostrRelayManager internal constructor(
                     resetAllConnections()
                 }
             }
+            scope.launch {
+                var wasFailing = false
+                torCircuits.distinctUntilChanged().collectLatest { (health) ->
+                    // One relay's retry is enough to show that Tor recovered from an outage. The
+                    // others would otherwise sit out the backoff they built up during it.
+                    val recovered = wasFailing && health != TorCircuitHealth.FAILING
+                    wasFailing = health == TorCircuitHealth.FAILING
+                    if (recovered) reconnectDisconnectedRelays(resetBackoff = true)
+                    probeTor(health)
+                }
+            }
             if (backgroundStateFlow != null) {
                 ensureBackgroundObserverRegistered()
             }
@@ -1057,6 +1138,7 @@ class NostrRelayManager internal constructor(
         reconnectJobs.clear()
         liveLocationConnectionJobs.forEach(Job::cancel)
         liveLocationConnectionJobs.clear()
+        openRelayTries.forEach(Job::cancel)
 
         val sockets = buildList { connections.values.forEach { add(it) } }
         connections.clear()

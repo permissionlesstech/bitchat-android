@@ -122,7 +122,7 @@ fun DebugSettingsSheet(
                 DebugTab.MESH -> MeshTab(
                     listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
                 )
-                DebugTab.RADIO -> RadioTab(listState, manager, meshService)
+                DebugTab.RADIO -> RadioTab(listState, manager)
                 DebugTab.LOGS -> Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { LogsTab(manager) }
                 DebugTab.APP -> AppTab(listState)
             }
@@ -175,13 +175,9 @@ private fun MeshTab(
 }
 
 @Composable
-private fun RadioTab(
-    listState: LazyListState,
-    manager: DebugSettingsManager,
-    meshService: BluetoothMeshService
-) {
+private fun RadioTab(listState: LazyListState, manager: DebugSettingsManager) {
     val connectedDevices by manager.connectedDevices.collectAsStateWithLifecycle()
-    TabList(listState) { debugRadioTab(manager, meshService, connectedDevices) }
+    TabList(listState) { debugRadioTab(manager, connectedDevices) }
 }
 
 @Composable

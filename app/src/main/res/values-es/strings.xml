@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Pago con Cashu</string>
     <string name="cashu_copy_token">Copiar token</string>
     <string name="cashu_redeem_wallet">Canjear en el monedero</string>
-    <string name="cashu_redeem_web">Canjear en la web</string>
+    <string name="cashu_no_wallet_title">No se encontró ningún monedero Cashu</string>
+    <string name="cashu_no_wallet_message">Instala una app de monedero compatible con Cashu, o copia el token y canjéalo en otro lugar. Cualquiera que tenga el token puede gastarlo.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Apodo</string>
     <string name="channel_password_hint">Contraseña</string>
@@ -97,11 +98,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s envió un SOS</string>
     <string name="crew_alert_need_help">%1$s necesita ayuda</string>
-    <string name="crew_alert_share_to_see">Comparte tu ubicación para ver la dirección.</string>
+    <string name="crew_alert_show_position">Mostrar mi posición para ver la dirección</string>
+    <string name="crew_show_position">Mostrar mi posición</string>
+    <string name="crew_show_position_note">Solo en este teléfono. No se comparte.</string>
+    <string name="crew_offer_share_title">¿Compartir tu ubicación?</string>
+    <string name="crew_offer_share_text">Para que #%1$s pueda encontrarte. Puedes dejar de hacerlo en cualquier momento.</string>
+    <string name="crew_offer_share_confirm">Compartir</string>
+    <string name="crew_location_needs_precise">Se necesita la ubicación exacta.</string>
     <string name="crew_alert_battery">batería %1$d%%</string>
     <string name="crew_compass">Brújula</string>
     <string name="cd_crew_compass">Brújula, gira el radar con tu teléfono</string>
-    <string name="crew_radar_one_pin">Solo %1$s comparte su ubicación. Comparte la tuya para ver las distancias.</string>
+    <string name="crew_radar_one_pin">Solo %1$s comparte su ubicación.</string>
     <string name="crew_radar_center_local">Centrado en ti · sin compartir</string>
     <string name="crew_radar_center_member">Distancias desde %1$s</string>
     <string name="crew_radar_center_middle">Centrado en el grupo</string>
@@ -248,6 +255,24 @@
     <string name="channels_teleport_subtitle">Elige un lugar en el mapa o escribe un geohash</string>
 
     <string name="skip">Omitir</string>
+    <string name="first_hop_no_signal">Sin señal</string>
+    <string name="first_hop_hi">hola</string>
+    <string name="first_hop_reply">¡hey!</string>
+    <string name="first_hop_hops">4 saltos ✓✓</string>
+    <string name="first_hop_send_title">¿Sin señal?\nSaluda igual.</string>
+    <string name="first_hop_send_body">Hay teléfonos a tu alrededor.</string>
+    <string name="first_hop_send_keep_holding">Mantén pulsado hasta que se llene el botón.</string>
+    <string name="first_hop_sending">Pasando de teléfono en teléfono.</string>
+    <string name="first_hop_send_action">Mantén pulsado para enviar</string>
+    <string name="first_hop_delivered_title">Ha llegado\nsin internet.</string>
+    <string name="first_hop_delivered_body">Los teléfonos a tu alrededor lo han ido pasando.</string>
+    <string name="first_hop_next">Siguiente</string>
+    <string name="first_hop_name_title">¿Cómo quieres que te llamen?</string>
+    <string name="first_hop_name_body">Sin número de teléfono ni cuenta.</string>
+    <string name="first_hop_name_action">Ese es mi nombre</string>
+    <string name="first_hop_live_title">Ahora, de verdad</string>
+    <string name="first_hop_live_body">bitchat usa Bluetooth para encontrar los teléfonos a tu alrededor.</string>
+    <string name="first_hop_live_action">Activar el chat cercano</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Mensajes: %1$d · Personas: %2$d</string>
@@ -614,14 +639,12 @@
     <string name="section_on_location">En el lugar</string>
     <string name="section_teleported_in">Por teletransporte</string>
 
-    <string name="location_permission_denied">Permiso de ubicación denegado. Actívalo en los ajustes para usar los canales de ubicación.</string>
 
     <string name="finding_nearby_channels">Buscando canales cercanos…</string>
     <string name="bookmarked">Marcadores</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teletransportar</string>
     <string name="disable_location_services">Quitar acceso a la ubicación</string>
-    <string name="enable_location_services">Activar servicios de ubicación</string>
     <string name="location_level_block">Cuadra</string>
     <string name="location_level_neighborhood">Barrio</string>
     <string name="location_level_city">Ciudad</string>
@@ -861,18 +884,10 @@
     <string name="debug_role_client">Como cliente (nos conectamos nosotros)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Se necesitan los servicios de ubicación</string>
-    <string name="background_location_settings_tip">Elige «Permitir todo el tiempo» en la siguiente pantalla.</string>
     <string name="open_location_settings">Abrir ajustes de ubicación</string>
-    <string name="location_services_unavailable">Servicios de ubicación no disponibles</string>
-    <string name="enable_bluetooth">Activar Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth no compatible</string>
-    <string name="continue_btn">Continuar</string>
-    <string name="initializing_mesh_network">Iniciando la red mesh</string>
     <string name="setup_not_complete">Configuración sin completar</string>
     <string name="try_again">Intentar de nuevo</string>
     <string name="open_settings">Abrir ajustes</string>
-    <string name="grant_permissions">Conceder permisos</string>
     <string name="you_suffix">" (tú)"</string>
     <string name="type_a_message_placeholder">Escribe un mensaje…</string>
     <string name="mention">Mención</string>
@@ -902,20 +917,6 @@
     <string name="cd_pause_voice">Pausar</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Sin rastreo. Los chats por Bluetooth no usan internet; los de geohash sí.</string>
-    <string name="location_privacy_note">bitchat nunca rastrea tu ubicación.</string>
-    <string name="perm_granted">Concedido</string>
-    <string name="perm_nearby_devices_desc">Chatea con personas cercanas por Bluetooth.</string>
-    <string name="perm_location_desc">Android la exige para buscar dispositivos Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Chatea con personas cercanas por Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Encuentra personas con la app cerrada.</string>
-    <string name="perm_notifications_desc">Entérate cuando recibas un mensaje privado.</string>
-    <string name="perm_background_activity_desc">Mantén activas las conexiones mesh con la app cerrada.</string>
-    <string name="perm_type_nearby_devices">Dispositivos cercanos</string>
-    <string name="perm_type_precise_location">Ubicación precisa</string>
-    <string name="perm_type_background_location">Ubicación en segundo plano</string>
-    <string name="perm_type_notifications">Notificaciones</string>
-    <string name="perm_type_background_activity">Actividad en segundo plano</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Escribe la contraseña del canal</string>
@@ -935,7 +936,6 @@
         <item quantity="other">%d personas</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth recomendado</string>
     <string name="about_language">Idioma</string>
     <string name="about_app_language">Idioma de la app</string>
     <string name="about_system_default">Predeterminado del sistema</string>
@@ -976,6 +976,27 @@
     <string name="walkie_a11y_next_channel">Canal siguiente</string>
     <string name="walkie_a11y_previous_channel">Canal anterior</string>
     <string name="walkie_alone_title">Aún no hay nadie al alcance</string>
+    <string name="nearby_card_title">Activar el chat cercano</string>
+    <string name="nearby_card_body">Escribe a la gente a tu alrededor por Bluetooth. Sin internet.</string>
+    <string name="nearby_card_location_note">Android también necesita acceso a la ubicación para encontrar dispositivos Bluetooth. bitchat nunca te rastrea.</string>
+    <string name="nearby_off">El chat cercano está desactivado</string>
+    <string name="nearby_bluetooth_off">El Bluetooth está desactivado</string>
+    <string name="nearby_location_off">La ubicación está desactivada</string>
+    <string name="turn_on">Activar</string>
+    <string name="location_use_precise">Usar ubicación precisa</string>
+    <string name="location_approximate_desc">La ubicación es aproximada, así que los canales pequeños pueden no coincidir.</string>
+    <string name="not_now">Ahora no</string>
+    <string name="prompt_notifications">¿Quieres saber cuándo responde %1$s?</string>
+    <string name="prompt_notifications_group">¿Quieres saber cuándo alguien escribe en %1$s?</string>
+    <string name="prompt_notifications_messages">¿Quieres saber cuándo te escribe %1$s?</string>
+    <string name="prompt_notifications_mentions">¿Quieres saber cuándo alguien te menciona?</string>
+    <string name="prompt_notifications_crew">¿Quieres saber cuándo alguien de %1$s necesita ayuda?</string>
+    <string name="prompt_background_activity">¿Seguir disponible cuando bitchat esté cerrado?</string>
+    <string name="location_find_chats_desc">Encuentra chats a tu alrededor</string>
+    <string name="permissions_title">Permisos</string>
+    <string name="permission_settings_hint">Toca Permisos y luego %1$s</string>
+    <string name="notifications_off">Las notificaciones están desactivadas</string>
+    <string name="background_restricted">Android puede detener bitchat cuando está cerrado</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Puente mesh</string>
     <string name="about_mesh_bridge_desc">Une por internet las islas mesh cercanas y comparte internet con pares sin conexión para los canales de ubicación</string>

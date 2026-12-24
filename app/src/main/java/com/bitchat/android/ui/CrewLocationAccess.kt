@@ -1,25 +1,33 @@
 package com.bitchat.android.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.ui.placefeed.LocationPermissions
-import com.bitchat.android.ui.placefeed.findActivity
-import com.bitchat.android.ui.placefeed.openAppDetailsSettings
+import com.bitchat.android.onboarding.LocationPermission
+import com.bitchat.android.onboarding.PreciseLocationPermission
+import com.bitchat.android.onboarding.isGranted
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.placefeed.openLocationSourceSettings
 
-/** What keeps live sharing from reading the location, in the order the user resolves it. */
-internal enum class CrewLocationBlocker { NONE, NEEDS_PERMISSION, PERMISSION_BLOCKED, SYSTEM_OFF }
+/** What keeps Crew Mode from reading the location, in the order the user resolves it. */
+internal enum class CrewLocationBlocker {
+    NONE,
+    NEEDS_PERMISSION,
+    PERMISSION_BLOCKED,
+
+    /**
+     * Only approximate access was granted. It is a kilometer or two off, and Android refreshes it
+     * every few minutes at best, so a live pin would be wrong and then vanish.
+     */
+    NEEDS_PRECISE,
+    PRECISE_BLOCKED,
+    SYSTEM_OFF
+}
 
 @Immutable
 internal class CrewLocationAccess(
@@ -29,60 +37,53 @@ internal class CrewLocationAccess(
 )
 
 /**
- * Location access for Crew Mode: the runtime permission (or app settings once it is permanently
- * denied), then device location.
+ * Location access for Crew Mode: the runtime permission, for precise location (or app settings
+ * once it is permanently denied), then device location.
  *
- * Sending needs the per-group share switch; the radar may also read our position on the device
- * while the app's location setting is on (see [com.bitchat.android.groups.CrewLocationConsent]).
- * This never turns on the app's location channels and never reads the location itself. State is re-synced on every resume, so
+ * Sending needs the per-group share switch, and showing us on the radar its own (see
+ * [com.bitchat.android.groups.CrewLocationConsent]). This never turns on the app's location
+ * channels and never reads the location itself. State is re-synced on every resume, so
  * returning from Settings picks up what changed there.
  */
 @Composable
 internal fun rememberCrewLocationAccess(locationManager: LocationChannelManager): CrewLocationAccess {
     val context = LocalContext.current
-    val permissionState by locationManager.permissionState.collectAsStateWithLifecycle()
     val systemLocationOn by locationManager.systemLocationEnabled.collectAsStateWithLifecycle()
 
-    // The last request was denied with "don't ask again": only app settings can grant it now.
-    var permissionBlocked by rememberSaveable { mutableStateOf(false) }
+    fun openSystemLocation() {
+        if (!locationManager.systemLocationEnabled.value) openLocationSourceSettings(context)
+    }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        if (locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED) {
-            permissionBlocked = false
-            if (!locationManager.systemLocationEnabled.value) openLocationSourceSettings(context)
-        } else {
-            permissionBlocked = context.findActivity()?.let { activity ->
-                LocationPermissions.none {
-                    ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
-                }
-            } ?: false
-        }
+    val permission = rememberPermissionRequester(LocationPermission, anyOf = true) { granted ->
+        locationManager.syncPermissionState()
+        // An approximate grant is not the end of it, but asking again right away would nag.
+        if (granted && context.isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) openSystemLocation()
+    }
+    val precise = rememberPermissionRequester(PreciseLocationPermission) { granted ->
+        if (granted) openSystemLocation()
     }
 
     LifecycleResumeEffect(Unit) {
         locationManager.syncSystemLocationState()
-        if (locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED) {
-            permissionBlocked = false
-        }
+        locationManager.syncPermissionState()
         onPauseOrDispose { }
     }
 
-    val blocker = when {
-        permissionState != LocationChannelManager.PermissionState.AUTHORIZED ->
-            if (permissionBlocked) CrewLocationBlocker.PERMISSION_BLOCKED
-            else CrewLocationBlocker.NEEDS_PERMISSION
-        !systemLocationOn -> CrewLocationBlocker.SYSTEM_OFF
-        else -> CrewLocationBlocker.NONE
-    }
-
-    return CrewLocationAccess(blocker) {
-        when {
-            locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED ->
-                if (!locationManager.systemLocationEnabled.value) openLocationSourceSettings(context)
-            permissionBlocked -> openAppDetailsSettings(context)
-            else -> permissionLauncher.launch(LocationPermissions)
+    return CrewLocationAccess(
+        blocker = when {
+            permission.isBlocked -> CrewLocationBlocker.PERMISSION_BLOCKED
+            !permission.isGranted -> CrewLocationBlocker.NEEDS_PERMISSION
+            precise.isBlocked -> CrewLocationBlocker.PRECISE_BLOCKED
+            !precise.isGranted -> CrewLocationBlocker.NEEDS_PRECISE
+            !systemLocationOn -> CrewLocationBlocker.SYSTEM_OFF
+            else -> CrewLocationBlocker.NONE
+        },
+        request = {
+            when {
+                !permission.isGranted -> permission.request()
+                !precise.isGranted -> precise.request()
+                else -> openSystemLocation()
+            }
         }
-    }
+    )
 }

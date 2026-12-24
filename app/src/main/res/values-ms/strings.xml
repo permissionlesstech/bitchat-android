@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Bayaran Cashu</string>
     <string name="cashu_copy_token">Salin token</string>
     <string name="cashu_redeem_wallet">Tebus dalam dompet</string>
-    <string name="cashu_redeem_web">Tebus di web</string>
+    <string name="cashu_no_wallet_title">Tiada dompet Cashu ditemui</string>
+    <string name="cashu_no_wallet_message">Pasang aplikasi dompet yang menyokong Cashu, atau salin token dan tebus di tempat lain. Sesiapa yang memiliki token boleh membelanjakannya.</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">Nama samaran</string>
     <string name="channel_password_hint">Kata laluan</string>
@@ -93,11 +94,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s menghantar SOS</string>
     <string name="crew_alert_need_help">%1$s memerlukan bantuan</string>
-    <string name="crew_alert_share_to_see">Kongsi lokasi anda untuk melihat arahnya.</string>
+    <string name="crew_alert_show_position">Tunjukkan kedudukan saya untuk melihat arahnya</string>
+    <string name="crew_show_position">Tunjukkan kedudukan saya</string>
+    <string name="crew_show_position_note">Pada telefon ini sahaja. Tidak dikongsi.</string>
+    <string name="crew_offer_share_title">Kongsi lokasi anda?</string>
+    <string name="crew_offer_share_text">Supaya #%1$s boleh mencari anda. Anda boleh berhenti pada bila-bila masa.</string>
+    <string name="crew_offer_share_confirm">Kongsi</string>
+    <string name="crew_location_needs_precise">Memerlukan lokasi tepat.</string>
     <string name="crew_alert_battery">bateri %1$d%%</string>
     <string name="crew_compass">Kompas</string>
     <string name="cd_crew_compass">Kompas, radar berputar mengikut telefon anda</string>
-    <string name="crew_radar_one_pin">Hanya %1$s yang berkongsi lokasi. Kongsi lokasi anda untuk melihat jarak.</string>
+    <string name="crew_radar_one_pin">Hanya %1$s yang berkongsi lokasi.</string>
     <string name="crew_radar_center_local">Berpusat pada anda · tidak dikongsi</string>
     <string name="crew_radar_center_member">Jarak dari %1$s</string>
     <string name="crew_radar_center_middle">Berpusat pada krew</string>
@@ -232,6 +239,24 @@
     <string name="channels_teleport_subtitle">Pilih tempat pada peta atau taip geohash</string>
 
     <string name="skip">Langkau</string>
+    <string name="first_hop_no_signal">Tiada isyarat</string>
+    <string name="first_hop_hi">hai</string>
+    <string name="first_hop_reply">hei!</string>
+    <string name="first_hop_hops">4 lompatan ✓✓</string>
+    <string name="first_hop_send_title">Tiada isyarat?\nTegur sahaja.</string>
+    <string name="first_hop_send_body">Ada telefon di sekeliling anda.</string>
+    <string name="first_hop_send_keep_holding">Terus tahan sehingga butang penuh.</string>
+    <string name="first_hop_sending">Dihantar dari telefon ke telefon.</string>
+    <string name="first_hop_send_action">Tahan untuk hantar</string>
+    <string name="first_hop_delivered_title">Ia sampai\ntanpa internet.</string>
+    <string name="first_hop_delivered_body">Telefon di sekeliling anda menyampaikannya.</string>
+    <string name="first_hop_next">Seterusnya</string>
+    <string name="first_hop_name_title">Apakah nama panggilan anda?</string>
+    <string name="first_hop_name_body">Tiada nombor telefon, tiada akaun.</string>
+    <string name="first_hop_name_action">Itu saya</string>
+    <string name="first_hop_live_title">Sekarang cuba betul-betul</string>
+    <string name="first_hop_live_body">bitchat menggunakan Bluetooth untuk mencari telefon di sekeliling anda.</string>
+    <string name="first_hop_live_action">Hidupkan sembang berdekatan</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mesej daripada %2$d orang</string>
@@ -596,14 +621,12 @@
     <string name="section_on_location">Di lokasi</string>
     <string name="section_teleported_in">Datang melalui teleport</string>
 
-    <string name="location_permission_denied">Kebenaran lokasi ditolak. Dayakan dalam tetapan untuk menggunakan saluran lokasi.</string>
 
     <string name="finding_nearby_channels">Mencari saluran berdekatan…</string>
     <string name="bookmarked">Penanda halaman</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleport</string>
     <string name="disable_location_services">Alih keluar akses lokasi</string>
-    <string name="enable_location_services">Dayakan perkhidmatan lokasi</string>
     <string name="location_level_block">Blok</string>
     <string name="location_level_neighborhood">Kejiranan</string>
     <string name="location_level_city">Bandar</string>
@@ -841,18 +864,10 @@
     <string name="debug_role_client">Sebagai klien (kami yang menyambung)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Perkhidmatan lokasi diperlukan</string>
-    <string name="background_location_settings_tip">Pilih “Benarkan sepanjang masa” pada skrin seterusnya.</string>
     <string name="open_location_settings">Buka tetapan lokasi</string>
-    <string name="location_services_unavailable">Perkhidmatan lokasi tidak tersedia</string>
-    <string name="enable_bluetooth">Dayakan Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth tidak disokong</string>
-    <string name="continue_btn">Teruskan</string>
-    <string name="initializing_mesh_network">Memulakan rangkaian mesh</string>
     <string name="setup_not_complete">Persediaan belum selesai</string>
     <string name="try_again">Cuba lagi</string>
     <string name="open_settings">Buka tetapan</string>
-    <string name="grant_permissions">Berikan kebenaran</string>
     <string name="you_suffix">" (anda)"</string>
     <string name="type_a_message_placeholder">Taip mesej…</string>
     <string name="mention">Sebut</string>
@@ -882,20 +897,6 @@
     <string name="cd_pause_voice">Jeda</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Tiada penjejakan. Sembang Bluetooth kekal luar talian; sembang geohash menggunakan internet.</string>
-    <string name="location_privacy_note">bitchat tidak pernah menjejak lokasi anda.</string>
-    <string name="perm_granted">Dibenarkan</string>
-    <string name="perm_nearby_devices_desc">Bersembang dengan orang berdekatan melalui Bluetooth.</string>
-    <string name="perm_location_desc">Android memerlukannya untuk mengimbas peranti Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Bersembang dengan orang berdekatan melalui Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Cari orang semasa aplikasi ditutup.</string>
-    <string name="perm_notifications_desc">Ketahui apabila anda menerima mesej peribadi.</string>
-    <string name="perm_background_activity_desc">Kekalkan sambungan mesh semasa aplikasi ditutup.</string>
-    <string name="perm_type_nearby_devices">Peranti berdekatan</string>
-    <string name="perm_type_precise_location">Lokasi tepat</string>
-    <string name="perm_type_background_location">Lokasi latar belakang</string>
-    <string name="perm_type_notifications">Pemberitahuan</string>
-    <string name="perm_type_background_activity">Aktiviti latar belakang</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Masukkan kata laluan saluran</string>
@@ -913,7 +914,6 @@
         <item quantity="other">%d orang</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth disyorkan</string>
     <string name="about_language">Bahasa</string>
     <string name="about_app_language">Bahasa aplikasi</string>
     <string name="about_system_default">Lalai sistem</string>
@@ -954,6 +954,27 @@
     <string name="walkie_a11y_next_channel">Saluran seterusnya</string>
     <string name="walkie_a11y_previous_channel">Saluran sebelumnya</string>
     <string name="walkie_alone_title">Belum ada sesiapa dalam jarak liputan</string>
+    <string name="nearby_card_title">Hidupkan sembang berdekatan</string>
+    <string name="nearby_card_body">Hantar mesej kepada orang di sekeliling anda melalui Bluetooth. Tanpa internet.</string>
+    <string name="nearby_card_location_note">Android juga memerlukan akses lokasi untuk mencari peranti Bluetooth. bitchat tidak pernah menjejaki anda.</string>
+    <string name="nearby_off">Sembang berdekatan dimatikan</string>
+    <string name="nearby_bluetooth_off">Bluetooth dimatikan</string>
+    <string name="nearby_location_off">Lokasi dimatikan</string>
+    <string name="turn_on">Hidupkan</string>
+    <string name="location_use_precise">Guna lokasi tepat</string>
+    <string name="location_approximate_desc">Lokasi adalah anggaran, jadi saluran kecil mungkin tersasar.</string>
+    <string name="not_now">Bukan sekarang</string>
+    <string name="prompt_notifications">Mahu tahu apabila %1$s membalas?</string>
+    <string name="prompt_notifications_group">Mahu tahu apabila seseorang menulis dalam %1$s?</string>
+    <string name="prompt_notifications_messages">Mahu tahu apabila %1$s menghantar mesej kepada anda?</string>
+    <string name="prompt_notifications_mentions">Mahu tahu apabila seseorang menyebut anda?</string>
+    <string name="prompt_notifications_crew">Mahu tahu apabila seseorang dalam %1$s memerlukan bantuan?</string>
+    <string name="prompt_background_activity">Kekal boleh dihubungi apabila bitchat ditutup?</string>
+    <string name="location_find_chats_desc">Cari sembang di sekeliling anda</string>
+    <string name="permissions_title">Kebenaran</string>
+    <string name="permission_settings_hint">Ketik Kebenaran, kemudian %1$s</string>
+    <string name="notifications_off">Pemberitahuan dimatikan</string>
+    <string name="background_restricted">Android mungkin menghentikan bitchat apabila ditutup</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Jambatan mesh</string>
     <string name="about_mesh_bridge_desc">Menghubungkan mesh berasingan yang berdekatan melalui internet dan berkongsi internet dengan rakan luar talian untuk saluran lokasi</string>

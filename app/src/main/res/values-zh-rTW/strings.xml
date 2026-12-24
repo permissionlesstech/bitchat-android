@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu 付款</string>
     <string name="cashu_copy_token">複製代幣</string>
     <string name="cashu_redeem_wallet">在錢包中兌換</string>
-    <string name="cashu_redeem_web">在網頁上兌換</string>
+    <string name="cashu_no_wallet_title">找不到 Cashu 錢包</string>
+    <string name="cashu_no_wallet_message">請安裝支援 Cashu 的錢包應用程式，或複製代幣到其他地方兌換。任何持有此代幣的人都可以花用它。</string>
     <string name="cashu_ticket_label">電子現金</string>
     <string name="nickname_hint">暱稱</string>
     <string name="channel_password_hint">密碼</string>
@@ -93,11 +94,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s 發出了 SOS</string>
     <string name="crew_alert_need_help">%1$s 需要幫忙</string>
-    <string name="crew_alert_share_to_see">分享你的位置，就能查看方向。</string>
+    <string name="crew_alert_show_position">顯示我的位置以查看方向</string>
+    <string name="crew_show_position">顯示我的位置</string>
+    <string name="crew_show_position_note">只在這支手機上顯示，不會分享。</string>
+    <string name="crew_offer_share_title">要分享你的位置嗎？</string>
+    <string name="crew_offer_share_text">讓 #%1$s 能找到你。你隨時可以停止。</string>
+    <string name="crew_offer_share_confirm">分享</string>
+    <string name="crew_location_needs_precise">需要精確位置。</string>
     <string name="crew_alert_battery">電量 %1$d%%</string>
     <string name="crew_compass">指南針</string>
     <string name="cd_crew_compass">指南針，讓雷達隨手機轉動</string>
-    <string name="crew_radar_one_pin">只有 %1$s 在分享位置。你也分享後就能看到距離。</string>
+    <string name="crew_radar_one_pin">只有 %1$s 在分享位置。</string>
     <string name="crew_radar_center_local">以你為中心 · 未分享</string>
     <string name="crew_radar_center_member">與 %1$s 的距離</string>
     <string name="crew_radar_center_middle">以夥伴們為中心</string>
@@ -232,6 +239,24 @@
     <string name="channels_teleport_subtitle">在地圖上選個地點，或輸入 geohash</string>
 
     <string name="skip">略過</string>
+    <string name="first_hop_no_signal">沒有訊號</string>
+    <string name="first_hop_hi">嗨</string>
+    <string name="first_hop_reply">嘿！</string>
+    <string name="first_hop_hops">4 跳 ✓✓</string>
+    <string name="first_hop_send_title">沒有訊號？\n照樣打個招呼。</string>
+    <string name="first_hop_send_body">你身邊到處都是手機。</string>
+    <string name="first_hop_send_keep_holding">請按住，直到按鈕填滿。</string>
+    <string name="first_hop_sending">正在從一支手機傳到另一支手機。</string>
+    <string name="first_hop_send_action">按住傳送</string>
+    <string name="first_hop_delivered_title">沒有網路，\n也送到了。</string>
+    <string name="first_hop_delivered_body">你身邊的手機一路傳了過去。</string>
+    <string name="first_hop_next">下一步</string>
+    <string name="first_hop_name_title">大家該怎麼稱呼你？</string>
+    <string name="first_hop_name_body">不需要電話號碼，也不需要帳號。</string>
+    <string name="first_hop_name_action">就叫這個</string>
+    <string name="first_hop_live_title">現在來真的</string>
+    <string name="first_hop_live_body">bitchat 使用藍牙尋找你身邊的手機。</string>
+    <string name="first_hop_live_action">開啟附近聊天</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">來自 %2$d 人的 %1$d 則訊息</string>
@@ -596,14 +621,12 @@
     <string name="section_on_location">在當地</string>
     <string name="section_teleported_in">瞬移而來</string>
 
-    <string name="location_permission_denied">位置權限遭拒。請在設定中開啟，才能使用位置頻道。</string>
 
     <string name="finding_nearby_channels">正在尋找附近的頻道…</string>
     <string name="bookmarked">已加入書籤</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">瞬移</string>
     <string name="disable_location_services">移除位置權限</string>
-    <string name="enable_location_services">開啟定位服務</string>
     <string name="location_level_block">街區</string>
     <string name="location_level_neighborhood">鄰里</string>
     <string name="location_level_city">城市</string>
@@ -841,18 +864,10 @@
     <string name="debug_role_client">作為用戶端（由我們連線）</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">需要定位服務</string>
-    <string name="background_location_settings_tip">請在下一個畫面選擇「一律允許」。</string>
     <string name="open_location_settings">開啟位置設定</string>
-    <string name="location_services_unavailable">定位服務無法使用</string>
-    <string name="enable_bluetooth">開啟藍牙</string>
-    <string name="bluetooth_not_supported">不支援藍牙</string>
-    <string name="continue_btn">繼續</string>
-    <string name="initializing_mesh_network">正在初始化 mesh 網路</string>
     <string name="setup_not_complete">設定尚未完成</string>
     <string name="try_again">再試一次</string>
     <string name="open_settings">開啟設定</string>
-    <string name="grant_permissions">授予權限</string>
     <string name="you_suffix">" (你)"</string>
     <string name="type_a_message_placeholder">輸入訊息…</string>
     <string name="mention">提及</string>
@@ -882,20 +897,6 @@
     <string name="cd_pause_voice">暫停</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">不追蹤。藍牙聊天不需要連網；geohash 聊天會使用網際網路。</string>
-    <string name="location_privacy_note">bitchat 絕不追蹤你的位置。</string>
-    <string name="perm_granted">已授予</string>
-    <string name="perm_nearby_devices_desc">透過藍牙與附近的人聊天。</string>
-    <string name="perm_location_desc">Android 要求此權限才能掃描藍牙裝置。</string>
-    <string name="perm_wifi_aware_desc">透過 Wi‑Fi 與附近的人聊天。</string>
-    <string name="perm_background_location_desc">應用程式關閉後也能找到附近的人。</string>
-    <string name="perm_notifications_desc">收到私訊時通知你。</string>
-    <string name="perm_background_activity_desc">應用程式關閉後仍保持 mesh 連線。</string>
-    <string name="perm_type_nearby_devices">鄰近裝置</string>
-    <string name="perm_type_precise_location">精確位置</string>
-    <string name="perm_type_background_location">背景位置</string>
-    <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_background_activity">背景活動</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">輸入頻道密碼</string>
@@ -913,7 +914,6 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-    <string name="bluetooth_recommended">建議開啟藍牙</string>
     <string name="about_language">語言</string>
     <string name="about_app_language">應用程式語言</string>
     <string name="about_system_default">系統預設</string>
@@ -954,6 +954,27 @@
     <string name="walkie_a11y_next_channel">下一個頻道</string>
     <string name="walkie_a11y_previous_channel">上一個頻道</string>
     <string name="walkie_alone_title">範圍內還沒有人</string>
+    <string name="nearby_card_title">開啟附近聊天</string>
+    <string name="nearby_card_body">透過藍牙傳訊息給身邊的人，不需要網路。</string>
+    <string name="nearby_card_location_note">Android 還需要位置權限才能尋找藍牙裝置。bitchat 絕不會追蹤你。</string>
+    <string name="nearby_off">附近聊天已關閉</string>
+    <string name="nearby_bluetooth_off">藍牙已關閉</string>
+    <string name="nearby_location_off">定位已關閉</string>
+    <string name="turn_on">開啟</string>
+    <string name="location_use_precise">使用精確位置</string>
+    <string name="location_approximate_desc">目前為大略位置，小範圍頻道可能不準確。</string>
+    <string name="not_now">暫時不要</string>
+    <string name="prompt_notifications">想在 %1$s 回覆時收到通知嗎？</string>
+    <string name="prompt_notifications_group">想在 %1$s 有人發言時收到通知嗎？</string>
+    <string name="prompt_notifications_messages">想在 %1$s 傳訊息給你時收到通知嗎？</string>
+    <string name="prompt_notifications_mentions">想在有人提到你時收到通知嗎？</string>
+    <string name="prompt_notifications_crew">想在 %1$s 有人需要協助時收到通知嗎？</string>
+    <string name="prompt_background_activity">關閉 bitchat 後仍保持連線？</string>
+    <string name="location_find_chats_desc">尋找你周圍的聊天</string>
+    <string name="permissions_title">權限</string>
+    <string name="permission_settings_hint">輕觸「權限」，然後輕觸「%1$s」</string>
+    <string name="notifications_off">通知已關閉</string>
+    <string name="background_restricted">bitchat 關閉後，Android 可能會停止它</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">mesh 橋接</string>
     <string name="about_mesh_bridge_desc">透過網際網路連接附近各自獨立的 mesh，並為離線節點提供網路，以使用位置頻道</string>

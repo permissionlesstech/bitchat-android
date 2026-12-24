@@ -81,7 +81,9 @@ Install on a connected device:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The app requests Bluetooth, location (required for BLE scanning), and notification permissions at runtime.
+The app opens into chat without any permission and asks for each one where it is used: nearby devices
+(Bluetooth) from the empty mesh chat, notifications after a first private message, and location for
+geohash chats. Android 11 and older also need location for BLE scanning.
 
 Release APKs and the Android App Bundle can be rebuilt byte-for-byte in the
 pinned Linux container. Maintainers should follow the

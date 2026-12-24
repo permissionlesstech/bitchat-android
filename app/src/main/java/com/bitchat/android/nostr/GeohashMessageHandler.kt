@@ -55,7 +55,7 @@ class GeohashMessageHandler(
     }
 
     init {
-        // A restored channel can receive events before the activity finishes onboarding.
+        // A restored channel can receive events before the activity finishes starting up.
         // Load the saved filter before this handler can accept its first event.
         PoWPreferenceManager.init(application)
     }

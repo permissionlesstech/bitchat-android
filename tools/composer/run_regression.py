@@ -143,10 +143,7 @@ def main():
                 call("shell", "svc", "wifi", "disable")
                 call("shell", "svc", "data", "disable")
                 call("shell", "cmd", "bluetooth_manager", "disable")
-                call("shell", "cmd", "location", "set-location-enabled", "true")
                 for apk in (args.apk, args.test_apk): call("install", "-r", str(apk.resolve()), timeout=90)
-                for permission in ("BLUETOOTH_SCAN", "BLUETOOTH_CONNECT", "BLUETOOTH_ADVERTISE", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"):
-                    call("shell", "pm", "grant", PACKAGE, "android.permission." + permission)
                 call("shell", "settings", "put", "system", "screen_off_timeout", "2147483647")
                 call("shell", "input", "keyevent", "KEYCODE_WAKEUP")
                 call("shell", "wm", "dismiss-keyguard")

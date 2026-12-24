@@ -9,9 +9,10 @@ import kotlinx.coroutines.flow.flow
 /**
  * Decides when Crew Mode may read the device location, which it does on this device only:
  * - while we share our live location with some group, Crew Mode's own consent; or
- * - while a crew radar is shown and the app's location setting is on, the one the location
- *   channels sheet turns on, to centre the radar on us. What is read for this is never sent:
- *   only a share sends pins.
+ * - while a crew radar is shown and the user chose to show their position on it, to centre the
+ *   radar on us. What is read for this is never sent: only a share sends pins.
+ *
+ * Neither depends on the app's location channels.
  *
  * Never while the app is suspended after a panic wipe. As soon as neither consent holds, reading
  * stops and the last fix is forgotten.
@@ -20,8 +21,8 @@ internal class CrewLocationConsent(
     /** The locator, if it was created. */
     private val locator: () -> CrewPinLocator?,
     private val isSharing: () -> Boolean,
-    /** The app's location setting. */
-    private val appLocationOn: () -> Boolean,
+    /** Whether the user shows their own position on the radar; see [CrewPositionSetting]. */
+    private val showsPosition: () -> Boolean,
     private val isSuspended: () -> Boolean,
     /** Whether runtime permission and device location are both currently enabled. */
     private val canUseDeviceLocation: () -> Boolean = { true }
@@ -31,21 +32,11 @@ internal class CrewLocationConsent(
     val allowsReading: Boolean
         get() = !isSuspended() &&
             canUseDeviceLocation() &&
-            (isSharing() || (viewers.get() > 0 && appLocationOn()))
+            (isSharing() || (viewers.get() > 0 && showsPosition()))
 
-    /** Allows or revokes reading to match the consent. */
+    /** Allows or revokes reading to match the consent; revoking forgets what was read. */
     fun sync() {
         locator()?.setAllowed(allowsReading)
-    }
-
-    /**
-     * The app's location setting changed, or its access was cut because the permission or
-     * device location went away. Forgets what was read for the radar at once, and also
-     * revokes a share when hardware access itself was lost.
-     */
-    fun onAppLocationChanged() {
-        if (!isSharing() || !canUseDeviceLocation()) locator()?.setAllowed(false)
-        sync()
     }
 
     /**

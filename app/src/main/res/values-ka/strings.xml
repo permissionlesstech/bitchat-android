@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu გადახდა</string>
     <string name="cashu_copy_token">ტოკენის კოპირება</string>
     <string name="cashu_redeem_wallet">საფულეში განაღდება</string>
-    <string name="cashu_redeem_web">ვებში განაღდება</string>
+    <string name="cashu_no_wallet_title">Cashu საფულე ვერ მოიძებნა</string>
+    <string name="cashu_no_wallet_message">დააინსტალირეთ საფულის აპი, რომელსაც აქვს Cashu-ს მხარდაჭერა, ან დააკოპირეთ ტოკენი და გაანაღდეთ სხვაგან. ტოკენის დახარჯვა შეუძლია ყველას, ვისაც ის აქვს.</string>
     <string name="cashu_ticket_label">ელ. ფული</string>
     <string name="nickname_hint">მეტსახელი</string>
     <string name="channel_password_hint">პაროლი</string>
@@ -95,11 +96,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s აგზავნის SOS-ს</string>
     <string name="crew_alert_need_help">%1$s ითხოვს დახმარებას</string>
-    <string name="crew_alert_share_to_see">გზის სანახავად გააზიარეთ თქვენი მდებარეობა.</string>
+    <string name="crew_alert_show_position">ჩემი მდებარეობის ჩვენება გზის სანახავად</string>
+    <string name="crew_show_position">ჩემი მდებარეობის ჩვენება</string>
+    <string name="crew_show_position_note">მხოლოდ ამ ტელეფონზე. არ ზიარდება.</string>
+    <string name="crew_offer_share_title">გავაზიაროთ თქვენი მდებარეობა?</string>
+    <string name="crew_offer_share_text">რომ #%1$s-მა შეძლოს თქვენი პოვნა. შეწყვეტა ნებისმიერ დროს შეგიძლიათ.</string>
+    <string name="crew_offer_share_confirm">გაზიარება</string>
+    <string name="crew_location_needs_precise">საჭიროა ზუსტი მდებარეობა.</string>
     <string name="crew_alert_battery">ბატარეა %1$d%%</string>
     <string name="crew_compass">კომპასი</string>
     <string name="cd_crew_compass">კომპასი, ატრიალებს რადარს თქვენს ტელეფონთან ერთად</string>
-    <string name="crew_radar_one_pin">მდებარეობას მხოლოდ %1$s აზიარებს. მანძილების სანახავად თქვენიც გააზიარეთ.</string>
+    <string name="crew_radar_one_pin">მდებარეობას მხოლოდ %1$s აზიარებს.</string>
     <string name="crew_radar_center_local">ცენტრში თქვენ ხართ · არ ზიარდება</string>
     <string name="crew_radar_center_member">მანძილების ათვლის წერტილი: %1$s</string>
     <string name="crew_radar_center_middle">ცენტრში გუნდია</string>
@@ -240,6 +247,24 @@
     <string name="channels_teleport_subtitle">აირჩიეთ ადგილი რუკაზე ან აკრიფეთ geohash</string>
 
     <string name="skip">გამოტოვება</string>
+    <string name="first_hop_no_signal">სიგნალი არ არის</string>
+    <string name="first_hop_hi">გამარჯობა</string>
+    <string name="first_hop_reply">ჰეი!</string>
+    <string name="first_hop_hops">4 გადასვლა ✓✓</string>
+    <string name="first_hop_send_title">სიგნალი არ არის?\nმაინც მიესალმეთ.</string>
+    <string name="first_hop_send_body">თქვენ გარშემო ტელეფონებია.</string>
+    <string name="first_hop_send_keep_holding">არ აუშვათ, სანამ ღილაკი არ შეივსება.</string>
+    <string name="first_hop_sending">გადადის ტელეფონიდან ტელეფონზე.</string>
+    <string name="first_hop_send_action">გასაგზავნად დააჭირეთ და არ აუშვათ</string>
+    <string name="first_hop_delivered_title">მივიდა\nინტერნეტის გარეშე.</string>
+    <string name="first_hop_delivered_body">თქვენ გარშემო მყოფმა ტელეფონებმა გადასცეს.</string>
+    <string name="first_hop_next">შემდეგი</string>
+    <string name="first_hop_name_title">რა დაგიძახონ?</string>
+    <string name="first_hop_name_body">არც ტელეფონის ნომერი, არც ანგარიში.</string>
+    <string name="first_hop_name_action">ეს მე ვარ</string>
+    <string name="first_hop_live_title">ახლა ნამდვილად სცადეთ</string>
+    <string name="first_hop_live_body">bitchat თქვენ გარშემო ტელეფონებს Bluetooth-ით პოულობს.</string>
+    <string name="first_hop_live_action">ახლომდებარე ჩატის ჩართვა</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d შეტყობინება %2$d ადამიანისგან</string>
@@ -605,14 +630,12 @@
     <string name="section_on_location">ადგილზე მყოფი</string>
     <string name="section_teleported_in">ტელეპორტით მოსული</string>
 
-    <string name="location_permission_denied">მდებარეობის ნებართვა უარყოფილია. მდებარეობის არხებისთვის ჩართეთ ის პარამეტრებში.</string>
 
     <string name="finding_nearby_channels">ვეძებთ ახლომდებარე არხებს…</string>
     <string name="bookmarked">სანიშნეები</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">ტელეპორტი</string>
     <string name="disable_location_services">მდებარეობაზე წვდომის გაუქმება</string>
-    <string name="enable_location_services">მდებარეობის სერვისების ჩართვა</string>
     <string name="location_level_block">კვარტალი</string>
     <string name="location_level_neighborhood">უბანი</string>
     <string name="location_level_city">ქალაქი</string>
@@ -851,18 +874,10 @@
     <string name="debug_role_client">კლიენტის როლში (ჩვენ ვუკავშირდებით)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">საჭიროა მდებარეობის სერვისები</string>
-    <string name="background_location_settings_tip">შემდეგ ეკრანზე აირჩიეთ „ყოველთვის დაშვება“.</string>
     <string name="open_location_settings">მდებარეობის პარამეტრების გახსნა</string>
-    <string name="location_services_unavailable">მდებარეობის სერვისები მიუწვდომელია</string>
-    <string name="enable_bluetooth">Bluetooth-ის ჩართვა</string>
-    <string name="bluetooth_not_supported">Bluetooth მხარდაჭერილი არ არის</string>
-    <string name="continue_btn">გაგრძელება</string>
-    <string name="initializing_mesh_network">იწყება mesh ქსელი</string>
     <string name="setup_not_complete">დაყენება არ დასრულებულა</string>
     <string name="try_again">ხელახლა ცდა</string>
     <string name="open_settings">პარამეტრების გახსნა</string>
-    <string name="grant_permissions">ნებართვების მიცემა</string>
     <string name="you_suffix">" (თქვენ)"</string>
     <string name="type_a_message_placeholder">დაწერეთ შეტყობინება…</string>
     <string name="mention">ხსენება</string>
@@ -892,20 +907,6 @@
     <string name="cd_pause_voice">პაუზა</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">თვალთვალის გარეშე. Bluetooth ჩატები ოფლაინ რჩება; geohash ჩატები ინტერნეტს იყენებს.</string>
-    <string name="location_privacy_note">bitchat არასოდეს ადევნებს თვალს თქვენს მდებარეობას.</string>
-    <string name="perm_granted">ნებადართულია</string>
-    <string name="perm_nearby_devices_desc">ესაუბრეთ ახლომახლო მყოფებს Bluetooth-ით.</string>
-    <string name="perm_location_desc">Android ამას მოითხოვს Bluetooth მოწყობილობების საძებნად.</string>
-    <string name="perm_wifi_aware_desc">ესაუბრეთ ახლომახლო მყოფებს Wi‑Fi-ით.</string>
-    <string name="perm_background_location_desc">იპოვეთ ადამიანები, როცა აპი დახურულია.</string>
-    <string name="perm_notifications_desc">გაიგეთ, როცა პირად შეტყობინებას მიიღებთ.</string>
-    <string name="perm_background_activity_desc">შეინარჩუნეთ mesh კავშირები, როცა აპი დახურულია.</string>
-    <string name="perm_type_nearby_devices">ახლომდებარე მოწყობილობები</string>
-    <string name="perm_type_precise_location">ზუსტი მდებარეობა</string>
-    <string name="perm_type_background_location">ფონური მდებარეობა</string>
-    <string name="perm_type_notifications">შეტყობინებები</string>
-    <string name="perm_type_background_activity">ფონური აქტივობა</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">შეიყვანეთ არხის პაროლი</string>
@@ -924,7 +925,6 @@
         <item quantity="other">%d ადამიანი</item>
     </plurals>
 
-    <string name="bluetooth_recommended">რეკომენდებულია Bluetooth</string>
     <string name="about_language">ენა</string>
     <string name="about_app_language">აპის ენა</string>
     <string name="about_system_default">სისტემის ნაგულისხმევი</string>
@@ -965,6 +965,27 @@
     <string name="walkie_a11y_next_channel">შემდეგი არხი</string>
     <string name="walkie_a11y_previous_channel">წინა არხი</string>
     <string name="walkie_alone_title">დაფარვის არეში ჯერ არავინ არის</string>
+    <string name="nearby_card_title">ახლომახლო ჩატის ჩართვა</string>
+    <string name="nearby_card_body">მისწერე გარშემო მყოფებს Bluetooth-ით. ინტერნეტი საჭირო არ არის.</string>
+    <string name="nearby_card_location_note">Bluetooth მოწყობილობების საპოვნელად Android-ს მდებარეობაზე წვდომაც სჭირდება. bitchat არასოდეს გითვალთვალებს.</string>
+    <string name="nearby_off">ახლომახლო ჩატი გამორთულია</string>
+    <string name="nearby_bluetooth_off">Bluetooth გამორთულია</string>
+    <string name="nearby_location_off">მდებარეობა გამორთულია</string>
+    <string name="turn_on">ჩართვა</string>
+    <string name="location_use_precise">ზუსტი მდებარეობის გამოყენება</string>
+    <string name="location_approximate_desc">მდებარეობა მიახლოებითია, ამიტომ პატარა არხები შეიძლება არასწორი იყოს.</string>
+    <string name="not_now">ახლა არა</string>
+    <string name="prompt_notifications">გსურს იცოდე, როდის გიპასუხებს %1$s?</string>
+    <string name="prompt_notifications_group">გსურს იცოდე, როდის დაწერს ვინმე %1$s-ში?</string>
+    <string name="prompt_notifications_messages">გსურს იცოდე, როდის მოგწერს %1$s?</string>
+    <string name="prompt_notifications_mentions">გსურს იცოდე, როდის მოგიხსენიებს ვინმე?</string>
+    <string name="prompt_notifications_crew">გსურს იცოდე, როდის დასჭირდება ვინმეს დახმარება %1$s-ში?</string>
+    <string name="prompt_background_activity">დარჩე ხელმისაწვდომი, როცა bitchat დახურულია?</string>
+    <string name="location_find_chats_desc">იპოვე ჩატები შენს გარშემო</string>
+    <string name="permissions_title">ნებართვები</string>
+    <string name="permission_settings_hint">შეეხეთ „ნებართვებს“, შემდეგ %1$s</string>
+    <string name="notifications_off">შეტყობინებები გამორთულია</string>
+    <string name="background_restricted">Android-მა შეიძლება შეაჩეროს დახურული bitchat</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh ხიდი</string>
     <string name="about_mesh_bridge_desc">ინტერნეტით აერთიანებს ახლომდებარე mesh კუნძულებს და ოფლაინ მოწყობილობებს ინტერნეტს უზიარებს მდებარეობის არხებისთვის</string>

@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">การชำระเงินด้วย Cashu</string>
     <string name="cashu_copy_token">คัดลอกโทเค็น</string>
     <string name="cashu_redeem_wallet">รับเข้ากระเป๋าเงิน</string>
-    <string name="cashu_redeem_web">รับบนเว็บ</string>
+    <string name="cashu_no_wallet_title">ไม่พบกระเป๋าเงิน Cashu</string>
+    <string name="cashu_no_wallet_message">ติดตั้งแอปกระเป๋าเงินที่รองรับ Cashu หรือคัดลอกโทเค็นแล้วนำไปรับที่อื่น ใครก็ตามที่มีโทเค็นนี้สามารถใช้จ่ายได้</string>
     <string name="cashu_ticket_label">ecash</string>
     <string name="nickname_hint">ชื่อเล่น</string>
     <string name="channel_password_hint">รหัสผ่าน</string>
@@ -93,11 +94,17 @@
     </plurals>
     <string name="crew_alert_sos">%1$s ส่ง SOS</string>
     <string name="crew_alert_need_help">%1$s ต้องการความช่วยเหลือ</string>
-    <string name="crew_alert_share_to_see">แชร์ตำแหน่งของคุณเพื่อดูเส้นทาง</string>
+    <string name="crew_alert_show_position">แสดงตำแหน่งของฉันเพื่อดูเส้นทาง</string>
+    <string name="crew_show_position">แสดงตำแหน่งของฉัน</string>
+    <string name="crew_show_position_note">แสดงบนโทรศัพท์เครื่องนี้เท่านั้น ไม่ได้แชร์</string>
+    <string name="crew_offer_share_title">แชร์ตำแหน่งของคุณไหม</string>
+    <string name="crew_offer_share_text">เพื่อให้ #%1$s หาคุณเจอ คุณหยุดได้ทุกเมื่อ</string>
+    <string name="crew_offer_share_confirm">แชร์</string>
+    <string name="crew_location_needs_precise">ต้องใช้ตำแหน่งที่แม่นยำ</string>
     <string name="crew_alert_battery">แบตเตอรี่ %1$d%%</string>
     <string name="crew_compass">เข็มทิศ</string>
     <string name="cd_crew_compass">เข็มทิศ หมุนเรดาร์ตามโทรศัพท์ของคุณ</string>
-    <string name="crew_radar_one_pin">มีเพียง %1$s ที่แชร์อยู่ แชร์ตำแหน่งของคุณเพื่อดูระยะห่าง</string>
+    <string name="crew_radar_one_pin">มีเพียง %1$s ที่แชร์อยู่</string>
     <string name="crew_radar_center_local">คุณอยู่ตรงกลาง · ไม่ได้แชร์</string>
     <string name="crew_radar_center_member">ระยะห่างจาก %1$s</string>
     <string name="crew_radar_center_middle">กลุ่มเพื่อนอยู่ตรงกลาง</string>
@@ -232,6 +239,24 @@
     <string name="channels_teleport_subtitle">เลือกสถานที่บนแผนที่หรือพิมพ์ geohash</string>
 
     <string name="skip">ข้าม</string>
+    <string name="first_hop_no_signal">ไม่มีสัญญาณ</string>
+    <string name="first_hop_hi">หวัดดี</string>
+    <string name="first_hop_reply">ว่าไง!</string>
+    <string name="first_hop_hops">4 ฮอป ✓✓</string>
+    <string name="first_hop_send_title">ไม่มีสัญญาณเหรอ\nทักทายได้อยู่ดี</string>
+    <string name="first_hop_send_body">มีโทรศัพท์อยู่รอบตัวคุณ</string>
+    <string name="first_hop_send_keep_holding">กดค้างไว้จนปุ่มเต็ม</string>
+    <string name="first_hop_sending">กำลังส่งต่อจากเครื่องหนึ่งไปอีกเครื่อง</string>
+    <string name="first_hop_send_action">กดค้างเพื่อส่ง</string>
+    <string name="first_hop_delivered_title">ส่งถึงแล้ว\nโดยไม่ใช้อินเทอร์เน็ต</string>
+    <string name="first_hop_delivered_body">โทรศัพท์รอบตัวคุณช่วยส่งต่อให้</string>
+    <string name="first_hop_next">ถัดไป</string>
+    <string name="first_hop_name_title">อยากให้คนอื่นเรียกคุณว่าอะไร</string>
+    <string name="first_hop_name_body">ไม่ใช้เบอร์โทร ไม่ต้องมีบัญชี</string>
+    <string name="first_hop_name_action">นี่แหละฉัน</string>
+    <string name="first_hop_live_title">ทีนี้ลองของจริง</string>
+    <string name="first_hop_live_body">bitchat ใช้ Bluetooth เพื่อค้นหาโทรศัพท์รอบตัวคุณ</string>
+    <string name="first_hop_live_action">เปิดแชทใกล้เคียง</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d ข้อความจาก %2$d คน</string>
@@ -596,14 +621,12 @@
     <string name="section_on_location">อยู่ในพื้นที่</string>
     <string name="section_teleported_in">เทเลพอร์ตเข้ามา</string>
 
-    <string name="location_permission_denied">สิทธิ์เข้าถึงตำแหน่งถูกปฏิเสธ เปิดในการตั้งค่าเพื่อใช้ช่องตามตำแหน่ง</string>
 
     <string name="finding_nearby_channels">กำลังค้นหาช่องใกล้เคียง…</string>
     <string name="bookmarked">บุ๊กมาร์กไว้</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">เทเลพอร์ต</string>
     <string name="disable_location_services">ยกเลิกสิทธิ์เข้าถึงตำแหน่ง</string>
-    <string name="enable_location_services">เปิดบริการตำแหน่ง</string>
     <string name="location_level_block">ช่วงตึก</string>
     <string name="location_level_neighborhood">ย่าน</string>
     <string name="location_level_city">เมือง</string>
@@ -841,18 +864,10 @@
     <string name="debug_role_client">เป็นไคลเอ็นต์ (เครื่องนี้เชื่อมต่อออกไป)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">ต้องใช้บริการตำแหน่ง</string>
-    <string name="background_location_settings_tip">เลือก “อนุญาตตลอดเวลา” ในหน้าจอถัดไป</string>
     <string name="open_location_settings">เปิดการตั้งค่าตำแหน่ง</string>
-    <string name="location_services_unavailable">บริการตำแหน่งใช้งานไม่ได้</string>
-    <string name="enable_bluetooth">เปิด Bluetooth</string>
-    <string name="bluetooth_not_supported">ไม่รองรับ Bluetooth</string>
-    <string name="continue_btn">ดำเนินการต่อ</string>
-    <string name="initializing_mesh_network">กำลังเริ่มต้นเครือข่ายเมช</string>
     <string name="setup_not_complete">การตั้งค่ายังไม่เสร็จสมบูรณ์</string>
     <string name="try_again">ลองอีกครั้ง</string>
     <string name="open_settings">เปิดการตั้งค่า</string>
-    <string name="grant_permissions">ให้สิทธิ์</string>
     <string name="you_suffix">" (คุณ)"</string>
     <string name="type_a_message_placeholder">พิมพ์ข้อความ…</string>
     <string name="mention">กล่าวถึง</string>
@@ -882,20 +897,6 @@
     <string name="cd_pause_voice">หยุดชั่วคราว</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">ไม่มีการติดตาม แชทผ่าน Bluetooth ทำงานแบบออฟไลน์ ส่วนแชท geohash ใช้อินเทอร์เน็ต</string>
-    <string name="location_privacy_note">bitchat ไม่เคยติดตามตำแหน่งของคุณ</string>
-    <string name="perm_granted">อนุญาตแล้ว</string>
-    <string name="perm_nearby_devices_desc">แชทกับคนใกล้เคียงผ่าน Bluetooth</string>
-    <string name="perm_location_desc">Android กำหนดให้ใช้เพื่อสแกนหาอุปกรณ์ Bluetooth</string>
-    <string name="perm_wifi_aware_desc">แชทกับคนใกล้เคียงผ่าน Wi‑Fi</string>
-    <string name="perm_background_location_desc">ค้นหาผู้คนขณะปิดแอป</string>
-    <string name="perm_notifications_desc">รับรู้เมื่อมีข้อความส่วนตัว</string>
-    <string name="perm_background_activity_desc">คงการเชื่อมต่อเมชไว้ขณะปิดแอป</string>
-    <string name="perm_type_nearby_devices">อุปกรณ์ใกล้เคียง</string>
-    <string name="perm_type_precise_location">ตำแหน่งที่แม่นยำ</string>
-    <string name="perm_type_background_location">ตำแหน่งในเบื้องหลัง</string>
-    <string name="perm_type_notifications">การแจ้งเตือน</string>
-    <string name="perm_type_background_activity">กิจกรรมในเบื้องหลัง</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">ป้อนรหัสผ่านของช่อง</string>
@@ -913,7 +914,6 @@
         <item quantity="other">%d คน</item>
     </plurals>
 
-    <string name="bluetooth_recommended">แนะนำให้เปิด Bluetooth</string>
     <string name="about_language">ภาษา</string>
     <string name="about_app_language">ภาษาของแอป</string>
     <string name="about_system_default">ค่าเริ่มต้นของระบบ</string>
@@ -954,6 +954,27 @@
     <string name="walkie_a11y_next_channel">ช่องถัดไป</string>
     <string name="walkie_a11y_previous_channel">ช่องก่อนหน้า</string>
     <string name="walkie_alone_title">ยังไม่มีใครอยู่ในระยะ</string>
+    <string name="nearby_card_title">เปิดแชทใกล้เคียง</string>
+    <string name="nearby_card_body">ส่งข้อความถึงคนรอบตัวผ่านบลูทูธ ไม่ต้องใช้อินเทอร์เน็ต</string>
+    <string name="nearby_card_location_note">Android ต้องใช้สิทธิ์เข้าถึงตำแหน่งเพื่อค้นหาอุปกรณ์บลูทูธด้วย bitchat ไม่เคยติดตามคุณ</string>
+    <string name="nearby_off">แชทใกล้เคียงปิดอยู่</string>
+    <string name="nearby_bluetooth_off">บลูทูธปิดอยู่</string>
+    <string name="nearby_location_off">ตำแหน่งปิดอยู่</string>
+    <string name="turn_on">เปิด</string>
+    <string name="location_use_precise">ใช้ตำแหน่งที่แม่นยำ</string>
+    <string name="location_approximate_desc">ตำแหน่งเป็นค่าโดยประมาณ ช่องขนาดเล็กจึงอาจคลาดเคลื่อน</string>
+    <string name="not_now">ไว้ทีหลัง</string>
+    <string name="prompt_notifications">อยากรู้ไหมเมื่อ %1$s ตอบกลับ?</string>
+    <string name="prompt_notifications_group">อยากรู้ไหมเมื่อมีคนเขียนใน %1$s?</string>
+    <string name="prompt_notifications_messages">อยากรู้ไหมเมื่อ %1$s ส่งข้อความถึงคุณ?</string>
+    <string name="prompt_notifications_mentions">อยากรู้ไหมเมื่อมีคนกล่าวถึงคุณ?</string>
+    <string name="prompt_notifications_crew">อยากรู้ไหมเมื่อมีคนใน %1$s ต้องการความช่วยเหลือ?</string>
+    <string name="prompt_background_activity">ให้ติดต่อคุณได้แม้ปิด bitchat อยู่ไหม?</string>
+    <string name="location_find_chats_desc">ค้นหาแชทรอบตัวคุณ</string>
+    <string name="permissions_title">สิทธิ์</string>
+    <string name="permission_settings_hint">แตะ \"สิทธิ์\" แล้วแตะ %1$s</string>
+    <string name="notifications_off">การแจ้งเตือนปิดอยู่</string>
+    <string name="background_restricted">Android อาจหยุด bitchat เมื่อปิดแอป</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">บริดจ์เมช</string>
     <string name="about_mesh_bridge_desc">เชื่อมกลุ่มเมชใกล้เคียงที่แยกกันผ่านอินเทอร์เน็ต และแบ่งอินเทอร์เน็ตให้อุปกรณ์ออฟไลน์ใช้ช่องตามตำแหน่งได้</string>
