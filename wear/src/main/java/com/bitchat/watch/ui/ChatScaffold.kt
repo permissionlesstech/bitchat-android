@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,41 +19,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
-import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -252,179 +230,28 @@ private fun ChatBody(
     actionBar: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
     val context = LocalContext.current
-    val transformationSpec = rememberTransformationSpec()
-    val isScreenRound = LocalConfiguration.current.isScreenRound
-    val headerClearance = with(LocalDensity.current) {
-        maxOf(40.dp, 24.dp + (14f * 1.3f).sp.toDp() / 2 + 6.dp)
-    }
-    // Slide-to-cancel: while recording, the finger's position is tracked globally; the
-    // overlay's mic button reports its bounds and becomes the cancel target when the
-    // finger hovers it (with generous slack so the snap engages on approach).
-    var cancelBounds by remember { mutableStateOf<Rect?>(null) }
-    var fingerPos by remember { mutableStateOf(Offset.Zero) }
-    var fingerActive by remember { mutableStateOf(false) }
-    val hoveringCancel = fingerActive &&
-        cancelBounds?.inflate(CANCEL_HOVER_SLANT_PX)?.contains(fingerPos) == true
-
-    // Magnetic attraction: as the finger approaches the target (but is not on it yet), the
-    // button leans toward the finger and blushes red in proportion to the closeness;
-    // only actually entering the activation zone snaps it into full cancel mode.
-    val cancelCenter = cancelBounds?.center
-    val proximity: Float
-    val magnetPull: Offset
-    if (fingerActive && cancelCenter != null) {
-        val toFinger = fingerPos - cancelCenter
-        val dist = toFinger.getDistance()
-        proximity = ((MAGNET_OUTER_PX - dist) / (MAGNET_OUTER_PX - MAGNET_INNER_PX))
-            .coerceIn(0f, 1f)
-        magnetPull = if (dist > 1f) toFinger * (proximity * MAGNET_PULL_PX / dist)
-        else Offset.Zero
-    } else {
-        proximity = 0f
-        magnetPull = Offset.Zero
-    }
-
-    // Only messages that arrive while the thread is open animate in. Rows scrolled back into
-    // view are recomposed from scratch by the lazy list and must not replay their entrance.
-    val knownMessageIDs = remember { messages.mapTo(HashSet()) { it.id } }
-
-    // Tactile tick each time the finger enters or leaves the cancel target.
-    var hoverHapticState by remember { mutableStateOf(false) }
-    LaunchedEffect(hoveringCancel, voice.recording) {
-        if (!voice.recording) {
-            hoverHapticState = false
-        } else if (hoveringCancel != hoverHapticState) {
-            WearHaptics.tick(context)
-            hoverHapticState = hoveringCancel
-        }
-    }
+    val slideToCancel = remember { SlideToCancel() }
+    val hoveringCancel = slideToCancel.isHovering
+    val magnet = slideToCancel.magnet()
+    CancelTargetTicks(isHovering = hoveringCancel, isRecording = voice.recording)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            // Push-to-talk release is tracked globally: once recording, lifting the finger
-            // ANYWHERE on the screen stops — sending, or cancelling when hovering the
-            // cancel target. On a 1.4" round screen it is too easy to drift off the small
-            // mic button (the scrollable parent steals the pointer mid-drag), so the
-            // button alone must not own the release.
-            .pointerInput(voice) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (!voice.recording) continue
-                        val change = event.changes.firstOrNull() ?: continue
-                        fingerPos = change.position
-                        fingerActive = true
-                        if (event.changes.any { it.changedToUp() }) {
-                            val cancel = cancelBounds
-                                ?.inflate(CANCEL_HOVER_SLANT_PX)
-                                ?.contains(change.position) == true
-                            fingerActive = false
-                            if (cancel) {
-                                WearHaptics.reject(context)
-                                voice.stop(send = false)
-                            } else {
-                                voice.stop(send = true)
-                            }
-                        }
-                    }
-                }
-            }
+            .stopsRecordingOnLift(voice, slideToCancel, context)
     ) {
         // The chat header owns the top of the display, so the app-wide TimeText stays hidden.
         ScreenScaffold(scrollState = columnState, timeText = {}) { scaffoldPadding ->
-            val layoutDirection = LocalLayoutDirection.current
-            TransformingLazyColumn(
-                state = columnState,
-                // Keep the list full-screen and geometrically unclipped. Wear's transformation
-                // spec curves rows along the round display; a soft destination-alpha mask then
-                // makes them fully transparent at the physical edges instead of cutting glyphs.
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithCache {
-                        val edgeMask = if (isScreenRound) {
-                            // Fade toward the actual circular contour so glyphs become
-                            // transparent before the panel can crop their left or right edge.
-                            Brush.radialGradient(
-                                0f to Color.Black,
-                                CHAT_ROUND_EDGE_OPAQUE_STOP to Color.Black,
-                                1f to Color.Transparent,
-                                center = Offset(size.width / 2f, size.height / 2f),
-                                radius = size.minDimension / 2f
-                            )
-                        } else {
-                            val topOpaqueStop =
-                                (CHAT_HEADER_EDGE_FADE.toPx() / size.height).coerceIn(0f, 1f)
-                            val bottomOpaqueStop =
-                                (1f - CHAT_ACTION_BAR_EDGE_FADE.toPx() / size.height)
-                                    .coerceIn(topOpaqueStop, 1f)
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                topOpaqueStop to Color.Black,
-                                bottomOpaqueStop to Color.Black,
-                                1f to Color.Transparent
-                            )
-                        }
-                        onDrawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = edgeMask,
-                                blendMode = BlendMode.DstIn
-                            )
-                        }
-                    },
-                // Arrangement.Bottom anchors short content to the bottom: the first message
-                // starts just above the action bar and new messages push history upward.
-                // The scroll range reserves resting space for the floating controls while the
-                // full-screen viewport preserves autoscroll and the native transformation focal
-                // point. Rows may travel behind the overlays only after they have begun the Wear
-                // edge scale/fade treatment.
-                verticalArrangement = Arrangement.Bottom,
-                // Keep Wear Material's responsive horizontal inset while replacing its vertical
-                // inset with the overlay clearances used before the shape fix. This avoids both
-                // duplicated padding and a shortened list viewport.
-                contentPadding = scaffoldPadding.withVerticalClearance(
-                    layoutDirection = layoutDirection,
-                    top = headerClearance,
-                    bottom = CHAT_ACTION_BAR_CLEARANCE
-                )
-            ) {
-                if (messages.isEmpty()) {
-                    item {
-                        Text(
-                            text = emptyText,
-                            style = ChatVisualTokens.SystemActionStyle,
-                            color = palette.textTertiary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 48.dp)
-                        )
-                    }
-                }
-                items(messages, key = { it.id }) { message ->
-                    val animateAppear = remember(message.id) { knownMessageIDs.add(message.id) }
-                    MessageItem(
-                        message = message,
-                        reactions = reactions[message.id].orEmpty(),
-                        myPeerID = myPeerID,
-                        onOpenImage = onOpenImage,
-                        animateAppear = animateAppear,
-                        modifier = Modifier
-                            .transformedHeight(this, transformationSpec)
-                            .graphicsLayer {
-                                with(transformationSpec) {
-                                    applyContainerTransformation(scrollProgress)
-                                }
-                            }
-                    )
-                }
-            }
+            ChatMessageColumn(
+                messages = messages,
+                reactions = reactions,
+                myPeerID = myPeerID,
+                emptyText = emptyText,
+                onOpenImage = onOpenImage,
+                columnState = columnState,
+                scaffoldPadding = scaffoldPadding
+            )
         }
 
         // The header stays put and shrinks to its dense form instead of disappearing;
@@ -458,23 +285,9 @@ private fun ChatBody(
         VoiceRecordOverlay(
             voice = voice,
             hoveringCancel = hoveringCancel,
-            proximity = proximity,
-            magnetPull = magnetPull,
-            onCancelBounds = { cancelBounds = it }
+            proximity = magnet.proximity,
+            magnetPull = magnet.pull,
+            onCancelBounds = { slideToCancel.cancelBounds = it }
         )
     }
 }
-
-// Extra finger slack (px, ~28dp at watch density) around the cancel target so the snap
-// engages as the finger approaches, not only on exact contact.
-private const val CANCEL_HOVER_SLANT_PX = 56f
-private val CHAT_ACTION_BAR_CLEARANCE = 64.dp
-private val CHAT_HEADER_EDGE_FADE = 36.dp
-private val CHAT_ACTION_BAR_EDGE_FADE = 72.dp
-private const val CHAT_ROUND_EDGE_OPAQUE_STOP = 0.86f
-// Magnetic zone geometry (px at watch density): the button starts reacting at
-// MAGNET_OUTER_PX from its center and fully blushes at MAGNET_INNER_PX (~the activation
-// boundary); it leans toward the finger by up to MAGNET_PULL_PX.
-private const val MAGNET_OUTER_PX = 170f
-private const val MAGNET_INNER_PX = 104f
-private const val MAGNET_PULL_PX = 22f
