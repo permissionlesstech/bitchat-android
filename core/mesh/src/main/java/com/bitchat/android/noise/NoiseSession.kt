@@ -38,84 +38,8 @@ class NoiseSession(
         
         // Constants for replay protection (matching iOS implementation)
         private const val NONCE_SIZE_BYTES = 4
-        private const val REPLAY_WINDOW_SIZE = 1024
-        private const val REPLAY_WINDOW_BYTES = REPLAY_WINDOW_SIZE / 8 // 128 bytes
         private const val HIGH_NONCE_WARNING_THRESHOLD = com.bitchat.android.util.AppConstants.Noise.HIGH_NONCE_WARNING_THRESHOLD
         
-        // MARK: - Sliding Window Replay Protection
-        
-        /**
-         * Check if nonce is valid for replay protection (matching iOS implementation)
-         */
-        internal fun isValidNonce(receivedNonce: Long, highestReceivedNonce: Long, replayWindow: ByteArray): Boolean {
-            if (receivedNonce + REPLAY_WINDOW_SIZE <= highestReceivedNonce) {
-                return false  // Too old, outside window
-            }
-            
-            if (receivedNonce > highestReceivedNonce) {
-                return true  // Always accept newer nonces
-            }
-            
-            val offset = (highestReceivedNonce - receivedNonce).toInt()
-            val byteIndex = offset / 8
-            val bitIndex = offset % 8
-            
-            return (replayWindow[byteIndex].toInt() and (1 shl bitIndex)) == 0  // Not yet seen
-        }
-        
-        /**
-         * Copying wrapper so tests can observe the window without sharing the session buffer.
-         */
-        internal fun markNonceAsSeen(receivedNonce: Long, highestReceivedNonce: Long, replayWindow: ByteArray): Pair<Long, ByteArray> {
-            val copy = replayWindow.copyOf()
-            val highest = markNonceAsSeenInPlace(receivedNonce, highestReceivedNonce, copy)
-            return Pair(highest, copy)
-        }
-
-        /**
-         * Mark nonce as seen in replay window in-place (caller must hold cipherLock).
-         * Returns the updated highestReceivedNonce.
-         * Older seen bits shift left as highestReceivedNonce advances.
-         */
-        private fun markNonceAsSeenInPlace(receivedNonce: Long, highestReceivedNonce: Long, replayWindow: ByteArray): Long {
-            var newHighestReceivedNonce = highestReceivedNonce
-
-            if (receivedNonce > highestReceivedNonce) {
-                val shift = (receivedNonce - highestReceivedNonce).toInt()
-
-                if (shift >= REPLAY_WINDOW_SIZE) {
-                    replayWindow.fill(0)
-                } else {
-                    val byteShift = shift ushr 3
-                    val bitShift = shift and 7
-                    for (i in (REPLAY_WINDOW_BYTES - 1) downTo 0) {
-                        val sourceByteIndex = i - byteShift
-                        var newByte = 0
-                        if (sourceByteIndex >= 0) {
-                            // Bit index (offset = highestReceivedNonce - nonce) increases as
-                            // highestReceivedNonce advances, so older seen bits shift LEFT toward
-                            // higher bit/byte offsets and carry from lower bytes.
-                            newByte = (replayWindow[sourceByteIndex].toInt() and 0xFF) shl bitShift
-                            if (sourceByteIndex > 0 && bitShift != 0) {
-                                newByte = newByte or ((replayWindow[sourceByteIndex - 1].toInt() and 0xFF) ushr (8 - bitShift))
-                            }
-                        }
-                        replayWindow[i] = (newByte and 0xFF).toByte()
-                    }
-                }
-
-                newHighestReceivedNonce = receivedNonce
-                replayWindow[0] = (replayWindow[0].toInt() or 1).toByte()
-            } else {
-                val offset = (highestReceivedNonce - receivedNonce).toInt()
-                val byteIndex = offset ushr 3
-                val bitIndex = offset and 7
-                replayWindow[byteIndex] = (replayWindow[byteIndex].toInt() or (1 shl bitIndex)).toByte()
-            }
-
-            return newHighestReceivedNonce
-        }
-
         private fun extractNonce(combinedPayload: ByteArray): Long {
             var extractedNonce = 0L
             for (i in 0 until NONCE_SIZE_BYTES) {
@@ -144,7 +68,7 @@ class NoiseSession(
     
     // Sliding window replay protection (used during transport encryption/decryption)
     private var highestReceivedNonce = 0L
-    private var replayWindow = ByteArray(REPLAY_WINDOW_BYTES)
+    private var replayWindow = ByteArray(NoiseReplayWindow.REPLAY_WINDOW_BYTES)
     
     // CRITICAL FIX: Enhanced thread safety for cipher operations
     // The noise-java CipherState objects are NOT thread-safe. Multiple concurrent
@@ -399,7 +323,7 @@ class NoiseSession(
             
             // Reset sliding window replay protection for new transport phase
             highestReceivedNonce = 0L
-            replayWindow = ByteArray(REPLAY_WINDOW_BYTES)
+            replayWindow = ByteArray(NoiseReplayWindow.REPLAY_WINDOW_BYTES)
             
             state = NoiseSessionState.Established
             Log.i(TAG, "Handshake established with $peerID (${if (isInitiator) "initiator" else "responder"})")
@@ -518,7 +442,7 @@ class NoiseSession(
                 }
 
                 // Validate nonce with sliding window replay protection
-                if (!isValidNonce(extractedNonce, highestReceivedNonce, replayWindow)) {
+                if (!NoiseReplayWindow.isValidNonce(extractedNonce, highestReceivedNonce, replayWindow)) {
                     Log.w(TAG, "Replay attack detected: nonce $extractedNonce rejected for $peerID")
                     throw SessionError.DecryptionFailed
                 }
@@ -537,7 +461,8 @@ class NoiseSession(
                 )
                 
                 // Mark nonce as seen in-place under cipherLock after successful decryption
-                highestReceivedNonce = markNonceAsSeenInPlace(extractedNonce, highestReceivedNonce, replayWindow)
+                highestReceivedNonce =
+                    NoiseReplayWindow.markNonceAsSeenInPlace(extractedNonce, highestReceivedNonce, replayWindow)
 
                 // Log high nonce values that might indicate issues
                 if (extractedNonce > HIGH_NONCE_WARNING_THRESHOLD) {
@@ -601,7 +526,7 @@ class NoiseSession(
             
             // Reset sliding window replay protection
             highestReceivedNonce = 0L
-            replayWindow = ByteArray(REPLAY_WINDOW_BYTES)
+            replayWindow = ByteArray(NoiseReplayWindow.REPLAY_WINDOW_BYTES)
             
             remoteStaticPublicKey = null
             handshakeHash = null
@@ -641,17 +566,4 @@ class NoiseSession(
             Log.w(TAG, "Error during session cleanup: ${e.message}")
         }
     }
-}
-
-/**
- * Session-specific errors
- */
-sealed class SessionError(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    object InvalidState : SessionError("Session in invalid state")
-    object NotEstablished : SessionError("Session not established")
-    object HandshakeFailed : SessionError("Handshake failed")
-    object EncryptionFailed : SessionError("Encryption failed")
-    object DecryptionFailed : SessionError("Decryption failed")
-    class HandshakeInitializationFailed(message: String) : SessionError("Handshake initialization failed: $message")
-    class NonceExceeded(message: String) : SessionError(message)
 }

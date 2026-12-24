@@ -6,8 +6,8 @@ import org.junit.Test
 
 class ReplayWindowTest {
     private fun accept(nonce: Long, highest: Long, window: ByteArray): Pair<Long, ByteArray> {
-        assertTrue(NoiseSession.isValidNonce(nonce, highest, window))
-        return NoiseSession.markNonceAsSeen(nonce, highest, window)
+        assertTrue(NoiseReplayWindow.isValidNonce(nonce, highest, window))
+        return NoiseReplayWindow.markNonceAsSeen(nonce, highest, window)
     }
 
     @Test
@@ -21,7 +21,7 @@ class ReplayWindowTest {
         }
 
         for (nonce in 0L..100L) {
-            assertFalse(NoiseSession.isValidNonce(nonce, highest, window))
+            assertFalse(NoiseReplayWindow.isValidNonce(nonce, highest, window))
         }
     }
 
@@ -33,7 +33,7 @@ class ReplayWindowTest {
             val marked = accept(nonce, highest, window)
             highest = marked.first
             window = marked.second
-            assertFalse(NoiseSession.isValidNonce(nonce, highest, window))
+            assertFalse(NoiseReplayWindow.isValidNonce(nonce, highest, window))
         }
     }
 }
