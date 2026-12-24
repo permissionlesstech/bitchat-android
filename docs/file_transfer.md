@@ -349,7 +349,7 @@ This section specifies exactly what users see and how inputs behave, so alternat
 
 Files:
 
-- `app/src/main/java/com/bitchat/android/ui/InputComponents.kt`
+- `app/src/main/java/com/bitchat/android/ui/MessageInput.kt`
 
 ### 5.2 Recording UX
 
@@ -484,7 +484,7 @@ Recording overlay:
 
 UI composition and view model coordination:
 
-- `app/src/main/java/com/bitchat/android/ui/InputComponents.kt` — input field, overlays (recording), picker button, mic.
+- `app/src/main/java/com/bitchat/android/ui/MessageInput.kt` — input field, overlays (recording), picker button, mic.
 - `app/src/main/java/com/bitchat/android/ui/MessageItem.kt` — message rendering for text/audio/images including progress UIs and cancel overlays.
 - `app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt` — sendVoiceNote/sendImageNote, progress mapping, cancelMediaSend.
 - `app/src/main/java/com/bitchat/android/chat/MessageManager.kt` — add/remove/update messages across main, private, and channels.
