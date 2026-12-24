@@ -605,7 +605,6 @@
     <string name="cd_file">ملف</string>
     <string name="cd_image">صورة</string>
     <string name="cd_cancel">إلغاء</string>
-    <string name="cd_link">رابط</string>
     <string name="cd_record_voice">تسجيل رسالة صوتية</string>
 
     <string name="image_unavailable">الصورة غير متاحة</string>

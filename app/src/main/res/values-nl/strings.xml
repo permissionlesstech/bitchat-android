@@ -569,7 +569,6 @@
     <string name="cd_file">Bestand</string>
     <string name="cd_image">Afbeelding</string>
     <string name="cd_cancel">Annuleren</string>
-    <string name="cd_link">Link</string>
     <string name="cd_record_voice">Spraakbericht opnemen</string>
 
     <string name="image_unavailable">Afbeelding niet beschikbaar</string>

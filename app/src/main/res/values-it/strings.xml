@@ -578,7 +578,6 @@
     <string name="cd_file">File</string>
     <string name="cd_image">Immagine</string>
     <string name="cd_cancel">Annulla</string>
-    <string name="cd_link">Link</string>
     <string name="cd_record_voice">Registra messaggio vocale</string>
 
     <string name="image_unavailable">Immagine non disponibile</string>

@@ -151,7 +151,6 @@ fun BitchatSheetTopBar(
         modifier = modifier.scrollFadeBelow(LocalPaperPalette.current.paper, backgroundAlpha)
     )
 }
-@OptIn(ExperimentalMaterial3Api::class)
 
 /**
  * Sheet title: sans, semibold, with an optional mono caption underneath (`4 PEERS · ENCRYPTED`).

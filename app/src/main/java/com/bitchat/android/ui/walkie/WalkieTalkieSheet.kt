@@ -131,21 +131,6 @@ private const val RELEASE_MS = 140f
 /** Each of your takes is its own voice on the tape, so a discarded one can fade on its own. */
 private const val TAKE_VOICE_PREFIX = "self:"
 
-
-/**
- * The phone's walkie-talkie, styled as a piece of radio hardware.
- *
- * A rail of glass chips across the top switches between `#mesh`, the private groups and every
- * nearby person, a
- * recessed screen shows one shared waveform where each voice draws in its own colour as it is
- * heard (or a radar sweep while no one is in range), and a round transmit puck across the bottom
- * is the talk key. Hold it to talk: audio streams to listeners as it is spoken (when a live route
- * exists) and the finished note lands in that conversation on release, exactly as from the
- * composer's microphone. Slide up off the key before letting go to cancel. Incoming live voice on
- * the tuned channel plays aloud and draws onto the waveform.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 /** The light beside the channel name: a live link, a voice-note-only link, or still looking. */
 private enum class LinkLamp { LIVE, NOTE, SEARCHING }
 

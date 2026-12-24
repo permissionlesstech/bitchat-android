@@ -262,5 +262,3 @@ internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
         }
     }
 }
-
-// MARK: - Shared bottom-sheet primitives

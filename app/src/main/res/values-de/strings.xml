@@ -569,7 +569,6 @@
     <string name="cd_file">Datei</string>
     <string name="cd_image">Bild</string>
     <string name="cd_cancel">Abbrechen</string>
-    <string name="cd_link">Link</string>
     <string name="cd_record_voice">Sprachnachricht aufnehmen</string>
 
     <string name="image_unavailable">Bild nicht verfügbar</string>

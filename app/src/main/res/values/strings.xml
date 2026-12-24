@@ -577,7 +577,6 @@
     <string name="cd_file">File</string>
     <string name="cd_image">Image</string>
     <string name="cd_cancel">Cancel</string>
-    <string name="cd_link">Link</string>
     <string name="cd_record_voice">Record voice note</string>
 
     <string name="image_unavailable">Image unavailable</string>
