@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,6 +38,15 @@ class VoiceNoteLifecycleTest {
     fun `leaving the screen discards the take`() {
         show()
         shown = false
+        watch.frames(2)
+        assertEquals(1, discards)
+    }
+
+    @Test
+    fun `the watch going to sleep discards the take`() {
+        show()
+        owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         watch.frames(2)
         assertEquals(1, discards)
     }
