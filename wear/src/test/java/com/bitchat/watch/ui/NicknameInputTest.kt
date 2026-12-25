@@ -24,4 +24,10 @@ class NicknameInputTest {
     fun `editing in the middle leaves the cursor there`() {
         assertEquals(TextRange(2), edit("Al ex", cursor = 2).selection)
     }
+
+    @Test
+    fun `cutting a long name keeps the cursor inside it`() {
+        assertEquals(TextRange(3), edit("a".repeat(30), cursor = 3).selection)
+        assertEquals(TextRange(24), edit("a".repeat(30)).selection)
+    }
 }
