@@ -19,4 +19,11 @@ class MessageTimeTest {
     fun `a 24 hour watch shows the hour past twelve`() {
         assertEquals("13:05", show(is24Hour = true))
     }
+
+    @Test
+    fun `a 12 hour watch shows the half of the day`() {
+        val shown = show(is24Hour = false)
+        assertTrue(shown, shown.startsWith("1:05"))
+        assertTrue(shown, shown.endsWith("PM"))
+    }
 }
