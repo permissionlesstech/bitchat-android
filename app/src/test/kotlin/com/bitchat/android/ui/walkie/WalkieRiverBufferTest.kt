@@ -169,4 +169,13 @@ class WalkieRiverBufferTest {
         assertEquals(sent, river.voiceAt(2, 0))
         assertEquals(none, river.voiceAt(8, 0))
     }
+
+    @Test
+    fun erasingTheOnlyVoiceLeavesTheStripQuiet() {
+        val buffer = WalkieRiverBuffer()
+        val me = buffer.voiceId("me")
+        buffer.record(1_000L, me, 0.8f)
+        buffer.erase(me)
+        assertTrue(buffer.isQuiet(1_100L, 12_000L))
+    }
 }
