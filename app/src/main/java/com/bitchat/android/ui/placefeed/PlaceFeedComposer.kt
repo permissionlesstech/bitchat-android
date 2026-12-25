@@ -214,13 +214,12 @@ internal fun PlaceFeedComposer(
                 attachments.isNotEmpty() || upload.isRunning || upload.error != null
             }
         ) { (photos, status) ->
-            Row(
+            AttachmentStrip(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 8.dp)
                     // As tall as a pill from the start, so the end of the upload moves nothing.
-                    .heightIn(min = PlaceFeedChipHeight),
-                verticalAlignment = Alignment.CenterVertically
+                    .heightIn(min = PlaceFeedChipHeight)
             ) {
                 PaperRevealEach(
                     items = photos,
