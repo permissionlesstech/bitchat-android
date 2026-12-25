@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
@@ -49,5 +50,11 @@ class AttachmentStripTest {
     fun `the last of four photos can be scrolled into view`() {
         show(4)
         compose.onNodeWithTag("pill3").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `pills keep their full width when they overflow`() {
+        show(4)
+        repeat(4) { compose.onNodeWithTag("pill$it").assertWidthIsEqualTo(90.dp) }
     }
 }
