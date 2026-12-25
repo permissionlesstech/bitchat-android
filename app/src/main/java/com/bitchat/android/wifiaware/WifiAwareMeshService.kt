@@ -69,7 +69,6 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     private val phoneHooks = PhoneMeshHooks(
         context = context,
         myPeerID = myPeerID,
-        isScreenAttached = { delegate != null },
         peerNickname = { meshCore.getPeerNickname(it) },
         peerFingerprint = ::getPeerFingerprint
     )

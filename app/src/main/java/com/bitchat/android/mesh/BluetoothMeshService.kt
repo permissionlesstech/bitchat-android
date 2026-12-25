@@ -54,7 +54,6 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     private val phoneHooks = PhoneMeshHooks(
         context = context,
         myPeerID = myPeerID,
-        isScreenAttached = { meshCore.delegate != null },
         peerNickname = { meshCore.getPeerNickname(it) },
         peerFingerprint = ::getPeerFingerprint
     )

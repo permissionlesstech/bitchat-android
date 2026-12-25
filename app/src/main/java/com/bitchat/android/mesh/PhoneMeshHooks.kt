@@ -20,14 +20,18 @@ import com.bitchat.android.services.routing.MessageRouter
 internal class PhoneMeshHooks(
     private val context: Context,
     private val myPeerID: String,
-    private val isScreenAttached: () -> Boolean,
     private val peerNickname: (peerID: String) -> String?,
     private val peerFingerprint: (peerID: String) -> String?
 ) {
     private val notifications = NotificationManager.create(context.applicationContext)
 
     fun create() = MeshHooks(
-        onMessageReceived = ::admit,
+        // The app state refuses a message while a panic wipe runs, and duplicates. Such a message
+        // must not reach a screen or a notification.
+        onMessageReceived = IncomingMessageAdmission::admitToAppState,
+        onMessageWithoutScreen = { message ->
+            try { notifyInBackground(message) } catch (_: Exception) { }
+        },
         onPeerListUpdated = { peers -> router()?.onPeersUpdated(peers) },
         onDeliveryAckReceived = { messageID, peerID ->
             router()?.onMessageAcknowledged(messageID, peerID)
@@ -56,18 +60,6 @@ internal class PhoneMeshHooks(
     /** Queued private messages leave as soon as a session is ready, without a screen polling. */
     fun onSessionEstablished(peerID: String) {
         try { router()?.onSessionEstablished(peerID) } catch (_: Exception) { }
-    }
-
-    /**
-     * False when the app state refuses the message, as while a panic wipe runs or for a
-     * duplicate. Such a message must not reach a screen or a notification.
-     */
-    private fun admit(message: BitchatMessage): Boolean {
-        if (!IncomingMessageAdmission.admitToAppState(message)) return false
-        if (!isScreenAttached()) {
-            try { notifyInBackground(message) } catch (_: Exception) { }
-        }
-        return true
     }
 
     private fun notifyInBackground(message: BitchatMessage) {

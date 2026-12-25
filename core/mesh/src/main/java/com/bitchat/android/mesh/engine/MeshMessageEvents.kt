@@ -167,6 +167,8 @@ internal class MeshMessageEvents(
     override fun onMessageReceived(message: BitchatMessage) {
         if (hooks.onMessageReceived?.invoke(message) == false) return
         delegate()?.didReceiveMessage(message)
+        // Asked again afterwards: a screen that left in the meantime may have missed the message.
+        if (delegate() == null) hooks.onMessageWithoutScreen?.invoke(message)
     }
 
     override fun onChannelLeave(channel: String, fromPeer: String) {

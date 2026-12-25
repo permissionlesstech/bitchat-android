@@ -11,6 +11,8 @@ data class MeshHooks(
      * Return false to suppress all downstream effects for a rejected message.
      */
     val onMessageReceived: ((BitchatMessage) -> Boolean)? = null,
+    /** An accepted message arrived and no delegate is attached to show it. */
+    val onMessageWithoutScreen: ((BitchatMessage) -> Unit)? = null,
     /** A verified announcement was accepted; runs before it is recorded for gossip. */
     val onAnnounceProcessed: ((RoutedPacket, isFirst: Boolean) -> Unit)? = null,
     val onPeerListUpdated: ((List<String>) -> Unit)? = null,
