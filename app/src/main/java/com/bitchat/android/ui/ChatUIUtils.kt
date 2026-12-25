@@ -427,8 +427,14 @@ private fun appendIOSFormattedContent(
     val mentionMatches = MENTION_TOKEN_REGEX.findAll(content).toList()
     val urlMatches = MessageSpecialParser.findUrls(content)
     
+    // A link wins over an "@" inside it, as in youtube.com/@name. A "link" that begins inside a
+    // mention or an email address (the domain half) is not one.
+    val linkRanges = urlMatches.map { it.start until it.endExclusive }
+        .filterNot { link -> mentionMatches.any { link.first in it.range } }
+
     // Combine and sort matches, but exclude hashtags that overlap with mentions
     val mentionRanges = mentionMatches.map { it.range }
+        .filterNot { mention -> linkRanges.any { mention.first in it } }
     fun overlapsMention(range: IntRange): Boolean {
         return mentionRanges.any { mentionRange ->
             range.first < mentionRange.last && range.last > mentionRange.first
@@ -448,6 +454,7 @@ private fun appendIOSFormattedContent(
     for (match in mentionMatches) {
         val before = content.getOrNull(match.range.first - 1)
         if (before != null && before in EMAIL_LOCAL_CHARS) continue
+        if (match.range !in mentionRanges) continue
         allMatches.add(match.range to "mention")
     }
 
@@ -461,12 +468,9 @@ private fun appendIOSFormattedContent(
         }
     }
 
-    // Add URL matches (http/https/www/bare domains). Exclude overlaps with mentions.
-    for (um in urlMatches) {
-        val range = um.start until um.endExclusive
-        if (!overlapsMention(range)) {
-            allMatches.add(range to "url")
-        }
+    // Add URL matches (http/https/www/bare domains).
+    for (range in linkRanges) {
+        allMatches.add(range to "url")
     }
 
     // Remove generic hashtag matches that overlap with detected geohash ranges to avoid duplicate rendering
