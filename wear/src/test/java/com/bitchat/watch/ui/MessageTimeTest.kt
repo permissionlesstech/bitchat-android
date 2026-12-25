@@ -26,4 +26,9 @@ class MessageTimeTest {
         assertTrue(shown, shown.startsWith("1:05"))
         assertTrue(shown, shown.endsWith("PM"))
     }
+
+    @Test
+    fun `the time follows the zone it is asked for`() {
+        assertEquals("18:35", show(is24Hour = true, zone = "Asia/Kolkata"))
+    }
 }
