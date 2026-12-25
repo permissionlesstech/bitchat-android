@@ -17,5 +17,10 @@ data class RoutedPacket(
     // sockets for the same provisional peer and must never be serialized onto the mesh.
     val ingressLinkID: String? = null,
     /** Process-local: live voice/video, which transports may drop rather than deliver late. */
-    val liveMedia: Boolean = false
+    val liveMedia: Boolean = false,
+    /**
+     * Process-local: which live packets a full link queue gives up first, lowest first
+     * (see `VideoBurstPacket.priorityOf`). Negative when the sender did not say.
+     */
+    val livePriority: Int = -1
 )

@@ -34,11 +34,7 @@ interface LivePlaybackHandle {
  */
 class PttAudioPlayer(
     private val onLevel: ((Float) -> Unit)? = null,
-    private val onFinished: (() -> Unit)? = null,
-    /** Diagnostics: (ptsMs given to [enqueueTimed], nanoTime at which that audio reaches the speaker). */
-    private val onPlayed: ((Long, Long) -> Unit)? = null,
-    /** Diagnostics: run the speaker at zero volume, so a test tone is timed but not heard. */
-    private val silent: Boolean = false
+    private val onFinished: (() -> Unit)? = null
 ) : LivePlaybackHandle {
     companion object {
         private const val TAG = "PttAudioPlayer"
@@ -63,8 +59,6 @@ class PttAudioPlayer(
     }
 
     private val frames = LinkedBlockingQueue<ByteArray>(128)
-    private val framePts = java.util.concurrent.ConcurrentLinkedQueue<Long>()
-    private var framesWritten = 0L
     private val stopped = AtomicBoolean(false)
     private val finishing = AtomicBoolean(false)
     private val startedAt = System.currentTimeMillis()
@@ -73,12 +67,6 @@ class PttAudioPlayer(
     override fun enqueue(accessUnits: List<ByteArray>) {
         if (stopped.get()) return
         accessUnits.forEach { frames.offer(it.copyOf()) }
-    }
-
-    /** Diagnostics twin of [enqueue] that remembers the unit's stream time for [onPlayed]. */
-    fun enqueueTimed(ptsMs: Long, accessUnit: ByteArray) {
-        if (stopped.get()) return
-        if (frames.offer(accessUnit.copyOf())) framePts.add(ptsMs)
     }
 
     override fun finishAfterDrain() {
@@ -129,7 +117,6 @@ class PttAudioPlayer(
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(minBuffer)
                 .build()
-            if (silent) track.setVolume(0f)
             track.play()
 
             val info = MediaCodec.BufferInfo()
@@ -179,13 +166,6 @@ class PttAudioPlayer(
                                 val pcm = ByteArray(info.size)
                                 output.get(pcm)
                                 onLevel?.invoke(PcmLevel.of(pcm))
-                                if (onPlayed != null) {
-                                    val pending = (framesWritten - (track.playbackHeadPosition.toLong() and 0xFFFFFFFFL)).coerceAtLeast(0L)
-                                    framePts.poll()?.let { pts ->
-                                        onPlayed.invoke(pts, System.nanoTime() + pending * 1_000_000_000L / SAMPLE_RATE)
-                                    }
-                                    framesWritten += pcm.size / 2
-                                }
                                 track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
                             }
                         }

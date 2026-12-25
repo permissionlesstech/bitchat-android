@@ -40,6 +40,13 @@ class UnifiedMeshService(
     private val powerManager = PowerManager.getInstance(context.applicationContext)
     private var announcementJob: Job? = null
 
+    init {
+        // Viewers answer the streamer over whichever transport this service would stream on.
+        LiveVideoIngress.feedback = { streamerPeerID, isPrivate, payload ->
+            sendVideoFeedback(streamerPeerID, isPrivate, payload)
+        }
+    }
+
     override val myPeerID: String
         get() = bluetooth.myPeerID
 
@@ -265,6 +272,24 @@ class UnifiedMeshService(
             isBleConnected(recipientPeerID) || isBleEnabled() ->
                 bluetooth.sendVideoFrame(recipientPeerID, payload)
             else -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+        }
+    }
+
+    override fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) {
+        if (isPrivate) {
+            // The report rides the same Noise session the stream does.
+            when {
+                isWifiReady(streamerPeerID) -> wifiService()?.sendVideoFeedback(streamerPeerID, true, payload)
+                isBleReady(streamerPeerID) -> bluetooth.sendVideoFeedback(streamerPeerID, true, payload)
+                isWifiConnected(streamerPeerID) -> wifiService()?.sendVideoFeedback(streamerPeerID, true, payload)
+                else -> bluetooth.sendVideoFeedback(streamerPeerID, true, payload)
+            }
+            return
+        }
+        when {
+            shouldUseWifiForLiveVideo(null) -> wifiService()?.sendVideoFeedback(streamerPeerID, false, payload)
+            isBleEnabled() -> bluetooth.sendVideoFeedback(streamerPeerID, false, payload)
+            else -> wifiService()?.sendVideoFeedback(streamerPeerID, false, payload)
         }
     }
 

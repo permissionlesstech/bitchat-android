@@ -1130,8 +1130,16 @@ object TestHookDriver {
         // Simulated link outage: nothing reaches the radio for `outage_ms` from `outage_start_ms`.
         val outageStartMs = intent.getLongExtra("outage_start_ms", -1L)
         val outageMs = intent.getLongExtra("outage_ms", 0L)
-        // Diagnostics: `budget` replaces the route's packet budget (to saturate a link on purpose).
+        // Diagnostics: `budget` replaces the packet rate the route promises before viewers report;
+        // `codec` (hevc, h264_high, h264_baseline) and `opus` pick encoders; `tone_pauses` makes
+        // the tone stop every other second, so silence suppression has something to suppress.
         val budgetOverride = intent.getIntExtra("budget", 0)
+        val encoderChoice = when (intent.getStringExtra("codec")?.lowercase()) {
+            "hevc" -> com.bitchat.android.features.video.VideoEncoderChoice.HEVC
+            "h264_high" -> com.bitchat.android.features.video.VideoEncoderChoice.H264_HIGH
+            "h264_baseline" -> com.bitchat.android.features.video.VideoEncoderChoice.H264_BASELINE
+            else -> com.bitchat.android.features.video.VideoEncoderChoice.BEST
+        }
         val streamStart = System.currentTimeMillis()
         val random = java.util.Random(intent.getLongExtra("seed", 1L))
         val packetIndex = java.util.concurrent.atomic.AtomicInteger()
@@ -1148,13 +1156,16 @@ object TestHookDriver {
             }
         }, { mesh.liveSendBacklog(recipient?.meshPeerID) }, {
             budgetOverride.takeIf { it > 0 } ?: mesh.liveSendPacketBudget(recipient?.meshPeerID)
-        })
+        }, recipient?.meshPeerID)
         val capture = LiveVideoCapture(
             File(context.filesDir, "videos/outgoing"),
             target,
             quality,
             audioEnabled = withAudio,
-            synthetic = true
+            synthetic = true,
+            encoderChoice = encoderChoice,
+            preferOpus = intent.getBooleanExtra("opus", true),
+            syntheticTonePauses = intent.getBooleanExtra("tone_pauses", false)
         )
         capture.start() ?: return err("video_send", "video codec failed to start")
         // Diagnostics: what the BLE links completed every 250 ms, beside the queue they left.
@@ -1171,6 +1182,8 @@ object TestHookDriver {
                         .put(ble?.liveSendBacklog() ?: 0)
                         .put(capture.stats().videoBitrate)
                         .put(counters[3])
+                        .put(capture.stats().packetRate)
+                        .put(capture.stats().reportedDelayMs)
                 )
                 delay(250L)
             }
@@ -1202,6 +1215,18 @@ object TestHookDriver {
             .put("congestion_episodes", stats.congestionEpisodes)
             .put("max_backlog", stats.maxBacklog)
             .put("stale_dropped", stats.staleDropped)
+            .put("video_codec", stats.videoCodec.name)
+            .put("audio_codec", stats.audioCodec.name)
+            .put("encoder", stats.encoderName)
+            .put("video_bytes", stats.videoBytes)
+            .put("audio_bytes", stats.audioBytes)
+            .put("keyframes", stats.keyframes)
+            .put("discardable_units", stats.discardableUnits)
+            .put("silent_audio_units", stats.silentAudioUnits)
+            .put("packet_rate", stats.packetRate)
+            .put("feedback_reports", stats.feedbackReports)
+            .put("reported_delay_ms", stats.reportedDelayMs)
+            .put("keyframe_requests", stats.keyframeRequests)
             .put("packet_budget", mesh.liveSendPacketBudget(recipient?.meshPeerID))
             .put("wifi_peers", runCatching { WifiAwareController.getService()?.getActivePeerCount() ?: 0 }.getOrDefault(-1))
             .put("link_samples", linkSamples)

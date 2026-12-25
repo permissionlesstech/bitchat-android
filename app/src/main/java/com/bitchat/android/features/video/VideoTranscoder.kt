@@ -156,7 +156,7 @@ object VideoTranscoder {
         val decoder = MediaCodec.createDecoderByType(inputFormat.getString(MediaFormat.KEY_MIME)!!)
         decoder.configure(inputFormat, null, null, 0)
         decoder.start()
-        val encoder = H264Encoder(plan.width, plan.height, plan.fps, plan.videoBitrate, keyframeIntervalSeconds = 3)
+        val encoder = VideoEncoder(plan.width, plan.height, plan.fps, plan.videoBitrate, keyframeIntervalSeconds = 3)
         val endUs = durationMs * 1_000L
         val frameUs = 1_000_000L / plan.fps
         var nextFrameUs = 0L

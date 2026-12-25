@@ -329,4 +329,67 @@ class LiveVideoManagerTest {
         assertTrue(manager.handleFrame(peerID, "frank", isPrivate = false, payload = cancelBytes, timestampMs = System.currentTimeMillis()))
         assertFalse("canceled stream must leave link boost inactive", boost.isActive)
     }
+
+    @Test
+    fun viewerReportAboutAStreamThisPhoneDoesNotSendCreatesNothing() {
+        val report = VideoBurstPacket.create(
+            streamID = ByteArray(8) { (0x60 + it).toByte() },
+            sequence = 0,
+            kind = VideoBurstPacket.Kind.Feedback(needsKeyframe = true, queueDelayMs = 300, received = 9, expected = 10)
+        )!!.encode()
+        val now = System.currentTimeMillis()
+        assertTrue(manager.handleFrame("abab111122223333", "gina", isPrivate = false, payload = report, timestampMs = now))
+        assertTrue(manager.handleFrame("abab111122223333", "gina", isPrivate = true, payload = report, timestampMs = now))
+        assertTrue("a report must never open a stream", manager.live.value.isEmpty())
+        assertEquals(null, manager.activePublicStreamer.value)
+    }
+
+    @Test
+    fun viewerReportsToTheStreamerWhileItWatches() {
+        val sent = java.util.concurrent.CopyOnWriteArrayList<Triple<String, Boolean, ByteArray>>()
+        val previous = com.bitchat.android.mesh.LiveVideoIngress.feedback
+        com.bitchat.android.mesh.LiveVideoIngress.feedback = { peer, isPrivate, payload -> sent += Triple(peer, isPrivate, payload) }
+        try {
+            val streamID = ByteArray(8) { (0x70 + it).toByte() }
+            val peerID = "cdcd111122223333"
+            val now = System.currentTimeMillis()
+            val start = VideoBurstPacket.create(
+                streamID,
+                0,
+                VideoBurstPacket.Kind.Start(
+                    LiveVideoConfig(LiveVideoCodec.H264_ANNEX_B, 144, 192, 8, 18, LiveVideoAudioCodec.NONE, 500)
+                )
+            )!!.encode()
+            // A picture that is not a keyframe, as a viewer joining mid-stream sees first.
+            val delta = VideoBurstPacket.create(
+                streamID,
+                5,
+                VideoBurstPacket.Kind.Data(
+                    0,
+                    0,
+                    VideoBurstPacket.encodeEntries(
+                        listOf(LiveVideoEntry(LiveVideoTrack.VIDEO, false, 3, 400L, 0, 1, byteArrayOf(1, 2, 3)))
+                    )
+                )
+            )!!.encode()
+            assertTrue(manager.handleFrame(peerID, "hank", isPrivate = true, payload = start, timestampMs = now))
+            assertTrue(manager.handleFrame(peerID, "hank", isPrivate = true, payload = delta, timestampMs = now + 10))
+
+            val deadline = System.currentTimeMillis() + 4_000L
+            while (sent.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            assertTrue("the viewer must report within a few seconds", sent.isNotEmpty())
+            val (toPeer, isPrivate, payload) = sent.first()
+            assertEquals(peerID, toPeer)
+            assertTrue(isPrivate)
+            val packet = VideoBurstPacket.decode(payload)!!
+            assertArrayEquals(streamID, packet.streamID)
+            val feedback = packet.kind as VideoBurstPacket.Kind.Feedback
+            // It saw two packets of a stream whose numbering says more were sent, and it has
+            // no keyframe to start from.
+            assertTrue(feedback.needsKeyframe)
+            assertEquals(2, feedback.received)
+        } finally {
+            com.bitchat.android.mesh.LiveVideoIngress.feedback = previous
+        }
+    }
 }
