@@ -22,6 +22,9 @@ class WalkieRiverBuffer(
     private val levelA = FloatArray(capacity)
     private val voiceB = IntArray(capacity) { NONE }
     private val levelB = FloatArray(capacity)
+
+    /** When each column was last audible, so that [lastSoundMs] can be worked out again. */
+    private val heardAt = LongArray(capacity) { Long.MIN_VALUE }
     private val keys = ArrayList<String>()
 
     /** The newest column recorded, or -1 before the first sample. */
@@ -55,6 +58,7 @@ class WalkieRiverBuffer(
             levelA[slot] = 0f
             voiceB[slot] = NONE
             levelB[slot] = 0f
+            heardAt[slot] = Long.MIN_VALUE
         }
         newestColumn = column
     }
@@ -77,7 +81,10 @@ class WalkieRiverBuffer(
             levelA[slot] < levelB[slot] && clamped > levelA[slot] -> { voiceA[slot] = voice; levelA[slot] = clamped }
             clamped > levelB[slot] -> { voiceB[slot] = voice; levelB[slot] = clamped }
         }
-        if (clamped > 0f) lastSoundMs = maxOf(lastSoundMs, timeMs)
+        if (clamped > 0f) {
+            heardAt[slot] = maxOf(heardAt[slot], timeMs)
+            lastSoundMs = maxOf(lastSoundMs, timeMs)
+        }
     }
 
     /**
