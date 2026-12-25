@@ -12,6 +12,7 @@ import android.os.DeadObjectException
 import android.util.Log
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.model.RoutedPacket
+import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CancellationException
@@ -24,7 +25,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.actor
-import java.util.ArrayDeque
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import java.util.LinkedList
 
 /**
  * Handles packet broadcasting to connected devices using actor pattern for serialization
@@ -54,10 +57,33 @@ class BluetoothPacketBroadcaster(
     companion object {
         private const val TAG = "BluetoothPacketBroadcaster"
         private const val MAX_PENDING_SENDS_PER_LINK = 256
+        /** Conservative per-link cap for queued live media so chat/Noise/control never starve. */
+        const val MAX_PENDING_LIVE_SENDS_PER_LINK = 32
         private const val MAX_PENDING_BYTES_PER_LINK = 1_048_576
+        /** Live voice/video older than this in a link queue is dropped rather than sent late. */
+        private const val LIVE_SEND_DEADLINE_NS = 1_500_000_000L
+
+        /**
+         * How many queued sends bulk traffic may leave ahead of live traffic. Enough to keep the
+         * radio busy between two packets, few enough to clear in a fraction of a second.
+         */
+        private const val BULK_SEND_BACKLOG = 8
+
+        /**
+         * Air time budget for one bulk frame. Android takes about 100 packets per link before it
+         * reports that it cannot keep up, which is many seconds of data on a crowded radio, and
+         * nothing can overtake them. Bulk traffic must therefore stay below what a poor link carries.
+         */
+        private const val BULK_FRAME_INTERVAL_MS = 100L
         private const val SEND_RETRY_DELAY_MS = 15L
         private const val MAX_START_RETRY_DELAY_MS = 250L
         private const val MAX_CALLBACK_RETRIES = 3
+        /**
+         * If one BLE role for a peer has observed a direct ANNOUNCE more than this much more
+         * recently than the other (e.g. after a peer restart or RPA rotation), prefer the fresher
+         * link over the stale role even when preferClient/server is requested.
+         */
+        private const val STALE_PREFERRED_LINK_GAP_MS = 30_000L
     }
 
     // Optional nickname resolver injected by higher layer (peerID -> nickname?)
@@ -147,18 +173,72 @@ class BluetoothPacketBroadcaster(
         val gattServer: BluetoothGattServer? = null,
         val characteristic: BluetoothGattCharacteristic,
         var callbackFailures: Int = 0,
-        var startRetries: Int = 0
-    )
+        var startRetries: Int = 0,
+        /** Live media only: a send still queued past this instant is stale and dropped (0 = none). */
+        val deadlineNs: Long = 0L
+    ) {
+        val isLive: Boolean get() = deadlineNs != 0L
+    }
 
     private class LinkSendState {
-        val pending = ArrayDeque<PendingSend>()
+        val pending = LinkedList<PendingSend>()
         var pendingBytes = 0
+        var pendingLiveSends = 0
         var inFlight = false
         var retryScheduled = false
+
+        /** Number of [pending] sends, for [awaitSendRoom]. Zero once the link's queue is dropped. */
+        val backlog = MutableStateFlow(0)
     }
 
     private val sendLock = Any()
+    @Volatile var expiredLiveSends: Int = 0
+        private set
+    private val pendingActorRequests = java.util.concurrent.atomic.AtomicInteger(0)
     private val sendStates = mutableMapOf<SendKey, LinkSendState>()
+
+    /** Drops a link's queue. Call with [sendLock] held. */
+    private fun dropSendState(key: SendKey) {
+        sendStates.remove(key)?.backlog?.value = 0
+    }
+
+    /**
+     * Suspends until one more frame that is not urgent may follow the ones before it to this peer:
+     * for the air time it needs, and while the link that [sendPacketToPeer] would use still has a
+     * backlog. Returns at once if there is no link, and ends the wait when the link goes away.
+     */
+    private suspend fun awaitSendRoom(targetPeerID: String) {
+        if (sendKeyForPeer(targetPeerID) == null) return
+        delay(BULK_FRAME_INTERVAL_MS)
+        while (true) {
+            val key = sendKeyForPeer(targetPeerID) ?: return
+            val backlog = synchronized(sendLock) { sendStates[key]?.backlog } ?: return
+            if (backlog.value < BULK_SEND_BACKLOG) return
+            backlog.first { it < BULK_SEND_BACKLOG }
+        }
+    }
+
+    private fun sendKeyForPeer(targetPeerID: String): SendKey? {
+        val client = findClientTargetForPeer(targetPeerID)
+        val server = findServerTargetForPeer(targetPeerID)
+        return if (isClientFirst(client, server, preferClient = false)) {
+            client?.let { SendKey(it.device.address, it.linkID, SendDirection.CLIENT_WRITE) }
+        } else {
+            server?.let { SendKey(it.device.address, it.linkID, SendDirection.SERVER_NOTIFICATION) }
+        }
+    }
+
+    /** Which of a peer's two links goes first: the preferred one, unless the other is far fresher. */
+    private fun isClientFirst(
+        client: BluetoothConnectionTracker.DeviceConnection?,
+        server: BluetoothConnectionTracker.DeviceConnection?,
+        preferClient: Boolean
+    ): Boolean = when {
+        client == null -> false
+        server == null -> true
+        preferClient -> client.freshnessAt + STALE_PREFERRED_LINK_GAP_MS >= server.freshnessAt
+        else -> client.freshnessAt > server.freshnessAt + STALE_PREFERRED_LINK_GAP_MS
+    }
     
     // SERIALIZATION: Actor to serialize all broadcast operations
     @OptIn(kotlinx.coroutines.ObsoleteCoroutinesApi::class)
@@ -166,6 +246,7 @@ class BluetoothPacketBroadcaster(
         capacity = 256
     ) {
         for (request in channel) {
+            pendingActorRequests.decrementAndGet()
             val accepted = try {
                 broadcastSinglePacketInternal(
                     request.routed,
@@ -207,6 +288,26 @@ class BluetoothPacketBroadcaster(
     ): Boolean {
         if (!hasPeerConnection(targetPeerID)) return false
         return fragmentingSender.send(routed, "BLE peer ${targetPeerID.take(8)}") { packet ->
+            sendSinglePacketToPeer(packet, targetPeerID, gattServer, characteristic)
+        }
+    }
+
+    /**
+     * [sendPacketToPeer] for traffic that is not urgent: every frame waits for its turn, and the
+     * call returns once the last one is queued.
+     */
+    suspend fun sendBulkToPeer(
+        routed: RoutedPacket,
+        targetPeerID: String,
+        gattServer: BluetoothGattServer?,
+        characteristic: BluetoothGattCharacteristic?
+    ): Boolean {
+        if (!hasPeerConnection(targetPeerID)) return false
+        return fragmentingSender.sendPaced(
+            routed,
+            "BLE peer ${targetPeerID.take(8)}",
+            awaitRoom = { awaitSendRoom(targetPeerID) }
+        ) { packet ->
             sendSinglePacketToPeer(packet, targetPeerID, gattServer, characteristic)
         }
     }
@@ -256,36 +357,30 @@ class BluetoothPacketBroadcaster(
 
     private fun findServerTargetForPeer(targetPeerID: String): BluetoothConnectionTracker.DeviceConnection? =
         connectionTracker.getSubscribedServerConnections()
-            .firstOrNull { matchesPeer(it, targetPeerID) }
+            .filter { matchesPeer(it, targetPeerID) }
+            .maxByOrNull { it.freshnessAt }
 
     private fun findClientTargetForPeer(targetPeerID: String): BluetoothConnectionTracker.DeviceConnection? =
         connectionTracker.getClientConnections()
-            .firstOrNull { it.isReady && matchesPeer(it, targetPeerID) }
+            .filter { it.isReady && matchesPeer(it, targetPeerID) }
+            .maxByOrNull { it.freshnessAt }
 
     private fun sendDirectToPeer(
         targetPeerID: String,
         data: ByteArray,
         gattServer: BluetoothGattServer?,
         characteristic: BluetoothGattCharacteristic?,
-        logCtx: RelayLogContext
+        logCtx: RelayLogContext,
+        preferClient: Boolean = false,
+        deadlineNs: Long = 0L
     ): Boolean {
-        // Prefer server-side subscriptions, falling back to ready client connections
-        val serverTarget = findServerTargetForPeer(targetPeerID)
-        if (serverTarget != null && notifyDeviceConn(serverTarget, data, gattServer, characteristic)) {
-            val addr = serverTarget.device.address
-            val toPeer = serverTarget.observedPeerID ?: connectionTracker.getObservedPeerForAddress(addr)
-            logPacketRelay(
-                logCtx.typeName, logCtx.senderPeerID, logCtx.senderNick,
-                logCtx.incomingPeer, logCtx.incomingAddr, toPeer, addr,
-                logCtx.ttl, logCtx.packetVersion, logCtx.routeInfo
-            )
-            return true
-        }
-
         val clientTarget = findClientTargetForPeer(targetPeerID)
-        if (clientTarget != null && writeToDeviceConn(clientTarget, data)) {
-            val addr = clientTarget.device.address
-            val toPeer = clientTarget.observedPeerID ?: connectionTracker.getObservedPeerForAddress(addr)
+        val serverTarget = findServerTargetForPeer(targetPeerID)
+        fun tryClient(): Boolean {
+            val target = clientTarget ?: return false
+            if (!writeToDeviceConn(target, data, deadlineNs)) return false
+            val addr = target.device.address
+            val toPeer = target.observedPeerID ?: connectionTracker.getObservedPeerForAddress(addr)
             logPacketRelay(
                 logCtx.typeName, logCtx.senderPeerID, logCtx.senderNick,
                 logCtx.incomingPeer, logCtx.incomingAddr, toPeer, addr,
@@ -293,8 +388,23 @@ class BluetoothPacketBroadcaster(
             )
             return true
         }
-
-        return false
+        fun tryServer(): Boolean {
+            val target = serverTarget ?: return false
+            if (!notifyDeviceConn(target, data, gattServer, characteristic, deadlineNs)) return false
+            val addr = target.device.address
+            val toPeer = target.observedPeerID ?: connectionTracker.getObservedPeerForAddress(addr)
+            logPacketRelay(
+                logCtx.typeName, logCtx.senderPeerID, logCtx.senderNick,
+                logCtx.incomingPeer, logCtx.incomingAddr, toPeer, addr,
+                logCtx.ttl, logCtx.packetVersion, logCtx.routeInfo
+            )
+            return true
+        }
+        return if (isClientFirst(clientTarget, serverTarget, preferClient)) {
+            tryClient() || tryServer()
+        } else {
+            tryServer() || tryClient()
+        }
     }
 
     private fun sendSinglePacketToPeer(
@@ -304,8 +414,8 @@ class BluetoothPacketBroadcaster(
         characteristic: BluetoothGattCharacteristic?
     ): Boolean {
         val packet = routed.packet
-        // iOS-compatible: Use selective padding policy for BLE
-        val padForBLE = BLEPacketPaddingPolicy.shouldPadForBLE(packet.type)
+        // Live media skips 512-byte BLE padding to avoid wasting radio airtime on constant-rate streams.
+        val padForBLE = !routed.liveMedia && BLEPacketPaddingPolicy.shouldPadForBLE(packet.type)
         val data = packet.toBinaryData(padding = padForBLE) ?: return false
         val typeName = MessageType.fromValue(packet.type)?.name ?: packet.type.toString()
         val senderPeerID = routed.peerID ?: packet.senderID.toHexString()
@@ -324,7 +434,19 @@ class BluetoothPacketBroadcaster(
             packetVersion = packet.version,
             routeInfo = routeInfo
         )
-        return sendDirectToPeer(targetPeerID, data, gattServer, characteristic, logCtx)
+        val liveMedia = routed.liveMedia || MessageType.fromValue(packet.type).let {
+            it == MessageType.VOICE_FRAME || it == MessageType.VIDEO_FRAME
+        }
+        val deadlineNs = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
+        return sendDirectToPeer(
+            targetPeerID,
+            data,
+            gattServer,
+            characteristic,
+            logCtx,
+            preferClient = liveMedia,
+            deadlineNs = deadlineNs
+        )
     }
 
     
@@ -337,6 +459,7 @@ class BluetoothPacketBroadcaster(
         characteristic: BluetoothGattCharacteristic?
     ) {
         val request = BroadcastRequest(routed, gattServer, characteristic)
+        pendingActorRequests.incrementAndGet()
         // Fast path: enqueue directly without spawning a coroutine per packet.
         if (broadcasterActor.trySend(request).isSuccess) return
         // Slow path: channel full or closed; suspend or fall back.
@@ -344,6 +467,7 @@ class BluetoothPacketBroadcaster(
             try {
                 broadcasterActor.send(request)
             } catch (e: Exception) {
+                pendingActorRequests.decrementAndGet()
                 Log.w(TAG, "Failed to send broadcast request to actor: ${e.message}")
                 // Fallback to direct processing if actor fails
                 broadcastSinglePacketInternal(routed, gattServer, characteristic)
@@ -361,14 +485,17 @@ class BluetoothPacketBroadcaster(
         characteristic: BluetoothGattCharacteristic?
     ): Boolean {
         val accepted = CompletableDeferred<Boolean>()
+        pendingActorRequests.incrementAndGet()
         return try {
             broadcasterActor.send(
                 BroadcastRequest(routed, gattServer, characteristic, accepted)
             )
             accepted.await()
         } catch (e: CancellationException) {
+            pendingActorRequests.decrementAndGet()
             throw e
         } catch (e: Exception) {
+            pendingActorRequests.decrementAndGet()
             Log.w(TAG, "Failed to queue control packet: ${e.message}")
             broadcastSinglePacketInternal(routed, gattServer, characteristic)
         }
@@ -402,8 +529,8 @@ class BluetoothPacketBroadcaster(
         characteristic: BluetoothGattCharacteristic?
     ): Boolean {
         val packet = routed.packet
-        // iOS-compatible: Use selective padding policy for BLE
-        val padForBLE = BLEPacketPaddingPolicy.shouldPadForBLE(packet.type)
+        // Live media skips 512-byte BLE padding to avoid wasting radio airtime on constant-rate streams.
+        val padForBLE = !routed.liveMedia && BLEPacketPaddingPolicy.shouldPadForBLE(packet.type)
         val data = packet.toBinaryData(padding = padForBLE) ?: return false
         val typeName = MessageType.fromValue(packet.type)?.name ?: packet.type.toString()
         val packetSenderHex = packet.senderID.toHexString()
@@ -437,9 +564,26 @@ class BluetoothPacketBroadcaster(
             Log.d(TAG, "Source Routing: First hop $firstHop not connected. Falling back to standard broadcast logic.")
         }
 
+        // Live voice/video saturate the radio: two phones usually share a client and a server
+        // link, so send each live packet once per peer, over the client link where this side
+        // controls the connection interval. Other traffic keeps the redundant fan-out.
+        val liveMedia = routed.liveMedia || MessageType.fromValue(packet.type).let {
+            it == MessageType.VOICE_FRAME || it == MessageType.VIDEO_FRAME
+        }
+        val deadline = if (liveMedia) System.nanoTime() + LIVE_SEND_DEADLINE_NS else 0L
+
         if (packet.recipientID != SpecialRecipients.BROADCAST) {
             val recipientID = packet.recipientID?.toHexString() ?: ""
-            if (sendDirectToPeer(recipientID, data, gattServer, characteristic, logCtx)) {
+            if (sendDirectToPeer(
+                    recipientID,
+                    data,
+                    gattServer,
+                    characteristic,
+                    logCtx,
+                    preferClient = liveMedia,
+                    deadlineNs = deadline
+                )
+            ) {
                 return true
             }
         }
@@ -452,14 +596,68 @@ class BluetoothPacketBroadcaster(
 
         val senderID = packetSenderHex
         var accepted = false
+        val servedPeers = mutableSetOf<String>()
+        // Relaying live video to a neighbor that hears the origin directly only spends airtime
+        // on a duplicate, so those neighbors are pruned (mesh graph from verified announcements).
+        val pruneOriginNeighbors = MessageType.fromValue(packet.type) == MessageType.VIDEO_FRAME &&
+            senderID != myPeerID
+        fun prunable(peer: String?): Boolean = pruneOriginNeighbors && peer != null &&
+            com.bitchat.android.services.meshgraph.MeshGraphService.getInstance().isConfirmedNeighbor(senderID, peer)
+        val prunedClients = if (pruneOriginNeighbors) mutableListOf<BluetoothConnectionTracker.DeviceConnection>() else null
+        val prunedServers = if (pruneOriginNeighbors) mutableListOf<BluetoothConnectionTracker.DeviceConnection>() else null
+        if (liveMedia) {
+            val freshestServerByPeer = mutableMapOf<String, Long>()
+            subscribedServers.forEach { serverConn ->
+                val address = serverConn.device.address
+                if (address == routed.relayAddress || matchesPeer(serverConn, senderID)) return@forEach
+                val peer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address) ?: return@forEach
+                val prev = freshestServerByPeer[peer]
+                if (prev == null || serverConn.freshnessAt > prev) {
+                    freshestServerByPeer[peer] = serverConn.freshnessAt
+                }
+            }
+            clientConnections.sortedByDescending { it.freshnessAt }.forEach { deviceConn ->
+                if (!deviceConn.isReady) return@forEach
+                val address = deviceConn.device.address
+                if (address == routed.relayAddress || matchesPeer(deviceConn, senderID)) return@forEach
+                val peer = deviceConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
+                if (peer != null && peer in servedPeers) return@forEach
+                // Defer to a significantly fresher subscribed server link for the same peer so an
+                // orphaned client connection from before a peer restart cannot shadow the live link.
+                val serverFreshness = peer?.let { freshestServerByPeer[it] }
+                if (serverFreshness != null && serverFreshness > deviceConn.freshnessAt + STALE_PREFERRED_LINK_GAP_MS) {
+                    return@forEach
+                }
+                if (prunable(peer)) {
+                    prunedClients?.add(deviceConn)
+                    return@forEach
+                }
+                if (writeToDeviceConn(deviceConn, data, deadline)) {
+                    accepted = true
+                    sentAddresses += address
+                    peer?.let(servedPeers::add)
+                    logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, peer, address, packet.ttl, packet.version, routeInfo)
+                }
+            }
+        }
 
         // Send to server connections (devices connected to our GATT server)
-        subscribedServers.forEach { serverConn ->
+        val orderedServers = if (liveMedia) subscribedServers.sortedByDescending { it.freshnessAt } else subscribedServers
+        orderedServers.forEach { serverConn ->
             val address = serverConn.device.address
             if (address == routed.relayAddress || matchesPeer(serverConn, senderID)) {
                 return@forEach
             }
-            if (notifyDeviceConn(serverConn, data, gattServer, characteristic)) {
+            if (liveMedia) {
+                if (address in sentAddresses) return@forEach
+                val peer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
+                if (prunable(peer)) {
+                    prunedServers?.add(serverConn)
+                    return@forEach
+                }
+                if (peer != null && !servedPeers.add(peer)) return@forEach
+            }
+            if (notifyDeviceConn(serverConn, data, gattServer, characteristic, deadline)) {
                 accepted = true
                 sentAddresses += address
                 val toPeer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
@@ -467,11 +665,37 @@ class BluetoothPacketBroadcaster(
             }
         }
 
+        // If neighbor pruning suppressed every remaining forwarding path (for example, a direct
+        // sender-viewer link dropped before mesh-graph announcements refreshed), keep relaying.
+        if (!accepted && pruneOriginNeighbors) {
+            prunedClients?.forEach { deviceConn ->
+                val address = deviceConn.device.address
+                val peer = deviceConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
+                if (address in sentAddresses || (peer != null && peer in servedPeers)) return@forEach
+                if (writeToDeviceConn(deviceConn, data, deadline)) {
+                    accepted = true
+                    sentAddresses += address
+                    peer?.let(servedPeers::add)
+                    logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, peer, address, packet.ttl, packet.version, routeInfo)
+                }
+            }
+            prunedServers?.forEach { serverConn ->
+                val address = serverConn.device.address
+                val peer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
+                if (address in sentAddresses || (peer != null && !servedPeers.add(peer))) return@forEach
+                if (notifyDeviceConn(serverConn, data, gattServer, characteristic, deadline)) {
+                    accepted = true
+                    sentAddresses += address
+                    logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, peer, address, packet.ttl, packet.version, routeInfo)
+                }
+            }
+        }
+
         // Send to client connections (GATT servers we are connected to).
         // Deduplicate non-ANNOUNCE broadcasts per address so dual-role peers do not receive
         // duplicate data/fragment traffic over the same physical BLE ACL, while ANNOUNCE still
         // warms peer observations across both directions.
-        clientConnections.forEach { deviceConn ->
+        if (!liveMedia) clientConnections.forEach { deviceConn ->
             if (!deviceConn.isReady) return@forEach
             val address = deviceConn.device.address
             if (address == routed.relayAddress || matchesPeer(deviceConn, senderID)) {
@@ -496,14 +720,15 @@ class BluetoothPacketBroadcaster(
         deviceConn: BluetoothConnectionTracker.DeviceConnection,
         data: ByteArray,
         gattServer: BluetoothGattServer?,
-        characteristic: BluetoothGattCharacteristic?
+        characteristic: BluetoothGattCharacteristic?,
+        deadlineNs: Long = 0L
     ): Boolean {
         val server = gattServer ?: return false
         val char = characteristic ?: return false
         if (deviceConn.isClient || !deviceConn.isSubscribed) return false
         return enqueueSend(
             SendKey(deviceConn.device.address, deviceConn.linkID, SendDirection.SERVER_NOTIFICATION),
-            PendingSend(data, deviceConn.device, gattServer = server, characteristic = char)
+            PendingSend(data, deviceConn.device, gattServer = server, characteristic = char, deadlineNs = deadlineNs)
         )
     }
 
@@ -512,14 +737,20 @@ class BluetoothPacketBroadcaster(
      */
     private fun writeToDeviceConn(
         deviceConn: BluetoothConnectionTracker.DeviceConnection, 
-        data: ByteArray
+        data: ByteArray,
+        deadlineNs: Long = 0L
     ): Boolean {
         val gatt = deviceConn.gatt ?: return false
         val char = deviceConn.characteristic ?: return false
         return enqueueSend(
             SendKey(deviceConn.device.address, deviceConn.linkID, SendDirection.CLIENT_WRITE),
-            PendingSend(data, deviceConn.device, gatt = gatt, characteristic = char)
+            PendingSend(data, deviceConn.device, gatt = gatt, characteristic = char, deadlineNs = deadlineNs)
         )
+    }
+
+    /** Deepest per-link GATT queue plus queued actor requests: drives live media congestion control. */
+    fun deepestLinkBacklog(): Int = synchronized(sendLock) {
+        (sendStates.values.maxOfOrNull { it.pending.size } ?: 0) + pendingActorRequests.get().coerceAtLeast(0)
     }
 
     /**
@@ -530,6 +761,10 @@ class BluetoothPacketBroadcaster(
     private fun enqueueSend(key: SendKey, request: PendingSend): Boolean {
         val startNow = synchronized(sendLock) {
             val state = sendStates.getOrPut(key, ::LinkSendState)
+            if (request.isLive && state.pendingLiveSends >= MAX_PENDING_LIVE_SENDS_PER_LINK) {
+                expiredLiveSends++
+                return false
+            }
             if (
                 state.pending.size >= MAX_PENDING_SENDS_PER_LINK ||
                 state.pendingBytes + request.data.size > MAX_PENDING_BYTES_PER_LINK
@@ -537,8 +772,29 @@ class BluetoothPacketBroadcaster(
                 Log.w(TAG, "BLE send queue full for ${key.direction}; rejecting ${request.data.size} bytes")
                 return false
             }
-            state.pending.addLast(request)
+            if (request.isLive) {
+                state.pending.addLast(request)
+                state.pendingLiveSends++
+            } else if (state.pendingLiveSends == 0) {
+                state.pending.addLast(request)
+            } else {
+                // Prioritize non-live traffic (chat, Noise handshakes, ANNOUNCE, control) ahead of
+                // queued live media while keeping any in-flight head untouched and preserving FIFO
+                // order among non-live packets.
+                val iter = state.pending.listIterator()
+                if (state.inFlight && iter.hasNext()) {
+                    iter.next()
+                }
+                while (iter.hasNext()) {
+                    if (iter.next().isLive) {
+                        iter.previous()
+                        break
+                    }
+                }
+                iter.add(request)
+            }
             state.pendingBytes += request.data.size
+            state.backlog.value = state.pending.size
             if (!state.inFlight && !state.retryScheduled) {
                 state.inFlight = true
                 true
@@ -552,7 +808,27 @@ class BluetoothPacketBroadcaster(
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission", "ObsoleteSdkInt")
     private fun startHead(key: SendKey): Boolean {
-        val request = synchronized(sendLock) { sendStates[key]?.pending?.peekFirst() } ?: return false
+        val request = synchronized(sendLock) {
+            val state = sendStates[key] ?: return false
+            // Live frames that waited past their deadline would only arrive stale: drop them so
+            // the queue (and the stream's latency) drains instead of growing.
+            val now = System.nanoTime()
+            while (true) {
+                val head = state.pending.peekFirst() ?: break
+                if (head.deadlineNs == 0L || now <= head.deadlineNs) break
+                state.pending.removeFirst()
+                state.pendingBytes -= head.data.size
+                if (head.isLive) state.pendingLiveSends--
+                expiredLiveSends++
+            }
+            state.backlog.value = state.pending.size
+            if (state.pending.isEmpty()) {
+                state.inFlight = false
+                dropSendState(key)
+                return false
+            }
+            state.pending.peekFirst()
+        } ?: return false
         val outcome = try {
             val accepted = when (key.direction) {
                 SendDirection.CLIENT_WRITE -> {
@@ -604,7 +880,7 @@ class BluetoothPacketBroadcaster(
             StartOutcome.ACCEPTED -> true
             StartOutcome.RETRYABLE_FAILURE -> rejectStart(key)
             StartOutcome.FATAL_FAILURE -> {
-                synchronized(sendLock) { sendStates.remove(key) }
+                synchronized(sendLock) { dropSendState(key) }
                 onDeadLink?.invoke(key.deviceAddress, key.linkID)
                 false
             }
@@ -626,12 +902,12 @@ class BluetoothPacketBroadcaster(
             val state = sendStates[key] ?: return false
             state.inFlight = false
             val head = state.pending.peekFirst() ?: run {
-                sendStates.remove(key)
+                dropSendState(key)
                 return false
             }
             if (!linkAlive) {
                 Log.d(TAG, "BLE ${key.direction} link disconnected or replaced; clearing ${state.pending.size} pending sends")
-                sendStates.remove(key)
+                dropSendState(key)
                 return false
             }
             head.startRetries++
@@ -655,7 +931,7 @@ class BluetoothPacketBroadcaster(
                     val state = sendStates[key] ?: return@synchronized false
                     state.retryScheduled = false
                     if (!stillConnected) {
-                        sendStates.remove(key)
+                        dropSendState(key)
                         false
                     } else if (!state.inFlight && state.pending.isNotEmpty()) {
                         state.inFlight = true
@@ -682,7 +958,7 @@ class BluetoothPacketBroadcaster(
         val startNext = synchronized(sendLock) {
             val state = sendStates[key] ?: return
             val head = state.pending.peekFirst() ?: run {
-                sendStates.remove(key)
+                dropSendState(key)
                 return
             }
             state.inFlight = false
@@ -696,8 +972,10 @@ class BluetoothPacketBroadcaster(
                 }
                 state.pending.removeFirst()
                 state.pendingBytes -= head.data.size
+                if (head.isLive) state.pendingLiveSends--
+                state.backlog.value = state.pending.size
                 if (state.pending.isEmpty()) {
-                    sendStates.remove(key)
+                    dropSendState(key)
                     false
                 } else {
                     state.inFlight = true
@@ -711,22 +989,22 @@ class BluetoothPacketBroadcaster(
             if (isLinkStillConnected(key)) {
                 startHead(key)
             } else {
-                synchronized(sendLock) { sendStates.remove(key) }
+                synchronized(sendLock) { dropSendState(key) }
             }
         }
     }
 
     fun onServerLinkUnsubscribed(deviceAddress: String, linkID: String) {
         synchronized(sendLock) {
-            sendStates.remove(SendKey(deviceAddress, linkID, SendDirection.SERVER_NOTIFICATION))
+            dropSendState(SendKey(deviceAddress, linkID, SendDirection.SERVER_NOTIFICATION))
         }
     }
 
     fun onLinkDisconnected(deviceAddress: String, linkID: String?) {
         synchronized(sendLock) {
-            sendStates.keys.removeAll { key ->
-                key.deviceAddress == deviceAddress && (linkID == null || key.linkID == linkID)
-            }
+            sendStates.keys
+                .filter { it.deviceAddress == deviceAddress && (linkID == null || it.linkID == linkID) }
+                .forEach(::dropSendState)
         }
     }
     
@@ -746,7 +1024,7 @@ class BluetoothPacketBroadcaster(
      * Shutdown the broadcaster actor gracefully
      */
     fun shutdown() {
-        synchronized(sendLock) { sendStates.clear() }
+        synchronized(sendLock) { sendStates.keys.toList().forEach(::dropSendState) }
         // Close the actor gracefully
         broadcasterActor.close()
 

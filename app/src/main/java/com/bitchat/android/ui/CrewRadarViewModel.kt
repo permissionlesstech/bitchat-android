@@ -14,6 +14,7 @@ import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.toBeacon
+import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +57,12 @@ class CrewRadarViewModel(
      */
     val pins: StateFlow<List<CrewMemberPin>> = runtime.crewPins
         .map { CrewRadarStore.byRecency(it[conversationID]) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            // Right from the start, or everyone would come in after the radar has opened.
+            CrewRadarStore.byRecency(runtime.crewPins.value[conversationID])
+        )
 
     /** Our live location share with this group, or null when we do not share. */
     val share: StateFlow<CrewShare?> = runtime.crewSharing
@@ -71,12 +77,14 @@ class CrewRadarViewModel(
 
     /**
      * Our own position while the radar is shown, read on this device only and never sent: while
-     * we share with some group, or while the app's location setting is on. Reading stops as soon
-     * as the radar is no longer shown.
+     * we share with some group, or while [showsPosition]. Reading stops as soon as the radar is
+     * no longer shown.
      */
     val ownPosition: StateFlow<CrewLocationBeacon?> = runtime.crewOwnPosition()
         .map { it?.toBeacon(batteryPercent = null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    val showsPosition: StateFlow<Boolean> = runtime.crewShowsPosition
 
     private val _lastCheckIn = MutableStateFlow<CrewCheckInOutcome?>(null)
     val lastCheckIn: StateFlow<CrewCheckInOutcome?> = _lastCheckIn.asStateFlow()
@@ -84,6 +92,8 @@ class CrewRadarViewModel(
     fun startSharing(duration: CrewShareDuration) = runtime.startCrewSharing(conversationID, duration)
 
     fun stopSharing() = runtime.stopCrewSharing(conversationID)
+
+    fun setShowsPosition(on: Boolean) = runtime.setCrewShowsPosition(on)
 
     /**
      * Sends a check-in right away. While sharing is on it carries our latest fix, if it is
@@ -105,6 +115,11 @@ class CrewRadarViewModel(
             _lastCheckIn.value = CrewCheckInOutcome(status, isSent)
         }
     }
+
+    /** While the radar is on screen, check-ins of this group need no notification. */
+    fun onRadarShown() = NotificationManager.onCrewRadarShown(getApplication(), conversationID)
+
+    fun onRadarHidden() = NotificationManager.onCrewRadarHidden(conversationID)
 
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L

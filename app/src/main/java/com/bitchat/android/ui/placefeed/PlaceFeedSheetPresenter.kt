@@ -38,6 +38,9 @@ import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.ui.BitchatScreenContainer
+import com.bitchat.android.ui.media.FullScreenPhotoViewer
+import com.bitchat.android.ui.media.PhotoCaption
+import com.bitchat.android.ui.rememberIsOnline
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -60,6 +63,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -101,7 +105,8 @@ fun PlaceFeedSheetPresenter(
     val reactionsByPost by manager.reactionsByPostId.collectAsStateWithLifecycle()
     val feedState by manager.state.collectAsStateWithLifecycle()
     val initialLoadComplete by manager.initialLoadComplete.collectAsStateWithLifecycle()
-    val errorMessage by manager.errorMessage.collectAsStateWithLifecycle()
+    val error by manager.error.collectAsStateWithLifecycle()
+    val isOnline = rememberIsOnline()
     val isSending by manager.isSending.collectAsStateWithLifecycle()
     val ownPlacePubkey by manager.ownPlacePubkey.collectAsStateWithLifecycle()
     val ownPublicPubkey by manager.ownPublicPubkey.collectAsStateWithLifecycle()
@@ -146,11 +151,14 @@ fun PlaceFeedSheetPresenter(
     val backStack = remember { mutableStateListOf<PlaceFeedRoute>(PlaceFeedRoute.Feed) }
     var navigatingBack by remember { mutableStateOf(false) }
     fun push(route: PlaceFeedRoute) {
+        // What failed on one page is no news on the next.
+        manager.clearError()
         navigatingBack = false
         backStack.add(route)
     }
     fun pop() {
         if (backStack.size > 1) {
+            manager.clearError()
             navigatingBack = true
             backStack.removeAt(backStack.lastIndex)
         }
@@ -160,15 +168,17 @@ fun PlaceFeedSheetPresenter(
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 
-    // Drafts survive navigation between routes; a thread draft is per root. They belong to the
-    // current place and are dropped when it changes or is cleared (including by a panic reset).
-    val drafts = rememberPlaceFeedDrafts(place?.geohash)
+    // Without a place there is no composer, so those drafts are never seen.
+    val drafts = remember(place) { place?.let(PlaceFeedDraftStore::of) ?: PlaceFeedDrafts() }
     val feedDraft = drafts.feed
-    // Changing a default in settings mid-session applies to the open feed draft too.
-    val defaultIdentity by PlaceFeedPreferences.postingIdentityMode.collectAsStateWithLifecycle()
-    val defaultExpiry by PlaceFeedPreferences.defaultExpiry.collectAsStateWithLifecycle()
-    LaunchedEffect(defaultIdentity) { feedDraft.identityMode = defaultIdentity }
-    LaunchedEffect(defaultExpiry) { feedDraft.expiry = defaultExpiry }
+    // Changing a default in settings applies to the open feed draft too. Only the change: a draft
+    // that was found here again keeps the identity it was written under.
+    LaunchedEffect(feedDraft) {
+        PlaceFeedPreferences.postingIdentityMode.drop(1).collect { feedDraft.identityMode = it }
+    }
+    LaunchedEffect(feedDraft) {
+        PlaceFeedPreferences.defaultExpiry.drop(1).collect { feedDraft.expiry = it }
+    }
     val currentRoute = backStack.last()
     val threadRootId = (currentRoute as? PlaceFeedRoute.Thread)?.rootId
 
@@ -202,6 +212,9 @@ fun PlaceFeedSheetPresenter(
     // Confirmations.
     var pendingBlock by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingDelete by remember { mutableStateOf<PlaceFeedPost?>(null) }
+
+    /** The photo shown full screen, and its post, whose other loaded photos are a swipe away. */
+    var openPhoto by remember { mutableStateOf<Pair<PlaceFeedPost, PlaceFeedPhoto>?>(null) }
 
     // --- Lifecycle -----------------------------------------------------------------------------
 
@@ -341,6 +354,8 @@ fun PlaceFeedSheetPresenter(
                 onToggleReaction = { emoji -> manager.toggleReaction(emoji, post) },
                 onDelete = if (own) ({ pendingDelete = post }) else null,
                 onBlock = if (!own) ({ pendingBlock = post.pubkey to "@${post.displayName}" }) else null,
+                onCopyText = { copyToClipboard(context, "post", post.content) },
+                onOpenPhoto = { photo -> openPhoto = post to photo },
                 onCopyNpub = { npubFor(post.pubkey)?.let { copyToClipboard(context, npubCopiedLabel, it) } }
             )
         }
@@ -354,7 +369,7 @@ fun PlaceFeedSheetPresenter(
             expiresAtSeconds = draft.expiry.expirationEpochSeconds(),
             identityMode = draft.identityMode,
             attachments = draft.attachments.toList(),
-            onComplete = { ok -> if (ok) draft.clear() }
+            onComplete = draft.clearOnceSent()
         )
     }
 
@@ -370,7 +385,7 @@ fun PlaceFeedSheetPresenter(
                 replyEventID = replyingTo?.id,
                 replyAuthorPubkey = (replyingTo ?: root).pubkey
             ),
-            onComplete = { ok -> if (ok) draft.clear() }
+            onComplete = draft.clearOnceSent()
         )
     }
 
@@ -427,6 +442,9 @@ fun PlaceFeedSheetPresenter(
                 },
                 label = "placeFeedRoute"
             ) { route ->
+                // A page on its way out keeps showing what it showed: blocking an author takes effect
+                // at once and would empty the page about them while it slides away.
+                val isLeaving = route != currentRoute
                 // A composer stays above the navigation bar; a plain list runs on behind it.
                 val hasComposer = route == PlaceFeedRoute.Feed || route is PlaceFeedRoute.Thread
                 Box(
@@ -440,7 +458,8 @@ fun PlaceFeedSheetPresenter(
                             opening = opening,
                             state = feedState,
                             initialLoadComplete = initialLoadComplete,
-                            errorMessage = errorMessage,
+                            error = error,
+                            isOnline = isOnline,
                             visiblePosts = visiblePosts,
                             totalPosts = unblockedTotal,
                             query = PlaceFeedQuery(
@@ -467,13 +486,13 @@ fun PlaceFeedSheetPresenter(
                                     current = null,
                                     activeChannel = activeChannelPlace,
                                     locationAvailable = locationAvailable,
-                                    isLocating = isLoadingLocation,
                                     nearby = availableChannels,
                                     locationNames = locationNames,
                                     bookmarks = bookmarks,
                                     bookmarkNames = bookmarkNames,
                                     locationBlocker = locationAccess.blocker,
                                     onEnableLocation = locationAccess.request,
+                                    onRetryLocation = locationManager::refreshChannels,
                                     onPick = ::choosePlace,
                                     onBack = null,
                                     onClose = dismiss,
@@ -483,12 +502,15 @@ fun PlaceFeedSheetPresenter(
                         )
 
                         is PlaceFeedRoute.Thread -> {
-                            val root = posts.firstOrNull { it.id.equals(route.rootId, ignoreCase = true) }
-                                ?.takeIf { it.pubkey.lowercase() !in blocked }
+                            val root = heldWhile(
+                                isLeaving,
+                                posts.firstOrNull { it.id.equals(route.rootId, ignoreCase = true) }
+                                    ?.takeIf { it.pubkey.lowercase() !in blocked }
+                            )
                             // Looked up by this route's root (not the current route), so the view stays
                             // bound to its own draft while animating out.
                             val threadDraft = drafts.thread(route.rootId)
-                            val replies = visibleReplies(route.rootId)
+                            val replies = heldWhile(isLeaving, visibleReplies(route.rootId))
                             // The chosen reply, if it is still in the thread; otherwise reply to the root.
                             val replyTarget = threadDraft.replyTargetId?.let { id ->
                                 replies.firstOrNull { it.id.equals(id, ignoreCase = true) }
@@ -499,8 +521,10 @@ fun PlaceFeedSheetPresenter(
                                 ui = ui,
                                 draft = threadDraft,
                                 replyTarget = replyTarget,
+                                error = error,
+                                onDismissError = manager::clearError,
                                 onReplyTargetChange = { threadDraft.replyTargetId = it?.id },
-                                onSend = { root?.let { sendReply(it, threadDraft, replyTarget) } },
+                                onSend = { if (!isLeaving) root?.let { sendReply(it, threadDraft, replyTarget) } },
                                 onBack = ::pop,
                                 onClose = dismiss
                             )
@@ -523,8 +547,11 @@ fun PlaceFeedSheetPresenter(
                                 nickname = route.nickname,
                                 trust = trustOf(route.pubkey),
                                 isOwn = isOwn(route.pubkey),
-                                isBlocked = lower in blocked,
-                                postsHere = posts.filter { it.pubkey.equals(lower, ignoreCase = true) },
+                                isBlocked = heldWhile(isLeaving, lower in blocked),
+                                postsHere = heldWhile(
+                                    isLeaving,
+                                    posts.filter { it.pubkey.equals(lower, ignoreCase = true) }
+                                ),
                                 nowSeconds = nowSeconds,
                                 onCopyNpub = { copyToClipboard(context, npubCopiedLabel, it) },
                                 onBlock = {
@@ -542,13 +569,13 @@ fun PlaceFeedSheetPresenter(
                             current = place,
                             activeChannel = activeChannelPlace,
                             locationAvailable = locationAvailable,
-                            isLocating = isLoadingLocation,
                             nearby = availableChannels,
                             locationNames = locationNames,
                             bookmarks = bookmarks,
                             bookmarkNames = bookmarkNames,
                             locationBlocker = locationAccess.blocker,
                             onEnableLocation = locationAccess.request,
+                            onRetryLocation = locationManager::refreshChannels,
                             onPick = ::choosePlace,
                             onBack = ::pop,
                             onClose = dismiss
@@ -557,6 +584,21 @@ fun PlaceFeedSheetPresenter(
                 }
             }
         }
+    }
+
+    openPhoto?.let { (post, photo) ->
+        val photos = remember(photo) { loadedPhotosOf(post, photo) }
+        FullScreenPhotoViewer(
+            photos = remember(photos) {
+                val caption = PhotoCaption(
+                    sender = post.shortAuthorName.takeUnless { isOwn(post.pubkey) },
+                    sentAtMs = post.createdAtSeconds * 1000
+                )
+                photos.map { it.forViewer(caption) }
+            },
+            initialIndex = photos.indexOf(photo),
+            onClose = { openPhoto = null }
+        )
     }
 
     pendingBlock?.let { (pubkey, label) ->
@@ -608,6 +650,14 @@ fun PlaceFeedSheetPresenter(
             )
         )
     }
+}
+
+/** [value], or while [isHeld] the last one from before that. */
+@Composable
+private fun <T> heldWhile(isHeld: Boolean, value: T): T {
+    val held = remember { mutableListOf(value) }
+    if (!isHeld) held[0] = value
+    return held[0]
 }
 
 /** How long the sheet waits for nearby cells before falling back to the place picker. */

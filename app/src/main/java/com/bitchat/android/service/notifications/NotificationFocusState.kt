@@ -16,6 +16,10 @@ object NotificationFocusState {
     @Volatile
     var isPlaceFeedVisible: Boolean = false
 
+    /** The group whose Crew Radar is on screen, or null when none is. */
+    @Volatile
+    var visibleCrewRadar: String? = null
+
     fun isAppInBackground(): Boolean = runCatching {
         !ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }.getOrDefault(false)
@@ -25,5 +29,6 @@ object NotificationFocusState {
     fun reset() {
         currentGeohash = null
         isPlaceFeedVisible = false
+        visibleCrewRadar = null
     }
 }

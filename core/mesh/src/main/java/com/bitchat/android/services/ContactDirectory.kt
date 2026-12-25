@@ -143,6 +143,10 @@ object ContactDirectory {
         return aliases
     }
 
+    /** The key behind the mesh ID of someone who left and with whom we never had a session. */
+    fun noiseKeyOfAbsentPeer(peerID: String): ByteArray? =
+        runCatching { meshProvider?.invoke()?.getHistoricalPeerInfo(peerID)?.noisePublicKey }.getOrNull()
+
     private fun noiseKeyForAlias(value: String): ByteArray? {
         if (ContactIdentityResolver.isNoiseKeyHex(value)) {
             return ContactIdentityResolver.bytesFromHex(value)

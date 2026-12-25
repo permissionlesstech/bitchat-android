@@ -6,13 +6,24 @@ import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.features.voice.LiveVoiceEvent
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.LiveVoiceCapture
+import com.bitchat.android.features.video.LiveVideoCapture
+import com.bitchat.android.features.video.LiveVideoEvent
+import com.bitchat.android.features.video.LiveVideoLimits
+import com.bitchat.android.features.video.LiveVideoManager
+import com.bitchat.android.features.video.LiveVideoQuality
+import com.bitchat.android.features.video.LiveVideoTarget
+import com.bitchat.android.features.video.VideoTranscoder
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.groups.MemberRoute
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshCore
@@ -26,9 +37,13 @@ import com.bitchat.android.wifiaware.WifiAwareMeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.RoutedPacket
+import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.noise.NoiseSession
+import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
@@ -37,12 +52,16 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.PrivateMediaRecipientResolver
 import com.bitchat.android.util.AppConstants
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -102,6 +121,11 @@ object TestHookDriver {
             "file_cancel" -> fileCancel(context, intent.requiredString("transfer_id"))
             "ptt_send" -> pttSend(context, intent)
             "ptt_recv" -> pttRecv(context, intent)
+            "video_send" -> videoSend(context, intent)
+            "video_recv" -> videoRecv(context, intent)
+            "video_file_send" -> videoFileSend(context, intent)
+            "walkie_tune" -> walkieTune(context, intent)
+            "nostr_status" -> nostrStatus(context, intent)
             "raw_send" -> rawSend(context, intent)
             "ble" -> setBle(intent.getBooleanExtra("enabled", true))
             "inject_peers" -> injectPeers(intent.getStringExtra("peers"))
@@ -110,6 +134,7 @@ object TestHookDriver {
             "clear_results" -> clearResults(context)
             else -> GroupTestHook.execute(context, cmd, intent)
                 ?: BridgeTestHook.execute(context, cmd, intent)
+                ?: NoticeTestHook.execute(context, cmd, intent)
                 ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)
@@ -676,12 +701,13 @@ object TestHookDriver {
 
     private suspend fun pttSend(context: Context, intent: Intent): JSONObject {
         val requestedPeer = intent.getStringExtra("peer")
-        val durationMs = intent.getIntExtra("duration_ms", 1_500).toLong().coerceIn(700L, 10_000L)
+        val durationMs = intent.longOrIntExtra("duration_ms", 1_500L).coerceIn(700L, 10_000L)
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
+        val allowInternetFallback = intent.getBooleanExtra("allow_internet_fallback", false)
         val mesh = mesh(context)
         LiveVoicePreferences.setEnabled(context, true)
         intent.getStringExtra("group")?.let { group ->
-            return pttSendToGroup(context, group, durationMs, timeoutMs)
+            return pttSendToGroup(context, group, durationMs, timeoutMs, allowInternetFallback)
         }
         val recipient = requestedPeer?.let {
             PrivateMediaRecipientResolver.resolve(it, mesh)
@@ -727,6 +753,8 @@ object TestHookDriver {
         val note: BitchatFilePacket,
         private val capture: LiveVoiceCapture
     ) {
+        val encodedDurationMs: Long get() = capture.lastDurationMs
+
         fun result(scope: String, durationMs: Long): JSONObject {
             val stats = capture.stats()
             return ok("ptt_send")
@@ -770,19 +798,35 @@ object TestHookDriver {
     }
 
     /**
-     * Speaks live to the group members in range, then sends the note the way the app does: over
-     * the internet. `note_status` is how that went; the live part does not depend on it.
+     * Speaks live to the group members in range (or falls back to internet-only encoding when
+     * [allowInternetFallback] is set and Nostr group routes are available), then uploads the note
+     * over Blossom. `note_status` is how that went; the live part does not depend on it.
      */
     private suspend fun pttSendToGroup(
         context: Context,
         group: String,
         durationMs: Long,
-        timeoutMs: Long
+        timeoutMs: Long,
+        allowInternetFallback: Boolean = false
     ): JSONObject {
         val groups = GroupRuntime.getInstance(context)
         val listeners = groups.liveListenerCount(group)
-        val target = groups.liveVoiceTarget(group)
-            ?: return err("ptt_send", "no group member in range")
+        val internetListeners = groups.internetListenerCount(group)
+        val meshTarget = groups.liveVoiceTarget(group)
+        val target = meshTarget ?: run {
+            val hasKnownInternetRoute = allowInternetFallback && groups.isMember(group) &&
+                groups.memberRoutes(group).values.any { it == MemberRoute.NOSTR }
+            if (!hasKnownInternetRoute) {
+                return err("ptt_send", "no group member in range")
+            }
+            val rawGroupID = GroupIds.groupID(group)
+                ?: return err("ptt_send", "invalid group id")
+            object : LiveVoiceTarget {
+                override val groupID: ByteArray = rawGroupID
+                override fun send(packet: ByteArray) = Unit
+            }
+        }
+        val usedMesh = meshTarget != null
         val burst = captureTone(context, target, durationMs)
             ?: return err("ptt_send", "live codec did not produce a finalized note")
         val messageID = UUID.randomUUID().toString().uppercase()
@@ -797,21 +841,37 @@ object TestHookDriver {
                 isPrivate = true,
                 senderPeerID = mesh(context).myPeerID,
                 deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100),
-                wireMessageID = messageID
+                wireMessageID = messageID,
+                author = MessageAuthor.Me
             ),
             forceRead = true
         )
         if (!shown) return err("ptt_send", "the note could not be saved to the group")
-        RemoteMediaService.getInstance(context).send(group, "", messageID, burst.note)
+        val burstIdHex = LiveVoiceManager.burstIDFromVoiceFileName(burst.file.name)
+        val encodedDurationMs = burst.encodedDurationMs.takeIf { it > 0L } ?: durationMs
+        val walkiePtt = burstIdHex?.let { WalkiePttPayload.fromBurstIdHex(it, encodedDurationMs) }
+        RemoteMediaService.getInstance(context).send(
+            group,
+            "",
+            messageID,
+            burst.note,
+            WalkieMediaSendOptions(walkiePtt = walkiePtt, streamedLiveOverMesh = usedMesh)
+        )
         val status = withTimeoutOrNull(timeoutMs) {
             AppStateStore.privateMessages
                 .mapNotNull { chats ->
                     chats[group].orEmpty().firstOrNull { it.id == messageID }?.deliveryStatus
                 }
-                .first { it !is DeliveryStatus.PartiallyDelivered }
+                .first {
+                    it !is DeliveryStatus.PartiallyDelivered &&
+                        (usedMesh || it !is DeliveryStatus.Sending)
+                }
         }
         return burst.result("group", durationMs)
+            .put("live", usedMesh)
+            .put("transport", if (usedMesh) "mesh+internet" else "internet")
             .put("listeners", listeners)
+            .put("internet_listeners", groups.internetListenerCount(group).coerceAtLeast(internetListeners))
             .put("note_status", status?.javaClass?.simpleName)
     }
 
@@ -819,67 +879,480 @@ object TestHookDriver {
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
         val fromPeer = intent.getStringExtra("peer")
         val scopeName = intent.getStringExtra("scope") ?: "dm"
+        val expectTransport = (intent.getStringExtra("expect_transport") ?: "mesh").lowercase()
+        val defaultSettleMs = if (expectTransport == "mesh") 0L else 2_500L
+        val settleMs = intent.longOrIntExtra("settle_ms", defaultSettleMs).coerceAtLeast(0L)
         val expectedScope = when (scopeName) {
             "public" -> LiveVoiceScope.PUBLIC_MESH
             "group" -> LiveVoiceScope.GROUP
             else -> LiveVoiceScope.DIRECT_MESSAGE
         }
         LiveVoicePreferences.setEnabled(context, true)
+
+        val stateLock = Any()
         var finished: LiveVoiceEvent.Finished? = null
+        var absorbed: LiveVoiceEvent.Absorbed? = null
+        var internetPlayed: LiveVoiceEvent.InternetPlayed? = null
         var liveSnapshot: File? = null
-        val absorbed = withTimeoutOrNull(timeoutMs) {
-            LiveVoiceManager.getInstance(context).events.first { event ->
-                val matches = event.scope == expectedScope &&
-                    (fromPeer == null || event.peerID == fromPeer)
-                if (matches && event is LiveVoiceEvent.Finished) {
-                    finished = event
-                    liveSnapshot = runCatching {
-                        File(context.cacheDir, "testhook/ptt-${event.burstID}.aac").also { snapshot ->
-                            snapshot.parentFile?.mkdirs()
-                            File(event.path).copyTo(snapshot, overwrite = true)
+        var internetSnapshot: File? = null
+        val startedCounts = mutableMapOf<String, Int>()
+        val finishedCounts = mutableMapOf<String, Int>()
+        val internetPlayedCounts = mutableMapOf<String, Int>()
+
+        val primarySignal = CompletableDeferred<LiveVoiceEvent>()
+        coroutineScope {
+            val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+                LiveVoiceManager.getInstance(context).events.collect { event ->
+                    val matches = event.scope == expectedScope &&
+                        (fromPeer == null || event.peerID.equals(fromPeer, ignoreCase = true))
+                    if (!matches) return@collect
+                    var triggerPrimary = false
+                    synchronized(stateLock) {
+                        when (event) {
+                            is LiveVoiceEvent.Started -> {
+                                startedCounts[event.burstID] = (startedCounts[event.burstID] ?: 0) + 1
+                            }
+                            is LiveVoiceEvent.Finished -> {
+                                finishedCounts[event.burstID] = (finishedCounts[event.burstID] ?: 0) + 1
+                                if (finished == null) {
+                                    finished = event
+                                    liveSnapshot = copyPttSnapshot(
+                                        context,
+                                        event.path,
+                                        "ptt-${event.burstID}.aac"
+                                    )
+                                }
+                            }
+                            is LiveVoiceEvent.Absorbed -> {
+                                if (absorbed == null) absorbed = event
+                                if (expectTransport != "internet") triggerPrimary = true
+                            }
+                            is LiveVoiceEvent.InternetPlayed -> {
+                                internetPlayedCounts[event.burstID] =
+                                    (internetPlayedCounts[event.burstID] ?: 0) + 1
+                                if (internetPlayed == null) {
+                                    internetPlayed = event
+                                    internetSnapshot = copyPttSnapshot(
+                                        context,
+                                        event.path,
+                                        "ptt-inet-${event.burstID}.m4a"
+                                    )
+                                }
+                                if (expectTransport != "mesh") triggerPrimary = true
+                            }
+                            is LiveVoiceEvent.Canceled -> Unit
                         }
-                    }.getOrNull()
+                    }
+                    if (triggerPrimary) primarySignal.complete(event)
                 }
-                matches && event is LiveVoiceEvent.Absorbed
-            } as LiveVoiceEvent.Absorbed
-        }
-        // A group's note needs the internet, so what was heard live counts without it.
-        val heard = absorbed ?: finished?.takeIf { expectedScope == LiveVoiceScope.GROUP }
-            ?: return err("ptt_recv", "timeout waiting for live burst and finalized note")
-        val analysis = liveSnapshot?.let { snapshot ->
-            try {
-                withContext(Dispatchers.IO) { PttTestAudioAnalyzer.analyze(snapshot) }
-            } finally {
-                snapshot.delete()
             }
-        } ?: return err(
-            "ptt_recv",
-            "live AAC snapshot was unavailable, ${finished?.missingPackets} packets missing"
+            val primary = withTimeoutOrNull(timeoutMs) { primarySignal.await() }
+            if (primary != null && settleMs > 0L) {
+                delay(settleMs)
+            }
+            collector.cancelAndJoin()
+        }
+
+        val finalFinished: LiveVoiceEvent.Finished?
+        val finalAbsorbed: LiveVoiceEvent.Absorbed?
+        val finalInternetPlayed: LiveVoiceEvent.InternetPlayed?
+        val finalLiveSnapshot: File?
+        val finalInternetSnapshot: File?
+        val finalStartedCounts: Map<String, Int>
+        val finalFinishedCounts: Map<String, Int>
+        val finalInternetPlayedCounts: Map<String, Int>
+        synchronized(stateLock) {
+            finalFinished = finished
+            finalAbsorbed = absorbed
+            finalInternetPlayed = internetPlayed
+            finalLiveSnapshot = liveSnapshot
+            finalInternetSnapshot = internetSnapshot
+            finalStartedCounts = startedCounts.toMap()
+            finalFinishedCounts = finishedCounts.toMap()
+            finalInternetPlayedCounts = internetPlayedCounts.toMap()
+        }
+
+        try {
+            // A group's note needs the internet, so what was heard live counts without it.
+            val heard: LiveVoiceEvent = when (expectTransport) {
+                "internet" -> finalInternetPlayed
+                "any" -> finalAbsorbed ?: finalInternetPlayed
+                    ?: finalFinished?.takeIf { expectedScope == LiveVoiceScope.GROUP }
+                else -> finalAbsorbed ?: finalFinished?.takeIf { expectedScope == LiveVoiceScope.GROUP }
+            } ?: return err(
+                "ptt_recv",
+                if (expectTransport == "internet") "timeout waiting for internet walkie playback"
+                else "timeout waiting for live burst and finalized note"
+            )
+
+            val analyzeInternet = finalInternetPlayed != null &&
+                (expectTransport == "internet" || finalLiveSnapshot == null)
+            val analysisTarget = if (analyzeInternet) {
+                finalInternetSnapshot ?: File(finalInternetPlayed.path).takeIf(File::isFile)
+            } else {
+                finalLiveSnapshot
+            }
+            val analysis = analysisTarget?.let { targetFile ->
+                withContext(Dispatchers.IO) { PttTestAudioAnalyzer.analyze(targetFile) }
+            } ?: return err(
+                "ptt_recv",
+                if (analyzeInternet) "internet walkie audio file was unavailable"
+                else "live AAC snapshot was unavailable, ${finalFinished?.missingPackets} packets missing"
+            )
+
+            val burstId = heard.burstID
+            return ok("ptt_recv")
+                .put("live_observed", finalFinished != null)
+                .put("scope", scopeName)
+                .put("from", heard.peerID)
+                .put("burst_id", burstId)
+                .put("note_absorbed", finalAbsorbed != null)
+                .put("internet_played", finalInternetPlayed != null)
+                .put("transport", if (finalInternetPlayed != null) "internet" else "mesh")
+                .put("internet_duration_ms", finalInternetPlayed?.durationMs ?: 0L)
+                .put("started_count", finalStartedCounts[burstId] ?: 0)
+                .put("finished_count", finalFinishedCounts[burstId] ?: 0)
+                .put("internet_played_count", finalInternetPlayedCounts[burstId] ?: 0)
+                .put("conversations", conversationsShowing(burstId))
+                .put("frames", finalFinished?.frames ?: 0)
+                .put("data_packets", finalFinished?.dataPackets ?: 0)
+                .put("bytes", finalFinished?.bytes ?: 0)
+                .put("expected_packets", finalFinished?.expectedPackets ?: 0)
+                .put("missing_packets", finalFinished?.missingPackets ?: 0)
+                .put("decoded_samples", analysis.decodedSamples)
+                .put("rms", analysis.rms)
+                .put("silent_block_fraction", analysis.silentBlockFraction)
+                .put("longest_silent_block_run", analysis.longestSilentBlockRun)
+                .put("zero_crossings_per_second", analysis.zeroCrossingsPerSecond)
+        } finally {
+            finalLiveSnapshot?.delete()
+            finalInternetSnapshot?.delete()
+        }
+    }
+
+    private fun copyPttSnapshot(context: Context, sourcePath: String, snapshotName: String): File? =
+        runCatching {
+            File(context.cacheDir, "testhook/$snapshotName").also { snapshot ->
+                snapshot.parentFile?.mkdirs()
+                File(sourcePath).copyTo(snapshot, overwrite = true)
+            }
+        }.getOrNull()
+
+    private fun walkieTune(context: Context, intent: Intent): JSONObject {
+        val scopeName = (intent.getStringExtra("scope") ?: "group").lowercase()
+        val peer = intent.getStringExtra("peer")
+        val clear = intent.getBooleanExtra("clear", false)
+        val foreground = intent.getBooleanExtra("foreground", true)
+        val liveVoice = LiveVoiceManager.getInstance(context)
+        liveVoice.setAppForeground(foreground)
+        LiveVoicePreferences.setEnabled(context, true)
+        if (clear) {
+            liveVoice.clearWalkieTuning()
+            return ok("walkie_tune")
+                .put("tuned_scope", JSONObject.NULL)
+                .put("tuned_peer", JSONObject.NULL)
+                .put("cleared", true)
+                .put("foreground", foreground)
+        }
+        val liveScope = when (scopeName) {
+            "public" -> LiveVoiceScope.PUBLIC_MESH
+            "dm" -> LiveVoiceScope.DIRECT_MESSAGE
+            "group" -> LiveVoiceScope.GROUP
+            else -> return err("walkie_tune", "invalid scope: $scopeName")
+        }
+        if (liveScope != LiveVoiceScope.PUBLIC_MESH && peer.isNullOrBlank()) {
+            return err("walkie_tune", "missing required extra: peer")
+        }
+        val targetPeer = if (liveScope == LiveVoiceScope.PUBLIC_MESH) null else peer
+        liveVoice.tuneWalkie(liveScope, targetPeer)
+        return ok("walkie_tune")
+            .put("tuned_scope", scopeName)
+            .put("tuned_peer", targetPeer ?: JSONObject.NULL)
+            .put("cleared", false)
+            .put("foreground", foreground)
+    }
+
+    private suspend fun nostrStatus(context: Context, intent: Intent): JSONObject {
+        val waitConnected = intent.getBooleanExtra("wait_connected", false)
+        val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_RECV_TIMEOUT_MS)
+        val relays = NostrRelayManager.getInstance(context)
+        if (waitConnected && !relays.isDirectMessageRelayConnected) {
+            withTimeoutOrNull(timeoutMs) {
+                relays.relays.first { relays.isDirectMessageRelayConnected(it) }
+            }
+        }
+        val snapshot = relays.relays.value
+        val dmConnected = relays.isDirectMessageRelayConnected(snapshot)
+        val connectedCount = snapshot.count { it.isConnected }
+        val totalCount = snapshot.size
+        val hasIdentity = runCatching {
+            NostrIdentityBridge.getCurrentNostrIdentity(context)?.publicKeyHex != null
+        }.getOrDefault(false)
+        val result = if (waitConnected && !dmConnected) {
+            err("nostr_status", "timeout waiting for Nostr DM relay connection")
+        } else {
+            ok("nostr_status")
+        }
+        return result
+            .put("dm_relay_connected", dmConnected)
+            .put("connected_relays", connectedCount)
+            .put("total_relays", totalCount)
+            .put("has_identity", hasIdentity)
+    }
+
+    // MARK: - Live video
+
+    /**
+     * Streams a synthetic test card (and tone) live to [peer] or the public mesh, then sends the
+     * finalized MP4 when it fits one file transfer. Never touches the real camera or microphone.
+     */
+    private suspend fun videoSend(context: Context, intent: Intent): JSONObject {
+        val requestedPeer = intent.getStringExtra("peer")
+        val durationMs = intent.getIntExtra("duration_ms", 8_000).toLong().coerceIn(1_500L, 120_000L)
+        val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
+        val quality = LiveVideoQuality.fromName(intent.getStringExtra("quality"))
+        val withAudio = intent.getBooleanExtra("audio", true)
+        val sendFinal = intent.getBooleanExtra("send_final", true)
+        val mesh = mesh(context)
+        val recipient = requestedPeer?.let {
+            PrivateMediaRecipientResolver.resolve(it, mesh)
+                ?: return err("video_send", "no active mesh route for private conversation")
+        }
+        if (recipient != null && !mesh.hasEstablishedSession(recipient.meshPeerID)) {
+            val handshake = handshake(context, recipient.meshPeerID, intent)
+            if (handshake.optString("status") != "ok") return handshake.put("cmd", "video_send")
+        }
+        // Simulated mesh loss: independent drops (`drop_rate`) plus one burst
+        // (`burst_start`, `burst_length`), applied before packets reach the radio.
+        val dropRate = intent.getFloatExtra("drop_rate", 0f).coerceIn(0f, 0.9f)
+        val burstStart = intent.getIntExtra("burst_start", -1)
+        val burstLength = intent.getIntExtra("burst_length", 0)
+        // Simulated link outage: nothing reaches the radio for `outage_ms` from `outage_start_ms`.
+        val outageStartMs = intent.getLongExtra("outage_start_ms", -1L)
+        val outageMs = intent.getLongExtra("outage_ms", 0L)
+        val streamStart = System.currentTimeMillis()
+        val random = java.util.Random(intent.getLongExtra("seed", 1L))
+        val packetIndex = java.util.concurrent.atomic.AtomicInteger()
+        val dropped = java.util.concurrent.atomic.AtomicInteger()
+        val target = LiveVideoTarget.of({ payload ->
+            val index = packetIndex.getAndIncrement()
+            val inBurst = burstStart >= 0 && index in burstStart until burstStart + burstLength
+            val sinceStart = System.currentTimeMillis() - streamStart
+            val inOutage = outageStartMs >= 0 && sinceStart in outageStartMs until outageStartMs + outageMs
+            if (inBurst || inOutage || random.nextFloat() < dropRate) {
+                dropped.incrementAndGet()
+            } else {
+                mesh.sendVideoFrame(recipient?.meshPeerID, payload)
+            }
+        }, { mesh.liveSendBacklog(recipient?.meshPeerID) }, { mesh.liveSendPacketBudget(recipient?.meshPeerID) })
+        val capture = LiveVideoCapture(
+            File(context.filesDir, "videos/outgoing"),
+            target,
+            quality,
+            audioEnabled = withAudio,
+            synthetic = true
         )
-        return ok("ptt_recv")
+        capture.start() ?: return err("video_send", "video codec failed to start")
+        delay(durationMs)
+        val finalFile = withContext(Dispatchers.IO) { capture.stop(canceled = false) }
+            ?: return err("video_send", "capture did not produce a finalized video")
+        val stats = capture.stats()
+        val result = ok("video_send")
+            .put("scope", if (recipient == null) "public" else "dm")
+            .put("quality", quality.name)
+            .put("duration_ms", durationMs)
+            .put("stream_id", LiveVideoManager.streamIDFromVideoFileName(finalFile.name))
+            .put("file_bytes", finalFile.length())
+            .put("frames_offered", stats.framesOffered)
+            .put("frames_encoded", stats.framesEncoded)
+            .put("frames_dropped", stats.framesDropped)
+            .put("video_units", stats.videoUnits)
+            .put("audio_units", stats.audioUnits)
+            .put("packets_sent", stats.packetsSent)
+            .put("parity_packets", stats.parityPackets)
+            .put("bytes_sent", stats.bytesSent)
+            .put("send_kbps", stats.sendKbps)
+            .put("simulated_drops", dropped.get())
+            .put("mean_encode_ms", stats.meanEncodeMs)
+            .put("final_video_bitrate", stats.videoBitrate)
+            .put("congestion_skipped_units", stats.congestionSkippedUnits)
+            .put("congestion_episodes", stats.congestionEpisodes)
+            .put("max_backlog", stats.maxBacklog)
+            .put("stale_dropped", stats.staleDropped)
+        if (!sendFinal || finalFile.length() > LiveVideoLimits.MAX_VIDEO_FILE_BYTES) {
+            return result.put("final_sent", false)
+        }
+        val transfer = sendVideoFile(context, intent, mesh, recipient?.meshPeerID, finalFile, timeoutMs)
+        return if (transfer != null) transfer.put("cmd", "video_send") else result.put("final_sent", true)
+    }
+
+    /** Waits for a live stream to finish (and, by default, for its final file to replace it). */
+    private suspend fun videoRecv(context: Context, intent: Intent): JSONObject {
+        val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
+        val fromPeer = intent.getStringExtra("peer")
+        val expectPrivate = intent.getStringExtra("scope") == "dm"
+        val expectFinal = intent.getBooleanExtra("expect_final", true)
+        val manager = LiveVideoManager.getInstance(context)
+        // Headless test runs may leave MainActivity on onboarding (which disposes ChatScreen and
+        // marks appForeground=false); ensure live decoding is enabled while video_recv observes.
+        manager.setAppForeground(true)
+        val reconnectWindowMs = intent.getLongExtra("reconnect_window_ms", -1L)
+        val previousWindow = manager.reconnectWindowMs
+        if (reconnectWindowMs > 0) manager.reconnectWindowMs = reconnectWindowMs
+        var finished: LiveVideoEvent.Finished? = null
+        var playable: JSONObject? = null
+        var sessions = 0
+        var silenceCloses = 0
+        val terminal = try {
+            withTimeoutOrNull(timeoutMs) {
+                manager.events.first { event ->
+                    val matches = event.isPrivate == expectPrivate && (fromPeer == null || event.peerID == fromPeer)
+                    if (matches && event is LiveVideoEvent.Started) sessions++
+                    if (matches && event is LiveVideoEvent.Finished) {
+                        finished = event
+                        if (!event.endedBySender) silenceCloses++
+                        if (event.endedBySender) playable = event.path?.let { probeVideo(it) }
+                    }
+                    matches && (event is LiveVideoEvent.Canceled ||
+                        (event is LiveVideoEvent.Absorbed) ||
+                        (!expectFinal && event is LiveVideoEvent.Finished && event.endedBySender))
+                }
+            }
+        } finally {
+            manager.reconnectWindowMs = previousWindow
+        } ?: return err("video_recv", "timeout waiting for live video")
             .put("live_observed", finished != null)
-            .put("scope", scopeName)
-            .put("from", heard.peerID)
-            .put("burst_id", heard.burstID)
-            .put("note_absorbed", absorbed != null)
-            .put("conversations", conversationsShowing(heard.burstID))
-            .put("frames", finished?.frames ?: 0)
-            .put("data_packets", finished?.dataPackets ?: 0)
-            .put("bytes", finished?.bytes ?: 0)
-            .put("expected_packets", finished?.expectedPackets ?: 0)
-            .put("missing_packets", finished?.missingPackets ?: 0)
-            .put("decoded_samples", analysis.decodedSamples)
-            .put("rms", analysis.rms)
-            .put("silent_block_fraction", analysis.silentBlockFraction)
-            .put("longest_silent_block_run", analysis.longestSilentBlockRun)
-            .put("zero_crossings_per_second", analysis.zeroCrossingsPerSecond)
+            .put("sessions", sessions)
+            .put("silence_closes", silenceCloses)
+        if (terminal is LiveVideoEvent.Canceled) return err("video_recv", "stream canceled")
+        val done = finished ?: return err("video_recv", "final file arrived without a live stream")
+        val result = ok("video_recv")
+            .put("scope", if (expectPrivate) "dm" else "public")
+            .put("from", done.peerID)
+            .put("stream_id", done.streamID)
+            .put("packets", done.packets)
+            .put("bytes", done.bytes)
+            .put("recovered_shards", done.recoveredShards)
+            .put("video_units", done.videoUnits)
+            .put("audio_units", done.audioUnits)
+            .put("skipped_video_units", done.skippedVideoUnits)
+            .put("decoded_frames", done.decodedFrames)
+            .put("mean_luma", done.meanLuma)
+            .put("mean_latency_ms", done.meanLatencyMs)
+            .put("max_latency_ms", done.maxLatencyMs)
+            .put("sessions", sessions)
+            .put("silence_closes", silenceCloses)
+            .put("reconstruction", playable ?: JSONObject().put("playable", false))
+        if (terminal is LiveVideoEvent.Absorbed) {
+            result.put("final_absorbed", true).put("final", probeVideo(terminal.finalizedPath))
+        }
+        return result
+    }
+
+    /**
+     * Records a synthetic clip (or, with `transcode_from_quality`, a larger stream that is then
+     * re-encoded to fit) and sends it as an ordinary video message.
+     */
+    private suspend fun videoFileSend(context: Context, intent: Intent): JSONObject {
+        val requestedPeer = intent.getStringExtra("peer")
+        val durationMs = intent.getIntExtra("duration_ms", 6_000).toLong().coerceIn(1_500L, 60_000L)
+        val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_FILE_TIMEOUT_MS)
+        val sourceQuality = LiveVideoQuality.fromName(intent.getStringExtra("transcode_from_quality") ?: "clip")
+        val mesh = mesh(context)
+        val recipient = requestedPeer?.let {
+            PrivateMediaRecipientResolver.resolve(it, mesh)
+                ?: return err("video_file_send", "no active mesh route for private conversation")
+        }
+        val outgoing = File(context.filesDir, "videos/outgoing")
+        val capture = LiveVideoCapture(outgoing, null, sourceQuality, audioEnabled = true, synthetic = true)
+        capture.start() ?: return err("video_file_send", "video codec failed to start")
+        delay(durationMs)
+        val recorded = withContext(Dispatchers.IO) { capture.stop(canceled = false) }
+            ?: return err("video_file_send", "capture did not produce a video")
+        val recordedBytes = recorded.length()
+        val transcodeStarted = System.currentTimeMillis()
+        val ready = if (recordedBytes <= LiveVideoLimits.MAX_VIDEO_FILE_BYTES) recorded else {
+            withContext(Dispatchers.IO) {
+                VideoTranscoder.transcode(
+                    context,
+                    android.net.Uri.fromFile(recorded),
+                    File(outgoing, "clip_transcoded_${System.currentTimeMillis()}.mp4")
+                )?.file
+            } ?: return err("video_file_send", "transcode failed").put("recorded_bytes", recordedBytes)
+        }
+        val transcodeMs = System.currentTimeMillis() - transcodeStarted
+        val sent = sendVideoFile(context, intent, mesh, recipient?.meshPeerID, ready, timeoutMs)
+        if (sent != null) return sent.put("cmd", "video_file_send")
+        return ok("video_file_send")
+            .put("recorded_bytes", recordedBytes)
+            .put("sent_bytes", ready.length())
+            .put("transcoded", ready != recorded)
+            .put("transcode_ms", transcodeMs)
+            .put("file_name", ready.name)
+            .put("video", probeVideo(ready.absolutePath))
+    }
+
+    /** Sends a video file and waits for transfer completion; returns an error object or null. */
+    private suspend fun sendVideoFile(
+        context: Context,
+        intent: Intent,
+        mesh: MeshService,
+        peerID: String?,
+        file: File,
+        timeoutMs: Long
+    ): JSONObject? {
+        val content = withContext(Dispatchers.IO) { file.readBytes() }
+        val packet = BitchatFilePacket(
+            fileName = file.name,
+            fileSize = content.size.toLong(),
+            mimeType = "video/mp4",
+            content = content
+        )
+        val encoded = packet.encode() ?: return err("video_send", "failed to encode video file")
+        val transferId = sha256Hex(encoded)
+        return coroutineScope {
+            val completion = async(Dispatchers.Default) {
+                TransferProgressManager.events.first { it.transferId == transferId && it.completed }
+            }
+            delay(50)
+            val sendError = dispatchFileSend(context, intent, mesh, peerID, packet, transferId)
+            if (sendError != null) {
+                completion.cancel()
+                return@coroutineScope sendError
+            }
+            val event = withTimeoutOrNull(timeoutMs) { completion.await() }
+                ?: return@coroutineScope err("video_send", "timeout waiting for video file transfer")
+            if (event.failed) err("video_send", "video file transfer failed") else null
+        }
+    }
+
+    private fun probeVideo(path: String): JSONObject {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(path)
+            val frame = retriever.getFrameAtTime(0)
+            JSONObject()
+                .put("playable", frame != null)
+                .put("bytes", File(path).length())
+                .put("duration_ms", retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)
+                .put("width", retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
+                .put("height", retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
+                .put("has_audio", retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+        } catch (error: Exception) {
+            JSONObject().put("playable", false).put("error", error.message)
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 
     /** The conversations that show this burst, one entry for each row. */
     private fun conversationsShowing(burstID: String): JSONArray = JSONArray(
         AppStateStore.privateMessages.value.flatMap { (conversationID, messages) ->
             messages
-                .filter { it.content.contains(burstID, ignoreCase = true) }
+                .filter {
+                    it.content.contains(burstID, ignoreCase = true) ||
+                        it.mediaFileName.contains(burstID, ignoreCase = true)
+                }
                 .map { conversationID }
         }
     )
@@ -973,6 +1446,16 @@ object TestHookDriver {
 
     private fun Intent.requiredString(name: String): String =
         getStringExtra(name) ?: throw IllegalArgumentException("missing required extra: $name")
+
+    @Suppress("DEPRECATION")
+    private fun Intent.longOrIntExtra(name: String, default: Long): Long {
+        val raw = extras?.get(name)
+        return when (raw) {
+            is Number -> raw.toLong()
+            is String -> raw.toLongOrNull() ?: default
+            else -> default
+        }
+    }
 
     private fun sha256Hex(data: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(data).toHex()

@@ -110,6 +110,30 @@ internal interface GroupEnvironment {
      * Returns false if it was not heard, so that the message still has to be appended.
      */
     fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean
+
+    /**
+     * Overload that also registers [onIncompleteRecovery], invoked if the absorbed live stream
+     * dropped packets (already finalized incomplete or later finalizing incomplete) so the
+     * complete Blossom voice clip can still be downloaded and played cleanly.
+     */
+    fun absorbLiveVoice(
+        conversationID: String,
+        message: BitchatMessage,
+        onIncompleteRecovery: ((BitchatMessage) -> Unit)?
+    ): Boolean = absorbLiveVoice(conversationID, message)
+    /**
+     * Called when a fresh, unabsorbed group walkie-talkie voice reference arrives, so the app can
+     * fetch and auto-play it if tuned to this group.
+     */
+    fun onInternetWalkieVoice(
+        conversationID: String,
+        groupName: String,
+        message: BitchatMessage,
+        walkiePtt: WalkiePttPayload?,
+        viaNostr: Boolean,
+        isUnsolicitedGroup: Boolean,
+        senderFingerprint: String? = null
+    ) = Unit
     /** The messages shown in [conversationID], oldest first. */
     fun conversation(conversationID: String): List<BitchatMessage>
     fun setDeliveryStatus(messageID: String, status: DeliveryStatus)
@@ -121,10 +145,15 @@ internal interface GroupEnvironment {
     fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
     fun notifyGroupRemoved(conversationID: String, groupName: String)
     fun notifyGroupAdminChanged(conversationID: String, groupName: String, isNowAdmin: Boolean)
+    /**
+     * Called for each check-in that is now the latest of its member, also while the group is open:
+     * whether it is worth a notification depends on what it says and on what is on screen.
+     */
     fun notifyCrewCheckIn(
         conversationID: String,
         groupName: String,
         senderNickname: String,
+        senderFingerprint: String,
         checkIn: CrewCheckInPayload,
         hasLocation: Boolean
     )
@@ -141,8 +170,7 @@ internal interface GroupEnvironment {
 internal fun GroupEnvironment.addGroupSystemMessage(conversationID: String, text: String) {
     appendMessage(
         conversationID,
-        BitchatMessage(
-            sender = "system",
+        BitchatMessage.appNotice(
             content = text,
             timestamp = java.util.Date(nowMs),
             isPrivate = true

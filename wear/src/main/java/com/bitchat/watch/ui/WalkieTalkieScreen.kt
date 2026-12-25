@@ -314,10 +314,7 @@ fun WalkieTalkieScreen(
         }
     }
     LaunchedEffect(transmitState) {
-        if (transmitState == WalkieTransmitState.Idle) {
-            cancelArmed = false
-            elapsedMs = 0L
-        }
+        if (transmitState == WalkieTransmitState.Idle) cancelArmed = false
     }
 
     val isLive = when (val state = transmitState) {
@@ -395,7 +392,8 @@ fun WalkieTalkieScreen(
                     } else {
                         cancelArmed = false
                         outcome = null
-                        transmitter.press()
+                        // Not when it ended: the time ring and the clock are still fading out then.
+                        transmitter.press().also { hasStarted -> if (hasStarted) elapsedMs = 0L }
                     }
                 }
             },
@@ -501,6 +499,7 @@ private fun ChannelLine(
                         style = ChatVisualTokens.SystemActionStyle,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
+                        modifier = Modifier.easedCountWidth(),
                     )
                 }
             }
@@ -757,6 +756,8 @@ internal fun WalkiePad(
     }
 }
 
+private data class WalkieDetail(val text: String, val isClock: Boolean)
+
 /** Headline and detail under the pad: what the radio is doing, and the clock while on air. */
 @Composable
 private fun WalkieStatus(
@@ -793,6 +794,7 @@ private fun WalkieStatus(
         mode == WalkieMode.RECEIVING -> "talking · live"
         else -> when (readiness) {
             WalkieReadiness.LIVE -> "live"
+            WalkieReadiness.INTERNET -> "online"
             WalkieReadiness.VOICE_NOTE -> "no live link · note"
             WalkieReadiness.LIVE_OFF -> "live off · note"
         }
@@ -820,14 +822,20 @@ private fun WalkieStatus(
                 )
             }
         }
-        Text(
-            text = detail,
-            style = ChatVisualTokens.TimestampStyle,
-            color = if (transmitting) colors.onSurface.copy(alpha = 0.8f) else palette.textTertiary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
+        WearSwap(
+            state = WalkieDetail(detail, isClock = transmitting),
             modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
-        )
+            // The clock ticks in place.
+            contentKey = { if (it.isClock) null else it.text },
+        ) { shown ->
+            Text(
+                text = shown.text,
+                style = ChatVisualTokens.TimestampStyle,
+                color = if (shown.isClock) colors.onSurface.copy(alpha = 0.8f) else palette.textTertiary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }
 

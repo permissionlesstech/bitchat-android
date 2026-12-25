@@ -32,6 +32,7 @@ class UnifiedMeshService(
 ) : MeshService, BluetoothMeshDelegate {
 
     companion object {
+        private const val WIFI_LIVE_PACKET_BUDGET = 300
         private const val TAG = "UnifiedMeshService"
     }
 
@@ -175,6 +176,12 @@ class UnifiedMeshService(
         }
     }
 
+    override fun sendBoardPayload(payload: ByteArray): Boolean {
+        // Without a transport the notice is still kept, and spreads once there is one.
+        val wifi = if (isBleEnabled()) null else wifiService()
+        return wifi?.sendBoardPayload(payload) ?: bluetooth.sendBoardPayload(payload)
+    }
+
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean {
         if (recipientPeerID != null) {
             return when {
@@ -193,6 +200,8 @@ class UnifiedMeshService(
         when {
             isBleEnabled() -> bluetooth.sendFileBroadcast(file)
             else -> wifiService()?.sendFileBroadcast(file)
+                // There is no mesh at all to keep it, so it has to be sent again.
+                ?: file.encode()?.let { TransferProgressManager.fail(MeshPacketUtils.sha256Hex(it)) }
         }
     }
 
@@ -220,6 +229,65 @@ class UnifiedMeshService(
             isBleConnected(recipientPeerID) || (isBleEnabled() && !isWifiConnected(recipientPeerID)) ->
                 bluetooth.sendVoiceFrame(recipientPeerID, payload)
             else -> wifiService()?.sendVoiceFrame(recipientPeerID, payload)
+        }
+    }
+
+    override fun liveSendBacklog(): Int = liveSendBacklog(null)
+
+    override fun liveSendBacklog(recipientPeerID: String?): Int {
+        return if (shouldUseWifiForLiveVideo(recipientPeerID)) {
+            wifiService()?.liveSendBacklog(recipientPeerID) ?: 0
+        } else if (isBleEnabled()) {
+            bluetooth.liveSendBacklog()
+        } else {
+            wifiService()?.liveSendBacklog(recipientPeerID) ?: 0
+        }
+    }
+
+    override fun liveSendPacketBudget(recipientPeerID: String?): Int {
+        // Mirrors sendVideoFrame's route choice: prefer Wi-Fi Aware when ready (an order of magnitude more room).
+        return if (shouldUseWifiForLiveVideo(recipientPeerID)) {
+            WIFI_LIVE_PACKET_BUDGET
+        } else if (isBleEnabled()) {
+            bluetooth.liveSendPacketBudget(recipientPeerID)
+        } else {
+            WIFI_LIVE_PACKET_BUDGET
+        }
+    }
+
+    override fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {
+        if (recipientPeerID == null) {
+            when {
+                shouldUseWifiForLiveVideo(null) -> wifiService()?.sendVideoFrame(null, payload)
+                isBleEnabled() -> bluetooth.sendVideoFrame(null, payload)
+                else -> wifiService()?.sendVideoFrame(null, payload)
+            }
+            return
+        }
+        when {
+            isWifiReady(recipientPeerID) -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+            isBleReady(recipientPeerID) -> bluetooth.sendVideoFrame(recipientPeerID, payload)
+            isWifiConnected(recipientPeerID) -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+            isBleConnected(recipientPeerID) || isBleEnabled() ->
+                bluetooth.sendVideoFrame(recipientPeerID, payload)
+            else -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+        }
+    }
+
+    private fun shouldUseWifiForLiveVideo(recipientPeerID: String?): Boolean {
+        return if (recipientPeerID == null) {
+            hasWifiConnectedPeers() || !isBleEnabled()
+        } else {
+            isWifiReady(recipientPeerID) || (!isBleReady(recipientPeerID) && isWifiConnected(recipientPeerID))
+        }
+    }
+
+    private fun hasWifiConnectedPeers(): Boolean {
+        return try {
+            val wifi = wifiService() ?: return false
+            wifi.getActivePeerCount() > 0
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -316,8 +384,8 @@ class UnifiedMeshService(
 
     override fun initiateNoiseHandshake(peerID: String) {
         when {
-            isBleConnected(peerID) -> bluetooth.initiateNoiseHandshake(peerID)
             isWifiConnected(peerID) -> wifiService()?.initiateNoiseHandshake(peerID)
+            isBleConnected(peerID) -> bluetooth.initiateNoiseHandshake(peerID)
             isBleEnabled() -> bluetooth.initiateNoiseHandshake(peerID)
             else -> wifiService()?.initiateNoiseHandshake(peerID)
         }
@@ -340,6 +408,10 @@ class UnifiedMeshService(
         }
         return mergeTransportPeerInfo(primary, secondary)
     }
+
+    override fun getHistoricalPeerInfo(peerID: String): PeerInfo? =
+        try { bluetooth.getHistoricalPeerInfo(peerID) } catch (_: Exception) { null }
+            ?: try { wifiService()?.getHistoricalPeerInfo(peerID) } catch (_: Exception) { null }
 
     override fun updatePeerInfo(
         peerID: String,

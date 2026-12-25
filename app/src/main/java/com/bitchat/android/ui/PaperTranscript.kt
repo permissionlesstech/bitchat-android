@@ -1,11 +1,22 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.onHold
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
@@ -51,6 +62,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -117,6 +129,8 @@ val LocalPaperBubbleStyle = staticCompositionLocalOf<PaperBubbleStyle?> { null }
 @Immutable
 data class PaperRowContext(
     val endsRun: Boolean = true,
+    /** The same sender's next message is just arriving, so the time label moves on to that one. */
+    val handsOnTime: Boolean = false,
     /** False in a chat with one person, where the header already says who writes. */
     val namesSpeaker: Boolean = true,
     val reactions: List<MessageReaction> = emptyList(),
@@ -150,6 +164,37 @@ fun paperBubbleStyle(palette: PaperPalette, isSelf: Boolean): PaperBubbleStyle =
 }
 
 /**
+ * How far a message of this user is from ink to the plain card of a failed send: 0 while it is on
+ * its way or there, 1 once it could not be sent, eased between the two.
+ */
+@Composable
+internal fun failedFraction(message: BitchatMessage, isSelf: Boolean): Float {
+    if (!isSelf) return 0f
+    val fraction by animateFloatAsState(
+        if (message.deliveryStatus is DeliveryStatus.Failed) 1f else 0f,
+        tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "sendFailed",
+    )
+    return fraction
+}
+
+/** The style of a card that is [failed] of the way from ink to a plain card. */
+internal fun paperBubbleStyle(palette: PaperPalette, isSelf: Boolean, failed: Float): PaperBubbleStyle {
+    val ink = paperBubbleStyle(palette, isSelf)
+    if (!isSelf || failed == 0f) return ink
+    val card = paperBubbleStyle(palette, isSelf = false)
+    return PaperBubbleStyle(
+        container = lerp(ink.container, card.container, failed),
+        content = lerp(ink.content, card.content, failed),
+        muted = lerp(ink.muted, card.muted, failed),
+        faint = lerp(ink.faint, card.faint, failed),
+        link = lerp(ink.link, card.link, failed),
+        well = lerp(ink.well, card.well, failed),
+        isInk = failed < 0.5f,
+    )
+}
+
+/**
  * Card shape for one message: full corners, except where it meets the previous or next card of
  * the same run, on the speaker's side.
  */
@@ -174,7 +219,6 @@ fun paperBubbleShape(isSelf: Boolean, top: Dp, bottom: Dp): Shape {
 @Composable
 fun PaperSenderLine(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     onNicknameClick: ((String) -> Unit)?,
     onLongPress: () -> Unit,
@@ -218,6 +262,11 @@ fun PaperSenderLine(
         AnnotatedClickableText(
             text = nameText,
             annotationTags = listOf("nickname_click"),
+            clickLabel = if (onNicknameClick != null) {
+                stringResource(R.string.cd_mention_person, splitSuffix(message.sender).first)
+            } else {
+                null
+            },
             onAnnotationClick = { tag, item ->
                 if (tag == "nickname_click" && onNicknameClick != null) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -236,7 +285,7 @@ fun PaperSenderLine(
 }
 
 /**
- * Time and delivery state under a run: `09:16 ✓✓`. Failures turn warm red and say so; with
+ * Time and delivery state under a run: `09:16` and the mark of the state. Failures turn warm red and say so; with
  * [onRetry] the whole label is the button that sends the message again.
  */
 @Composable
@@ -247,17 +296,48 @@ fun PaperMessageMeta(
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
 ) {
+    // Receipts exist only in private chats, but a photo or file can fail to go out anywhere.
+    val status = message.deliveryStatus.takeIf {
+        isSelf && (message.isPrivate || it is DeliveryStatus.Failed)
+    }
+    val state = MetaState(status, canRetry = status is DeliveryStatus.Failed && onRetry != null)
+    if (!isSelf) {
+        MetaLabel(message, state, timeFormatter, onRetry, modifier)
+        return
+    }
+    // The words of a failure take the place of the time; a new receipt only changes the mark.
+    PaperSwap(
+        state = state,
+        modifier = modifier,
+        // On the side the label stands on.
+        alignment = Alignment.CenterEnd,
+        contentKey = { it.isFailed to it.canRetry },
+    ) { shown -> MetaLabel(message, shown, timeFormatter, onRetry) }
+}
+
+private data class MetaState(val status: DeliveryStatus?, val canRetry: Boolean) {
+    val isFailed get() = status is DeliveryStatus.Failed
+}
+
+@Composable
+private fun MetaLabel(
+    message: BitchatMessage,
+    state: MetaState,
+    timeFormatter: SimpleDateFormat,
+    onRetry: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalPaperPalette.current
-    val status = if (isSelf && message.isPrivate) message.deliveryStatus else null
-    val failed = status is DeliveryStatus.Failed
+    val status = state.status
+    val failed = state.isFailed
+    val canRetry = state.canRetry
     val color = if (failed) palette.accentRed else palette.inkFaint
-    val canRetry = failed && onRetry != null
     Row(
         modifier = if (canRetry) {
             modifier
                 .clip(PaperShapes.Chip)
                 .clickable(role = Role.Button, onClick = { onRetry?.invoke() })
-                .heightIn(min = 40.dp)
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 8.dp)
         } else {
             // A failure keeps some air below it, so it reads as belonging to the card above.
@@ -270,18 +350,35 @@ fun PaperMessageMeta(
             Icon(PaperIcons.CircleAlert, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
         }
         val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
-        val text = buildString {
-            append(RtlBidiHelper.isolate(timeFormatter.format(message.timestamp)))
-            message.powDifficulty?.takeIf { it > 0 }?.let { append(" · ⛨${it}b") }
-            // Transfer progress: the file is still on its way out.
-            if (status is DeliveryStatus.PartiallyDelivered && status.total > 0) {
-                val progress = status.reached.toDouble() / status.total
-                append(" · ").append(NumberFormat.getPercentInstance(locale).format(progress))
-            }
-        }
         // The retry line says what to do; when it was written matters only once it is sent.
         if (!canRetry) {
-            Text(text = text.uppercase(locale), style = PaperType.monoLabel, color = color, maxLines = 1)
+            val time = buildString {
+                append(RtlBidiHelper.isolate(timeFormatter.format(message.timestamp)))
+                message.powDifficulty?.takeIf { it > 0 }?.let { append(" · ⛨${it}b") }
+            }.uppercase(locale)
+            // Transfer progress: the file is still on its way out.
+            val progress = (status as? DeliveryStatus.PartiallyDelivered)?.takeIf { it.total > 0 }?.let {
+                " · " + NumberFormat.getPercentInstance(locale).format(it.reached.toDouble() / it.total)
+            }
+            // One text to a screen reader.
+            Row(
+                modifier = Modifier.clearAndSetSemantics { this.text = AnnotatedString(time + progress.orEmpty()) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = time, style = PaperType.monoLabel, color = color, maxLines = 1)
+                // Apart from the time, which glides aside for it and for each digit it gains.
+                PaperReveal(progress, style = PaperRevealStyle.Inline) {
+                    Text(
+                        text = it,
+                        style = PaperType.monoLabel,
+                        color = color,
+                        maxLines = 1,
+                        modifier = Modifier.animateContentSize(
+                            tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+                        ),
+                    )
+                }
+            }
         }
         if (failed) {
             Text(
@@ -307,7 +404,6 @@ fun PaperMessageMeta(
 @Composable
 fun PaperMessageFrame(
     message: BitchatMessage,
-    currentUserNickname: String,
     myPeerID: String,
     showSender: Boolean,
     timeFormatter: SimpleDateFormat,
@@ -316,6 +412,8 @@ fun PaperMessageFrame(
     modifier: Modifier = Modifier,
     /** False for content that draws its own frame (photos). */
     card: Boolean = true,
+    /** For content that lies on the paper, without its card, unless it could not be sent. */
+    cardOnlyOnceFailed: Boolean = false,
     contentPadding: Dp = 0.dp,
     /** Drawn after the card and before the meta label, e.g. a payment ticket. */
     below: (@Composable ColumnScope.() -> Unit)? = null,
@@ -324,33 +422,40 @@ fun PaperMessageFrame(
     val row = LocalPaperRowContext.current
     val endsRun = row.endsRun
     val palette = LocalPaperPalette.current
-    val haptic = LocalHapticFeedback.current
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
+    val isSelf = message.isFromSelf(myPeerID)
     val failed = isSelf && message.deliveryStatus is DeliveryStatus.Failed
     // A failed send drops out of ink onto a plain card, so it reads as "not sent" at a glance;
     // its content colours must follow the card, not the ink.
-    val style = remember(palette, isSelf, failed) { paperBubbleStyle(palette, isSelf && !failed) }
+    val failedFraction = failedFraction(message, isSelf)
+    val style = remember(palette, isSelf, cardOnlyOnceFailed, failedFraction) {
+        paperBubbleStyle(palette, isSelf && !cardOnlyOnceFailed, failedFraction)
+    }
+    val cardPresence = if (!card) 0f else if (cardOnlyOnceFailed) failedFraction else 1f
     // Animated: a same-sender arrival ends the run one card later, and the previous card's corner
     // should tighten with the list's glide rather than snap in a single frame.
     val topCorner by animateDpAsState(paperRunCorner(showSender), RunChangeSpec, label = "runTopCorner")
     val bottomCorner by animateDpAsState(paperRunCorner(endsRun), RunChangeSpec, label = "runBottomCorner")
     val shape = remember(isSelf, topCorner, bottomCorner) { paperBubbleShape(isSelf, topCorner, bottomCorner) }
-    val longPress: () -> Unit = {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        onLongPress?.invoke()
-    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = if (isSelf) Alignment.End else Alignment.Start,
     ) {
-        if (showSender && !isSelf && row.namesSpeaker) {
-            PaperSenderLine(
-                message = message,
-                currentUserNickname = currentUserNickname,
-                myPeerID = myPeerID,
-                onNicknameClick = onNicknameClick,
-                onLongPress = longPress,
+        if (!isSelf && row.namesSpeaker) {
+            // Comes to a card that starts the run once the one before it is gone.
+            AnimatedRowSlot(
+                if (showSender) {
+                    {
+                        PaperSenderLine(
+                            message = message,
+                            myPeerID = myPeerID,
+                            onNicknameClick = onNicknameClick,
+                            onLongPress = { onLongPress?.invoke() },
+                        )
+                    }
+                } else {
+                    null
+                }
             )
         }
         Column(horizontalAlignment = if (isSelf) Alignment.End else Alignment.Start) {
@@ -358,34 +463,38 @@ fun PaperMessageFrame(
                 LocalPaperBubbleStyle provides style,
                 LocalContentColor provides style.content,
             ) {
-                if (card) {
-                    Column(
-                        modifier = Modifier
-                            .maxWidthFraction(ChatVisualTokens.BubbleMaxWidthFraction)
-                            .paperSurface(
-                                palette = palette,
-                                shape = shape,
-                                color = style.container,
-                                elevation = if (style.isInk) PaperElevation.Flat else PaperElevation.Raised,
-                            ).then(
-                                if (failed) Modifier.border(1.dp, palette.accentRed.copy(alpha = 0.45f), shape) else Modifier
-                            )
-                            .combinedClickable(
-                                interactionSource = null,
-                                indication = null,
-                                enabled = onLongPress != null,
-                                onClick = {},
-                                onLongClick = longPress,
-                            )
-                            .padding(contentPadding),
-                        content = content,
-                    )
+                val surface = if (cardPresence > 0f) {
+                    Modifier
+                        .messageSurface(
+                            palette = palette,
+                            shape = shape,
+                            color = style.container.copy(alpha = style.container.alpha * cardPresence),
+                            lift = if (isSelf) failedFraction else 1f,
+                        )
+                        .then(
+                            if (failedFraction > 0f) {
+                                Modifier.border(
+                                    1.dp, palette.accentRed.copy(alpha = 0.45f * failedFraction), shape
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .then(
+                            if (onLongPress != null && (failed || !cardOnlyOnceFailed)) {
+                                Modifier.onHold(onLongPress)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(contentPadding)
                 } else {
-                    Column(
-                        modifier = Modifier.maxWidthFraction(ChatVisualTokens.BubbleMaxWidthFraction),
-                        content = content,
-                    )
+                    Modifier
                 }
+                Column(
+                    modifier = Modifier.maxWidthFraction(ChatVisualTokens.BubbleMaxWidthFraction).then(surface),
+                    content = content,
+                )
                 below?.invoke(this)
             }
         }
@@ -415,12 +524,34 @@ fun PaperMessageFrame(
                 }
             } else {
                 null
-            }
+            },
+            leavesAtOnce = row.handsOnTime
         )
     }
 }
 
-private val RunChangeSpec = tween<Dp>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+internal val RunChangeSpec = tween<Dp>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+
+/** A card that lies flat at [lift] 0, like ink on the page, and is raised off it at 1. */
+private fun Modifier.messageSurface(palette: PaperPalette, shape: Shape, color: Color, lift: Float): Modifier {
+    if (lift == 0f || lift == 1f) {
+        val elevation = if (lift == 0f) PaperElevation.Flat else PaperElevation.Raised
+        return paperSurface(palette = palette, shape = shape, color = color, elevation = elevation)
+    }
+    val shadowed = if (palette.isDark) this else shadow(
+        elevation = PaperElevation.Raised.shadow * lift,
+        shape = shape,
+        clip = false,
+        ambientColor = palette.shadow.copy(alpha = 0.05f),
+        spotColor = palette.shadow.copy(alpha = 0.12f),
+    )
+    val outlined = if (palette.useCardHairline) {
+        shadowed.border(1.dp, palette.hairline.copy(alpha = palette.hairline.alpha * lift), shape)
+    } else {
+        shadowed
+    }
+    return outlined.paperSurface(palette = palette, shape = shape, color = color, elevation = PaperElevation.Flat)
+}
 
 private class HeldSlot { var content: (@Composable () -> Unit)? = null }
 
@@ -432,29 +563,47 @@ private class HeldSlot { var content: (@Composable () -> Unit)? = null }
  *
  * Unclipped, so reaction chips tucked onto the card keep their overlap and shadow. The last
  * content is held through the exit, which otherwise would have nothing left to show.
+ *
+ * With [leavesAtOnce] the room is given up immediately and only the content fades. This is for an
+ * arrival, where the list already moves every row: a second movement would make them overshoot.
  */
 @Composable
-internal fun ColumnScope.AnimatedRowSlot(content: (@Composable () -> Unit)?) {
+internal fun ColumnScope.AnimatedRowSlot(
+    content: (@Composable () -> Unit)?,
+    leavesAtOnce: Boolean = false
+) {
     val held = remember { HeldSlot() }
     if (content != null) held.content = content
+    val isGivenUp = leavesAtOnce && content == null
     AnimatedVisibility(
         visible = content != null,
+        modifier = if (isGivenUp) Modifier.withoutHeight() else Modifier,
         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(
             animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
             expandFrom = Alignment.Top,
             clip = false,
         ),
-        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(
-            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-            shrinkTowards = Alignment.Top,
-            clip = false,
-        ),
+        exit = if (isGivenUp) {
+            fadeOut(tween(BitchatMotion.QUICK_MS))
+        } else {
+            fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top,
+                clip = false,
+            )
+        },
     ) {
         // Capture [content] directly so Strong Skipping recomposes when live data inside a
         // visible slot updates (delivery receipts, reaction counts), falling back to [held] only
         // while animating out.
         (content ?: held.content)?.invoke()
     }
+}
+
+/** Drawn, but taking no room below what comes before it. */
+private fun Modifier.withoutHeight(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, 0) { placeable.place(0, 0) }
 }
 
 /**
@@ -484,7 +633,6 @@ fun PaperSystemLine(
     text: String = message.content,
 ) {
     val palette = LocalPaperPalette.current
-    val haptic = LocalHapticFeedback.current
     // Plain centred text; its time shows when it is tapped.
     var showsTime by rememberSaveable(message.id) { mutableStateOf(false) }
     val time = RtlBidiHelper.isolate(timeFormatter.format(message.timestamp))
@@ -496,10 +644,7 @@ fun PaperSystemLine(
                 interactionSource = null,
                 indication = null,
                 onClick = { showsTime = !showsTime },
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongPress?.invoke()
-                },
+                onLongClick = onLongPress,
             )
             // A screen reader hears the time either way.
             .semantics(mergeDescendants = true) { contentDescription = "$text, $time" },
@@ -520,12 +665,18 @@ fun PaperSystemLine(
             )
         }
         val row = LocalPaperRowContext.current
-        if (row.reactions.isNotEmpty()) {
-            ReactionChips(
-                reactions = row.reactions,
-                onToggle = { emoji -> row.onToggleReaction?.invoke(emoji) },
-            )
-        }
+        AnimatedRowSlot(
+            if (row.reactions.isNotEmpty()) {
+                {
+                    ReactionChips(
+                        reactions = row.reactions,
+                        onToggle = { emoji -> row.onToggleReaction?.invoke(emoji) },
+                    )
+                }
+            } else {
+                null
+            }
+        )
     }
 }
 
@@ -541,19 +692,29 @@ fun startsNewDay(previous: BitchatMessage?, current: BitchatMessage): Boolean {
     return localDayBucket(previous.timestamp.time, tz) != localDayBucket(current.timestamp.time, tz)
 }
 
-/** `TODAY`, `YESTERDAY` or a short date, localised by the platform, between two hairlines. */
+/** Today and yesterday go by their names; "3 days ago" would leave the reader to work out the date. */
+internal fun isNamedDay(timestampMs: Long, nowMs: Long): Boolean =
+    localDayBucket(nowMs) - localDayBucket(timestampMs) in 0L..1L
+
+/** `TODAY`, `YESTERDAY` or `FRI, DEC 18`, localised by the platform, between two hairlines. */
 @Composable
 fun PaperDayDivider(date: Date, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val nowMs = System.currentTimeMillis()
     val todayBucket = localDayBucket(nowMs)
     val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
     val label = remember(date, todayBucket, locale) {
-        DateUtils.getRelativeTimeSpanString(
-            date.time,
-            nowMs,
-            DateUtils.DAY_IN_MILLIS,
-            DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_DATE,
-        ).toString()
+        if (isNamedDay(date.time, nowMs)) {
+            DateUtils.getRelativeTimeSpanString(date.time, nowMs, DateUtils.DAY_IN_MILLIS).toString()
+        } else {
+            // The year is added by itself once it is another one.
+            DateUtils.formatDateTime(
+                context,
+                date.time,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or
+                    DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY,
+            )
+        }
     }
     // As much room under the rule as over it.
     Box(modifier = modifier.fillMaxWidth().padding(vertical = 14.dp)) {

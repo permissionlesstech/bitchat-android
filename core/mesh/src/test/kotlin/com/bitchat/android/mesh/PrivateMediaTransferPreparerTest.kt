@@ -200,6 +200,7 @@ class PrivateMediaTransferPreparerTest {
 
         assertTrue(outcome is PrivateMediaBuildOutcome.Rejected)
         assertTrue((outcome as PrivateMediaBuildOutcome.Rejected).reason.contains("256"))
+        assertEquals(PrivateMediaRejection.TOO_LARGE, outcome.cause)
         assertTrue(!policyChecked)
         assertTrue(!encrypted)
         assertTrue(!finalized)

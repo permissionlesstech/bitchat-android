@@ -1,5 +1,19 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
+import com.bitchat.android.R
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import com.bitchat.android.util.RtlBidiHelper
 import android.app.Application
 import android.content.ComponentName
@@ -21,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,7 +94,6 @@ class MessageAccessibilityTest {
             selectIncomingAnnouncementTarget(
                 messages = listOf(ownRenamed),
                 enteringIds = setOf(ownRenamed.id),
-                currentUserNickname = "alex",
                 myPeerId = myPeerId,
             ),
         )
@@ -87,7 +101,6 @@ class MessageAccessibilityTest {
         val selected = selectIncomingAnnouncementTarget(
             messages = listOf(ownRenamed, peerWithSameNick),
             enteringIds = setOf(ownRenamed.id, peerWithSameNick.id),
-            currentUserNickname = "alex",
             myPeerId = myPeerId,
         )
         assertEquals(peerWithSameNick.id, selected?.id)
@@ -102,26 +115,26 @@ class MessageAccessibilityTest {
             content = "my geohash post",
             timestamp = Date(3_000L),
             senderPeerID = "geohash:s0000",
+            author = MessageAuthor.Me,
         )
         val earlierPeer = BitchatMessage(
             id = "g-peer-1",
             sender = "sam#5678",
             content = "first",
             timestamp = Date(1_000L),
-            senderPeerID = "geohash:s0000",
+            senderPeerID = "nostr:synthetic",
         )
         val latestPeer = BitchatMessage(
             id = "g-peer-2",
             sender = "sam#5678",
             content = "second",
             timestamp = Date(2_000L),
-            senderPeerID = "geohash:s0000",
+            senderPeerID = "nostr:synthetic",
         )
 
         val selected = selectIncomingAnnouncementTarget(
             messages = listOf(earlierPeer, latestPeer, geohashSelf),
             enteringIds = setOf(earlierPeer.id, latestPeer.id, geohashSelf.id),
-            currentUserNickname = "alex",
             myPeerId = myPeerId,
         )
         assertEquals(latestPeer.id, selected?.id)
@@ -171,6 +184,142 @@ class MessageAccessibilityTest {
             PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
         }
         compose.onNodeWithText("${RtlBidiHelper.isolate("TIME")} · 75%").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a channel message that could not be sent says so`() {
+        val message = BitchatMessage(
+            sender = "alex",
+            content = "synthetic.jpg",
+            timestamp = Date(1_000L),
+            deliveryStatus = DeliveryStatus.Failed("transfer could not be sent"),
+        )
+        val base = RuntimeEnvironment.getApplication().resources
+        @Suppress("DEPRECATION")
+        val resources = object : Resources(base.assets, base.displayMetrics, base.configuration) {
+            override fun getText(id: Int): CharSequence =
+                if (id == R.string.group_message_not_delivered) "Not delivered" else super.getText(id)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides resources) {
+                PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
+            }
+        }
+        compose.onNodeWithText("NOT DELIVERED").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a channel message that was sent shows only its time`() {
+        val message = BitchatMessage(
+            sender = "alex",
+            content = "synthetic.jpg",
+            timestamp = Date(1_000L),
+            deliveryStatus = DeliveryStatus.Delivered("mesh", Date(1_000L)),
+        )
+        compose.setContent {
+            PaperMessageMeta(message, isSelf = true, timeFormatter = SimpleDateFormat("'time'", Locale.US))
+        }
+        compose.onNodeWithText("TIME", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Message delivered").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a message offers its menu to a screen reader but no tap that does nothing`() {
+        val opened = mutableListOf<String>()
+        showMessage("hello there") { opened += it.content }
+
+        val node = compose.onNodeWithText("hello there").fetchSemanticsNode().config
+        assertFalse("a tap does nothing here", SemanticsActions.OnClick in node)
+        compose.onNodeWithText("hello there").performSemanticsAction(SemanticsActions.OnLongClick)
+        assertEquals(listOf("hello there"), opened)
+    }
+
+    @Test
+    fun `holding the words of a message buzzes once and opens its menu`() {
+        val opened = mutableListOf<String>()
+        val haptics = mutableListOf<HapticFeedbackType>()
+        showMessage("hello there", haptics) { opened += it.content }
+
+        compose.onNodeWithText("hello there").performTouchInput { longClick() }
+
+        assertEquals(listOf("hello there"), opened)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+    }
+
+    @Test
+    fun `a screen reader finds the links in a message and can open them`() {
+        val text = buildAnnotatedString {
+            append("see ")
+            pushStringAnnotation("url_click", "https://example.org")
+            append("example.org")
+            pop()
+        }
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            AnnotatedClickableText(
+                text = text,
+                annotationTags = listOf("url_click"),
+                onAnnotationClick = { _, item -> opened.add(item) },
+            )
+        }
+
+        val spoken = compose.onNodeWithText("see example.org").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single()
+        val range = spoken.getLinkAnnotations(0, spoken.length).single()
+        assertEquals("example.org", spoken.text.substring(range.start, range.end))
+        val link = range.item as LinkAnnotation.Clickable
+        compose.runOnUiThread { link.linkInteractionListener?.onClick(link) }
+        assertEquals(listOf("https://example.org"), opened)
+    }
+
+    @Test
+    fun `a name is a button for a screen reader`() {
+        val mentioned = mutableListOf<String>()
+        compose.setContent {
+            AnnotatedClickableText(
+                text = buildAnnotatedString {
+                    pushStringAnnotation("nickname_click", "sam#1234")
+                    append("sam")
+                    pop()
+                },
+                annotationTags = listOf("nickname_click"),
+                onAnnotationClick = { _, item -> mentioned.add(item) },
+                clickLabel = "Mention sam",
+            )
+        }
+
+        val action = compose.onNodeWithText("sam").fetchSemanticsNode().config[SemanticsActions.OnClick]
+        assertEquals("Mention sam", action.label)
+        compose.onNodeWithText("sam").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("sam#1234"), mentioned)
+    }
+
+    private fun showMessage(
+        text: String,
+        haptics: MutableList<HapticFeedbackType> = mutableListOf(),
+        onLongPress: (BitchatMessage) -> Unit,
+    ) {
+        val mesh = mock<MeshService> { on { myPeerID } doReturn "peer-self-0001" }
+        val feedback = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                MessageItem(
+                    message = BitchatMessage(
+                        sender = "sam",
+                        content = text,
+                        timestamp = Date(1_000L),
+                        senderPeerID = "peer-other-0002",
+                    ),
+                    currentUserNickname = "alex",
+                    meshService = mesh,
+                    onMessageLongPress = onLongPress,
+                )
+            }
+        }
     }
 
     @Test

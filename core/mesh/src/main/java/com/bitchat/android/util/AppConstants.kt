@@ -9,6 +9,7 @@ object AppConstants {
     // Packet time-to-live (hops)
     val MESSAGE_TTL_HOPS: UByte = 7u     // Default TTL for regular packets
     val SYNC_TTL_HOPS: UByte = 0u        // TTL for neighbor-only sync packets
+    val LIVE_VIDEO_TTL_HOPS: UByte = 1u  // 2-hop cap for live video (direct peers + at most 1 relay hop)
 
     object Mesh {
         // Peer lifecycle

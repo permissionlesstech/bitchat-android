@@ -2,7 +2,6 @@ package com.bitchat.android.onboarding
 
 import android.app.Application
 import android.bluetooth.BluetoothManager
-import android.content.Context
 import android.location.LocationManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -13,24 +12,27 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(application = Application::class)
 class DeviceReadinessTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val readiness = DeviceReadiness(app)
+
+    private fun setRadios(bluetooth: Boolean, location: Boolean) {
+        shadowOf(app.getSystemService(BluetoothManager::class.java).adapter).setEnabled(bluetooth)
+        shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(location)
+    }
+
+    private fun grantBluetooth() =
+        shadowOf(app).grantPermissions(*NearbyPermissions.bluetooth().toTypedArray())
 
     @Test
-    fun `bluetooth and location statuses reflect live system state`() {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val readiness = DeviceReadiness(app)
-
-        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
-        shadowOf(adapter).setEnabled(false)
-        assertEquals(BluetoothStatus.DISABLED, readiness.checkBluetoothStatus())
-        shadowOf(adapter).setEnabled(true)
-        assertEquals(BluetoothStatus.ENABLED, readiness.checkBluetoothStatus())
-
-        val locationManager = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        shadowOf(locationManager).setLocationEnabled(false)
-        assertEquals(LocationStatus.DISABLED, readiness.checkLocationStatus())
-        shadowOf(locationManager).setLocationEnabled(true)
-        assertEquals(LocationStatus.ENABLED, readiness.checkLocationStatus())
+    @Config(sdk = [35])
+    fun `nearby chat follows permission and radio, and ignores location`() {
+        setRadios(bluetooth = false, location = false)
+        assertEquals(NearbyStatus.NEEDS_PERMISSION, readiness.nearbyStatus())
+        grantBluetooth()
+        assertEquals(NearbyStatus.BLUETOOTH_OFF, readiness.nearbyStatus())
+        setRadios(bluetooth = true, location = false)
+        assertEquals(NearbyStatus.READY, readiness.nearbyStatus())
     }
 }

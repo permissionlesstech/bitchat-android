@@ -1,11 +1,15 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.R
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.model.OwnMessages
+import com.bitchat.android.model.PeerNickname
 import com.bitchat.android.model.ReactionHistory
 import com.bitchat.android.model.RemoteMediaReference
+import com.bitchat.android.model.mediaFileName
+import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.service.notifications.NotificationTextUtils
 import java.util.Date
 
@@ -27,6 +31,7 @@ internal class GroupInbox(
         val conversationID: String,
         val epoch: Long,
         val payload: ByteArray,
+        val viaNostr: Boolean,
         val expiresAtMs: Long
     )
 
@@ -47,7 +52,7 @@ internal class GroupInbox(
         val envelope = GroupMessageEnvelope.decode(payload) ?: return
         val conversationID = GroupIds.peerID(envelope.groupID)
         val waiting = Waiting(
-            conversationID, envelope.epoch, payload, environment.nowMs + WAIT_MS
+            conversationID, envelope.epoch, payload, viaNostr, environment.nowMs + WAIT_MS
         )
         val record = store.record(conversationID)
         if (record == null) {
@@ -67,7 +72,7 @@ internal class GroupInbox(
         } catch (_: GroupCryptoException) {
             return
         }
-        deliver(plaintext, record)
+        deliver(plaintext, record, viaNostr)
     }
 
     /** Retries what can be opened now that a state was accepted. */
@@ -83,7 +88,7 @@ internal class GroupInbox(
             if (later.isNotEmpty()) awaitingKey[conversationID] = ArrayDeque(later)
         }
         ready.filter { it.epoch == epoch && it.expiresAtMs > environment.nowMs }
-            .forEach { onMessage(it.payload, viaNostr = false) }
+            .forEach { onMessage(it.payload, viaNostr = it.viaNostr) }
         // Messages for an even newer epoch still need asking about.
         awaitingKey[conversationID]?.let { scheduleKeyRetry(conversationID) }
     }
@@ -119,7 +124,7 @@ internal class GroupInbox(
         retryTimerAtMs = Long.MAX_VALUE
     }
 
-    private fun deliver(plaintext: GroupMessagePlaintext, record: GroupRecord) {
+    private fun deliver(plaintext: GroupMessagePlaintext, record: GroupRecord, viaNostr: Boolean) {
         val group = record.group
         // Holding the group key does not make someone the author of a message.
         val member = group.memberWithSigningKey(plaintext.senderSigningKey) ?: return
@@ -131,29 +136,29 @@ internal class GroupInbox(
         if (plaintext.timestampMs !in 0..nowMs + MAX_CLOCK_SKEW_MS) return
 
         val timestampMs = minOf(plaintext.timestampMs, nowMs)
-        val sender = member.nickname.ifBlank { plaintext.senderNickname }
+        val sender = PeerNickname.clean(member.nickname)
+            ?: PeerNickname.orAnonymous(plaintext.senderNickname, member.fingerprint)
         val crew = plaintext.crew
-        crew?.let {
-            crewRadar.record(group.peerID, member.fingerprint, sender, it, timestampMs)
+        val isLatestCheckIn = crew != null &&
+            crewRadar.record(group.peerID, member.fingerprint, sender, crew, timestampMs)
+        // One that expired or was overtaken by a newer one says nothing about the member any more.
+        val checkIn = crew?.checkIn?.takeIf { isLatestCheckIn }
+        val notifyCheckIn = { latest: CrewCheckInPayload ->
+            environment.notifyCrewCheckIn(
+                conversationID = group.peerID,
+                groupName = group.name,
+                senderNickname = sender,
+                senderFingerprint = member.fingerprint,
+                checkIn = latest,
+                hasLocation = crew?.location != null
+            )
         }
-        val checkIn = crew?.checkIn
         val withinNotifyWindow = nowMs - timestampMs <= NOTIFICATION_WINDOW_MS
-        val withinCheckInLifetime = nowMs - timestampMs < CrewRadarStore.CHECK_IN_TTL_MS
         // A Crew Mode pin alone has no text and only updates the radar. A textless check-in still
         // alerts the crew while it is live on the radar so a minimal sender cannot drop a notice.
         if (plaintext.content.isBlank()) {
-            if (checkIn != null &&
-                withinCheckInLifetime &&
-                recordTextlessCheckIn(group.peerID, plaintext.messageID) &&
-                !environment.isViewing(group.peerID)
-            ) {
-                environment.notifyCrewCheckIn(
-                    conversationID = group.peerID,
-                    groupName = group.name,
-                    senderNickname = sender,
-                    checkIn = checkIn,
-                    hasLocation = crew.location != null
-                )
+            if (checkIn != null && recordTextlessCheckIn(group.peerID, plaintext.messageID)) {
+                notifyCheckIn(checkIn)
             }
             return
         }
@@ -167,29 +172,55 @@ internal class GroupInbox(
             timestamp = Date(timestampMs),
             isPrivate = true,
             recipientNickname = group.name,
-            senderPeerID = member.fingerprint.take(16),
+            senderPeerID = member.fingerprint.take(BitchatGroup.SENDER_ID_LENGTH),
             // A reference keeps its shared ID once the content becomes a local path.
             wireMessageID = plaintext.messageID.takeIf { type != BitchatMessageType.Message }
         )
-        val isNew = environment.absorbLiveVoice(group.peerID, message) ||
-            environment.appendMessage(group.peerID, message)
-        if (isNew && !environment.isViewing(group.peerID) && withinNotifyWindow) {
-            if (checkIn != null && withinCheckInLifetime) {
-                environment.notifyCrewCheckIn(
+        val isFreshWalkieVoice = type == BitchatMessageType.Audio &&
+            message.remoteMedia != null &&
+            (nowMs - timestampMs) <= WALKIE_LIVE_MAX_AGE_MS &&
+            when {
+                plaintext.walkiePtt != null ->
+                    plaintext.walkiePtt.isAutoplayPtt &&
+                        plaintext.walkiePtt.durationMs <= WALKIE_MAX_AUTOPLAY_DURATION_MS
+                plaintext.hasWalkiePttExtension -> false
+                else -> LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName) != null
+            }
+        val triggerInternetWalkie: ((BitchatMessage) -> Unit)? = if (isFreshWalkieVoice) {
+            { targetMessage ->
+                environment.onInternetWalkieVoice(
                     conversationID = group.peerID,
                     groupName = group.name,
-                    senderNickname = sender,
-                    checkIn = checkIn,
-                    hasLocation = crew.location != null
-                )
-            } else {
-                val text = notificationText(message, group.peerID) ?: return
-                environment.notify(
-                    group.peerID,
-                    environment.text(R.string.group_notification_title, sender, group.name),
-                    text
+                    message = targetMessage,
+                    walkiePtt = plaintext.walkiePtt,
+                    viaNostr = viaNostr,
+                    isUnsolicitedGroup = record.isUnsolicited,
+                    senderFingerprint = member.fingerprint
                 )
             }
+        } else {
+            null
+        }
+        val absorbed = environment.absorbLiveVoice(
+            group.peerID,
+            message,
+            onIncompleteRecovery = triggerInternetWalkie
+        )
+        val appended = !absorbed && environment.appendMessage(group.peerID, message)
+        val isNew = absorbed || appended
+        if (!absorbed && appended && triggerInternetWalkie != null) {
+            triggerInternetWalkie(message)
+        }
+        if (!isNew) return
+        if (checkIn != null) {
+            notifyCheckIn(checkIn)
+        } else if (!environment.isViewing(group.peerID) && withinNotifyWindow) {
+            val text = notificationText(message, group.peerID) ?: return
+            environment.notify(
+                group.peerID,
+                environment.text(R.string.group_notification_title, sender, group.name),
+                text
+            )
         }
     }
 
@@ -203,11 +234,10 @@ internal class GroupInbox(
 
     /** What a notification says about [message], or null for a reaction taken back. */
     private fun notificationText(message: BitchatMessage, conversationID: String): String? {
-        // Anyone in a group can share a nickname, so own messages are known by peer ID only.
-        val isOwn = OwnMessages.matcher(environment.myPeerID, nickname = null)
         val conversation = environment.conversation(conversationID)
+        val isOwn = { it: BitchatMessage -> it.isFromSelf(environment.myPeerID) }
         if (ReactionHistory.isRemoval(message, conversation, isOwn, isGroup = true)) return null
-        return NotificationTextUtils.buildPrivateMessagePreview(message)
+        return NotificationTextUtils.buildPrivateMessagePreview(message, messagePreviewLabels(environment::text))
     }
 
     private fun learnRoute(
@@ -332,6 +362,8 @@ internal class GroupInbox(
         private const val FIRST_KEY_RETRY_MS = 10_000L
         private const val MAX_CLOCK_SKEW_MS = 120_000L
         private const val NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000L
+        internal const val WALKIE_LIVE_MAX_AGE_MS = 45_000L
+        internal const val WALKIE_MAX_AUTOPLAY_DURATION_MS = 65_000L
         private const val MAX_SEEN_TEXTLESS_CHECK_INS = 64
     }
 }

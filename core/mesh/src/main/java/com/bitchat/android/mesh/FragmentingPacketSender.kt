@@ -5,6 +5,7 @@ import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.PacketPayloadLimits
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -29,6 +30,36 @@ class FragmentingPacketSender(
     fun send(
         routed: RoutedPacket,
         description: String,
+        sendSingle: (RoutedPacket) -> Boolean
+    ): Boolean = start(routed, description, { delay(interFragmentDelayMs) }, {}, sendSingle)
+
+    /**
+     * Like [send], but calls [awaitRoom] before every single frame and returns only after the last
+     * one, so that a large packet cannot run ahead of the link. Ends with its caller.
+     */
+    suspend fun sendPaced(
+        routed: RoutedPacket,
+        description: String,
+        awaitRoom: suspend () -> Unit,
+        sendSingle: (RoutedPacket) -> Boolean
+    ): Boolean {
+        awaitRoom()
+        var transfer: Job? = null
+        val accepted = start(routed, description, awaitRoom, { transfer = it }, sendSingle)
+        try {
+            transfer?.join()
+        } catch (e: CancellationException) {
+            transfer?.cancel()
+            throw e
+        }
+        return accepted
+    }
+
+    private fun start(
+        routed: RoutedPacket,
+        description: String,
+        beforeNextFragment: suspend () -> Unit,
+        onTransfer: (Job) -> Unit,
         sendSingle: (RoutedPacket) -> Boolean
     ): Boolean {
         val transferId = transferIdFor(routed)
@@ -88,6 +119,7 @@ class FragmentingPacketSender(
 
                 if (!delivered) {
                     Log.w(logTag, "Stopping fragmented send for $description after $sent/$total fragments")
+                    if (transferId != null) TransferProgressManager.unsent(transferId)
                     return@launch
                 }
 
@@ -96,7 +128,7 @@ class FragmentingPacketSender(
                     TransferProgressManager.progress(transferId, sent, total)
                 }
                 if (sent < total) {
-                    delay(interFragmentDelayMs)
+                    beforeNextFragment()
                 }
             }
 
@@ -109,6 +141,7 @@ class FragmentingPacketSender(
             transferJobs[transferId] = job
             job.invokeOnCompletion { transferJobs.remove(transferId, job) }
         }
+        onTransfer(job)
         job.start()
         return true
     }

@@ -46,6 +46,9 @@ enum class WalkieReadiness {
     /** Audio streams to listeners as it is spoken; a voice note follows on release. */
     LIVE,
 
+    /** No BLE peers are in range, so the hold streams as an internet walkie clip on release. */
+    INTERNET,
+
     /** Live voice is unavailable on this route, so a hold records a voice note. */
     VOICE_NOTE,
 
@@ -67,9 +70,15 @@ object WalkieTalkieRules {
     /** The final stretch in which the progress ring warns that the cap is near. */
     const val WARNING_WINDOW_MS = 10_000L
 
-    fun readiness(liveVoiceEnabled: Boolean, canStreamLive: Boolean): WalkieReadiness = when {
+    @JvmOverloads
+    fun readiness(
+        liveVoiceEnabled: Boolean,
+        canStreamLive: Boolean,
+        canReachInternet: Boolean = false
+    ): WalkieReadiness = when {
         !liveVoiceEnabled -> WalkieReadiness.LIVE_OFF
         canStreamLive -> WalkieReadiness.LIVE
+        canReachInternet -> WalkieReadiness.INTERNET
         else -> WalkieReadiness.VOICE_NOTE
     }
 

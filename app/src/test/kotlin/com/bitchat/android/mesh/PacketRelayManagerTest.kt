@@ -6,12 +6,17 @@ import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -32,6 +37,11 @@ class PacketRelayManagerTest {
         packetRelayManager.delegate = delegate
         whenever(delegate.getNetworkSize()).thenReturn(10)
         whenever(delegate.getBroadcastRecipient()).thenReturn(byteArrayOf(0,0,0,0,0,0,0,0))
+    }
+
+    @After
+    fun tearDown() {
+        packetRelayManager.shutdown()
     }
 
     private fun createPacket(route: List<ByteArray>?, recipient: String? = null): BitchatPacket {
@@ -111,6 +121,41 @@ class PacketRelayManagerTest {
 
         verify(delegate, never()).sendToPeer(any(), any())
         verify(delegate).broadcastPacket(any())
+    }
+
+    @Test
+    fun `public VIDEO_FRAME relay clamps TTL to 0 for 2-hop maximum even from high-TTL sender`(): Unit = runBlocking {
+        val videoPacket = BitchatPacket(
+            type = MessageType.VIDEO_FRAME.value,
+            senderID = hexStringToPeerBytes(otherPeerID),
+            recipientID = byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0),
+            timestamp = System.currentTimeMillis().toULong(),
+            payload = ByteArray(24) { it.toByte() },
+            ttl = 7u
+        )
+
+        packetRelayManager.handlePacketRelay(RoutedPacket(videoPacket, otherPeerID))
+
+        val captor = argumentCaptor<RoutedPacket>()
+        verify(delegate, timeout(500)).broadcastPacket(captor.capture())
+        assertEquals(0u.toUByte(), captor.firstValue.packet.ttl)
+    }
+
+    @Test
+    fun `public VIDEO_FRAME arriving with TTL 0 stops after 2 hops`(): Unit = runBlocking {
+        val secondHopPacket = BitchatPacket(
+            type = MessageType.VIDEO_FRAME.value,
+            senderID = hexStringToPeerBytes(otherPeerID),
+            recipientID = byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0),
+            timestamp = System.currentTimeMillis().toULong(),
+            payload = ByteArray(24) { it.toByte() },
+            ttl = 0u
+        )
+
+        packetRelayManager.handlePacketRelay(RoutedPacket(secondHopPacket, otherPeerID))
+
+        verify(delegate, never()).broadcastPacket(any())
+        verify(delegate, never()).sendToPeer(any(), any())
     }
 
     private fun hexStringToPeerBytes(hex: String): ByteArray {

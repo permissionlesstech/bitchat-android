@@ -1,5 +1,28 @@
 package com.bitchat.android.core.ui.component.paper
 
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -180,25 +203,24 @@ fun PaperCardSlice(
 ) {
     val palette = LocalPaperPalette.current
     val corner = 22.dp
-    val sliceShape = RoundedCornerShape(
-        topStart = if (isFirst) corner else 0.dp,
-        topEnd = if (isFirst) corner else 0.dp,
-        bottomStart = if (isLast) corner else 0.dp,
-        bottomEnd = if (isLast) corner else 0.dp,
-    )
-    val seamOverhangTop = if (isFirst) 0.dp else corner * 2
-    val seamOverhangBottom = if (isLast) 0.dp else corner * 2
+    // Eased, so that the corners of a row that becomes the first or last one round off.
+    val seamOverhangTop by animateDpAsState(if (isFirst) 0.dp else corner * 2, SeamSpec, "sliceTop")
+    val seamOverhangBottom by animateDpAsState(if (isLast) 0.dp else corner * 2, SeamSpec, "sliceBottom")
+    val sliceShape = remember(seamOverhangTop, seamOverhangBottom) {
+        StretchedCardShape(corner, seamOverhangTop, seamOverhangBottom)
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PaperSpacing.Screen)
             .drawWithContent {
                 val bleed = PaperSpacing.Screen.toPx()
+                fun edge(overhang: Dp) = bleed * (1f - overhang / (corner * 2))
                 clipRect(
                     left = -bleed,
-                    top = if (isFirst) -bleed else 0f,
+                    top = -edge(seamOverhangTop),
                     right = size.width + bleed,
-                    bottom = if (isLast) size.height + bleed else size.height,
+                    bottom = size.height + edge(seamOverhangBottom),
                 ) {
                     this@drawWithContent.drawContent()
                 }
@@ -235,6 +257,24 @@ fun PaperCardSlice(
             )
         }
     }
+}
+
+private val SeamSpec = tween<Dp>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+
+/** The card a slice is cut from: its rounded ends lie [top] above and [bottom] below the slice. */
+private data class StretchedCardShape(val corner: Dp, val top: Dp, val bottom: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        with(density) {
+            Outline.Rounded(
+                RoundRect(
+                    left = 0f,
+                    top = -top.toPx(),
+                    right = size.width,
+                    bottom = size.height + bottom.toPx(),
+                    cornerRadius = CornerRadius(corner.toPx()),
+                )
+            )
+        }
 }
 
 private fun Modifier.overhang(top: Dp, bottom: Dp): Modifier = layout { measurable, constraints ->
@@ -287,4 +327,71 @@ fun PaperCallout(
 @Composable
 fun ProvideInk(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalContentColor provides LocalPaperPalette.current.ink, content = content)
+}
+
+/**
+ * Runs [action] when this is held, for something a tap does nothing on. A clickable would tell
+ * screen readers to double-tap it all the same.
+ *
+ * It knocks as it fires, like `combinedClickable` does for its own long click, so a caller must not
+ * add a second haptic.
+ */
+@Composable
+internal fun Modifier.onHold(action: () -> Unit): Modifier {
+    val currentAction by rememberUpdatedState(action)
+    val haptic = LocalHapticFeedback.current
+    return this
+        .pointerInput(haptic) {
+            detectTapGestures(
+                onLongPress = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    currentAction()
+                }
+            )
+        }
+        // One stop for a screen reader, with everything inside it, as with a clickable.
+        .semantics(mergeDescendants = true) {
+            onLongClick {
+                currentAction()
+                true
+            }
+        }
+}
+
+/**
+ * Like [onHold], but also where a child takes taps of its own, such as a link: holding runs
+ * [action], and letting go then does not count as a tap on the child.
+ */
+@Composable
+internal fun Modifier.onHoldAnywhere(label: String, action: () -> Unit): Modifier {
+    val currentAction by rememberUpdatedState(action)
+    val haptic = LocalHapticFeedback.current
+    return this
+        .pointerInput(haptic) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val isHeld = try {
+                    withTimeout(viewConfiguration.longPressTimeoutMillis) {
+                        // Null as well when a scroll takes over.
+                        waitForUpOrCancellation(PointerEventPass.Initial)
+                    }
+                    false
+                } catch (_: PointerEventTimeoutCancellationException) {
+                    true
+                }
+                if (!isHeld) return@awaitEachGesture
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                currentAction()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+        .semantics(mergeDescendants = true) {
+            onLongClick(label) {
+                currentAction()
+                true
+            }
+        }
 }

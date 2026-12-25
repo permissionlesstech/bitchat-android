@@ -59,6 +59,7 @@ class VoiceRecordButtonGestureTest {
     private val events = mutableListOf<String>()
     private val stopCanceledArgs = mutableListOf<Boolean>()
     private lateinit var view: View
+    private var slidesToCancel = false
     private lateinit var noteFile: File
 
     /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */
@@ -99,8 +100,11 @@ class VoiceRecordButtonGestureTest {
                     } else null,
                     onStart = { events += "start" },
                     onAmplitude = { _, _ -> },
+                    onFull = { events += "full" },
                     onFinish = { events += "finish" },
-                    onCancel = { events += "cancel" }
+                    shouldCancel = { slidesToCancel },
+                    onCancel = { events += "cancel" },
+                    onHoldNeeded = { events += "hint" }
                 )
             }
         }
@@ -162,12 +166,49 @@ class VoiceRecordButtonGestureTest {
     }
 
     @Test
-    fun `without a walkie-talkie a tap does nothing and a long-press still records`() {
+    fun `without a walkie-talkie a tap says to hold and a long-press still records`() {
         setContent(hasWalkieTalkie = false)
         press { 50 }
-        assertEquals(emptyList<String>(), events)
+        assertEquals(listOf("hint"), events)
         press { longPress -> longPress + 300 }
-        assertEquals(listOf("start", "finish"), events)
+        assertEquals(listOf("hint", "start", "finish"), events)
+    }
+
+    /** Holds the microphone until the recording has reached its limit. */
+    private fun holdUntilFull() {
+        val mic = compose.onNodeWithTag("mic")
+        mic.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
+            move()
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(MaxRecordingMs))
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a full recording is not sent before the finger lifts`() {
+        setContent()
+        holdUntilFull()
+        assertEquals(listOf("start", "full"), events)
+
+        compose.onNodeWithTag("mic").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(listOf("start", "full", "finish"), events)
+    }
+
+    @Test
+    fun `a full recording can still be cancelled`() {
+        setContent()
+        holdUntilFull()
+        slidesToCancel = true
+
+        compose.onNodeWithTag("mic").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(listOf("start", "full", "cancel"), events)
     }
 
     @Test
