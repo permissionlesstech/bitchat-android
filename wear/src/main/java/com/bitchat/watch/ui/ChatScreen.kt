@@ -56,9 +56,7 @@ import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun ChatScreen(
@@ -303,6 +301,3 @@ internal fun reactionLine(reactions: List<MessageReaction>): String =
 internal fun unreadDescription(count: Int): String =
     if (count == 1) "1 unread message" else "$count unread messages"
 
-private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-
-private fun formatTime(date: Date): String = timeFormat.format(date)
