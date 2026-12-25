@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -260,7 +261,9 @@ internal fun PlaceFeedComposer(
                                 text = error,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.accentRed,
-                                maxLines = 2
+                                maxLines = 2,
+                                // The strip scrolls, so it sets no width for the text to wrap at.
+                                modifier = Modifier.widthIn(max = 240.dp)
                             )
                         }
                     }
