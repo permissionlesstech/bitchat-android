@@ -162,15 +162,7 @@ fun TextInputScreen(
         ) {
             RoundActionButton(
                 onClick = {
-                    dictationLauncher.launch(
-                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(
-                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                            )
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak")
-                        }
-                    )
+                    dictationLauncher.launch(dictationIntent())
                 },
                 container = palette.inputButton,
             ) {
