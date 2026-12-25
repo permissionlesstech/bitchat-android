@@ -64,4 +64,10 @@ class PaperToggleRowTest {
         show("Route every internet connection through the onion network")
         compose.onNodeWithTag("dot", useUnmergedTree = true).assertWidthIsEqualTo(8.dp)
     }
+
+    @Test
+    fun `large fonts leave room for the status dot`() {
+        show("Route through the onion network", fontScale = 2f)
+        compose.onNodeWithTag("dot", useUnmergedTree = true).assertWidthIsEqualTo(8.dp)
+    }
 }
