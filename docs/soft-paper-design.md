@@ -39,10 +39,14 @@ more than one screen there, not here.
 - **SOS** is one solid red button. It sends after a hold of 1.5 seconds, which fills it; a tap does
   nothing. The hold is real time: it ignores the system's animation speed, so a touch does not send
   with animations off. TalkBack asks for a confirmation instead of a hold.
-- When the radar is centered on someone else, "Distances from linus" says so once, under the dial.
+- When the radar is centered on someone else, "Distances from linus" says so once, under the dial, and
+  its middle is a cross.
 - The three rings stand at round distances, such as 200, 400 and 600 m (`radarScaleMeters`).
+- Whoever the beam passes answers with two rings. Someone urgent has red halos. Our own dot is hollow
+  while our position stays on the phone.
 - Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
-  them. The Compass toggle is solid `action` when on.
+  them. A name goes below its mark, or above, right or left of it; urgent people choose first.
+- The Compass toggle is solid `action` when on. The dial then turns with the phone, the short way round.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
   red bar under the header names who asked and opens the radar. In Messages its group comes first, in
   red with a siren and what was asked, and the header's Messages button carries a red `!`. All of
@@ -143,6 +147,8 @@ more than one screen there, not here.
   of the crosshair and of the selected cell's frame: the more important city keeps its name. A name
   that has no room on the right of its dot goes to its left. The zoom buttons move up above the
   card where it would cover them.
+- Activity circles merge and part as the map zooms, and fade at the edge of the globe. Dragging ticks once
+  per cell.
 - An area's activity on the map counts the smaller areas inside it, so a region is not "quiet" while
   one of its cities is busy.
 - Times are words: `24 min`, `Disappears in 22 h`. The line under a name is sentence case in the sans;
@@ -179,6 +185,11 @@ more than one screen there, not here.
   The microphone fills with `accentOrange` while someone is talking live in the conversation, and
   with `accentRed` while it records. Recording shows "Cancel ›" beside the waveform; slide to it.
 - Its header is the one every sheet has.
+- **Tuner**: a rail of chips that snap to the middle with a tick each. It is locked while we are on air.
+- **Screen**: one waveform with each speaker's colour and name. A cancelled take stays for a moment as a
+  struck-through ghost. With nobody around it is a sweeping radar and the one thing to do next.
+- **Key**: its whole panel is the target. The halo is the level and the ring the time left. Sliding out
+  arms cancel. Sending releases a ripple, a failure shakes, and the outcome shows for a moment as a word.
 - Nearby and private groups share the `action` colour, people keep their own. Anything but Nearby
   carries a padlock.
 
@@ -207,7 +218,9 @@ more than one screen there, not here.
   pushed; a slow one leaves the page empty until it is all there, never showing a part of it. The
   messages stay in place while the page slides away.
 - Leaving a chat goes back to where it was opened from: Messages, or the channel behind it.
-- Holding a message near the composer lifts the conversation, so the menu always fits below it.
+- Holding a message opens the emoji bar and the menu beside it. The same hold can slide on to an emoji and
+  pick it by letting go. Near the composer the conversation lifts, so the menu always fits below. Reactions
+  tuck under the edge of the bubble and never widen it.
 - Images are framed figures without a caption, and a thin progress bar while sending.
 - **Full screen**, a photo names its sender and time at the bottom, and can be shared or saved. Two
   fingers or a double tap zoom. While zoomed in, one finger moves the photo, and turns the page only
@@ -247,13 +260,15 @@ more than one screen there, not here.
   viewer: black in every theme, translucent white controls, and accents from the night palette of the
   current style.
 - One shutter does both. A tap takes a photo, a hold records and sliding to the lock keeps recording.
-  In VIDEO a tap starts and stops. Without a camera it is dimmed.
+  In VIDEO a tap starts and stops. While held, its disc follows the finger toward the lock; hands-free
+  it is a square that stops the recording. Without a camera it is dimmed.
 - A photo or a clip is looked at before it is kept; the clip plays over and over. "Retake" goes back,
   the check puts it above the field. The check is not the send arrow, because nothing is sent yet.
 - On air is one strong red in every theme, the darkroom's `accentRed`: the frame around the picture,
   its glow, the shutter and the dot beside `LIVE`. On another person's stream the whole badge is red,
-  also in the chat. Nothing else on the picture is coloured until the signal
-  gets weak: then the bars turn orange, then red.
+  also in the chat. Nothing else on the picture is coloured until the signal gets weak: then the bars
+  turn orange, then red, and the glow turns amber while the mesh is congested.
+- Photo and video viewers close by pulling down: the picture shrinks and the black fades with the finger.
 - A video in the chat is the same framed figure as a photo, with a play button and its length. While
   it is sent it has the photo's cancel button and a white progress bar. Its player names the sender
   and the time and can share and save, as the photo viewer does.
@@ -279,3 +294,11 @@ more than one screen there, not here.
 - A preview names a photo or voice message in words, without an emoji, and times read as they do in
   the chat. A group goes by its plain name everywhere: `#` is for channels.
 - "New group" is an ink pill that floats over the list and shrinks to its plus while scrolled.
+
+## Still to check on a device
+
+- Alert dialogs and the full-screen photo and QR views should inherit the platform's dialog animation.
+  That was only confirmed in the libraries.
+- The watch's photo viewer eases in. Whether it eases out depends on the system.
+- The QR scanner's picture should come out from under a black cover once the camera delivers.
+- Dragging the map was only tried on an emulator.

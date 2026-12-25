@@ -63,28 +63,22 @@ The styles must be told apart at a glance. Paper is **stationery**: warm neutral
 flat instruments, no glow, green only for success. Matrix is **lit hardware**: green actions, links
 and instruments, and it alone may glow or show scanlines (`flatInstruments` is false).
 
-| Token | Paper light | Paper dark | Matrix light | Matrix dark | Use |
-| --- | --- | --- | --- | --- | --- |
-| `paper` | `F4F2EE` | `121110` | `FFFFFF` | `000000` | Page and sheet |
-| `card` | `FFFFFF` | `1D1C1A` | `F2F6F2` | `0E150E` | Cards, others' bubbles, groups |
-| `sunken` | `EBE7DF` | `282623` | `E7EDE7` | `182118` | Wells in a card, tonal buttons |
-| `hairline` | `E2DED6` | `2E2B28` | `D5E0D5` | `263626` | Dividers, card outlines |
-| `ink` / `onInk` | `141414` / `F4F2EE` | `F2EFEA` / `141414` | `131A13` / `FFFFFF` | `F5F5F5` / `000000` | Main text |
-| `inkMuted` | `5C5850` | `B5B0A8` | `4C574C` | `9AA69A` | Secondary text |
-| `inkFaint` | `6B6760` | `969188` | `616E61` | `7E8E7E` | Mono labels, times, placeholders |
-| `action`, `selfBubble` | `141414` | `F2EFEA` | `197E35` | `32D74B` | Primary buttons, switches, cursor; own bubbles |
-| `onAction`, `onSelfBubble` | `F4F2EE` | `141414` | `FFFFFF` | `000000` | Content on them |
-| `segmentedTrack` | `EBE7DF` | `171614` | `E7EDE7` | `080C08` | Segmented track |
-| `segmentedThumb` | `FFFFFF` | `34312D` | `FFFFFF` | `163D1D` | Its thumb |
-| `onSegmentedThumb` | `141414` | `F2EFEA` | `14692C` | `B8F5C1` | Its chosen label |
-| `composerSurface` | `FFFFFF` | `1D1C1A` | `FAFAFA` | `0B0B0B` | Composer pill |
-| `composerBorder` | `E2DED6` | `2E2B28` | `CBD6CB` | `2C392E` | Its border |
-| `sectionLabel`, `instrument` | `6B6760` | `969188` | `197E35` | `32D74B` | Section headers; beams, rings, ticks |
-| `link` | `2A549E` | `93B4E8` | `197E35` | `32D74B` | Opens on tap |
-| `accentGreen` | `2F7A45` | `7DC493` | `197E35` | `32D74B` | It works or it worked |
-| `accentOrange` | `B54E08` | `E9A45B` | `B85000` | `FF9F0A` | You |
-| `accentPurple` | `83407E` | `D69BD0` | `7E3AF2` | `BF5AF2` | Nostr |
-| `accentRed` | `B3261E` | `F0806E` | `D70015` | `FF453A` | Failure, danger |
+| Token | Use |
+| --- | --- |
+| `paper` | Page and sheet |
+| `card` | Cards, others' bubbles, groups |
+| `sunken` | Wells in a card, tonal buttons |
+| `hairline` | Dividers, card outlines |
+| `ink`, `inkMuted`, `inkFaint` | Main text; secondary text; mono labels, times and placeholders |
+| `action`, `selfBubble` | Primary buttons, switches, cursor; own bubbles. Ink in Paper, green in Matrix |
+| `onInk`, `onAction`, `onSelfBubble` | Content on them |
+| `segmentedTrack`, `segmentedThumb`, `onSegmentedThumb` | Segmented control and its chosen label |
+| `composerSurface`, `composerBorder` | Composer pill |
+| `sectionLabel`, `instrument` | Section headers; beams, rings, ticks. Grey in Paper, green in Matrix |
+| `link` | Opens on tap. Blue in Paper, green in Matrix |
+| `accentGreen`, `accentOrange`, `accentPurple`, `accentRed` | See below |
+
+The values are in `PaperPalette.kt`.
 
 **What a hue means**
 
@@ -92,7 +86,6 @@ and instruments, and it alone may glow or show scanlines (`flatInstruments` is f
   a progress bar is `action`.
 - **Orange**: you, a mention of you, unread, drafts, someone live in a chat.
 - **Red**: failed, destructive, urgent, on air. **Purple**: reached through Nostr or the bridge.
-- **Blue** (`link`): opens something.
 - **A person's hue** belongs to that person: their name, dot, avatar, mark on the radar and voice in the
   walkie-talkie. It comes from `peerColors` by a stable hash that matches iOS and avoids orange.
 - **Grey**: out of range, muted, off.
@@ -191,9 +184,9 @@ what cannot work to disabling it. A loading button keeps its size and gets a spi
   pulls like a magnet when the finger is near and turns red. Very short presses explain themselves.
 - Hold, slide, release is one fluent movement: the reaction bar opens under the finger, the hovered
   emoji lifts with a tick, and letting go picks it.
-- **Safety holds** (SOS, 1.5 s) are the exception: they commit when full, so that nobody has to look. They
-  run on real time, not on the system's animation speed, fill visibly, empty in 180 ms when let go, and
-  ask TalkBack users with a dialog instead.
+- **Safety holds** (SOS, 1.5 s) are the exception: they commit when full. They run on real time, not on
+  the system's animation speed, fill visibly, empty in 180 ms when let go, and ask TalkBack users with a
+  dialog instead.
 - Gestures that mean "forward" or "back" mirror in right-to-left. Physical directions (compass, map) do
   not.
 - What destroys asks first, unless it can be undone. Then do it at once and offer "Undo" for 10 s.
@@ -256,7 +249,6 @@ bottom of a column. One primary per screen. If labels do not fit side by side, s
   the last step: going on from it replaces it.
 - Close a sheet from code with `isOpen` or `LocalSheetDismiss`, so it slides away. `LocalPresentation`
   tells shared headers which one they are in.
-- Prefer a card in place or a row that unfolds to either of them, and either to a dialog.
 
 ### Anatomy
 
@@ -344,8 +336,7 @@ floats. Put padding and gaps *inside* what is revealed; outside, or from `spaced
 
 - `BitchatMotion`: `QUICK_MS` 120, `STANDARD_MS` 180, `EMPHASIZED_MS` 240. Use these for UI, with
   `FastOutSlowInEasing` where something moves. Leaving is faster than arriving.
-- **Springs for what the finger moved**, starting with its speed; tweens for what the app decides. Damping
-  .7 to .9; more bounce only for a button or key.
+- **Springs for what the finger moved**, starting with its speed; tweens for what the app decides.
 - **One change, one movement.** What moves together shares one spec and one start. Turn a surface into
   its next form with one `progress` value rather than fading between two layouts.
 - Interrupted motion goes on from where it is drawn, never from its old start or end.
@@ -355,8 +346,9 @@ floats. Put padding and gaps *inside* what is revealed; outside, or from `spaced
 - `MotionDurationScale` 0 means everything changes at once; the state must be right without any frame.
 
 **Instant on purpose**: a screen's first content, the first load of a chat, more than six messages at
-once, a jump from far away, a theme change, a field's hint once typing starts, and what follows a
-finger. Add an exception only with a reason in the code.
+once, a jump from far away, a theme change, a field's hint once typing starts, and what follows a finger.
+On the watch only the incoming screen moves, so that two screens never show through each other. Add an
+exception only with a reason in the code.
 
 ## 7. Complex displays
 
@@ -376,11 +368,11 @@ still belongs to the paper around it. Build new ones by the same recipe.
 5. **Own the clock.** A `withFrameNanos` loop runs only while something moves and ends at rest. At rest
    the display draws nothing. Limit a long frame, so a stall does not cause a leap.
 6. **Allocate nothing per frame.** Reuse paths and arrays, keep measured text, cut geometry to the view.
-7. **Structure is quiet, data is not.** Rings and ticks are `instrument` at .16 to .6. Hues belong to
-   people and states. Glow only where `flatInstruments` is false.
+7. **Structure is quiet, data is not.** Rings and ticks are a faint `instrument`. Hues belong to people
+   and states. Glow only where `flatInstruments` is false.
 8. **Labels never collide.** Place them by importance, keep the last slot on a tie so they do not flicker,
-   give them a `card` patch, fade them in 120 to 180. Leave one out before you let two overlap, and none
-   under a floating control.
+   give them a `card` patch and fade them. Leave one out before you let two overlap, and
+   put none under a floating control.
 9. **Size is relative, up to a limit.** Derive everything from the box; text keeps its sp. On a small
    phone the display shrinks before the controls do.
 10. **It can be heard and operated without seeing it.** One spoken summary for the canvas, custom
@@ -388,92 +380,72 @@ still belongs to the paper around it. Build new ones by the same recipe.
 11. **It degrades with grace.** Without a sensor, permission, data or animation there is still a true
     picture: north up without a compass, an idle sweep without people.
 
+What follows is why each display is built the way it is. What it does is in
+[`soft-paper-design.md`](soft-paper-design.md), and its measures are constants in its files.
+
 ### Crew radar
 
-Question: where is my crew and does anyone need me? Order: alert, own sharing, radar, crew and check-ins.
-The share control is above the radar, because stopping has to be one tap away.
+Question: where is my crew, and does anyone need me?
 
-- **Geometry**: a square up to 380. Outer ring 22 inside the edge, three rings at round distances
-  (`radarScaleMeters`), ticks every 15° (4 long) and 90° (9 long), mono compass letters 12 outside.
-  Zoom moves on a log scale.
-- **Marks**: people are discs of radius 13 with a 2 `card` ring and their initial, in their hue; urgent
-  is `accentRed` with two halos. You are an orange dot with a soft halo, hollow while your position
-  stays on the phone. When centred on someone else, the middle is a cross.
-- **Beam**: its own layer, one turn in 8 s, a 110° tail. Passing a person sends two rings from them. That
-  link between beam and people is what makes it a radar rather than a spinner.
-- **Names**: below, above, right or left of the mark, urgent first and then from the middle out, at most
-  12 characters. Ring distances sit on the diagonals.
-- **Compass**: smoothed, true north, turns the short way, eases 240 when toggled. Its value is read only
-  in the draw pass, and it is never mirrored.
-- Colours in Paper are only people, red and orange. A tinted card means something is on: green for
-  sharing, red for an alert.
+- **The order is the message.** An alert stands above everything, and the share control above the radar,
+  because stopping has to be one tap away.
+- **The beam is tied to the people**: it sets off a ping on everyone it passes. That makes it a radar
+  rather than a spinner. It is a layer of its own that only turns.
+- **Distance and direction are true.** Rings stand at round distances, the scale eases when someone
+  moves out of it, and north is north.
+- **Colour is people.** The dial is quiet, so a person's hue, red for urgent and orange for you stand out.
 
 ### Walkie-talkie
 
-Question: who is talking, and do they hear me? From the top: tuner, screen, key. The hand holds the key,
-so nothing on the way there is needed while talking.
+Question: who is talking, and do they hear me?
 
-- **Material**: `WalkieDeckColors.of(palette)`. Paper is a plain card with an ink chip and key. Matrix is
-  glass with scanlines and a glowing key.
-- **Tuner**: a rail 52 high with chips that snap to the middle, so it takes any number of channels. One
-  detent per chip, a heavier one when it locks. The choice counts at once, the drawing catches up. It
-  is locked while on air. Rubber at the ends, a 14% fade at the edges.
-- **River** (the screen): one waveform for everybody, columns of 3.5, new sound at the end. A speaker's
-  colour and name say who. Fast up, slow down (30 and 140 ms). Cancelled takes fade as struck-through
-  ghosts. When it is quiet it drains and rests.
-- **Key**: a panel 172 high is the target. The disc of 104 gives 5% under the finger, its halo is the
-  level meter and its ring is the time left. It is red on air. Sliding 28 out arms cancel. Sending
-  releases a ripple, a failure shakes.
-- **Outcomes** show for 1.4 s in the key's own place, in a word. The empty state is a radar sweep with the
-  one thing to do next.
+- **The hand stays on the key.** From the top: tuner, screen, key. Nothing further up is needed while
+  talking, so level, time left, on air and cancel all show on the key itself.
+- **One waveform for everybody** shows who talked when. It drains and rests when nobody speaks.
+- **A tuner instead of tabs** takes any number of channels. A choice counts at once and the drawing
+  catches up with it.
+- **One layout, two materials**, made in one place: `WalkieDeckColors.of(palette)`.
 
 ### Globe and map
 
-Question: where is something going on? It is drawn on the CPU from vector data, with full detail in
-every frame, including while moving.
+Question: where is something going on?
 
-- Flat land and sea in palette tones. Area of a marker grows with the number of people, so its radius is
-  the square root. Close ones merge and part again, keyed and eased. They fade at the limb.
-- City names keep clear of each other, of dots and of all controls (`LabelPlacer`). The more important
-  one stays.
-- Long trips zoom out, travel and zoom in (`GlobeFlight`, at most 2200 ms); short ones slide. Dragging has
-  inertia, and each cell crossed ticks.
-- Controls of 44 float over scrims. Typing a geohash and moving the map are two views of one value.
+- **Full detail in every frame**, also while moving. It is smooth because it clips to the view and
+  reuses its buffers, not because it draws less.
+- **Area means people**, so a marker's radius is the square root of the count.
+- **Travel shows distance**: long trips zoom out, travel and zoom in (`GlobeFlight`); short ones slide.
+- Typing a geohash and moving the map are two views of one value.
 
 ### Tray, camera and video
 
 Question: what am I about to send, and to whom? The name of the receiver is always on screen.
 
-- `Darkroom` is black in every theme: white content, controls of white at 14%, 44 high, accents from
-  the night palette. Pictures fill the screen; text on them sits on a dark pill or `PictureScrim`.
-- **One surface**: the tray's camera tile (corner 16) grows into the 3:4 finder (corner 22) by one
-  `progress`. There is no second sheet, and the keyboard does not make it jump.
-- **One shutter** (84 ring): tap for a photo, hold 320 ms to record, slide to the lock at the end of the
-  row to keep going. The disc inside turns into a square to say stop.
-- **On air** is the strong red that `accentRed` is inside `Darkroom`: a frame with a breathing glow, amber
-  while the mesh is congested. A taken picture is reviewed, then waits above the composer. Only a live
-  stream goes out directly, and it says so.
-- Viewers close by pulling down, with the picture shrinking and the black fading under the finger.
+- **The picture is the screen.** `Darkroom` is black in every theme and its controls are translucent
+  white, so on air can be the one strong colour.
+- **One surface**: the tray's camera tile grows into the camera by one `progress`. There is no second
+  sheet, and the keyboard does not make it jump.
+- **One shutter** for photo, video and hands-free.
+- **Taking is not sending.** A picture is reviewed and then waits above the composer. Only a live stream
+  goes out directly, and it says so.
 
 ### Reactions
 
-Question: which one? Holding a message knocks, puts a `paper` scrim at 72% around it and opens the bar
-(52 high) and the menu (248 wide) next to it. The list lifts if the menu would not fit. Slots snap to the
-finger; the same hold can slide on and pick. Chips tuck 7 under the bubble and never widen it.
+Question: which one? The message stays where it is while everything around it steps back behind a `paper`
+scrim. The emoji bar and the menu come to it, and the list lifts if they would not fit. Hold, slide and
+release is one movement.
 
 ### First Hop intro
 
-It teaches by doing: you hold, and a "hi" hops from phone to phone with a tick at each hop until someone
-answers. One canvas (390 × 480 units) lives through all steps, and your dot becomes the middle of the
-radar. The copy says what the scene shows, since the scene itself is silent for TalkBack. Skipping is
-always possible, updates never show it, and it asks for one permission at the end, in context.
+It teaches by doing: you hold, and a "hi" hops from phone to phone until someone answers. One canvas
+lives through all steps, and your dot becomes the middle of the radar. The copy says what the scene
+shows, since the scene itself is silent for TalkBack. Skipping is always possible.
 
 ## 8. Words, languages, accessibility
 
 **Words**
 - Short, plain and from the reader's side. Say what happens, not how it works. Labels are 1 to 3 words,
   a line of explanation is one sentence, and most screens need none.
-- Sentence case, no exclamation marks, no emoji, no "please" or "successfully". Buttons are verbs.
+- Sentence case, no emoji. Buttons are verbs.
 - Fixed words: geohash, teleport, PoW, npub, mesh, Tor, Nostr. Messages is the list of chats, Channels
   the places. Reach is always "Nearby over Bluetooth", "Nearby through other phones", "Over the
   internet" or "Not nearby". A video is "Video", a photo is "Photo".
@@ -501,8 +473,8 @@ always possible, updates never show it, and it asks for one permission at the en
 
 ## 9. Watch
 
-- Its own theme: true black, `BitchatWearColorScheme`, green `32D74B`, orange `FF9F0A`, red `FF453A`,
-  Geist Mono for everything (body 13/17, time 10/12). No paper, no shadows, no light theme.
+- Its own theme: true black, `BitchatWearColorScheme`, Geist Mono for everything (body 13/17, time
+  10/12). No paper, no shadows, no light theme.
 - The same meaning of colours, the same people's hues and the same motion rule. Use `WearReveal`,
   `WearSwap` and `wearTween`, which respect the watch's reduced motion.
 - Use Wear Material: `TransformingLazyColumn`, `EdgeButton`, rows of equal height. Keep its shape-aware
