@@ -125,7 +125,9 @@ class WalkieRiverBuffer(
                 voiceB[slot] = NONE
                 levelB[slot] = 0f
             }
+            if (levelA[slot] <= 0f && levelB[slot] <= 0f) heardAt[slot] = Long.MIN_VALUE
         }
+        lastSoundMs = heardAt.maxOrNull() ?: Long.MIN_VALUE
     }
 
     /** True when nothing has been audible for [windowMs] before [nowMs]. */
