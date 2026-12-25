@@ -19,4 +19,9 @@ class NicknameInputTest {
         assertEquals("Alex ", edit("Alex ").text)
         assertEquals("Alex Smith", edit("Alex Smith").text)
     }
+
+    @Test
+    fun `editing in the middle leaves the cursor there`() {
+        assertEquals(TextRange(2), edit("Al ex", cursor = 2).selection)
+    }
 }
