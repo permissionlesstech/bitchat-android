@@ -50,12 +50,13 @@ class PasswordProtectedChannelRobolectricTest {
     fun setUp() {
         AppStateStore.clear()
         val context = ApplicationProvider.getApplicationContext<Application>()
-        channels = ChannelManager(state, messages, DataManager(context), scope)
+        channels = ChannelManager(state, messages, DataManager(context), scope, strings = EnglishStrings)
         commands = CommandProcessor(
             state,
             messages,
             channels,
-            PrivateChatManager(state, messages, DataManager(context), mock<NoiseSessionDelegate>())
+            PrivateChatManager(state, messages, DataManager(context), mock<NoiseSessionDelegate>(), strings = EnglishStrings),
+            strings = EnglishStrings
         )
         state.setNickname("synthetic-nick")
     }
@@ -71,7 +72,7 @@ class PasswordProtectedChannelRobolectricTest {
             command,
             mesh,
             myPeerID,
-            { content, _, target, _ -> forwarded += content to target },
+            { content, _, target, _, _ -> forwarded += content to target },
             host = null
         )
     }
@@ -90,7 +91,7 @@ class PasswordProtectedChannelRobolectricTest {
 
     private fun timeline() = state.getChannelMessagesValue()[channel].orEmpty()
 
-    private fun userMessages() = timeline().filter { it.sender != "system" }
+    private fun userMessages() = timeline().filter { !it.isAppNotice }
 
     private fun assertRefusedVisibly() {
         assertTrue("nothing may reach the mesh: $forwarded", forwarded.isEmpty())

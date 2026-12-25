@@ -1,37 +1,52 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import com.bitchat.android.ui.media.PhotoCaption
+import com.bitchat.android.ui.media.ViewerPhoto
+import com.bitchat.android.ui.splitTrailingUrlPunctuation
+import com.bitchat.android.ui.openMessageUrl
+import com.bitchat.android.ui.MessageSpecialParser
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalContext
+import com.bitchat.android.core.ui.component.paper.onHoldAnywhere
+import androidx.compose.runtime.MutableState
+import androidx.compose.ui.text.style.TextDirection
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import androidx.compose.foundation.layout.offset
+import com.bitchat.android.ui.reactions.ReactionChip
+import com.bitchat.android.util.RtlBidiHelper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -50,9 +66,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealEach
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedAuthorTrust
@@ -60,9 +90,11 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedReaction
 import com.bitchat.android.ui.pressScaleClickable
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.rememberPressScale
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -83,15 +115,17 @@ internal class PlaceFeedPostActions(
     val onToggleReaction: (String) -> Unit,
     val onDelete: (() -> Unit)?,
     val onBlock: (() -> Unit)?,
-    val onCopyNpub: () -> Unit
+    val onCopyText: () -> Unit,
+    val onCopyNpub: () -> Unit,
+    val onOpenPhoto: (PlaceFeedPhoto) -> Unit
 )
 
 /**
- * A top-level Place Feed post.
- *
- * Terminal-editorial: Geist Mono throughout, author line in the author's hue, metadata as small
- * uppercase tags, reactions and the reply count on one quiet footer line. The whole card opens
- * the thread; the author line, chips and overflow are their own targets.
+ * A top-level Place Feed post, set like a Soft Paper chat card: a white card on the paper, the
+ * author's name beside their identity dot, metadata as whispered mono labels, the post in the
+ * reading sans, and a quiet footer of reactions and the reply count. The whole card opens the
+ * thread, and its menu when held; the author line, links, photos, chips and overflow are their own
+ * targets.
  */
 @Composable
 internal fun PlaceFeedPostCard(
@@ -103,162 +137,208 @@ internal fun PlaceFeedPostCard(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction, pressedScale = 0.985f)
+    val openThread = actions.onOpenThread
+    val menu = remember { mutableStateOf(false) }
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PlaceFeedCardShape)
+            .then(if (openThread != null) Modifier.scale(scale) else Modifier)
+            .paperCard(
+                shape = PlaceFeedCardShape,
+                // The root of an open thread floats a step above its replies.
+                elevation = if (emphasized) PaperElevation.Floating else PaperElevation.Raised
+            )
+            .onHoldAnywhere(stringResource(R.string.place_feed_more_actions)) { menu.value = true }
             .then(
-                if (actions.onOpenThread != null) {
-                    Modifier.clickable(onClickLabel = stringResource(R.string.place_feed_open_thread)) {
-                        actions.onOpenThread.invoke()
-                    }
+                if (openThread != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClickLabel = stringResource(R.string.place_feed_open_thread),
+                        onClick = openThread
+                    )
                 } else {
                     Modifier
                 }
-            ),
-        shape = PlaceFeedCardShape,
-        color = colorScheme.surface,
-        border = if (emphasized) BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)) else null
+            )
+            .padding(start = PaperSpacing.Card, end = 8.dp, top = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PlaceFeedAuthorLine(
-                post = post,
-                meta = meta,
-                actions = actions,
-                nowSeconds = nowSeconds,
-                avatarSize = 30
-            )
-            PlaceFeedPostBody(
-                post = post,
-                autoLoadMedia = autoLoadMedia,
-                modifier = Modifier.padding(end = 8.dp)
-            )
-            PlaceFeedPostFooter(
-                post = post,
-                meta = meta,
-                actions = actions
-            )
-        }
+        PlaceFeedAuthorLine(
+            post = post,
+            meta = meta,
+            actions = actions,
+            nowSeconds = nowSeconds,
+            avatarSize = 30,
+            menu = menu
+        )
+        PlaceFeedPostBody(
+            post = post,
+            autoLoadMedia = autoLoadMedia,
+            onOpenPhoto = actions.onOpenPhoto,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        PlaceFeedPostFooter(
+            post = post,
+            meta = meta,
+            actions = actions
+        )
     }
 }
 
-/** `[avatar] @name #suffix ✓ · 12m              [⋯]` plus the metadata tags beneath. */
+/**
+ * `● name #a1b2 ✓              12 min  [⋯]` with the whispered metadata line beneath.
+ *
+ * [avatarSize] scales the identity dot: posts get a slightly larger dot than replies.
+ */
 @Composable
 internal fun PlaceFeedAuthorLine(
     post: PlaceFeedPost,
     meta: PlaceFeedPostMeta,
     actions: PlaceFeedPostActions,
     nowSeconds: Long,
-    avatarSize: Int
+    avatarSize: Int,
+    menu: MutableState<Boolean>
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val tint = authorTint(post, meta.isOwn)
+    val dotSize = if (avatarSize >= 30) 9.dp else 8.dp
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClickLabel = stringResource(R.string.place_feed_view_author)) {
-                    actions.onOpenAuthor()
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            PlaceFeedAvatar(name = post.shortAuthorName, color = tint, size = avatarSize.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 32.dp)
+                    .clip(PaperShapes.Pill)
+                    .clickable(onClickLabel = stringResource(R.string.place_feed_view_author)) {
+                        actions.onOpenAuthor()
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                PaperDot(color = tint, size = dotSize)
+                Text(
+                    text = post.shortAuthorName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .weight(1f, fill = false)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "@${post.shortAuthorName}",
-                        style = ChatVisualTokens.SenderStyle,
-                        fontSize = 13.sp,
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Text(
-                        text = "#${post.authorSuffix}",
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 11.sp,
-                        color = tint.copy(alpha = ChatVisualTokens.SenderSuffixAlpha),
+                        text = RtlBidiHelper.isolateLtr("#${post.authorSuffix}"),
+                        style = PaperType.monoValue,
+                        color = palette.inkFaint,
                         maxLines = 1
                     )
                     PlaceFeedTrustMark(meta.trust)
-                    Text(
-                        text = "· " + relativeTimeLabel(post.createdAtSeconds, nowSeconds),
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 11.sp,
-                        color = palette.textTertiary,
-                        maxLines = 1
+                }
+            }
+            Text(
+                text = relativeTimeLabel(post.createdAtSeconds, nowSeconds),
+                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                color = palette.inkFaint,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+            PlaceFeedOverflowMenu(post = post, meta = meta, actions = actions, menu = menu)
+        }
+        PaperReveal(postMetaItems(post, meta, nowSeconds).takeIf { it.isNotEmpty() }) { items ->
+            PlaceFeedMetaLine(items = items, modifier = Modifier.padding(end = 8.dp, top = 2.dp))
+        }
+    }
+}
+
+/** The post's states, in reading order. Only urgency and the user's own posts carry a hue. */
+@Composable
+private fun postMetaItems(
+    post: PlaceFeedPost,
+    meta: PlaceFeedPostMeta,
+    nowSeconds: Long
+): List<PlaceFeedMetaItem> {
+    val palette = LocalPaperPalette.current
+    return buildList {
+        meta.parentAuthor?.let { parent ->
+            add(PlaceFeedMetaItem(stringResource(R.string.place_feed_replying_to_short, parent), palette.inkMuted))
+        }
+        if (meta.isOwn) add(PlaceFeedMetaItem(stringResource(R.string.place_feed_tag_you), palette.accentOrange))
+        if (post.isUrgent) add(PlaceFeedMetaItem(stringResource(R.string.place_feed_tag_urgent), palette.accentRed))
+        if (post.hasVerifiedPoW) add(PlaceFeedMetaItem(stringResource(R.string.place_feed_tag_pow, post.powDifficulty)))
+        if (post.isTeleported) add(PlaceFeedMetaItem(stringResource(R.string.place_feed_tag_teleported)))
+        post.expiresAtSeconds?.let { expiresAt ->
+            add(
+                PlaceFeedMetaItem(
+                    stringResource(R.string.place_feed_tag_fades, remainingLabel(expiresAt, nowSeconds))
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaceFeedOverflowMenu(
+    post: PlaceFeedPost,
+    meta: PlaceFeedPostMeta,
+    actions: PlaceFeedPostActions,
+    menu: MutableState<Boolean>
+) {
+    PostMenuButton(
+        menu = menu,
+        actions = listOfNotNull(
+            actions.onReply?.let {
+                PaperMenuAction(stringResource(R.string.place_feed_action_reply), PaperIcons.Reply, onClick = it)
+            },
+            if (post.content.isNotBlank()) {
+                PaperMenuAction(
+                    title = stringResource(R.string.place_feed_copy_text),
+                    icon = PaperIcons.Copy,
+                    onClick = actions.onCopyText
+                )
+            } else {
+                null
+            },
+            PaperMenuAction(
+                title = stringResource(R.string.place_feed_view_author),
+                icon = PaperIcons.User,
+                onClick = actions.onOpenAuthor
+            ),
+            PaperMenuAction(
+                title = stringResource(R.string.place_feed_copy_npub),
+                icon = PaperIcons.Fingerprint,
+                onClick = actions.onCopyNpub
+            ),
+            if (meta.isOwn) {
+                actions.onDelete?.let {
+                    PaperMenuAction(
+                        stringResource(R.string.place_feed_action_delete), PaperIcons.Trash, true, onClick = it
                     )
                 }
-                PlaceFeedTagRow(post = post, meta = meta, nowSeconds = nowSeconds)
+            } else {
+                actions.onBlock?.let {
+                    PaperMenuAction(
+                        stringResource(R.string.place_feed_action_block), PaperIcons.Ban, true, onClick = it
+                    )
+                }
             }
-        }
-        PlaceFeedOverflowMenu(meta = meta, actions = actions)
-    }
+        )
+    )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The "⋯" at the end of a post's first line, and its menu. Both open through [menu]. */
 @Composable
-private fun PlaceFeedTagRow(post: PlaceFeedPost, meta: PlaceFeedPostMeta, nowSeconds: Long) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    val showParent = meta.parentAuthor != null
-    val hasTags = post.isUrgent || post.hasVerifiedPoW || post.isTeleported ||
-        post.expiresAtSeconds != null || meta.isOwn || showParent
-    if (!hasTags) return
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        if (showParent) {
-            PlaceFeedTag(
-                text = stringResource(R.string.place_feed_replying_to_short, meta.parentAuthor.orEmpty()),
-                color = colorScheme.onSurfaceVariant
-            )
-        }
-        if (meta.isOwn) {
-            PlaceFeedTag(text = stringResource(R.string.place_feed_tag_you), color = palette.accentOrange)
-        }
-        if (post.isUrgent) {
-            PlaceFeedTag(text = stringResource(R.string.place_feed_tag_urgent), color = colorScheme.error)
-        }
-        if (post.hasVerifiedPoW) {
-            PlaceFeedTag(
-                text = stringResource(R.string.place_feed_tag_pow, post.powDifficulty),
-                color = colorScheme.primary
-            )
-        }
-        if (post.isTeleported) {
-            PlaceFeedTag(text = stringResource(R.string.place_feed_tag_teleported), color = palette.accentPurple)
-        }
-        post.expiresAtSeconds?.let { expiresAt ->
-            PlaceFeedTag(
-                text = stringResource(R.string.place_feed_tag_fades, remainingLabel(expiresAt, nowSeconds)),
-                color = colorScheme.secondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPostActions) {
-    val colorScheme = MaterialTheme.colorScheme
-    var expanded by remember { mutableStateOf(false) }
+internal fun PostMenuButton(menu: MutableState<Boolean>, actions: List<PaperMenuAction>) {
+    val palette = LocalPaperPalette.current
+    var expanded by menu
     Box {
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .pressScaleClickable(
                     onClick = { expanded = true },
@@ -267,85 +347,72 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.MoreHoriz,
+                imageVector = PaperIcons.Ellipsis,
                 contentDescription = stringResource(R.string.place_feed_more_actions),
-                tint = LocalBitchatPalette.current.textTertiary,
+                tint = palette.inkFaint,
                 modifier = Modifier.size(18.dp)
             )
         }
-        DropdownMenu(
+        PaperDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = colorScheme.surface
-        ) {
-            actions.onReply?.let { reply ->
-                PlaceFeedMenuItem(stringResource(R.string.place_feed_action_reply)) {
-                    expanded = false
-                    reply()
-                }
-            }
-            PlaceFeedMenuItem(stringResource(R.string.place_feed_view_author)) {
-                expanded = false
-                actions.onOpenAuthor()
-            }
-            PlaceFeedMenuItem(stringResource(R.string.place_feed_copy_npub)) {
-                expanded = false
-                actions.onCopyNpub()
-            }
-            if (meta.isOwn) {
-                actions.onDelete?.let { delete ->
-                    PlaceFeedMenuItem(stringResource(R.string.place_feed_action_delete), destructive = true) {
-                        expanded = false
-                        delete()
-                    }
-                }
-            } else {
-                actions.onBlock?.let { block ->
-                    PlaceFeedMenuItem(stringResource(R.string.place_feed_action_block), destructive = true) {
-                        expanded = false
-                        block()
-                    }
-                }
-            }
-        }
+            actions = actions
+        )
     }
 }
 
-@Composable
-private fun PlaceFeedMenuItem(text: String, destructive: Boolean = false, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = text,
-                fontFamily = BitchatFontFamily,
-                fontSize = 13.sp,
-                color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-            )
-        },
-        onClick = onClick
-    )
-}
-
-/** Post text plus its photos. */
+/** Post text in the reading sans with its links, then its photos. */
 @Composable
 internal fun PlaceFeedPostBody(
     post: PlaceFeedPost,
     autoLoadMedia: Boolean,
+    onOpenPhoto: (PlaceFeedPhoto) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (post.content.isNotBlank()) {
+            val context = LocalContext.current
+            val palette = LocalPaperPalette.current
+            val text = remember(post.content, palette.link, context) {
+                postTextWithLinks(post.content, palette.link) { openMessageUrl(context, it) }
+            }
             Text(
-                text = post.content,
+                text = text,
                 style = ChatVisualTokens.MessageBodyStyle,
-                color = MaterialTheme.colorScheme.onSurface
+                color = palette.ink
             )
         }
         post.attachments.forEach { attachment ->
-            PlaceFeedAttachment(attachment = attachment, autoLoad = autoLoadMedia)
+            PlaceFeedAttachment(
+                attachment = attachment,
+                autoLoad = autoLoadMedia,
+                onOpen = onOpenPhoto
+            )
         }
     }
 }
+
+/**
+ * [content] with every web address as a link, styled as in the chats. Taps beside a link still
+ * reach the card.
+ */
+internal fun postTextWithLinks(content: String, linkColor: Color, onOpen: (String) -> Unit): AnnotatedString =
+    buildAnnotatedString {
+        val styles = TextLinkStyles(
+            SpanStyle(color = linkColor, fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)
+        )
+        var end = 0
+        MessageSpecialParser.findUrls(content).forEach { match ->
+            val url = splitTrailingUrlPunctuation(match.url).first
+            if (match.start < end || url.isEmpty()) return@forEach
+            append(content, end, match.start)
+            withLink(LinkAnnotation.Clickable(url, styles) { onOpen(url) }) {
+                append(RtlBidiHelper.isolateLtr(url))
+            }
+            end = match.start + url.length
+        }
+        append(content, end, content.length)
+    }
 
 /** Reaction chips, the add-reaction control, and the reply count. */
 @Composable
@@ -355,7 +422,7 @@ internal fun PlaceFeedPostFooter(
     actions: PlaceFeedPostActions,
     showReplyCount: Boolean = true
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -364,112 +431,104 @@ internal fun PlaceFeedPostFooter(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            meta.reactions.forEach { reaction ->
-                PlaceFeedReactionChip(
-                    reaction = reaction,
-                    onClick = { actions.onToggleReaction(reaction.emoji) }
+            PaperRevealEach(
+                items = meta.reactions,
+                itemKey = { it.emoji },
+                style = PaperRevealStyle.Inline,
+                container = { chips -> Row(verticalAlignment = Alignment.CenterVertically) { chips() } }
+            ) { reaction ->
+                ReactionChip(
+                    emoji = reaction.emoji,
+                    count = reaction.count,
+                    isMine = reaction.includesCurrentUser,
+                    onToggle = { actions.onToggleReaction(reaction.emoji) },
+                    modifier = Modifier.padding(end = 6.dp),
+                    onCard = true
                 )
             }
+            // With no chips before it, its glyph starts on the card's text edge.
+            val inset = animateDpAsState(
+                targetValue = if (meta.reactions.isEmpty()) -AddReactionGlyphInset else 0.dp,
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                label = "addReactionInset"
+            )
             PlaceFeedAddReaction(
                 existing = meta.reactions.filter { it.includesCurrentUser }.map { it.emoji }.toSet(),
-                onPick = actions.onToggleReaction
+                onPick = actions.onToggleReaction,
+                modifier = Modifier.offset { IntOffset(inset.value.roundToPx(), 0) }
             )
         }
         if (showReplyCount && actions.onOpenThread != null) {
+            val hasReplies = meta.replyCount > 0
             Row(
                 modifier = Modifier
-                    .height(32.dp)
+                    .heightIn(min = 48.dp)
                     .clip(PlaceFeedControlShape)
                     .clickable(onClickLabel = stringResource(R.string.place_feed_open_thread)) {
                         actions.onOpenThread.invoke()
                     }
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_spec_chat_bubbles),
                     contentDescription = null,
-                    tint = if (meta.replyCount > 0) MaterialTheme.colorScheme.primary else palette.textTertiary,
-                    modifier = Modifier.size(14.dp)
+                    tint = if (hasReplies) palette.ink else palette.inkFaint,
+                    modifier = Modifier.size(15.dp)
                 )
-                Text(
-                    text = if (meta.replyCount > 0) {
-                        meta.replyCount.toString()
+                PaperSwap(meta.replyCount, contentKey = { it > 0 }) { count ->
+                    if (count > 0) {
+                        Text(
+                            text = count.toString(),
+                            style = PaperType.monoValue,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.ink
+                        )
                     } else {
-                        stringResource(R.string.place_feed_action_reply)
-                    },
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (meta.replyCount > 0) MaterialTheme.colorScheme.primary else palette.textTertiary
-                )
+                        Text(
+                            text = stringResource(R.string.place_feed_action_reply),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.inkMuted
+                        )
+                    }
+                }
             }
         } else if (actions.onReply != null) {
             Text(
                 text = stringResource(R.string.place_feed_action_reply),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.inkMuted,
                 modifier = Modifier
                     .clip(PlaceFeedControlShape)
                     .clickable { actions.onReply.invoke() }
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp, vertical = 15.dp)
             )
         }
     }
 }
 
-/** Identical to the chat's reaction chips, so a reaction looks the same wherever it appears. */
-@Composable
-private fun PlaceFeedReactionChip(reaction: PlaceFeedReaction, onClick: () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
-    val mine = reaction.includesCurrentUser
-    Surface(
-        selected = mine,
-        onClick = onClick,
-        shape = ReactionChipShape,
-        color = if (mine) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, if (mine) colorScheme.primary else colorScheme.outline)
-    ) {
-        Row(
-            modifier = Modifier
-                .height(ReactionChipHeight)
-                .widthIn(min = 34.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
-        ) {
-            Text(text = reaction.emoji, fontSize = 13.sp, maxLines = 1)
-            if (reaction.count > 1) {
-                Text(
-                    text = reaction.count.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (mine) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
+/** What the well of a photo shows. */
+private enum class PhotoStage { OFFER, LOADING, LOADED, FAILED }
 
-private val ReactionChipHeight = 26.dp
-private val ReactionChipShape = RoundedCornerShape(13.dp)
+/** Space between the add-reaction button's edge and its glyph. */
+private val AddReactionGlyphInset = (48.dp - 18.dp) / 2
 
 @Composable
-private fun PlaceFeedAddReaction(existing: Set<String>, onPick: (String) -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+private fun PlaceFeedAddReaction(
+    existing: Set<String>,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .pressScaleClickable(
                     onClick = { expanded = true },
@@ -479,32 +538,27 @@ private fun PlaceFeedAddReaction(existing: Set<String>, onPick: (String) -> Unit
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.AddReaction,
+                imageVector = PaperIcons.SmilePlus,
                 contentDescription = stringResource(R.string.place_feed_action_react),
-                tint = palette.textTertiary,
+                tint = palette.inkFaint,
                 modifier = Modifier.size(18.dp)
             )
         }
-        DropdownMenu(
+        PaperDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = colorScheme.surface,
             shape = PlaceFeedPillShape
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                modifier = Modifier.padding(horizontal = 6.dp)
             ) {
                 MessageReactionCodec.QUICK_REACTIONS.forEach { emoji ->
                     val selected = emoji in existing
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (selected) colorScheme.primary.copy(alpha = 0.16f) else colorScheme.surface,
-                                CircleShape
-                            )
+                            .background(if (selected) palette.sunken else palette.card, CircleShape)
                             .pressScaleClickable(onClick = {
                                 expanded = false
                                 onPick(emoji)
@@ -522,19 +576,21 @@ private fun PlaceFeedAddReaction(existing: Set<String>, onPick: (String) -> Unit
 /**
  * A Blossom photo. Nothing is fetched until the user taps (or opts into auto-load in settings);
  * the download goes over Tor and is rejected unless its SHA-256 matches the post's `imeta` tag.
+ * The card shows a crop; once loaded, a tap shows the whole photo.
  */
 @Composable
 private fun PlaceFeedAttachment(
     attachment: NostrProtocol.MediaAttachment,
-    autoLoad: Boolean
+    autoLoad: Boolean,
+    onOpen: (PlaceFeedPhoto) -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val aspect = remember(attachment.dimensions) { aspectRatioOf(attachment.dimensions) }
     var requested by remember(attachment.id) {
         mutableStateOf(autoLoad || PlaceFeedMediaService.getCachedBytes(attachment.sha256Hex) != null)
     }
     var bitmap by remember(attachment.id) { mutableStateOf<Bitmap?>(null) }
+    var photo by remember(attachment.id) { mutableStateOf<PlaceFeedPhoto?>(null) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
     var attempt by remember(attachment.id) { mutableIntStateOf(0) }
 
@@ -544,83 +600,101 @@ private fun PlaceFeedAttachment(
         failed = false
         bitmap = runCatching {
             val bytes = PlaceFeedMediaService.downloadAttachment(attachment)
+            photo = PlaceFeedPhoto(attachment, bytes)
             withContext(Dispatchers.Default) { decodeSampled(bytes, maxDimension = 1280) }
         }.getOrNull()
         failed = bitmap == null
     }
 
-    val shape = RoundedCornerShape(12.dp)
+    val shape = PaperShapes.Well
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspect)
             .clip(shape)
-            .background(colorScheme.surfaceVariant, shape)
+            .background(palette.sunken, shape)
             .then(
-                if (bitmap == null && (!requested || failed)) {
-                    Modifier.clickable(onClickLabel = stringResource(R.string.place_feed_photo_load)) {
+                when {
+                    bitmap != null -> Modifier.clickable(
+                        onClickLabel = stringResource(R.string.place_feed_photo_open),
+                        onClick = { photo?.let(onOpen) }
+                    )
+                    !requested || failed -> Modifier.clickable(
+                        onClickLabel = stringResource(R.string.place_feed_photo_load)
+                    ) {
                         if (failed) attempt++ else requested = true
                     }
-                } else {
-                    Modifier
+                    else -> Modifier
                 }
             ),
         contentAlignment = Alignment.Center
     ) {
-        val loaded = bitmap
-        when {
-            loaded != null -> Image(
-                bitmap = loaded.asImageBitmap(),
-                contentDescription = stringResource(R.string.place_feed_photo),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-            failed -> PhotoPlaceholderLabel(
-                title = stringResource(R.string.place_feed_photo_failed),
-                subtitle = stringResource(R.string.place_feed_photo_retry),
-                tint = colorScheme.error
-            )
-            requested -> CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
-                color = colorScheme.primary
-            )
-            else -> PhotoPlaceholderLabel(
-                title = stringResource(R.string.place_feed_photo_tap_to_load),
-                subtitle = attachment.sizeBytes?.let { bytes ->
-                    stringResource(R.string.place_feed_photo_size_kb, (bytes + 1023) / 1024)
-                },
-                tint = palette.textTertiary
-            )
+        val stage = when {
+            bitmap != null -> PhotoStage.LOADED
+            failed -> PhotoStage.FAILED
+            requested -> PhotoStage.LOADING
+            else -> PhotoStage.OFFER
+        }
+        PaperSwap(stage, modifier = Modifier.matchParentSize()) { shown ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when (shown) {
+                    PhotoStage.LOADED -> bitmap?.let { loaded ->
+                        Image(
+                            bitmap = loaded.asImageBitmap(),
+                            contentDescription = stringResource(R.string.place_feed_photo),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                    PhotoStage.FAILED -> PhotoPlaceholderLabel(
+                        title = stringResource(R.string.place_feed_photo_failed),
+                        subtitle = stringResource(R.string.place_feed_photo_retry),
+                        tint = palette.accentRed,
+                        monoSubtitle = false
+                    )
+                    PhotoStage.LOADING -> CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = palette.ink,
+                        trackColor = Color.Transparent
+                    )
+                    PhotoStage.OFFER -> PhotoPlaceholderLabel(
+                        title = stringResource(R.string.place_feed_photo_tap_to_load),
+                        subtitle = attachment.sizeBytes?.let { bytes ->
+                            stringResource(R.string.place_feed_photo_size_kb, (bytes + 1023) / 1024)
+                        },
+                        tint = palette.inkMuted,
+                        monoSubtitle = true
+                    )
+                }
+            }
         }
     }
 }
 
+/** Placeholder inside an unloaded photo well: glyph, sans title, and its size as a mono label. */
 @Composable
-private fun PhotoPlaceholderLabel(title: String, subtitle: String?, tint: Color) {
+private fun PhotoPlaceholderLabel(title: String, subtitle: String?, tint: Color, monoSubtitle: Boolean) {
+    val palette = LocalPaperPalette.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(
-            painter = painterResource(R.drawable.ic_spec_eye_off),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.height(8.dp))
+        PaperHeroIcon(icon = PaperIcons.EyeOff, tint = tint, size = 28.dp)
+        Spacer(Modifier.height(10.dp))
         Text(
             text = title,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.labelLarge,
+            color = if (tint == palette.accentRed) palette.accentRed else palette.ink
         )
         if (subtitle != null) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                color = LocalBitchatPalette.current.textTertiary
-            )
+            Spacer(Modifier.height(3.dp))
+            if (monoSubtitle) {
+                MonoLabel(text = subtitle)
+            } else {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted
+                )
+            }
         }
     }
 }
@@ -648,6 +722,30 @@ private fun parseImageDimension(raw: String): Int? {
     if (raw.isEmpty() || raw.length > 6 || !raw.all { it in '0'..'9' }) return null
     return raw.toIntOrNull()?.takeIf { it in 1..MAX_IMAGE_DIMENSION }
 }
+
+/** A photo that was loaded. It keeps its bytes: the cache may have let go of them by the time it is opened. */
+internal class PlaceFeedPhoto(val attachment: NostrProtocol.MediaAttachment, private val bytes: ByteArray) {
+    fun forViewer(caption: PhotoCaption): ViewerPhoto {
+        val type = when (attachment.mimeType) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        return ViewerPhoto(
+            name = "bitchat_${attachment.sha256Hex.take(12)}.$type",
+            caption = caption,
+            decode = { decodeSampled(bytes, maxDimension = 2560) },
+            open = { bytes.inputStream() }
+        )
+    }
+}
+
+/** Every photo of [post] that was loaded, [opened] among them, for the full-screen viewer. */
+internal fun loadedPhotosOf(post: PlaceFeedPost, opened: PlaceFeedPhoto): List<PlaceFeedPhoto> =
+    post.attachments.mapNotNull { attachment ->
+        if (attachment.id == opened.attachment.id) return@mapNotNull opened
+        PlaceFeedMediaService.getCachedBytes(attachment.sha256Hex)?.let { PlaceFeedPhoto(attachment, it) }
+    }
 
 private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

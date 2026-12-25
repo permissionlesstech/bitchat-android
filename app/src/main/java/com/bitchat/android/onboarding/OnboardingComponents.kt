@@ -1,115 +1,120 @@
 package com.bitchat.android.onboarding
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 
-/**
- * A button in the fixed action area of an onboarding screen.
+/*
+ * Soft Paper building blocks shared by the startup error screen and the wipe recovery screen.
+ *
+ * A step asks for one thing: the bitchat wordmark at the top, a line glyph, a headline and one
+ * short explanation in the middle, and one ink pill pinned to the bottom. Hosts provide the
+ * system bar insets.
  */
-internal data class OnboardingButton(val label: String, val onClick: () -> Unit)
+
+/** Horizontal inset of copy: the card margin plus a little air so text breathes. */
+internal val OnboardingCopyInset = 8.dp
+
+/** A button in the fixed action area of an onboarding screen. */
+internal data class OnboardingButton(
+    val label: String,
+    val onClick: () -> Unit,
+    val style: PaperButtonStyle = PaperButtonStyle.Primary,
+)
 
 /**
- * Shared onboarding layout: scrollable content above actions pinned to the bottom, so the primary
- * button keeps the same position on every step and stays reachable on small screens and with
- * large text.
+ * Shared onboarding layout: scrollable content above actions pinned to the bottom. The primary
+ * button comes last, so it keeps the same position on every step and stays reachable on small
+ * screens and with large text.
  */
 @Composable
 internal fun OnboardingScaffold(
     modifier: Modifier,
-    primary: OnboardingButton?,
+    primary: OnboardingButton? = null,
     secondary: OnboardingButton? = null,
     isLoading: Boolean = false,
-    contentAlignment: Alignment = Alignment.TopStart,
-    content: @Composable ColumnScope.() -> Unit
+    centered: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.padding(24.dp)) {
-        // Padding outside the scroll keeps clipped text off the buttons.
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            contentAlignment = contentAlignment
-        ) {
+    BoxWithConstraints(modifier = modifier) {
+        // The glyph starts at one height on every step, whatever the text under it or the number of
+        // buttons, so nothing jumps from step to step.
+        val glyphTop = maxHeight * GLYPH_TOP_FRACTION
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = PaperSpacing.Screen)) {
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                content = content
-            )
-        }
-
-        if (secondary != null) {
-            TextButton(
-                onClick = secondary.onClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                enabled = !isLoading
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 20.dp, bottom = 24.dp),
             ) {
-                Text(
-                    text = secondary.label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = BitchatFontFamily,
-                    textAlign = TextAlign.Center
+                OnboardingWordmark()
+                if (centered) Spacer(Modifier.height(glyphTop))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                    content = content,
                 )
             }
-        }
-        if (primary != null) {
-            Button(
-                onClick = primary.onClick,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
+            if (primary != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (secondary != null) {
+                        PaperButton(
+                            text = secondary.label,
+                            onClick = secondary.onClick,
+                            style = PaperButtonStyle.Text,
+                            enabled = !isLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    PaperButton(
+                        text = primary.label,
+                        onClick = primary.onClick,
+                        style = primary.style,
+                        loading = isLoading,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(
-                    text = primary.label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }
 }
 
-/**
- * Onboarding step asking for a single thing: icon, title, and a short explanation.
- */
+private const val GLYPH_TOP_FRACTION = 0.2f
+
+/** Onboarding step asking for a single thing: glyph, title, and a short explanation. */
 @Composable
 internal fun OnboardingPrompt(
     modifier: Modifier,
@@ -119,46 +124,52 @@ internal fun OnboardingPrompt(
     primary: OnboardingButton? = null,
     secondary: OnboardingButton? = null,
     isLoading: Boolean = false,
-    accent: Color = MaterialTheme.colorScheme.primary
+    accent: Color = LocalPaperPalette.current.ink,
 ) {
     OnboardingScaffold(
         modifier = modifier,
         primary = primary,
         secondary = secondary,
         isLoading = isLoading,
-        contentAlignment = Alignment.Center
+        centered = true,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = accent
-            )
-            Spacer(modifier = Modifier.height(24.dp))
+        PaperHeroIcon(icon = icon, contentDescription = null, tint = accent)
+        Spacer(Modifier.height(28.dp))
+        OnboardingTitle(title)
+        if (body != null) {
+            Spacer(Modifier.height(10.dp))
             Text(
-                text = title,
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = accent,
-                textAlign = TextAlign.Center
+                text = body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = LocalPaperPalette.current.inkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = OnboardingCopyInset),
             )
-            if (body != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = BitchatFontFamily,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
-                    textAlign = TextAlign.Center
-                )
-            }
         }
     }
+}
+
+/** The centred headline of a step. */
+@Composable
+internal fun OnboardingTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.headlineSmall,
+        color = LocalPaperPalette.current.ink,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .padding(horizontal = OnboardingCopyInset)
+            .semantics { heading() },
+    )
+}
+
+/** The bitchat wordmark, the same at the top of every step. */
+@Composable
+internal fun OnboardingWordmark(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.app_name),
+        style = PaperType.display,
+        color = LocalPaperPalette.current.ink,
+        modifier = modifier.padding(horizontal = OnboardingCopyInset),
+    )
 }

@@ -36,6 +36,8 @@ object ImageUtils {
             FileOutputStream(outFile).use { fos ->
                 scaled.compress(Bitmap.CompressFormat.JPEG, quality, fos)
             }
+            // The chat bubble can take its final shape before it decodes a single pixel.
+            ImageBoundsCache.put(outFile.absolutePath, scaled.width, scaled.height)
             try { if (oriented !== original) original.recycle() } catch (_: Exception) {}
             try { if (scaled !== oriented) oriented.recycle() } catch (_: Exception) {}
             outFile.absolutePath
@@ -61,6 +63,8 @@ object ImageUtils {
             FileOutputStream(outFile).use { fos ->
                 scaled.compress(Bitmap.CompressFormat.JPEG, quality, fos)
             }
+            // The chat bubble can take its final shape before it decodes a single pixel.
+            ImageBoundsCache.put(outFile.absolutePath, scaled.width, scaled.height)
             try { if (oriented !== original) original.recycle() } catch (_: Exception) {}
             try { if (scaled !== oriented) oriented.recycle() } catch (_: Exception) {}
             outFile.absolutePath
@@ -152,6 +156,7 @@ object ImageUtils {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            ImageBoundsCache.put(path, bounds.outWidth, bounds.outHeight)
             val (reqWidth, reqHeight) = chatThumbnailRequest(
                 bounds.outWidth,
                 bounds.outHeight,
@@ -168,6 +173,7 @@ object ImageUtils {
 
     fun clearChatThumbnailCache() {
         chatThumbnailCache.clear()
+        ImageBoundsCache.clear()
     }
 
     fun decodeSampledFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {

@@ -2,19 +2,18 @@ package com.bitchat.android.ui.debug
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamFilterPreferences
 import com.bitchat.android.spam.SpamTuning
-import com.bitchat.android.ui.SettingsToggleRow
-import com.bitchat.android.ui.SheetCardDivider
 
 /** The spam filter switch and the mark-instead-of-hide bypass. */
 @Composable
@@ -25,16 +24,16 @@ internal fun SpamFilterDebugSection() {
 
     DebugSectionHeader("Spam filter")
     DebugCard {
-        SettingsToggleRow(
-            icon = Icons.Filled.FilterAlt,
+        PaperToggleRow(
+            icon = PaperIcons.Funnel,
             title = "Filter spam",
             subtitle = null,
             checked = filterEnabled,
             onCheckedChange = SpamFilterPreferences::setEnabled
         )
-        SheetCardDivider()
-        SettingsToggleRow(
-            icon = Icons.Filled.Visibility,
+        PaperDivider(startInset = PaperRowIconInset)
+        PaperToggleRow(
+            icon = PaperIcons.Flag,
             title = "Show spam in red",
             subtitle = "Marks messages instead of hiding them. ${flagged.size} marked since the last reset or limit change.",
             checked = bypass,

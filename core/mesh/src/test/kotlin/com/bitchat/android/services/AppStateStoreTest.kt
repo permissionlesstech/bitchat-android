@@ -2,6 +2,7 @@ package com.bitchat.android.services
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageAuthor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +61,37 @@ class AppStateStoreTest {
         AppStateStore.addPublicMessage(second)
 
         assertEquals(listOf(first, second), AppStateStore.publicMessages.value)
+    }
+
+    @Test
+    fun `status of a sent photo stays with its public or channel message`() {
+        val public = BitchatMessage(id = "public", sender = "me", content = "photo", timestamp = Date(1))
+        val channel = BitchatMessage(id = "channel", sender = "me", content = "photo", timestamp = Date(2))
+        val failed = DeliveryStatus.Failed("not sent")
+        AppStateStore.addPublicMessage(public)
+        AppStateStore.addChannelMessage("#test", channel)
+
+        AppStateStore.setTimelineMessageStatus("public", failed)
+        AppStateStore.setTimelineMessageStatus("channel", failed)
+
+        assertEquals(listOf(public.copy(deliveryStatus = failed)), AppStateStore.publicMessages.value)
+        assertEquals(
+            listOf(channel.copy(deliveryStatus = failed)),
+            AppStateStore.channelMessages.value["#test"]
+        )
+    }
+
+    @Test
+    fun `removed channel message is gone from its channel only`() {
+        val removed = BitchatMessage(id = "removed", sender = "me", content = "photo", timestamp = Date(1))
+        val kept = BitchatMessage(id = "kept", sender = "me", content = "hello", timestamp = Date(2))
+        AppStateStore.addChannelMessage("#test", removed)
+        AppStateStore.addChannelMessage("#other", kept)
+
+        AppStateStore.removeChannelMessage("removed")
+
+        assertEquals(emptyList<BitchatMessage>(), AppStateStore.channelMessages.value["#test"])
+        assertEquals(listOf(kept), AppStateStore.channelMessages.value["#other"])
     }
 
     @Test
@@ -362,6 +394,40 @@ class AppStateStoreTest {
             AppStateStore.privateMessages.value.getValue("peer-a").map { it.id }
         )
     }
+
+    @Test
+    fun `someone who takes our nickname is still somebody else`() {
+        AppStateStore.setNickname("me")
+
+        AppStateStore.addPrivateMessage("peer-a", from("peer-a", sender = "me"))
+
+        assertEquals(mapOf("peer-a" to 1), AppStateStore.unreadPrivateMessageCounts.value)
+        assertEquals("me", AppStateStore.privateConversationDisplayNames.value["peer-a"])
+    }
+
+    @Test
+    fun `a message we sent under an earlier name does not name the chat`() {
+        // As an older version stored it: nothing says that it is ours.
+        AppStateStore.addPrivateMessage("peer-a", from("my-peer-id", sender = "earlier"), forceRead = true)
+        AppStateStore.setNickname("me")
+
+        runBlocking {
+            AppStateStore.addPrivateMessageDurably(
+                "peer-a", from("my-peer-id", sender = "me").copy(author = MessageAuthor.Me), forceRead = false
+            )
+        }
+
+        assertEquals(null, AppStateStore.privateConversationDisplayNames.value["peer-a"])
+        assertTrue(AppStateStore.unreadPrivateMessageCounts.value.isEmpty())
+    }
+
+    private fun from(senderPeerID: String, sender: String) = BitchatMessage(
+        sender = sender,
+        content = "synthetic",
+        timestamp = Date(1),
+        isPrivate = true,
+        senderPeerID = senderPeerID
+    )
 
     @Test
     fun `long lived process applies the same bounded private history policy`() {

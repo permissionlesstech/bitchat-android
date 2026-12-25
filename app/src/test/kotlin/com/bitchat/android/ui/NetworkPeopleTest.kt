@@ -1,7 +1,7 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.groups.GroupMember
-import com.bitchat.android.ui.theme.DarkBitchatPalette
+import com.bitchat.android.ui.theme.DarkPaperPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -48,7 +48,7 @@ class NetworkPeopleTest {
     fun `group avatar shows the others before us`() {
         fun member(name: String, digit: String) = GroupMember(digit.repeat(64), ByteArray(32), name)
         val members = listOf(member("me", "a"), member("mara", "b"), member("sol", "c"))
-        val palette = DarkBitchatPalette
+        val palette = DarkPaperPalette
 
         val shown = groupAvatarMembers(members, "a".repeat(64), palette)
 

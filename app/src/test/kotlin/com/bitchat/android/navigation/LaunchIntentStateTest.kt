@@ -25,7 +25,7 @@ class LaunchIntentStateTest {
             launchedFromHistory = false,
             staleSavedScreens = false
         )
-        // Simulated configuration change while still in INITIALIZING / ONBOARDING
+        // Simulated configuration change while still STARTING
         state.onCreateIntent(
             intent = launchIntent,
             hasSavedInstanceState = true,

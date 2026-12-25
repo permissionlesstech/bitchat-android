@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.walkie
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.platform.LocalDensity
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -16,7 +17,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.flow.StateFlow
@@ -88,9 +90,11 @@ private val RingThickness = 2.dp
 
 /** How far the glow reaches past the disc at full voice. */
 private val GlowReach = 30.dp
+private val FlatHaloReach = 22.dp
 
 /** The disc sits a little above centre to leave room for the hint underneath. */
 private val DiscLift = 9.dp
+private val HintSize = 9.sp
 
 /** How much the disc gives under the thumb: a flat key presses in, it does not sink. */
 private const val PRESS_SCALE = 0.05f
@@ -163,7 +167,7 @@ internal fun WalkieKey(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 700f),
         label = "walkieKeyCancel"
     )
-    val glowColor by animateColorAsState(accent, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieKeyAccent")
+    val glowColor by animatePaperColorAsState(accent, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieKeyAccent")
 
     // The level ring follows the microphone while on air.
     val meter = remember { Animatable(0f) }
@@ -196,10 +200,12 @@ internal fun WalkieKey(
     val latestHaptics by rememberUpdatedState(haptics)
     val latestTransmitting by rememberUpdatedState(transmitting)
 
+    // The label under the key grows with the text size; the key stays clear of it.
+    val hintGrowth = with(LocalDensity.current) { (HintSize.toDp() - HintSize.value.dp) * 1.4f }.coerceAtLeast(0.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WalkieKeyHeight)
+            .height(WalkieKeyHeight + hintGrowth)
             .semantics {
                 role = Role.Button
                 contentDescription = a11yLabel
@@ -250,7 +256,15 @@ internal fun WalkieKey(
                 }
             }
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        val ring by animateFloatAsState(
+            targetValue = if (transmitting) 1f else 0f,
+            animationSpec = tween(BitchatMotion.STANDARD_MS),
+            label = "walkieKeyRing"
+        )
+        // What was left of the ring stays while it fades out.
+        val lastProgress = remember { floatArrayOf(0f) }
+        Canvas(Modifier.fillMaxWidth().height(WalkieKeyHeight)) {
+            if (transmitting) lastProgress[0] = progress().coerceIn(0f, 1f)
             drawKey(
                 colors = colors,
                 accent = glowColor,
@@ -258,8 +272,8 @@ internal fun WalkieKey(
                 lit = lit,
                 cancel = cancel,
                 level = meter.value,
-                progress = if (transmitting) progress().coerceIn(0f, 1f) else 0f,
-                ringsOn = if (transmitting) 1f else 0f,
+                progress = lastProgress[0],
+                ring = ring,
                 breath = if (mode == KeyMode.IDLE && !fingerDown) breath else 1f,
                 climb = climb,
                 sent = sentPulse(),
@@ -268,7 +282,7 @@ internal fun WalkieKey(
         }
 
         val danger = MaterialTheme.colorScheme.error
-        val valueColor by animateColorAsState(
+        val valueColor by animatePaperColorAsState(
             targetValue = when {
                 mode == KeyMode.CANCEL_ARMED -> danger
                 transmitting -> MaterialTheme.colorScheme.onSurface
@@ -277,7 +291,7 @@ internal fun WalkieKey(
             animationSpec = tween(BitchatMotion.STANDARD_MS),
             label = "walkieKeyReadout"
         )
-        val readoutOffset = Modifier.padding(bottom = DiscLift * 2)
+        val readoutOffset = Modifier.padding(bottom = DiscLift * 2 + hintGrowth)
         Readout(start, valueColor, colors, Modifier.align(Alignment.CenterStart).then(readoutOffset).padding(start = 10.dp))
         Readout(end, valueColor, colors, Modifier.align(Alignment.CenterEnd).then(readoutOffset).padding(end = 10.dp))
         val hintAlpha by animateFloatAsState(
@@ -288,7 +302,7 @@ internal fun WalkieKey(
         Text(
             text = hint,
             fontFamily = BitchatFontFamily,
-            fontSize = 9.sp,
+            fontSize = HintSize,
             letterSpacing = 0.14.em,
             color = colors.labelDim,
             maxLines = 1,
@@ -310,9 +324,9 @@ private fun Readout(readout: KeyReadout, valueColor: Color, colors: WalkieDeckCo
             .clearAndSetSemantics { },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (readout.value.isNotEmpty()) {
+        PaperReveal(readout.value.takeIf { it.isNotEmpty() }, style = PaperRevealStyle.Overlay) { value ->
             Text(
-                text = readout.value,
+                text = value,
                 fontFamily = BitchatFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp,
@@ -343,7 +357,7 @@ private fun DrawScope.drawKey(
     cancel: Float,
     level: Float,
     progress: Float,
-    ringsOn: Float,
+    ring: Float,
     breath: Float,
     climb: Float,
     sent: Float,
@@ -371,9 +385,15 @@ private fun DrawScope.drawKey(
     drawRoundRect(color = colors.wellRim, cornerRadius = wellRadius, style = Stroke(width = 1.dp.toPx()))
 
     translate(left = shake) {
-        // The glow: light behind the disc that swells with the voice. It is the level meter.
+        // Behind the disc, light (or a plain halo in Paper) swells with the voice. It is the level meter.
         val glow = lit * (0.45f + 0.55f * level.coerceIn(0f, 1f)) + cancel * 0.6f
-        if (glow > 0.01f) {
+        if (glow > 0.01f && colors.isFlat) {
+            drawCircle(
+                color = tint.copy(alpha = 0.14f * maxOf(lit, cancel).coerceIn(0f, 1f)),
+                radius = radius + RingGap.toPx() + FlatHaloReach.toPx() * level.coerceIn(0f, 1f) * lit,
+                center = center
+            )
+        } else if (glow > 0.01f) {
             val reach = radius + GlowReach.toPx() * (0.55f + 0.45f * level.coerceIn(0f, 1f) * lit + 0.2f * cancel)
             drawCircle(
                 brush = Brush.radialGradient(
@@ -398,10 +418,10 @@ private fun DrawScope.drawKey(
             center = center,
             style = Stroke(width = RingThickness.toPx())
         )
-        val remaining = 360f * (1f - progress) * ringsOn * (1f - cancel)
-        if (remaining > 0.5f) {
+        val remaining = 360f * (1f - progress) * (1f - cancel)
+        if (remaining > 0.5f && ring > 0f) {
             drawArc(
-                color = accent,
+                color = accent.copy(alpha = accent.alpha * ring),
                 startAngle = -90f + 360f * progress,
                 sweepAngle = remaining,
                 useCenter = false,
@@ -426,16 +446,16 @@ private fun DrawScope.drawKey(
         }
 
         // The glyph: a microphone, which gives way to climbing chevrons when a release would cancel.
-        val litInk = lerp(accent, Color.Black, 0.8f)
-        val ink = lerp(colors.glyph.copy(alpha = 0.75f + 0.25f * breath), litInk, lit)
+        val litInk = colors.glyphLit ?: lerp(accent, Color.Black, 0.8f)
+        val ink = lerp(colors.glyph.copy(alpha = if (colors.isFlat) 1f else 0.75f + 0.25f * breath), litInk, lit)
         if (cancel < 0.99f) drawMic(ink.copy(alpha = ink.alpha * (1f - cancel)), center)
-        if (cancel > 0.01f) drawChevrons(Color(0xFF3A0805).copy(alpha = 0.9f * cancel), center, climb)
+        if (cancel > 0.01f) drawChevrons(colors.glyphCancel.copy(alpha = 0.9f * cancel), center, climb)
     }
 }
 
-/** A microphone: a capsule in a cradle on a short stand. */
+/** A microphone outline in the manner of `PaperIcons.Mic`: a capsule in a cradle on a short stand. */
 private fun DrawScope.drawMic(color: Color, center: Offset) {
-    val stroke = 2.2.dp.toPx()
+    val stroke = 2.dp.toPx()
     val capsuleWidth = 10.dp.toPx()
     val capsuleHeight = 17.dp.toPx()
     val top = center.y - 14.dp.toPx()
@@ -443,7 +463,8 @@ private fun DrawScope.drawMic(color: Color, center: Offset) {
         color = color,
         topLeft = Offset(center.x - capsuleWidth / 2f, top),
         size = Size(capsuleWidth, capsuleHeight),
-        cornerRadius = CornerRadius(capsuleWidth / 2f)
+        cornerRadius = CornerRadius(capsuleWidth / 2f),
+        style = Stroke(width = stroke)
     )
     val cradle = 8.5.dp.toPx()
     drawArc(

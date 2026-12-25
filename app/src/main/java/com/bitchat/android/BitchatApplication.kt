@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import com.bitchat.android.language.LocalizedApplication
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorAppBackground
@@ -23,7 +24,7 @@ import javax.inject.Inject
  * Main application class for bitchat Android
  */
 @HiltAndroidApp
-class BitchatApplication : Application() {
+class BitchatApplication : LocalizedApplication() {
 
     @Inject lateinit var powerManager: Lazy<PowerManager>
     @Inject lateinit var torAppBackground: Lazy<TorAppBackground>
@@ -65,6 +66,9 @@ class BitchatApplication : Application() {
         // Bind :core:mesh's debug transport toggle port to phone-owned transports.
         debugSettingsManager.get().setTransportToggles(transportToggles.get())
 
+        // Registers the live video player with the shared mesh ingress before any packet arrives.
+        com.bitchat.android.features.video.LiveVideoManager.getInstance(this)
+
         // Initialize Tor first so any early network goes over Tor
         try {
             torManager.get().init(this)
@@ -99,7 +103,7 @@ class BitchatApplication : Application() {
         // Initialize theme preference
         ThemePreferenceManager.init(this)
 
-        // Initialize chat UI mode (matrix transcript vs bubbles)
+        // Initialize visual theme style (Paper vs Matrix)
         com.bitchat.android.ui.theme.ChatUiModeManager.init(this)
 
         // Initialize debug preference manager (persists debug toggles)
@@ -117,6 +121,9 @@ class BitchatApplication : Application() {
             com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
             com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }
+
+        // Keeps notices from the mesh board, must be there before any transport delivers or syncs them
+        com.bitchat.android.board.MeshBoardTraffic.store = com.bitchat.android.board.BoardStore.open(this)
 
         // Private groups must be listening before any transport delivers keys or messages
         try { com.bitchat.android.groups.GroupRuntime.getInstance(this).start() } catch (_: Exception) { }

@@ -22,24 +22,41 @@ object ScreenTransitions {
 
     fun push(layoutDirection: LayoutDirection): ContentTransform {
         val sign = directionSign(layoutDirection)
-        return (slideInHorizontally(
-            animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
-            initialOffsetX = { width -> sign * width }
-        ) + fadeIn(tween(EXIT_MS))) togetherWith (slideOutHorizontally(
-            animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
-            targetOffsetX = { width -> -sign * (width / 4) }
-        ) + fadeOut(tween(EXIT_MS)))
+        // Keep the top pushed page opaque and above the exiting screen so the two full-screen
+        // surfaces never double-expose through each other mid-slide.
+        return ContentTransform(
+            targetContentEnter = slideInHorizontally(
+                animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
+                initialOffsetX = { width -> sign * width }
+            ),
+            initialContentExit = slideOutHorizontally(
+                animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
+                targetOffsetX = { width -> -sign * (width / 4) }
+            ) + fadeOut(
+                animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
+                targetAlpha = 0.88f
+            ),
+            targetContentZIndex = 1f,
+        )
     }
 
     fun pop(layoutDirection: LayoutDirection): ContentTransform {
         val sign = directionSign(layoutDirection)
-        return (slideInHorizontally(
-            animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
-            initialOffsetX = { width -> -sign * (width / 4) }
-        ) + fadeIn(tween(EXIT_MS))) togetherWith (slideOutHorizontally(
-            animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
-            targetOffsetX = { width -> sign * width }
-        ) + fadeOut(tween(EXIT_MS)))
+        // Exiting top page stays opaque above the returning page as it slides away.
+        return ContentTransform(
+            targetContentEnter = slideInHorizontally(
+                animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
+                initialOffsetX = { width -> -sign * (width / 4) }
+            ) + fadeIn(
+                animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
+                initialAlpha = 0.88f
+            ),
+            initialContentExit = slideOutHorizontally(
+                animationSpec = tween(ENTER_MS, easing = FastOutSlowInEasing),
+                targetOffsetX = { width -> sign * width }
+            ),
+            targetContentZIndex = -1f,
+        )
     }
 
     fun rootFade(): ContentTransform =

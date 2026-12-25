@@ -1,5 +1,10 @@
 package com.bitchat.android.ui
 
+import kotlin.math.roundToInt
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.Composable
 import com.bitchat.android.geohash.GeohashChannelLevel
 import java.util.Locale
 import kotlin.math.pow
@@ -26,19 +31,16 @@ internal fun geohashMaxCoverageMeters(precision: Int): Double = when (precision)
     else -> if (precision <= 1) 5_000_000.0 else 1.19 * 0.25.pow((precision - 10).toDouble())
 }
 
-internal fun formatGeohashCoverage(
-    precision: Int,
-    preferMetersBelowKm: Boolean = false
-): String {
-    val maxMeters = geohashMaxCoverageMeters(precision)
-    val km = maxMeters / 1000.0
-    if (preferMetersBelowKm) {
-        return when {
-            km >= 100 -> "~${String.format(Locale.US, "%.0f", km)} km"
-            km >= 1 -> "~${String.format(Locale.US, "%.1f", km)} km"
-            else -> "~${String.format(Locale.US, "%.0f", maxMeters)} m"
-        }
+/** Roughly how far a cell of this precision reaches: `~5000 km`. */
+@Composable
+internal fun geohashCoverage(precision: Int): String {
+    val meters = geohashMaxCoverageMeters(precision)
+    val kilometers = meters / 1000.0
+    val distance = if (kilometers >= 1) {
+        val digits = if (kilometers >= 100) "%.0f" else "%.1f"
+        stringResource(R.string.crew_distance_kilometers, String.format(Locale.US, digits, kilometers))
+    } else {
+        stringResource(R.string.crew_distance_meters, meters.roundToInt())
     }
-    val formatted = if (km >= 100) String.format("%.0f", km) else String.format("%.1f", km)
-    return "~$formatted km"
+    return RtlBidiHelper.isolate("~$distance")
 }

@@ -1,30 +1,27 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.foundation.layout.heightIn
+import com.bitchat.android.ui.avatarInitial
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,13 +35,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
+import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.nostr.Bech32
 import com.bitchat.android.nostr.hexToByteArray
 import com.bitchat.android.nostr.placefeed.PlaceFeedAuthorTrust
@@ -52,13 +65,10 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostExpiry
-import com.bitchat.android.ui.AboutCardShape
-import com.bitchat.android.ui.AboutHorizontalPadding
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.pressScaleClickable
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
 
@@ -76,9 +86,9 @@ internal sealed interface PlaceFeedRoute {
 }
 
 /** Card geometry shared by feed cards, settings cards and the picker. */
-internal val PlaceFeedCardShape = RoundedCornerShape(16.dp)
-internal val PlaceFeedHorizontalPadding = 16.dp
-internal val PlaceFeedPillShape = RoundedCornerShape(999.dp)
+internal val PlaceFeedCardShape = PaperShapes.Card
+internal val PlaceFeedHorizontalPadding = PaperSpacing.Screen
+internal val PlaceFeedPillShape = PaperShapes.Pill
 
 /** Wall-clock seconds, re-emitted every 30 s so relative timestamps and expiry labels stay honest. */
 @Composable
@@ -95,30 +105,25 @@ internal fun rememberNowSeconds(): Long {
 @Composable
 internal fun relativeTimeLabel(createdAtSeconds: Long, nowSeconds: Long): String {
     val delta = (nowSeconds - createdAtSeconds).coerceAtLeast(0L)
-    return when {
-        delta < 60L -> stringResource(R.string.place_feed_time_now)
-        delta < 3_600L -> stringResource(R.string.place_feed_time_minutes, (delta / 60L).toInt())
-        delta < 86_400L -> stringResource(R.string.place_feed_time_hours, (delta / 3_600L).toInt())
-        else -> stringResource(R.string.place_feed_time_days, (delta / 86_400L).toInt())
-    }
+    return if (delta < 60L) stringResource(R.string.place_feed_time_now) else durationLabel(delta)
 }
 
-/** Compact remaining lifetime of an expiring post, e.g. `5h`. */
+/** Remaining lifetime of an expiring post, e.g. `22 h`. */
 @Composable
-internal fun remainingLabel(expiresAtSeconds: Long, nowSeconds: Long): String {
-    val remaining = (expiresAtSeconds - nowSeconds).coerceAtLeast(0L)
-    return when {
-        remaining < 3_600L -> stringResource(R.string.place_feed_time_minutes, (remaining / 60L).toInt().coerceAtLeast(1))
-        remaining < 86_400L -> stringResource(R.string.place_feed_time_hours, (remaining / 3_600L).toInt())
-        else -> stringResource(R.string.place_feed_time_days, (remaining / 86_400L).toInt())
-    }
+internal fun remainingLabel(expiresAtSeconds: Long, nowSeconds: Long): String =
+    durationLabel((expiresAtSeconds - nowSeconds).coerceAtLeast(60L))
+
+/** A length of time in its largest whole unit: `24 min`, `22 h`, `3 d`. A full day reads `24 h`. */
+@Composable
+private fun durationLabel(seconds: Long): String = when {
+    seconds < 3_600L -> stringResource(R.string.place_feed_time_minutes, (seconds / 60L).toInt())
+    seconds <= 86_400L -> stringResource(R.string.place_feed_time_hours, (seconds / 3_600L).toInt())
+    else -> stringResource(R.string.place_feed_time_days, (seconds / 86_400L).toInt())
 }
 
 @Composable
-internal fun PostExpiry.label(): String = when (this) {
-    PostExpiry.PERMANENT -> stringResource(R.string.place_feed_expiry_permanent)
-    else -> shortLabel
-}
+internal fun PostExpiry.label(): String =
+    durationSeconds?.let { durationLabel(it) } ?: stringResource(R.string.place_feed_expiry_permanent)
 
 @Composable
 internal fun PlaceFeedSort.label(): String = when (this) {
@@ -151,14 +156,15 @@ internal fun copyToClipboard(context: Context, label: String, text: String) {
 /** Stable author hue, shared with geohash chat so the same key keeps the same colour everywhere. */
 @Composable
 internal fun authorColor(pubkeyHex: String): Color =
-    colorForPeer(PeerIdentity.nostr(pubkeyHex), LocalBitchatPalette.current)
+    colorForPeer(PeerIdentity.nostr(pubkeyHex), LocalPaperPalette.current)
 
 /** Orange is reserved for the current user across the app; everyone else gets their hue. */
 @Composable
 internal fun authorTint(post: PlaceFeedPost, isOwn: Boolean): Color =
-    if (isOwn) LocalBitchatPalette.current.accentOrange else authorColor(post.pubkey)
+    if (isOwn) LocalPaperPalette.current.accentOrange else authorColor(post.pubkey)
 
-/** Initial-letter disc tinted with the author's hue, as in the people sheets. */
+
+/** Initial-letter disc in the author's hue: the identity colour is the only colour on it. */
 @Composable
 internal fun PlaceFeedAvatar(
     name: String,
@@ -169,72 +175,81 @@ internal fun PlaceFeedAvatar(
     Box(
         modifier = modifier
             .size(size)
-            .background(color.copy(alpha = 0.16f), CircleShape),
+            .background(color.copy(alpha = 0.14f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = name.trim().firstOrNull()?.uppercase() ?: "#",
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.SemiBold,
+            text = avatarInitial(name),
+            style = MaterialTheme.typography.titleMedium,
             fontSize = (size.value * 0.42f).sp,
             color = color
         )
     }
 }
 
-/** Trust mark shown after an author's name. Nothing at all for unknown authors. */
+/**
+ * Trust mark shown after an author's name, with the gap before it. Nothing at all for unknown
+ * authors, and for others until they are looked up.
+ */
 @Composable
 internal fun PlaceFeedTrustMark(trust: PlaceFeedAuthorTrust, size: Dp = 13.dp) {
+    PaperReveal(trust.takeIf { it != PlaceFeedAuthorTrust.NONE }, style = PaperRevealStyle.Inline) { shown ->
+        Box(Modifier.padding(start = 6.dp)) { TrustIcon(shown, size) }
+    }
+}
+
+@Composable
+private fun TrustIcon(trust: PlaceFeedAuthorTrust, size: Dp) {
+    val palette = LocalPaperPalette.current
     when (trust) {
+        // Verified is a positive, earned state: the one green on the author line.
         PlaceFeedAuthorTrust.VERIFIED -> Icon(
             imageVector = Icons.Filled.Verified,
             contentDescription = stringResource(R.string.place_feed_trust_verified),
-            tint = MaterialTheme.colorScheme.primary,
+            tint = palette.accentGreen,
             modifier = Modifier.size(size)
         )
         PlaceFeedAuthorTrust.FAVORITE -> Icon(
             painter = painterResource(R.drawable.ic_spec_star_filled),
             contentDescription = stringResource(R.string.place_feed_trust_favorite),
-            tint = LocalBitchatPalette.current.accentOrange,
+            tint = palette.ink,
             modifier = Modifier.size(size - 1.dp)
         )
         PlaceFeedAuthorTrust.NONE -> Unit
     }
 }
 
-/** Small uppercase metadata tag: `POW 12`, `TELEPORTED`, `FADES 5H`. */
-@Composable
-internal fun PlaceFeedTag(
-    text: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = text.uppercase(),
-            fontFamily = BitchatFontFamily,
-            fontSize = 9.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
-            color = color,
-            maxLines = 1
-        )
-    }
-}
-
-/** Corner radius of every Place Feed control, matching the About sheet's choice chips. */
-internal val PlaceFeedControlShape = RoundedCornerShape(10.dp)
+/** One part of a [PlaceFeedMetaLine]; [color] is null for the default faint ink. */
+internal class PlaceFeedMetaItem(val text: String, val color: Color? = null)
 
 /**
- * Quiet tonal chip used by the filter rail and the composer.
- *
- * No outline: resting chips sit on a neutral fill, the selected one picks up a soft primary
- * tint. Same tint-not-fill rule as the composer buttons, so a row of chips never shouts.
+ * Metadata that whispers: one small faint line joined by `·`
+ * (`You · PoW 12 · Disappears in 5 h`). Only states that carry meaning get a hue.
+ */
+@Composable
+internal fun PlaceFeedMetaLine(items: List<PlaceFeedMetaItem>, modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
+    val text = buildAnnotatedString {
+        items.forEachIndexed { index, item ->
+            if (index > 0) {
+                withStyle(SpanStyle(color = palette.inkFaint)) { append("  ·  ") }
+            }
+            withStyle(SpanStyle(color = item.color ?: palette.inkFaint)) { append(item.text) }
+        }
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+        modifier = modifier.easedTextHeight()
+    )
+}
+
+/** Corner radius of every Place Feed control: Soft Paper controls are pills. */
+internal val PlaceFeedControlShape = PaperShapes.Pill
+
+/**
+ * Selectable capsule used by the filter rail and the composer: the Soft Paper chip (a white pill
+ * lifted off the paper, ink when selected) with room for a drawable glyph and explicit semantics.
  */
 @Composable
 internal fun PlaceFeedChip(
@@ -245,31 +260,34 @@ internal fun PlaceFeedChip(
     @DrawableRes iconRes: Int? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    restingColor: Color = MaterialTheme.colorScheme.surface,
+    restingColor: Color? = null,
     role: Role = Role.Tab,
     onClickLabel: String? = null
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    val container by animateColorAsState(
-        targetValue = if (selected) colorScheme.primary.copy(alpha = 0.16f) else restingColor,
+    val palette = LocalPaperPalette.current
+    val resting = restingColor ?: palette.card
+    val container by animatePaperColorAsState(
+        targetValue = if (selected) palette.action else resting,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedChipFill"
     )
-    val content by animateColorAsState(
+    val content by animatePaperColorAsState(
         targetValue = when {
-            !enabled -> palette.textTertiary
-            selected -> colorScheme.primary
-            else -> colorScheme.onSurfaceVariant
+            !enabled -> palette.inkFaint
+            selected -> palette.onAction
+            else -> palette.ink
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedChipContent"
     )
+    // Only a white chip lifts; a chip on a coloured resting well or in ink sits flat.
+    val lifted = !selected && restingColor == null
     Row(
         modifier = modifier
-            .height(PlaceFeedChipHeight)
+            .heightIn(min = PlaceFeedChipHeight)
             .semantics {
                 if (role == Role.Tab) this.selected = selected
+                if (role == Role.Checkbox) this.toggleableState = ToggleableState(selected)
                 this.role = role
             }
             .pressScaleClickable(
@@ -278,102 +296,39 @@ internal fun PlaceFeedChip(
                 onClickLabel = onClickLabel,
                 pressedScale = 0.94f
             )
-            .background(container, PlaceFeedControlShape)
-            .padding(horizontal = 12.dp),
+            .paperSurface(
+                palette = palette,
+                shape = PlaceFeedControlShape,
+                color = container,
+                elevation = if (lifted) PaperElevation.Raised else PaperElevation.Flat
+            )
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (iconRes != null) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(14.dp)
-            )
+            PaperSwap(iconRes) { shown ->
+                Icon(
+                    painter = painterResource(shown),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
-        Text(
-            text = text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = content,
-            maxLines = 1
-        )
-    }
-}
-
-internal val PlaceFeedChipHeight = 32.dp
-
-/**
- * Equal-width choice bar: the About sheet's theme / layout picker, reused for every one-of-N
- * Place Feed setting so the two settings screens read as one system.
- */
-@Composable
-internal fun <T> PlaceFeedChoiceBar(
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        options.forEach { option ->
-            PlaceFeedChoice(
-                label = label(option),
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlaceFeedChoice(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val container by animateColorAsState(
-        targetValue = if (selected) colorScheme.primary else colorScheme.surfaceVariant,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "placeFeedChoiceFill"
-    )
-    val content by animateColorAsState(
-        targetValue = if (selected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "placeFeedChoiceLabel"
-    )
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        shape = PlaceFeedControlShape,
-        color = container
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
+        // The heavier text of a selected chip is also wider.
+        PaperSwap(text to selected) { (shown, isHeavy) ->
             Text(
-                text = label,
-                fontFamily = BitchatFontFamily,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                text = shown,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isHeavy) FontWeight.SemiBold else FontWeight.Medium,
                 color = content,
                 maxLines = 1
             )
@@ -381,79 +336,15 @@ private fun PlaceFeedChoice(
     }
 }
 
-/**
- * Centered state for loading, empty and error bodies.
- *
- * Every variant shares the same 48.dp leading disc, so swapping one state for another (loading
- * to empty, say) cross-fades in place instead of shifting the column.
- */
-@Composable
-internal fun PlaceFeedNotice(
-    title: String,
-    body: String?,
-    modifier: Modifier = Modifier,
-    @DrawableRes iconRes: Int = R.drawable.ic_spec_place_feed,
-    loading: Boolean = false,
-    action: (@Composable () -> Unit)? = null
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .background(colorScheme.surface, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = colorScheme.primary
-                )
-            } else {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = title,
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (loading) colorScheme.onSurfaceVariant else colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        if (!body.isNullOrBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = body,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-        if (action != null) {
-            Spacer(Modifier.height(16.dp))
-            action()
-        }
-    }
-}
+internal val PlaceFeedChipHeight = 34.dp
 
 /**
- * Settings-style section: uppercase label above a rounded card. Shared by settings and the
- * place picker so both match the About and location sheets.
+ * One-of-N choice: the Soft Paper segmented track (a sunken pill with the chosen option lifted as
+ * a white card), with real radio semantics on each option.
+ */
+/**
+ * Settings-style group: a mono section label over a white card, on the 16.dp screen margin with
+ * 20.dp between groups. Shared by settings and the place picker.
  */
 @Composable
 internal fun PlaceFeedSection(
@@ -461,26 +352,26 @@ internal fun PlaceFeedSection(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (label != null) {
-            Text(
-                text = label.uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
-                color = LocalBitchatPalette.current.textTertiary,
-                modifier = Modifier.padding(start = AboutHorizontalPadding, top = 24.dp, bottom = 8.dp)
-            )
-        }
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AboutHorizontalPadding),
-            shape = AboutCardShape,
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) { content() }
-        }
+    PaperGroup(
+        modifier = modifier.padding(
+            start = PaperSpacing.Screen,
+            end = PaperSpacing.Screen,
+            top = PaperSpacing.Group
+        ),
+        title = label
+    ) {
+        content()
     }
+}
+
+/** Width of a row's leading glyph; dividers inside a card start after it. */
+internal val PlaceFeedRowIconSize = PaperRowIconSlot
+
+/** Inset that lines a card divider up with the row text after the leading glyph. */
+internal val PlaceFeedRowDividerInset = PaperRowIconInset
+
+/** Hairline between rows of one card, starting under the row text. */
+@Composable
+internal fun PlaceFeedRowDivider(startInset: Dp = PlaceFeedRowDividerInset) {
+    PaperDivider(startInset = startInset)
 }

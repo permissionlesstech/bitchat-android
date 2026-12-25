@@ -1,10 +1,13 @@
 package com.bitchat.android.ui.walkie
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,8 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMotion
 import kotlin.math.pow
+import kotlinx.coroutines.currentCoroutineContext
 
 /**
  * How one voice looks on the river: its colour and the name on the flag planted at the start of
@@ -36,6 +40,85 @@ internal data class RiverVoiceStyle(
     val ghost: Boolean = false,
     val alpha: Float = 1f
 )
+
+/**
+ * Lets the name tags glide: they fade in and out, and move aside for a newer one instead of jumping
+ * there. Kept by stretch of a voice, whose ends move as it is spoken and scrolls away.
+ */
+internal class RiverTags {
+    /** A tag as last drawn. */
+    class Tag(val voice: Int, var oldestColumn: Long, var newestColumn: Long) {
+        var x = 0f
+            internal set
+        var alpha = 0f
+            internal set
+        internal var hasPlace = false
+        internal var isAside = false
+        internal var detour = 0f
+        internal var movedAtMs = 0L
+        internal var isSeen = true
+    }
+
+    private val tags = ArrayList<Tag>()
+    private var lastMs = 0L
+    private var isFirst = true
+
+    /** The system's animation speed; with 0 everything is at its place at once. */
+    var durationScale = 1f
+
+    /** Since the last frame. */
+    private var stepMs = 0L
+
+    /** To be called before the tags of a frame at [nowMs]. */
+    fun begin(nowMs: Long) {
+        stepMs = (nowMs - lastMs).coerceAtLeast(0L)
+        lastMs = nowMs
+        tags.forEach { it.isSeen = false }
+    }
+
+    /**
+     * The tag of [run], which belongs at [place], or nowhere for want of room when that is null.
+     * [isAside] says that it made way for a newer tag there.
+     */
+    fun tagOf(run: WalkieRiverBuffer.Run, place: Float?, isAside: Boolean): Tag {
+        val known = tags.firstOrNull {
+            !it.isSeen && it.voice == run.voice &&
+                it.oldestColumn <= run.newestColumn && it.newestColumn >= run.oldestColumn
+        }
+        val tag = known ?: Tag(run.voice, run.oldestColumn, run.newestColumn).also { tags += it }
+        tag.isSeen = true
+        tag.oldestColumn = run.oldestColumn
+        tag.newestColumn = run.newestColumn
+        val isInstant = isFirst || durationScale <= 0f
+        if (place != null) {
+            if (tag.hasPlace && tag.alpha > 0f && tag.isAside != isAside) {
+                tag.detour = tag.x - place
+                tag.movedAtMs = lastMs
+            } else if (!tag.hasPlace) {
+                tag.detour = 0f
+            }
+            val passed = (lastMs - tag.movedAtMs) / (BitchatMotion.STANDARD_MS * durationScale)
+            val left = if (isInstant || passed >= 1f) 0f else 1f - FastOutSlowInEasing.transform(passed)
+            tag.x = place + tag.detour * left
+            tag.isAside = isAside
+        }
+        tag.hasPlace = place != null
+        tag.alpha = when {
+            isInstant -> if (place != null) 1f else 0f
+            // Not by the time since the last frame, which is long after a pause.
+            known == null -> 0f
+            place != null -> tag.alpha + stepMs / (BitchatMotion.STANDARD_MS * durationScale)
+            else -> tag.alpha - stepMs / (BitchatMotion.QUICK_MS * durationScale)
+        }.coerceIn(0f, 1f)
+        return tag
+    }
+
+    /** To be called after the tags of a frame: forgets those that scrolled away. */
+    fun end() {
+        tags.removeAll { !it.isSeen }
+        isFirst = false
+    }
+}
 
 /** Width of one column (bar plus gap) on screen. */
 private val ColumnStep = 3.5.dp
@@ -71,11 +154,14 @@ internal fun WalkieRiver(
     idleAlpha: () -> Float = { 1f }
 ) {
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = remember {
-        TextStyle(fontFamily = BitchatFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
+    val labelStyle = remember(colors.nameFont) {
+        TextStyle(fontFamily = colors.nameFont, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
     }
-    val labelCache = remember { HashMap<String, TextLayoutResult>() }
-    val additive = colors.isDark
+    val labelCache = remember(labelStyle) { HashMap<String, TextLayoutResult>() }
+    val named = remember { HashSet<String>() }
+    val tags = remember(buffer) { RiverTags() }
+    LaunchedEffect(tags) { tags.durationScale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f }
+    val additive = colors.isDark && !colors.isFlat
 
     // Offscreen, so overlapping voices add up against each other rather than against the screen.
     Canvas(modifier = modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
@@ -105,6 +191,7 @@ internal fun WalkieRiver(
         // Column c's left edge: the newest column slides in from the right as time passes.
         fun xOf(column: Long): Float = right - ((now - column * buffer.columnMs) / columnMs) * step
 
+        tags.begin(now)
         val newest = buffer.newestColumn
         if (newest >= 0) {
             val blend = if (additive) BlendMode.Plus else BlendMode.SrcOver
@@ -157,8 +244,10 @@ internal fun WalkieRiver(
                 column--
             }
 
-            // One flag per stretch, newest first; a flag that would collide with a newer one waits.
+            // One flag per stretch, newest first. A flag that would collide with a newer one waits,
+            // unless it is the only name its speaker has on screen: then it moves aside.
             var occupiedLeft = Float.MAX_VALUE
+            named.clear()
             for (run in buffer.runs(oldestVisible, LABEL_MERGE_GAP)) {
                 val style = buffer.voiceKey(run.voice)?.let(styleOf) ?: continue
                 if (style.alpha <= 0f) continue
@@ -166,7 +255,6 @@ internal fun WalkieRiver(
                 val runLeft = xOf(run.oldestColumn)
                 if (runRight < left) continue
                 val ink = if (style.ghost) colors.ghost else style.color
-                val fade = style.alpha
 
                 // A ghost is struck through: a dashed line along the take that was thrown away.
                 if (style.ghost) {
@@ -174,7 +262,7 @@ internal fun WalkieRiver(
                     val dash = 3.dp.toPx()
                     while (dashX < runRight) {
                         drawRect(
-                            color = ink.copy(alpha = 0.9f * fade),
+                            color = ink.copy(alpha = 0.9f * style.alpha),
                             topLeft = Offset(dashX, mid - 0.5.dp.toPx()),
                             size = Size(minOf(dash, runRight - dashX), 1.dp.toPx())
                         )
@@ -186,9 +274,18 @@ internal fun WalkieRiver(
                 val padH = 6.dp.toPx()
                 val pillWidth = layout.size.width + padH * 2f
                 val pillHeight = layout.size.height + 3.dp.toPx()
-                val pillX = runLeft.coerceAtLeast(left).coerceAtMost((runRight - pillWidth).coerceAtLeast(left))
-                if (pillX + pillWidth > occupiedLeft - 4.dp.toPx()) continue
-                occupiedLeft = pillX
+                val ownX = runLeft.coerceAtLeast(left).coerceAtMost((runRight - pillWidth).coerceAtLeast(left))
+                val freeX = occupiedLeft - 4.dp.toPx() - pillWidth
+                val place = minOf(ownX, freeX)
+                val fits = place >= ownX || (style.label !in named && place >= left)
+                if (fits) {
+                    named += style.label
+                    occupiedLeft = place
+                }
+                val tag = tags.tagOf(run, place.takeIf { fits }, isAside = place < ownX)
+                if (tag.alpha <= 0f) continue
+                val pillX = tag.x
+                val fade = style.alpha * tag.alpha
                 val pillY = 4.dp.toPx()
 
                 // The stem: from the flag down to the top of the wave where the stretch begins.
@@ -202,7 +299,8 @@ internal fun WalkieRiver(
                 }
                 val stemBottom = mid - (stemLevel.pow(0.8f) * maxHeight * if (style.ghost) 0.3f else 0.5f) - 3.dp.toPx()
                 val stemTop = pillY + pillHeight
-                if (stemBottom > stemTop + 2.dp.toPx() && !style.ghost) {
+                val isAtStretch = stemX <= pillX + pillWidth
+                if (stemBottom > stemTop + 2.dp.toPx() && !style.ghost && isAtStretch) {
                     drawLine(
                         color = ink.copy(alpha = 0.6f * fade),
                         start = Offset(stemX, stemTop),
@@ -234,10 +332,21 @@ internal fun WalkieRiver(
             }
         }
 
+        tags.end()
+
         // "Now": a soft vertical light at the right edge, in the colour of whoever is on air.
         val accent = nowColor().let { it.copy(alpha = it.alpha * idle) }
         val nowX = right + 4.dp.toPx()
         val lineHalf = maxHeight / 2f + 6.dp.toPx()
+        if (colors.isFlat) {
+            drawRect(
+                color = accent.copy(alpha = accent.alpha * 0.35f),
+                topLeft = Offset(nowX - 0.75.dp.toPx(), mid - lineHalf),
+                size = Size(1.5.dp.toPx(), lineHalf * 2f)
+            )
+            drawCircle(accent, radius = 3.dp.toPx(), center = Offset(nowX, mid))
+            return@Canvas
+        }
         drawRect(
             brush = Brush.verticalGradient(
                 0f to Color.Transparent,

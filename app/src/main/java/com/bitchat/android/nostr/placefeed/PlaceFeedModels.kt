@@ -53,14 +53,13 @@ enum class PostingIdentityMode(val storageKey: String) {
  */
 enum class PostExpiry(
     val storageKey: String,
-    val durationSeconds: Long?,
-    val shortLabel: String
+    val durationSeconds: Long?
 ) {
-    HOURS_1("1h", 1L * 60 * 60, "1h"),
-    HOURS_6("6h", 6L * 60 * 60, "6h"),
-    HOURS_24("24h", 24L * 60 * 60, "24h"),
-    DAYS_7("7d", 7L * 24 * 60 * 60, "7d"),
-    PERMANENT("permanent", null, "∞");
+    HOURS_1("1h", 1L * 60 * 60),
+    HOURS_6("6h", 6L * 60 * 60),
+    HOURS_24("24h", 24L * 60 * 60),
+    DAYS_7("7d", 7L * 24 * 60 * 60),
+    PERMANENT("permanent", null);
 
     val isPermanent: Boolean get() = this == PERMANENT
 
@@ -93,6 +92,15 @@ enum class PlaceFeedState {
     CONNECTING,
     READY,
     NO_RELAYS
+}
+
+/** What went wrong last. The screen has the words for it. */
+enum class PlaceFeedError {
+    NO_RELAYS,
+    NOT_POSTED,
+    POW_TIMED_OUT,
+    REACTION_FAILED,
+    NOT_DELETED
 }
 
 /**

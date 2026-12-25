@@ -1,6 +1,9 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.CrewGroupPins
+import com.bitchat.android.groups.CrewMemberPin
+import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
@@ -38,7 +41,9 @@ internal data class ConversationSummary(
     /** Who wrote the previewed message. Set only for groups, and not for system notices. */
     val latestSenderName: String? = null,
     /** A group we were added to and have not opened yet. */
-    val isNewGroup: Boolean = false
+    val isNewGroup: Boolean = false,
+    /** Members of the group who ask for help right now, the latest first. */
+    val crewAlerts: List<CrewMemberPin> = emptyList()
 ) {
     /** False for a group nobody has written to yet. */
     val hasMessages: Boolean get() = group == null || latestActivityOrder != NO_MESSAGES
@@ -51,16 +56,15 @@ internal data class ConversationSummary(
 internal fun buildConversationSummaries(
     unreadConversationIDs: Set<String>,
     privateChats: Map<String, List<BitchatMessage>>,
-    currentUserIdentifiers: Set<String>,
+    myPeerID: String,
     canonicalize: (String) -> String,
     isMessageRead: (BitchatMessage) -> Boolean,
-    persistedUnreadCounts: Map<String, Int> = emptyMap()
+    persistedUnreadCounts: Map<String, Int> = emptyMap(),
+    /** Shown when no message or contact names the other side; never an internal ID. */
+    unnamedLabel: String = "Unknown"
 ): List<ConversationSummary> {
     if (privateChats.isEmpty()) return emptyList()
 
-    val currentUsers = currentUserIdentifiers
-        .filter(String::isNotBlank)
-        .mapTo(mutableSetOf()) { it.lowercase() }
     val unreadCanonicalIDs = unreadConversationIDs
         .mapTo(mutableSetOf()) { canonicalize(it).lowercase() }
     val unreadCountsByCanonicalID = persistedUnreadCounts.entries
@@ -89,14 +93,12 @@ internal fun buildConversationSummaries(
         if (messages.isEmpty()) return@mapNotNull null
 
         val latest = messages.maxWithOrNull(messageArrivalOrder) ?: return@mapNotNull null
-        fun isOutgoing(message: BitchatMessage): Boolean =
-            message.sender.lowercase() in currentUsers ||
-                message.senderPeerID?.lowercase() in currentUsers
+        fun isOutgoing(message: BitchatMessage): Boolean = message.isFromSelf(myPeerID)
 
         val preview = previewedMessage(messages, latest, ::isOutgoing)
 
         val incoming = messages.filterNot {
-            isOutgoing(it) || it.sender == "system"
+            isOutgoing(it) || it.isAppNotice
         }
         val latestIncoming = incoming.maxWithOrNull(messageArrivalOrder)
         val canonicalUnread = conversationID.lowercase() in unreadCanonicalIDs
@@ -119,10 +121,7 @@ internal fun buildConversationSummaries(
             ?.takeIf { it.isNotBlank() }
             ?: latest.recipientNickname
                 ?.takeIf { it.isNotBlank() }
-            ?: latest.sender.takeIf {
-                it.isNotBlank() && it !in currentUsers && it != "system"
-            }
-            ?: conversationID.take(12)
+            ?: unnamedLabel
 
         ConversationSummary(
             conversationID = conversationID,
@@ -158,18 +157,13 @@ internal fun buildGroupConversationSummaries(
     unreadConversationIDs: Set<String>,
     privateChats: Map<String, List<BitchatMessage>>,
     myPeerID: String,
-    myNickname: String,
-    persistedUnreadCounts: Map<String, Int> = emptyMap()
+    persistedUnreadCounts: Map<String, Int> = emptyMap(),
+    crewPins: Map<String, CrewGroupPins> = emptyMap(),
+    myFingerprint: String = ""
 ): List<ConversationSummary> = groups.map { group ->
     val conversationID = group.peerID
     val messages = privateChats[conversationID].orEmpty()
-    val memberIDs = group.members.mapTo(HashSet()) { it.fingerprint.take(GROUP_SENDER_ID_LENGTH) }
-
-    // Our own peer ID changes between sessions and members can share a nickname, so a nickname
-    // match only counts when no member is known by the sender's ID.
-    fun isOutgoing(message: BitchatMessage): Boolean =
-        message.senderPeerID.equals(myPeerID, ignoreCase = true) ||
-            (message.sender == myNickname && message.senderPeerID?.lowercase() !in memberIDs)
+    fun isOutgoing(message: BitchatMessage): Boolean = message.isFromSelf(myPeerID)
 
     val latest = messages.maxWithOrNull(messageArrivalOrder)
     val preview = latest?.let { previewedMessage(messages, it, ::isOutgoing, isGroup = true) }
@@ -191,8 +185,12 @@ internal fun buildGroupConversationSummaries(
         nostrPubkey = null,
         identityAliases = setOf(conversationID),
         group = group,
-        latestSenderName = preview?.sender?.takeUnless { it.isBlank() || it == "system" },
-        isNewGroup = conversationID in newGroupIDs
+        latestSenderName = preview?.takeUnless { it.isAppNotice }?.sender?.takeIf(String::isNotBlank),
+        isNewGroup = conversationID in newGroupIDs,
+        crewAlerts = crewPins[conversationID]?.let { pins ->
+            val members = group.members.mapTo(HashSet()) { it.fingerprint }
+            CrewRadarStore.urgent(pins.values.filter { it.fingerprint in members }, myFingerprint)
+        }.orEmpty()
     )
 }
 
@@ -317,11 +315,15 @@ private fun geohashNickname(
     return null
 }
 
-/** Pinned first, then by latest activity alone, so people and groups share one timeline. */
+/**
+ * A group where someone asks for help comes first, then what is pinned, then the rest by latest
+ * activity alone, so people and groups share one timeline.
+ */
 internal fun sortConversationSummaries(
     conversations: List<ConversationSummary>
 ): List<ConversationSummary> = conversations.sortedWith(
-    compareByDescending<ConversationSummary> { it.isPinned }
+    compareByDescending<ConversationSummary> { it.crewAlerts.firstOrNull()?.checkIn?.sentAtMs ?: 0L }
+        .thenByDescending { it.isPinned }
         .thenByDescending { it.latestMessageAt }
         .thenByDescending { it.latestActivityOrder }
         .thenBy { it.displayName.lowercase() }
@@ -334,7 +336,8 @@ private fun isNostrConversationKey(value: String): Boolean =
 private fun BitchatMessage.conversationPreview(): String {
     val preview = when (type) {
         // A reply previews what its author wrote, not the quote, as on iOS.
-        BitchatMessageType.Message -> com.bitchat.android.model.MessageReplyCodec.bodyOf(content)
+        BitchatMessageType.Message -> actionLineOf(this)
+            ?: com.bitchat.android.model.MessageReplyCodec.bodyOf(content)
         else -> mediaFileName
     }
     return preview
@@ -345,5 +348,3 @@ private fun BitchatMessage.conversationPreview(): String {
 
 private val CONVERSATION_PREVIEW_WHITESPACE = Regex("\\s+")
 private const val MAX_CONVERSATION_PREVIEW_LENGTH = 240
-/** Group messages carry this much of the author's fingerprint as their sender ID. */
-private const val GROUP_SENDER_ID_LENGTH = 16

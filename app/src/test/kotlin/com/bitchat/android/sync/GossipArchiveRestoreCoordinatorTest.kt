@@ -135,6 +135,27 @@ class GossipArchiveRestoreCoordinatorTest {
     }
 
     @Test
+    fun `restored messages of a peer without a visible name are named after its ID`() {
+        val nameless = syntheticIdentity(" \u200B", 0x71, 0x81)
+        val announce = signPacket(
+            announcePacket(nameless, baseNowMs - 5_000L), nameless.signingPrivateKey
+        )
+        val message = signPacket(
+            broadcastMessage(nameless.peerID, baseNowMs - 1_000L, "hello"),
+            nameless.signingPrivateKey
+        )
+
+        peerManager.clockMs = { baseNowMs }
+        createCoordinator(nowMs = AtomicLong(baseNowMs)).onPublicMessagesRestored(
+            GossipMessageArchive.ArchiveSnapshot(listOf(message), listOf(announce))
+        )
+
+        val name = "anon${nameless.peerID.take(4)}"
+        assertEquals(name, AppStateStore.publicMessages.value.single().sender)
+        assertEquals(name, peerManager.getHistoricalPeerInfo(nameless.peerID)!!.nickname)
+    }
+
+    @Test
     fun `fails closed on tampered signatures, missing keys, blocked peers, and key conflicts`() {
         val nowMs = AtomicLong(baseNowMs)
         peerManager.clockMs = { nowMs.get() }

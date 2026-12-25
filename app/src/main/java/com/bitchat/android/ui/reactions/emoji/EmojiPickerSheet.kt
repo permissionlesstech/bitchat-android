@@ -1,20 +1,13 @@
 package com.bitchat.android.ui.reactions.emoji
 
+import com.bitchat.android.ui.SearchField
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,36 +41,14 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.EmojiFlags
-import androidx.compose.material.icons.outlined.EmojiFoodBeverage
-import androidx.compose.material.icons.outlined.EmojiNature
-import androidx.compose.material.icons.outlined.EmojiObjects
-import androidx.compose.material.icons.outlined.EmojiPeople
-import androidx.compose.material.icons.outlined.EmojiSymbols
-import androidx.compose.material.icons.outlined.EmojiTransportation
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -89,9 +60,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -101,11 +70,11 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
@@ -114,22 +83,30 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -181,9 +158,7 @@ internal fun EmojiPicker(
     val catalog by produceState<EmojiCatalog?>(null, context) { value = loadCatalog(context) }
     val history = remember(context) { EmojiPickerHistory.from(context) }
     var query by rememberSaveable { mutableStateOf("") }
-    val gridState = rememberLazyGridState()
     val tones = remember { SkinTonePopupState() }
-    val scope = rememberCoroutineScope()
 
     // Read once per opening, so the grid does not reshuffle under the finger.
     val content = remember(catalog) {
@@ -193,7 +168,12 @@ internal fun EmojiPicker(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) null else catalog?.let { PickerContent.results(it.search(trimmed), history::preferredForm) }
     }
-    val shown = results ?: content
+    val isSearch = results != null
+    // The results start at their top, and so does everything after a search.
+    val gridState = remember(isSearch) { LazyGridState() }
+    val page = remember(content, results, query, gridState) {
+        (results ?: content)?.let { PickerPage(it, isSearch, query.trim(), gridState) }
+    }
 
     val pick: (String) -> Unit = { emoji ->
         tones.close()
@@ -202,42 +182,39 @@ internal fun EmojiPicker(
         onPick(emoji)
     }
 
-    LaunchedEffect(results != null) { gridState.scrollToItem(0) }
-
     Column(modifier.fillMaxWidth()) {
-        DragHandle()
-        EmojiSearchField(
+        // The sheet already draws its grip; leave a breath of paper under it.
+        Spacer(Modifier.height(10.dp))
+        SearchField(
             query = query,
             onQueryChange = {
                 tones.close()
                 query = it
             },
+            placeholder = stringResource(R.string.emoji_search_hint),
             onFocused = onSearchFocused,
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = PaperSpacing.Screen).testTag(EMOJI_SEARCH_TAG),
         )
-        AnimatedVisibility(
-            visible = results == null && content != null,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(tween(BitchatMotion.STANDARD_MS)),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(tween(BitchatMotion.STANDARD_MS)),
-        ) {
-            if (content != null) {
-                CategoryTabs(content = content, gridState = gridState, onSelect = tones::close)
-            }
+        PaperReveal(page?.takeIf { !it.isSearch }) {
+            CategoryTabs(content = it.content, gridState = it.gridState, onSelect = tones::close)
         }
-        if (shown != null) {
-            EmojiGrid(
-                content = shown,
-                isSearch = results != null,
-                query = query.trim(),
-                reactedWith = reactedWith,
-                gridState = gridState,
-                tones = tones,
-                onPick = pick,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        EmojiGrid(
+            page = page,
+            reactedWith = reactedWith,
+            tones = tones,
+            onPick = pick,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
+
+/** What is under the search field: every emoji, or what a search found. */
+private class PickerPage(
+    val content: PickerContent,
+    val isSearch: Boolean,
+    val query: String,
+    val gridState: LazyGridState,
+)
 
 // MARK: - Content
 
@@ -311,123 +288,12 @@ internal class PickerContent(
 
 // MARK: - Chrome
 
-private val GridPadding = 6.dp
+private val GridPadding = 10.dp
 private val CellMinSize = 46.dp
 private val EmojiSize = 28.dp
 
-@Composable
-private fun DragHandle() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(width = 32.dp, height = 4.dp)
-                .background(LocalBitchatPalette.current.inputOutline, CircleShape)
-        )
-    }
-}
-
-@Composable
-private fun EmojiSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onFocused: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalBitchatPalette.current
-    val colors = MaterialTheme.colorScheme
-    val focusManager = LocalFocusManager.current
-    var focused by remember { mutableStateOf(false) }
-    val outline by animateColorAsState(
-        if (focused) palette.inputOutlineFocused else palette.inputOutline,
-        tween(BitchatMotion.QUICK_MS),
-        label = "searchOutline",
-    )
-    val fill by animateColorAsState(
-        if (focused) palette.inputSurfaceFocused else palette.inputSurface,
-        tween(BitchatMotion.QUICK_MS),
-        label = "searchFill",
-    )
-    val textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)
-    val shape = RoundedCornerShape(12.dp)
-
-    BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        textStyle = textStyle,
-        cursorBrush = SolidColor(colors.primary),
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
-            imeAction = ImeAction.Search,
-        ),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .testTag(EMOJI_SEARCH_TAG)
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            },
-        decorationBox = { field ->
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .background(fill, shape)
-                    .border(1.dp, outline, shape)
-                    .padding(start = 10.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.Search,
-                    contentDescription = null,
-                    tint = palette.textTertiary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(stringResource(R.string.emoji_search_hint), style = textStyle, color = palette.textTertiary)
-                    }
-                    field()
-                }
-                AnimatedVisibility(
-                    visible = query.isNotEmpty(),
-                    enter = fadeIn(tween(BitchatMotion.QUICK_MS)) + scaleIn(initialScale = 0.6f),
-                    exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(targetScale = 0.6f),
-                ) {
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClickLabel = stringResource(R.string.cd_clear_search)) { onQueryChange("") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(20.dp)
-                                .background(colors.surfaceVariant, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.cd_clear_search),
-                                tint = palette.textTertiary,
-                                modifier = Modifier.size(13.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-    )
-}
+/** Your own reactions sit in a sunken well with a faint ink rim, like a key held down. */
+private val CellShape = RoundedCornerShape(14.dp)
 
 /**
  * One tab per section. The highlight follows the grid as it scrolls and jumps with a tap; while
@@ -439,8 +305,7 @@ private fun CategoryTabs(
     gridState: LazyGridState,
     onSelect: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val scope = rememberCoroutineScope()
     var tapped by remember(content) { mutableStateOf<Int?>(null) }
     val scrolled by remember(content, gridState) {
@@ -448,32 +313,36 @@ private fun CategoryTabs(
     }
     val selected = tapped ?: scrolled
 
-    Column {
+    // One sunken track, the current section lifted out of it as a small white card, the way
+    // segmented choices look everywhere else.
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp)
-            .height(34.dp)
+            .padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = 12.dp, bottom = 8.dp)
+            .height(48.dp)
+            .background(palette.sunken, PaperShapes.Pill)
+            .padding(horizontal = 4.dp)
     ) {
         val tabWidth = maxWidth / content.categories.size
-        val pillWidth = minOf(tabWidth - 2.dp, 36.dp)
         val pillX by animateDpAsState(
-            tabWidth * selected + (tabWidth - pillWidth) / 2,
+            tabWidth * selected,
             spring(dampingRatio = 0.82f, stiffness = 700f),
             label = "tabPill",
         )
         Box(
             Modifier
                 .offset { IntOffset(pillX.roundToPx(), 0) }
-                .size(pillWidth, 32.dp)
+                .size(tabWidth, maxHeight)
                 .align(Alignment.CenterStart)
-                .background(colors.primary.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                // A tab answers across the whole track; only its card keeps clear of the edge.
+                .padding(vertical = 4.dp)
+                .paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Raised)
         )
         Row(Modifier.fillMaxSize()) {
             content.categories.forEachIndexed { index, category ->
                 val isSelected = index == selected
-                val tint by animateColorAsState(
-                    if (isSelected) colors.primary else palette.textTertiary,
+                val tint by animatePaperColorAsState(
+                    if (isSelected) palette.ink else palette.inkFaint,
                     tween(BitchatMotion.QUICK_MS),
                     label = "tabTint",
                 )
@@ -485,7 +354,7 @@ private fun CategoryTabs(
                             selected = isSelected,
                             role = Role.Tab,
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = false, radius = 20.dp),
+                            indication = ripple(bounded = false, radius = 20.dp, color = palette.ink),
                         ) {
                             onSelect()
                             tapped = index
@@ -505,13 +374,11 @@ private fun CategoryTabs(
                         category.icon,
                         contentDescription = stringResource(category.title),
                         tint = tint,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }
         }
-    }
-    HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
     }
 }
 
@@ -519,11 +386,8 @@ private fun CategoryTabs(
 
 @Composable
 private fun EmojiGrid(
-    content: PickerContent,
-    isSearch: Boolean,
-    query: String,
+    page: PickerPage?,
     reactedWith: Set<String>,
-    gridState: LazyGridState,
     tones: SkinTonePopupState,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -550,47 +414,64 @@ private fun EmojiGrid(
             .onPlaced { tones.host = it }
     ) {
         val columns = ((maxWidth - GridPadding * 2) / CellMinSize).toInt().coerceIn(6, 10)
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            state = gridState,
-            userScrollEnabled = !tones.isOpen,
-            contentPadding = PaddingValues(
-                start = GridPadding,
-                end = GridPadding,
-                bottom = bottomInset + 16.dp,
-            ),
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag(EMOJI_GRID_TAG),
-        ) {
-            items(
-                content.items,
-                key = { it.key },
-                span = { if (it is PickerItem.Label) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-                contentType = { if (it is PickerItem.Label) 0 else 1 },
-            ) { item ->
-                when (item) {
-                    is PickerItem.Label -> SectionLabel(item, isSearch)
-                    is PickerItem.Cell -> EmojiCell(
-                        item = item,
-                        isMine = item.isIn(reactedWith),
-                        tones = tones,
-                        onPick = onPick,
+        PaperSwap(page, Modifier.fillMaxSize(), contentKey = { it?.isSearch }) { shown ->
+            // Of full size before there is anything to show, so that the emoji only fade in.
+            Box(Modifier.fillMaxSize()) {
+                if (shown == null) return@Box
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = shown.gridState,
+                    userScrollEnabled = !tones.isOpen,
+                    contentPadding = PaddingValues(
+                        start = GridPadding,
+                        end = GridPadding,
+                        bottom = bottomInset + 16.dp,
+                    ),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(EMOJI_GRID_TAG),
+                ) {
+                    items(
+                        shown.content.items,
+                        key = { it.key },
+                        span = { if (it is PickerItem.Label) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                        contentType = { if (it is PickerItem.Label) 0 else 1 },
+                    ) { item ->
+                        // Each letter finds others. Without a search nothing changes place.
+                        val motion = if (shown.isSearch) {
+                            Modifier.animateItem(
+                                fadeInSpec = tween(BitchatMotion.STANDARD_MS),
+                                placementSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                                fadeOutSpec = tween(BitchatMotion.QUICK_MS),
+                            )
+                        } else {
+                            Modifier
+                        }
+                        when (item) {
+                            is PickerItem.Label -> SectionLabel(item, shown.isSearch, motion)
+                            is PickerItem.Cell -> EmojiCell(
+                                item = item,
+                                isMine = item.isIn(reactedWith),
+                                tones = tones,
+                                onPick = onPick,
+                                modifier = motion,
+                            )
+                        }
+                    }
+                }
+
+                PaperReveal(
+                    shown.query.takeIf { shown.isSearch && shown.content.items.isEmpty() },
+                    Modifier.align(Alignment.TopCenter),
+                    PaperRevealStyle.Overlay,
+                ) { query ->
+                    PaperEmptyState(
+                        icon = PaperIcons.Search,
+                        title = stringResource(R.string.emoji_search_empty, query),
+                        modifier = Modifier.padding(top = 24.dp),
                     )
                 }
             }
-        }
-
-        if (isSearch && content.items.isEmpty()) {
-            Text(
-                stringResource(R.string.emoji_search_empty, query),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBitchatPalette.current.textTertiary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 48.dp, start = 24.dp, end = 24.dp),
-            )
         }
 
         // Emoji fade out under the gesture bar instead of being cut by it.
@@ -601,8 +482,8 @@ private fun EmojiGrid(
                 .height(bottomInset + 20.dp)
                 .background(
                     Brush.verticalGradient(
-                        0f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                        1f to MaterialTheme.colorScheme.background,
+                        0f to LocalPaperPalette.current.paper.copy(alpha = 0f),
+                        1f to LocalPaperPalette.current.paper,
                     )
                 )
         )
@@ -617,23 +498,21 @@ private fun PickerItem.Cell.isIn(reactions: Set<String>): Boolean =
         )
 
 @Composable
-private fun SectionLabel(label: PickerItem.Label, isSearch: Boolean) {
-    val palette = LocalBitchatPalette.current
+private fun SectionLabel(label: PickerItem.Label, isSearch: Boolean, modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
     val title = if (label.category == null) stringResource(R.string.emoji_search_results)
     else stringResource(label.category.title)
-    val primary = MaterialTheme.colorScheme.primary
     Text(
         text = buildAnnotatedString {
             append(title.uppercase())
-            if (isSearch) withStyle(SpanStyle(color = primary)) { append("  ${label.count}") }
+            if (isSearch) withStyle(SpanStyle(color = palette.ink)) { append("  ${label.count}") }
         },
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.8.sp,
-        color = palette.textTertiary,
+        style = PaperType.monoSection,
+        color = palette.inkFaint,
         maxLines = 1,
-        modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 6.dp),
+        modifier = modifier
+            .semantics { heading() }
+            .padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
     )
 }
 
@@ -647,8 +526,9 @@ private fun EmojiCell(
     isMine: Boolean,
     tones: SkinTonePopupState,
     onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
@@ -659,8 +539,6 @@ private fun EmojiCell(
     val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val hasVariants = item.choice.variants.isNotEmpty()
     val variantsLabel = stringResource(R.string.cd_emoji_variants)
-    val shape = RoundedCornerShape(12.dp)
-
     fun openVariants(): Boolean {
         val cell = placement[0]?.takeIf { it.isAttached } ?: return false
         val host = tones.host?.takeIf { it.isAttached } ?: return false
@@ -669,14 +547,14 @@ private fun EmojiCell(
     }
 
     Box(
-        Modifier
+        modifier
             .aspectRatio(1f)
             .padding(1.dp)
             .onPlaced { placement[0] = it }
             .then(
                 if (isMine) Modifier
-                    .background(colors.primaryContainer, shape)
-                    .border(1.5.dp, colors.primary, shape)
+                    .background(palette.sunken, CellShape)
+                    .border(1.dp, palette.ink.copy(alpha = 0.22f), CellShape)
                 else Modifier
             )
             .semantics(mergeDescendants = true) {
@@ -762,25 +640,30 @@ private fun EmojiGlyph(emoji: String, modifier: Modifier = Modifier, size: Dp = 
 
 @Composable
 private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
-    val choice = state.choice ?: return
+    val transition = updateTransition(state.choice, label = "tones")
+    val choice = transition.targetState ?: transition.currentState ?: return
     val layout = state.layout ?: return
-    val colors = MaterialTheme.colorScheme
+    val isOpen = transition.targetState != null
+    val appear = transition.animateFloat(
+        transitionSpec = {
+            if (targetState == null) tween(BitchatMotion.QUICK_MS)
+            else spring(dampingRatio = 0.72f, stiffness = 900f)
+        },
+        label = "tonesAppear",
+    ) { if (it == null) 0f else 1f }
+    val palette = LocalPaperPalette.current
     val density = LocalDensity.current
-    val appear = remember(choice) { Animatable(0f) }
-    LaunchedEffect(choice) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 900f)) }
-    BackHandler { state.close() }
+    BackHandler(enabled = isOpen) { state.close() }
 
     // A tap anywhere else closes it.
-    Box(
+    if (isOpen) Box(
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { state.close() } }
     )
     val bounds = layout.bounds
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = colors.surfaceVariant,
-        shadowElevation = 8.dp,
+    // A floating paper card, like the reaction bar it extends.
+    Box(
         modifier = Modifier
             .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
             .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })
@@ -790,7 +673,8 @@ private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
                 scaleX = 0.8f + 0.2f * progress
                 scaleY = 0.8f + 0.2f * progress
                 transformOrigin = TransformOrigin(layout.anchorFraction, if (layout.below) 0f else 1f)
-            },
+            }
+            .paperSurface(palette, PaperShapes.CardSmall, palette.card, PaperElevation.Floating),
     ) {
         Box {
             choice.variants.forEachIndexed { index, variant ->
@@ -810,12 +694,12 @@ private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
                         .clip(slotShape)
                         .then(
                             when {
-                                isHovered -> Modifier.background(colors.primaryContainer, slotShape)
-                                isCurrent -> Modifier.border(1.5.dp, colors.primary.copy(alpha = 0.7f), slotShape)
+                                isHovered -> Modifier.background(palette.sunken, slotShape)
+                                isCurrent -> Modifier.border(1.dp, palette.ink.copy(alpha = 0.35f), slotShape)
                                 else -> Modifier
                             }
                         )
-                        .clickable { onPick(variant) },
+                        .clickable(enabled = isOpen) { onPick(variant) },
                     contentAlignment = Alignment.Center,
                 ) {
                     EmojiGlyph(
@@ -834,16 +718,16 @@ private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
 
 private val EmojiCategory.icon: ImageVector
     get() = when (this) {
-        EmojiCategory.RECENT -> Icons.Outlined.Schedule
-        EmojiCategory.SMILEYS -> Icons.Outlined.EmojiEmotions
-        EmojiCategory.PEOPLE -> Icons.Outlined.EmojiPeople
-        EmojiCategory.ANIMALS -> Icons.Outlined.EmojiNature
-        EmojiCategory.FOOD -> Icons.Outlined.EmojiFoodBeverage
-        EmojiCategory.TRAVEL -> Icons.Outlined.EmojiTransportation
-        EmojiCategory.ACTIVITY -> Icons.Outlined.EmojiEvents
-        EmojiCategory.OBJECTS -> Icons.Outlined.EmojiObjects
-        EmojiCategory.SYMBOLS -> Icons.Outlined.EmojiSymbols
-        EmojiCategory.FLAGS -> Icons.Outlined.EmojiFlags
+        EmojiCategory.RECENT -> PaperIcons.Clock
+        EmojiCategory.SMILEYS -> PaperIcons.Smile
+        EmojiCategory.PEOPLE -> PaperIcons.PersonStanding
+        EmojiCategory.ANIMALS -> PaperIcons.Leaf
+        EmojiCategory.FOOD -> PaperIcons.Utensils
+        EmojiCategory.TRAVEL -> PaperIcons.Car
+        EmojiCategory.ACTIVITY -> PaperIcons.Trophy
+        EmojiCategory.OBJECTS -> PaperIcons.Lightbulb
+        EmojiCategory.SYMBOLS -> PaperIcons.Heart
+        EmojiCategory.FLAGS -> PaperIcons.Flag
     }
 
 private val EmojiCategory.title: Int

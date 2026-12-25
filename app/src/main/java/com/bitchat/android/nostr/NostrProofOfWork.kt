@@ -208,14 +208,14 @@ object NostrProofOfWork {
      * Get a human-readable description of the estimated mining time
      * @param difficulty The target difficulty
      * @param hashesPerSecond Estimated hashes per second (default: 100,000)
-     * @return Human-readable time estimate
+     * @return Human-readable time estimate, or null when it is under a second
      */
-    fun estimateMiningTime(difficulty: Int, hashesPerSecond: Int = 100_000): String {
+    fun estimateMiningTime(difficulty: Int, hashesPerSecond: Int = 100_000): String? {
         val estimatedHashes = estimateWork(difficulty)
         val estimatedSeconds = estimatedHashes / hashesPerSecond
         
         return when {
-            estimatedSeconds < 1 -> "< 1 second"
+            estimatedSeconds < 1 -> null
             estimatedSeconds < 60 -> "${estimatedSeconds}s"
             estimatedSeconds < 3600 -> "${estimatedSeconds / 60}m ${estimatedSeconds % 60}s"
             estimatedSeconds < 86400 -> "${estimatedSeconds / 3600}h ${(estimatedSeconds % 3600) / 60}m"

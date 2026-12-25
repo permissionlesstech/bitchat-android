@@ -1,16 +1,20 @@
 package com.bitchat.android.ui.session
 
-import android.util.Log
+import kotlinx.coroutines.flow.asStateFlow
+import android.view.accessibility.AccessibilityManager
+import android.os.Build
+import com.bitchat.android.ui.unknownPersonLabel
+import android.app.Application
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.CrewGroupPins
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.ConversationAliasResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DeletedPrivateConversation
 import com.bitchat.android.services.SeenMessageStore
@@ -50,19 +54,38 @@ private data class ConversationLiveIdentityState(
     val geohashNicknames: Map<String, String>
 )
 
+private data class GroupListState(
+    val groups: List<BitchatGroup>,
+    val newGroupIDs: Set<String>,
+    val addedAtMs: Map<String, Long>,
+    val crewPins: Map<String, CrewGroupPins>
+)
+
+/** What the Messages screen has to tell about a chat that was deleted. */
+internal sealed interface ConversationDeletionNotice {
+    /** The chat is gone but can still be brought back. */
+    class Deleted(
+        val displayName: String,
+        val deletion: DeletedPrivateConversation
+    ) : ConversationDeletionNotice
+
+    data object DeleteFailed : ConversationDeletionNotice
+    data object RestoreFailed : ConversationDeletionNotice
+}
+
 /**
  * Owns the reactive list of direct and group conversations, disconnect grace window, drafts, pin/mute/read
  * flags, and delete/undo operations.
  */
 @ActivityRetainedScoped
 class ConversationDirectory @Inject constructor(
+    private val application: Application,
     private val state: ChatState,
     private val privateChatManager: PrivateChatManager,
     private val notificationManager: NotificationManager,
     private val conversationListPreferences: ConversationListPreferences,
     private val seenMessageStore: SeenMessageStore,
     private val contactFavorites: ContactFavorites,
-    private val geohashSession: GeohashSession,
     private val privateChatSession: PrivateChatSession,
     private val groupRuntime: GroupRuntime,
     private val meshAccess: MeshAccess,
@@ -71,6 +94,7 @@ class ConversationDirectory @Inject constructor(
     companion object {
         private const val TAG = "ConversationDirectory"
         private const val CONVERSATION_DISCONNECT_GRACE_MS = 3_000L
+        internal const val UNDO_TIMEOUT_MS = 10_000L
     }
 
     private val scope get() = sessionScope.scope
@@ -78,6 +102,12 @@ class ConversationDirectory @Inject constructor(
     private val conversationPresenceRemovalJobs = mutableMapOf<String, Job>()
     private val conversationDirectoryRevision = MutableStateFlow(0L)
     private var favoriteRelationshipListenerRegistered = false
+
+    private val _deletionNotice = MutableStateFlow<ConversationDeletionNotice?>(null)
+    /** Kept here rather than by the screen, so Undo survives a rotation. */
+    internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
+        _deletionNotice.asStateFlow()
+    private var deletionNoticeTimeout: Job? = null
 
     private val favoriteRelationshipChangeListener = object : FavoritesChangeListener {
         override fun onFavoriteChanged(noiseKeyHex: String) {
@@ -119,10 +149,9 @@ class ConversationDirectory @Inject constructor(
     private val baseConversations = combine(
         state.unreadPrivateMessages,
         state.privateChats,
-        state.nickname,
         conversationLiveIdentityState,
         AppStateStore.unreadPrivateMessageCounts
-    ) { unreadConversationIDs, chats, currentNickname, liveIdentity, unreadCounts ->
+    ) { unreadConversationIDs, chats, liveIdentity, unreadCounts ->
         val connectedPeerByIdentity = buildMap {
             liveIdentity.connectedPeerIDs.forEach { peerID ->
                 val identities = runCatching {
@@ -139,13 +168,14 @@ class ConversationDirectory @Inject constructor(
                 GroupIds.isGroup(it)
             },
             privateChats = chats.filterKeys { !GroupIds.isGroup(it) },
-            currentUserIdentifiers = setOf(currentNickname, meshAccess.myPeerID),
+            myPeerID = meshAccess.myPeerID,
             canonicalize = ContactDirectory::canonicalConversationId,
             isMessageRead = { message ->
                 AppStateStore.isPrivateMessageRead(message.id) ||
                     seenMessageStore.hasBeenReadLocally(message.id)
             },
-            persistedUnreadCounts = unreadCounts
+            persistedUnreadCounts = unreadCounts,
+            unnamedLabel = unknownPersonLabel(application)
         ).map { summary ->
             val resolution = ContactDirectory.resolve(summary.conversationID)
             val resolvedNostrPubkey = summary.nostrPubkey
@@ -204,13 +234,13 @@ class ConversationDirectory @Inject constructor(
             groupRuntime.groups,
             groupRuntime.unseenGroupIDs,
             groupRuntime.groupAddedAtMs,
-            ::Triple
+            groupRuntime.crewPins,
+            ::GroupListState
         ),
         state.unreadPrivateMessages,
         state.privateChats,
-        state.nickname,
         AppStateStore.unreadPrivateMessageCounts
-    ) { (groups, newGroupIDs, addedAtMs), unreadIDs, chats, nickname, unreadCounts ->
+    ) { (groups, newGroupIDs, addedAtMs, crewPins), unreadIDs, chats, unreadCounts ->
         buildGroupConversationSummaries(
             groups = groups,
             newGroupIDs = newGroupIDs,
@@ -218,8 +248,9 @@ class ConversationDirectory @Inject constructor(
             unreadConversationIDs = unreadIDs,
             privateChats = chats,
             myPeerID = meshAccess.myPeerID,
-            myNickname = nickname,
-            persistedUnreadCounts = unreadCounts
+            persistedUnreadCounts = unreadCounts,
+            crewPins = crewPins,
+            myFingerprint = if (crewPins.isEmpty()) "" else meshAccess.unified.getIdentityFingerprint()
         )
     }
 
@@ -253,6 +284,7 @@ class ConversationDirectory @Inject constructor(
         observeConversationPresenceWithDisconnectGrace()
         observeConversationDisplayNames()
         sessionScope.addOnCleared {
+            _deletionNotice.value?.let(::dismissDeletionNotice)
             if (favoriteRelationshipListenerRegistered) {
                 runCatching {
                     FavoritesPersistenceService.shared.removeListener(
@@ -332,7 +364,70 @@ class ConversationDirectory @Inject constructor(
         }
     }
 
-    suspend fun deletePrivateConversation(
+    /** Deletes a direct chat at once and offers for a while to bring it back. */
+    internal fun deleteWithUndo(conversationID: String, displayName: String) {
+        // Only the latest deletion can be undone.
+        _deletionNotice.value?.let(::dismissDeletionNotice)
+        scope.launch {
+            val deletion = deletePrivateConversation(conversationID)
+            showDeletionNotice(
+                if (deletion == null) ConversationDeletionNotice.DeleteFailed
+                else ConversationDeletionNotice.Deleted(displayName, deletion)
+            )
+        }
+    }
+
+    internal fun undoDeletion(notice: ConversationDeletionNotice.Deleted) {
+        if (!takeDeletionNotice(notice)) return
+        scope.launch {
+            if (!restoreDeletedConversation(notice.deletion)) {
+                AppStateStore.finishConversationDeletion(notice.deletion)
+                showDeletionNotice(ConversationDeletionNotice.RestoreFailed)
+            }
+        }
+    }
+
+    /** Ends the offer to undo, which is when the chat's photos, voice notes and files go. */
+    internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) {
+        if (!takeDeletionNotice(notice)) return
+        if (notice is ConversationDeletionNotice.Deleted) {
+            AppStateStore.finishConversationDeletion(notice.deletion)
+        }
+    }
+
+    /** Drops a deleted chat for good, for the panic wipe, which removes its files itself. */
+    fun clearDeletionNotice() {
+        _deletionNotice.value?.let(::takeDeletionNotice)
+    }
+
+    private fun showDeletionNotice(notice: ConversationDeletionNotice) {
+        deletionNoticeTimeout?.cancel()
+        _deletionNotice.value = notice
+        deletionNoticeTimeout = scope.launch {
+            delay(undoTimeoutMs())
+            dismissDeletionNotice(notice)
+        }
+    }
+
+    private fun takeDeletionNotice(notice: ConversationDeletionNotice): Boolean {
+        if (_deletionNotice.value !== notice) return false
+        _deletionNotice.value = null
+        deletionNoticeTimeout?.cancel()
+        return true
+    }
+
+    /** Longer for people who asked Android for more time to act. */
+    private fun undoTimeoutMs(): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return UNDO_TIMEOUT_MS
+        val accessibility = application.getSystemService(AccessibilityManager::class.java)
+            ?: return UNDO_TIMEOUT_MS
+        return accessibility.getRecommendedTimeoutMillis(
+            UNDO_TIMEOUT_MS.toInt(),
+            AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
+        ).toLong()
+    }
+
+    private suspend fun deletePrivateConversation(
         peerOrConversationID: String
     ): DeletedPrivateConversation? {
         val canonicalID = ContactDirectory.canonicalConversationId(peerOrConversationID)
@@ -384,7 +479,7 @@ class ConversationDirectory @Inject constructor(
         return deletion
     }
 
-    suspend fun restoreDeletedConversation(deletion: DeletedPrivateConversation): Boolean {
+    private suspend fun restoreDeletedConversation(deletion: DeletedPrivateConversation): Boolean {
         val restored = withContext(Dispatchers.IO) {
             AppStateStore.restoreDeletedConversation(deletion)
         }
@@ -433,70 +528,27 @@ class ConversationDirectory @Inject constructor(
         conversationListPreferences.togglePinned(conversationID)
     }
 
+    val mutedConversationIDs: StateFlow<Set<String>> = conversationListPreferences.muted
+
+    fun isConversationMuted(conversationID: String): Boolean =
+        conversationListPreferences.isMuted(conversationID)
+
     fun toggleConversationMuted(conversationID: String) {
         conversationListPreferences.toggleMuted(conversationID)
     }
 
+    val conversationDrafts: StateFlow<Map<String, String>> = conversationListPreferences.drafts
+
     fun conversationDraft(conversationID: String?): String =
         conversationID
+            ?.takeIf { conversationDrafts.value.isNotEmpty() }
             ?.let(ContactDirectory::canonicalConversationId)
             ?.lowercase()
-            ?.let(conversationListPreferences.drafts.value::get)
+            ?.let(conversationDrafts.value::get)
             .orEmpty()
 
     fun setConversationDraft(conversationID: String?, text: String) {
         if (conversationID.isNullOrBlank()) return
         conversationListPreferences.setDraft(conversationID, text)
-    }
-
-    fun openLatestUnreadPrivateChat(): String? {
-        return try {
-            val unreadKeys = state.getUnreadPrivateMessagesValue()
-            if (unreadKeys.isEmpty()) return null
-
-            val me = state.getNicknameValue() ?: meshAccess.myPeerID
-            val chats = state.getPrivateChatsValue()
-
-            var bestKey: String? = null
-            var bestTime: Long = Long.MIN_VALUE
-
-            unreadKeys.forEach { key ->
-                val list = chats[key]
-                if (!list.isNullOrEmpty()) {
-                    val latestIncoming = list.lastOrNull { it.sender != me }
-                    val candidateTime = (latestIncoming ?: list.last()).timestamp.time
-                    if (candidateTime > bestTime) {
-                        bestTime = candidateTime
-                        bestKey = key
-                    }
-                }
-            }
-
-            val targetKey = bestKey ?: unreadKeys.firstOrNull() ?: return null
-            val openPeer = if (targetKey.startsWith("nostr_")) {
-                geohashSession.ensureGeohashDMSubscriptionForConversation(targetKey)
-                targetKey
-            } else {
-                val mesh = meshAccess.unified
-                val canonical = ConversationAliasResolver.resolveCanonicalPeerID(
-                    selectedPeerID = targetKey,
-                    connectedPeers = state.getConnectedPeersValue(),
-                    meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                    nostrPubHexForAlias = { alias ->
-                        com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
-                            ?: GeohashAliasRegistry.get(alias)
-                    },
-                    findNoiseKeyForNostr = { key ->
-                        FavoritesPersistenceService.shared.findNoiseKey(key)
-                    }
-                )
-                canonical ?: targetKey
-            }
-            privateChatSession.showSheet(openPeer)
-            openPeer
-        } catch (e: Exception) {
-            Log.w(TAG, "openLatestUnreadPrivateChat failed: ${e.message}")
-            null
-        }
     }
 }

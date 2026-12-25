@@ -1,10 +1,7 @@
 package com.bitchat.android.ui.debug
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,16 +24,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperRevealEach
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.diagnostics.DebugSettingsManager
-import com.bitchat.android.ui.SheetRowHorizontal
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 
 internal enum class TrafficGrouping { OVERALL, DEVICE, PEER }
 
@@ -170,11 +166,11 @@ internal fun TrafficChart(
     highlightedKey: String?,
     onToggleHighlight: (String) -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     val shown = split ?: overall
     val keys = shown.series.keys.sorted()
     val colors = keys.associateWith { key ->
-        val base = if (key == OVERALL_KEY) colorScheme.primary else colorFor(key)
+        val base = if (key == OVERALL_KEY) palette.action else colorFor(key)
         // A highlighted key can fall silent and leave the chart; then nothing is dimmed.
         if (highlightedKey == null || highlightedKey !in keys || highlightedKey == key) base
         else base.copy(alpha = 0.25f)
@@ -183,15 +179,13 @@ internal fun TrafficChart(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = SheetRowHorizontal, vertical = 12.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.ink,
                 modifier = Modifier.weight(1f)
             )
             Text(
@@ -199,14 +193,12 @@ internal fun TrafficChart(
                     R.string.debug_traffic_rate_fmt,
                     overall.series[OVERALL_KEY]?.last() ?: 0
                 ),
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.primary
+                style = PaperType.monoValue,
+                color = palette.ink
             )
         }
         Spacer(Modifier.height(2.dp))
-        DebugCaption(
+        DebugMono(
             stringResource(
                 R.string.debug_traffic_counts_long_fmt,
                 overall.lastMinute[OVERALL_KEY] ?: 0,
@@ -217,34 +209,33 @@ internal fun TrafficChart(
         Spacer(Modifier.height(4.dp))
         TrafficBars(keys = keys, series = shown.series, colors = colors)
 
-        if (split != null) {
-            keys.forEach { key ->
-                TrafficLegendRow(
-                    color = colors.getValue(key),
-                    name = nameFor(key),
-                    rate = split.series.getValue(key).last(),
-                    lastMinute = split.lastMinute[key] ?: 0,
-                    total = split.totals[key] ?: 0L,
-                    onClick = { onToggleHighlight(key) }
-                )
-            }
+        val legend = if (split == null) emptyList() else keys.map { key ->
+            TrafficLegendEntry(
+                key = key,
+                color = colors.getValue(key),
+                name = nameFor(key),
+                rate = split.series.getValue(key).last(),
+                lastMinute = split.lastMinute[key] ?: 0,
+                total = split.totals[key] ?: 0L
+            )
+        }
+        PaperRevealEach(legend, itemKey = { it.key }, container = { rows -> Column { rows() } }) { entry ->
+            TrafficLegendRow(entry, onClick = { onToggleHighlight(entry.key) })
         }
     }
 }
 
 @Composable
 private fun TrafficBars(keys: List<String>, series: Map<String, List<Int>>, colors: Map<String, Color>) {
-    val baseline = MaterialTheme.colorScheme.outline
+    val baseline = LocalPaperPalette.current.hairline
     val stackTotals = List(TRAFFIC_WINDOW) { i -> keys.sumOf { series.getValue(it)[i] } }
     val peak = stackTotals.max()
 
     // Always laid out, so the card keeps its height when traffic starts and stops.
     Text(
         text = stringResource(R.string.debug_traffic_peak_fmt, peak),
-        fontFamily = BitchatFontFamily,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        color = LocalBitchatPalette.current.textTertiary,
+        style = PaperType.monoLabel,
+        color = LocalPaperPalette.current.inkFaint,
         textAlign = TextAlign.End,
         modifier = Modifier.fillMaxWidth()
     )
@@ -280,16 +271,19 @@ private fun TrafficBars(keys: List<String>, series: Map<String, List<Int>>, colo
     }
 }
 
+/** What the legend says about one key. A row on its way out goes on showing it. */
+private data class TrafficLegendEntry(
+    val key: String,
+    val color: Color,
+    val name: String,
+    val rate: Int,
+    val lastMinute: Int,
+    val total: Long
+)
+
 @Composable
-private fun TrafficLegendRow(
-    color: Color,
-    name: String,
-    rate: Int,
-    lastMinute: Int,
-    total: Long,
-    onClick: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
+private fun TrafficLegendRow(entry: TrafficLegendEntry, onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -297,28 +291,22 @@ private fun TrafficLegendRow(
             .padding(top = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .background(color, RoundedCornerShape(2.dp))
-        )
+        PaperDot(color = entry.color, size = 10.dp)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = name,
-                fontFamily = BitchatFontFamily,
-                fontSize = 13.sp,
-                color = colorScheme.onSurface,
+                text = entry.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            DebugCaption(stringResource(R.string.debug_traffic_counts_fmt, lastMinute, total))
+            DebugMono(stringResource(R.string.debug_traffic_counts_fmt, entry.lastMinute, entry.total))
         }
         Text(
-            text = stringResource(R.string.debug_traffic_rate_fmt, rate),
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            color = colorScheme.onSurfaceVariant
+            text = stringResource(R.string.debug_traffic_rate_fmt, entry.rate),
+            style = PaperType.monoValue,
+            color = palette.inkMuted
         )
     }
 }

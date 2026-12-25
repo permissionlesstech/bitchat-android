@@ -8,32 +8,23 @@ import com.bitchat.android.ui.theme.ChatVisualTokens
 /**
  * Consecutive-message grouping for the chat surface.
  *
- * The redesign suppresses the `@sender` label on runs of messages from the same author so the
- * eye only has to register a name when the speaker actually changes. The transcript uses one
- * consistent item rhythm; new groups get their additional separation from the visible sender
- * row's own top padding.
+ * Suppresses the `@sender` label on runs of messages from the same author so the eye only has
+ * to register a name when the speaker actually changes. Cards in a run sit tight together
+ * ([GROUPED_SPACING]); a new speaker or time gap opens up with [NEW_GROUP_SPACING].
  */
 object MessageGrouping {
 
-    /** Space above the first message of a group (i.e. one that renders its sender label). */
-    val NEW_GROUP_SPACING: Dp = ChatVisualTokens.MessageItemSpacing
+    /** Space above the first message of a run (one that renders its sender label). */
+    val NEW_GROUP_SPACING: Dp = ChatVisualTokens.PaperNewRunSpacing
 
-    /** Space above a continuation message inside an existing group. */
-    val GROUPED_SPACING: Dp = ChatVisualTokens.MessageItemSpacing
-
-    /** Gap between the sender label and the first line of the body. */
-    val SENDER_TO_BODY_SPACING: Dp = ChatVisualTokens.SenderToBodySpacing
-
-    /** Top inset inside a visible sender row. */
-    val SENDER_TOP_PADDING: Dp = ChatVisualTokens.SenderTopPadding
+    /** Space above a continuation message inside an existing run. */
+    val GROUPED_SPACING: Dp = ChatVisualTokens.PaperGroupedSpacing
 
     /**
      * Messages further apart than this always start a new group, even from the same sender:
      * a reply an hour later is a new thought, not a continuation.
      */
     const val GROUPING_WINDOW_MS: Long = 5 * 60 * 1000L
-
-    private const val SYSTEM_SENDER = "system"
 
     /**
      * Whether [current] should be rendered as a continuation of [previous], hiding its sender
@@ -46,9 +37,9 @@ object MessageGrouping {
     fun shouldGroup(previous: BitchatMessage?, current: BitchatMessage): Boolean {
         if (previous == null) return false
 
-        // System/action lines never participate in grouping in either direction: they are
-        // narration, and folding a real message into them would attribute it to "system".
-        if (previous.sender == SYSTEM_SENDER || current.sender == SYSTEM_SENDER) return false
+        // App notices and action lines never participate in grouping in either direction: they are
+        // narration, and folding a real message into them would attribute it to the app.
+        if (isNarration(previous) || isNarration(current)) return false
 
         // Never group across the public/private boundary or between different channels.
         if (previous.isPrivate != current.isPrivate) return false
@@ -74,6 +65,9 @@ object MessageGrouping {
             previous.sender == current.sender
         }
     }
+
+    private fun isNarration(message: BitchatMessage): Boolean =
+        message.isAppNotice || actionLineOf(message) != null
 
     /** Top padding for a message given whether it continues the previous author's run. */
     fun topSpacingFor(isGrouped: Boolean, isFirstInList: Boolean): Dp = when {

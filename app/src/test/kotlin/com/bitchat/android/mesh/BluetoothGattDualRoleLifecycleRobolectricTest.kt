@@ -39,6 +39,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -107,7 +108,9 @@ class BluetoothGattDualRoleLifecycleRobolectricTest {
         permissionManager = mock {
             on { hasBluetoothPermissions() } doReturn true
         }
-        val powerManager = mock<PowerManager>()
+        val powerManager = mock<PowerManager> {
+            on { profile } doReturn PowerManager.getInstance(RuntimeEnvironment.getApplication()).profile
+        }
         tracker = BluetoothConnectionTracker(scope, powerManager)
         clientManager = BluetoothGattClientManager(
             context = context,
@@ -126,6 +129,7 @@ class BluetoothGattDualRoleLifecycleRobolectricTest {
             delegate = delegate,
             myPeerID = LOCAL_PEER_ID
         )
+        assertTrue(clientManager.start())
     }
 
     @After
@@ -364,6 +368,7 @@ class BluetoothGattDualRoleLifecycleRobolectricTest {
 
         val gatt = mock<BluetoothGatt> {
             on { device } doReturn remoteDevice
+            on { writeDescriptor(any()) } doReturn true
         }
         val descriptor = mock<BluetoothGattDescriptor>()
         val characteristic = mock<BluetoothGattCharacteristic> {

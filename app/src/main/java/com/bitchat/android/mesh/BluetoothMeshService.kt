@@ -1,5 +1,10 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.board.MeshBoardTraffic
+import com.bitchat.android.ui.appStrings
+import com.bitchat.android.ui.notice
+import com.bitchat.android.favorites.FavoriteControlMessage
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
@@ -147,8 +152,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             broadcastNoiseHandshake(peerID, handshakeData)
         }
     )
-    private data class VoiceFrameRequest(val recipientPeerID: String?, val payload: ByteArray)
-    private val voiceFrameQueue = Channel<VoiceFrameRequest>(capacity = 128)
+    /** Live voice and live video share one best-effort, drop-when-full send queue. */
+    private data class LiveFrameRequest(val recipientPeerID: String?, val payload: ByteArray, val isVideo: Boolean)
+    private val liveFrameQueue = Channel<LiveFrameRequest>(capacity = 512)
+    private val liveFrameQueueDepth = java.util.concurrent.atomic.AtomicInteger(0)
     private lateinit var gossipSyncManager: GossipSyncManager
     // Service-level notification manager for background (no-UI) DMs
     private val serviceNotificationManager = com.bitchat.android.service.notifications.NotificationManager(
@@ -183,9 +190,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     
     init {
         serviceScope.launch {
-            for (request in voiceFrameQueue) dispatchVoiceFrame(request)
+            for (request in liveFrameQueue) {
+                liveFrameQueueDepth.decrementAndGet()
+                dispatchLiveFrame(request)
+            }
         }
         Log.i(TAG, "Initializing BluetoothMeshService for peer=$myPeerID")
+        LiveMediaLinkBoost.applier = { high -> connectionManager.setLinkPriority(high) }
         VerificationService.configure(encryptionService)
         setupDelegates()
         messageHandler.packetProcessor = packetProcessor
@@ -255,7 +266,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     com.bitchat.android.sync.GossipArchiveRestoreCoordinator
                         .loadBlockedFingerprints(context)
                 }
-            )
+            ),
+            boardPacketsProvider = { MeshBoardTraffic.store?.syncCandidates().orEmpty() }
         )
 
         com.bitchat.android.service.MeshServiceHolder.setGossipManager(gossipSyncManager) { packet ->
@@ -281,6 +293,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     override fun send(packet: RoutedPacket) {
         if (!isBleTransportEnabled()) return
         if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet.packet, myPeerID, ::isDirectBlePeer)) return
+        val isLiveVideo = packet.liveMedia || packet.packet.type == MessageType.VIDEO_FRAME.value
+        if (isLiveVideo && connectionManager.deepestLinkBacklog() >= 12) {
+            // Never let a high-rate Wi-Fi Aware stream overflow BLE's GATT send queue.
+            return
+        }
         connectionManager.broadcastPacket(packet)
     }
 
@@ -291,10 +308,18 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     }
 
     override fun sendToPeer(peerID: String, packet: BitchatPacket) {
-        if (!isBleTransportEnabled()) return
-        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectBlePeer)) return
+        if (!maySendToPeer(packet)) return
         connectionManager.sendPacketToPeer(peerID, packet)
     }
+
+    override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket) {
+        if (!maySendToPeer(packet)) return
+        connectionManager.sendBulkToPeer(peerID, packet)
+    }
+
+    private fun maySendToPeer(packet: BitchatPacket): Boolean =
+        isBleTransportEnabled() &&
+            !NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectBlePeer)
 
     private fun broadcastRoutedPacket(routed: RoutedPacket): Boolean {
         if (!isBleTransportEnabled()) return false
@@ -338,6 +363,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 val published = if (isActive) peerIDs else emptyList()
                 // Update process-wide state first
                 try { com.bitchat.android.services.AppStateStore.setTransportPeers("BLE", published) } catch (_: Exception) { }
+                publishDirectPeers()
                 try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(published) } catch (_: Exception) { }
                 // Then notify UI delegate if attached
                 delegate?.didUpdatePeerList(published)
@@ -393,7 +419,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 )
                 // Sign the handshake response
                 val signedPacket = signPacketBeforeBroadcast(responsePacket)
-                broadcastRoutedPacket(RoutedPacket(signedPacket))
+                if (isDirectBlePeer(peerID)) {
+                    if (isBleTransportEnabled()) connectionManager.broadcastPacket(RoutedPacket(signedPacket))
+                } else {
+                    broadcastRoutedPacket(RoutedPacket(signedPacket))
+                }
             }
             
             override fun getPeerInfo(peerID: String): PeerInfo? {
@@ -595,14 +625,15 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 // reply/mention notifications via the service-owned manager.
                 if (delegate == null) {
                     if (
-                        message.isPrivate && message.sender != "system" &&
+                        message.isPrivate && !message.isAppNotice &&
                         com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
                     ) {
                         try {
                             val senderPeerID = message.senderPeerID
                             if (senderPeerID != null) {
                                 val nick = try { peerManager.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                                val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
+                                val preview = com.bitchat.android.service.notifications.NotificationTextUtils
+                                    .buildPrivateMessagePreview(message, context.messagePreviewLabels())
                                 serviceNotificationManager.setAppBackgroundState(true)
                                 serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
                             }
@@ -686,6 +717,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             override fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
+
+            override fun favoriteNotice(
+                control: FavoriteControlMessage,
+                peerName: String,
+                weFavoriteThem: Boolean
+            ): String = control.notice(peerName, weFavoriteThem, context.appStrings())
 
             override fun onPeerFavoritedUs(
                 conversationID: String,
@@ -803,6 +840,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)
+
+            override fun handleVideoFrame(routed: RoutedPacket): Boolean =
+                messageHandler.handlePublicVideoFrame(routed)
             
             override suspend fun handleLeave(routed: RoutedPacket) {
                 messageHandler.handleLeave(routed)
@@ -1224,39 +1264,62 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray) {
         if (payload.isEmpty()) return
-        voiceFrameQueue.trySend(VoiceFrameRequest(recipientPeerID, payload.copyOf()))
+        if (liveFrameQueue.trySend(LiveFrameRequest(recipientPeerID, payload.copyOf(), isVideo = false)).isSuccess) {
+            liveFrameQueueDepth.incrementAndGet()
+        }
     }
 
-    private fun dispatchVoiceFrame(request: VoiceFrameRequest) {
+    fun liveSendBacklog(): Int = connectionManager.deepestLinkBacklog() + liveFrameQueueDepth.get().coerceAtLeast(0)
+
+    fun liveSendPacketBudget(recipientPeerID: String?): Int =
+        connectionManager.bleLivePacketBudget(isBroadcast = recipientPeerID == null)
+
+    fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {
+        if (payload.isEmpty()) return
+        if (liveFrameQueue.trySend(LiveFrameRequest(recipientPeerID, payload.copyOf(), isVideo = true)).isSuccess) {
+            liveFrameQueueDepth.incrementAndGet()
+        }
+    }
+
+    private fun dispatchLiveFrame(request: LiveFrameRequest) {
         try {
             val recipientPeerID = request.recipientPeerID
-            val packet = if (recipientPeerID == null) {
-                BitchatPacket(
+            if (recipientPeerID == null) {
+                val packet = BitchatPacket(
                     version = 1u,
-                    type = MessageType.VOICE_FRAME.value,
+                    type = if (request.isVideo) MessageType.VIDEO_FRAME.value else MessageType.VOICE_FRAME.value,
                     senderID = hexStringToByteArray(myPeerID),
                     recipientID = SpecialRecipients.BROADCAST,
                     timestamp = System.currentTimeMillis().toULong(),
                     payload = request.payload,
-                    ttl = MAX_TTL
+                    ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else MAX_TTL
                 )
+                broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet), liveMedia = true))
             } else {
                 if (!encryptionService.hasEstablishedSession(recipientPeerID)) return
-                val plaintext = NoisePayload(NoisePayloadType.VOICE_FRAME, request.payload).encode()
+                val innerType = if (request.isVideo) NoisePayloadType.VIDEO_FRAME else NoisePayloadType.VOICE_FRAME
+                val plaintext = NoisePayload(innerType, request.payload).encode()
                 val ciphertext = encryptionService.encrypt(plaintext, recipientPeerID)
-                BitchatPacket(
+                // Noise AEAD already authenticates DM live media; skip redundant outer Ed25519 signature.
+                val packet = BitchatPacket(
                     version = 1u,
                     type = MessageType.NOISE_ENCRYPTED.value,
                     senderID = hexStringToByteArray(myPeerID),
                     recipientID = hexStringToByteArray(recipientPeerID),
                     timestamp = System.currentTimeMillis().toULong(),
                     payload = ciphertext,
-                    ttl = MAX_TTL
+                    ttl = if (request.isVideo) com.bitchat.android.util.AppConstants.LIVE_VIDEO_TTL_HOPS else MAX_TTL
                 )
+                val routed = RoutedPacket(packet, liveMedia = true)
+                // Never bridge direct BLE Noise live media to another transport's Noise session.
+                if (isDirectBlePeer(recipientPeerID)) {
+                    if (isBleTransportEnabled()) connectionManager.broadcastPacket(routed)
+                } else {
+                    broadcastRoutedPacket(routed)
+                }
             }
-            broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet)))
         } catch (e: Exception) {
-            Log.w(TAG, "Live voice frame send failed: ${e.message}")
+            Log.w(TAG, "Live frame send failed: ${e.message}")
         }
     }
 
@@ -1279,7 +1342,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             PrivateMediaBuildOutcome.AwaitingPeerState ->
                 PrivateMediaPreparation.AwaitingPeerState
             is PrivateMediaBuildOutcome.Rejected ->
-                PrivateMediaPreparation.Rejected(outcome.reason)
+                PrivateMediaPreparation.Rejected(outcome.reason, outcome.cause)
             is PrivateMediaBuildOutcome.Ready -> {
                 val built = outcome.built
                 val routed = RoutedPacket(
@@ -1484,6 +1547,15 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             recipientPeerID,
             "group key update"
         )
+    }
+
+    fun sendBoardPayload(payload: ByteArray): Boolean {
+        val packet = signPacketBeforeBroadcast(
+            MeshBoardTraffic.createPacket(payload, hexStringToByteArray(myPeerID), MAX_TTL)
+        )
+        if (!MeshBoardTraffic.receive(packet, System.currentTimeMillis())) return false
+        serviceScope.launch { broadcastRoutedPacket(RoutedPacket(packet)) }
+        return true
     }
 
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) {
@@ -1698,14 +1770,22 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     /**
      * Collect up to 10 direct neighbors for gossip TLV.
      */
+    /** Tell the app which verified peers have a Bluetooth link right now. */
+    private fun publishDirectPeers(): Set<String> {
+        val direct = if (isActive) {
+            peerManager.getVerifiedPeers().filter { it.value.isDirectConnection }.keys.toSet()
+        } else {
+            emptySet()
+        }
+        try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers("BLE", direct) } catch (_: Exception) { }
+        return direct
+    }
+
     private fun getDirectPeerIDsForGossip(): List<String> {
         return try {
-            // Prefer verified peers that are currently marked as direct
-            val verified = peerManager.getVerifiedPeers()
-            val direct = verified.filter { it.value.isDirectConnection }.keys.toSet()
-            // Publish this transport's direct peers and gossip the cross-transport union so a
-            // node connected via multiple transports advertises a complete neighbor list.
-            try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers("BLE", direct) } catch (_: Exception) { }
+            // Gossip the cross-transport union so a node connected via multiple transports
+            // advertises a complete neighbor list.
+            val direct = publishDirectPeers()
             val union = try {
                 com.bitchat.android.services.AppStateStore.getDirectPeers().ifEmpty { direct }
             } catch (_: Exception) { direct }
@@ -1784,6 +1864,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         val info = peerManager.getPeerInfo(peerID) ?: return null
         return if (isActive) info else info.copy(isConnected = false, isDirectConnection = false)
     }
+
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = peerManager.getHistoricalPeerInfo(peerID)
 
     /**
      * Update peer information with verification data

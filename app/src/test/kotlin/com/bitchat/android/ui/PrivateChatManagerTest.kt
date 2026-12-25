@@ -61,7 +61,8 @@ class PrivateChatManagerTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = dataManager,
-            noiseSessionDelegate = mock()
+            noiseSessionDelegate = mock(),
+            strings = EnglishStrings
         )
     }
 
@@ -108,7 +109,8 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
-            trackUnreadMessages = false
+            trackUnreadMessages = false,
+            strings = EnglishStrings
         )
         val message = BitchatMessage(
             id = "background-nostr-message",
@@ -214,7 +216,8 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
-            hasReadReceiptBeenSent = { it == oldMessage.id }
+            hasReadReceiptBeenSent = { it == oldMessage.id },
+            strings = EnglishStrings
         )
         state.setNickname("bob")
         state.setPrivateChats(mapOf(conversationID to listOf(oldMessage, unreadMessage)))
@@ -265,7 +268,7 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `blockPeer cancels pending outbox messages for blocked peer while preserving other peers`() {
+    fun `blockPeer cancels outbox messages and removes public messages of blocked peer while preserving other peers`() {
         val app = RuntimeEnvironment.getApplication()
         val blockedKey = ByteArray(32) { 0x31 }
         val otherKey = ByteArray(32) { 0x32 }
@@ -301,6 +304,15 @@ class PrivateChatManagerTest {
         )
         PeerFingerprintManager.getInstance().storeFingerprintForPeer(blockedPeerID, blockedKey)
 
+        val blockedFingerprint = ContactIdentityResolver.fingerprintHex(blockedKey)
+        AppStateStore.setConversationRepositoryForTest(null) {
+            it.senderPeerID == blockedPeerID && dataManager.isUserBlocked(blockedFingerprint)
+        }
+        listOf(blockedPeerID, otherPeerID).forEach { peerID ->
+            AppStateStore.addPublicMessage(
+                BitchatMessage(sender = "x", content = peerID, timestamp = Date(), senderPeerID = peerID)
+            )
+        }
         val outboxFile = File(app.cacheDir, "pcm-block-outbox-${UUID.randomUUID()}.sealed")
         try {
             MessageRouter.disableSchedulerForTesting = true
@@ -321,7 +333,12 @@ class PrivateChatManagerTest {
 
             assertTrue(manager.blockPeer(blockedPeerID, meshService))
             assertEquals(1, router.pendingMessageCount())
+            assertEquals(
+                listOf(otherPeerID),
+                AppStateStore.publicMessages.value.mapNotNull { it.senderPeerID }
+            )
         } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
             outboxFile.delete()
             File(outboxFile.path + ".tmp").delete()
         }
@@ -357,6 +374,21 @@ class PrivateChatManagerTest {
     }
 
     @Test
+    fun `blocking from a screen leaves no notice in the chat`() {
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(ByteArray(32) { 0x46 })
+        val meshService = mock<MeshService>()
+        whenever(meshService.getPeerNicknames()).thenReturn(emptyMap())
+
+        assertTrue(manager.blockPeer(contactID, meshService, announces = false))
+        assertTrue(manager.isPeerBlocked(contactID))
+        assertTrue(manager.unblockPeer(contactID, meshService, announces = false))
+
+        assertFalse(manager.isPeerBlocked(contactID))
+        assertTrue(state.getMessagesValue().isEmpty())
+        assertTrue(state.getPrivateChatsValue().isEmpty())
+    }
+
+    @Test
     fun `unblockPeerByNickname resolves offline contact conversation ID symmetrically`() {
         val offlineKey = ByteArray(32) { 0x55 }
         val fingerprint = ContactIdentityResolver.fingerprintHex(offlineKey)
@@ -368,11 +400,11 @@ class PrivateChatManagerTest {
         whenever(meshService.getPeerInfo(contactID)).thenReturn(null)
 
         // Block offline contact (no PeerFingerprintManager mapping).
-        assertTrue(manager.blockPeerByNickname("offline-peer", meshService))
+        assertTrue(manager.blockPeerByNickname("offline-peer", meshService) { manager.blockPeer(it, meshService) })
         assertTrue(dataManager.isUserBlocked(fingerprint))
 
         // Unblock by nickname MUST also resolve fingerprint via resolvePeerFingerprint.
-        assertTrue(manager.unblockPeerByNickname("offline-peer", meshService))
+        assertTrue(manager.unblockPeerByNickname("offline-peer", meshService) { manager.unblockPeer(it, meshService) })
         assertFalse(dataManager.isUserBlocked(fingerprint))
     }
 

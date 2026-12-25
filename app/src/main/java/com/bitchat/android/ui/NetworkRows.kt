@@ -1,14 +1,13 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
+import java.util.Date
 import android.text.format.DateUtils
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,64 +15,84 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperCardSlice
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 
-/** Aligns rows and labels of the network sheet with its title. */
-internal val NetworkHorizontalPadding = 16.dp
-private val AvatarGutter = 14.dp
+private val AvatarGutter = 12.dp
+
+/** Height of a row with a single line: a 44dp avatar with 8dp above and below. */
+private val NetworkRowMinHeight = 60.dp
+
+/** Rules between avatar-led rows start under the name, past the avatar. */
+internal val NetworkRowDividerInset = PaperSpacing.Card + PeerAvatarSize + AvatarGutter
+
+/** One list item of the network sheet: a slice of its section's card, with a rule above it. */
+@Composable
+internal fun NetworkCardRow(
+    isFirst: Boolean,
+    isLast: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    PaperCardSlice(isFirst = isFirst, isLast = isLast, modifier = modifier) {
+        Column {
+            if (!isFirst) PaperDivider(startInset = NetworkRowDividerInset)
+            content()
+        }
+    }
+}
 
 /**
  * The one row layout of the network sheet: an avatar, a [title] line and optional [details].
- *
- * Rows run edge to edge without cards or dividers, so that the avatars alone set the rhythm of
- * a long list.
+ * Avatars share one slot, so names line up across the whole sheet. What comes and goes in the
+ * [details] brings its own gap to the rest.
  */
 @Composable
 internal fun NetworkRow(
     avatar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    verticalPadding: Dp = 8.dp,
+    minHeight: Dp = NetworkRowMinHeight,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
@@ -89,99 +108,67 @@ internal fun NetworkRow(
         modifier = modifier
             .fillMaxWidth()
             .then(interaction)
-            .padding(horizontal = NetworkHorizontalPadding, vertical = verticalPadding),
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = minHeight)
+            .padding(horizontal = PaperSpacing.Card, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AvatarGutter)
     ) {
-        // One slot for every avatar size, so that names line up across the whole sheet.
-        Box(modifier = Modifier.width(ConversationAvatarSize)) { avatar() }
-        Spacer(modifier = Modifier.width(AvatarGutter))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        Box(modifier = Modifier.width(PeerAvatarSize), contentAlignment = Alignment.Center) { avatar() }
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = title
             )
-            if (details != null) {
+            PaperReveal(details) { shown ->
                 Row(
+                    modifier = Modifier.padding(top = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    content = details
+                    content = shown
                 )
             }
         }
     }
 }
 
-/** A name, its disambiguating [suffix], and glyphs for what we know about the person. */
+/** A name and its disambiguating [suffix]. */
 @Composable
 internal fun RowScope.NetworkName(
     name: String,
     suffix: String = "",
     isEmphasized: Boolean = false,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    isVerified: Boolean = false,
-    isFavorite: Boolean = false,
-    theyFavoritedUs: Boolean = false
+    color: Color = LocalPaperPalette.current.ink,
+    /** Mono for a piece of an ID, sans for words. */
+    suffixStyle: TextStyle = PaperType.monoValue
 ) {
-    val palette = LocalBitchatPalette.current
-    val style = MaterialTheme.typography.bodyLarge.copy(
-        fontWeight = if (isEmphasized) FontWeight.Bold else FontWeight.Medium
-    )
-    Row(modifier = Modifier.weight(1f, fill = false)) {
+    Row(
+        modifier = Modifier.weight(1f, fill = false),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             text = name,
-            style = style,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = if (isEmphasized) FontWeight.SemiBold else FontWeight.Medium
+            ),
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
-        if (suffix.isNotEmpty()) {
-            Text(text = suffix, style = style, color = palette.textTertiary, maxLines = 1)
+        PaperReveal(suffix.takeIf { it.isNotEmpty() }, style = PaperRevealStyle.Inline) { shown ->
+            Text(
+                text = shown,
+                style = suffixStyle,
+                color = LocalPaperPalette.current.inkFaint,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 2.dp)
+            )
         }
     }
-    if (isVerified) {
-        Icon(
-            imageVector = Icons.Filled.Verified,
-            contentDescription = stringResource(R.string.fingerprint_verified_label),
-            modifier = Modifier.size(14.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-    }
-    if (isFavorite || theyFavoritedUs) {
-        Icon(
-            painter = painterResource(
-                if (isFavorite) R.drawable.ic_spec_star_filled else R.drawable.ic_spec_star
-            ),
-            contentDescription = stringResource(
-                if (isFavorite) R.string.cd_favorite else R.string.cd_favorited_you
-            ),
-            modifier = Modifier.size(13.dp),
-            tint = palette.accentOrange
-        )
-    }
-}
-
-@Composable
-internal fun RowScope.NetworkDetail(
-    text: String,
-    color: Color = MaterialTheme.colorScheme.onSurfaceVariant
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f)
-    )
 }
 
 /**
- * How a reachable person can be reached: a green transport while they are in range, or a grey
+ * How a reachable person can be reached: a green transport while they are in range, or a purple
  * globe while they are only reachable over Nostr. Everyone else gets no badge.
  */
 @Composable
@@ -190,6 +177,7 @@ internal fun ReachabilityBadge(
     isWifiAware: Boolean,
     isDirect: Boolean
 ) {
+    val palette = LocalPaperPalette.current
     Icon(
         painter = painterResource(
             conversationTransportIcon(
@@ -204,9 +192,8 @@ internal fun ReachabilityBadge(
             isWifiAware = isWifiAware,
             isDirect = isDirect
         ),
-        modifier = Modifier.size(13.dp),
-        tint = if (isConnected) MaterialTheme.colorScheme.primary
-        else LocalBitchatPalette.current.textTertiary
+        modifier = Modifier.size(12.dp),
+        tint = if (isConnected) palette.accentGreen else palette.accentPurple
     )
 }
 
@@ -226,28 +213,45 @@ internal fun reachabilityDescription(
     }
 )
 
-/** Someone we have not written with yet. [showsReachability] adds a line saying it in words. */
+/** What is typed but not sent to [conversationID]. Empty when nothing is. */
+@Composable
+internal fun rememberConversationDraft(viewModel: ChatViewModel, conversationID: String): String {
+    val drafts by viewModel.conversationDrafts.collectAsStateWithLifecycle()
+    return remember(drafts, conversationID) { viewModel.conversationDraft(conversationID).trim() }
+}
+
+/** Says that a [draft] waits in this person's chat. */
+@Composable
+internal fun RowScope.DraftPreview(draft: String) {
+    Text(
+        text = stringResource(R.string.conversation_draft_preview, draft),
+        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        color = LocalPaperPalette.current.accentOrange,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f)
+    )
+}
+
+/** Someone we have not written with yet, perhaps with a [draft] waiting. */
 @Composable
 internal fun NetworkPersonRow(
     person: NetworkPerson,
+    draft: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showsReachability: Boolean = false
+    modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val name = splitSuffix(person.displayName).first
-    // People out of range lose their identity color, so they read as inactive at a glance.
-    val color = if (person.isConnected) {
-        colorForPeer(PeerIdentity.mesh(person.peerID), palette)
-    } else {
-        palette.textTertiary
-    }
     NetworkRow(
         avatar = {
             PeerAvatar(
                 name = name,
-                color = color,
-                size = if (showsReachability) ConversationAvatarSize else PersonAvatarSize,
+                color = colorForPeer(PeerIdentity.mesh(person.peerID), palette),
+                isFavorite = person.isFavorite,
+                theyFavoritedUs = person.theyFavoritedUs,
+                isVerified = person.isVerified,
+                isOffline = !person.isConnected,
                 badge = if (!person.isConnected && !person.isReachableOverNostr) null else {
                     {
                         ReachabilityBadge(
@@ -261,15 +265,17 @@ internal fun NetworkPersonRow(
         },
         modifier = modifier,
         onClick = onClick,
-        details = if (!showsReachability) null else {
+        // The badge says how someone in range is connected. Words are for those who are not.
+        details = if (person.isConnected && draft.isEmpty()) null else {
             {
-                NetworkDetail(
-                    reachabilityDescription(
-                        isConnected = person.isConnected,
+                if (draft.isNotEmpty()) DraftPreview(draft) else PeerPresenceLabel(
+                    text = reachabilityDescription(
+                        isConnected = false,
                         isReachableOverNostr = person.isReachableOverNostr,
-                        isWifiAware = person.isWifiAware,
-                        isDirect = person.isDirect
-                    )
+                        isWifiAware = false,
+                        isDirect = false
+                    ),
+                    dotColor = if (person.isReachableOverNostr) palette.accentPurple else palette.inkFaint
                 )
             }
         }
@@ -277,84 +283,47 @@ internal fun NetworkPersonRow(
         NetworkName(
             name = truncateNickname(name),
             suffix = person.suffix,
-            isVerified = person.isVerified,
-            isFavorite = person.isFavorite,
-            theyFavoritedUs = person.theyFavoritedUs
+            color = if (person.isConnected) palette.ink else palette.inkMuted
         )
     }
 }
 
-/** Quiet heading between the parts of the network sheet. */
+/**
+ * Mono label above a section's card, with a rolling [count] and, for sections that say how people
+ * got here, a [dotColor].
+ */
 @Composable
-internal fun NetworkSectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = NetworkHorizontalPadding)
-            .padding(top = 24.dp, bottom = 8.dp)
-            .semantics { heading() }
-    )
-}
-
-@Composable
-internal fun NetworkSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+internal fun NetworkSectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    count: Int? = null,
+    countDescription: String? = null,
+    dotColor: Color? = null
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-        cursorBrush = SolidColor(colorScheme.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    val palette = LocalPaperPalette.current
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = NetworkHorizontalPadding, vertical = 8.dp)
-    ) { field ->
-        Row(
-            modifier = Modifier
-                .background(colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
-                .defaultMinSize(minHeight = 44.dp)
-                .padding(start = 14.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = palette.textTertiary
+            .padding(horizontal = PaperSpacing.Screen)
+            .padding(start = 6.dp, end = 4.dp, top = PaperSpacing.Group, bottom = PaperSpacing.Label)
+            .semantics(mergeDescendants = true) {
+                heading()
+                if (countDescription != null) contentDescription = countDescription
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (dotColor != null) PaperDot(color = dotColor, size = 6.dp)
+        MonoLabel(text = text, style = PaperType.monoSection, color = palette.sectionLabel)
+        if (count != null) {
+            AnimatedCount(
+                count = count,
+                style = PaperType.monoSection,
+                color = palette.inkMuted,
+                modifier = Modifier
+                    .background(palette.sunken, PaperShapes.Pill)
+                    .padding(horizontal = 7.dp)
             )
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.network_search),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textTertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                field()
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.clear),
-                        modifier = Modifier.size(18.dp),
-                        tint = colorScheme.onSurfaceVariant
-                    )
-                }
-            }
         }
     }
 }
@@ -366,139 +335,60 @@ internal fun NewGroupButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    ExtendedFloatingActionButton(
+    val palette = LocalPaperPalette.current
+    val label = stringResource(R.string.group_new)
+    Surface(
         onClick = onClick,
-        expanded = isExpanded,
-        icon = {
+        modifier = modifier,
+        shape = PaperShapes.Pill,
+        color = palette.action,
+        contentColor = palette.onAction,
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 52.dp, minHeight = 52.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
             Icon(
-                painter = painterResource(R.drawable.ic_spec_group_add),
-                // Also while expanded, because Material hides the label from accessibility.
-                contentDescription = stringResource(R.string.group_new),
-                modifier = Modifier.size(width = 27.dp, height = 22.dp)
+                imageVector = PaperIcons.Plus,
+                contentDescription = label.takeUnless { isExpanded },
+                modifier = Modifier.size(20.dp)
             )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.group_new),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        shape = RoundedCornerShape(20.dp),
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        elevation = FloatingActionButtonDefaults.elevation(4.dp, 2.dp, 4.dp, 6.dp),
-        modifier = modifier
-    )
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally()
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp, end = 6.dp)
+                )
+            }
+        }
+    }
 }
 
-/** Centered notice for when the sheet has nothing to list. */
+/** For when the page has nothing to list, set like every other empty page. */
 @Composable
 internal fun NetworkNotice(
+    icon: ImageVector,
     title: String,
-    icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    text: String? = null
+    text: String? = null,
+    isLoading: Boolean = false
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 40.dp, vertical = 56.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(bottom = 12.dp)
-                .size(72.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            icon()
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        if (text != null) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-internal fun NetworkNoticeIcon(imageVector: ImageVector, tint: Color = Color.Unspecified) {
-    Icon(
-        imageVector = imageVector,
-        contentDescription = null,
-        modifier = Modifier.size(28.dp),
-        tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primary else tint
+    PaperEmptyState(
+        icon = icon,
+        title = title,
+        body = text,
+        loading = isLoading,
+        modifier = modifier.padding(top = 48.dp)
     )
-}
-
-@Composable
-internal fun NetworkNoticeIcon(@DrawableRes iconRes: Int) {
-    Icon(
-        painter = painterResource(iconRes),
-        contentDescription = null,
-        modifier = Modifier.size(28.dp),
-        tint = MaterialTheme.colorScheme.primary
-    )
-}
-
-/** Unread count of a conversation or channel. [isQuiet] greys it out for muted ones. */
-@Composable
-internal fun UnreadBadge(
-    count: Int,
-    modifier: Modifier = Modifier,
-    isQuiet: Boolean = false
-) {
-    val palette = LocalBitchatPalette.current
-    // Scale/fade in and out so a badge appearing while the sheet is open is noticed, and one
-    // clearing does not just blink away.
-    AnimatedVisibility(
-        visible = count > 0,
-        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-            scaleIn(
-                initialScale = 0.5f,
-                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
-            ),
-        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-            scaleOut(
-                targetScale = 0.5f,
-                animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)
-            ),
-        modifier = modifier
-    ) {
-        Box(
-            modifier = Modifier
-                .background(
-                    color = if (isQuiet) palette.textTertiary else palette.accentOrange,
-                    shape = CircleShape
-                )
-                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-                .padding(horizontal = 6.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            AnimatedCountLabel(
-                count = count,
-                text = if (count > 99) "99+" else count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                fontWeight = FontWeight.Bold,
-                fontFamily = BitchatFontFamily,
-                color = Color.Black
-            )
-        }
-    }
 }
 
 /** The time today, "Yesterday", the weekday within a week, and the date before that. */
@@ -506,9 +396,10 @@ internal fun UnreadBadge(
 internal fun conversationTimeLabel(timestampMs: Long): String {
     val context = LocalContext.current
     val nowMs = System.currentTimeMillis()
+    val timeFormatter = rememberMessageTimeFormatter()
     return when {
-        DateUtils.isToday(timestampMs) ->
-            DateUtils.formatDateTime(context, timestampMs, DateUtils.FORMAT_SHOW_TIME)
+        // Written exactly as under a message.
+        DateUtils.isToday(timestampMs) -> RtlBidiHelper.isolate(timeFormatter.format(Date(timestampMs)))
         DateUtils.isToday(timestampMs + DateUtils.DAY_IN_MILLIS) ->
             DateUtils.getRelativeTimeSpanString(
                 timestampMs, nowMs, DateUtils.DAY_IN_MILLIS

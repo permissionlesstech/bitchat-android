@@ -94,8 +94,8 @@ class MessageGroupingTest {
     }
 
     @Test
-    fun `system messages never group in either direction`() {
-        val system = message(sender = "system", senderPeerId = null, content = "tor started")
+    fun `app notices never group in either direction`() {
+        val system = BitchatMessage.appNotice("tor started", timestamp = message().timestamp)
         val user = message(offsetMs = 1_000)
 
         assertFalse(MessageGrouping.shouldGroup(system, user))
@@ -138,15 +138,11 @@ class MessageGroupingTest {
     }
 
     @Test
-    fun `all transcript rows use the exported eight dp rhythm`() {
-        val grouped = MessageGrouping.topSpacingFor(isGrouped = true, isFirstInList = false)
-        val newGroup = MessageGrouping.topSpacingFor(isGrouped = false, isFirstInList = false)
-
-        assertEquals(8.dp, grouped)
-        assertEquals(8.dp, newGroup)
-        assertEquals(grouped, newGroup)
-        assertEquals(8.dp, MessageGrouping.SENDER_TOP_PADDING)
-        assertEquals(4.dp, MessageGrouping.SENDER_TO_BODY_SPACING)
+    fun `transcript separates runs with tight grouped spacing and wide run breaks`() {
+        assertEquals(3.dp, MessageGrouping.topSpacingFor(isGrouped = true, isFirstInList = false))
+        assertEquals(14.dp, MessageGrouping.topSpacingFor(isGrouped = false, isFirstInList = false))
+        assertEquals(3.dp, MessageGrouping.GROUPED_SPACING)
+        assertEquals(14.dp, MessageGrouping.NEW_GROUP_SPACING)
     }
 
     private fun BitchatMessage.copyWithOffset(offsetMs: Long) =
