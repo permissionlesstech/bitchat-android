@@ -214,6 +214,10 @@ class GeohashRepository(
         return participants.keys.count { !dataManager.isGeohashUserBlocked(it) }
     }
 
+    private fun formatAnonName(pubkeyHex: String): String {
+        return "${pubkeyHex.take(8)}..."
+    }
+
     @Synchronized
     fun refreshGeohashPeople() {
         state.setTeleportedGeo(participantStore.snapshots.value.teleported)
@@ -232,11 +236,11 @@ class GeohashRepository(
         // exclude blocked users from people list
         val people = participants.filterKeys { !dataManager.isGeohashUserBlocked(it) }
             .map { (pubkeyHex, lastSeen) ->
-            // Use our actual nickname for self; otherwise use cached nickname or anon
+            // Use our actual nickname for self; otherwise use cached nickname or shortened pubkey
             val base = if (myHex != null && myHex.equals(pubkeyHex, true)) {
-                state.getNicknameValue() ?: "anon"
+                state.getNicknameValue().ifEmpty { formatAnonName(pubkeyHex) }
             } else {
-                getCachedNickname(pubkeyHex) ?: "anon"
+                getCachedNickname(pubkeyHex) ?: formatAnonName(pubkeyHex)
             }
             GeoPerson(
                 id = pubkeyHex.lowercase(),
@@ -275,11 +279,12 @@ class GeohashRepository(
             try {
                 val my = NostrIdentityBridge.deriveIdentity(current, application)
                 if (my.publicKeyHex.equals(lower, true)) {
-                    return "${state.getNicknameValue()}#$suffix"
+                    val selfNick = state.getNicknameValue()
+                    return if (selfNick.isNotEmpty()) "$selfNick#$suffix" else "${formatAnonName(lower)}#$suffix"
                 }
             } catch (_: Exception) {}
         }
-        val nick = geoNicknames[lower] ?: "anon"
+        val nick = geoNicknames[lower] ?: formatAnonName(lower)
         return "$nick#$suffix"
     }
 
@@ -292,17 +297,17 @@ class GeohashRepository(
             if (current != null) {
                 val my = NostrIdentityBridge.deriveIdentity(current, application)
                 if (my.publicKeyHex.equals(lower, true)) {
-                    state.getNicknameValue() ?: "anon"
-                } else geoNicknames[lower] ?: "anon"
-            } else geoNicknames[lower] ?: "anon"
-        } catch (_: Exception) { geoNicknames[lower] ?: "anon" }
+                    state.getNicknameValue().ifEmpty { formatAnonName(lower) }
+                } else geoNicknames[lower] ?: formatAnonName(lower)
+            } else geoNicknames[lower] ?: formatAnonName(lower)
+        } catch (_: Exception) { geoNicknames[lower] ?: formatAnonName(lower) }
         if (current == null) return base
         return try {
             val participants = geohashParticipants[current] ?: emptyMap()
             var count = 0
             for (k in participants.keys) {
                 if (dataManager.isGeohashUserBlocked(k)) continue
-                val name = if (k.equals(lower, true)) base else (geoNicknames[k.lowercase()] ?: "anon")
+                val name = if (k.equals(lower, true)) base else (geoNicknames[k.lowercase()] ?: formatAnonName(k))
                 if (name.equals(base, true)) { count++; if (count > 1) break }
             }
             if (!participants.containsKey(lower)) count += 1
@@ -317,13 +322,13 @@ class GeohashRepository(
     fun displayNameForGeohashConversation(pubkeyHex: String, sourceGeohash: String): String {
         val lower = pubkeyHex.lowercase()
         val suffix = pubkeyHex.takeLast(4)
-        val base = geoNicknames[lower] ?: "anon"
+        val base = geoNicknames[lower] ?: formatAnonName(lower)
         return try {
             val participants = geohashParticipants[sourceGeohash] ?: emptyMap()
             var count = 0
             for (k in participants.keys) {
                 if (dataManager.isGeohashUserBlocked(k)) continue
-                val name = if (k.equals(lower, true)) base else (geoNicknames[k.lowercase()] ?: "anon")
+                val name = if (k.equals(lower, true)) base else (geoNicknames[k.lowercase()] ?: formatAnonName(k))
                 if (name.equals(base, true)) { count++; if (count > 1) break }
             }
             if (!participants.containsKey(lower)) count += 1

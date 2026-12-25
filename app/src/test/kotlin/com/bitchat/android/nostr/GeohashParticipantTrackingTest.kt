@@ -107,7 +107,10 @@ class GeohashParticipantTrackingTest {
     fun `chat names a heartbeat identity and later heartbeats retain the name`() = runBlocking {
         repo.updateParticipant(geohash, identity.publicKeyHex, Date(now - 1_000))
         withTimeout(5_000) { state.geohashPeople.first { it.size == 1 } }
-        assertEquals("anon", state.geohashPeople.value.single().displayName)
+        assertEquals(
+            "${identity.publicKeyHex.lowercase().take(8)}...",
+            state.geohashPeople.value.single().displayName
+        )
 
         receiveChat()
         repo.updateParticipant(geohash, identity.publicKeyHex, Date(now))

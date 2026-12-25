@@ -337,13 +337,14 @@ class NostrDirectMessageHandlerTest {
     fun `geohash DM keeps the geohash name even when a contact name exists`() {
         val state = ChatState(scope).apply { setNickname("recipient") }
         val handler = handlerWithContactNames(state) { "Cedar" }
+        val sender = NostrIdentity.generate()
         val recipient = NostrIdentity.generate()
 
-        handler.onGiftWrap(textGiftWrap("geo-dm", recipient), "zzzzzz", recipient)
+        handler.onGiftWrap(textGiftWrap("geo-dm", recipient, sender = sender), "zzzzzz", recipient)
         waitForMessage(state, "geo-dm")
 
         val message = state.getPrivateChatsValue().values.flatten().single { it.id == "geo-dm" }
-        assertEquals("anon", message.sender.substringBefore("#"))
+        assertEquals("${sender.publicKeyHex.lowercase().take(8)}...", message.sender.substringBefore("#"))
     }
 
     @Test
@@ -657,7 +658,11 @@ class NostrDirectMessageHandlerTest {
         )
     }
 
-    private fun textGiftWrap(messageId: String, recipient: NostrIdentity): NostrEvent {
+    private fun textGiftWrap(
+        messageId: String,
+        recipient: NostrIdentity,
+        sender: NostrIdentity = NostrIdentity.generate()
+    ): NostrEvent {
         val now = (System.currentTimeMillis() / 1000).toInt()
         return privateMessageGiftWrap(
             content = requireNotNull(
@@ -666,7 +671,7 @@ class NostrDirectMessageHandlerTest {
                     messageID = messageId
                 )
             ),
-            sender = NostrIdentity.generate(),
+            sender = sender,
             recipient = recipient,
             rumorCreatedAt = now - 60,
             giftWrapCreatedAt = now - 5
