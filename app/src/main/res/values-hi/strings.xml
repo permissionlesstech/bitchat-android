@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">निम्न</string>
     <string name="video_quality_medium">मध्यम</string>
     <string name="video_quality_high">उच्च</string>
-    <string name="video_quality_low_hint">Bluetooth और कई हॉप के लिए सर्वोत्तम</string>
-    <string name="video_quality_medium_hint">एक या दो Bluetooth हॉप</string>
-    <string name="video_quality_high_hint">केवल Wi-Fi Aware पीयर</string>
     <string name="cd_video">वीडियो</string>
     <string name="cd_save_video">वीडियो सेव करें</string>
     <string name="cd_share_video">वीडियो शेयर करें</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">अनम्यूट करें</string>
     <string name="cd_switch_camera">कैमरा बदलें</string>
     <string name="camera_mode_photo">फ़ोटो</string>
-    <string name="camera_hint_hold">फ़ोटो के लिए टैप करें · वीडियो के लिए दबाए रखें</string>
     <string name="camera_hint_lock">रिकॉर्डिंग जारी रखने के लिए दाईं ओर स्लाइड करें</string>
     <string name="media_tray_gallery">गैलरी</string>
     <string name="media_tray_gallery_hint">फ़ोटो और वीडियो</string>
@@ -1189,6 +1185,10 @@
     <string name="media_tray_live_hint">इस चैट में स्ट्रीम करें</string>
     <string name="media_tray_clip_hint">एक छोटी क्लिप रिकॉर्ड करें</string>
     <string name="cd_retake_photo">फिर से लें</string>
+    <string name="video_live_broadcast">लाइव प्रसारण</string>
+    <string name="cd_clip_start">वीडियो की शुरुआत</string>
+    <string name="cd_clip_end">वीडियो का अंत</string>
+    <string name="cd_clip_position">प्लेबैक की स्थिति</string>
     <string name="photo_capture_failed">फ़ोटो नहीं ली जा सकी</string>
     <string name="cd_shutter">फ़ोटो लें या वीडियो रिकॉर्ड करें</string>
     <string name="cd_stop_recording">रिकॉर्डिंग बंद करें</string>

@@ -40,13 +40,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
@@ -62,6 +60,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -79,6 +78,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -110,6 +110,7 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.PaperSheetGrip
 import com.bitchat.android.features.video.LiveVideoLimits
@@ -123,12 +124,17 @@ import com.bitchat.android.ui.theme.animatePaperColorAsState
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /** Precomputed geometry shared by the tray, the camera stage and the tile-to-frame morph. */
 internal class CaptureLayout(
     /** The broadcast/photo frame on the camera stage. */
     val frame: Rect,
+    /** The frame while a clip is looked at: smaller where its timeline would not fit below otherwise. */
+    val clipFrame: Rect,
+    /** Between the clip and the check, which stays where the shutter was. */
+    val timeline: Rect,
     /** The camera tile inside the tray sheet, in sheet coordinates. */
     val tileInSheet: Rect,
     val sheetHeight: Float,
@@ -147,6 +153,17 @@ internal class CaptureLayout(
                 val frameHeight = frameWidth * 4f / 3f
                 val frameLeft = (width - frameWidth) / 2f
                 val frameTop = topInset + topBar
+                val band = height - bottomInset - (frameTop + frameHeight)
+                val shutterTop = frameTop + frameHeight +
+                    (band - (ShutterRowHeight + ModeRowGap + ModeRowHeight).toPx()) / 2f
+                val timelineBottom = shutterTop - TimelineShutterGap.toPx()
+                val timelineTop = min(
+                    frameTop + frameHeight + TimelineFrameGap.toPx(),
+                    timelineBottom - TimelineHeight.toPx()
+                )
+                val clipHeight = timelineTop - TimelineFrameGap.toPx() - frameTop
+                val clipWidth = clipHeight * 3f / 4f
+                val clipLeft = (width - clipWidth) / 2f
                 val pad = PaperSpacing.Screen.toPx()
                 val gap = 8.dp.toPx()
                 val header = TRAY_HEADER.toPx()
@@ -155,6 +172,8 @@ internal class CaptureLayout(
                 val tileWidth = (width - 2 * pad - gap) * TILE_WEIGHT / (TILE_WEIGHT + 1f)
                 CaptureLayout(
                     frame = Rect(frameLeft, frameTop, frameLeft + frameWidth, frameTop + frameHeight),
+                    clipFrame = Rect(clipLeft, frameTop, clipLeft + clipWidth, frameTop + clipHeight),
+                    timeline = Rect(sideMargin, timelineTop, width - sideMargin, timelineTop + TimelineHeight.toPx()),
                     tileInSheet = Rect(pad, header, pad + tileWidth, header + row),
                     sheetHeight = header + row + fileRow + TRAY_BOTTOM.toPx() + bottomInset,
                     lockDistance = width / 2f - 28.dp.toPx() - 26.dp.toPx(),
@@ -173,6 +192,22 @@ internal const val TILE_WEIGHT = 1.4f
 
 /** The gallery and the lens switch either side of the shutter. */
 private val SideButtonSize = 52.dp
+
+/** What is under the frame, the same before and after a picture is taken so that nothing jumps. */
+private val ShutterRowHeight = 84.dp
+private val ModeRowGap = 16.dp
+private val ModeRowHeight = 48.dp
+
+private val TimelineHeight = 44.dp
+private val TimelineFrameGap = 10.dp
+
+/** Clear of the shutter's row, whose ring begins 2dp into it. */
+private val TimelineShutterGap = 8.dp
+
+/** As wide as the shutter's ring. */
+private val KeepButtonSize = 80.dp
+
+private const val AMBIENT_DISSOLVE_MS = 400
 
 // MARK: - Tray
 
@@ -448,23 +483,34 @@ internal fun Viewfinder(session: CameraSession, cameraGranted: Boolean, flipTurn
     }
 }
 
-/** Blurred, dimmed copy of the scene filling the stage around the broadcast frame. */
+/**
+ * Blurred, dimmed copy of the scene filling the stage around the broadcast frame.
+ *
+ * Snapshots come faster than they dissolve, so each dissolve runs to its end before the latest
+ * snapshot starts the next one. The one being replaced stays solid underneath: fading it out as well
+ * would let the black through and make the backdrop pulse with every snapshot.
+ */
 @Composable
 internal fun AmbientBackdrop(session: CameraSession, modifier: Modifier = Modifier) {
-    val ambient by session.ambient.collectAsState()
+    var settled by remember { mutableStateOf<ImageBitmap?>(null) }
+    var arriving by remember { mutableStateOf<ImageBitmap?>(null) }
+    val arrival = remember { Animatable(0f) }
+    LaunchedEffect(session) {
+        session.ambient.filterNotNull().collect { snapshot ->
+            settled = arriving
+            arriving = snapshot
+            arrival.snapTo(0f)
+            arrival.animateTo(1f, tween(AMBIENT_DISSOLVE_MS, easing = LinearEasing))
+        }
+    }
     Box(modifier = modifier.background(ViewerBackdrop)) {
-        Crossfade(targetState = ambient, animationSpec = tween(300), label = "ambient") { bitmap ->
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(56.dp, BlurredEdgeTreatment.Rectangle),
-                    contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.Low
-                )
-            }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .blur(56.dp, BlurredEdgeTreatment.Rectangle)
+        ) {
+            settled?.let { AmbientSnapshot(it) }
+            arriving?.let { AmbientSnapshot(it, Modifier.graphicsLayer { alpha = arrival.value }) }
         }
         Box(
             Modifier
@@ -478,6 +524,17 @@ internal fun AmbientBackdrop(session: CameraSession, modifier: Modifier = Modifi
                 )
         )
     }
+}
+
+@Composable
+private fun AmbientSnapshot(bitmap: ImageBitmap, modifier: Modifier = Modifier) {
+    Image(
+        bitmap = bitmap,
+        contentDescription = null,
+        modifier = modifier.fillMaxSize(),
+        contentScale = ContentScale.Crop,
+        filterQuality = FilterQuality.Low
+    )
 }
 
 /** Breathing live color: red, or amber while the mesh is shedding frames. Read only while drawing. */
@@ -545,9 +602,15 @@ internal fun FrameOverlays(
     startedAt: Long,
     weakLink: Boolean,
     frameCorner: Dp,
+    showLiveSwitch: Boolean,
+    wantsLive: Boolean,
     showQuality: Boolean,
     quality: LiveVideoQuality,
+    showClipReason: Boolean,
+    /** Why a video will be a clip rather than a stream. */
+    clipReason: String,
     processingLabel: Int,
+    onWantsLive: (Boolean) -> Unit,
     onQuality: (LiveVideoQuality) -> Unit,
     onGrantCamera: () -> Unit,
     modifier: Modifier = Modifier
@@ -591,12 +654,23 @@ internal fun FrameOverlays(
         }
 
         AnimatedVisibility(
-            visible = showQuality,
+            visible = showLiveSwitch,
             enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
             exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 14.dp)
+        ) {
+            LiveSwitch(checked = wantsLive, onCheckedChange = onWantsLive)
+        }
+
+        AnimatedVisibility(
+            visible = showQuality,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = AboveLiveSwitch)
         ) {
             PaperSegmented(
                 options = LiveVideoQuality.entries.filter { it.isLivePreset },
@@ -605,6 +679,25 @@ internal fun FrameOverlays(
                 label = { stringResource(it.labelRes()) },
                 modifier = Modifier.width(264.dp)
             )
+        }
+
+        // In the place of the quality, which only a stream has.
+        AnimatedVisibility(
+            visible = showClipReason,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 14.dp, end = 14.dp, bottom = AboveLiveSwitch)
+        ) {
+            PicturePill(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                Text(
+                    text = clipReason,
+                    color = ViewerContent,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
 
         AnimatedVisibility(
@@ -619,6 +712,36 @@ internal fun FrameOverlays(
                 Text(text = stringResource(processingLabel), color = ViewerContent, style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+}
+
+private val AboveLiveSwitch = 14.dp + 48.dp + 10.dp
+
+/** Off until the user asks for it: nothing goes out while a video is recorded unless this is on. */
+@Composable
+private fun LiveSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(PaperShapes.Pill)
+            .background(PictureScrim)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(start = 18.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.video_live_broadcast),
+            style = MaterialTheme.typography.labelLarge,
+            color = ViewerContent
+        )
+        PaperSwitch(
+            checked = checked,
+            onCheckedChange = null,
+            checkedColor = palette.accentRed,
+            onCheckedColor = palette.onAccentRed
+        )
     }
 }
 
@@ -676,9 +799,8 @@ internal fun StageChrome(
     hold: HoldState,
     holdProgress: Float,
     videoEnabled: Boolean,
-    liveAvailable: Boolean,
-    liveUnavailableText: String,
-    quality: LiveVideoQuality,
+    /** The shutter starts a live stream. */
+    goesLive: Boolean,
     micOn: Boolean,
     captureHasAudio: Boolean,
     clipProgress: Float,
@@ -762,7 +884,7 @@ internal fun StageChrome(
                             phase = phase,
                             hold = hold,
                             holdProgress = holdProgress,
-                            liveLabel = if (videoEnabled && liveAvailable) stringResource(R.string.video_live_badge) else null,
+                            liveLabel = if (goesLive) stringResource(R.string.video_live_badge) else null,
                             clipProgress = clipProgress,
                             lockDistance = geometry.lockDistance,
                             flipTurns = flipTurns,
@@ -772,37 +894,28 @@ internal fun StageChrome(
                             onShutter = onShutter,
                             onHoldDrag = onHoldDrag
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Box(Modifier.height(40.dp), contentAlignment = Alignment.Center) {
+                        Spacer(Modifier.height(ModeRowGap))
+                        Box(Modifier.height(ModeRowHeight), contentAlignment = Alignment.Center) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = idle && videoEnabled,
                                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
                                 exit = fadeOut(tween(BitchatMotion.QUICK_MS))
                             ) {
-                                ModeRail(mode = mode, onMode = onMode)
+                                ModeSwitch(mode = mode, onMode = onMode)
                             }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        val hint = when {
-                            hold == HoldState.HOLDING && recording -> stringResource(R.string.camera_hint_lock)
-                            !idle || !hasCamera -> ""
-                            mode == CameraMode.PHOTO -> if (videoEnabled) stringResource(R.string.camera_hint_hold) else ""
-                            liveAvailable -> stringResource(quality.hintRes())
-                            else -> liveUnavailableText
-                        }
-                        Box(
-                            modifier = Modifier
-                                .height(34.dp)
-                                .padding(horizontal = 32.dp),
-                            contentAlignment = Alignment.TopCenter
-                        ) {
-                            Crossfade(targetState = hint, animationSpec = tween(BitchatMotion.STANDARD_MS), label = "hint") { text ->
+                            // Modes cannot be switched while recording, which leaves room for this.
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = recording && hold == HoldState.HOLDING,
+                                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+                                exit = fadeOut(tween(BitchatMotion.QUICK_MS))
+                            ) {
                                 Text(
-                                    text = text,
+                                    text = stringResource(R.string.camera_hint_lock),
                                     color = ViewerContent.copy(alpha = 0.7f),
                                     style = MaterialTheme.typography.labelMedium,
                                     textAlign = TextAlign.Center,
-                                    maxLines = 2
+                                    maxLines = 2,
+                                    modifier = Modifier.padding(horizontal = 32.dp)
                                 )
                             }
                         }
@@ -841,6 +954,7 @@ private fun ShutterRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(ShutterRowHeight)
             .padding(horizontal = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -898,64 +1012,29 @@ private fun ShutterRow(
     }
 }
 
+/** Photo or video: the same sliding switch as the stream's quality. */
 @Composable
-private fun ModeRail(mode: CameraMode, onMode: (CameraMode) -> Unit) {
-    Row(
-        modifier = Modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ModeTab(text = stringResource(R.string.camera_mode_photo), selected = mode == CameraMode.PHOTO) { onMode(CameraMode.PHOTO) }
-        ModeTab(text = stringResource(R.string.video_mode_clip), selected = mode == CameraMode.VIDEO) { onMode(CameraMode.VIDEO) }
-    }
+private fun ModeSwitch(mode: CameraMode, onMode: (CameraMode) -> Unit) {
+    PaperSegmented(
+        options = CameraMode.entries,
+        selected = mode,
+        onSelect = onMode,
+        label = {
+            stringResource(if (it == CameraMode.PHOTO) R.string.camera_mode_photo else R.string.video_mode_clip)
+        },
+        modifier = Modifier.width(208.dp)
+    )
 }
 
-@Composable
-private fun ModeTab(text: String, selected: Boolean, onClick: () -> Unit) {
-    val color by animatePaperColorAsState(
-        targetValue = if (selected) ViewerContent else ViewerContent.copy(alpha = 0.6f),
-        animationSpec = tween(BitchatMotion.STANDARD_MS),
-        label = "modeTabColor"
-    )
-    val dot by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 700f),
-        label = "modeTabDot"
-    )
-    Column(
-        modifier = Modifier
-            .heightIn(min = 40.dp)
-            .selectable(
-                selected = selected,
-                // The dot is the feedback.
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick
-            )
-            .padding(horizontal = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(text = text, style = PaperType.monoSection, color = color)
-        Spacer(Modifier.height(4.dp))
-        PaperDot(
-            color = LocalPaperPalette.current.action,
-            size = 4.dp,
-            modifier = Modifier.graphicsLayer {
-                scaleX = dot
-                scaleY = dot
-            }
-        )
-    }
-}
-
+/** Keeps the check exactly where the shutter was, with the row of modes left empty below it. */
 @Composable
 private fun ReviewControls(keeping: Boolean, onRetake: () -> Unit, onKeep: () -> Unit) {
     val palette = LocalPaperPalette.current
     Box(
         modifier = Modifier
+            .padding(bottom = ModeRowGap + ModeRowHeight)
             .fillMaxWidth()
+            .height(ShutterRowHeight)
             .padding(horizontal = PaperSpacing.Screen)
     ) {
         PaperButton(
@@ -972,7 +1051,7 @@ private fun ReviewControls(keeping: Boolean, onRetake: () -> Unit, onKeep: () ->
                 icon = PaperIcons.Check,
                 contentDescription = stringResource(R.string.cd_attach),
                 onClick = onKeep,
-                size = 76.dp,
+                size = KeepButtonSize,
                 iconSize = 32.dp,
                 filled = true,
                 enabled = !keeping,
@@ -1018,11 +1097,4 @@ private fun LiveVideoQuality.labelRes(): Int = when (this) {
     LiveVideoQuality.MEDIUM -> R.string.video_quality_medium
     LiveVideoQuality.HIGH -> R.string.video_quality_high
     LiveVideoQuality.CLIP -> R.string.video_mode_clip
-}
-
-private fun LiveVideoQuality.hintRes(): Int = when (this) {
-    LiveVideoQuality.LOW -> R.string.video_quality_low_hint
-    LiveVideoQuality.MEDIUM -> R.string.video_quality_medium_hint
-    LiveVideoQuality.HIGH -> R.string.video_quality_high_hint
-    LiveVideoQuality.CLIP -> R.string.video_quality_low_hint
 }

@@ -200,9 +200,10 @@ One event, one sensation. A gesture without one feels broken; two for one event 
 | A hold opened something, a threshold armed, a swipe committed | `LongPress` |
 | Passing over slots or detents, crossing map cells | `SegmentTick`, on the map `KEYBOARD_TAP`; at most one per 28 ms |
 | Chosen from a gesture | `Confirm` |
-| Toggled a reaction, entered or left cancel, locked | `ContextClick` |
+| Toggled a reaction, entered or left cancel, locked, flipped a switch in the camera | `ContextClick` |
 | A light touch, a hop in the intro | `TextHandleMove` |
-| Shutter, recording started | `VIRTUAL_KEY` |
+| Photo taken or kept, voice note started | `VIRTUAL_KEY` |
+| Video started or stopped | `LONG_PRESS` |
 | Failed, too short | `REJECT` |
 
 `combinedClickable`, `onHold` and `AnnotatedClickableText` already knock; do not add a second. The radio

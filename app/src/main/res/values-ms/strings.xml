@@ -1157,9 +1157,6 @@
     <string name="video_quality_low">Rendah</string>
     <string name="video_quality_medium">Sederhana</string>
     <string name="video_quality_high">Tinggi</string>
-    <string name="video_quality_low_hint">Terbaik untuk Bluetooth dan banyak hop</string>
-    <string name="video_quality_medium_hint">Satu atau dua hop Bluetooth</string>
-    <string name="video_quality_high_hint">Peer Wi-Fi Aware sahaja</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Simpan video</string>
     <string name="cd_share_video">Kongsi video</string>
@@ -1169,7 +1166,6 @@
     <string name="cd_unmute">Nyahsenyap</string>
     <string name="cd_switch_camera">Tukar kamera</string>
     <string name="camera_mode_photo">FOTO</string>
-    <string name="camera_hint_hold">Ketik untuk foto · tahan untuk video</string>
     <string name="camera_hint_lock">Leret ke kanan untuk terus merakam</string>
     <string name="media_tray_gallery">Galeri</string>
     <string name="media_tray_gallery_hint">Foto &amp; video</string>
@@ -1177,6 +1173,10 @@
     <string name="media_tray_live_hint">Strim ke sembang ini</string>
     <string name="media_tray_clip_hint">Rakam klip pendek</string>
     <string name="cd_retake_photo">Ambil semula</string>
+    <string name="video_live_broadcast">Siaran langsung</string>
+    <string name="cd_clip_start">Permulaan video</string>
+    <string name="cd_clip_end">Penghujung video</string>
+    <string name="cd_clip_position">Kedudukan main balik</string>
     <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
     <string name="cd_shutter">Ambil foto atau rakam video</string>
     <string name="cd_stop_recording">Hentikan rakaman</string>

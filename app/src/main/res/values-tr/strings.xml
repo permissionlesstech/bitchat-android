@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">Düşük</string>
     <string name="video_quality_medium">Orta</string>
     <string name="video_quality_high">Yüksek</string>
-    <string name="video_quality_low_hint">Bluetooth ve çok sayıda atlama için en iyisi</string>
-    <string name="video_quality_medium_hint">Bir veya iki Bluetooth atlaması</string>
-    <string name="video_quality_high_hint">Yalnızca Wi-Fi Aware eşleri</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Videoyu kaydet</string>
     <string name="cd_share_video">Videoyu paylaş</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">Sesi aç</string>
     <string name="cd_switch_camera">Kamerayı değiştir</string>
     <string name="camera_mode_photo">FOTOĞRAF</string>
-    <string name="camera_hint_hold">Fotoğraf için dokun · video için basılı tut</string>
     <string name="camera_hint_lock">Kayda devam etmek için sağa kaydır</string>
     <string name="media_tray_gallery">Galeri</string>
     <string name="media_tray_gallery_hint">Fotoğraflar ve videolar</string>
@@ -1189,6 +1185,10 @@
     <string name="media_tray_live_hint">Bu sohbete yayın yap</string>
     <string name="media_tray_clip_hint">Kısa bir klip kaydet</string>
     <string name="cd_retake_photo">Yeniden çek</string>
+    <string name="video_live_broadcast">Canlı yayın</string>
+    <string name="cd_clip_start">Videonun başı</string>
+    <string name="cd_clip_end">Videonun sonu</string>
+    <string name="cd_clip_position">Oynatma konumu</string>
     <string name="photo_capture_failed">Fotoğraf çekilemedi</string>
     <string name="cd_shutter">Fotoğraf çek veya video kaydet</string>
     <string name="cd_stop_recording">Kaydı durdur</string>

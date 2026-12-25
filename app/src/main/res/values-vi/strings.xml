@@ -1157,9 +1157,6 @@
     <string name="video_quality_low">Thấp</string>
     <string name="video_quality_medium">Trung bình</string>
     <string name="video_quality_high">Cao</string>
-    <string name="video_quality_low_hint">Tốt nhất cho Bluetooth và nhiều hop</string>
-    <string name="video_quality_medium_hint">Một hoặc hai hop Bluetooth</string>
-    <string name="video_quality_high_hint">Chỉ peer Wi-Fi Aware</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Lưu video</string>
     <string name="cd_share_video">Chia sẻ video</string>
@@ -1169,7 +1166,6 @@
     <string name="cd_unmute">Bật tiếng</string>
     <string name="cd_switch_camera">Đổi camera</string>
     <string name="camera_mode_photo">ẢNH</string>
-    <string name="camera_hint_hold">Chạm để chụp ảnh · giữ để quay video</string>
     <string name="camera_hint_lock">Trượt sang phải để tiếp tục quay</string>
     <string name="media_tray_gallery">Thư viện</string>
     <string name="media_tray_gallery_hint">Ảnh và video</string>
@@ -1177,6 +1173,10 @@
     <string name="media_tray_live_hint">Phát tới cuộc trò chuyện này</string>
     <string name="media_tray_clip_hint">Quay một đoạn ngắn</string>
     <string name="cd_retake_photo">Chụp lại</string>
+    <string name="video_live_broadcast">Phát trực tiếp</string>
+    <string name="cd_clip_start">Điểm đầu video</string>
+    <string name="cd_clip_end">Điểm cuối video</string>
+    <string name="cd_clip_position">Vị trí phát</string>
     <string name="photo_capture_failed">Không thể chụp ảnh</string>
     <string name="cd_shutter">Chụp ảnh hoặc quay video</string>
     <string name="cd_stop_recording">Dừng quay</string>

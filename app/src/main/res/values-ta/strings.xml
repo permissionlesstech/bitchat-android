@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">குறைவு</string>
     <string name="video_quality_medium">நடுத்தரம்</string>
     <string name="video_quality_high">உயர்</string>
-    <string name="video_quality_low_hint">Bluetooth மற்றும் பல ஹாப்களுக்குச் சிறந்தது</string>
-    <string name="video_quality_medium_hint">ஒன்று அல்லது இரண்டு Bluetooth ஹாப்கள்</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware பியர்கள் மட்டும்</string>
     <string name="cd_video">வீடியோ</string>
     <string name="cd_save_video">வீடியோவைச் சேமி</string>
     <string name="cd_share_video">வீடியோவைப் பகிர்</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">ஒலியை இயக்கு</string>
     <string name="cd_switch_camera">கேமராவை மாற்று</string>
     <string name="camera_mode_photo">புகைப்படம்</string>
-    <string name="camera_hint_hold">புகைப்படத்திற்குத் தட்டவும் · வீடியோவிற்கு அழுத்திப் பிடிக்கவும்</string>
     <string name="camera_hint_lock">பதிவைத் தொடர வலதுபுறம் இழுக்கவும்</string>
     <string name="media_tray_gallery">கேலரி</string>
     <string name="media_tray_gallery_hint">புகைப்படங்கள் &amp; வீடியோக்கள்</string>
@@ -1189,6 +1185,10 @@
     <string name="media_tray_live_hint">இந்த அரட்டைக்கு ஒளிபரப்பு</string>
     <string name="media_tray_clip_hint">ஒரு சிறிய கிளிப்பைப் பதிவுசெய்</string>
     <string name="cd_retake_photo">மீண்டும் எடு</string>
+    <string name="video_live_broadcast">நேரலை ஒளிபரப்பு</string>
+    <string name="cd_clip_start">வீடியோவின் தொடக்கம்</string>
+    <string name="cd_clip_end">வீடியோவின் முடிவு</string>
+    <string name="cd_clip_position">இயக்க நிலை</string>
     <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
     <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
     <string name="cd_stop_recording">பதிவை நிறுத்து</string>
