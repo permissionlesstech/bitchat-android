@@ -160,7 +160,8 @@ fun TextInputScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RoundActionButton(
+            val dictates = remember(context) { canDictate(context.packageManager) }
+            if (dictates) RoundActionButton(
                 onClick = {
                     // The recognizer can be removed or disabled while this screen is open.
                     runCatching { dictationLauncher.launch(dictationIntent()) }
