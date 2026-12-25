@@ -155,8 +155,8 @@ letter spacing for scripts that join their letters.
   they share the width of the screen.
 - Neighbouring targets touch but never overlap. If a label and its icon do the same, they are one
   target, and the whole row is clickable, not just its text.
-- A main action you hold or repeat gets the largest target at the bottom. The walkie-talkie key is a
-  172 high panel across the screen, though its disc is 104.
+- A main action you hold or repeat gets the largest target at the bottom. The whole panel
+  around the walkie-talkie's key is its target, not only the disc.
 - Keep a control still while it is held. Reserve room for the hints and warnings that may appear.
 
 ### Press
@@ -332,7 +332,6 @@ floats. Put padding and gaps *inside* what is revealed; outside, or from `spaced
 | Header fade, compass, sheet-level | 240 | 240 |
 | Reaction bar and menu | Spring .72 / 900 from scale .7 and .85 | 120 |
 | New message | Spring 1 / 520, shared by the message and all that it pushes | Fades, then the room closes |
-| Tray into camera | One `progress` on spring .86 / 380 | Pulled down past 28%, or at 1800 px/s |
 
 - `BitchatMotion`: `QUICK_MS` 120, `STANDARD_MS` 180, `EMPHASIZED_MS` 240. Use these for UI, with
   `FastOutSlowInEasing` where something moves. Leaving is faster than arriving.
