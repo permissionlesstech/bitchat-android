@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">کم</string>
     <string name="video_quality_medium">درمیانہ</string>
     <string name="video_quality_high">زیادہ</string>
-    <string name="video_quality_low_hint">Bluetooth اور کئی ہاپس کے لیے بہترین</string>
-    <string name="video_quality_medium_hint">ایک یا دو Bluetooth ہاپس</string>
-    <string name="video_quality_high_hint">صرف Wi-Fi Aware پیئرز</string>
     <string name="cd_video">ویڈیو</string>
     <string name="cd_save_video">ویڈیو محفوظ کریں</string>
     <string name="cd_share_video">ویڈیو شیئر کریں</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">آواز کھولیں</string>
     <string name="cd_switch_camera">کیمرا بدلیں</string>
     <string name="camera_mode_photo">تصویر</string>
-    <string name="camera_hint_hold">تصویر کے لیے تھپتھپائیں · ویڈیو کے لیے دبائے رکھیں</string>
     <string name="camera_hint_lock">ریکارڈنگ جاری رکھنے کے لیے تالے کی طرف سلائیڈ کریں</string>
     <string name="media_tray_gallery">گیلری</string>
     <string name="media_tray_gallery_hint">تصاویر اور ویڈیوز</string>

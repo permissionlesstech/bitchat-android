@@ -482,7 +482,17 @@ internal fun MediaCaptureSheet(
         if (phase != CapturePhase.IDLE || target == mode) return
         if (target == CameraMode.VIDEO && !videoEnabled) return
         mode = target
-        haptic(HapticFeedbackConstants.CLOCK_TICK)
+        haptic(HapticFeedbackConstants.CONTEXT_CLICK)
+    }
+
+    fun stopVideo(canceled: Boolean = false) {
+        if (phase == CapturePhase.STARTING) {
+            if (stopWhenStarted) return
+            stopWhenStarted = true
+        } else {
+            finish(canceled)
+        }
+        haptic(HapticFeedbackConstants.LONG_PRESS)
     }
 
     fun onShutter(gesture: ShutterGesture) {
@@ -490,7 +500,7 @@ internal fun MediaCaptureSheet(
             ShutterAction.TAKE_PHOTO -> takePhoto()
             ShutterAction.START_VIDEO -> startVideo(holding = false)
             ShutterAction.START_HOLD -> startVideo(holding = true)
-            ShutterAction.STOP_VIDEO -> if (phase == CapturePhase.STARTING) stopWhenStarted = true else finish(canceled = false)
+            ShutterAction.STOP_VIDEO -> stopVideo()
             ShutterAction.LOCK -> {
                 hold = HoldState.LOCKED
                 holdProgress = 0f
@@ -508,6 +518,7 @@ internal fun MediaCaptureSheet(
         } else {
             micOn = !micOn
             captureRef.get()?.setMuted(!micOn)
+            haptic(HapticFeedbackConstants.CONTEXT_CLICK)
         }
     }
 
@@ -515,7 +526,7 @@ internal fun MediaCaptureSheet(
         if (phase == CapturePhase.CAPTURING_PHOTO || phase == CapturePhase.REVIEW || hold == HoldState.HOLDING) return
         useFrontCamera = !useFrontCamera
         flipTurns += 1f
-        haptic(HapticFeedbackConstants.CLOCK_TICK)
+        haptic(HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
     fun onBack() {
@@ -526,7 +537,7 @@ internal fun MediaCaptureSheet(
                 phase = CapturePhase.IDLE
             }
             // Ending a live stream keeps what viewers received; an unfinished clip is discarded.
-            CapturePhase.RUNNING -> finish(canceled = !recordingLive)
+            CapturePhase.RUNNING -> stopVideo(canceled = !recordingLive)
             CapturePhase.IDLE -> if (expanded && openedFromTray) expanded = false else dismiss()
             else -> Unit
         }
@@ -552,7 +563,7 @@ internal fun MediaCaptureSheet(
                 val elapsed = capture.elapsedMs()
                 clipProgress = (elapsed.toFloat() / LiveVideoLimits.MAX_CLIP_DURATION_MS).coerceIn(0f, 1f)
                 if (elapsed >= LiveVideoLimits.MAX_CLIP_DURATION_MS) {
-                    finish(canceled = false)
+                    stopVideo()
                     break
                 }
             }
@@ -621,6 +632,7 @@ internal fun MediaCaptureSheet(
             val stageVisible by remember { derivedStateOf { progress.value > 0.001f } }
             val trayVisible by remember { derivedStateOf { progress.value < 0.999f } }
             val recordingNow = phase == CapturePhase.RUNNING
+            val choosingVideo = phase == CapturePhase.IDLE && mode == CameraMode.VIDEO && videoEnabled && draft == null
 
             // Scrim: the one every sheet has behind the tray, turning into the stage's black.
             val scrim = palette.shadow.copy(alpha = if (palette.isDark) 0.6f else 0.32f)
@@ -777,13 +789,15 @@ internal fun MediaCaptureSheet(
                             startedAt = startedAt,
                             weakLink = weakLink,
                             frameCorner = with(density) { geometry.frameCorner.toDp() },
-                            showQuality = phase == CapturePhase.IDLE && mode == CameraMode.VIDEO && liveAvailable && draft == null,
+                            showQuality = choosingVideo && liveAvailable,
                             quality = quality,
+                            showClipReason = choosingVideo && !liveAvailable && cameraProblem == null,
+                            clipReason = liveUnavailableText,
                             processingLabel = processingLabel,
                             onQuality = {
                                 if (phase == CapturePhase.IDLE && it != quality) {
                                     quality = it
-                                    haptic(HapticFeedbackConstants.CLOCK_TICK)
+                                    haptic(HapticFeedbackConstants.CONTEXT_CLICK)
                                 }
                             },
                             onGrantCamera = cameraPermission::request,
@@ -809,8 +823,6 @@ internal fun MediaCaptureSheet(
                         holdProgress = holdProgress,
                         videoEnabled = videoEnabled,
                         liveAvailable = liveAvailable,
-                        liveUnavailableText = liveUnavailableText,
-                        quality = quality,
                         micOn = micOn,
                         captureHasAudio = captureHasAudio,
                         clipProgress = clipProgress,

@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
@@ -20,9 +22,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -211,5 +215,22 @@ class MediaCaptureSheetTest {
         compose.setContent { Sheet(channel = null) }
 
         compose.onNodeWithText(label(R.string.media_type_video)).assertExists()
+    }
+
+    @Test
+    fun `switching between photo and video is felt`() {
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            Sheet(channel = null)
+        }
+        openCamera()
+
+        tap(R.string.video_mode_clip)
+
+        compose.onNodeWithText(label(R.string.video_mode_clip)).assertIsSelected()
+        assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, shadowOf(view).lastHapticFeedbackPerformed())
+        tap(R.string.camera_mode_photo)
+        compose.onNodeWithText(label(R.string.camera_mode_photo)).assertIsSelected()
     }
 }

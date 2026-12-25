@@ -1181,9 +1181,6 @@
     <string name="video_quality_low">נמוכה</string>
     <string name="video_quality_medium">בינונית</string>
     <string name="video_quality_high">גבוהה</string>
-    <string name="video_quality_low_hint">הכי טוב ל-Bluetooth ולקפיצות רבות</string>
-    <string name="video_quality_medium_hint">קפיצה אחת או שתיים ב-Bluetooth</string>
-    <string name="video_quality_high_hint">עמיתי Wi-Fi Aware בלבד</string>
     <string name="cd_video">וידאו</string>
     <string name="cd_save_video">שמירת הווידאו</string>
     <string name="cd_share_video">שיתוף הווידאו</string>
@@ -1193,7 +1190,6 @@
     <string name="cd_unmute">ביטול השתקה</string>
     <string name="cd_switch_camera">החלפת מצלמה</string>
     <string name="camera_mode_photo">תמונה</string>
-    <string name="camera_hint_hold">הקשה לתמונה · לחיצה ארוכה לווידאו</string>
     <string name="camera_hint_lock">החליקו אל המנעול כדי להמשיך להקליט</string>
     <string name="media_tray_gallery">גלריה</string>
     <string name="media_tray_gallery_hint">תמונות וסרטונים</string>

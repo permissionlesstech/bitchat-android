@@ -1193,9 +1193,6 @@
     <string name="video_quality_low">Niska</string>
     <string name="video_quality_medium">Średnia</string>
     <string name="video_quality_high">Wysoka</string>
-    <string name="video_quality_low_hint">Najlepsza dla Bluetooth i wielu przeskoków</string>
-    <string name="video_quality_medium_hint">Jeden lub dwa przeskoki Bluetooth</string>
-    <string name="video_quality_high_hint">Tylko peery Wi-Fi Aware</string>
     <string name="cd_video">Wideo</string>
     <string name="cd_save_video">Zapisz wideo</string>
     <string name="cd_share_video">Udostępnij wideo</string>
@@ -1205,7 +1202,6 @@
     <string name="cd_unmute">Wyłącz wyciszenie</string>
     <string name="cd_switch_camera">Przełącz kamerę</string>
     <string name="camera_mode_photo">ZDJĘCIE</string>
-    <string name="camera_hint_hold">Dotknij, by zrobić zdjęcie · przytrzymaj, by nagrać wideo</string>
     <string name="camera_hint_lock">Przesuń w prawo, by nagrywać dalej</string>
     <string name="media_tray_gallery">Galeria</string>
     <string name="media_tray_gallery_hint">Zdjęcia i filmy</string>

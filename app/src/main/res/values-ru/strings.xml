@@ -1193,9 +1193,6 @@
     <string name="video_quality_low">Низкое</string>
     <string name="video_quality_medium">Среднее</string>
     <string name="video_quality_high">Высокое</string>
-    <string name="video_quality_low_hint">Лучше всего для Bluetooth и множества переходов</string>
-    <string name="video_quality_medium_hint">Один или два перехода по Bluetooth</string>
-    <string name="video_quality_high_hint">Только пиры Wi-Fi Aware</string>
     <string name="cd_video">Видео</string>
     <string name="cd_save_video">Сохранить видео</string>
     <string name="cd_share_video">Поделиться видео</string>
@@ -1205,7 +1202,6 @@
     <string name="cd_unmute">Включить звук</string>
     <string name="cd_switch_camera">Сменить камеру</string>
     <string name="camera_mode_photo">ФОТО</string>
-    <string name="camera_hint_hold">Нажмите для фото · удерживайте для видео</string>
     <string name="camera_hint_lock">Сдвиньте вправо, чтобы продолжить запись</string>
     <string name="media_tray_gallery">Галерея</string>
     <string name="media_tray_gallery_hint">Фото и видео</string>

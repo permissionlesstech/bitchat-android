@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">پایین</string>
     <string name="video_quality_medium">متوسط</string>
     <string name="video_quality_high">بالا</string>
-    <string name="video_quality_low_hint">بهترین گزینه برای Bluetooth و پرش‌های زیاد</string>
-    <string name="video_quality_medium_hint">یک یا دو پرش Bluetooth</string>
-    <string name="video_quality_high_hint">فقط همتایان Wi-Fi Aware</string>
     <string name="cd_video">ویدیو</string>
     <string name="cd_save_video">ذخیرهٔ ویدیو</string>
     <string name="cd_share_video">هم‌رسانی ویدیو</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">باصدا</string>
     <string name="cd_switch_camera">تعویض دوربین</string>
     <string name="camera_mode_photo">عکس</string>
-    <string name="camera_hint_hold">برای عکس ضربه بزنید · برای ویدیو نگه دارید</string>
     <string name="camera_hint_lock">برای ادامهٔ ضبط به سمت قفل بکشید</string>
     <string name="media_tray_gallery">گالری</string>
     <string name="media_tray_gallery_hint">عکس‌ها و ویدیوها</string>

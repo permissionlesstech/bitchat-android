@@ -1157,9 +1157,6 @@
     <string name="video_quality_low">ต่ำ</string>
     <string name="video_quality_medium">กลาง</string>
     <string name="video_quality_high">สูง</string>
-    <string name="video_quality_low_hint">ดีที่สุดสำหรับ Bluetooth และหลายฮอป</string>
-    <string name="video_quality_medium_hint">Bluetooth หนึ่งหรือสองฮอป</string>
-    <string name="video_quality_high_hint">เฉพาะเพียร์ Wi-Fi Aware</string>
     <string name="cd_video">วิดีโอ</string>
     <string name="cd_save_video">บันทึกวิดีโอ</string>
     <string name="cd_share_video">แชร์วิดีโอ</string>
@@ -1169,7 +1166,6 @@
     <string name="cd_unmute">เปิดเสียง</string>
     <string name="cd_switch_camera">สลับกล้อง</string>
     <string name="camera_mode_photo">รูปภาพ</string>
-    <string name="camera_hint_hold">แตะเพื่อถ่ายรูป · กดค้างเพื่อถ่ายวิดีโอ</string>
     <string name="camera_hint_lock">เลื่อนไปทางขวาเพื่อบันทึกต่อ</string>
     <string name="media_tray_gallery">แกลเลอรี</string>
     <string name="media_tray_gallery_hint">รูปภาพและวิดีโอ</string>

@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">گھٹ</string>
     <string name="video_quality_medium">درمیانہ</string>
     <string name="video_quality_high">ودھ</string>
-    <string name="video_quality_low_hint">Bluetooth تے کئی ہاپس لئی سب توں ودھیا</string>
-    <string name="video_quality_medium_hint">اک یا دو Bluetooth ہاپس</string>
-    <string name="video_quality_high_hint">صرف Wi-Fi Aware پیئرز</string>
     <string name="cd_video">ویڈیو</string>
     <string name="cd_save_video">ویڈیو سیو کرو</string>
     <string name="cd_share_video">ویڈیو شیئر کرو</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">آواز کھولو</string>
     <string name="cd_switch_camera">کیمرا بدلو</string>
     <string name="camera_mode_photo">تصویر</string>
-    <string name="camera_hint_hold">تصویر لئی ٹیپ کرو · ویڈیو لئی دبا کے رکھو</string>
     <string name="camera_hint_lock">ریکارڈنگ جاری رکھن لئی تالے ول سلائیڈ کرو</string>
     <string name="media_tray_gallery">گیلری</string>
     <string name="media_tray_gallery_hint">تصویراں تے ویڈیوز</string>

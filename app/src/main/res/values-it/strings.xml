@@ -1181,9 +1181,6 @@
     <string name="video_quality_low">Bassa</string>
     <string name="video_quality_medium">Media</string>
     <string name="video_quality_high">Alta</string>
-    <string name="video_quality_low_hint">Ideale per Bluetooth e molti salti</string>
-    <string name="video_quality_medium_hint">Uno o due salti Bluetooth</string>
-    <string name="video_quality_high_hint">Solo peer Wi-Fi Aware</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Salva video</string>
     <string name="cd_share_video">Condividi video</string>
@@ -1193,7 +1190,6 @@
     <string name="cd_unmute">Riattiva audio</string>
     <string name="cd_switch_camera">Cambia fotocamera</string>
     <string name="camera_mode_photo">FOTO</string>
-    <string name="camera_hint_hold">Tocca per una foto · tieni premuto per un video</string>
     <string name="camera_hint_lock">Scorri a destra per continuare a registrare</string>
     <string name="media_tray_gallery">Galleria</string>
     <string name="media_tray_gallery_hint">Foto e video</string>

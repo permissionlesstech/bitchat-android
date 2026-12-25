@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">Låg</string>
     <string name="video_quality_medium">Medel</string>
     <string name="video_quality_high">Hög</string>
-    <string name="video_quality_low_hint">Bäst för Bluetooth och många hopp</string>
-    <string name="video_quality_medium_hint">Ett eller två Bluetooth-hopp</string>
-    <string name="video_quality_high_hint">Endast Wi-Fi Aware-peers</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Spara video</string>
     <string name="cd_share_video">Dela video</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">Slå på ljud</string>
     <string name="cd_switch_camera">Byt kamera</string>
     <string name="camera_mode_photo">FOTO</string>
-    <string name="camera_hint_hold">Tryck för foto · håll för video</string>
     <string name="camera_hint_lock">Dra åt höger för att fortsätta spela in</string>
     <string name="media_tray_gallery">Galleri</string>
     <string name="media_tray_gallery_hint">Foton och videor</string>
