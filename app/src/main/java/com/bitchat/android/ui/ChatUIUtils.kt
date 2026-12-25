@@ -425,6 +425,7 @@ private fun appendIOSFormattedContent(
 
     val hashtagMatches = HASHTAG_TOKEN_REGEX.findAll(content).toList()
     val mentionMatches = MENTION_TOKEN_REGEX.findAll(content).toList()
+    val urlMatches = MessageSpecialParser.findUrls(content)
     
     // Combine and sort matches, but exclude hashtags that overlap with mentions
     val mentionRanges = mentionMatches.map { it.range }
@@ -461,7 +462,6 @@ private fun appendIOSFormattedContent(
     }
 
     // Add URL matches (http/https/www/bare domains). Exclude overlaps with mentions.
-    val urlMatches = MessageSpecialParser.findUrls(content)
     for (um in urlMatches) {
         val range = um.start until um.endExclusive
         if (!overlapsMention(range)) {
