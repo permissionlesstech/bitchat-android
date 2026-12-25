@@ -58,4 +58,10 @@ class PaperToggleRowTest {
         show("Tor")
         compose.onNodeWithTag("dot", useUnmergedTree = true).assertWidthIsEqualTo(8.dp)
     }
+
+    @Test
+    fun `a long title leaves room for the status dot`() {
+        show("Route every internet connection through the onion network")
+        compose.onNodeWithTag("dot", useUnmergedTree = true).assertWidthIsEqualTo(8.dp)
+    }
 }
