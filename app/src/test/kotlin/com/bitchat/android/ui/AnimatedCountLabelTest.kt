@@ -71,4 +71,15 @@ class AnimatedCountLabelTest {
         compose.onNodeWithText("2 people").assertExists()
         compose.onNodeWithText("3 people").assertExists()
     }
+
+    @Test
+    fun `returning to an earlier count shows its latest label`() {
+        show()
+        count = 3
+        label = "3 people"
+        compose.waitForIdle()
+        count = 2
+        label = "2 Personen"
+        compose.onNodeWithText("2 Personen").assertExists()
+    }
 }
