@@ -56,12 +56,15 @@ internal object CrewHeading {
 
 /** Turns raw compass readings into the headings that are worth showing. */
 internal class CrewHeadingFilter {
+    /** Follows every reading, including steps too small to show. */
+    private var smoothed: Float? = null
     private var shown: Float? = null
 
     /** The heading to show after [reading], or null when what is on screen can stay. */
     fun next(reading: Float): Float? {
+        val next = CrewHeading.smooth(smoothed, reading)
+        smoothed = next
         val previous = shown
-        val next = CrewHeading.smooth(previous, reading)
         if (previous != null &&
             abs(CrewHeading.shortestTurn(previous, next)) < CrewHeading.MIN_CHANGE_DEGREES
         ) {
