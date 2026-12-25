@@ -162,7 +162,8 @@ fun TextInputScreen(
         ) {
             RoundActionButton(
                 onClick = {
-                    dictationLauncher.launch(dictationIntent())
+                    // The recognizer can be removed or disabled while this screen is open.
+                    runCatching { dictationLauncher.launch(dictationIntent()) }
                 },
                 container = palette.inputButton,
             ) {
