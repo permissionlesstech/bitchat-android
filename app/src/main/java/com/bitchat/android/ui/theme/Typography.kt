@@ -92,7 +92,7 @@ object PaperType {
  * timestamps, IDs) opt into [PaperType] explicitly.
  */
 fun paperTypography(language: String = Locale.getDefault().language) = Typography(
-    displaySmall = PaperType.display,
+    displaySmall = PaperType.display.withSpacingFor(language),
     headlineLarge = TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.Bold,
@@ -114,7 +114,7 @@ fun paperTypography(language: String = Locale.getDefault().language) = Typograph
         lineHeight = 26.sp,
         letterSpacing = (-0.015).em,
     ).withSpacingFor(language),
-    titleLarge = PaperType.title,
+    titleLarge = PaperType.title.withSpacingFor(language),
     titleMedium = TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.SemiBold,
