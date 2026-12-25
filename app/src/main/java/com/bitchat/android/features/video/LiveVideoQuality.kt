@@ -1,9 +1,12 @@
 package com.bitchat.android.features.video
 
 /**
- * Sender presets. Dimensions are portrait and multiples of 16 so every hardware H.264 encoder
- * accepts them without cropping. Low targets multi-hop Bluetooth (roughly the airtime of a
- * live voice burst); Medium suits one or two BLE hops; High assumes Wi-Fi Aware.
+ * Sender presets. Dimensions are portrait and multiples of 16 so every hardware encoder accepts
+ * them without cropping. Low targets multi-hop Bluetooth (roughly the airtime of a live voice
+ * burst); Medium suits one or two BLE hops; High assumes Wi-Fi Aware.
+ *
+ * Frame rates divide a 30 fps camera evenly, so pictures are taken at a steady rhythm. A live
+ * stream sends a keyframe only every [keyframeIntervalSeconds] and whenever a viewer asks.
  */
 enum class LiveVideoQuality(
     val width: Int,
@@ -14,12 +17,12 @@ enum class LiveVideoQuality(
     val keyframeIntervalSeconds: Int,
     val fec: LiveVideoFecPolicy
 ) {
-    LOW(144, 192, 8, 18_000, 12_000, 2, LiveVideoFecPolicy(parityRatio = 0.2, keyframeParityRatio = 0.4, blockWindowMs = 650L, interleaveDepth = 3)),
-    MEDIUM(240, 320, 12, 56_000, 16_000, 2, LiveVideoFecPolicy(parityRatio = 0.2, keyframeParityRatio = 0.35, maxSourceShards = 16, blockWindowMs = 550L, interleaveDepth = 3)),
-    HIGH(480, 640, 24, 360_000, 24_000, 2, LiveVideoFecPolicy(parityRatio = 0.15, keyframeParityRatio = 0.3, maxSourceShards = 32, blockWindowMs = 450L, interleaveDepth = 3)),
+    LOW(144, 192, 8, 18_000, 12_000, 8, LiveVideoFecPolicy(parityRatio = 0.2, keyframeParityRatio = 0.3, maxSourceShards = 16, shardFlushMs = 150L, blockWindowMs = 600L)),
+    MEDIUM(240, 320, 15, 56_000, 16_000, 8, LiveVideoFecPolicy(parityRatio = 0.2, keyframeParityRatio = 0.3, maxSourceShards = 24, shardFlushMs = 100L, blockWindowMs = 500L)),
+    HIGH(480, 640, 30, 360_000, 24_000, 8, LiveVideoFecPolicy(parityRatio = 0.15, keyframeParityRatio = 0.25, maxSourceShards = 32, shardFlushMs = 60L, blockWindowMs = 350L)),
 
     /** Recorded clips: sized so [LiveVideoLimits.MAX_CLIP_DURATION_MS] fits one file transfer. */
-    CLIP(240, 320, 12, 26_000, 12_000, 2, LiveVideoFecPolicy(parityRatio = 0.0, keyframeParityRatio = 0.0));
+    CLIP(240, 320, 10, 26_000, 12_000, 2, LiveVideoFecPolicy(parityRatio = 0.0, keyframeParityRatio = 0.0));
 
     val isLivePreset: Boolean get() = this != CLIP
 

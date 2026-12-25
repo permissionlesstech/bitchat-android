@@ -22,4 +22,10 @@ interface LiveVideoSink {
 
 object LiveVideoIngress {
     @Volatile var sink: LiveVideoSink? = null
+
+    /**
+     * Sends a viewer's report back to the streamer: `(streamerPeerID, isPrivate, payload)`.
+     * Registered by the mesh service that owns the routes; null until one exists.
+     */
+    @Volatile var feedback: ((String, Boolean, ByteArray) -> Unit)? = null
 }

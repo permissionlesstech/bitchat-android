@@ -260,7 +260,7 @@ object VideoTranscoder {
         val decoder = MediaCodec.createDecoderByType(inputFormat.getString(MediaFormat.KEY_MIME)!!)
         decoder.configure(inputFormat, null, null, 0)
         decoder.start()
-        val encoder = H264Encoder(plan.width, plan.height, plan.fps, plan.videoBitrate, keyframeIntervalSeconds = 3)
+        val encoder = VideoEncoder(plan.width, plan.height, plan.fps, plan.videoBitrate, keyframeIntervalSeconds = 3)
         if (startUs > 0L) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         var nextFrameUs = startUs
         var inputDone = false
