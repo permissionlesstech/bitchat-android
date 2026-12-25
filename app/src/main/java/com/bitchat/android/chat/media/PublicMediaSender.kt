@@ -80,12 +80,13 @@ internal class PublicMediaSender(
             author = MessageAuthor.Me
         )
 
-        replacedMessageID?.let(messageManager::removeMessageById)
         if (!channelOrNull.isNullOrBlank()) {
             channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
         } else {
             messageManager.addMessage(message)
         }
+        // Only now, as a file goes with the last message that uses it.
+        replacedMessageID?.let(messageManager::removeMessageById)
 
         transfers.track(transferId, message.id)
 

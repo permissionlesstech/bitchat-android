@@ -73,6 +73,7 @@ internal class PeerBlocking(
         val fingerprint = resolvePeerFingerprint(peerID)
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
+            messageManager.removeBlockedPublicMessages()
             runCatching { routerAccess.current?.cancelOutboxFor(peerID) }
             runCatching {
                 val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager

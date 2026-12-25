@@ -375,6 +375,12 @@ class MessageManager(
         state.setMessages(appStateStore.publicMessages.value)
     }
 
+    /** Drop what people who are blocked by now said in the public #mesh timeline. */
+    fun removeBlockedPublicMessages() {
+        appStateStore.forgetBlockedPublicMessages()
+        state.setMessages(appStateStore.publicMessages.value)
+    }
+
     // Remove a message from all locations (main timeline, private chats, channels)
     fun removeMessageById(messageID: String) {
         // Main timeline

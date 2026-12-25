@@ -3,6 +3,7 @@ package com.bitchat.android.conversations
 import android.content.Context
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,8 +22,9 @@ object AppStateStore {
 
     private val ledger = MessageIdLedger()
     private val peerPresence = PeerPresenceState(lock = this)
-    private val publicTimelines = PublicTimelineState(lock = this, ledger)
+    private val channelTimelines = ChannelTimelineState(lock = this, ledger)
     private val privateState = PrivateConversationState(lock = this)
+    private val publicTimeline = PublicTimelineState(lock = this, ledger, privateState)
     private val privateIdentities = PrivateConversationIdentities(lock = this, privateState)
     private val privateRetention = PrivateMessageRetention(privateState)
     private val privateHistory =
@@ -41,11 +43,11 @@ object AppStateStore {
     val peers: StateFlow<List<String>> = peerPresence.peers
 
     // Public mesh timeline messages (non-channel)
-    val publicMessages: StateFlow<List<BitchatMessage>> = publicTimelines.publicMessages
+    val publicMessages: StateFlow<List<BitchatMessage>> = publicTimeline.publicMessages
 
     // Channel messages by channel name
     val channelMessages: StateFlow<Map<String, List<BitchatMessage>>> =
-        publicTimelines.channelMessages
+        channelTimelines.channelMessages
 
     // Private messages by peerID
     val privateMessages: StateFlow<Map<String, List<BitchatMessage>>> =
@@ -79,7 +81,9 @@ object AppStateStore {
     fun initializeConversationPersistence(context: Context) {
         val repository = ConversationRepository.getInstance(context.applicationContext)
         privateState.repository = repository
+        publicTimeline.isPublicSenderBlocked = BlockedSenders(context.applicationContext)::sent
         repository.initialize(::restorePrivateConversations)
+        restoreNearbyHistory(repository)
     }
 
     /**
@@ -90,10 +94,15 @@ object AppStateStore {
         val repository = ConversationRepository.getInstance(context.applicationContext)
         privateState.repository = repository
         repository.reload(::restorePrivateConversations)
+        restoreNearbyHistory(repository)
     }
 
-    fun setConversationRepositoryForTest(repository: ConversationRepository?) {
+    fun setConversationRepositoryForTest(
+        repository: ConversationRepository?,
+        isPublicSenderBlocked: (BitchatMessage) -> Boolean = { false }
+    ) {
         privateState.repository = repository
+        publicTimeline.isPublicSenderBlocked = isPublicSenderBlocked
     }
 
     suspend fun awaitConversationPersistence() {
@@ -118,46 +127,87 @@ object AppStateStore {
     /** Union of direct peers across all transports. */
     fun getDirectPeers(): Set<String> = directPeers.value
 
-    // --- Public timelines
+    // --- Public mesh timeline
 
-    fun addPublicMessage(msg: BitchatMessage) = publicTimelines.addPublicMessage(msg)
+    fun addPublicMessage(msg: BitchatMessage, isLive: Boolean = false): Boolean =
+        publicTimeline.addPublicMessage(msg, isLive)
+
+    fun upsertPublicMessage(msg: BitchatMessage, isLive: Boolean = false): Boolean =
+        publicTimeline.upsertPublicMessage(msg, isLive)
+
+    fun refusesPublicStream(senderPeerID: String, type: BitchatMessageType, streamID: String): Boolean =
+        publicTimeline.refusesPublicStream(senderPeerID, type, streamID)
+
+    fun absorbPublicRecording(rowID: String, msg: BitchatMessage): Boolean =
+        publicTimeline.absorbPublicRecording(rowID, msg)
+
+    internal fun restoreNearbyHistory(repository: ConversationRepository) =
+        publicTimeline.restoreNearbyHistory(repository)
+
+    fun awaitNearbyHistory(timeoutMs: Long = 5_000L) = publicTimeline.awaitNearbyHistory(timeoutMs)
 
     fun restorePublicMessages(restored: List<BitchatMessage>) =
-        publicTimelines.restorePublicMessages(restored)
+        publicTimeline.restorePublicMessages(restored)
 
     fun hasPublicMessageById(messageID: String): Boolean =
-        publicTimelines.hasPublicMessageById(messageID)
+        publicTimeline.hasPublicMessageById(messageID)
 
     fun hasPublicRadioMessage(stableMessageID: String): Boolean =
-        publicTimelines.hasPublicRadioMessage(stableMessageID)
+        publicTimeline.hasPublicRadioMessage(stableMessageID)
 
-    fun upsertPublicMessage(msg: BitchatMessage) = publicTimelines.upsertPublicMessage(msg)
+    fun removePublicMessage(messageID: String) = publicTimeline.removePublicMessage(messageID)
 
-    fun setTimelineMessageStatus(messageID: String, status: DeliveryStatus?) =
-        publicTimelines.setTimelineMessageStatus(messageID, status)
-
-    fun removePublicMessage(messageID: String) = publicTimelines.removePublicMessage(messageID)
+    fun forgetBlockedPublicMessages() = publicTimeline.forgetBlockedPublicMessages()
 
     fun removeBridgedMessagesFromSender(pubkeyHex: String) =
-        publicTimelines.removeBridgedMessagesFromSender(pubkeyHex)
+        publicTimeline.removeBridgedMessagesFromSender(pubkeyHex)
+
+    fun clearPublicMessages() = publicTimeline.clearPublicMessages()
+
+    // --- Channel timelines
 
     fun addChannelMessage(channel: String, msg: BitchatMessage) =
-        publicTimelines.addChannelMessage(channel, msg)
+        channelTimelines.addChannelMessage(channel, msg)
 
     fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) =
-        publicTimelines.setChannelMessageWireID(channel, messageID, wireMessageID)
+        channelTimelines.setChannelMessageWireID(channel, messageID, wireMessageID)
 
-    fun removeChannelMessage(messageID: String) = publicTimelines.removeChannelMessage(messageID)
+    fun removeChannelMessage(messageID: String) = channelTimelines.removeChannelMessage(messageID)
 
     fun removeGeohashMessagesFromSender(pubkeyHex: String) =
-        publicTimelines.removeGeohashMessagesFromSender(pubkeyHex)
-
-    fun clearPublicMessages() = publicTimelines.clearPublicMessages()
-
-    fun clearPublicTimelines() = publicTimelines.clearPublicTimelines()
+        channelTimelines.removeGeohashMessagesFromSender(pubkeyHex)
 
     fun clearChannelMessages(channel: String, remove: Boolean = false) =
-        publicTimelines.clearChannelMessages(channel, remove)
+        channelTimelines.clearChannelMessages(channel, remove)
+
+    // --- Public and channel timelines
+
+    /** Records how far a public or channel message of ours got, such as a photo on its way out. */
+    fun setTimelineMessageStatus(messageID: String, status: DeliveryStatus?) {
+        synchronized(this) {
+            publicTimeline.setMessageStatusLocked(messageID, status)
+            channelTimelines.setMessageStatusLocked(messageID, status)
+        }
+    }
+
+    /** Deletes the file of a public [message] that was not let in, unless another one uses it. */
+    fun discardRefusedMedia(message: BitchatMessage) {
+        if (message.type !in MEDIA_MESSAGE_TYPES || isPublicMediaPath(message.content)) return
+        privateState.repository?.nearby?.deleteUnusedMedia(message)
+    }
+
+    /** Whether a public message shows the file at [path], even if the system deleted it since. */
+    fun isPublicMediaPath(path: String): Boolean =
+        (sequenceOf(publicMessages.value) + channelMessages.value.values)
+            .any { messages -> messages.any { it.content == path && it.type in MEDIA_MESSAGE_TYPES } }
+
+    /** Clear visible ephemeral history while retaining the bounded recent replay window. */
+    fun clearPublicTimelines() {
+        synchronized(this) {
+            publicTimeline.clearPublicMessages()
+            channelTimelines.clearLocked()
+        }
+    }
 
     // --- Private messages
 
@@ -273,9 +323,9 @@ object AppStateStore {
             PrivateMessageArrivalOrder.clear()
             privateRetention.resetLocked()
             peerPresence.clearLocked()
-            publicTimelines.clearMeshTimelineLocked()
+            publicTimeline.clearLocked()
             privateState.clearConversationsLocked()
-            publicTimelines.clearChannelTimelinesLocked()
+            channelTimelines.clearLocked()
             _nickname.value = ""
             privateState.selectedPeer.value = null
         }

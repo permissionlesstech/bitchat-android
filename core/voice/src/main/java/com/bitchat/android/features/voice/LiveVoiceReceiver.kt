@@ -58,6 +58,7 @@ internal class LiveVoiceReceiver(
             if (packet.kind is VoiceBurstPacket.Kind.End || packet.kind == VoiceBurstPacket.Kind.Canceled) {
                 return LiveVoiceIngestResult(true)
             }
+            if (rows.refuses(key)) return LiveVoiceIngestResult(true)
             if (assemblies.size >= MAX_CONCURRENT_ASSEMBLIES) return LiveVoiceIngestResult(false)
             val note = rows.groupNote(key)
             // The whole note was fetched before the first frame arrived.

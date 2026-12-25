@@ -31,7 +31,9 @@ internal object LiveVideoRecordings {
         val joinedOk = Mp4Segments.join(segments.map { it.file to it.firstVideoPtsUs }, joined)
         if (!joinedOk) {
             joined.delete()
-            return segments.last().file
+            // Under its final name, as a partial recording is deleted on the next start.
+            segments.dropLast(1).forEach { it.file.delete() }
+            return promoteSingleSegment(segments.last().file, target)
         }
         segments.forEach { it.file.delete() }
         target.delete()

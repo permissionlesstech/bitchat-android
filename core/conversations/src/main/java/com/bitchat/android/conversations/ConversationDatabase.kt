@@ -9,8 +9,9 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.canBecome
 
 /**
- * The SQLite database of bounded private-message history: opens it and decides what is one
- * transaction. The classes it hands the open database to own the tables.
+ * The SQLite database of bounded private-message history and of the public mesh chat ([nearby]):
+ * opens it and decides what is one transaction. The classes it hands the open database to own the
+ * tables.
  *
  * Conversation rows are intentionally tiny and remain until explicit deletion. Message rows are
  * bounded by per-conversation, global-row, and payload-byte limits. Media bytes stay in the app's
@@ -35,15 +36,19 @@ internal class ConversationDatabase(
         const val MAX_MEDIA_BYTES = 256L * 1024L * 1024L
 
         internal const val DEFAULT_DATABASE_NAME = "private_conversations.db"
-        internal const val DATABASE_VERSION = 5
+        internal const val DATABASE_VERSION = 6
         private const val PRUNE_INTERVAL = 64
     }
 
     private val applicationContext = context.applicationContext
     private val codec = ConversationRowCodec(storageCipher)
     private val attachments = ConversationAttachments(applicationContext, storageCipher)
+
+    /** The public chat keeps its own tables, so what strangers send cannot push out a private message. */
+    val nearby = NearbyHistory(this, attachments, storageCipher, maxMediaBytes)
+
     private val aliasIndex = ConversationAliases(codec)
-    private val schema = ConversationSchema(codec, attachments)
+    private val schema = ConversationSchema(codec, attachments, nearby)
     private val reader = ConversationHistoryReader(codec, aliasIndex)
     private val messageRows = ConversationMessageRows(codec, attachments)
     private val deletions = ConversationDeletions(aliasIndex, attachments, maxMessagesTotal)
@@ -338,6 +343,7 @@ internal class ConversationDatabase(
             delete("private_messages", null, null)
             delete("conversations", null, null)
             delete("deleted_private_messages", null, null)
+            nearby.deleteAllLocked(this)
             execSQL("DELETE FROM sqlite_sequence WHERE name = 'private_messages'")
         }
         writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { }

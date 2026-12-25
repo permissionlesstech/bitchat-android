@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import android.content.Context
 import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.conversations.AppStateStore
+import com.bitchat.android.conversations.BlockedSenders
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.diagnostics.DebugPreferenceManager
 import com.bitchat.android.mesh.bluetooth.PowerManager
@@ -55,7 +56,7 @@ internal fun createPhoneGossipManager(
             verifyEd25519 = encryptionService::verifyEd25519Signature,
             authenticatedSigningKeyProvider = peers.authenticatedSigningKey,
             blockedFingerprintsProvider = {
-                GossipArchiveRestoreCoordinator.loadBlockedFingerprints(context)
+                BlockedSenders.fingerprints(context)
             }
         ),
         boardPacketsProvider = { MeshBoardTraffic.store?.syncCandidates().orEmpty() }

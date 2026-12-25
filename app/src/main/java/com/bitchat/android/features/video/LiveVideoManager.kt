@@ -147,6 +147,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 return true
             }
             if (packet.kind is VideoBurstPacket.Kind.End) return true
+            if (rows.refuses(key)) return true
             if (streams.size >= MAX_CONCURRENT_STREAMS) return false
             stream = if (closed != null) reopenStream(closed) else createStream(key, nickname, timestampMs)
             streams[key] = stream
@@ -190,7 +191,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             senderPeerID = peerID,
             isPrivate = message.isPrivate
         )
-        rows.update(key, replacement)
+        rows.replaceWithFinal(key, replacement, arrivedID = message.id)
         done.file?.delete()
         finished.remove(key)
         _events.tryEmit(LiveVideoEvent.Absorbed(peerID, streamID, message.isPrivate, message.content))
@@ -223,7 +224,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         val message = rows.message(key, closed.messageID, closed.nickname, file, closed.timestamp)
         val stream = LiveVideoStream(key, closed.nickname, message, file, closed.startedAtMs, closed.segments)
         open(stream)
-        rows.update(key, message)
+        rows.reopen(key, message)
         return stream
     }
 
@@ -331,7 +332,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
             stream.file.delete()
         } else {
             stream.file = LiveVideoRecordings.finish(stream.key, segments, stream.file.parentFile)
-            rows.update(stream.key, stream.message.copy(content = stream.file.absolutePath))
+            rows.showRecording(stream.key, stream.message.copy(content = stream.file.absolutePath))
         }
         pruneFinished()
         finished[stream.key] = FinishedVideoStream(

@@ -13,11 +13,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Process-wide, serialized persistence for private conversations.
+ * Process-wide, serialized persistence for private conversations and the public mesh chat ([nearby]).
  *
  * Android's SQLite database is deliberately kept behind this small repository instead of leaking
  * cursors or database threading into the mesh and UI layers. Every mutation is queued on one
@@ -32,7 +33,8 @@ class ConversationRepository constructor(
         }
         .asCoroutineDispatcher(),
     databaseName: String = ConversationDatabase.DEFAULT_DATABASE_NAME,
-    storageCipher: ConversationStorageCipher = AndroidConversationStorageCipher()
+    storageCipher: ConversationStorageCipher = AndroidConversationStorageCipher(),
+    now: () -> Long = System::currentTimeMillis
 ) {
     companion object {
         private const val TAG = "ConversationRepository"
@@ -58,6 +60,14 @@ class ConversationRepository constructor(
     )
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val initialized = AtomicBoolean(false)
+
+    val nearby = NearbyStore(
+        scope = scope,
+        unfinishedRemoval = File(applicationContext.noBackupFilesDir, "$databaseName.nearby-removal"),
+        now = now,
+        history = database.nearby,
+        deleteStoredMedia = ::deleteStoredMedia
+    )
     private val _storeState =
         MutableStateFlow<ConversationStoreState>(ConversationStoreState.Loading)
     val storeState: StateFlow<ConversationStoreState> = _storeState.asStateFlow()
@@ -386,6 +396,7 @@ class ConversationRepository constructor(
     suspend fun clearAllAndWait(): Boolean = withContext(dispatcher) {
         try {
             database.clearAll()
+            nearby.onWiped()
             _storeState.value = ConversationStoreState.Ready
             true
         } catch (error: Exception) {
@@ -407,6 +418,7 @@ class ConversationRepository constructor(
     }
 
     fun closeForTest() {
+        nearby.stopRetention()
         database.close()
     }
 }

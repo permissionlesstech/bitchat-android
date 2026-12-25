@@ -15,6 +15,10 @@ import java.util.UUID
  */
 internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
 
+    /** Whether the user does not want this burst in the public chat. */
+    fun refuses(key: VoiceBurstKey): Boolean = key.scope == LiveVoiceScope.PUBLIC_MESH &&
+        AppStateStore.refusesPublicStream(key.peerID, BitchatMessageType.Audio, key.burstID)
+
     /** Adds the row of a burst that starts now, or turns the row of its [note] into one. */
     fun add(
         key: VoiceBurstKey,
@@ -40,7 +44,7 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
             if (note != null) AppStateStore.upsertPrivateMessage(conversationID, message, isRead)
             else AppStateStore.addPrivateMessage(conversationID, message, isRead)
         } else {
-            AppStateStore.addPublicMessage(message)
+            AppStateStore.addPublicMessage(message, isLive = true)
         }
         return message
     }
@@ -53,7 +57,7 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
         }
     }
 
-    /** Points the row at the finished recording. */
+    /** Points the row at the finished recording, which is deleted if the row is gone. */
     fun showRecording(assembly: VoiceBurstAssembly) {
         val finalizedMessage = assembly.message.copy(content = assembly.file.absolutePath)
         val conversationID = assembly.key.privateConversationID
@@ -64,7 +68,8 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
                 audibility.isVisible(assembly.key.scope, conversationID)
             )
         } else {
-            AppStateStore.upsertPublicMessage(finalizedMessage)
+            val isShown = AppStateStore.upsertPublicMessage(finalizedMessage)
+            if (!isShown) assembly.file.delete()
         }
     }
 
@@ -108,7 +113,10 @@ internal class LiveVoiceRows(private val audibility: VoiceAudibility) {
                 forceRead = audibility.isVisible(LiveVoiceScope.DIRECT_MESSAGE, peerID)
             )
         } else {
-            AppStateStore.upsertPublicMessage(replacement)
+            val isShown = AppStateStore.absorbPublicRecording(
+                finished.messageID, replacement.copy(id = note.id)
+            )
+            if (!isShown) File(note.content).delete()
         }
     }
 

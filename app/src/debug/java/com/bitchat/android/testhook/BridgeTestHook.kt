@@ -10,6 +10,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.NostrCarrierPacket
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.nostr.protocol.NostrIdentity
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
 
 /**
  * Debug-only Mesh Lab hooks for Internet Gateway & Mesh Bridge validation.
@@ -42,6 +45,7 @@ internal object BridgeTestHook {
             "bridge_downlink_inject" -> bridgeDownlinkInject(runtime, intent)
             "channel_recv" -> channelRecv(intent)
             "public_recv" -> publicRecv(intent)
+            "public_timeline" -> publicTimeline()
             else -> null
         }
     }
@@ -290,6 +294,33 @@ internal object BridgeTestHook {
                 .put("status", "error")
                 .put("error", "timeout waiting for channel message in $channel")
         }
+    }
+
+    /** The Nearby timeline as shown: one entry a row, with the digest of its media file. */
+    private fun publicTimeline(): JSONObject {
+        val rows = JSONArray()
+        AppStateStore.publicMessages.value.forEach { message ->
+            val file = message.content.takeIf { message.type != BitchatMessageType.Message }?.let(::File)
+            rows.put(
+                JSONObject()
+                    .put("id", message.id)
+                    .put("type", message.type.name)
+                    .put("notice", message.isAppNotice)
+                    .put("sender", message.sender)
+                    .put("sender_peer_id", message.senderPeerID)
+                    .put("timestamp", message.timestamp.time)
+                    .put("status", message.deliveryStatus?.let { it::class.java.simpleName })
+                    .put("content", file?.name ?: message.content)
+                    .put(
+                        "file_sha256",
+                        file?.takeIf(File::isFile)?.let { stored ->
+                            MessageDigest.getInstance("SHA-256").digest(stored.readBytes())
+                                .joinToString("") { "%02x".format(it) }
+                        }
+                    )
+            )
+        }
+        return JSONObject().put("status", "ok").put("rows", rows)
     }
 
     /** Waits until a `#mesh` public message matching [contains] (and optional [bridged]) appears. */

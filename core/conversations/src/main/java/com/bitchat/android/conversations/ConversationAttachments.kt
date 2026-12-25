@@ -4,9 +4,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.BitchatMessageType
 import java.io.File
 import java.security.MessageDigest
+
+internal class AttachmentCandidate(val pathHash: ByteArray, val canonicalPath: String)
 
 /**
  * Tracks which stored files messages use, so a file is deleted once nothing needs it any more:
@@ -16,18 +17,6 @@ internal class ConversationAttachments(
     private val applicationContext: Context,
     private val storageCipher: ConversationStorageCipher
 ) {
-    data class AttachmentCandidate(
-        val pathHash: ByteArray,
-        val canonicalPath: String
-    )
-
-    private val MEDIA_MESSAGE_TYPES = setOf(
-        BitchatMessageType.Audio,
-        BitchatMessageType.Image,
-        BitchatMessageType.File,
-        BitchatMessageType.Video
-    )
-
     fun register(db: SQLiteDatabase, message: BitchatMessage) {
         if (message.type !in MEDIA_MESSAGE_TYPES) return
         val path = appOwnedCanonicalPath(message.content) ?: return
@@ -170,9 +159,10 @@ internal class ConversationAttachments(
         ignoredDeletionID: String? = null
     ): Boolean {
         val hash = pathHash.toHex().uppercase()
-        val args = mutableListOf(hash)
+        val args = mutableListOf(hash, hash)
         val sql = StringBuilder(
-            "SELECT (SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?)"
+            "SELECT (SELECT COUNT(*) FROM message_attachments WHERE hex(path_hash) = ?)" +
+                " + (SELECT COUNT(*) FROM nearby_messages WHERE hex(path_hash) = ?)"
         )
         if (countPending) {
             sql.append(" + (SELECT COUNT(*) FROM pending_media_deletions WHERE hex(path_hash) = ?")
@@ -189,12 +179,18 @@ internal class ConversationAttachments(
         }
     }
 
-    private fun appOwnedCanonicalPath(value: String): String? {
-        val file = runCatching { File(value.trim()).canonicalFile }.getOrNull() ?: return null
-        val roots = listOf(applicationContext.filesDir, applicationContext.cacheDir)
+    private fun appOwnedRoots(): List<File> =
+        listOf(applicationContext.filesDir, applicationContext.cacheDir)
             .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+
+    /** The canonical paths of all files of the app. Only for what cannot be found otherwise. */
+    fun appOwnedFiles(): List<String> =
+        appOwnedRoots().flatMap { root -> root.walkTopDown().filter(File::isFile).map(File::getPath) }
+
+    fun appOwnedCanonicalPath(value: String): String? {
+        val file = runCatching { File(value.trim()).canonicalFile }.getOrNull() ?: return null
         return file.path.takeIf { path ->
-            roots.any { root ->
+            appOwnedRoots().any { root ->
                 path == root.path || path.startsWith(root.path + File.separator)
             }
         }

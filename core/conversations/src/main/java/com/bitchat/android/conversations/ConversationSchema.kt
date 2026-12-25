@@ -10,7 +10,8 @@ import android.database.sqlite.SQLiteDatabase
  */
 internal class ConversationSchema(
     private val codec: ConversationRowCodec,
-    private val attachments: ConversationAttachments
+    private val attachments: ConversationAttachments,
+    private val nearby: NearbyHistory
 ) {
     fun create(db: SQLiteDatabase) {
         db.execSQL(
@@ -93,6 +94,7 @@ internal class ConversationSchema(
                 "ON deleted_private_messages(deleted_at)"
         )
         createPendingMediaDeletionsTable(db)
+        nearby.createTables(db)
     }
 
     fun upgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -131,6 +133,11 @@ internal class ConversationSchema(
         if (version == 4) {
             createPendingMediaDeletionsTable(db)
             version = 5
+        }
+        if (version == 5) {
+            nearby.createTables(db)
+            nearby.rememberUpgrade(db, System.currentTimeMillis())
+            version = 6
         }
         check(version == newVersion) {
             "Missing conversation database migration from $version to $newVersion"

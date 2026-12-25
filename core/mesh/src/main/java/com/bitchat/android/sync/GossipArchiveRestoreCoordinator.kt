@@ -1,6 +1,5 @@
 package com.bitchat.android.sync
 
-import android.content.Context
 import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.identity.ContactIdentityResolver
 import com.bitchat.android.mesh.BroadcastPacketPolicy
@@ -222,17 +221,5 @@ class GossipArchiveRestoreCoordinator(
 
     companion object {
         private const val ED25519_SIGNATURE_BYTES = 64
-        private const val PREFS_NAME = "bitchat_prefs"
-        private const val BLOCKED_USERS_KEY = "blocked_users"
-
-        fun loadBlockedFingerprints(context: Context): Set<String> = try {
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getStringSet(BLOCKED_USERS_KEY, emptySet())
-                ?.toSet()
-                ?: emptySet()
-        } catch (_: Exception) {
-            emptySet()
-        }
     }
 }
