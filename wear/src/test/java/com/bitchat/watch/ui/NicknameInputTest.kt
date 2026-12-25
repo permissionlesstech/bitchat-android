@@ -13,4 +13,10 @@ class NicknameInputTest {
     fun `a nickname stops at twenty four characters`() {
         assertEquals("a".repeat(24), edit("a".repeat(30)).text)
     }
+
+    @Test
+    fun `a space can be typed between two words`() {
+        assertEquals("Alex ", edit("Alex ").text)
+        assertEquals("Alex Smith", edit("Alex Smith").text)
+    }
 }
