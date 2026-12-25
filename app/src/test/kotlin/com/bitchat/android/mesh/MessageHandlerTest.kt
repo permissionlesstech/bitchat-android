@@ -31,6 +31,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -125,6 +126,21 @@ class MessageHandlerTest {
                 eq(capabilities),
                 anyOrNull(),
                 eq(packet.timestamp.toLong())
+            )
+        }
+    }
+
+    @Test
+    fun `handleAnnounce names a peer that announced nothing to see after its ID`() {
+        runBlocking {
+            for (blank in listOf("", "   ", "\u200B")) {
+                val packet = announcePacket(ageMs = 0, nickname = blank)
+                assertTrue(handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link")))
+            }
+
+            verify(delegate, times(3)).updatePeerInfoFromVerifiedAnnouncement(
+                eq(peerID), eq("anon${peerID.take(4)}"), any(), any(), eq(true),
+                anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -592,7 +608,8 @@ class MessageHandlerTest {
         ageMs: Long,
         ttl: UByte = (AppConstants.MESSAGE_TTL_HOPS.toInt() - 1).toUByte(),
         capabilities: PeerCapabilities? = null,
-        noisePublicKey: ByteArray = noiseKey
+        noisePublicKey: ByteArray = noiseKey,
+        nickname: String = this.nickname
     ): BitchatPacket {
         val announcement = IdentityAnnouncement(
             nickname = nickname,

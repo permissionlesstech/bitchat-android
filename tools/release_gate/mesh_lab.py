@@ -25,6 +25,7 @@ import hashlib
 import json
 import random
 import shlex
+import string
 import subprocess
 import sys
 import tempfile
@@ -627,6 +628,225 @@ def _ptt_one_way(
     if not 650.0 <= crossings_per_second <= 1_150.0:
         raise MeshLabError(f"live {scope} decoded tone continuity is distorted: {recv_result}")
     return {"send": send_result, "recv": recv_result}
+
+
+def _assert_tone_quality(recv_result: dict, label: str, min_decoded_samples: int) -> None:
+    decoded_samples = int(recv_result.get("decoded_samples", 0))
+    if decoded_samples < min_decoded_samples:
+        raise MeshLabError(f"{label} decoded PCM is truncated ({decoded_samples} < {min_decoded_samples}): {recv_result}")
+    rms = float(recv_result.get("rms", 0.0))
+    silent_fraction = float(recv_result.get("silent_block_fraction", 1.0))
+    longest_silent_run = int(recv_result.get("longest_silent_block_run", 999))
+    crossings_per_second = float(recv_result.get("zero_crossings_per_second", 0.0))
+    if rms < 0.05 or silent_fraction > 0.10 or longest_silent_run > 2:
+        raise MeshLabError(f"{label} decoded tone is silent or broken up: {recv_result}")
+    if not 650.0 <= crossings_per_second <= 1_150.0:
+        raise MeshLabError(f"{label} decoded tone continuity is distorted: {recv_result}")
+
+
+def _wait_group_routes(
+    device: Device,
+    group: str,
+    predicate,
+    description: str,
+    timeout_s: int = 60,
+) -> dict:
+    deadline = time.monotonic() + timeout_s
+    last: dict = {}
+    while time.monotonic() < deadline:
+        last = device.cmd_ok("group_routes", group=group)
+        if predicate(last):
+            return last
+        time.sleep(1.5)
+    raise MeshLabError(f"[{device.alias}] group_routes did not reach ({description}) within {timeout_s}s: {last}")
+
+
+def _ptt_walkie_ble_one_way(
+    sender: Device,
+    receiver: Device,
+    sender_id: str,
+    group: str,
+    label: str,
+) -> dict:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        recv = pool.submit(
+            receiver.cmd_ok,
+            "ptt_recv",
+            120_000,
+            peer=sender_id,
+            scope="group",
+            expect_transport="any",
+        )
+        time.sleep(2)
+        send = pool.submit(sender.cmd_ok, "ptt_send", 240_000, group=group, duration_ms=3_000)
+        recv_result, send_result = recv.result(), send.result()
+    if not send_result.get("live") or send_result.get("listeners") != 1:
+        raise MeshLabError(f"{label} expected live BLE group send with 1 listener: {send_result}")
+    if not recv_result.get("live_observed") or int(recv_result.get("missing_packets", -1)) != 0:
+        raise MeshLabError(f"{label} expected gap-free BLE live receive: {recv_result}")
+    if recv_result.get("burst_id") != send_result.get("burst_id"):
+        raise MeshLabError(f"{label} burst ID mismatch: send={send_result} recv={recv_result}")
+    if not recv_result.get("note_absorbed"):
+        raise MeshLabError(f"{label} expected Blossom finalized note to be absorbed: {recv_result}")
+    if recv_result.get("internet_played") or int(recv_result.get("internet_played_count", -1)) != 0:
+        raise MeshLabError(f"{label} unexpected double playback over internet after BLE: {recv_result}")
+    if recv_result.get("conversations") != [group]:
+        raise MeshLabError(f"{label} expected exactly 1 row in group (0 in DM): {recv_result}")
+    received_frames = int(recv_result.get("frames", 0))
+    _assert_tone_quality(recv_result, label, min_decoded_samples=max(1, received_frames - 2) * 1_024)
+    return {"send": send_result, "recv": recv_result}
+
+
+def _ptt_walkie_internet_one_way(
+    sender: Device,
+    receiver: Device,
+    sender_id: str,
+    group: str,
+    label: str,
+) -> dict:
+    sender.cmd_ok("nostr_status", timeout_ms=60_000, wait_connected=True)
+    receiver.cmd_ok("nostr_status", timeout_ms=60_000, wait_connected=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        recv = pool.submit(
+            receiver.cmd_ok,
+            "ptt_recv",
+            180_000,
+            peer=sender_id,
+            scope="group",
+            expect_transport="internet",
+        )
+        time.sleep(2)
+        send = pool.submit(
+            sender.cmd_ok,
+            "ptt_send",
+            240_000,
+            group=group,
+            duration_ms=3_000,
+            allow_internet_fallback=True,
+        )
+        send_result = send.result()
+        recv_result = recv.result()
+    if send_result.get("live") or send_result.get("transport") != "internet":
+        raise MeshLabError(f"{label} expected internet-only send: {send_result}")
+    if send_result.get("listeners") != 0 or send_result.get("note_status") != "Sent":
+        raise MeshLabError(f"{label} expected 0 BLE listeners and Sent status over internet: {send_result}")
+    if recv_result.get("transport") != "internet" or not recv_result.get("internet_played"):
+        raise MeshLabError(f"{label} expected internet playback: {recv_result}")
+    if recv_result.get("live_observed"):
+        raise MeshLabError(f"{label} unexpected BLE live observation while BLE disabled: {recv_result}")
+    if int(recv_result.get("started_count", -1)) != 1 or int(recv_result.get("internet_played_count", -1)) != 1:
+        raise MeshLabError(f"{label} expected exactly 1 internet playback with zero conflict: {recv_result}")
+    if recv_result.get("burst_id") != send_result.get("burst_id"):
+        raise MeshLabError(f"{label} burst ID mismatch: send={send_result} recv={recv_result}")
+    if recv_result.get("conversations") != [group]:
+        raise MeshLabError(f"{label} expected exactly 1 row in group (0 in DM): {recv_result}")
+    # 3000 ms at 16 kHz is ~48,000 samples; allow modest codec priming/tail variance while catching truncation.
+    _assert_tone_quality(recv_result, label, min_decoded_samples=30_000)
+    return {"send": send_result, "recv": recv_result}
+
+
+def scenario_walkie_internet_fallback(a: Device, b: Device) -> dict:
+    """Private-group walkie-talkie across BLE+Internet, Internet-only fallback, and BLE return.
+
+    Requires internet/Nostr + Blossom connectivity on both lab phones.
+    """
+    nostr_a = a.cmd_ok("nostr_status", timeout_ms=60_000, wait_connected=True)
+    nostr_b = b.cmd_ok("nostr_status", timeout_ms=60_000, wait_connected=True)
+    if not nostr_a.get("dm_relay_connected") or not nostr_b.get("dm_relay_connected"):
+        raise MeshLabError(f"Nostr DM relays not connected: a={nostr_a} b={nostr_b}")
+
+    id_a, id_b = whoami(a), whoami(b)
+    peer_a, peer_b = id_a["peer_id"], id_b["peer_id"]
+    group, _ = _create_group(a, b, id_a, id_b)
+    steps: dict[str, object] = {"nostr": {"a": nostr_a, "b": nostr_b}}
+    try:
+        a.cmd_ok("walkie_tune", scope="group", peer=group, foreground=True)
+        b.cmd_ok("walkie_tune", scope="group", peer=group, foreground=True)
+
+        # Phase 1 — BLE + Internet (baseline & verified Nostr route learning in both directions).
+        phase1_ab = _ptt_walkie_ble_one_way(a, b, peer_a, group, "phase1_ble_a_to_b")
+        phase1_ba = _ptt_walkie_ble_one_way(b, a, peer_b, group, "phase1_ble_b_to_a")
+        routes_a_p1 = _wait_group_routes(
+            a, group, lambda r: r.get("internet_listeners", 0) >= 1, "internet_listeners >= 1", timeout_s=60
+        )
+        routes_b_p1 = _wait_group_routes(
+            b, group, lambda r: r.get("internet_listeners", 0) >= 1, "internet_listeners >= 1", timeout_s=60
+        )
+        steps["phase1_ble_baseline"] = {
+            "a_to_b": phase1_ab,
+            "b_to_a": phase1_ba,
+            "routes": {"a": routes_a_p1, "b": routes_b_p1},
+        }
+
+        # Phase 2 — BLE disabled on B (out of Bluetooth range, Internet fallback via Nostr + Blossom).
+        b.cmd_ok("ble", enabled=False)
+        routes_a_p2 = _wait_group_routes(
+            a,
+            group,
+            lambda r: r.get("live_listeners") == 0 and r.get("internet_listeners", 0) >= 1,
+            "live_listeners == 0 and internet_listeners >= 1",
+            timeout_s=60,
+        )
+        routes_b_p2 = _wait_group_routes(
+            b,
+            group,
+            lambda r: r.get("live_listeners") == 0 and r.get("internet_listeners", 0) >= 1,
+            "live_listeners == 0 and internet_listeners >= 1",
+            timeout_s=60,
+        )
+        phase2_ab = _ptt_walkie_internet_one_way(a, b, peer_a, group, "phase2_internet_a_to_b")
+        phase2_ba = _ptt_walkie_internet_one_way(b, a, peer_b, group, "phase2_internet_b_to_a")
+        count_a_after_p2 = a.cmd_ok("group_routes", group=group)["message_count"]
+        count_b_after_p2 = b.cmd_ok("group_routes", group=group)["message_count"]
+        steps["phase2_internet_fallback"] = {
+            "routes_before": {"a": routes_a_p2, "b": routes_b_p2},
+            "a_to_b": phase2_ab,
+            "b_to_a": phase2_ba,
+            "message_counts": {"a": count_a_after_p2, "b": count_b_after_p2},
+        }
+
+        # Phase 3 — BLE re-enabled on B (back in Bluetooth range, zero duplicate replay or conflict).
+        b.cmd_ok("ble", enabled=True)
+        ensure_direct_link(a, b, peer_a, peer_b)
+        force_handshake(a, peer_b)
+        force_handshake(b, peer_a)
+        routes_a_p3 = _wait_group_routes(
+            a, group, lambda r: r.get("live_listeners") == 1, "live_listeners == 1", timeout_s=60
+        )
+        routes_b_p3 = _wait_group_routes(
+            b, group, lambda r: r.get("live_listeners") == 1, "live_listeners == 1", timeout_s=60
+        )
+        time.sleep(3)
+        count_a_reconnected = a.cmd_ok("group_routes", group=group)["message_count"]
+        count_b_reconnected = b.cmd_ok("group_routes", group=group)["message_count"]
+        if count_a_reconnected != count_a_after_p2 or count_b_reconnected != count_b_after_p2:
+            raise MeshLabError(
+                f"duplicate replay after BLE reconnect: "
+                f"a={count_a_after_p2}->{count_a_reconnected}, b={count_b_after_p2}->{count_b_reconnected}"
+            )
+        phase3_ab = _ptt_walkie_ble_one_way(a, b, peer_a, group, "phase3_ble_return_a_to_b")
+        phase3_ba = _ptt_walkie_ble_one_way(b, a, peer_b, group, "phase3_ble_return_b_to_a")
+        steps["phase3_ble_return"] = {
+            "routes_after_reconnect": {"a": routes_a_p3, "b": routes_b_p3},
+            "message_counts_before_phase3_bursts": {"a": count_a_reconnected, "b": count_b_reconnected},
+            "a_to_b": phase3_ab,
+            "b_to_a": phase3_ba,
+        }
+        return steps
+    finally:
+        for device in (a, b):
+            try:
+                device.cmd("ble", enabled=True)
+            except Exception:
+                pass
+            try:
+                device.cmd("walkie_tune", clear=True)
+            except Exception:
+                pass
+            try:
+                device.cmd("group_leave", group=group)
+            except Exception:
+                pass
 
 
 def scenario_ptt_dm(a: Device, b: Device) -> dict:
@@ -1346,6 +1566,46 @@ def scenario_bridge_gateway(a: Device, b: Device) -> dict:
     }
 
 
+def scenario_notices(a: Device, b: Device) -> dict:
+    """Notices on the mesh board: live, days-old and in fragments through sync, deletion, restart."""
+    token = uuid.uuid4().hex[:8]
+    live, late = f"live {token}", f"late {token}"
+    # As long as a notice can be, and random, so that compression cannot spare it the fragments.
+    late_text = (late + " " + "".join(random.choices(string.ascii_letters + string.digits, k=512)))[:512]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        recv = pool.submit(b.cmd_ok, "notice_wait", 60_000, contains=live)
+        time.sleep(2)
+        a.cmd_ok("notice_post", content=live, urgent=True)
+        received = recv.result()["notices"][0]
+    assert received["content"] == live and received["urgent"], received
+    assert received["nickname"] == whoami(a)["nickname"], received
+
+    # Posted three days ago, while B was away. Only sync can deliver it.
+    b.force_stop()
+    a.cmd_ok("notice_post", content=late_text, age_ms=3 * 86_400_000, lifetime_ms=7 * 86_400_000)
+    b.launch()
+    b.cmd_ok("start")
+    started = time.monotonic()
+    received = b.cmd_ok("notice_wait", 180_000, contains=late)["notices"][0]
+    synced_after_s = round(time.monotonic() - started, 1)
+    assert received["content"] == late_text, received
+    b.cmd_ok("notice_wait", 5_000, contains=live)  # survived the restart
+
+    a.cmd_ok("notice_delete", contains=live)
+    b.cmd_ok("notice_wait", 90_000, contains=live, gone=True)
+
+    # Deleted while B is away.
+    b.force_stop()
+    a.cmd_ok("notice_delete", contains=late)
+    b.launch()
+    b.cmd_ok("start")
+    b.cmd_ok("notice_wait", 180_000, contains=late, gone=True)
+    left = [n for d in (a, b) for n in d.cmd_ok("notice_list")["notices"] if token in n["content"]]
+    assert not left, left
+    return {"synced_after_s": synced_after_s}
+
+
 SCENARIOS = {
     "dm": scenario_dm,
     "favorite_verification": scenario_favorite_verification,
@@ -1354,6 +1614,7 @@ SCENARIOS = {
     "ptt_dm": scenario_ptt_dm,
     "ptt_broadcast": scenario_ptt_broadcast,
     "ptt_group": scenario_ptt_group,
+    "walkie_internet_fallback": scenario_walkie_internet_fallback,
     # Public broadcast transfers support up to 10,000 fragments / ~1 MiB framed file;
     # keep the default smoke fixture small for fast lab turnaround.
     "file": lambda a, b: scenario_file(
@@ -1376,6 +1637,7 @@ SCENARIOS = {
     "identity_reset": scenario_identity_reset,
     "group": scenario_group,
     "crew": scenario_crew,
+    "notices": scenario_notices,
     "bridge_gateway": scenario_bridge_gateway,
 }
 
@@ -1396,15 +1658,27 @@ WATCH_SCENARIOS = [
 ]
 
 
+# Scenarios requiring live internet (Nostr relays + Blossom) on both lab phones; runnable
+# explicitly via `scenario <name>` and excluded from offline `scenario all`.
+INTERNET_REQUIRED_SCENARIOS = {
+    "walkie_internet_fallback",
+}
+
+
 def run_scenario(name: str, a: Device, b: Device, out: Path | None) -> dict:
     started = time.time()
     evidence: dict[str, object] = {"scenario": name, "devices": [a.alias, b.alias]}
     try:
         supported = WATCH_SCENARIOS if isinstance(b, WatchDevice) else list(SCENARIOS)
         if name == "all":
+            all_scenarios = (
+                WATCH_SCENARIOS
+                if isinstance(b, WatchDevice)
+                else [n for n in SCENARIOS if n not in INTERNET_REQUIRED_SCENARIOS]
+            )
             results = {}
             failures = []
-            for n in supported:
+            for n in all_scenarios:
                 sub = run_scenario(n, a, b, out)
                 results[n] = sub.get("results", {"error": sub.get("error", "unknown")})
                 if sub["status"] != "pass":

@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu გადახდა</string>
     <string name="cashu_copy_token">ტოკენის კოპირება</string>
     <string name="cashu_redeem_wallet">საფულეში განაღდება</string>
-    <string name="cashu_redeem_web">ვებში განაღდება</string>
+    <string name="cashu_no_wallet_title">Cashu საფულე ვერ მოიძებნა</string>
+    <string name="cashu_no_wallet_message">დააინსტალირეთ საფულის აპი, რომელსაც აქვს Cashu-ს მხარდაჭერა, ან დააკოპირეთ ტოკენი და გაანაღდეთ სხვაგან. ტოკენის დახარჯვა შეუძლია ყველას, ვისაც ის აქვს.</string>
     <string name="cashu_ticket_label">ელ. ფული</string>
     <string name="nickname_hint">მეტსახელი</string>
     <string name="channel_password_hint">პაროლი</string>
@@ -81,7 +82,7 @@
     <string name="group_cannot_demote_creator">ჯგუფის შემქმნელი ყოველთვის ადმინია</string>
     <string name="group_unavailable">ეს პირადი ჯგუფი მიუწვდომელია</string>
     <string name="group_send_failed">შეტყობინების დაშიფვრა ვერ მოხერხდა</string>
-    <string name="group_media_voice_only">ჯგუფში ხმოვანი ჩანაწერების გაგზავნა შეიძლება, სხვა ფაილების — ჯერ არა</string>
+    <string name="group_message_too_long">არ გაიგზავნა: შეტყობინება ძალიან გრძელია პირადი ჯგუფისთვის</string>
     <string name="message_not_delivered_retry">არ მიეწოდა · შეეხეთ ხელახლა საცდელად</string>
     <string name="media_retry_file_gone">ხელახლა ვერ გაიგზავნება: ფაილი ამ ტელეფონზე აღარ არის.</string>
     <string name="group_message_not_delivered">არ მიეწოდა</string>
@@ -96,14 +97,24 @@
     </plurals>
     <string name="crew_alert_sos">%1$s აგზავნის SOS-ს</string>
     <string name="crew_alert_need_help">%1$s ითხოვს დახმარებას</string>
-    <string name="crew_alert_share_to_see">გზის სანახავად გააზიარეთ თქვენი მდებარეობა.</string>
+    <string name="crew_alert_show_position">ჩემი მდებარეობის ჩვენება გზის სანახავად</string>
+    <string name="crew_show_position">ჩემი მდებარეობის ჩვენება</string>
+    <string name="crew_show_position_note">მხოლოდ ამ ტელეფონზე. არ ზიარდება.</string>
+    <string name="crew_offer_share_title">გავაზიაროთ თქვენი მდებარეობა?</string>
+    <string name="crew_offer_share_text">რომ #%1$s-მა შეძლოს თქვენი პოვნა. შეწყვეტა ნებისმიერ დროს შეგიძლიათ.</string>
+    <string name="crew_offer_share_confirm">გაზიარება</string>
+    <string name="crew_location_needs_precise">საჭიროა ზუსტი მდებარეობა.</string>
     <string name="crew_alert_battery">ბატარეა %1$d%%</string>
     <string name="crew_compass">კომპასი</string>
     <string name="cd_crew_compass">კომპასი, ატრიალებს რადარს თქვენს ტელეფონთან ერთად</string>
-    <string name="crew_radar_one_pin">მდებარეობას მხოლოდ %1$s აზიარებს. მანძილების სანახავად თქვენიც გააზიარეთ.</string>
+    <string name="crew_radar_one_pin">მდებარეობას მხოლოდ %1$s აზიარებს.</string>
     <string name="crew_radar_center_local">ცენტრში თქვენ ხართ · არ ზიარდება</string>
     <string name="crew_radar_center_member">მანძილების ათვლის წერტილი: %1$s</string>
     <string name="crew_radar_center_middle">ცენტრში გუნდია</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d აზიარებს</item>
+        <item quantity="other">%1$d აზიარებს</item>
+    </plurals>
     <string name="crew_radar_no_pins">მდებარეობას ჯერ არავინ აზიარებს.</string>
     <string name="crew_radar_no_other_pins">მდებარეობას ჯერ სხვა არავინ აზიარებს.</string>
     <string name="cd_crew_radar_summary">გუნდის რადარი. %1$s</string>
@@ -194,12 +205,19 @@
     <string name="cd_messages_unread">შეტყობინებები, არის წაუკითხავი</string>
     <string name="profile_title">პროფილი</string>
     <string name="person_mute">დადუმება</string>
+    <string name="person_muted">დადუმებულია</string>
+    <string name="person_message">შეტყობინება</string>
+    <string name="person_groups_in_common">საერთო ჯგუფები</string>
+    <string name="shared_media_title">გაზიარებული</string>
+    <string name="shared_media_all">ყველა %1$d</string>
+    <string name="shared_media_photos">ფოტოები</string>
+    <string name="shared_media_files">ფაილები</string>
     <string name="person_block">დაბლოკვა</string>
     <string name="person_unblock">განბლოკვა</string>
     <string name="person_unblock_title">განვბლოკოთ %1$s?</string>
     <string name="person_unblock_text">მის შეტყობინებებს კვლავ მიიღებთ.</string>
     <string name="person_block_title">დავბლოკოთ %1$s?</string>
-    <string name="person_block_text">მის შეტყობინებებს ვეღარ მიიღებთ. განსაბლოკად შეეხეთ მას შეტყობინებების სიაში.</string>
+    <string name="person_block_text">მის შეტყობინებებს ვეღარ მიიღებთ. განბლოკვა პარამეტრებში შეგიძლიათ.</string>
     <string name="command_clear">ამ ჩატის გასუფთავება</string>
     <string name="command_clear_next">გაგზავნეთ ამ ჩატის გასასუფთავებლად</string>
     <string name="command_hug">ჩახუტების გაგზავნა</string>
@@ -223,6 +241,8 @@
     <string name="command_pass_next">აკრიფეთ ახალი პაროლი და გაგზავნეთ</string>
     <string name="erase_everything">ყველაფრის წაშლა</string>
     <string name="chat_empty_mesh">ახლოს ჯერ არავინ არის</string>
+    <string name="chat_empty_mesh_next">სთხოვეთ ვინმეს ახლოს, გახსნას bitchat, ან ისაუბრეთ ინტერნეტით რომელიმე არხში.</string>
+    <string name="chat_empty_mesh_channels">არხების გახსნა</string>
     <string name="chat_empty">შეტყობინებები ჯერ არ არის</string>
     <string name="chat_empty_private">მიესალმეთ</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -230,6 +250,23 @@
     <string name="channels_teleport_subtitle">აირჩიეთ ადგილი რუკაზე ან აკრიფეთ geohash</string>
 
     <string name="skip">გამოტოვება</string>
+    <string name="first_hop_hi">გამარჯობა</string>
+    <string name="first_hop_reply">ჰეი!</string>
+    <string name="first_hop_hops">4 გადასვლა ✓✓</string>
+    <string name="first_hop_send_title">სიგნალი არ არის?\nმაინც მიესალმეთ.</string>
+    <string name="first_hop_send_body">bitchat ინტერნეტის გარეშეც მუშაობს.</string>
+    <string name="first_hop_send_keep_holding">არ აუშვათ, სანამ ღილაკი არ შეივსება.</string>
+    <string name="first_hop_sending">გადადის ტელეფონიდან ტელეფონზე.</string>
+    <string name="first_hop_send_action">გასაგზავნად დააჭირეთ და არ აუშვათ</string>
+    <string name="first_hop_delivered_title">მივიდა\nინტერნეტის გარეშე.</string>
+    <string name="first_hop_delivered_body">თქვენ გარშემო მყოფმა ტელეფონებმა გადასცეს.</string>
+    <string name="first_hop_next">შემდეგი</string>
+    <string name="first_hop_name_title">რა დაგიძახონ?</string>
+    <string name="first_hop_name_body">არც ტელეფონის ნომერი, არც ანგარიში.</string>
+    <string name="first_hop_name_action">ეს მე ვარ</string>
+    <string name="first_hop_live_title">ახლა ნამდვილად სცადეთ</string>
+    <string name="first_hop_live_body">bitchat თქვენ გარშემო ტელეფონებს Bluetooth-ით პოულობს.</string>
+    <string name="first_hop_live_action">ახლომდებარე ჩატის ჩართვა</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d შეტყობინება %2$d ადამიანისგან</string>
@@ -290,8 +327,8 @@
     <string name="cd_delivery_partial">შეტყობინება იგზავნება, მიწოდებულია %1$d ნაწილი %2$d-დან</string>
     <string name="a11y_incoming_message">ახალი შეტყობინება, %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">ხმოვანი შეტყობინება</string>
-    <string name="offline_not_in_mesh">ოფლაინ · mesh-ში არ არის</string>
-    <string name="offline_reachable_via_nostr">Mesh-ში არ არის · Nostr ხელმისაწვდომია</string>
+    <string name="offline_not_in_mesh">ახლოს არ არის</string>
+    <string name="offline_reachable_via_nostr">ინტერნეტით</string>
     <string name="delete">წაშლა</string>
     <string name="clear">გასუფთავება</string>
     <string name="loading_conversations">იტვირთება პირადი საუბრები…</string>
@@ -371,15 +408,12 @@
     <string name="wipe_incomplete_retrying">იშლება…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 ფაილი მიღებულია</string>
-    <string name="file_viewer_open_save">📂 გახსნა / შენახვა</string>
-    <string name="pick_image">სურათის არჩევა</string>
     <string name="cd_save_current_image">ამ სურათის შენახვა</string>
+    <string name="cd_share_photo">ფოტოს გაზიარება</string>
     <string name="cd_close">დახურვა</string>
-    <string name="toast_image_saved">სურათი შენახულია ჩამოტვირთვებში</string>
-    <string name="toast_failed_to_save_image">სურათის შენახვა ვერ მოხერხდა</string>
+    <string name="toast_saved_to_downloads">შენახულია ჩამოტვირთვებში</string>
+    <string name="toast_not_saved">არ შეინახა. სცადეთ ხელახლა.</string>
     <string name="cd_image_index_of">სურათი %1$d, სულ %2$d</string>
-    <string name="cd_pick_file">ფაილის არჩევა</string>
 
     <!-- About sheet -->
     <string name="about_tagline">ჩატი თქვენი წრისთვის</string>
@@ -443,7 +477,6 @@
     <string name="about_debug_settings">გამართვის პარამეტრები</string>
     <string name="about_footer">ღია კოდი • პირველ რიგში კონფიდენციალურობა • დეცენტრალიზებული</string>
     <string name="close_plain">დახურვა</string>
-    <string name="cancel_lower">გაუქმება</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat-ის გაზიარება</string>
@@ -461,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">მზად არის გასაზიარებლად • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • ჩამოტვირთულია %2$d%%</string>
-    <string name="prepare_apk_source_installed">წყარო: ამ მოწყობილობაზე დაინსტალირებული APK</string>
-    <string name="prepare_apk_source_installed_arm64">წყარო: ამ მოწყობილობაზე დაინსტალირებული APK • მხოლოდ ARM64 მოწყობილობებისთვის</string>
-    <string name="prepare_apk_source_downloaded">წყარო: ჩამოტვირთული და შემოწმებული უნივერსალური APK</string>
-    <string name="prepare_apk_update_available">ხელმისაწვდომია ვერსია %1$s. შეგიძლიათ კვლავ ეს APK გააზიაროთ ან განახლება ჩამოტვირთოთ.</string>
+    <string name="prepare_apk_source_installed">ამ ტელეფონის ვერსია</string>
+    <string name="prepare_apk_source_installed_arm64">ამ ტელეფონის ვერსია, მხოლოდ ახალი ტელეფონებისთვის</string>
+    <string name="prepare_apk_source_downloaded">ჩამოტვირთული ვერსია, ყველა ტელეფონისთვის</string>
+    <string name="prepare_apk_update_available">ხელმისაწვდომია ვერსია %1$s. შეგიძლიათ კვლავ ეს ვერსია გააზიაროთ ან განახლება ჩამოტვირთოთ.</string>
     <string name="prepare_apk_update_warning">ხელმისაწვდომია ახალი ვერსია</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">უნივერსალური APK-ის ჩამოტვირთვა</string>
+    <string name="prepare_apk_get_universal">ყველა ტელეფონისთვის განკუთვნილი ვერსიის ჩამოტვირთვა</string>
     <string name="prepare_apk_retry">ხელახლა ჩამოტვირთვა</string>
     <string name="prepare_apk_status_downloading">იტვირთება… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -479,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">ვამოწმებთ ხელმოწერას…</string>
     <string name="prepare_apk_stop">ჩამოტვირთვის შეწყვეტა</string>
     <string name="prepare_apk_button_delete">წაშლა</string>
-    <string name="prepare_apk_dialog_title">ჩამოვტვირთოთ უნივერსალური APK?</string>
-    <string name="prepare_apk_update_dialog_title">ჩამოვტვირთოთ უფრო ახალი უნივერსალური APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">ჩამოიტვირთება შემოწმებული უნივერსალური APK მითითებული წყაროდან. ამის გაკეთება მხოლოდ ერთხელ არის საჭირო.</string>
-    <string name="prepare_apk_update_dialog_message">ვერსია %1$s ხელმისაწვდომია GitHub-ზე (%2$d MB). ჩამოტვირთვისას ახლანდელი APK-ის გაზიარება კვლავ შეგიძლიათ.</string>
+    <string name="prepare_apk_dialog_title">ჩამოიტვირთოს აპი?</string>
+    <string name="prepare_apk_update_dialog_title">ჩამოიტვირთოს ახალი ვერსია?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">ჩამოიტვირთება bitchat-ის ვერსია, რომელიც ყველა ტელეფონზე მუშაობს. ეს მხოლოდ ერთხელ არის საჭირო.</string>
+    <string name="prepare_apk_update_dialog_message">ვერსია %1$s ხელმისაწვდომია GitHub-ზე (%2$d MB). ჩამოტვირთვისას შეგიძლიათ ამჟამინდელი ვერსია გააზიაროთ.</string>
     <string name="prepare_apk_dialog_confirm">ჩამოტვირთვა</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -490,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s დროებით ზღუდავს მოთხოვნებს. სცადეთ მოგვიანებით.</string>
-    <string name="prepare_apk_error_no_universal">%1$s: უნივერსალური APK ახლა არ არის.</string>
+    <string name="prepare_apk_error_no_universal">%1$s ახლა აპს ჩამოსატვირთად არ გვთავაზობს.</string>
     <string name="prepare_apk_error_http">%1$s: ჩამოტვირთვა ვერ მოხერხდა: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">ჩამოტვირთვა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
     <string name="prepare_apk_error_storage_needed">მეხსიერება არ არის საკმარისი: საჭიროა %1$s MB, თავისუფალია %2$s MB.</string>
-    <string name="prepare_apk_error_no_sources">APK-ის ჩამოტვირთვის წყარო მითითებული არ არის.</string>
     <string name="prepare_apk_error_tor_connecting">Tor ჯერ კიდევ უკავშირდება. სცადეთ, როცა Tor მზად იქნება.</string>
-    <string name="prepare_apk_error_no_url">%1$s: APK-ის გამოსადეგი URL არ არის.</string>
     <string name="prepare_apk_error_unreachable">%1$s: დაკავშირება ვერ მოხერხდა.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s: გადამისამართდა დაუცველ URL-ზე.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s: ჩამოტვირთვა შენახული ადგილიდან ვერ გაგრძელდა. შემდეგ ცდაზე თავიდან დაიწყება.</string>
     <string name="prepare_apk_error_incomplete">%1$s: ჩამოტვირთვა დასრულებამდე შეწყდა. მისი გაგრძელება შეიძლება.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s: ჩამოტვირთვის გაგრძელებაზე არასწორი პასუხი მოვიდა. შემდეგ ცდაზე თავიდან დაიწყება.</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s: APK არ არის ხელმოწერილი bitchat-ის სანდო გასაღებით.</string>
-    <string name="prepare_apk_error_not_universal">%1$s: მოვიდა კონკრეტული არქიტექტურის APK და არა საჭირო უნივერსალური APK.</string>
-    <string name="prepare_apk_error_apk_unreadable">ჩამოტვირთული APK-ის წაკითხვა ვერ მოხერხდა.</string>
-    <string name="prepare_apk_error_not_bitchat">ჩამოტვირთული ფაილი bitchat-ის APK არ არის.</string>
-    <string name="prepare_apk_error_no_version">ჩამოტვირთულ APK-ში ვერსიის ინფორმაცია არ არის.</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s-დან მიღებული ფაილი bitchat-ის მიერ ხელმოწერილი არ არის.</string>
+    <string name="prepare_apk_error_unusable">ჩამოტვირთული ფაილის გამოყენება შეუძლებელია.</string>
     <string name="prepare_apk_error_source_failed">%1$s: ჩამოტვირთვა ვერ მოხერხდა.</string>
-    <string name="prepare_apk_error_all_sources">APK ვერცერთი მითითებული წყაროდან ვერ ჩამოიტვირთა.</string>
-    <string name="prepare_apk_delete_confirm">წავშალოთ შენახული APK?</string>
+    <string name="prepare_apk_error_all_sources">აპი ვერ ჩამოიტვირთა. სცადეთ მოგვიანებით.</string>
+    <string name="prepare_apk_delete_confirm">წაიშალოს ჩამოტვირთული აპი?</string>
     <string name="prepare_apk_delete_message">გათავისუფლდება დაახლოებით %1$d MB.</string>
     <string name="prepare_apk_download_interrupted">ჩამოტვირთვა შეწყდა</string>
     <string name="prepare_apk_download_cancelled">ჩამოტვირთვა გაუქმდა</string>
-    <string name="apk_download_notification_title">იტვირთება უნივერსალური APK</string>
-    <string name="apk_download_channel_name">APK-ის ჩამოტვირთვები</string>
+    <string name="apk_download_notification_title">bitchat იტვირთება</string>
+    <string name="apk_download_channel_name">აპის ჩამოტვირთვები</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">გაზიარება ჰოტსპოტით</string>
@@ -526,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">გაწყვეტა და დაწყება</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">პირდაპირ Wi-Fi Aware-ით</string>
-    <string name="cd_direct_bluetooth">პირდაპირ Bluetooth-ით</string>
-    <string name="cd_routed_mesh">Mesh-ის გავლით</string>
+    <string name="cd_direct_wifi_aware">ახლოს, Wi-Fi-ით</string>
+    <string name="cd_direct_bluetooth">ახლოს, Bluetooth-ით</string>
+    <string name="cd_routed_mesh">ახლოს, სხვა ტელეფონების გავლით</string>
     <string name="cd_open_map">რუკის გახსნა</string>
     <string name="cd_remove_bookmark">სანიშნის წაშლა</string>
     <string name="notification_action_quit_bitchat">bitchat-იდან გასვლა</string>
@@ -543,7 +571,6 @@
     <string name="cd_cancel">გაუქმება</string>
     <string name="cd_link">ბმული</string>
     <string name="cd_record_voice">ხმოვანი ჩანაწერის ჩაწერა</string>
-    <string name="cd_pick_media">მედიის არჩევა</string>
 
     <string name="image_unavailable">სურათი მიუწვდომელია</string>
     <string name="remote_media_photo">ფოტო</string>
@@ -566,8 +593,6 @@
     <string name="unknown">უცნობი</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">აირჩიეთ მოქმედება ამ შეტყობინებისთვის ან მომხმარებლისთვის</string>
-    <string name="choose_action_user">აირჩიეთ მოქმედება ამ მომხმარებლისთვის</string>
     <string name="action_reply_title">პასუხი</string>
     <string name="reply_banner_title">პასუხობთ: @%1$s</string>
     <string name="cd_cancel_reply">პასუხის გაუქმება</string>
@@ -578,13 +603,13 @@
     <string name="reply_preview_photo">ფოტო</string>
     <string name="reply_preview_voice">ხმოვანი შეტყობინება</string>
     <string name="reply_preview_file">ფაილი</string>
+    <string name="reply_preview_video">ვიდეო</string>
     <string name="action_save_photo_title">ფოტოს შენახვა</string>
+    <string name="action_save_file_title">ფაილის შენახვა</string>
+    <string name="action_view_profile">პროფილის ნახვა</string>
     <string name="action_copy_message_title">შეტყობინების კოპირება</string>
-    <string name="action_copy_message_subtitle">ამ შეტყობინების კოპირება ბუფერში</string>
     <string name="action_block_title">დაბლოკვა: %1$s</string>
-    <string name="action_block_subtitle">ამ მომხმარებლის ყველა შეტყობინების დაბლოკვა</string>
     <string name="action_private_message_title">მიწერა: %1$s</string>
-    <string name="action_private_message_subtitle">პირადი შეტყობინების გაგზავნა</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">არხები</string>
@@ -599,14 +624,12 @@
     <string name="section_on_location">ადგილზე მყოფი</string>
     <string name="section_teleported_in">ტელეპორტით მოსული</string>
 
-    <string name="location_permission_denied">მდებარეობის ნებართვა უარყოფილია. მდებარეობის არხებისთვის ჩართეთ ის პარამეტრებში.</string>
 
     <string name="finding_nearby_channels">ვეძებთ ახლომდებარე არხებს…</string>
     <string name="bookmarked">სანიშნეები</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">ტელეპორტი</string>
     <string name="disable_location_services">მდებარეობაზე წვდომის გაუქმება</string>
-    <string name="enable_location_services">მდებარეობის სერვისების ჩართვა</string>
     <string name="location_level_block">კვარტალი</string>
     <string name="location_level_neighborhood">უბანი</string>
     <string name="location_level_city">ქალაქი</string>
@@ -714,7 +737,7 @@
     <string name="place_feed_picker_bookmarks">სანიშნეები</string>
     <string name="place_feed_picker_custom">ნებისმიერი geohash</string>
     <string name="place_feed_picker_invalid">geohash არასწორია</string>
-    <string name="place_feed_picker_open">გახსნა</string>
+    <string name="action_open">გახსნა</string>
     <string name="place_feed_enable_location">ჩემი მდებარეობის გამოყენება</string>
     <string name="place_feed_enable_location_desc">რჩება ამ მოწყობილობაზე</string>
     <string name="place_feed_settings_title">პარამეტრები</string>
@@ -805,6 +828,7 @@
     <string name="verify_tab_my_qr">ჩემი QR</string>
     <string name="verify_tab_scan">სკანირება</string>
     <string name="verify_my_qr_title">დაასკანერეთ ჩემს შესამოწმებლად</string>
+    <string name="qr_enlarge">შეეხეთ გასადიდებლად</string>
     <string name="verify_scan_prompt_friend">სხვისი QR კოდის სკანირება</string>
     <string name="verify_scan_someone">სხვისი QR კოდის სკანირება</string>
     <string name="verify_remove">შემოწმების გაუქმება</string>
@@ -845,23 +869,13 @@
     <string name="debug_role_client">კლიენტის როლში (ჩვენ ვუკავშირდებით)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">საჭიროა მდებარეობის სერვისები</string>
-    <string name="background_location_settings_tip">შემდეგ ეკრანზე აირჩიეთ „ყოველთვის დაშვება“.</string>
     <string name="open_location_settings">მდებარეობის პარამეტრების გახსნა</string>
-    <string name="location_services_unavailable">მდებარეობის სერვისები მიუწვდომელია</string>
-    <string name="enable_bluetooth">Bluetooth-ის ჩართვა</string>
-    <string name="bluetooth_not_supported">Bluetooth მხარდაჭერილი არ არის</string>
-    <string name="continue_btn">გაგრძელება</string>
-    <string name="initializing_mesh_network">იწყება mesh ქსელი</string>
     <string name="setup_not_complete">დაყენება არ დასრულებულა</string>
     <string name="try_again">ხელახლა ცდა</string>
     <string name="open_settings">პარამეტრების გახსნა</string>
-    <string name="grant_permissions">ნებართვების მიცემა</string>
     <string name="you_suffix">" (თქვენ)"</string>
     <string name="type_a_message_placeholder">დაწერეთ შეტყობინება…</string>
     <string name="mention">ხსენება</string>
-    <string name="media_type_image">სურათი</string>
-    <string name="media_type_file">ფაილი</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">რეაქცია: %1$s</string>
@@ -888,20 +902,6 @@
     <string name="cd_pause_voice">პაუზა</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">თვალთვალის გარეშე. Bluetooth ჩატები ოფლაინ რჩება; geohash ჩატები ინტერნეტს იყენებს.</string>
-    <string name="location_privacy_note">bitchat არასოდეს ადევნებს თვალს თქვენს მდებარეობას.</string>
-    <string name="perm_granted">ნებადართულია</string>
-    <string name="perm_nearby_devices_desc">ესაუბრეთ ახლომახლო მყოფებს Bluetooth-ით.</string>
-    <string name="perm_location_desc">Android ამას მოითხოვს Bluetooth მოწყობილობების საძებნად.</string>
-    <string name="perm_wifi_aware_desc">ესაუბრეთ ახლომახლო მყოფებს Wi‑Fi-ით.</string>
-    <string name="perm_background_location_desc">იპოვეთ ადამიანები, როცა აპი დახურულია.</string>
-    <string name="perm_notifications_desc">გაიგეთ, როცა პირად შეტყობინებას მიიღებთ.</string>
-    <string name="perm_background_activity_desc">შეინარჩუნეთ mesh კავშირები, როცა აპი დახურულია.</string>
-    <string name="perm_type_nearby_devices">ახლომდებარე მოწყობილობები</string>
-    <string name="perm_type_precise_location">ზუსტი მდებარეობა</string>
-    <string name="perm_type_background_location">ფონური მდებარეობა</string>
-    <string name="perm_type_notifications">შეტყობინებები</string>
-    <string name="perm_type_background_activity">ფონური აქტივობა</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">შეიყვანეთ არხის პაროლი</string>
@@ -911,7 +911,7 @@
     <string name="cancel">გაუქმება</string>
     <string name="tor_not_available_in_this_build">Tor ამ ვერსიაში მიუწვდომელია</string>
     <string name="checking">მოწმდება…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK მზად არ არის. ჯერ მოამზადეთ.</string>
+    <string name="apk_not_ready_please_prepare_it_first">აპი ჯერ არ არის მზად გასაზიარებლად. ჯერ ჩამოტვირთეთ.</string>
 
     <!-- Plurals -->
 
@@ -920,7 +920,6 @@
         <item quantity="other">%d ადამიანი</item>
     </plurals>
 
-    <string name="bluetooth_recommended">რეკომენდებულია Bluetooth</string>
     <string name="about_language">ენა</string>
     <string name="about_app_language">აპის ენა</string>
     <string name="about_system_default">სისტემის ნაგულისხმევი</string>
@@ -941,6 +940,8 @@
     <string name="walkie_title">რაცია</string>
     <string name="cd_open_walkie">რაციის გახსნა</string>
     <string name="walkie_nearby_count">%1$d ახლოს</string>
+    <string name="walkie_online_count">%1$d ონლაინ</string>
+    <string name="walkie_nearby_and_online_count">%1$d ახლოს · %2$d ონლაინ</string>
     <string name="walkie_hold_to_talk">გეჭიროთ და ისაუბრეთ</string>
     <string name="walkie_on_air">ეთერში</string>
     <string name="walkie_recording">იწერება</string>
@@ -959,16 +960,55 @@
     <string name="walkie_a11y_next_channel">შემდეგი არხი</string>
     <string name="walkie_a11y_previous_channel">წინა არხი</string>
     <string name="walkie_alone_title">დაფარვის არეში ჯერ არავინ არის</string>
+    <string name="walkie_alone_hint">სთხოვეთ ვინმეს ახლოს, გახსნას bitchat. გამოჩენისთანავე შეძლებთ საუბარს.</string>
+    <string name="nearby_card_title">ახლომახლო ჩატის ჩართვა</string>
+    <string name="nearby_card_body">მისწერე გარშემო მყოფებს Bluetooth-ით. ინტერნეტი საჭირო არ არის.</string>
+    <string name="nearby_card_location_note">Bluetooth მოწყობილობების საპოვნელად Android-ს მდებარეობაზე წვდომაც სჭირდება. bitchat არასოდეს გითვალთვალებს.</string>
+    <string name="nearby_off">ახლომახლო ჩატი გამორთულია</string>
+    <string name="nearby_bluetooth_off">Bluetooth გამორთულია</string>
+    <string name="nearby_location_off">მდებარეობა გამორთულია</string>
+    <string name="turn_on">ჩართვა</string>
+    <string name="location_use_precise">ზუსტი მდებარეობის გამოყენება</string>
+    <string name="location_approximate_desc">მდებარეობა მიახლოებითია, ამიტომ პატარა არხები შეიძლება არასწორი იყოს.</string>
+    <string name="not_now">ახლა არა</string>
+    <string name="prompt_notifications">გსურს იცოდე, როდის გიპასუხებს %1$s?</string>
+    <string name="prompt_notifications_group">გსურს იცოდე, როდის დაწერს ვინმე %1$s-ში?</string>
+    <string name="prompt_notifications_messages">გსურს იცოდე, როდის მოგწერს %1$s?</string>
+    <string name="prompt_notifications_mentions">გსურს იცოდე, როდის მოგიხსენიებს ვინმე?</string>
+    <string name="prompt_notifications_crew">გსურს იცოდე, როდის დასჭირდება ვინმეს დახმარება %1$s-ში?</string>
+    <string name="prompt_background_activity">დარჩე ხელმისაწვდომი, როცა bitchat დახურულია?</string>
+    <string name="location_find_chats_desc">იპოვე ჩატები შენს გარშემო</string>
+    <string name="permissions_title">ნებართვები</string>
+    <string name="permission_settings_hint">შეეხეთ „ნებართვებს“, შემდეგ %1$s</string>
+    <string name="notifications_off">შეტყობინებები გამორთულია</string>
+    <string name="background_restricted">Android-მა შეიძლება შეაჩეროს დახურული bitchat</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh ხიდი</string>
-    <string name="about_mesh_bridge_desc">ინტერნეტით აერთიანებს ახლომდებარე mesh კუნძულებს და ოფლაინ მოწყობილობებს ინტერნეტს უზიარებს მდებარეობის არხებისთვის</string>
+    <string name="about_mesh_bridge_desc">ინტერნეტით აკავშირებს ახლომდებარე ტელეფონების ჯგუფებს და უინტერნეტო ტელეფონებს მდებარეობის არხების გამოყენების საშუალებას აძლევს</string>
     <string name="about_mesh_bridge_cell">შეხვედრის უჯრედი: %1$s</string>
     <string name="about_mesh_bridge_no_cell">შეხვედრის უჯრედი ჯერ არ არის — საჭიროა მდებარეობაზე წვდომა ან ახლომდებარე ხიდი</string>
     <string name="bridge_people_section_title">ხიდის გაღმა</string>
     <string name="cd_bridge_scope_bridged">ხიდით: შეტყობინებები mesh ხიდის გაღმა მყოფებსაც მიუვათ</string>
     <string name="cd_bridge_scope_nearby_only">მხოლოდ ახლოს: შეტყობინებები რადიოს დაფარვის არეში რჩება</string>
+    <string name="bridge_scope_bridged_hint">ახლოს + ინტერნეტი</string>
+    <string name="bridge_scope_nearby_only">მხოლოდ ახლოს</string>
     <string name="cd_bridged_message">მოვიდა mesh ხიდით</string>
     <string name="cd_bridged_peers">%1$d ადამიანი ხიდის გაღმა</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">ჩამოტვირთეთ bitchat</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">ინტერნეტი საჭირო არ არის</string>
+    <string name="hotspot_page_steps_title">ჩამოტვირთვის შემდეგ</string>
+    <string name="hotspot_page_step_1_title">გახსენით ფაილი</string>
+    <string name="hotspot_page_step_1_body">ის თქვენი ბრაუზერის ჩამოტვირთვებშია.</string>
+    <string name="hotspot_page_step_2_title">დაუშვით, თუ Android მოგთხოვთ</string>
+    <string name="hotspot_page_step_2_body">ჩართეთ „უცნობი აპების ინსტალაცია“ თქვენი ბრაუზერისთვის.</string>
+    <string name="hotspot_page_step_3_title">შეეხეთ „ინსტალაციას“</string>
+    <string name="hotspot_page_step_3_body">შემდეგ გახსენით bitchat და მიესალმეთ.</string>
+    <string name="hotspot_page_note_title">უკვე გაქვთ bitchat?</string>
+    <string name="hotspot_page_note_body">შეიძლება ჯერ მისი წაშლა დაგჭირდეთ. ამით მისი შეტყობინებებიც წაიშლება.</string>
+    <string name="hotspot_page_apk_missing">APK ფაილი ვერ მოიძებნა</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat-ის გაზიარება</string>
@@ -1004,10 +1044,152 @@
     <string name="hotspot_instructions_2">გახსენით ბრაუზერი თქვენს მოწყობილობაზე</string>
     <string name="hotspot_instructions_3">გადადით ზემოთ მითითებულ URL-ზე ან დაასკანერეთ QR კოდი</string>
     <string name="hotspot_instructions_4">შეეხეთ „Download bitchat“-ს</string>
-    <string name="hotspot_instructions_5">დააინსტალირეთ ჩამოტვირთული APK</string>
+    <string name="hotspot_instructions_5">დააინსტალირეთ ჩამოტვირთული აპი</string>
     <string name="hotspot_error_title">შეცდომა</string>
     <string name="cd_cancel_recording">ჩაწერის გაუქმება</string>
-    <string name="voice_slide_to_cancel">გასაუქმებლად გაასრიალეთ</string>
     <string name="voice_live_label">ლაივი</string>
     <string name="file_too_large_to_send">%1$s ვერ გაიგზავნება: ფაილი ძალიან დიდია (%2$d MB, მაქს. %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">კამერა</string>
+    <string name="cd_attach">მიმაგრება</string>
+    <string name="attachment_to">მიმღები: %1$s</string>
+    <string name="attachment_to_nearby">ყველას ახლომახლო</string>
+    <string name="media_waiting_for">%1$s: დაკავშირება…</string>
+    <string name="media_not_sent">გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
+    <string name="voice_seconds_left">დარჩა %1$d წმ</string>
+    <string name="voice_recording_full">სავსეა. გასაგზავნად აუშვით</string>
+    <string name="voice_hold_to_record">ჩასაწერად დააჭირეთ და გეჭიროთ</string>
+    <string name="composer_photo_unreadable">ეს ფოტო ვერ იხსნება.</string>
+    <string name="composer_camera_unavailable">კამერა ვერ იხსნება.</string>
+    <string name="composer_camera_blocked">კამერაზე წვდომა გამორთულია.</string>
+    <string name="composer_file_unreadable">ეს ფაილი ვერ იხსნება.</string>
+    <string name="composer_file_too_large">ფაილი ძალიან დიდია. ლიმიტია %1$d მბ.</string>
+    <string name="composer_microphone_blocked">მიკროფონზე წვდომა გამორთულია.</string>
+    <string name="composer_recording_failed">ჩაწერა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">გსურთ %1$s-დან გასვლა?</string>
+    <string name="channel_leave_text">მისი შეტყობინებები ამ მოწყობილობიდან წაიშლება. მოგვიანებით კვლავ შეგიძლიათ შემოერთება.</string>
+    <string name="verify_remove_title">გავაუქმოთ შემოწმება?</string>
+    <string name="verify_remove_text">%1$s აღარ გამოჩნდება შემოწმებულად. დასაბრუნებლად ხელახლა უნდა შეამოწმოთ.</string>
+    <string name="cd_messages_alert">შეტყობინებები, ვიღაცას დახმარება სჭირდება</string>
+    <string name="notification_reply_not_sent_title">%1$s: პასუხი არ გაიგზავნა</string>
+    <string name="place_feed_photo_open">ფოტოს გახსნა</string>
+    <string name="place_feed_copy_text">ტექსტის კოპირება</string>
+    <string name="place_feed_error_not_posted">ეს არ გამოქვეყნდა. თქვენი ტექსტი ისევ აქ არის.</string>
+    <string name="place_feed_error_pow">სამუშაოს დადასტურებას ძალიან დიდი დრო დასჭირდა. სცადეთ უფრო დაბალი სირთულე.</string>
+    <string name="place_feed_error_reaction">თქვენი რეაქცია არ გაიგზავნა.</string>
+    <string name="place_feed_error_not_deleted">ეს არ წაიშალა.</string>
+    <string name="place_feed_offline_title">ხაზგარეშე ხართ</string>
+    <string name="place_feed_offline_body">პოსტები ჩაიტვირთება, როცა ინტერნეტს დაუკავშირდებით.</string>
+    <string name="location_not_found_yet">თქვენი მდებარეობა ჯერ ვერ მოიძებნა.</string>
+    <string name="verify_scan_not_a_code">ეს არ არის მოქმედი bitchat კოდი.</string>
+    <string name="verify_scan_expired">ამ კოდს ვადა გაუვიდა. თუ არც ახალი იმუშავებს, შეამოწმეთ დრო ორივე ტელეფონზე.</string>
+    <string name="verify_scan_own_code">ეს თქვენი საკუთარი კოდია.</string>
+    <string name="verify_scan_not_connected">%1$s თქვენთან დაკავშირებული არ არის. მიუახლოვდით და ხელახლა დაასკანერეთ.</string>
+    <string name="verify_scan_checking">მოწმდება კოდი: %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s: პასუხი არ არის. ხელახლა დაასკანერეთ კოდი.</string>
+    <string name="cmd_usage">გამოყენება: %1$s</string>
+    <string name="cmd_joined_channel">თქვენ შეუერთდით არხს %1$s</string>
+    <string name="cmd_chat_started">დაიწყო პირადი ჩატი: %1$s</string>
+    <string name="cmd_name_ambiguous">სახელი „%1$s“ რამდენიმე ადამიანს აქვს; დაამატეთ #xxxx, რომელიც სიაში სახელის შემდეგ წერია</string>
+    <string name="cmd_who">ახლა აქ: %1$s</string>
+    <string name="cmd_who_nobody">ახლა აქ სხვა არავინ არის</string>
+    <string name="cmd_pass_no_channel">პაროლის დასაყენებლად ჯერ გახსენით არხი</string>
+    <string name="cmd_pass_not_creator">პაროლის დაყენება მხოლოდ არხის შემქმნელს შეუძლია</string>
+    <string name="cmd_pass_changed">არხის %1$s პაროლი შეიცვალა</string>
+    <string name="cmd_no_channels">არცერთ არხში არ ხართ</string>
+    <string name="cmd_channels">თქვენი არხები: %1$s</string>
+    <string name="cmd_pay_invalid">ეს არ არის სწორი cashu ტოკენი, ამიტომ არ გაიგზავნა</string>
+    <string name="cmd_pay_confirm">აქ ნებისმიერს შეუძლია ამ cashu ტოკენის განაღდება. მაინც გასაგზავნად აკრიფეთ: %1$s</string>
+    <string name="cmd_pay_sent">გაიგზავნა: %1$s. მიიღებს ის, ვინც პირველი გაანაღდებს</string>
+    <string name="cmd_unknown">უცნობი ბრძანება: %1$s. ყველა ბრძანების სანახავად აკრიფეთ /</string>
+    <string name="channel_join_protected">%1$s: შეერთება ვერ მოხერხდა, პაროლიანი არხები ჯერ არ მუშაობს</string>
+    <string name="channel_send_protected">არ გაიგზავნა: პაროლიან არხებში წერა ჯერ არ შეიძლება</string>
+    <string name="geohash_not_sent_location">არ გაიგზავნა: თქვენი მდებარეობა აღარ არის ხელმისაწვდომი. იქ დასაწერად ჩართეთ მდებარეობა ან გადადით იმ ადგილას ტელეპორტით</string>
+    <string name="chat_blocked_person">თქვენ დაბლოკეთ %1$s. მისაწერად მოხსენით ბლოკი</string>
+    <string name="cmd_blocked">დაბლოკილია: %1$s</string>
+    <string name="cmd_unblocked">ბლოკი მოხსნილია: %1$s</string>
+    <string name="cmd_not_blocked">%1$s არ არის დაბლოკილი</string>
+    <string name="cmd_blocked_count">დაბლოკილი ადამიანები: %1$d</string>
+    <string name="favorite_removed_notice">%1$s: აღარ ხართ რჩეულებში. Nostr-ის შეტყობინებები შეჩერებულია, სანამ ერთმანეთს ისევ არ დაამატებთ რჩეულებში.</string>
+    <string name="media_error_unreachable">არ გაიგზავნა. ეს ადამიანი ახლოს არ არის და ინტერნეტითაც მიუწვდომელია.</string>
+    <string name="media_error_busy">არ გაიგზავნა. სხვა ფაილი ჯერ კიდევ იგზავნება. სცადეთ ცოტა ხანში.</string>
+    <string name="media_error_too_large_nearby">არ გაიგზავნა. ფაილი ძალიან დიდია ინტერნეტის გარეშე გასაგზავნად.</string>
+    <string name="media_error_not_encrypted">არ გაიგზავნა. მის აპს ახლა დაშიფრული ფაილების მიღება არ შეუძლია.</string>
+    <string name="private_media_legacy_warning">ტელეფონები, რომლებიც ამ ფაილს გადასცემენ, მის გახსნას შეძლებენ.</string>
+    <string name="hotspot_error_unsupported">ამ ტელეფონს არ შეუძლია აპის გაზიარება ჰოტსპოტით.</string>
+    <string name="hotspot_error_permission">bitchat-ს აკლია ჰოტსპოტისთვის საჭირო ნებართვა. მიეცით და სცადეთ ხელახლა.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct ახლა დაკავებულია. სცადეთ ცოტა ხანში.</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct მიუწვდომელია. გამორთეთ და ჩართეთ Wi-Fi, შემდეგ სცადეთ ხელახლა.</string>
+    <string name="hotspot_error_failed">ჰოტსპოტი ვერ ჩაირთო. სცადეთ ხელახლა.</string>
+    <string name="startup_error_failed">bitchat ვერ ჩაირთო. სცადეთ ხელახლა.</string>
+    <string name="composer_talking_now">%1$s ახლა საუბრობს</string>
+    <string name="cd_mention_person">%1$s: მოხსენიება</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">განცხადებები</string>
+    <string name="notices_channels_subtitle">დაუტოვეთ განცხადება ახლომახლო მყოფებს</string>
+    <string name="notices_composer_placeholder">დაწერეთ განცხადება</string>
+    <string name="notices_empty_title">განცხადებები ჯერ არ არის</string>
+    <string name="notices_empty_body">განცხადება ახლომახლო ყველასთვის რჩება, თქვენი წასვლის შემდეგაც.</string>
+    <string name="notices_replaces_oldest">ეს თქვენს ყველაზე ძველ განცხადებას ჩაანაცვლებს.</string>
+    <string name="notices_hide">ამ ტელეფონზე დამალვა</string>
+    <string name="notices_delete_title">წავშალოთ განცხადება?</string>
+    <string name="notices_delete_text">ის ახლომახლო ტელეფონებიდანაც წაიშლება, დანარჩენებიდან კი მაშინ, როცა ისევ დაფარვის ზონაში იქნებიან.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d ახლომახლო მყოფებისგან</item>
+        <item quantity="other">%d ახლომახლო მყოფებისგან</item>
+    </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">ვიდეო</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">პირდაპირ ეთერთან დაკავშირება…</string>
+    <string name="video_weak_signal">სუსტი სიგნალი</string>
+    <string name="video_weak_signal_reconnecting">სუსტი სიგნალი · სინქრონიზაცია</string>
+    <string name="video_reconnecting">ხელახლა დაკავშირება…</string>
+    <string name="video_live_ended">პირდაპირი ვიდეო დასრულდა</string>
+    <string name="video_live_ended_by">%1$s-მა დაასრულა ტრანსლაცია</string>
+    <string name="video_watch_replay">ჩანაწერის ნახვა</string>
+    <string name="video_live_rate">%1$.1f kbps mesh-ით</string>
+    <string name="video_unavailable">ვიდეო მიუწვდომელია</string>
+    <string name="video_too_short">ვიდეო ძალიან მოკლეა</string>
+    <string name="video_prepare_failed">ამ ვიდეოს mesh-ისთვის მომზადება ვერ მოხერხდა</string>
+    <string name="video_camera_failed">კამერა ან ვიდეო ენკოდერი მიუწვდომელია</string>
+    <string name="video_trimmed">გრძელი ვიდეო შემოკლდა პირველ წუთამდე</string>
+    <string name="video_camera_permission">ფოტოებისა და ვიდეოების გადასაღებად საჭიროა კამერაზე წვდომა</string>
+    <string name="video_grant_camera">კამერის დაშვება</string>
+    <string name="video_preparing">ვიდეო მზადდება…</string>
+    <string name="video_finishing">სრულდება…</string>
+    <string name="video_mode_clip">ვიდეო</string>
+    <string name="video_live_nobody_nearby">ახლომახლო არავინაა, ვინც პირდაპირ ეთერს უყურებს. ამის ნაცვლად ჩაიწერება კლიპი.</string>
+    <string name="video_live_not_in_chat">ამ ჩატში პირდაპირი ეთერი ჯერ შეუძლებელია. ამის ნაცვლად ჩაიწერება კლიპი.</string>
+    <string name="video_live_busy">%1$s უკვე პირდაპირ ეთერშია mesh-ში</string>
+    <string name="video_quality_low">დაბალი</string>
+    <string name="video_quality_medium">საშუალო</string>
+    <string name="video_quality_high">მაღალი</string>
+    <string name="video_quality_low_hint">საუკეთესოა Bluetooth-ისა და მრავალი ჰოპისთვის</string>
+    <string name="video_quality_medium_hint">ერთი ან ორი Bluetooth ჰოპი</string>
+    <string name="video_quality_high_hint">მხოლოდ Wi-Fi Aware peer-ები</string>
+    <string name="cd_video">ვიდეო</string>
+    <string name="cd_save_video">ვიდეოს შენახვა</string>
+    <string name="cd_share_video">ვიდეოს გაზიარება</string>
+    <string name="cd_play_video">ვიდეოს დაკვრა</string>
+    <string name="cd_pause_video">ვიდეოს პაუზა</string>
+    <string name="cd_mute">ხმის დადუმება</string>
+    <string name="cd_unmute">ხმის ჩართვა</string>
+    <string name="cd_switch_camera">კამერის გადართვა</string>
+    <string name="camera_mode_photo">ფოტო</string>
+    <string name="camera_hint_hold">შეეხეთ ფოტოსთვის · დააჭირეთ ხანგრძლივად ვიდეოსთვის</string>
+    <string name="camera_hint_lock">გადაასრიალეთ მარჯვნივ ჩაწერის გასაგრძელებლად</string>
+    <string name="media_tray_gallery">გალერეა</string>
+    <string name="media_tray_gallery_hint">ფოტოები და ვიდეოები</string>
+    <string name="media_tray_go_live">პირდაპირი ეთერი</string>
+    <string name="media_tray_live_hint">ტრანსლაცია ამ ჩატში</string>
+    <string name="media_tray_clip_hint">ჩაწერეთ მოკლე კლიპი</string>
+    <string name="cd_retake_photo">თავიდან გადაღება</string>
+    <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
+    <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>
+    <string name="cd_stop_recording">ჩაწერის შეწყვეტა</string>
 </resources>

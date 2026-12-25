@@ -27,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -60,10 +58,10 @@ private const val QuoteInsetAlpha = 0.55f
  * author when it is on screen, or a neutral tone for someone who is not.
  */
 @Composable
-fun quoteAccentColor(quotedSender: String, quoted: BitchatMessage?, isOwnName: Boolean): Color {
+fun quoteAccentColor(quoted: BitchatMessage?, isOwn: Boolean): Color {
     val palette = LocalPaperPalette.current
     return when {
-        isOwnName -> palette.accentOrange
+        isOwn -> palette.accentOrange
         quoted != null -> colorForPeer(peerIdentityForMessage(quoted), palette)
         else -> palette.inkMuted
     }
@@ -88,7 +86,6 @@ fun QuotedMessagePreview(
         quote.quotedSnippet
     )
     val showOriginal = stringResource(R.string.reply_show_original)
-    val haptic = LocalHapticFeedback.current
     val palette = LocalPaperPalette.current
     // Inside a Soft Paper card the quote is a sunken well in sans; in the text transcript it
     // stays a mono inset. Peer hues lack contrast on ink, so the user's own card uses onInk.
@@ -113,10 +110,7 @@ fun QuotedMessagePreview(
                 role = Role.Button,
                 onClickLabel = showOriginal,
                 onClick = onClick,
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongPress()
-                },
+                onLongClick = onLongPress,
             )
             .clearAndSetSemantics { contentDescription = description },
     ) {

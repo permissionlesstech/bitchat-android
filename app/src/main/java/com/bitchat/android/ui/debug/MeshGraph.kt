@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -42,12 +43,14 @@ import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
 import com.bitchat.android.services.meshgraph.MeshGraphService.GraphEdge
 import com.bitchat.android.services.meshgraph.MeshGraphService.GraphNode
 import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 
 // Physics constants, in dp and frames so the layout looks the same on every screen density.
 private const val REPULSION_FORCE = 9_000f
@@ -70,7 +73,31 @@ private const val EDGE_PADDING = 28f
 private const val TOUCH_RADIUS = 32f
 private const val MAX_ACTIVE_ROUTES = 32
 
-private class Node(val id: String, var label: String, var x: Float, var y: Float) {
+/** A usual frame, for the first one after the simulation slept. */
+private const val FRAME_MS = 1_000f / 60
+
+internal enum class MeshTransport { BLUETOOTH, WIFI_AWARE }
+
+/** How much of something is there: from 0 when it comes to 1, and back to 0 before it is dropped. */
+private class Presence(var amount: Float) {
+    var isLeaving = false
+    val isGone get() = isLeaving && amount == 0f
+
+    /** Returns false once it is all there or gone. */
+    fun step(by: Float): Boolean {
+        val target = if (isLeaving) 0f else 1f
+        if (amount == target) return false
+        amount = if (isLeaving) (amount - by).coerceAtLeast(0f) else (amount + by).coerceAtMost(1f)
+        return true
+    }
+}
+
+private class Link(var edge: GraphEdge, val presence: Presence) {
+    /** Icons on the middle of the link. */
+    val transports = sortedMapOf<MeshTransport, Presence>()
+}
+
+private class Node(val id: String, var label: String, var x: Float, var y: Float, val presence: Presence) {
     var vx = 0f
     var vy = 0f
     var isDragged = false
@@ -86,7 +113,7 @@ private class Node(val id: String, var label: String, var x: Float, var y: Float
 @Stable
 internal class MeshGraphState {
     private val nodes = LinkedHashMap<String, Node>()
-    private var edges: List<GraphEdge> = emptyList()
+    private val links = LinkedHashMap<Pair<String, String>, Link>()
     private val routes = mutableListOf<Pair<List<String>, Float>>()
     private var width = 0f
     private var height = 0f
@@ -96,9 +123,23 @@ internal class MeshGraphState {
     /** Changes on every simulated frame. Read it while drawing, never while composing. */
     private var frame by mutableLongStateOf(0L)
 
-    fun setTopology(newNodes: List<GraphNode>, newEdges: List<GraphEdge>) {
-        val wasEmpty = nodes.isEmpty()
-        nodes.keys.retainAll(newNodes.mapTo(HashSet()) { it.peerID })
+    fun setTopology(
+        newNodes: List<GraphNode>,
+        newEdges: List<GraphEdge>,
+        transportsOf: (GraphEdge) -> Set<MeshTransport> = { emptySet() }
+    ) {
+        val wasEmpty = nodes.values.all { it.presence.isLeaving }
+        if (wasEmpty && newNodes.isNotEmpty()) {
+            nodes.clear()
+            links.clear()
+        }
+        // A whole new graph is simply there; later what comes fades in and what goes fades out.
+        val initial = if (wasEmpty) 1f else 0f
+        val ids = newNodes.mapTo(HashSet()) { it.peerID }
+        nodes.values.forEach {
+            it.presence.isLeaving = it.id !in ids
+            if (it.presence.isLeaving) it.isDragged = false
+        }
         newNodes.forEachIndexed { index, node ->
             val label = node.nickname?.takeIf { it.isNotBlank() } ?: node.peerID.take(8)
             val existing = nodes[node.peerID]
@@ -113,11 +154,20 @@ internal class MeshGraphState {
                     id = node.peerID,
                     label = label,
                     x = width / 2f + cos(angle) * radius,
-                    y = height / 2f + sin(angle) * radius
+                    y = height / 2f + sin(angle) * radius,
+                    presence = Presence(initial)
                 )
             }
         }
-        edges = newEdges
+        links.values.forEach { it.presence.isLeaving = true }
+        newEdges.forEach { edge ->
+            val link = links.getOrPut(edge.a to edge.b) { Link(edge, Presence(initial)) }
+            link.edge = edge
+            link.presence.isLeaving = false
+            val transports = transportsOf(edge)
+            transports.forEach { link.transports.getOrPut(it) { Presence(initial) } }
+            link.transports.forEach { (transport, presence) -> presence.isLeaving = transport !in transports }
+        }
         if (wasEmpty) settle()
         wakeUp()
     }
@@ -147,19 +197,29 @@ internal class MeshGraphState {
 
     /** Steps once per frame while anything moves and sleeps the rest of the time. */
     suspend fun animate() {
+        val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+        var last = 0L
         while (true) {
-            val isMoving = withFrameNanos { step().also { frame++ } }
-            if (!isMoving) wake.receive()
+            val isMoving = withFrameNanos { now ->
+                val elapsedMs = if (last == 0L) FRAME_MS else (now - last) / 1_000_000f
+                last = now
+                step(if (scale == 0f) 1f else elapsedMs / (BitchatMotion.STANDARD_MS * scale)).also { frame++ }
+            }
+            if (!isMoving) {
+                wake.receive()
+                last = 0L
+            }
         }
     }
 
     fun nodeAt(x: Float, y: Float): String? = nodes.values
+        .filterNot { it.presence.isLeaving }
         .minByOrNull { distance(it, x, y) }
         ?.takeIf { distance(it, x, y) <= TOUCH_RADIUS }
         ?.id
 
     fun drag(id: String, dx: Float, dy: Float) {
-        val node = nodes[id] ?: return
+        val node = nodes[id]?.takeUnless { it.presence.isLeaving } ?: return
         node.isDragged = true
         node.x += dx
         node.y += dy
@@ -174,6 +234,9 @@ internal class MeshGraphState {
 
     /** Position in dp, for tests. */
     internal fun positionOf(id: String): Offset? = nodes[id]?.let { Offset(it.x, it.y) }
+
+    /** How much of a node is drawn, for tests. Null once it is gone. */
+    internal fun presenceOf(id: String): Float? = nodes[id]?.presence?.amount
 
     private fun distance(node: Node, x: Float, y: Float): Float {
         val dx = node.x - x
@@ -190,10 +253,15 @@ internal class MeshGraphState {
         repeat(SETTLE_STEPS) { if (!step()) return }
     }
 
-    /** Advances one frame. Returns false once nothing is moving or fading. */
-    internal fun step(): Boolean {
+    /**
+     * Advances one frame, in which things come or go by the share [fade]. Returns false once nothing
+     * is moving or fading.
+     */
+    internal fun step(fade: Float = FRAME_MS / BitchatMotion.STANDARD_MS): Boolean {
         if (width == 0f) return false
-        val list = nodes.values.toList()
+        var isMoving = stepPresence(fade)
+        // Those on their way out stay where they are, and the others already take their place.
+        val list = nodes.values.filterNot { it.presence.isLeaving }
 
         // Every pair of nodes repels.
         for (i in list.indices) {
@@ -211,9 +279,10 @@ internal class MeshGraphState {
         }
 
         // Links act as springs.
-        edges.forEach { edge ->
-            val a = nodes[edge.a] ?: return@forEach
-            val b = nodes[edge.b] ?: return@forEach
+        links.values.forEach { link ->
+            if (link.presence.isLeaving) return@forEach
+            val a = nodes[link.edge.a]?.takeUnless { it.presence.isLeaving } ?: return@forEach
+            val b = nodes[link.edge.b]?.takeUnless { it.presence.isLeaving } ?: return@forEach
             val dx = a.x - b.x
             val dy = a.y - b.y
             val dist = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
@@ -222,7 +291,6 @@ internal class MeshGraphState {
             b.push(dx / dist * force, dy / dist * force)
         }
 
-        var isMoving = false
         list.forEach { node ->
             if (node.isDragged) {
                 node.vx = 0f
@@ -265,6 +333,19 @@ internal class MeshGraphState {
         return isMoving
     }
 
+    private fun stepPresence(fade: Float): Boolean {
+        var isFading = false
+        nodes.values.forEach { if (it.presence.step(fade)) isFading = true }
+        links.values.forEach { link ->
+            if (link.presence.step(fade)) isFading = true
+            link.transports.values.forEach { if (it.step(fade)) isFading = true }
+            link.transports.values.removeAll { it.isGone }
+        }
+        nodes.values.removeAll { it.presence.isGone }
+        links.values.removeAll { it.presence.isGone }
+        return isFading
+    }
+
     private fun Node.push(fx: Float, fy: Float) {
         vx += fx
         vy += fy
@@ -281,22 +362,32 @@ internal class MeshGraphState {
 
         fun point(id: String): Offset? = nodes[id]?.let { Offset(it.x.dp.toPx(), it.y.dp.toPx()) }
 
-        edges.forEach { edge ->
+        // A link is there no more than the nodes it joins.
+        fun presenceOf(link: Link): Float = minOf(
+            link.presence.amount,
+            nodes[link.edge.a]?.presence?.amount ?: 0f,
+            nodes[link.edge.b]?.presence?.amount ?: 0f
+        )
+
+        links.values.forEach { link ->
+            val edge = link.edge
             val a = point(edge.a) ?: return@forEach
             val b = point(edge.b) ?: return@forEach
+            val presence = presenceOf(link)
             if (edge.isConfirmed) {
-                drawLine(style.edgeColor, a, b, strokeWidth = 1.5.dp.toPx())
+                drawLine(style.edgeColor, a, b, strokeWidth = 1.5.dp.toPx(), alpha = presence)
             } else {
                 // Solid from the peer that announced the link, dashed from the one that did not.
                 val (from, to) = if (edge.confirmedBy == edge.a) a to b else b to a
                 val middle = (from + to) / 2f
-                drawLine(style.edgeColor, from, middle, strokeWidth = 1.5.dp.toPx())
+                drawLine(style.edgeColor, from, middle, strokeWidth = 1.5.dp.toPx(), alpha = presence)
                 drawLine(
                     color = style.edgeColor,
                     start = middle,
                     end = to,
                     strokeWidth = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+                    alpha = presence
                 )
             }
         }
@@ -315,24 +406,31 @@ internal class MeshGraphState {
             }
         }
 
-        edges.forEach { edge ->
-            val painters = style.transportsOf(edge)
-            if (painters.isEmpty()) return@forEach
-            val a = point(edge.a) ?: return@forEach
-            val b = point(edge.b) ?: return@forEach
+        links.values.forEach { link ->
+            if (link.transports.isEmpty()) return@forEach
+            val a = point(link.edge.a) ?: return@forEach
+            val b = point(link.edge.b) ?: return@forEach
             val middle = (a + b) / 2f
             val spacing = 20.dp.toPx()
-            painters.forEachIndexed { index, painter ->
-                val center = middle + Offset((index - (painters.size - 1) / 2f) * spacing, 0f)
+            val linkPresence = presenceOf(link)
+            // Each takes as much room as it is there, so that one beside another makes way for it.
+            var room = -link.transports.values.sumOf { it.amount.toDouble() }.toFloat() / 2f
+            link.transports.forEach { (transport, presence) ->
+                val center = middle + Offset((room + presence.amount / 2f) * spacing, 0f)
+                room += presence.amount
+                val alpha = minOf(linkPresence, presence.amount)
                 val iconSize = 12.dp.toPx()
-                drawCircle(style.surfaceColor, radius = 9.dp.toPx(), center = center)
+                drawCircle(style.surfaceColor, radius = 9.dp.toPx(), center = center, alpha = alpha)
                 translate(center.x - iconSize / 2f, center.y - iconSize / 2f) {
-                    with(painter) { draw(Size(iconSize, iconSize), colorFilter = style.iconFilter) }
+                    with(style.iconOf(transport)) {
+                        draw(Size(iconSize, iconSize), alpha = alpha, colorFilter = style.iconFilter)
+                    }
                 }
             }
         }
 
         nodes.values.forEach { node ->
+            val presence = node.presence.amount
             val center = Offset(node.x.dp.toPx(), node.y.dp.toPx())
             val color = style.colorOf(node.id)
             val label = style.measureLabel(node.label)
@@ -348,15 +446,16 @@ internal class MeshGraphState {
                 color = style.surfaceColor.copy(alpha = 0.85f),
                 topLeft = labelOrigin - Offset(3.dp.toPx(), 0f),
                 size = Size(label.size.width + 6.dp.toPx(), label.size.height.toFloat()),
-                cornerRadius = CornerRadius(3.dp.toPx())
+                cornerRadius = CornerRadius(3.dp.toPx()),
+                alpha = presence
             )
             if (node.pulse > 0f) {
-                drawCircle(color.copy(alpha = node.pulse * 0.35f), (8f + node.pulse * 10f).dp.toPx(), center)
+                drawCircle(color.copy(alpha = node.pulse * 0.35f * presence), (8f + node.pulse * 10f).dp.toPx(), center)
             }
             // The ring in the card color lifts the node off the lines running into it.
-            drawCircle(style.surfaceColor, 9.dp.toPx(), center)
-            drawCircle(color, 7.dp.toPx(), center)
-            drawText(label, color = color, topLeft = labelOrigin)
+            drawCircle(style.surfaceColor, 9.dp.toPx() * presence, center)
+            drawCircle(color, 7.dp.toPx() * presence, center)
+            drawText(label, color = color, topLeft = labelOrigin, alpha = presence)
         }
     }
 }
@@ -368,7 +467,7 @@ internal class MeshGraphStyle(
     val surfaceColor: Color,
     val iconFilter: ColorFilter,
     val colorOf: (peerID: String) -> Color,
-    val transportsOf: (GraphEdge) -> List<Painter>,
+    val iconOf: (MeshTransport) -> Painter,
     val measureLabel: (String) -> TextLayoutResult
 )
 
@@ -389,10 +488,6 @@ internal fun isDirectLink(edge: GraphEdge, transportPeerIDs: Set<String>, localP
 @Composable
 internal fun MeshGraph(
     state: MeshGraphState,
-    nodes: List<GraphNode>,
-    edges: List<GraphEdge>,
-    wifiAwarePeerIDs: Set<String>,
-    blePeerIDs: Set<String>,
     localPeerID: String,
     modifier: Modifier = Modifier
 ) {
@@ -405,7 +500,7 @@ internal fun MeshGraph(
     val wifi = rememberVectorPainter(PaperIcons.Wifi)
 
     val style = remember(
-        palette, labelFont, colorOf, textMeasurer, bluetooth, wifi, wifiAwarePeerIDs, blePeerIDs, localPeerID, density
+        palette, labelFont, colorOf, textMeasurer, bluetooth, wifi, density
     ) {
         val labelStyle = labelFont.copy(fontSize = 11.sp)
         val labelConstraints = Constraints(maxWidth = with(density) { 88.dp.roundToPx() })
@@ -415,10 +510,10 @@ internal fun MeshGraph(
             surfaceColor = palette.card,
             iconFilter = ColorFilter.tint(palette.inkMuted),
             colorOf = colorOf,
-            transportsOf = { edge ->
-                buildList {
-                    if (isDirectLink(edge, blePeerIDs, localPeerID)) add(bluetooth)
-                    if (isDirectLink(edge, wifiAwarePeerIDs, localPeerID)) add(wifi)
+            iconOf = { transport ->
+                when (transport) {
+                    MeshTransport.BLUETOOTH -> bluetooth
+                    MeshTransport.WIFI_AWARE -> wifi
                 }
             },
             measureLabel = { text ->
@@ -436,7 +531,6 @@ internal fun MeshGraph(
     LaunchedEffect(state) {
         DebugSettingsManager.getInstance().meshVisualEvents.collect(state::onEvent)
     }
-    LaunchedEffect(state, nodes, edges) { state.setTopology(nodes, edges) }
     LaunchedEffect(state) { state.animate() }
 
     Canvas(

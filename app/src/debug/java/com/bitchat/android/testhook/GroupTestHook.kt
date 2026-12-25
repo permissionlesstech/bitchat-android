@@ -49,6 +49,7 @@ internal object GroupTestHook {
                 else "error"
             )
             "group_state" -> state(groups)
+            "group_routes" -> routes(groups, intent)
             "group_wait" -> waitFor(groups, intent)
             "group_candidates" -> JSONObject().put("status", "ok").put(
                 "candidates",
@@ -187,6 +188,8 @@ internal object GroupTestHook {
                     .put("creator", group.creatorFingerprint)
                     .put("admins", JSONArray(group.adminFingerprints))
                     .put("crew_mode", group.crewModeEnabled)
+                    .put("live_listeners", groups.liveListenerCount(group.peerID))
+                    .put("internet_listeners", groups.internetListenerCount(group.peerID))
                     .put(
                         "members",
                         JSONArray(
@@ -212,6 +215,24 @@ internal object GroupTestHook {
         )
     )
 
+    /** Route reachability and aggregate non-system message count for a group (no private text). */
+    private fun routes(groups: GroupRuntime, intent: Intent): JSONObject {
+        val group = intent.required("group")
+        require(GroupIds.isGroup(group))
+        val messageCount = AppStateStore.privateMessages.value[group].orEmpty()
+            .count { !it.isAppNotice }
+        return JSONObject()
+            .put("status", "ok")
+            .put("group", group)
+            .put("is_member", groups.isMember(group))
+            .put("live_listeners", groups.liveListenerCount(group))
+            .put("internet_listeners", groups.internetListenerCount(group))
+            .put("internet_only_listeners", groups.internetOnlyListenerCount(group))
+            .put("can_reach_internet", groups.canReachWalkieOverInternet(group))
+            .put("nostr_connected", groups.isNostrConnected())
+            .put("message_count", messageCount)
+    }
+
     /** Waits until a group reaches an epoch, contains a message, or is gone. */
     private suspend fun waitFor(groups: GroupRuntime, intent: Intent): JSONObject {
         val group = intent.required("group")
@@ -224,7 +245,7 @@ internal object GroupTestHook {
             if (absent) return current == null
             if (current == null || current.epoch < epoch) return false
             return contains == null || AppStateStore.privateMessages.value[group].orEmpty()
-                .any { it.sender != "system" && it.content.contains(contains) }
+                .any { !it.isAppNotice && it.content.contains(contains) }
         }
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_TIMEOUT_MS)
         val done = withTimeoutOrNull(timeoutMs) {

@@ -307,7 +307,7 @@ internal fun buildMentionCandidates(
 
     messages
         .asSequence()
-        .filterNot { it.sender == "system" }
+        .filterNot(BitchatMessage::isAppNotice)
         .forEach { add(it.sender, peerIdentityForMessage(it)) }
     knownPeers.forEach { (displayName, identity) -> add(displayName, identity) }
 
@@ -639,7 +639,7 @@ private fun appendIOSFormattedContent(
     }
 }
 
-private fun splitTrailingUrlPunctuation(url: String): Pair<String, String> {
+internal fun splitTrailingUrlPunctuation(url: String): Pair<String, String> {
     var end = url.length
     while (end > 0) {
         val last = url[end - 1]

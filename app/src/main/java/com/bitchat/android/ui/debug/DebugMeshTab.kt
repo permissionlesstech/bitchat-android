@@ -1,7 +1,9 @@
 package com.bitchat.android.ui.debug
 
-import androidx.compose.foundation.layout.Arrangement
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,9 +30,14 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealEach
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
+import com.bitchat.android.core.ui.component.paper.easedTextHeight
 import com.bitchat.android.diagnostics.ConnectedDevice
 import com.bitchat.android.diagnostics.ConnectionType
 import com.bitchat.android.diagnostics.DebugScanResult
@@ -49,45 +57,58 @@ internal fun LazyListScope.debugMeshTab(
     scanResults: List<DebugScanResult>,
     knownPeerByAddress: Map<String, String>,
     knownNicknames: Map<String, String>,
-    text: DebugMeshText
+    text: DebugMeshText,
+    arranged: ArrangedItems<*>
 ) {
     item(key = "topology") {
-        DebugSectionHeader(stringResource(R.string.debug_topology))
-        TopologyCard(graphState, meshService.myPeerID, connectedDevices)
+        Column(itemMotion(arranged)) {
+            DebugSectionHeader(stringResource(R.string.debug_topology))
+            TopologyCard(graphState, meshService.myPeerID, connectedDevices)
+        }
     }
 
     item(key = "devices_header") {
-        DebugSectionHeader(stringResource(R.string.debug_connected_devices))
+        Box(itemMotion(arranged)) {
+            DebugSectionHeader(stringResource(R.string.debug_connected_devices))
+        }
     }
     debugCardItems(
         keyPrefix = "device",
         items = connectedDevices,
-        // A peer can hold both server and client links at the same BLE address.
-        key = { "${it.deviceAddress}:${it.connectionType}" },
-        emptyText = text.noDevices
+        key = ConnectedDevice::listKey,
+        emptyText = text.noDevices,
+        arranged = arranged
     ) { index, device ->
-        if (index > 0) DeviceDivider()
+        PaperReveal(index > 0) { DeviceDivider() }
         ConnectedDeviceRow(device) { meshService.connectionManager.disconnectAddress(device.deviceAddress) }
     }
 
     item(key = "traffic") {
-        DebugSectionHeader(stringResource(R.string.debug_traffic))
-        TrafficCard(manager, traffic, connectedDevices, knownPeerByAddress, knownNicknames)
+        Column(itemMotion(arranged)) {
+            DebugSectionHeader(stringResource(R.string.debug_traffic))
+            TrafficCard(manager, traffic, connectedDevices, knownPeerByAddress, knownNicknames)
+        }
     }
 
     item(key = "scan_header") {
-        DebugSectionHeader(stringResource(R.string.debug_recent_scan_results))
+        Box(itemMotion(arranged)) {
+            DebugSectionHeader(stringResource(R.string.debug_recent_scan_results))
+        }
     }
     debugCardItems(
         keyPrefix = "scan",
         items = scanResults,
         key = { it.deviceAddress },
-        emptyText = text.noScanResults
+        emptyText = text.noScanResults,
+        arranged = arranged
     ) { index, result ->
-        if (index > 0) DeviceDivider()
+        PaperReveal(index > 0) { DeviceDivider() }
         ScanResultRow(result) { meshService.connectionManager.connectToAddress(result.deviceAddress) }
     }
 }
+
+/** A peer can hold both server and client links at the same BLE address. */
+internal val ConnectedDevice.listKey: String get() = "$deviceAddress:$connectionType"
 
 /** Strings needed while building the list, where resources cannot be read. */
 internal class DebugMeshText(val noDevices: String, val noScanResults: String)
@@ -118,31 +139,49 @@ private fun TopologyCard(
     val wifiAwarePeerIDs = remember(wifiAwareConnected) { wifiAwareConnected.keys.toSet() }
     // Signal strength changes every second; only the set of linked peers matters here.
     val blePeerIDs = connectedDevices.mapNotNull { it.peerID }.toSet()
-    val summary = stringResource(R.string.debug_topology_summary, snapshot.nodes.size, snapshot.edges.size)
-    val colorOf = meshNodeColor(localPeerID)
+    LaunchedEffect(graphState, snapshot, blePeerIDs, wifiAwarePeerIDs, localPeerID) {
+        graphState.setTopology(snapshot.nodes, snapshot.edges) { edge ->
+            buildSet {
+                if (isDirectLink(edge, blePeerIDs, localPeerID)) add(MeshTransport.BLUETOOTH)
+                if (isDirectLink(edge, wifiAwarePeerIDs, localPeerID)) add(MeshTransport.WIFI_AWARE)
+            }
+        }
+    }
 
     DebugCard {
-        if (snapshot.nodes.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                DebugCaption(
-                    text = stringResource(R.string.debug_topology_empty),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(24.dp)
-                )
-            }
-            return@DebugCard
+        PaperSwap(snapshot, contentKey = { it.nodes.isEmpty() }) { shown ->
+            if (shown.nodes.isEmpty()) EmptyTopology() else Topology(graphState, shown, localPeerID)
         }
+    }
+}
+
+@Composable
+private fun EmptyTopology() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        DebugCaption(
+            text = stringResource(R.string.debug_topology_empty),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun Topology(
+    graphState: MeshGraphState,
+    snapshot: MeshGraphService.GraphSnapshot,
+    localPeerID: String
+) {
+    val summary = stringResource(R.string.debug_topology_summary, snapshot.nodes.size, snapshot.edges.size)
+    val colorOf = meshNodeColor(localPeerID)
+    Column {
         MeshGraph(
             state = graphState,
-            nodes = snapshot.nodes,
-            edges = snapshot.edges,
-            wifiAwarePeerIDs = wifiAwarePeerIDs,
-            blePeerIDs = blePeerIDs,
             localPeerID = localPeerID,
             modifier = Modifier
                 .fillMaxWidth()
@@ -155,23 +194,30 @@ private fun TopologyCard(
             color = LocalPaperPalette.current.ink,
             modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = 12.dp)
         )
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = 8.dp, bottom = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            snapshot.nodes.forEach { node ->
+        // The gaps between the chips are theirs, so that they come and go with them.
+        Box(Modifier.padding(start = PaperSpacing.Card, top = 8.dp, bottom = 8.dp)) {
+            PaperRevealEach(
+                items = snapshot.nodes,
+                itemKey = { it.peerID },
+                style = PaperRevealStyle.Inline,
+                container = { chips -> FlowRow(Modifier.fillMaxWidth()) { chips() } }
+            ) { node ->
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(end = 16.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     PaperDot(color = colorOf(node.peerID))
-                    node.nickname?.takeIf { it.isNotBlank() }?.let {
-                        DebugCaption(it, color = LocalPaperPalette.current.ink)
+                    PaperReveal(
+                        value = node.nickname?.takeIf { it.isNotBlank() },
+                        style = PaperRevealStyle.Inline
+                    ) {
+                        DebugCaption(it, Modifier.padding(start = 6.dp), LocalPaperPalette.current.ink)
                     }
-                    DebugMono(node.peerID.take(8), color = LocalPaperPalette.current.inkFaint)
+                    DebugMono(
+                        text = node.peerID.take(8),
+                        modifier = Modifier.padding(start = 6.dp),
+                        color = LocalPaperPalette.current.inkFaint
+                    )
                 }
             }
         }

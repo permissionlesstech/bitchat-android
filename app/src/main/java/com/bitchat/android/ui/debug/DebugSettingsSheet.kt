@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.debug
 
+import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.diagnostics.ConnectedDevice
@@ -117,14 +120,17 @@ fun DebugSettingsSheet(
                     .padding(horizontal = PaperSpacing.Screen)
                     .padding(top = 8.dp, bottom = 10.dp)
             )
-            val listState = listStates.getValue(tab)
-            when (tab) {
-                DebugTab.MESH -> MeshTab(
-                    listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
-                )
-                DebugTab.RADIO -> RadioTab(listState, manager, meshService)
-                DebugTab.LOGS -> Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { LogsTab(manager) }
-                DebugTab.APP -> AppTab(listState)
+            PaperSwap(tab) { shown ->
+                val listState = listStates.getValue(shown)
+                when (shown) {
+                    DebugTab.MESH -> MeshTab(
+                        listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
+                    )
+                    DebugTab.RADIO -> RadioTab(listState, manager)
+                    DebugTab.LOGS ->
+                        Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { LogsTab(manager) }
+                    DebugTab.APP -> AppTab(listState)
+                }
             }
         }
     }
@@ -155,41 +161,42 @@ private fun MeshTab(
     val connectedDevices by manager.connectedDevices.collectAsStateWithLifecycle()
     val scanResults by manager.scanResults.collectAsStateWithLifecycle()
     val orderedScanResults = remember(scanResults) { scanResults.inStableOrder() }
+    val arranged = rememberArrangedItems(connectedDevices to orderedScanResults) { (devices, results) ->
+        devices.map { it.listKey } to results.map { it.deviceAddress }
+    }
     val text = DebugMeshText(
         noDevices = stringResource(R.string.debug_no_connected_devices),
         noScanResults = stringResource(R.string.debug_no_scan_results)
     )
+    val (shownDevices, shownScanResults) = arranged.current
     TabList(listState) {
         debugMeshTab(
             manager,
             meshService,
             graphState,
             traffic,
-            connectedDevices,
-            orderedScanResults,
+            shownDevices,
+            shownScanResults,
             knownPeerByAddress,
             knownNicknames,
-            text
+            text,
+            arranged
         )
     }
 }
 
 @Composable
-private fun RadioTab(
-    listState: LazyListState,
-    manager: DebugSettingsManager,
-    meshService: BluetoothMeshService
-) {
+private fun RadioTab(listState: LazyListState, manager: DebugSettingsManager) {
     val connectedDevices by manager.connectedDevices.collectAsStateWithLifecycle()
-    TabList(listState) { debugRadioTab(manager, meshService, connectedDevices) }
+    TabList(listState) { debugRadioTab(manager, connectedDevices) }
 }
 
 @Composable
 private fun LogsTab(manager: DebugSettingsManager) {
     var source by rememberSaveable { mutableStateOf(DebugLogSource.MESH) }
-    val listStates = DebugLogSource.entries.associateWith {
-        rememberSaveable(it, saver = LazyListState.Saver) { LazyListState() }
-    }
+    // One for both, as rows only fade into others within one list. The switch is at its top, so
+    // there is no other place to come back to.
+    val listState = rememberLazyListState()
     val formatTime = rememberLogTimeFormatter()
     val lines = when (source) {
         DebugLogSource.MESH -> {
@@ -203,13 +210,16 @@ private fun LogsTab(manager: DebugSettingsManager) {
         }
     }
     val emptyText = stringResource(R.string.debug_log_empty)
-    TabList(listStates.getValue(source)) {
+    val arranged = rememberArrangedItems(source to lines) { (from, shown) -> from to shown.map { it.id } }
+    val (shownSource, shownLines) = arranged.current
+    TabList(listState) {
         debugLogsTab(
             manager = manager,
-            source = source,
+            source = shownSource,
             onSelectSource = { source = it },
-            lines = lines,
+            lines = shownLines,
             emptyText = emptyText,
+            arranged = arranged,
             formatTime = formatTime
         )
     }

@@ -221,8 +221,12 @@ internal class GroupCoordinator(
     }
 
     /** Sends [content] for the message [messageID], which the conversation already shows. */
-    fun sendPrepared(messageID: String, content: String, conversationID: String): Boolean =
-        load() && messages.sendPrepared(messageID, content, conversationID)
+    fun sendPrepared(
+        messageID: String,
+        content: String,
+        conversationID: String,
+        walkiePtt: WalkiePttPayload? = null
+    ): Boolean = load() && messages.sendPrepared(messageID, content, conversationID, walkiePtt)
 
     /** Sends our Crew Mode pin. It is never queued, so that it cannot go out late. */
     fun sendCrewLocation(

@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu-betalning</string>
     <string name="cashu_copy_token">Kopiera token</string>
     <string name="cashu_redeem_wallet">Lös in i plånbok</string>
-    <string name="cashu_redeem_web">Lös in på webben</string>
+    <string name="cashu_no_wallet_title">Ingen Cashu-plånbok hittades</string>
+    <string name="cashu_no_wallet_message">Installera en plånboksapp som stöder Cashu, eller kopiera token och lös in den någon annanstans. Alla som har token kan använda den.</string>
     <string name="cashu_ticket_label">Ecash</string>
     <string name="nickname_hint">Smeknamn</string>
     <string name="channel_password_hint">Lösenord</string>
@@ -81,7 +82,7 @@
     <string name="group_cannot_demote_creator">gruppens skapare är alltid administratör</string>
     <string name="group_unavailable">den här privata gruppen är inte tillgänglig</string>
     <string name="group_send_failed">meddelandet kunde inte krypteras</string>
-    <string name="group_media_voice_only">i grupper kan du skicka röstmeddelanden, men inga andra filer än</string>
+    <string name="group_message_too_long">inte skickat: meddelandet är för långt för en privat grupp</string>
     <string name="message_not_delivered_retry">Inte levererat · Tryck för att försöka igen</string>
     <string name="media_retry_file_gone">Det går inte att skicka igen: filen finns inte kvar på telefonen.</string>
     <string name="group_message_not_delivered">Inte levererat</string>
@@ -96,14 +97,24 @@
     </plurals>
     <string name="crew_alert_sos">%1$s skickade SOS</string>
     <string name="crew_alert_need_help">%1$s behöver hjälp</string>
-    <string name="crew_alert_share_to_see">Dela din plats för att se vägen.</string>
+    <string name="crew_alert_show_position">Visa min position för att se vägen</string>
+    <string name="crew_show_position">Visa min position</string>
+    <string name="crew_show_position_note">Bara på den här telefonen. Delas inte.</string>
+    <string name="crew_offer_share_title">Dela din plats?</string>
+    <string name="crew_offer_share_text">Så att #%1$s kan hitta dig. Du kan sluta när som helst.</string>
+    <string name="crew_offer_share_confirm">Dela</string>
+    <string name="crew_location_needs_precise">Exakt plats krävs.</string>
     <string name="crew_alert_battery">batteri %1$d %%</string>
     <string name="crew_compass">Kompass</string>
     <string name="cd_crew_compass">Kompass, vrider radarn med telefonen</string>
-    <string name="crew_radar_one_pin">Bara %1$s delar sin plats. Dela din för att se avstånd.</string>
+    <string name="crew_radar_one_pin">Bara %1$s delar sin plats.</string>
     <string name="crew_radar_center_local">Du i mitten · delas inte</string>
     <string name="crew_radar_center_member">Avstånd från %1$s</string>
     <string name="crew_radar_center_middle">Crewet i mitten</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d person delar</item>
+        <item quantity="other">%1$d personer delar</item>
+    </plurals>
     <string name="crew_radar_no_pins">Ingen delar sin plats än.</string>
     <string name="crew_radar_no_other_pins">Ingen annan delar sin plats än.</string>
     <string name="cd_crew_radar_summary">Crewradar. %1$s</string>
@@ -194,12 +205,19 @@
     <string name="cd_messages_unread">Meddelanden, olästa</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Tysta</string>
+    <string name="person_muted">Tystad</string>
+    <string name="person_message">Meddelande</string>
+    <string name="person_groups_in_common">Gemensamma grupper</string>
+    <string name="shared_media_title">Delat</string>
+    <string name="shared_media_all">Alla %1$d</string>
+    <string name="shared_media_photos">Foton</string>
+    <string name="shared_media_files">Filer</string>
     <string name="person_block">Blockera</string>
     <string name="person_unblock">Avblockera</string>
     <string name="person_unblock_title">Avblockera %1$s?</string>
     <string name="person_unblock_text">Du får personens meddelanden igen.</string>
     <string name="person_block_title">Blockera %1$s?</string>
-    <string name="person_block_text">Du får inte personens meddelanden. Tryck på personen i Meddelanden om du vill avblockera.</string>
+    <string name="person_block_text">Du får inte personens meddelanden. Du kan avblockera personen i Inställningar.</string>
     <string name="command_clear">Rensa chatten</string>
     <string name="command_clear_next">Skicka för att rensa chatten</string>
     <string name="command_hug">Skicka en kram</string>
@@ -223,6 +241,8 @@
     <string name="command_pass_next">Skriv ett nytt lösenord och skicka</string>
     <string name="erase_everything">Radera allt</string>
     <string name="chat_empty_mesh">Ingen i närheten än</string>
+    <string name="chat_empty_mesh_next">Be någon i närheten öppna bitchat, eller chatta över internet i en kanal.</string>
+    <string name="chat_empty_mesh_channels">Öppna kanaler</string>
     <string name="chat_empty">Inga meddelanden än</string>
     <string name="chat_empty_private">Säg hej</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -230,6 +250,23 @@
     <string name="channels_teleport_subtitle">Välj en plats på kartan eller skriv en geohash</string>
 
     <string name="skip">Hoppa över</string>
+    <string name="first_hop_hi">hej</string>
+    <string name="first_hop_reply">hallå!</string>
+    <string name="first_hop_hops">4 hopp ✓✓</string>
+    <string name="first_hop_send_title">Ingen täckning?\nSäg hej ändå.</string>
+    <string name="first_hop_send_body">bitchat fungerar även utan internet.</string>
+    <string name="first_hop_send_keep_holding">Håll kvar tills knappen är fylld.</string>
+    <string name="first_hop_sending">Skickas från telefon till telefon.</string>
+    <string name="first_hop_send_action">Håll för att skicka</string>
+    <string name="first_hop_delivered_title">Det kom fram\nutan internet.</string>
+    <string name="first_hop_delivered_body">Telefonerna runt dig skickade det vidare.</string>
+    <string name="first_hop_next">Nästa</string>
+    <string name="first_hop_name_title">Vad ska folk kalla dig?</string>
+    <string name="first_hop_name_body">Inget telefonnummer, inget konto.</string>
+    <string name="first_hop_name_action">Det är jag</string>
+    <string name="first_hop_live_title">Prova nu på riktigt</string>
+    <string name="first_hop_live_body">bitchat använder Bluetooth för att hitta telefonerna runt dig.</string>
+    <string name="first_hop_live_action">Slå på chatt i närheten</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d meddelanden från %2$d personer</string>
@@ -290,8 +327,8 @@
     <string name="cd_delivery_partial">Meddelandet skickas, %1$d av %2$d delar levererade</string>
     <string name="a11y_incoming_message">Nytt meddelande från %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Röstmeddelande</string>
-    <string name="offline_not_in_mesh">Offline · inte i mesh</string>
-    <string name="offline_reachable_via_nostr">Inte i mesh · kan nås via Nostr</string>
+    <string name="offline_not_in_mesh">Inte i närheten</string>
+    <string name="offline_reachable_via_nostr">Över internet</string>
     <string name="delete">Ta bort</string>
     <string name="clear">Rensa</string>
     <string name="loading_conversations">Läser in privata konversationer…</string>
@@ -371,15 +408,12 @@
     <string name="wipe_incomplete_retrying">Raderar…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Fil mottagen</string>
-    <string name="file_viewer_open_save">📂 Öppna / Spara</string>
-    <string name="pick_image">Välj bild</string>
     <string name="cd_save_current_image">Spara den här bilden</string>
+    <string name="cd_share_photo">Dela foto</string>
     <string name="cd_close">Stäng</string>
-    <string name="toast_image_saved">Bilden sparades i Nedladdningar</string>
-    <string name="toast_failed_to_save_image">Bilden kunde inte sparas</string>
+    <string name="toast_saved_to_downloads">Sparat i Nedladdningar</string>
+    <string name="toast_not_saved">Inte sparat. Försök igen.</string>
     <string name="cd_image_index_of">Bild %1$d av %2$d</string>
-    <string name="cd_pick_file">Välj fil</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Chatten för små gäng</string>
@@ -443,7 +477,6 @@
     <string name="about_debug_settings">Felsökningsinställningar</string>
     <string name="about_footer">Öppen källkod • Integritet först • Decentraliserat</string>
     <string name="close_plain">Stäng</string>
-    <string name="cancel_lower">Avbryt</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">Dela bitchat</string>
@@ -461,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Redo att dela • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d %% nedladdat</string>
-    <string name="prepare_apk_source_installed">Källa: den här installerade APK-filen</string>
-    <string name="prepare_apk_source_installed_arm64">Källa: den här installerade APK-filen • endast ARM64-enheter</string>
-    <string name="prepare_apk_source_downloaded">Källa: verifierad nedladdad universell APK</string>
-    <string name="prepare_apk_update_available">Version %1$s är tillgänglig. Du kan fortsätta dela den här APK-filen eller ladda ner uppdateringen.</string>
+    <string name="prepare_apk_source_installed">Versionen på den här telefonen</string>
+    <string name="prepare_apk_source_installed_arm64">Versionen på den här telefonen, bara för nyare telefoner</string>
+    <string name="prepare_apk_source_downloaded">Nedladdad version, för alla telefoner</string>
+    <string name="prepare_apk_update_available">Version %1$s finns. Du kan fortsätta dela den här eller ladda ner uppdateringen.</string>
     <string name="prepare_apk_update_warning">Ny version tillgänglig</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Ladda ner universell APK</string>
+    <string name="prepare_apk_get_universal">Ladda ner versionen för alla telefoner</string>
     <string name="prepare_apk_retry">Försök ladda ner igen</string>
     <string name="prepare_apk_status_downloading">Laddar ner… %1$d %%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -479,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">Verifierar signatur…</string>
     <string name="prepare_apk_stop">Stoppa nedladdningen</string>
     <string name="prepare_apk_button_delete">Ta bort</string>
-    <string name="prepare_apk_dialog_title">Ladda ner universell APK?</string>
-    <string name="prepare_apk_update_dialog_title">Ladda ner nyare universell APK?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">En verifierad universell APK laddas ner från en konfigurerad källa. Du behöver bara göra det en gång.</string>
-    <string name="prepare_apk_update_dialog_message">Version %1$s finns på GitHub (%2$d MB). Du kan fortsätta dela din nuvarande APK under nedladdningen.</string>
+    <string name="prepare_apk_dialog_title">Ladda ner appen?</string>
+    <string name="prepare_apk_update_dialog_title">Ladda ner den nya versionen?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Det här laddar ner den version av bitchat som fungerar på alla telefoner. Du behöver bara göra det en gång.</string>
+    <string name="prepare_apk_update_dialog_message">Version %1$s finns på GitHub (%2$d MB). Du kan fortfarande dela din nuvarande version medan den laddas ner.</string>
     <string name="prepare_apk_dialog_confirm">Ladda ner</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -490,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s begränsar tillfälligt antalet förfrågningar. Försök igen senare.</string>
-    <string name="prepare_apk_error_no_universal">%1$s har ingen universell APK just nu.</string>
+    <string name="prepare_apk_error_no_universal">%1$s erbjuder inte appen för nedladdning just nu.</string>
     <string name="prepare_apk_error_http">Nedladdningen från %1$s misslyckades: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">Nedladdningen misslyckades. Försök igen.</string>
     <string name="prepare_apk_error_storage_needed">För lite lagringsutrymme: %1$s MB behövs, %2$s MB ledigt.</string>
-    <string name="prepare_apk_error_no_sources">Inga nedladdningskällor för APK är konfigurerade.</string>
     <string name="prepare_apk_error_tor_connecting">Tor ansluter fortfarande. Försök igen när Tor är redo.</string>
-    <string name="prepare_apk_error_no_url">%1$s har ingen användbar APK-URL.</string>
     <string name="prepare_apk_error_unreachable">%1$s kunde inte nås.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s omdirigerade till en osäker URL.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s godtog inte den sparade nedladdningspositionen. Nästa försök börjar om från början.</string>
     <string name="prepare_apk_error_incomplete">Nedladdningen från %1$s avbröts innan allt hade kommit fram. Den kan återupptas.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s gav ett ogiltigt svar när nedladdningen skulle återupptas. Nästa försök börjar om från början.</string>
-    <string name="prepare_apk_error_untrusted_key">APK-filen från %1$s är inte signerad med en betrodd bitchat-nyckel.</string>
-    <string name="prepare_apk_error_not_universal">%1$s skickade en APK för en viss arkitektur, inte den universella APK som krävs.</string>
-    <string name="prepare_apk_error_apk_unreadable">Den nedladdade APK-filen kunde inte läsas.</string>
-    <string name="prepare_apk_error_not_bitchat">Den nedladdade filen är inte en bitchat-APK.</string>
-    <string name="prepare_apk_error_no_version">Den nedladdade APK-filen saknar versionsinformation.</string>
+    <string name="prepare_apk_error_untrusted_key">Filen från %1$s är inte signerad av bitchat.</string>
+    <string name="prepare_apk_error_unusable">Den nedladdade filen går inte att använda.</string>
     <string name="prepare_apk_error_source_failed">Nedladdningen från %1$s misslyckades.</string>
-    <string name="prepare_apk_error_all_sources">Alla konfigurerade APK-källor misslyckades.</string>
-    <string name="prepare_apk_delete_confirm">Ta bort sparad APK?</string>
+    <string name="prepare_apk_error_all_sources">Appen kunde inte laddas ner. Försök igen senare.</string>
+    <string name="prepare_apk_delete_confirm">Ta bort den nedladdade appen?</string>
     <string name="prepare_apk_delete_message">Det frigör cirka %1$d MB lagringsutrymme.</string>
     <string name="prepare_apk_download_interrupted">Nedladdningen avbröts</string>
     <string name="prepare_apk_download_cancelled">Nedladdningen stoppades</string>
-    <string name="apk_download_notification_title">Laddar ner universell APK</string>
-    <string name="apk_download_channel_name">APK-nedladdningar</string>
+    <string name="apk_download_notification_title">Laddar ner bitchat</string>
+    <string name="apk_download_channel_name">Appnedladdningar</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Dela via surfpunkt</string>
@@ -526,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">Koppla från och starta</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Direkt via Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Direkt via Bluetooth</string>
-    <string name="cd_routed_mesh">Vidarebefordrad via mesh</string>
+    <string name="cd_direct_wifi_aware">I närheten via Wi-Fi</string>
+    <string name="cd_direct_bluetooth">I närheten via Bluetooth</string>
+    <string name="cd_routed_mesh">I närheten via andra telefoner</string>
     <string name="cd_open_map">Öppna karta</string>
     <string name="cd_remove_bookmark">Ta bort bokmärke</string>
     <string name="notification_action_quit_bitchat">Avsluta bitchat</string>
@@ -543,7 +571,6 @@
     <string name="cd_cancel">Avbryt</string>
     <string name="cd_link">Länk</string>
     <string name="cd_record_voice">Spela in röstmeddelande</string>
-    <string name="cd_pick_media">Välj media</string>
 
     <string name="image_unavailable">Bilden är inte tillgänglig</string>
     <string name="remote_media_photo">Foto</string>
@@ -566,8 +593,6 @@
     <string name="unknown">Okänd</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Välj en åtgärd för meddelandet eller personen</string>
-    <string name="choose_action_user">Välj en åtgärd för personen</string>
     <string name="action_reply_title">Svara</string>
     <string name="reply_banner_title">Svarar @%1$s</string>
     <string name="cd_cancel_reply">Avbryt svar</string>
@@ -578,13 +603,13 @@
     <string name="reply_preview_photo">Foto</string>
     <string name="reply_preview_voice">Röstmeddelande</string>
     <string name="reply_preview_file">Fil</string>
+    <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">Spara foto</string>
+    <string name="action_save_file_title">Spara fil</string>
+    <string name="action_view_profile">Visa profil</string>
     <string name="action_copy_message_title">Kopiera meddelande</string>
-    <string name="action_copy_message_subtitle">Kopiera meddelandet till urklipp</string>
     <string name="action_block_title">Blockera %1$s</string>
-    <string name="action_block_subtitle">Blockera alla meddelanden från den här personen</string>
     <string name="action_private_message_title">Skriv till %1$s</string>
-    <string name="action_private_message_subtitle">Skicka ett privat meddelande</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanaler</string>
@@ -599,14 +624,12 @@
     <string name="section_on_location">På plats</string>
     <string name="section_teleported_in">Teleporterade hit</string>
 
-    <string name="location_permission_denied">Platsbehörighet nekad. Aktivera den i inställningarna för att använda platskanaler.</string>
 
     <string name="finding_nearby_channels">Söker kanaler i närheten…</string>
     <string name="bookmarked">Bokmärkta</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Teleportera</string>
     <string name="disable_location_services">Ta bort platsåtkomst</string>
-    <string name="enable_location_services">Aktivera platstjänster</string>
     <string name="location_level_block">Kvarter</string>
     <string name="location_level_neighborhood">Stadsdel</string>
     <string name="location_level_city">Stad</string>
@@ -714,7 +737,7 @@
     <string name="place_feed_picker_bookmarks">Bokmärkta</string>
     <string name="place_feed_picker_custom">Valfri geohash</string>
     <string name="place_feed_picker_invalid">Ingen giltig geohash</string>
-    <string name="place_feed_picker_open">Öppna</string>
+    <string name="action_open">Öppna</string>
     <string name="place_feed_enable_location">Använd min plats</string>
     <string name="place_feed_enable_location_desc">Stannar på den här enheten</string>
     <string name="place_feed_settings_title">Inställningar</string>
@@ -805,6 +828,7 @@
     <string name="verify_tab_my_qr">Min QR-kod</string>
     <string name="verify_tab_scan">Skanna</string>
     <string name="verify_my_qr_title">Skanna för att verifiera mig</string>
+    <string name="qr_enlarge">Tryck för att förstora</string>
     <string name="verify_scan_prompt_friend">Skanna någon annans QR-kod</string>
     <string name="verify_scan_someone">Skanna någon annans QR-kod</string>
     <string name="verify_remove">Ta bort verifiering</string>
@@ -845,23 +869,13 @@
     <string name="debug_role_client">Som klient (vi ansluter)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Platstjänster krävs</string>
-    <string name="background_location_settings_tip">Välj ”Tillåt alltid” på nästa skärm.</string>
     <string name="open_location_settings">Öppna platsinställningar</string>
-    <string name="location_services_unavailable">Platstjänster är inte tillgängliga</string>
-    <string name="enable_bluetooth">Aktivera Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth stöds inte</string>
-    <string name="continue_btn">Fortsätt</string>
-    <string name="initializing_mesh_network">Startar meshnätverket</string>
     <string name="setup_not_complete">Konfigurationen är inte klar</string>
     <string name="try_again">Försök igen</string>
     <string name="open_settings">Öppna inställningar</string>
-    <string name="grant_permissions">Ge behörigheter</string>
     <string name="you_suffix">" (du)"</string>
     <string name="type_a_message_placeholder">Skriv ett meddelande…</string>
     <string name="mention">Nämn</string>
-    <string name="media_type_image">Bild</string>
-    <string name="media_type_file">Fil</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Reaktion: %1$s</string>
@@ -888,20 +902,6 @@
     <string name="cd_pause_voice">Pausa</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Ingen spårning. Bluetooth-chattar förblir offline; geohashchattar använder internet.</string>
-    <string name="location_privacy_note">bitchat spårar aldrig din plats.</string>
-    <string name="perm_granted">Beviljad</string>
-    <string name="perm_nearby_devices_desc">Chatta med folk i närheten via Bluetooth.</string>
-    <string name="perm_location_desc">Android kräver det för att söka efter Bluetooth-enheter.</string>
-    <string name="perm_wifi_aware_desc">Chatta med folk i närheten via Wi-Fi.</string>
-    <string name="perm_background_location_desc">Hitta folk när appen är stängd.</string>
-    <string name="perm_notifications_desc">Få veta när du får ett privat meddelande.</string>
-    <string name="perm_background_activity_desc">Behåll meshanslutningar när appen är stängd.</string>
-    <string name="perm_type_nearby_devices">Enheter i närheten</string>
-    <string name="perm_type_precise_location">Exakt plats</string>
-    <string name="perm_type_background_location">Plats i bakgrunden</string>
-    <string name="perm_type_notifications">Aviseringar</string>
-    <string name="perm_type_background_activity">Bakgrundsaktivitet</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Ange kanalens lösenord</string>
@@ -911,7 +911,7 @@
     <string name="cancel">Avbryt</string>
     <string name="tor_not_available_in_this_build">Tor är inte tillgängligt i den här versionen</string>
     <string name="checking">Kontrollerar…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK-filen är inte redo. Förbered den först.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Appen är inte redo att delas än. Ladda ner den först.</string>
 
     <!-- Plurals -->
 
@@ -920,7 +920,6 @@
         <item quantity="other">%d personer</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth rekommenderas</string>
     <string name="about_language">Språk</string>
     <string name="about_app_language">Appspråk</string>
     <string name="about_system_default">Systemstandard</string>
@@ -941,6 +940,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Öppna walkie-talkien</string>
     <string name="walkie_nearby_count">%1$d i närheten</string>
+    <string name="walkie_online_count">%1$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d i närheten · %2$d online</string>
     <string name="walkie_hold_to_talk">håll in för att prata</string>
     <string name="walkie_on_air">i sändning</string>
     <string name="walkie_recording">spelar in</string>
@@ -959,16 +960,55 @@
     <string name="walkie_a11y_next_channel">Nästa kanal</string>
     <string name="walkie_a11y_previous_channel">Föregående kanal</string>
     <string name="walkie_alone_title">Ingen inom räckhåll än</string>
+    <string name="walkie_alone_hint">Be någon i närheten öppna bitchat. Du kan prata så snart personen dyker upp.</string>
+    <string name="nearby_card_title">Slå på chatt i närheten</string>
+    <string name="nearby_card_body">Skriv till folk omkring dig via Bluetooth. Inget internet behövs.</string>
+    <string name="nearby_card_location_note">Android behöver också platsåtkomst för att hitta Bluetooth-enheter. bitchat spårar dig aldrig.</string>
+    <string name="nearby_off">Chatt i närheten är av</string>
+    <string name="nearby_bluetooth_off">Bluetooth är av</string>
+    <string name="nearby_location_off">Plats är av</string>
+    <string name="turn_on">Slå på</string>
+    <string name="location_use_precise">Använd exakt plats</string>
+    <string name="location_approximate_desc">Platsen är ungefärlig, så små kanaler kan bli fel.</string>
+    <string name="not_now">Inte nu</string>
+    <string name="prompt_notifications">Vill du veta när %1$s svarar?</string>
+    <string name="prompt_notifications_group">Vill du veta när någon skriver i %1$s?</string>
+    <string name="prompt_notifications_messages">Vill du veta när %1$s skriver till dig?</string>
+    <string name="prompt_notifications_mentions">Vill du veta när någon nämner dig?</string>
+    <string name="prompt_notifications_crew">Vill du veta när någon i %1$s behöver hjälp?</string>
+    <string name="prompt_background_activity">Vara nåbar när bitchat är stängt?</string>
+    <string name="location_find_chats_desc">Hitta chattar omkring dig</string>
+    <string name="permissions_title">Behörigheter</string>
+    <string name="permission_settings_hint">Tryck på Behörigheter och sedan på %1$s</string>
+    <string name="notifications_off">Aviseringar är av</string>
+    <string name="background_restricted">Android kan stoppa bitchat när appen är stängd</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Meshbrygga</string>
-    <string name="about_mesh_bridge_desc">Kopplar ihop meshöar i närheten via internet och delar internet med personer som är offline, för platskanaler</string>
+    <string name="about_mesh_bridge_desc">Kopplar ihop grupper av telefoner i närheten över internet och låter telefoner utan internet använda platskanaler</string>
     <string name="about_mesh_bridge_cell">Mötescell: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Ingen mötescell än – kräver platsåtkomst eller en brygga i närheten</string>
     <string name="bridge_people_section_title">På andra sidan bryggan</string>
     <string name="cd_bridge_scope_bridged">Via brygga: meddelanden når även personer på andra sidan meshbryggan</string>
     <string name="cd_bridge_scope_nearby_only">Bara i närheten: meddelanden stannar inom lokal radioräckvidd</string>
+    <string name="bridge_scope_bridged_hint">I närheten + internet</string>
+    <string name="bridge_scope_nearby_only">Bara i närheten</string>
     <string name="cd_bridged_message">Kom via en meshbrygga</string>
     <string name="cd_bridged_peers">Personer på andra sidan bryggan: %1$d</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">Ladda ner bitchat</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">Inget internet behövs</string>
+    <string name="hotspot_page_steps_title">Efter nedladdningen</string>
+    <string name="hotspot_page_step_1_title">Öppna filen</string>
+    <string name="hotspot_page_step_1_body">Den finns bland webbläsarens nedladdningar.</string>
+    <string name="hotspot_page_step_2_title">Tillåt det om Android frågar</string>
+    <string name="hotspot_page_step_2_body">Aktivera ”Installera okända appar” för din webbläsare.</string>
+    <string name="hotspot_page_step_3_title">Tryck på ”Installera”</string>
+    <string name="hotspot_page_step_3_body">Öppna sedan bitchat och säg hej.</string>
+    <string name="hotspot_page_note_title">Har du redan bitchat?</string>
+    <string name="hotspot_page_note_body">Du kan behöva avinstallera appen först. Då raderas meddelandena i den.</string>
+    <string name="hotspot_page_apk_missing">APK-filen hittades inte</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">Dela bitchat</string>
@@ -1004,10 +1044,152 @@
     <string name="hotspot_instructions_2">Öppna en webbläsare på enheten</string>
     <string name="hotspot_instructions_3">Gå till URL:en ovan eller skanna QR-koden</string>
     <string name="hotspot_instructions_4">Tryck på ”Download bitchat”</string>
-    <string name="hotspot_instructions_5">Installera den nedladdade APK-filen</string>
+    <string name="hotspot_instructions_5">Installera den nedladdade appen</string>
     <string name="hotspot_error_title">Fel</string>
     <string name="cd_cancel_recording">Avbryt inspelning</string>
-    <string name="voice_slide_to_cancel">dra för att avbryta</string>
     <string name="voice_live_label">live</string>
     <string name="file_too_large_to_send">kan inte skicka %1$s: filen är för stor (%2$d MB, max %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Kamera</string>
+    <string name="cd_attach">Bifoga</string>
+    <string name="attachment_to">Till %1$s</string>
+    <string name="attachment_to_nearby">Till alla i närheten</string>
+    <string name="media_waiting_for">Ansluter till %1$s…</string>
+    <string name="media_not_sent">Det gick inte att skicka. Försök igen.</string>
+    <string name="voice_seconds_left">%1$d s kvar</string>
+    <string name="voice_recording_full">Fullt. Släpp för att skicka</string>
+    <string name="voice_hold_to_record">Håll för att spela in</string>
+    <string name="composer_photo_unreadable">Det går inte att öppna fotot.</string>
+    <string name="composer_camera_unavailable">Det går inte att öppna kameran.</string>
+    <string name="composer_camera_blocked">Kameraåtkomst är avstängd.</string>
+    <string name="composer_file_unreadable">Det går inte att öppna filen.</string>
+    <string name="composer_file_too_large">Filen är för stor. Gränsen är %1$d MB.</string>
+    <string name="composer_microphone_blocked">Mikrofonåtkomst är avstängd.</string>
+    <string name="composer_recording_failed">Inspelningen misslyckades. Försök igen.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">Lämna %1$s?</string>
+    <string name="channel_leave_text">Meddelandena raderas från den här enheten. Du kan gå med igen senare.</string>
+    <string name="verify_remove_title">Ta bort verifieringen?</string>
+    <string name="verify_remove_text">%1$s visas inte längre som verifierad. För att ångra måste du verifiera på nytt.</string>
+    <string name="cd_messages_alert">Meddelanden, någon behöver hjälp</string>
+    <string name="notification_reply_not_sent_title">Svaret till %1$s skickades inte</string>
+    <string name="place_feed_photo_open">Öppna foto</string>
+    <string name="place_feed_copy_text">Kopiera text</string>
+    <string name="place_feed_error_not_posted">Det här publicerades inte. Din text finns kvar.</string>
+    <string name="place_feed_error_pow">Proof of work tog för lång tid. Prova en lägre svårighetsgrad.</string>
+    <string name="place_feed_error_reaction">Din reaktion skickades inte.</string>
+    <string name="place_feed_error_not_deleted">Det här raderades inte.</string>
+    <string name="place_feed_offline_title">Du är offline</string>
+    <string name="place_feed_offline_body">Inläggen läses in när du är ansluten till internet.</string>
+    <string name="location_not_found_yet">Din plats har inte hittats än.</string>
+    <string name="verify_scan_not_a_code">Det här är ingen giltig bitchat-kod.</string>
+    <string name="verify_scan_expired">Koden har gått ut. Om en ny inte heller fungerar, kontrollera klockan på båda telefonerna.</string>
+    <string name="verify_scan_own_code">Det här är din egen kod.</string>
+    <string name="verify_scan_not_connected">%1$s är inte ansluten till dig. Gå närmare och skanna igen.</string>
+    <string name="verify_scan_checking">Kontrollerar koden från %1$s…</string>
+    <string name="verify_scan_no_answer">%1$s svarade inte. Skanna koden igen.</string>
+    <string name="cmd_usage">användning: %1$s</string>
+    <string name="cmd_joined_channel">du är nu med i kanalen %1$s</string>
+    <string name="cmd_chat_started">privat chatt med %1$s startad</string>
+    <string name="cmd_name_ambiguous">fler än en person heter ”%1$s”; lägg till #xxxx som står efter namnet i personlistan</string>
+    <string name="cmd_who">här just nu: %1$s</string>
+    <string name="cmd_who_nobody">ingen annan är här just nu</string>
+    <string name="cmd_pass_no_channel">öppna en kanal först för att välja dess lösenord</string>
+    <string name="cmd_pass_not_creator">bara den som skapade kanalen kan välja dess lösenord</string>
+    <string name="cmd_pass_changed">lösenordet för kanalen %1$s är ändrat</string>
+    <string name="cmd_no_channels">du är inte med i någon kanal</string>
+    <string name="cmd_channels">dina kanaler: %1$s</string>
+    <string name="cmd_pay_invalid">det är ingen giltig cashu-token, så den skickades inte</string>
+    <string name="cmd_pay_confirm">vem som helst här kan lösa in denna cashu-token. skriv detta för att skicka ändå: %1$s</string>
+    <string name="cmd_pay_sent">%1$s skickat. den som löser in det först får det</string>
+    <string name="cmd_unknown">okänt kommando: %1$s. skriv / för att se alla kommandon</string>
+    <string name="channel_join_protected">det gick inte att gå med i %1$s: kanaler med lösenord fungerar inte än</string>
+    <string name="channel_send_protected">inte skickat: du kan inte skriva i kanaler med lösenord än</string>
+    <string name="geohash_not_sent_location">inte skickat: din plats är inte längre tillgänglig. slå på plats eller teleportera till den platsen för att skriva där</string>
+    <string name="chat_blocked_person">du har blockerat %1$s. häv blockeringen för att skriva</string>
+    <string name="cmd_blocked">%1$s är nu blockerad</string>
+    <string name="cmd_unblocked">%1$s är inte längre blockerad</string>
+    <string name="cmd_not_blocked">%1$s är inte blockerad</string>
+    <string name="cmd_blocked_count">blockerade personer: %1$d</string>
+    <string name="favorite_removed_notice">%1$s har dig inte längre som favorit. Meddelanden via Nostr pausas tills ni har varandra som favoriter igen.</string>
+    <string name="media_error_unreachable">Inte skickat. Personen är inte i närheten och kan inte nås via internet.</string>
+    <string name="media_error_busy">Inte skickat. En annan fil är fortfarande på väg. Försök igen om en stund.</string>
+    <string name="media_error_too_large_nearby">Inte skickat. Filen är för stor för att skickas utan internet.</string>
+    <string name="media_error_not_encrypted">Inte skickat. Personens app kan inte ta emot krypterade filer just nu.</string>
+    <string name="private_media_legacy_warning">Telefoner som skickar filen vidare kommer att kunna öppna den.</string>
+    <string name="hotspot_error_unsupported">Den här telefonen kan inte dela appen via en surfzon.</string>
+    <string name="hotspot_error_permission">bitchat saknar en behörighet för surfzonen. Tillåt den och försök igen.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct används just nu. Försök igen om en stund.</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct är inte tillgängligt. Stäng av och slå på wifi och försök sedan igen.</string>
+    <string name="hotspot_error_failed">Surfzonen kunde inte starta. Försök igen.</string>
+    <string name="startup_error_failed">bitchat kunde inte starta. Försök igen.</string>
+    <string name="composer_talking_now">%1$s pratar nu</string>
+    <string name="cd_mention_person">Nämn %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Anslag</string>
+    <string name="notices_channels_subtitle">Lämna ett anslag till folk i närheten</string>
+    <string name="notices_composer_placeholder">Skriv ett anslag</string>
+    <string name="notices_empty_title">Inga anslag än</string>
+    <string name="notices_empty_body">Ett anslag syns för alla i närheten, även efter att du har gått.</string>
+    <string name="notices_replaces_oldest">Det ersätter ditt äldsta anslag.</string>
+    <string name="notices_hide">Dölj på den här telefonen</string>
+    <string name="notices_delete_title">Ta bort anslaget?</string>
+    <string name="notices_delete_text">Det försvinner också från telefoner i närheten. Övriga följer när de är inom räckhåll igen.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">%d från folk i närheten</item>
+        <item quantity="other">%d från folk i närheten</item>
+    </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Video</string>
+    <string name="video_live_badge">LIVE</string>
+    <string name="video_joining_live">Ansluter till live…</string>
+    <string name="video_weak_signal">Svag signal</string>
+    <string name="video_weak_signal_reconnecting">Svag signal · kommer ikapp</string>
+    <string name="video_reconnecting">Återansluter…</string>
+    <string name="video_live_ended">Livevideo avslutad</string>
+    <string name="video_live_ended_by">%1$s avslutade sändningen</string>
+    <string name="video_watch_replay">Se inspelningen</string>
+    <string name="video_live_rate">%1$.1f kbps över mesh</string>
+    <string name="video_unavailable">Video ej tillgänglig</string>
+    <string name="video_too_short">Videon är för kort</string>
+    <string name="video_prepare_failed">Det gick inte att förbereda videon för mesh-nätet</string>
+    <string name="video_camera_failed">Kamera eller videokodare ej tillgänglig</string>
+    <string name="video_trimmed">Lång video förkortad till första minuten</string>
+    <string name="video_camera_permission">Kameraåtkomst krävs för att ta foton och videor</string>
+    <string name="video_grant_camera">Tillåt kamera</string>
+    <string name="video_preparing">Förbereder videon…</string>
+    <string name="video_finishing">Slutför…</string>
+    <string name="video_mode_clip">VIDEO</string>
+    <string name="video_live_nobody_nearby">Ingen i närheten kan titta live. Ett klipp spelas in i stället.</string>
+    <string name="video_live_not_in_chat">Det går inte att sända live i den här chatten än. Ett klipp spelas in i stället.</string>
+    <string name="video_live_busy">%1$s sänder redan live på mesh</string>
+    <string name="video_quality_low">Låg</string>
+    <string name="video_quality_medium">Medel</string>
+    <string name="video_quality_high">Hög</string>
+    <string name="video_quality_low_hint">Bäst för Bluetooth och många hopp</string>
+    <string name="video_quality_medium_hint">Ett eller två Bluetooth-hopp</string>
+    <string name="video_quality_high_hint">Endast Wi-Fi Aware-peers</string>
+    <string name="cd_video">Video</string>
+    <string name="cd_save_video">Spara video</string>
+    <string name="cd_share_video">Dela video</string>
+    <string name="cd_play_video">Spela upp video</string>
+    <string name="cd_pause_video">Pausa video</string>
+    <string name="cd_mute">Stäng av ljud</string>
+    <string name="cd_unmute">Slå på ljud</string>
+    <string name="cd_switch_camera">Byt kamera</string>
+    <string name="camera_mode_photo">FOTO</string>
+    <string name="camera_hint_hold">Tryck för foto · håll för video</string>
+    <string name="camera_hint_lock">Dra åt höger för att fortsätta spela in</string>
+    <string name="media_tray_gallery">Galleri</string>
+    <string name="media_tray_gallery_hint">Foton och videor</string>
+    <string name="media_tray_go_live">Sänd live</string>
+    <string name="media_tray_live_hint">Strömma till den här chatten</string>
+    <string name="media_tray_clip_hint">Spela in ett kort klipp</string>
+    <string name="cd_retake_photo">Ta om</string>
+    <string name="photo_capture_failed">Det gick inte att ta fotot</string>
+    <string name="cd_shutter">Ta ett foto eller spela in video</string>
+    <string name="cd_stop_recording">Stoppa inspelning</string>
 </resources>

@@ -11,7 +11,11 @@ import kotlinx.serialization.Serializable
 sealed interface AppRoute : NavKey
 
 @Serializable
-data object OnboardingRoute : AppRoute
+data object StartupErrorRoute : AppRoute
+
+/** The First Hop welcome, once, on a fresh install. */
+@Serializable
+data object WelcomeRoute : AppRoute
 
 @Serializable
 data object ChatRoute : AppRoute
@@ -19,8 +23,20 @@ data object ChatRoute : AppRoute
 @Serializable
 data object MeshPeerListRoute : AppRoute
 
+/** A full page of one private chat: the chat itself, the overview behind its title, or its media. */
+sealed interface ConversationRoute : AppRoute {
+    val conversationID: String
+}
+
 @Serializable
-data class PrivateChatRoute(val conversationID: String) : AppRoute
+data class PrivateChatRoute(override val conversationID: String) : ConversationRoute
+
+@Serializable
+data class ConversationInfoRoute(override val conversationID: String) : ConversationRoute
+
+/** Every photo and file of a private chat. */
+@Serializable
+data class SharedMediaRoute(override val conversationID: String) : ConversationRoute
 
 @Serializable
 data object ProfileRoute : AppRoute
@@ -38,17 +54,14 @@ data object LocationChannelsRoute : AppRoute
 data object PlaceFeedRoute : AppRoute
 
 @Serializable
+data object NoticesRoute : AppRoute
+
+@Serializable
 data class VerificationRoute(
     val peerID: String? = null,
     /** Opens on the camera instead of on our own code. */
     val scans: Boolean = false
 ) : AppRoute
-
-@Serializable
-data class ChatUserRoute(
-    val nickname: String,
-    val messageID: String? = null
-) : AppRoute, SheetRoute
 
 @Serializable
 data class SecurityVerificationRoute(val conversationID: String) : AppRoute, SheetRoute
@@ -67,17 +80,20 @@ object AppRouteCodec {
     private const val SEP = "\u001F"
 
     fun encode(route: NavKey): String? = when (route) {
-        OnboardingRoute -> "onboarding"
+        StartupErrorRoute -> "startup_error"
+        WelcomeRoute -> "welcome"
         ChatRoute -> "chat"
         MeshPeerListRoute -> "mesh_peer_list"
         is PrivateChatRoute -> "private_chat$SEP${route.conversationID}"
+        is ConversationInfoRoute -> "conversation_info$SEP${route.conversationID}"
+        is SharedMediaRoute -> "shared_media$SEP${route.conversationID}"
         ProfileRoute -> "profile"
         AboutRoute -> "about"
         DebugSettingsRoute -> "debug_settings"
         LocationChannelsRoute -> "location_channels"
         PlaceFeedRoute -> "place_feed"
+        NoticesRoute -> "notices"
         is VerificationRoute -> "verification$SEP${route.peerID.orEmpty()}$SEP${if (route.scans) "scan" else ""}"
-        is ChatUserRoute -> "chat_user$SEP${route.nickname}$SEP${route.messageID.orEmpty()}"
         is SecurityVerificationRoute -> "security_verification$SEP${route.conversationID}"
         is WalkieTalkieRoute -> if (route.peerID == null) {
             "walkie_talkie"
@@ -90,22 +106,25 @@ object AppRouteCodec {
     fun decode(encoded: String): AppRoute? {
         val parts = encoded.split(SEP)
         return when (parts.firstOrNull()) {
-            "onboarding" -> OnboardingRoute
+            "startup_error" -> StartupErrorRoute
+            "welcome" -> WelcomeRoute
             "chat" -> ChatRoute
             "mesh_peer_list" -> MeshPeerListRoute
             "private_chat" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::PrivateChatRoute)
+            "conversation_info" ->
+                parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::ConversationInfoRoute)
+            "shared_media" ->
+                parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::SharedMediaRoute)
             "profile" -> ProfileRoute
             "about" -> AboutRoute
             "debug_settings" -> DebugSettingsRoute
             "location_channels" -> LocationChannelsRoute
             "place_feed" -> PlaceFeedRoute
+            "notices" -> NoticesRoute
             "verification" -> VerificationRoute(
                 peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty),
                 scans = parts.getOrNull(2) == "scan"
             )
-            "chat_user" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let { nick ->
-                ChatUserRoute(nick, parts.getOrNull(2)?.takeIf(String::isNotEmpty))
-            }
             "security_verification" ->
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::SecurityVerificationRoute)
             "walkie_talkie" -> {
@@ -126,20 +145,11 @@ object AppRouteCodec {
 }
 
 /**
- * Pure root-destination policy for [AppPhase].
- *
- * Returning users stay on [ChatRoute] during brief `CHECKING`/`INITIALIZING` transitions instead
- * of flashing an onboarding spinner, whereas first-time users and explicit error retries show
- * [OnboardingRoute].
+ * Everyone starts in chat, before anything is granted; a fresh install after the welcome. Only a
+ * failed start shows something else.
  */
-fun rootRouteFor(
-    phase: AppPhase,
-    firstLaunch: Boolean,
-    retrying: Boolean
-): AppRoute = when (phase) {
-    AppPhase.READY -> ChatRoute
-    AppPhase.ONBOARDING,
-    AppPhase.INIT_FAILED -> OnboardingRoute
-    AppPhase.CHECKING,
-    AppPhase.INITIALIZING -> if (firstLaunch || retrying) OnboardingRoute else ChatRoute
+fun rootRouteFor(phase: AppPhase, welcomeDue: Boolean = false): AppRoute = when {
+    phase == AppPhase.INIT_FAILED -> StartupErrorRoute
+    welcomeDue -> WelcomeRoute
+    else -> ChatRoute
 }

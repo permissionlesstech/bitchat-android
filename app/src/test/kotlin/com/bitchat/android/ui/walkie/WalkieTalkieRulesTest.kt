@@ -2,6 +2,7 @@ package com.bitchat.android.ui.walkie
 
 import com.bitchat.android.features.voice.LiveTalker
 import com.bitchat.android.features.voice.LiveVoiceScope
+import com.bitchat.android.features.voice.LiveVoiceTransport
 import com.bitchat.android.features.voice.PcmLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,8 +20,28 @@ class WalkieTalkieRulesTest {
     @Test
     fun readinessPrefersTheUserSettingOverTheRoute() {
         assertEquals(WalkieReadiness.LIVE_OFF, WalkieTalkieRules.readiness(false, canStreamLive = true))
+        assertEquals(
+            WalkieReadiness.LIVE_OFF,
+            WalkieTalkieRules.readiness(false, canStreamLive = true, canReachInternet = true)
+        )
+        assertEquals(
+            WalkieReadiness.LIVE_OFF,
+            WalkieTalkieRules.readiness(false, canStreamLive = false, canReachInternet = true)
+        )
         assertEquals(WalkieReadiness.LIVE, WalkieTalkieRules.readiness(true, canStreamLive = true))
+        assertEquals(
+            WalkieReadiness.LIVE,
+            WalkieTalkieRules.readiness(true, canStreamLive = true, canReachInternet = true)
+        )
+        assertEquals(
+            WalkieReadiness.INTERNET,
+            WalkieTalkieRules.readiness(true, canStreamLive = false, canReachInternet = true)
+        )
         assertEquals(WalkieReadiness.VOICE_NOTE, WalkieTalkieRules.readiness(true, canStreamLive = false))
+        assertEquals(
+            WalkieReadiness.VOICE_NOTE,
+            WalkieTalkieRules.readiness(true, canStreamLive = false, canReachInternet = false)
+        )
     }
 
     @Test
@@ -57,6 +78,18 @@ class WalkieTalkieRulesTest {
 
         val speaking = talkers + LiveTalker("99", "bob", LiveVoiceScope.GROUP, "group_0a")
         assertEquals("bob", WalkieTalkieRules.talkerFor(trip, speaking)?.nickname)
+        assertEquals(LiveVoiceTransport.MESH, WalkieTalkieRules.talkerFor(trip, speaking)?.transport)
+
+        val internetSpeaking = speaking + LiveTalker(
+            peerID = "aa",
+            nickname = "carol",
+            scope = LiveVoiceScope.GROUP,
+            groupConversationID = "group_0a",
+            transport = LiveVoiceTransport.INTERNET
+        )
+        val matched = WalkieTalkieRules.talkerFor(trip, internetSpeaking)
+        assertEquals("carol", matched?.nickname)
+        assertEquals(LiveVoiceTransport.INTERNET, matched?.transport)
     }
 
     @Test

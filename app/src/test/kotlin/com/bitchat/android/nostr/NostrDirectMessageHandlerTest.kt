@@ -1,5 +1,7 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.EnglishApplication
+import com.bitchat.android.ui.EnglishStrings
 import android.os.Build
 import com.bitchat.android.features.media.remote.RemoteMediaFixture
 import com.bitchat.android.model.BitchatMessageType
@@ -86,7 +88,8 @@ class NostrDirectMessageHandlerTest {
             state = state,
             messageManager = messageManager,
             dataManager = dataManager,
-            noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+            strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasDelivered(any())).thenReturn(true)
@@ -155,7 +158,8 @@ class NostrDirectMessageHandlerTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = dataManager,
-            noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+            strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
         val handler = NostrDirectMessageHandler(
@@ -214,7 +218,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -272,7 +277,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -372,7 +378,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -440,7 +447,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -618,6 +626,7 @@ class NostrDirectMessageHandlerTest {
     }
 
     @Test
+    @Config(application = EnglishApplication::class)
     fun `nostr favorite control ignores spoofed control npub and rejects geohash controls`() {
         val application = RuntimeEnvironment.getApplication()
         val favPrefs = application.getSharedPreferences(
@@ -651,7 +660,8 @@ class NostrDirectMessageHandlerTest {
                     state = state,
                     messageManager = MessageManager(state),
                     dataManager = dataManager,
-                    noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                    noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                    strings = EnglishStrings
                 ),
                 updateDeliveryStatus = { _, _ -> },
                 scope = scope,
@@ -781,7 +791,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,

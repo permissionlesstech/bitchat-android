@@ -1,5 +1,6 @@
 /*
- * The glyph outlines in this file are from Lucide (https://lucide.dev), redrawn at a lighter stroke.
+ * The glyph outlines in this file are from Lucide (https://lucide.dev), redrawn at a lighter stroke,
+ * except where a glyph says otherwise.
  *
  * ISC License
  *
@@ -292,6 +293,13 @@ object PaperIcons {
             "m9 15 6-6",
         )
     }
+    val Megaphone: ImageVector by line("Megaphone") {
+        listOf(
+            "M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
+            "M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14",
+            "M8 6v8",
+        )
+    }
     val Ban: ImageVector by line("Ban") {
         listOf(
             "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z",
@@ -453,15 +461,16 @@ object PaperIcons {
     }
 
     // Mesh, radio and network
+    /** Ours, not Lucide's: a phone in the middle, linked to the peers around it. */
     val Mesh: ImageVector by line("Mesh") {
         listOf(
-            "m10.586 5.414-5.172 5.172",
-            "m18.586 13.414-5.172 5.172",
-            "M6 12h12",
-            "M10 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
-            "M10 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
-            "M18 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
-            "M2 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
+            "M12 11V7.15",
+            "M14.38 15.12 17.72 17.05",
+            "M9.62 15.12 6.28 17.05",
+            "M9.25 13.75a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0 -5.5 0Z",
+            "M10 5.15a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
+            "M17.45 18.05a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
+            "M2.55 18.05a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z",
         )
     }
     val Bluetooth: ImageVector by line("Bluetooth") {
@@ -774,11 +783,50 @@ object PaperIcons {
             "M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
         )
     }
+    val SwitchCamera: ImageVector by line("SwitchCamera") {
+        listOf(
+            "M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5",
+            "M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5",
+            "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+            "m18 22-3-3 3-3",
+            "m6 2 3 3-3 3",
+        )
+    }
+    val Video: ImageVector by line("Video") {
+        listOf(
+            "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5",
+            "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2Z",
+        )
+    }
     val Mic: ImageVector by line("Mic") {
         listOf(
             "M12 19v3",
             "M19 10v2a7 7 0 0 1-14 0v-2",
             "M12 2h0a3 3 0 0 1 3 3v7a3 3 0 0 1 -3 3h-0a3 3 0 0 1 -3 -3v-7a3 3 0 0 1 3 -3Z",
+        )
+    }
+    val MicOff: ImageVector by line("MicOff") {
+        listOf(
+            "M12 19v3",
+            "M15 9.34V5a3 3 0 0 0-5.68-1.33",
+            "M16.95 16.95A7 7 0 0 1 5 12v-2",
+            "M18.89 13.23A7 7 0 0 0 19 12v-2",
+            "m2 2 20 20",
+            "M9 9v3a3 3 0 0 0 5.12 2.12",
+        )
+    }
+    val Volume: ImageVector by line("Volume") {
+        listOf(
+            "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z",
+            "M16 9a5 5 0 0 1 0 6",
+            "M19.364 18.364a9 9 0 0 0 0-12.728",
+        )
+    }
+    val VolumeOff: ImageVector by line("VolumeOff") {
+        listOf(
+            "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z",
+            "m22 9-6 6",
+            "m16 9 6 6",
         )
     }
     val File: ImageVector by line("File") {

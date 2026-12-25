@@ -1,5 +1,7 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.appStrings
+import com.bitchat.android.ui.notice
 import android.app.Application
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
@@ -8,6 +10,7 @@ import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
@@ -240,7 +243,8 @@ class NostrDirectMessageHandler(
             senderPeerID = null,
             senderNostrPubkey = localPubkey,
             // Plain NIP-17 clients never acknowledge, so "sent" is the most that is known.
-            deliveryStatus = DeliveryStatus.Sent
+            deliveryStatus = DeliveryStatus.Sent,
+            author = MessageAuthor.Me
         )
         withContext(Dispatchers.Main) {
             privateChatManager.recordOutgoingCopyDurably(conversationID, message)
@@ -619,6 +623,7 @@ class NostrDirectMessageHandler(
             NoisePayloadType.GROUP_INVITE, // Group states are handled in onGiftWrap.
             NoisePayloadType.GROUP_KEY_UPDATE,
             NoisePayloadType.VOICE_FRAME,
+            NoisePayloadType.VIDEO_FRAME,
             NoisePayloadType.PEER_STATE -> Unit
         }
     }
@@ -682,11 +687,13 @@ class NostrDirectMessageHandler(
                 ?.peerNickname
                 ?.takeUnless { it.equals("Unknown", ignoreCase = true) }
                 ?: senderNickname
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = control.notice(displayName, weFavoriteThem = relationship?.isFavorite == true),
+            val systemMessage = BitchatMessage.appNotice(
+                content = control.notice(
+                    displayName,
+                    weFavoriteThem = relationship?.isFavorite == true,
+                    strings = application.appStrings()
+                ),
                 timestamp = timestamp,
-                isRelay = false,
                 isPrivate = true,
                 senderPeerID = conversationID
             )

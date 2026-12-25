@@ -3,6 +3,7 @@ package com.bitchat.watch.ui
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.services.AppStateStore
@@ -22,7 +23,8 @@ internal fun sendPublicMessage(mesh: WearMeshService, content: String) {
             content = content,
             timestamp = timestamp,
             senderPeerID = mesh.myPeerID,
-            deliveryStatus = DeliveryStatus.Sent
+            deliveryStatus = DeliveryStatus.Sent,
+            author = MessageAuthor.Me
         )
     )
 }
@@ -61,7 +63,8 @@ internal fun sendPrivateMessage(
             isPrivate = true,
             recipientNickname = recipientNickname,
             senderPeerID = mesh.myPeerID,
-            deliveryStatus = if (established) DeliveryStatus.Sent else DeliveryStatus.Sending
+            deliveryStatus = if (established) DeliveryStatus.Sent else DeliveryStatus.Sending,
+            author = MessageAuthor.Me
         )
     )
     if (established) return
@@ -104,7 +107,8 @@ internal fun sendVoiceNote(mesh: WearMeshService, peerID: String?, path: String)
         timestamp = Date(),
         isPrivate = peerID != null,
         senderPeerID = mesh.myPeerID,
-        deliveryStatus = if (peerID == null) DeliveryStatus.Sent else DeliveryStatus.Sending
+        deliveryStatus = if (peerID == null) DeliveryStatus.Sent else DeliveryStatus.Sending,
+        author = MessageAuthor.Me
     )
     if (peerID == null) {
         mesh.sendFileBroadcast(packet)
