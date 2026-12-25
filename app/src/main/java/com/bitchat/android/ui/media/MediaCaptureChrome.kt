@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
@@ -109,6 +110,7 @@ import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.PaperSheetGrip
 import com.bitchat.android.features.video.LiveVideoLimits
@@ -129,6 +131,10 @@ import kotlinx.coroutines.launch
 internal class CaptureLayout(
     /** The broadcast/photo frame on the camera stage. */
     val frame: Rect,
+    /** The frame while a clip is looked at: smaller where its timeline would not fit below otherwise. */
+    val clipFrame: Rect,
+    /** Between the clip and the check, which stays where the shutter was. */
+    val timeline: Rect,
     /** The camera tile inside the tray sheet, in sheet coordinates. */
     val tileInSheet: Rect,
     val sheetHeight: Float,
@@ -147,6 +153,17 @@ internal class CaptureLayout(
                 val frameHeight = frameWidth * 4f / 3f
                 val frameLeft = (width - frameWidth) / 2f
                 val frameTop = topInset + topBar
+                val band = height - bottomInset - (frameTop + frameHeight)
+                val shutterTop = frameTop + frameHeight +
+                    (band - (ShutterRowHeight + ModeRowGap + ModeRowHeight).toPx()) / 2f
+                val timelineBottom = shutterTop - TimelineShutterGap.toPx()
+                val timelineTop = min(
+                    frameTop + frameHeight + TimelineFrameGap.toPx(),
+                    timelineBottom - TimelineHeight.toPx()
+                )
+                val clipHeight = timelineTop - TimelineFrameGap.toPx() - frameTop
+                val clipWidth = clipHeight * 3f / 4f
+                val clipLeft = (width - clipWidth) / 2f
                 val pad = PaperSpacing.Screen.toPx()
                 val gap = 8.dp.toPx()
                 val header = TRAY_HEADER.toPx()
@@ -155,6 +172,8 @@ internal class CaptureLayout(
                 val tileWidth = (width - 2 * pad - gap) * TILE_WEIGHT / (TILE_WEIGHT + 1f)
                 CaptureLayout(
                     frame = Rect(frameLeft, frameTop, frameLeft + frameWidth, frameTop + frameHeight),
+                    clipFrame = Rect(clipLeft, frameTop, clipLeft + clipWidth, frameTop + clipHeight),
+                    timeline = Rect(sideMargin, timelineTop, width - sideMargin, timelineTop + TimelineHeight.toPx()),
                     tileInSheet = Rect(pad, header, pad + tileWidth, header + row),
                     sheetHeight = header + row + fileRow + TRAY_BOTTOM.toPx() + bottomInset,
                     lockDistance = width / 2f - 28.dp.toPx() - 26.dp.toPx(),
@@ -178,6 +197,12 @@ private val SideButtonSize = 52.dp
 private val ShutterRowHeight = 84.dp
 private val ModeRowGap = 16.dp
 private val ModeRowHeight = 48.dp
+
+private val TimelineHeight = 44.dp
+private val TimelineFrameGap = 10.dp
+
+/** Clear of the shutter's row, whose ring begins 2dp into it. */
+private val TimelineShutterGap = 8.dp
 
 /** As wide as the shutter's ring. */
 private val KeepButtonSize = 80.dp
@@ -577,12 +602,15 @@ internal fun FrameOverlays(
     startedAt: Long,
     weakLink: Boolean,
     frameCorner: Dp,
+    showLiveSwitch: Boolean,
+    wantsLive: Boolean,
     showQuality: Boolean,
     quality: LiveVideoQuality,
     showClipReason: Boolean,
     /** Why a video will be a clip rather than a stream. */
     clipReason: String,
     processingLabel: Int,
+    onWantsLive: (Boolean) -> Unit,
     onQuality: (LiveVideoQuality) -> Unit,
     onGrantCamera: () -> Unit,
     modifier: Modifier = Modifier
@@ -626,12 +654,23 @@ internal fun FrameOverlays(
         }
 
         AnimatedVisibility(
-            visible = showQuality,
+            visible = showLiveSwitch,
             enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
             exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 14.dp)
+        ) {
+            LiveSwitch(checked = wantsLive, onCheckedChange = onWantsLive)
+        }
+
+        AnimatedVisibility(
+            visible = showQuality,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = AboveLiveSwitch)
         ) {
             PaperSegmented(
                 options = LiveVideoQuality.entries.filter { it.isLivePreset },
@@ -649,7 +688,7 @@ internal fun FrameOverlays(
             exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(14.dp)
+                .padding(start = 14.dp, end = 14.dp, bottom = AboveLiveSwitch)
         ) {
             PicturePill(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                 Text(
@@ -673,6 +712,36 @@ internal fun FrameOverlays(
                 Text(text = stringResource(processingLabel), color = ViewerContent, style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+}
+
+private val AboveLiveSwitch = 14.dp + 48.dp + 10.dp
+
+/** Off until the user asks for it: nothing goes out while a video is recorded unless this is on. */
+@Composable
+private fun LiveSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val palette = LocalPaperPalette.current
+    Row(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(PaperShapes.Pill)
+            .background(PictureScrim)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(start = 18.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.video_live_broadcast),
+            style = MaterialTheme.typography.labelLarge,
+            color = ViewerContent
+        )
+        PaperSwitch(
+            checked = checked,
+            onCheckedChange = null,
+            checkedColor = palette.accentRed,
+            onCheckedColor = palette.onAccentRed
+        )
     }
 }
 
@@ -730,7 +799,8 @@ internal fun StageChrome(
     hold: HoldState,
     holdProgress: Float,
     videoEnabled: Boolean,
-    liveAvailable: Boolean,
+    /** The shutter starts a live stream. */
+    goesLive: Boolean,
     micOn: Boolean,
     captureHasAudio: Boolean,
     clipProgress: Float,
@@ -814,7 +884,7 @@ internal fun StageChrome(
                             phase = phase,
                             hold = hold,
                             holdProgress = holdProgress,
-                            liveLabel = if (videoEnabled && liveAvailable) stringResource(R.string.video_live_badge) else null,
+                            liveLabel = if (goesLive) stringResource(R.string.video_live_badge) else null,
                             clipProgress = clipProgress,
                             lockDistance = geometry.lockDistance,
                             flipTurns = flipTurns,

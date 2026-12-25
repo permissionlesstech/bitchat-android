@@ -1173,6 +1173,10 @@
     <string name="media_tray_live_hint">สตรีมไปยังแชทนี้</string>
     <string name="media_tray_clip_hint">บันทึกคลิปสั้น</string>
     <string name="cd_retake_photo">ถ่ายใหม่</string>
+    <string name="video_live_broadcast">ถ่ายทอดสด</string>
+    <string name="cd_clip_start">จุดเริ่มต้นวิดีโอ</string>
+    <string name="cd_clip_end">จุดสิ้นสุดวิดีโอ</string>
+    <string name="cd_clip_position">ตำแหน่งการเล่น</string>
     <string name="photo_capture_failed">ไม่สามารถถ่ายรูปได้</string>
     <string name="cd_shutter">ถ่ายรูปหรือบันทึกวิดีโอ</string>
     <string name="cd_stop_recording">หยุดบันทึกวิดีโอ</string>

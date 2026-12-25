@@ -1173,6 +1173,10 @@
     <string name="media_tray_live_hint">このチャットに配信</string>
     <string name="media_tray_clip_hint">短いクリップを録画</string>
     <string name="cd_retake_photo">撮り直す</string>
+    <string name="video_live_broadcast">ライブ配信</string>
+    <string name="cd_clip_start">動画の開始位置</string>
+    <string name="cd_clip_end">動画の終了位置</string>
+    <string name="cd_clip_position">再生位置</string>
     <string name="photo_capture_failed">写真を撮影できませんでした</string>
     <string name="cd_shutter">写真を撮るか動画を録画</string>
     <string name="cd_stop_recording">録画を停止</string>

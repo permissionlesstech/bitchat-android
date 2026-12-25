@@ -1233,6 +1233,10 @@
     <string name="media_tray_live_hint">بث إلى هذه المحادثة</string>
     <string name="media_tray_clip_hint">سجّل مقطعًا قصيرًا</string>
     <string name="cd_retake_photo">إعادة الالتقاط</string>
+    <string name="video_live_broadcast">بث مباشر</string>
+    <string name="cd_clip_start">بداية الفيديو</string>
+    <string name="cd_clip_end">نهاية الفيديو</string>
+    <string name="cd_clip_position">موضع التشغيل</string>
     <string name="photo_capture_failed">تعذّر التقاط الصورة</string>
     <string name="cd_shutter">التقط صورة أو سجّل فيديو</string>
     <string name="cd_stop_recording">إيقاف التسجيل</string>

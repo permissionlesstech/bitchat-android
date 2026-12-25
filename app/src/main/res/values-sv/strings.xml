@@ -1185,6 +1185,10 @@
     <string name="media_tray_live_hint">Strömma till den här chatten</string>
     <string name="media_tray_clip_hint">Spela in ett kort klipp</string>
     <string name="cd_retake_photo">Ta om</string>
+    <string name="video_live_broadcast">Livesändning</string>
+    <string name="cd_clip_start">Videons början</string>
+    <string name="cd_clip_end">Videons slut</string>
+    <string name="cd_clip_position">Uppspelningsposition</string>
     <string name="photo_capture_failed">Det gick inte att ta fotot</string>
     <string name="cd_shutter">Ta ett foto eller spela in video</string>
     <string name="cd_stop_recording">Stoppa inspelning</string>

@@ -1185,6 +1185,10 @@
     <string name="media_tray_live_hint">ایس چیٹ وچ سٹریم کرو</string>
     <string name="media_tray_clip_hint">اک چھوٹی کلپ ریکارڈ کرو</string>
     <string name="cd_retake_photo">فیر کھچو</string>
+    <string name="video_live_broadcast">لائیو نشریات</string>
+    <string name="cd_clip_start">ویڈیو دا شروع</string>
+    <string name="cd_clip_end">ویڈیو دا اخیر</string>
+    <string name="cd_clip_position">چلن دی تھاں</string>
     <string name="photo_capture_failed">تصویر نہیں کھچی جا سکی</string>
     <string name="cd_shutter">تصویر کھچو یا ویڈیو ریکارڈ کرو</string>
     <string name="cd_stop_recording">ریکارڈنگ بند کرو</string>

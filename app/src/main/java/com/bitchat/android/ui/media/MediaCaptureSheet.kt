@@ -16,6 +16,7 @@ import androidx.camera.core.ImageProxy
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,6 +36,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -48,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,6 +76,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -121,7 +126,10 @@ private sealed interface CaptureDraft {
 
 private class PhotoDraft(override val path: String, val bitmap: ImageBitmap) : CaptureDraft
 
-private class ClipDraft(override val path: String) : CaptureDraft
+private class ClipDraft(override val path: String, durationMs: Long) : CaptureDraft {
+    val trim = ClipTrim(durationMs)
+    val frames = mutableStateListOf<ImageBitmap>()
+}
 
 /**
  * The composer's attachment tray and camera in one surface.
@@ -129,11 +137,13 @@ private class ClipDraft(override val path: String) : CaptureDraft
  * The tray shows a live camera tile beside Gallery and (when video is possible) Go live, and File
  * below them where files can be sent. Gallery and File leave to the phone's own pickers. Tapping
  * the tile grows it into a full camera without rebinding: tap the shutter for a photo, hold it to
- * record video, or switch to VIDEO. Video streams live to the conversation when a live path exists
- * and otherwise records a clip. The lens can be flipped at any time, including mid-recording.
+ * record video, or switch to VIDEO. Video is recorded and goes nowhere, unless the user turned the
+ * live broadcast on or came by way of Go live; then it streams to the conversation while a live path
+ * exists. The lens can be flipped at any time, including mid-recording.
  *
- * A photo or clip is looked at first and then waits above the message field, like what comes from
- * the gallery. Only a live stream goes out by itself, as its viewers have seen it already.
+ * A photo or clip is looked at first, a clip can be cut, and then it waits above the message field,
+ * like what comes from the gallery. Only a live stream goes out by itself, as its viewers have seen
+ * it already.
  *
  * Whatever is captured goes to the conversation the sheet was opened in, even when another one is on
  * screen by the time it is ready. The tray is paper; the camera is a [Darkroom] in every theme.
@@ -185,6 +195,7 @@ internal fun MediaCaptureSheet(
     var recordingPreset by remember { mutableStateOf(LiveVideoQuality.LOW) }
     var stopWhenStarted by remember { mutableStateOf(false) }
     var quality by remember { mutableStateOf(LiveVideoQuality.LOW) }
+    var wantsLive by remember { mutableStateOf(false) }
     val cameraPermission = rememberPermissionRequester(CameraPermission)
     var micOn by remember { mutableStateOf(false) }
     val micPermission = rememberPermissionRequester(MicrophonePermission) { micOn = it }
@@ -327,14 +338,27 @@ internal fun MediaCaptureSheet(
                 // Nobody is left to look at it here, but above the field it is not lost.
                 disposed.get() ->
                     latestOnAttach(peer, channel, ComposerAttachment(ready.absolutePath, AttachmentKind.Video))
-                else -> review(ClipDraft(ready.absolutePath))
+                else -> {
+                    val length = withContext(Dispatchers.IO) { readClipDurationMs(ready.absolutePath) }
+                    when {
+                        length == null -> {
+                            ready.delete()
+                            toast(R.string.video_prepare_failed)
+                            phase = CapturePhase.IDLE
+                        }
+                        disposed.get() ->
+                            latestOnAttach(peer, channel, ComposerAttachment(ready.absolutePath, AttachmentKind.Video))
+                        else -> review(ClipDraft(ready.absolutePath, length))
+                    }
+                }
             }
         }
     }
 
     fun startVideo(holding: Boolean) {
         if (phase != CapturePhase.IDLE || !videoEnabled || !cameraGranted) return
-        val live = liveAvailable
+        // In PHOTO the switch is out of sight, so what a held shutter records there stays private.
+        val live = liveAvailable && wantsLive && mode == CameraMode.VIDEO
         val preset = if (live) quality else LiveVideoQuality.CLIP
         val audioEnabled = micOn && micPermission.isGranted
         // Its microphone would record a voice note that is still playing.
@@ -446,8 +470,29 @@ internal fun MediaCaptureSheet(
         // The user's from here on, so closing the sheet no longer discards it.
         draftRef.set(null)
         if (kept is ClipDraft) {
-            latestOnAttach(peer, channel, ComposerAttachment(kept.path, AttachmentKind.Video))
-            dismiss()
+            kept.trim.pause()
+            if (kept.trim.isWhole) {
+                latestOnAttach(peer, channel, ComposerAttachment(kept.path, AttachmentKind.Video))
+                dismiss()
+                return
+            }
+            keepingDraft = true
+            CaptureDeliveryScope.launch {
+                val cut = withContext(Dispatchers.IO) {
+                    val out = File(videoDir, "clip_${System.currentTimeMillis()}.mp4")
+                    VideoTranscoder.trim(context, File(kept.path), out, kept.trim.startMs, kept.trim.endMs)
+                }
+                if (cut != null || disposed.get()) File(kept.path).delete()
+                if (cut == null) {
+                    toast(R.string.video_prepare_failed)
+                    // Still there to be cut another way, or kept as it is.
+                    if (!disposed.get()) draftRef.set(kept)
+                    keepingDraft = false
+                    return@launch
+                }
+                latestOnAttach(peer, channel, ComposerAttachment(cut.absolutePath, AttachmentKind.Video))
+                dismiss()
+            }
             return
         }
         keepingDraft = true
@@ -541,6 +586,11 @@ internal fun MediaCaptureSheet(
             CapturePhase.IDLE -> if (expanded && openedFromTray) expanded = false else dismiss()
             else -> Unit
         }
+    }
+
+    LaunchedEffect(draft) {
+        val clip = draft as? ClipDraft ?: return@LaunchedEffect
+        loadClipFrames(clip.path, clip.trim.durationMs) { clip.frames += it }
     }
 
     // Live health, clip length limit and the clip progress ring while recording.
@@ -673,11 +723,19 @@ internal fun MediaCaptureSheet(
                     onFile = if (filesEnabled) ::openFiles else null,
                     onVideo = {
                         mode = CameraMode.VIDEO
+                        wantsLive = liveAvailable
                         expanded = true
                     },
                     onDismiss = ::dismiss
                 )
             }
+
+            // Gives the timeline of a clip its room, where there is not enough.
+            val clipRoom by animateFloatAsState(
+                targetValue = if (draft is ClipDraft) 1f else 0f,
+                animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
+                label = "clipRoom"
+            )
 
             // The viewfinder lives in one place and morphs between the tray tile and the stage frame.
             val tileInteraction = remember { MutableInteractionSource() }
@@ -689,7 +747,8 @@ internal fun MediaCaptureSheet(
                         val p = progress.value
                         val sheetTop = heightPx - geometry.sheetHeight +
                             (1f - sheetIn.value) * geometry.sheetHeight + sheetDrag.value
-                        val target = lerp(geometry.tileInSheet.translate(0f, sheetTop), geometry.frame, p)
+                        val stage = lerp(geometry.frame, geometry.clipFrame, clipRoom)
+                        val target = lerp(geometry.tileInSheet.translate(0f, sheetTop), stage, p)
                         val placeable = measurable.measure(
                             Constraints.fixed(
                                 target.width.roundToInt().coerceAtLeast(1),
@@ -711,6 +770,7 @@ internal fun MediaCaptureSheet(
                             Modifier
                                 .clickable(interactionSource = tileInteraction, indication = null, role = Role.Button) {
                                     mode = CameraMode.PHOTO
+                                    wantsLive = false
                                     expanded = true
                                 }
                                 .semantics { contentDescription = cameraLabel }
@@ -748,7 +808,12 @@ internal fun MediaCaptureSheet(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
-                        is ClipDraft -> ClipReview(path = shown.path, modifier = Modifier.fillMaxSize())
+                        is ClipDraft -> ClipReview(
+                            path = shown.path,
+                            trim = shown.trim,
+                            poster = shown.frames.firstOrNull(),
+                            modifier = Modifier.fillMaxSize()
+                        )
                         null -> Unit
                     }
                 }
@@ -789,11 +854,19 @@ internal fun MediaCaptureSheet(
                             startedAt = startedAt,
                             weakLink = weakLink,
                             frameCorner = with(density) { geometry.frameCorner.toDp() },
-                            showQuality = choosingVideo && liveAvailable,
+                            showLiveSwitch = choosingVideo,
+                            wantsLive = wantsLive,
+                            showQuality = choosingVideo && wantsLive && liveAvailable,
                             quality = quality,
-                            showClipReason = choosingVideo && !liveAvailable && cameraProblem == null,
+                            showClipReason = choosingVideo && wantsLive && !liveAvailable,
                             clipReason = liveUnavailableText,
                             processingLabel = processingLabel,
+                            onWantsLive = {
+                                if (phase == CapturePhase.IDLE) {
+                                    wantsLive = it
+                                    haptic(HapticFeedbackConstants.CONTEXT_CLICK)
+                                }
+                            },
                             onQuality = {
                                 if (phase == CapturePhase.IDLE && it != quality) {
                                     quality = it
@@ -806,6 +879,27 @@ internal fun MediaCaptureSheet(
                                 .graphicsLayer { alpha = ((progress.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }
                         )
                     }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = draft is ClipDraft,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+                modifier = Modifier
+                    .offset { geometry.timeline.topLeft.round() }
+                    .size(with(density) { geometry.timeline.size.toDpSize() })
+            ) {
+                // Kept through the exit, as the clip above it.
+                val clip = remember { draft as? ClipDraft }
+                if (clip != null) {
+                    ClipTimeline(
+                        trim = clip.trim,
+                        frames = clip.frames,
+                        enabled = !keepingDraft,
+                        onLimit = { haptic(HapticFeedbackConstants.CONTEXT_CLICK) },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
 
@@ -822,7 +916,7 @@ internal fun MediaCaptureSheet(
                         hold = hold,
                         holdProgress = holdProgress,
                         videoEnabled = videoEnabled,
-                        liveAvailable = liveAvailable,
+                        goesLive = videoEnabled && wantsLive && liveAvailable,
                         micOn = micOn,
                         captureHasAudio = captureHasAudio,
                         clipProgress = clipProgress,
