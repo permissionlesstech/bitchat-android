@@ -49,4 +49,11 @@ class CrewHeadingTest {
         repeat(100) { shown = filter.next(2f) ?: shown }
         assertEquals(2f, shown, CrewHeading.MIN_CHANGE_DEGREES)
     }
+
+    @Test
+    fun `jitter around one heading is not shown`() {
+        val filter = CrewHeadingFilter()
+        filter.next(90f)
+        repeat(50) { assertNull(filter.next(if (it % 2 == 0) 90.4f else 89.6f)) }
+    }
 }
