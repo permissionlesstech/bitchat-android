@@ -47,4 +47,12 @@ class AnimatedCountLabelTest {
         compose.onNodeWithText("3 people").assertExists()
         compose.onNodeWithText("2 people").assertDoesNotExist()
     }
+
+    @Test
+    fun `a label that changes under the same count is redrawn`() {
+        show()
+        label = "2 Personen"
+        compose.onNodeWithText("2 Personen").assertExists()
+        compose.onNodeWithText("2 people").assertDoesNotExist()
+    }
 }
