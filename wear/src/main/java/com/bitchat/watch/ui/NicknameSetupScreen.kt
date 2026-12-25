@@ -102,15 +102,7 @@ fun NicknameSetupScreen(
             ) {
                 BasicTextField(
                     value = name,
-                    onValueChange = { newValue ->
-                        val trimmed = newValue.text.trim().take(24)
-                        name =
-                            if (trimmed == newValue.text) {
-                                newValue
-                            } else {
-                                newValue.copy(text = trimmed, selection = TextRange(trimmed.length))
-                            }
-                    },
+                    onValueChange = { name = limitNickname(it) },
                     singleLine = true,
                     textStyle =
                         ChatVisualTokens.MessageBodyStyle.copy(
