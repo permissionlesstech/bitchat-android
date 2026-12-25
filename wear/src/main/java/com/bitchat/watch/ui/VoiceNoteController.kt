@@ -99,5 +99,7 @@ fun rememberVoiceNoteController(
 ): VoiceNoteController {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    return remember { VoiceNoteController(context, scope, recorderFactory, onSendVoice) }
+    val controller = remember { VoiceNoteController(context, scope, recorderFactory, onSendVoice) }
+    DiscardVoiceNoteOnLeave(remember(controller) { { controller.stop(send = false) } })
+    return controller
 }
