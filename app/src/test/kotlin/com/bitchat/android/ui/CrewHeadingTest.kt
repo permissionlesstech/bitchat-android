@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CrewHeadingTest {
@@ -32,5 +33,12 @@ class CrewHeadingTest {
         assertEquals(270f, CrewHeading.onScreen(0.0, 90f), 0.001f)
         // Without a compass the radar stays north up.
         assertEquals(135f, CrewHeading.onScreen(135.0, null), 0.001f)
+    }
+
+    @Test
+    fun `the first reading is shown as it is and a still phone is left alone`() {
+        val filter = CrewHeadingFilter()
+        assertEquals(10f, filter.next(10f)!!, 0.001f)
+        assertNull(filter.next(10f))
     }
 }
