@@ -17,10 +17,7 @@ class LanguageCatalogContractTest {
             .mapNotNull { directory -> directory.name.toLanguageTagOrNull() }
             .toSet()
 
-        val configuredLanguageTags = Regex("""android:name="([^"]+)"""")
-            .findAll(File(resourcesDirectory, "xml/locales_config.xml").readText())
-            .map { match -> match.groupValues[1] }
-            .toList()
+        val configuredLanguageTags = configuredLanguageTags()
 
         assertEquals(
             "Locale configuration must not contain duplicate entries",
@@ -55,6 +52,12 @@ class LanguageCatalogContractTest {
                 }
             }
     }
+
+    private fun configuredLanguageTags(): List<String> =
+        Regex("""android:name="([^"]+)"""")
+            .findAll(File(resourcesDirectory, "xml/locales_config.xml").readText())
+            .map { match -> match.groupValues[1] }
+            .toList()
 
     private fun String.toLanguageTagOrNull(): String? {
         if (!startsWith("values-") || this == "values-night") return null
