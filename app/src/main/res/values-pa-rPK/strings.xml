@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">گھٹ</string>
     <string name="video_quality_medium">درمیانہ</string>
     <string name="video_quality_high">ودھ</string>
-    <string name="video_quality_low_hint">Bluetooth تے کئی ہاپس لئی سب توں ودھیا</string>
-    <string name="video_quality_medium_hint">اک یا دو Bluetooth ہاپس</string>
-    <string name="video_quality_high_hint">صرف Wi-Fi Aware پیئرز</string>
     <string name="cd_video">ویڈیو</string>
     <string name="cd_save_video">ویڈیو سیو کرو</string>
     <string name="cd_share_video">ویڈیو شیئر کرو</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">آواز کھولو</string>
     <string name="cd_switch_camera">کیمرا بدلو</string>
     <string name="camera_mode_photo">تصویر</string>
-    <string name="camera_hint_hold">تصویر لئی ٹیپ کرو · ویڈیو لئی دبا کے رکھو</string>
     <string name="camera_hint_lock">ریکارڈنگ جاری رکھن لئی تالے ول سلائیڈ کرو</string>
     <string name="media_tray_gallery">گیلری</string>
     <string name="media_tray_gallery_hint">تصویراں تے ویڈیوز</string>
@@ -1189,6 +1185,10 @@
     <string name="media_tray_live_hint">ایس چیٹ وچ سٹریم کرو</string>
     <string name="media_tray_clip_hint">اک چھوٹی کلپ ریکارڈ کرو</string>
     <string name="cd_retake_photo">فیر کھچو</string>
+    <string name="video_live_broadcast">لائیو نشریات</string>
+    <string name="cd_clip_start">ویڈیو دا شروع</string>
+    <string name="cd_clip_end">ویڈیو دا اخیر</string>
+    <string name="cd_clip_position">چلن دی تھاں</string>
     <string name="photo_capture_failed">تصویر نہیں کھچی جا سکی</string>
     <string name="cd_shutter">تصویر کھچو یا ویڈیو ریکارڈ کرو</string>
     <string name="cd_stop_recording">ریکارڈنگ بند کرو</string>

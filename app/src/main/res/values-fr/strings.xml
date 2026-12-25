@@ -1181,9 +1181,6 @@
     <string name="video_quality_low">Basse</string>
     <string name="video_quality_medium">Moyenne</string>
     <string name="video_quality_high">Haute</string>
-    <string name="video_quality_low_hint">Idéal pour Bluetooth et de nombreux sauts</string>
-    <string name="video_quality_medium_hint">Un ou deux sauts Bluetooth</string>
-    <string name="video_quality_high_hint">Pairs Wi-Fi Aware uniquement</string>
     <string name="cd_video">Vidéo</string>
     <string name="cd_save_video">Enregistrer la vidéo</string>
     <string name="cd_share_video">Partager la vidéo</string>
@@ -1193,7 +1190,6 @@
     <string name="cd_unmute">Réactiver le son</string>
     <string name="cd_switch_camera">Changer de caméra</string>
     <string name="camera_mode_photo">PHOTO</string>
-    <string name="camera_hint_hold">Touchez pour une photo · maintenez pour une vidéo</string>
     <string name="camera_hint_lock">Glissez à droite pour continuer l\'enregistrement</string>
     <string name="media_tray_gallery">Galerie</string>
     <string name="media_tray_gallery_hint">Photos et vidéos</string>
@@ -1201,6 +1197,10 @@
     <string name="media_tray_live_hint">Diffuser dans cette discussion</string>
     <string name="media_tray_clip_hint">Enregistrer un court clip</string>
     <string name="cd_retake_photo">Reprendre</string>
+    <string name="video_live_broadcast">Diffusion en direct</string>
+    <string name="cd_clip_start">Début de la vidéo</string>
+    <string name="cd_clip_end">Fin de la vidéo</string>
+    <string name="cd_clip_position">Position de lecture</string>
     <string name="photo_capture_failed">Impossible de prendre la photo</string>
     <string name="cd_shutter">Prendre une photo ou enregistrer une vidéo</string>
     <string name="cd_stop_recording">Arrêter l\'enregistrement</string>

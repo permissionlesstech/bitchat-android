@@ -377,9 +377,11 @@ at the limited rate below, never raise anything above the preset.
 - **Capture surface.** The composer's "+" opens one tray and camera
   (`MediaCaptureSheet`) for photos and video. Tapping the shutter takes a
   photo; holding it records video (slide to the lock to continue hands-free),
-  or VIDEO mode toggles on tap. Video streams live whenever a live target exists
-  and otherwise records a clip. Photos and clips are reviewed before they are
-  kept. The lens can flip mid-stream: the
+  or VIDEO mode toggles on tap. Video is recorded as a clip unless the user
+  switched the live broadcast on in VIDEO mode, or opened the camera with
+  "Go live"; it then streams while a live target exists. A held shutter in
+  PHOTO mode never streams. Photos and clips are reviewed before they are
+  kept, and either end of a clip can be cut. The lens can flip mid-stream: the
   encoder rescales whatever geometry and rotation the new lens delivers, so the
   wire format is unchanged. Front-lens frames are streamed unmirrored; only the
   sender's own preview (and captured selfie photos) are mirrored.
@@ -473,6 +475,6 @@ The executable vector is `ReedSolomonErasureTest.pinnedParityVectorMatchesSpecif
 - `.../features/video/LiveVideoCapture.kt`, `LiveVideoCongestionController.kt`: capture, pacing, rate control
 - `.../features/video/LiveVideoCodecs.kt`, `LiveVideoBitstream.kt`, `LiveAudioCodecs.kt`: encoders, bitstream inspection, Opus and the silence gate
 - `.../features/video/LiveVideoManager.kt`, `LiveVideoDecoder.kt`, `LiveAudioPlayout.kt`: receive, decode, playout, reports, reconstruction
-- `.../features/video/VideoTranscoder.kt`: clip and gallery transcoding
+- `.../features/video/VideoTranscoder.kt`: clip and gallery transcoding, and cutting clips
 - `core/mesh/src/main/java/com/bitchat/android/mesh/LiveMediaLinkBoost.kt`, `BluetoothPacketBroadcaster.kt`: link boost, link choice and queue priority
 - `app/src/test/java/com/bitchat/android/features/video/`: wire, FEC, loss-simulation, playout and rate-control tests

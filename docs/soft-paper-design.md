@@ -1,185 +1,15 @@
-# Soft Paper design language
+# Soft Paper, screen by screen
 
-Soft Paper is the unified visual architecture of the Android phone client. It ships with two
-complete themes—**Paper** (warm neutral paper + monochrome ink) and **Matrix** (pure white or true
-OLED black + emerald/phosphor green)—each with **Light** and **Dark** modes, for four palettes
-sharing one modern bubble and card layout. Geist Mono stays as the voice of the machine: small
-uppercase labels for times, states, and identifiers.
+How each screen of the Android phone client behaves. The rules they share (principles, colours, type,
+components, touch, layout, motion, words and how complex displays are built) are in the
+[UI and UX design spec](ui-design-principles.md). Read that first, and write a rule that holds for
+more than one screen there, not here.
 
-## Principles
+## Pages and sheets
 
-1. **One architecture, two themes.** Paper and Matrix share every component, spacing rhythm, and
-   bubble/card layout; theme differences flow exclusively through `PaperPalette` semantic tokens
-   (`action`, `selfBubble`, `segmented*`, `composer*`, `sectionLabel`, `link`, `instrument`, `useCardHairline`,
-   `flatInstruments`).
-2. **Colour is information.** In Paper everything is ink until it has something to say: green when
-   it is working or it worked, blue when it opens something, orange for you, red for failures, plum
-   for the internet, and a peer's own hue for that peer. Matrix spends its green freely, on actions,
-   links and instruments too; that is what sets the two apart.
-3. **Metadata whispers.** Times, delivery states, hop counts, sizes and IDs are tiny uppercase mono
-   labels *outside* the thing they describe (`09:16 · READ · 2 HOPS`), never inside the reading
-   line.
-4. **Soft depth.** Cards lift with a diffuse tinted shadow by day and a one-pixel hairline when
-   `useCardHairline` is enabled (all dark palettes, plus `LightMatrixPalette` so `#F2F6F2` cards
-   detach crisply from `#FFFFFF`).
-5. **Calm, generous targets.** Primary actions are 48dp pills, icon buttons are 40dp circles
-   centered in a 48dp touch target, rows are at least 56dp tall. Emoji tabs are the exception: they
-   are 48dp tall but share the width of the screen.
-6. **Sans to read, mono to label.** Both Paper and Matrix use the platform sans for readable prose
-   and Geist Mono for labels and machine values.
-7. **Glyphs are flat.** An icon sits directly on its page or card, never on a tile or disc of its
-   own: the card is already the container. See [Icons](#icons).
-
-## Themes & Tokens
-
-All four palettes live in `app/src/main/java/com/bitchat/android/ui/theme/PaperPalette.kt`
-(`LocalPaperPalette`), selected by `paperPaletteFor(darkTheme, mode)` where brightness comes from
-`ThemePreferenceManager` (`System | Light | Dark`) and style comes from `ChatUiModeManager`
-(`Paper | Matrix`, backwards-compatible with the persisted `"chat_ui_mode"` SharedPreferences key).
-Tokens remain separate from `:core:designsystem`'s cross-platform `BitchatPalette` so Wear OS stays
-on its own true-black OLED theme with zero diff. Material colour schemes live in
-`ui/theme/Theme.kt`.
-
-| Token | Paper Light | Paper Dark | Matrix Light | Matrix Dark (OLED) | Use |
-| --- | --- | --- | --- | --- | --- |
-| `paper` | `#F4F2EE` | `#121110` | `#FFFFFF` | `#000000` | Screen & sheet background (`colorScheme.background`/`surface`) |
-| `card` | `#FFFFFF` | `#1D1C1A` | `#F2F6F2` | `#0E150E` | Cards, other people's bubbles, grouped rows |
-| `sunken` | `#EBE7DF` | `#282623` | `#E7EDE7` | `#182118` | Wells inside cards, tonal buttons |
-| `hairline` | `#E2DED6` | `#2E2B28` | `#D5E0D5` | `#263626` | Dividers, card outlines (`useCardHairline`) |
-| `ink` | `#141414` | `#F2EFEA` | `#131A13` | `#F5F5F5` | Primary text |
-| `onInk` | `#F4F2EE` | `#141414` | `#FFFFFF` | `#000000` | Content on `ink` |
-| `inkMuted` | `#5C5850` | `#B5B0A8` | `#4C574C` | `#9AA69A` | Secondary text |
-| `inkFaint` | `#6B6760` | `#969188` | `#616E61` | `#7E8E7E` | Mono labels, timestamps, placeholders |
-| `action` | `#141414` | `#F2EFEA` | `#197E35` | `#32D74B` | Primary buttons, send, switches, chips, cursor, brand mark (`colorScheme.primary`) |
-| `onAction` | `#F4F2EE` | `#141414` | `#FFFFFF` | `#000000` | Content on `action` |
-| `selfBubble` | `#141414` | `#F2EFEA` | `#197E35` | `#32D74B` | Own chat bubbles & own reaction chips |
-| `onSelfBubble` | `#F4F2EE` | `#141414` | `#FFFFFF` | `#000000` | Content on `selfBubble` |
-| `segmentedTrack` | `#EBE7DF` | `#171614` | `#E7EDE7` | `#080C08` | Segmented control track |
-| `segmentedThumb` | `#FFFFFF` | `#34312D` | `#FFFFFF` | `#163D1D` | Active segmented thumb |
-| `onSegmentedThumb` | `#141414` | `#F2EFEA` | `#14692C` | `#B8F5C1` | Active segmented label |
-| `composerSurface` | `#FFFFFF` | `#1D1C1A` | `#FAFAFA` | `#0B0B0B` | Floating composer pill fill |
-| `composerBorder` | `#E2DED6` | `#2E2B28` | `#CBD6CB` | `#2C392E` | Floating composer pill border |
-| `sectionLabel` | `#6B6760` | `#969188` | `#197E35` | `#32D74B` | Uppercase mono section headers |
-| `accentGreen` | `#2F7A45` | `#7DC493` | `#197E35` | `#32D74B` | Working or worked: online, connected, delivered, verified, sharing (`colorScheme.secondary`) |
-| `link` | `#2A549E` | `#93B4E8` | `#197E35` | `#32D74B` | Links, typed commands, "Redeem in wallet", the flash on a quoted message |
-| `instrument` | `#6B6760` | `#969188` | `#197E35` | `#32D74B` | Radar beams, rings and ticks |
-| `accentRed` | `#B3261E` | `#F0806E` | `#D70015` | `#FF453A` | Failures, destructive (`colorScheme.error`) |
-| `accentOrange` | `#B54E08` | `#E9A45B` | `#B85000` | `#FF9F0A` | You: self in mentions, on air, unread DMs |
-| `accentPurple` | `#83407E` | `#D69BD0` | `#7E3AF2` | `#BF5AF2` | Nostr reachability |
-
-Every foreground/background pair across all four palettes—including `onAction`/`action`,
-`onSelfBubble`/`selfBubble`, `onSegmentedThumb`/`segmentedThumb`, `sectionLabel`, and every accent
-on `paper` and `card`—is verified to meet WCAG 2.1 AA (`>= 4.5:1`) in `PaperPaletteContrastTest`.
-
-Type roles are in `ui/theme/Typography.kt`: the Material scale is sans; `PaperType.monoLabel`,
-`monoSection` and `monoValue` are Geist Mono; `PaperType.title` and `display` are the headline
-roles.
-
-## Components
-
-`core/ui/component/paper/` holds the modular kit (`PaperSurface.kt`, `PaperButtons.kt`,
-`PaperLists.kt`, `PaperIcons.kt`, `PaperControls.kt`, `PaperOverlays.kt`). Prefer these over raw Material
-components:
-
-- `Modifier.paperCard()` / `paperSurface()`, `PaperCard`, `PaperCardSlice`, `PaperCallout`: lifted
-  surfaces and sunken callouts.
-- `PaperGroup` + `PaperRow` + `PaperToggleRow` + `PaperRowIcon` + `PaperDivider`: settings-style
-  grouped lists.
-- `PaperSectionHeader`, `MonoLabel`, `PaperRuleLabel`, `PaperBadge`: labels.
-- `PaperButton` (`Primary`, `Secondary`, `Tonal`, `Destructive`, `Text`, with `loading`),
-  `PaperIconButton` (40dp circle centered in a 48dp touch target).
-- `PaperChip`, `PaperSegmented` (with `selectableGroup`/`selectable`), `PaperSwitch`, `PaperSlider`,
-  `paperTextFieldColors()`.
-- `PaperProgressBar` (determinate or indeterminate), `PaperEmptyState` (with `loading`),
-  `PaperDot`, `PaperDropdownMenu`, `PaperAlertDialog`.
-- Every menu is a list of `PaperMenuAction`s: a glyph and a label per line with hairlines between
-  them, red for what destroys, a check in a menu that picks one of several. A menu's shadow is at
-  most 8dp tall, which is all the room a popup window has for it.
-- `PaperAlertDialog` starts at one edge: title, text, then the buttons. It has no icon, which would
-  centre its title and make dialogs differ.
-- Focused fields share the message field's outline: `action` at 35% (50% at night). Every search
-  field is `SearchField`, a white pill with a button that empties it. A field in a form or dialog is
-  `PaperShapes.CardSmall`.
-- Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
-  `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
-- Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: messages, private
-  chat, the overview of a person or group, what was shared in a chat, profile, settings, channels, Place Feed, notices, verification, debug) slide in from the side, so their header
-  offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, new
-  group, adding members, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
-  which one they are in; a sheet opened from inside a page still gets its close button.
-- Every header, the chat's included, is `PageHeaderHeight` (52dp) tall, so the way back stays in one
-  place from page to page. A second line under a title (a group's member count, how a person can be
-  reached) is `bodySmall` in `inkMuted`, so a narrow screen cuts the name, never the count. A chat's
-  header grows with large text and the transcript starts below its measured height.
-- Pages, sheets and the chat start at `WindowInsets.pageTop`: the status bar, or the camera cutout
-  where that reaches lower.
-- Lists in pages and sheets run on behind the navigation bar and fade under the header once scrolled
-  (`rememberTopBarAlpha`). Only a composer or a pinned button stays above the bar.
-- A choice from a long list (the app language) is a page of its own with a trailing check, not a
-  menu over the screen.
-- Pages and the chat are at most `ContentMaxWidth` (600dp) wide and centred on the paper
-  (`Modifier.readableContentWidth()`), so a tablet does not stretch a row across the screen.
-- An off `PaperSwitch` draws its knob and outline in `inkMuted`, at least 3:1 against its track and
-  the card in every palette. A switch on a green card turns green when on (`checkedColor`).
-- `PaperSegmented` slides its thumb between options instead of jumping, and has no press ripple.
-
-## Motion
-
-Whatever can appear, disappear, change its size or change its position is animated. Nothing pops in
-or out. The helpers are in `PaperMotion.kt` in `:core:designsystem`, for phone and watch, and use the times of `BitchatMotion`.
-
-| Instead of | Use |
-| --- | --- |
-| `if (visible) { … }` | `PaperReveal(visible) { … }` |
-| `value?.let { … }`, `if (value == null) return` | `PaperReveal(value) { … }`, which keeps the last value until it has left |
-| `if (isLoading) A() else B()` | `PaperSwap(state) { … }` |
-| `items.forEach { Row(it) }` in a card | `PaperRevealRows(items, key) { … }`, or `PaperRevealEach` in another layout |
-| Text that may wrap to more lines | `Modifier.easedTextHeight()` |
-| A lazy list | A key and `Modifier.animateItem()` on every item, its labels included |
-| A lazy list whose items also change their own height | `itemMotion()` with `rememberArrangedItems()` (`PaperLazyItems.kt`) |
-| `if (showsSheet) Sheet()` closed from code | `BitchatBottomSheet(isOpen = …)` |
-
-- `PaperRevealStyle` says how room is made: `Row` in a column, `Inline` in a row, `Bar` for a bar
-  under a header, `Overlay` where nothing else has to move.
-- Padding and gaps belong inside what is revealed. Outside it, or from `spacedBy`, they snap.
-- What is on its way out goes on showing what it showed.
-- What the eye follows on a canvas (dots, names, frames) is eased by key, like `GlobeMarkerAnimator`.
-- Times follow the system's animation speed. With animations off, everything changes at once.
-
-At once on purpose: the first load of a chat and more than six messages arriving together, the jump
-to the newest message from far up, the hint of the message field once typing starts, and what follows
-a finger.
-
-## Icons
-
-Every glyph is an open outline from one family, `PaperIcons` (`PaperIcons.kt`, drawn from Lucide on a
-24 grid with a 1.5 stroke and round ends). The `ic_spec_*` drawables are drawn at the same weight,
-so the two mix in one list. Do not add Material `Icons`: their heavier stroke and filled variants
-read as a second family.
-
-| Where | How |
-| --- | --- |
-| List and settings rows | `PaperRowIcon`: 22dp glyph in a 24dp slot, 14dp before the text. Dividers start at `PaperRowIconInset`. |
-| Middle or head of a page | `PaperHeroIcon` at `PaperHeroIconSize` (56dp) |
-| Empty and loading states | `PaperEmptyState`: `PaperHeroIcon` at `PaperEmptyIconSize` (36dp); the spinner takes the same box |
-| Buttons inside a card or composer | `PaperIconButton(flat = true)`: a bare glyph, still a 48dp target |
-| Header buttons, floating controls, armed send | `PaperIconButton`: a disc, because nothing else contains them |
-
-- **Stroke.** `PaperHeroIcon` holds its stroke at 1.9dp, so a large glyph stays as fine as a small one.
-- **Colour.** `ink`, or `inkMuted` when the row is quiet. An accent only when it says something: red
-  for destructive or failed, green for live or verified. Work still in progress is not green yet:
-  an upload bar is `action`.
-- **Selection.** A trailing check, with the row's glyph in `ink` and its title bold. Never an inverted
-  tile.
-- **One glyph per concept.** The mesh, its links and the mesh bridge are `Mesh`, staying in radio range
-  is `RadioTower`, Tor and privacy are `ShieldCheck`, proof of work is `Gauge`, a place is `MapPin`, a
-  group is `Users`, a channel is `Hash`, a notice is `Megaphone` (`Pin` is a pinned chat).
-- **Solid shapes** are kept for state and playback: small verified badges, favourites, bookmarked,
-  play and pause, and the bearing arrow in Crew Radar.
-- **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
-- **The mark** is `BitChatIcon`: the filled chat bubble with BIT cut out of it, tinted `action`. It
-  stands before the wordmark on the card at the top of settings and in the First Hop welcome,
-  and on the hotspot download page.
+- **Pages** (`BitchatScreenContainer`): Messages, private chats, the overview of a person or group, what
+  was shared in a chat, profile, settings, Channels, Place Feed, Notices, verification and debug.
+- **Sheets**: user actions, the security check, walkie-talkie, new group, adding members, Crew Radar.
 
 ## Permissions, startup and recovery
 
@@ -209,10 +39,14 @@ read as a second family.
 - **SOS** is one solid red button. It sends after a hold of 1.5 seconds, which fills it; a tap does
   nothing. The hold is real time: it ignores the system's animation speed, so a touch does not send
   with animations off. TalkBack asks for a confirmation instead of a hold.
-- When the radar is centered on someone else, "Distances from linus" says so once, under the dial.
+- When the radar is centered on someone else, "Distances from linus" says so once, under the dial, and
+  its middle is a cross.
 - The three rings stand at round distances, such as 200, 400 and 600 m (`radarScaleMeters`).
+- Whoever the beam passes answers with two rings. Someone urgent has red halos. Our own dot is hollow
+  while our position stays on the phone.
 - Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
-  them. The Compass toggle is solid `action` when on.
+  them. A name goes below its mark, or above, right or left of it; urgent people choose first.
+- The Compass toggle is solid `action` when on. The dial then turns with the phone, the short way round.
 - An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
   red bar under the header names who asked and opens the radar. In Messages its group comes first, in
   red with a siren and what was asked, and the header's Messages button carries a red `!`. All of
@@ -313,6 +147,8 @@ read as a second family.
   of the crosshair and of the selected cell's frame: the more important city keeps its name. A name
   that has no room on the right of its dot goes to its left. The zoom buttons move up above the
   card where it would cover them.
+- Activity circles merge and part as the map zooms, and fade at the edge of the globe. Dragging ticks once
+  per cell.
 - An area's activity on the map counts the smaller areas inside it, so a region is not "quiet" while
   one of its cities is busy.
 - Times are words: `24 min`, `Disappears in 22 h`. The line under a name is sentence case in the sans;
@@ -349,6 +185,11 @@ read as a second family.
   The microphone fills with `accentOrange` while someone is talking live in the conversation, and
   with `accentRed` while it records. Recording shows "Cancel ›" beside the waveform; slide to it.
 - Its header is the one every sheet has.
+- **Tuner**: a rail of chips that snap to the middle with a tick each. It is locked while we are on air.
+- **Screen**: one waveform with each speaker's colour and name. A cancelled take stays for a moment as a
+  struck-through ghost. With nobody around it is a sweeping radar and the one thing to do next.
+- **Key**: its whole panel is the target. The halo is the level and the ring the time left. Sliding out
+  arms cancel. Sending releases a ripple, a failure shakes, and the outcome shows for a moment as a word.
 - Nearby and private groups share the `action` colour, people keep their own. Anything but Nearby
   carries a padlock.
 
@@ -377,7 +218,9 @@ read as a second family.
   pushed; a slow one leaves the page empty until it is all there, never showing a part of it. The
   messages stay in place while the page slides away.
 - Leaving a chat goes back to where it was opened from: Messages, or the channel behind it.
-- Holding a message near the composer lifts the conversation, so the menu always fits below it.
+- Holding a message opens the emoji bar and the menu beside it. The same hold can slide on to an emoji and
+  pick it by letting go. Near the composer the conversation lifts, so the menu always fits below. Reactions
+  tuck under the edge of the bubble and never widen it.
 - Images are framed figures without a caption, and a thin progress bar while sending.
 - **Full screen**, a photo names its sender and time at the bottom, and can be shared or saved. Two
   fingers or a double tap zoom. While zoomed in, one finger moves the photo, and turns the page only
@@ -417,13 +260,26 @@ read as a second family.
   viewer: black in every theme, translucent white controls, and accents from the night palette of the
   current style.
 - One shutter does both. A tap takes a photo, a hold records and sliding to the lock keeps recording.
-  In VIDEO a tap starts and stops. Without a camera it is dimmed.
-- A photo or a clip is looked at before it is kept; the clip plays over and over. "Retake" goes back,
-  the check puts it above the field. The check is not the send arrow, because nothing is sent yet.
+  In VIDEO a tap starts and stops. While held, its disc follows the finger toward the lock; hands-free
+  it is a square that stops the recording. Without a camera it is dimmed.
+- PHOTO and VIDEO are a `PaperSegmented` under the shutter, with no line of text below it.
+- Video is private until the user says otherwise. "Live broadcast" is a switch on the picture that is
+  off, and on only for who came by way of Go live; even then nothing goes out before the shutter is
+  pressed. Switched on, it shows the quality above it, or why there will be a clip instead of a stream.
+- The shutter is felt each time it does something: a photo, a start and a stop, also one at the time
+  limit. So are the switches around it: mode, lens, quality and microphone.
+- The backdrop around the picture is the scene, blurred. It follows the scene slowly and never pulses.
+- A photo or a clip is looked at before it is kept. "Retake" goes back, the check puts it above the
+  field, exactly where the shutter was. It is not the send arrow, because nothing is sent yet.
+- A clip rests on its first picture until a tap plays it, over and over. Its timeline lies between it
+  and the check; where there is too little room the picture gets smaller, never the check lower. The
+  yellow frame (`TrimYellow`) holds what is kept: an end that is dragged shows its picture and its time
+  in tenths, and stops one second from the other with a tick. Anywhere else moves the white playhead.
 - On air is one strong red in every theme, the darkroom's `accentRed`: the frame around the picture,
   its glow, the shutter and the dot beside `LIVE`. On another person's stream the whole badge is red,
-  also in the chat. Nothing else on the picture is coloured until the signal
-  gets weak: then the bars turn orange, then red.
+  also in the chat. Nothing else on a live picture is coloured until the signal gets weak: then the
+  bars turn orange, then red, and the glow turns amber while the mesh is congested.
+- Photo and video viewers close by pulling down: the picture shrinks and the black fades with the finger.
 - A video in the chat is the same framed figure as a photo, with a play button and its length. While
   it is sent it has the photo's cancel button and a white progress bar. Its player names the sender
   and the time and can share and save, as the photo viewer does.
@@ -450,26 +306,10 @@ read as a second family.
   the chat. A group goes by its plain name everywhere: `#` is for channels.
 - "New group" is an ink pill that floats over the list and shrinks to its plus while scrolled.
 
-## Text and languages
+## Still to check on a device
 
-- Every text exists in every language. A new or changed English text is translated in the same
-  change, and one that is no longer used is removed from all files. `TranslationSyncTest` checks
-  names and placeholders; lint reports what is missing.
-- No English in the code. What has no composable, such as `CommandProcessor`, takes `Context.appStrings()`;
-  a state that can fail carries a `@StringRes`, never a finished sentence or an exception's message.
-  Replies to commands are lowercase, like the commands.
-- Titles, labels and buttons are in sentence case. Only names keep their capitals: Place Feed, Tor,
-  Nostr, Wi-Fi Aware.
-- Settings say what something does for the reader, without "APK", "ARM64" or "mesh islands". A state
-  is written out ("Connecting 40%"), never only a coloured dot.
-- How a person can be reached is said in the same words everywhere: "Nearby over Bluetooth", "Nearby
-  through other phones", "Over the internet", "Not nearby".
-- Units and lengths of time come from the strings too: `41/h` and `~5000 km` are `41/ч` in Russian.
-- Texts in tight spots (segmented tabs, check-ins, compass letters) need a short word, about 11
-  characters. Private groups go by their name, without `#`.
-- Each message reads in the direction of its own language, whatever the app's language is.
-  Commands, codes, amounts and `/@name` are always left to right (`RtlBidiHelper`).
-- Scripts that join their letters, such as Arabic and Devanagari, get no letter spacing. Use
-  `PaperType` and the theme typography, which handle this.
-- Colours that animate use `animatePaperColorAsState`, so switching theme repaints at once instead
-  of fading through mixed colours.
+- Alert dialogs and the full-screen photo and QR views should inherit the platform's dialog animation.
+  That was only confirmed in the libraries.
+- The watch's photo viewer eases in. Whether it eases out depends on the system.
+- The QR scanner's picture should come out from under a black cover once the camera delivers.
+- Dragging the map was only tried on an emulator.

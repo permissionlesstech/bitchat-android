@@ -1181,9 +1181,6 @@
     <string name="video_quality_low">Baja</string>
     <string name="video_quality_medium">Media</string>
     <string name="video_quality_high">Alta</string>
-    <string name="video_quality_low_hint">Ideal para Bluetooth y muchos saltos</string>
-    <string name="video_quality_medium_hint">Uno o dos saltos Bluetooth</string>
-    <string name="video_quality_high_hint">Solo peers Wi-Fi Aware</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Guardar video</string>
     <string name="cd_share_video">Compartir video</string>
@@ -1193,7 +1190,6 @@
     <string name="cd_unmute">Activar sonido</string>
     <string name="cd_switch_camera">Cambiar cámara</string>
     <string name="camera_mode_photo">FOTO</string>
-    <string name="camera_hint_hold">Toca para foto · mantén para vídeo</string>
     <string name="camera_hint_lock">Desliza a la derecha para seguir grabando</string>
     <string name="media_tray_gallery">Galería</string>
     <string name="media_tray_gallery_hint">Fotos y vídeos</string>
@@ -1201,6 +1197,10 @@
     <string name="media_tray_live_hint">Transmitir a este chat</string>
     <string name="media_tray_clip_hint">Graba un clip corto</string>
     <string name="cd_retake_photo">Repetir</string>
+    <string name="video_live_broadcast">Emisión en directo</string>
+    <string name="cd_clip_start">Inicio del vídeo</string>
+    <string name="cd_clip_end">Final del vídeo</string>
+    <string name="cd_clip_position">Posición de reproducción</string>
     <string name="photo_capture_failed">No se pudo tomar la foto</string>
     <string name="cd_shutter">Tomar una foto o grabar vídeo</string>
     <string name="cd_stop_recording">Detener grabación</string>

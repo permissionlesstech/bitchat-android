@@ -1157,9 +1157,6 @@
     <string name="video_quality_low">低</string>
     <string name="video_quality_medium">中</string>
     <string name="video_quality_high">高</string>
-    <string name="video_quality_low_hint">Bluetooth や多数のホップに最適</string>
-    <string name="video_quality_medium_hint">Bluetooth で 1〜2 ホップ</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware ピアのみ</string>
     <string name="cd_video">動画</string>
     <string name="cd_save_video">動画を保存</string>
     <string name="cd_share_video">動画を共有</string>
@@ -1169,7 +1166,6 @@
     <string name="cd_unmute">ミュート解除</string>
     <string name="cd_switch_camera">カメラを切り替え</string>
     <string name="camera_mode_photo">写真</string>
-    <string name="camera_hint_hold">タップで写真 · 長押しで動画</string>
     <string name="camera_hint_lock">右にスライドして録画を続ける</string>
     <string name="media_tray_gallery">ギャラリー</string>
     <string name="media_tray_gallery_hint">写真と動画</string>
@@ -1177,6 +1173,10 @@
     <string name="media_tray_live_hint">このチャットに配信</string>
     <string name="media_tray_clip_hint">短いクリップを録画</string>
     <string name="cd_retake_photo">撮り直す</string>
+    <string name="video_live_broadcast">ライブ配信</string>
+    <string name="cd_clip_start">動画の開始位置</string>
+    <string name="cd_clip_end">動画の終了位置</string>
+    <string name="cd_clip_position">再生位置</string>
     <string name="photo_capture_failed">写真を撮影できませんでした</string>
     <string name="cd_shutter">写真を撮るか動画を録画</string>
     <string name="cd_stop_recording">録画を停止</string>

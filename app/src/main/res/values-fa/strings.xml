@@ -1169,9 +1169,6 @@
     <string name="video_quality_low">پایین</string>
     <string name="video_quality_medium">متوسط</string>
     <string name="video_quality_high">بالا</string>
-    <string name="video_quality_low_hint">بهترین گزینه برای Bluetooth و پرش‌های زیاد</string>
-    <string name="video_quality_medium_hint">یک یا دو پرش Bluetooth</string>
-    <string name="video_quality_high_hint">فقط همتایان Wi-Fi Aware</string>
     <string name="cd_video">ویدیو</string>
     <string name="cd_save_video">ذخیرهٔ ویدیو</string>
     <string name="cd_share_video">هم‌رسانی ویدیو</string>
@@ -1181,7 +1178,6 @@
     <string name="cd_unmute">باصدا</string>
     <string name="cd_switch_camera">تعویض دوربین</string>
     <string name="camera_mode_photo">عکس</string>
-    <string name="camera_hint_hold">برای عکس ضربه بزنید · برای ویدیو نگه دارید</string>
     <string name="camera_hint_lock">برای ادامهٔ ضبط به سمت قفل بکشید</string>
     <string name="media_tray_gallery">گالری</string>
     <string name="media_tray_gallery_hint">عکس‌ها و ویدیوها</string>
@@ -1189,6 +1185,10 @@
     <string name="media_tray_live_hint">پخش در این گفتگو</string>
     <string name="media_tray_clip_hint">یک کلیپ کوتاه ضبط کنید</string>
     <string name="cd_retake_photo">گرفتن دوباره</string>
+    <string name="video_live_broadcast">پخش زنده</string>
+    <string name="cd_clip_start">ابتدای ویدیو</string>
+    <string name="cd_clip_end">انتهای ویدیو</string>
+    <string name="cd_clip_position">موقعیت پخش</string>
     <string name="photo_capture_failed">گرفتن عکس ممکن نشد</string>
     <string name="cd_shutter">عکس بگیرید یا ویدیو ضبط کنید</string>
     <string name="cd_stop_recording">توقف ضبط</string>
