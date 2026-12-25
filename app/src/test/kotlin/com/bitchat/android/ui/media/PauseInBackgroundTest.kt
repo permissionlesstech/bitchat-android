@@ -19,4 +19,12 @@ class PauseInBackgroundTest {
         owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         assertEquals(1, pauses)
     }
+
+    @Test
+    fun `losing focus alone does not pause`() {
+        owner.lifecycle.addObserver(PauseInBackground { pauses++ })
+        owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        assertEquals(0, pauses)
+    }
 }
