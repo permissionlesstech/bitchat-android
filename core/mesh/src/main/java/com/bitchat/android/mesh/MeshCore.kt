@@ -156,7 +156,7 @@ class MeshCore(
         signer = signer,
         dispatcher = dispatcher,
         fragmentManager = fragmentManager,
-        canSend = { isActive && transport.isEnabled }
+        canSend = ::canSend
     )
     private val leavePayload = { hooks.leavePayloadProvider?.invoke() ?: byteArrayOf() }
 
@@ -464,8 +464,10 @@ class MeshCore(
     // Noise sessions and identity
 
     /** Whether a handshake with [peerID] could reach it now. */
-    fun isPeerReachable(peerID: String): Boolean =
-        isActive && !isTerminated && transport.isEnabled && peerManager.isPeerActive(peerID)
+    fun isPeerReachable(peerID: String): Boolean = canSend() && peerManager.isPeerActive(peerID)
+
+    /** Asks for the termination too: a start that raced with it can leave the engine active. */
+    private fun canSend(): Boolean = isActive && !isTerminated && transport.isEnabled
 
     fun initiateNoiseHandshake(peerID: String) = handshakes.initiate(peerID)
 
