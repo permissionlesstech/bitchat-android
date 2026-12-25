@@ -92,6 +92,16 @@ structured coroutines and suspend I/O, and never block the main thread.
 Protocol and security changes must remain fail-closed and cross-client
 compatible. Update the relevant specification and golden-vector tests.
 
+## UI & UX
+
+Read `docs/ui-design-principles.md` before you design, write, change or review
+anything a person sees, touches, hears or feels on phone or watch: screens,
+components, colors, icons, texts, gestures, haptics, animations and custom
+canvases. Its first table says which sections a task needs; its last section is
+the checklist to pass before a pull request. The behavior of each existing
+screen is in `docs/soft-paper-design.md`. When a rule or a screen changes,
+update the matching document in the same change.
+
 ## Testing & Physical Mesh Lab
 
 Tests use JUnit 4, Robolectric, Mockito, and coroutine test utilities. Name files
