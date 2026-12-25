@@ -65,6 +65,23 @@ class ClipTrimTest {
     }
 
     @Test
+    fun `a jump while it plays is told from the playback itself`() {
+        trim.togglePlaying()
+        val before = trim.moves
+        trim.playedTo(1_000L)
+        assertEquals(before, trim.moves)
+
+        // As a screen reader does it: held, moved and let go before anyone could see it held.
+        trim.hold(ClipGrip.PLAYHEAD)
+        trim.move(ClipGrip.PLAYHEAD, 7_000L)
+        trim.release()
+
+        assertTrue(trim.playing)
+        assertEquals(7_000L, trim.positionMs)
+        assertTrue(trim.moves > before)
+    }
+
+    @Test
     fun `playing from the very end begins again`() {
         trim.move(ClipGrip.PLAYHEAD, 10_000L)
         trim.togglePlaying()

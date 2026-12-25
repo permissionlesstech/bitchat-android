@@ -135,8 +135,9 @@ internal fun ClipReview(path: String, trim: ClipTrim, poster: ImageBitmap?, modi
         runCatching { current.media.setSurface(surface) }
         if (surface == null) return@LaunchedEffect
         current.seek(trim.positionMs)
-        snapshotFlow { trim.playing && trim.held == null }.collectLatest { running ->
-            if (!running) {
+        // A screen reader moves things in one go, without holding them, so a move starts this over too.
+        snapshotFlow { if (trim.playing && trim.held == null) trim.moves else null }.collectLatest { running ->
+            if (running == null) {
                 current.pause()
                 snapshotFlow { trim.positionMs }.collect { if (it != current.atMs) current.seek(it) }
             } else {

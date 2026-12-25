@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,6 +39,10 @@ internal class ClipTrim(durationMs: Long) {
     var held by mutableStateOf<ClipGrip?>(null)
         private set
 
+    /** Counts what was moved by hand, which the player has to follow even while it plays. */
+    var moves by mutableIntStateOf(0)
+        private set
+
     val lengthMs: Long get() = endMs - startMs
     val isWhole: Boolean get() = startMs == 0L && endMs == durationMs
 
@@ -68,6 +73,7 @@ internal class ClipTrim(durationMs: Long) {
             ClipGrip.PLAYHEAD -> Unit
         }
         positionMs = to
+        moves++
         return to == allowed.first || to == allowed.last
     }
 
