@@ -298,56 +298,85 @@ class LiveAudioDecoder(private val audioCodec: LiveVideoAudioCodec) {
 }
 
 /**
- * Re-encodes decoded stream sound to AAC for the viewer's own recording, which stays an MP4
- * every player opens. Sound that was never sent, or was lost, becomes silence of the same
- * length, so the recording's sound stays in step with its pictures.
+ * Puts decoded stream sound on the time line of a recording and hands it to an AAC encoder.
+ *
+ * Chunks follow one another without a gap in what is encoded: sound that was never sent, or was
+ * lost, becomes silence. Only the ends of a long pause are encoded, however long the sender says
+ * it was. Time stamps jump over its middle by whole AAC frames, for [AacSilence] to fill.
  */
-class LiveAudioRecorder(bitrate: Int, private val onFrame: (ByteArray, Long) -> Unit) {
+internal class LiveAudioTimeline(private val encode: (samples: ShortArray, count: Int, ptsUs: Long) -> Unit) {
     private companion object {
         /** Gaps shorter than this are rounding between packets, not missing sound. */
         const val GAP_TOLERANCE_MS = 10L
-        const val MAX_SILENCE_MS = 10_000L
+        const val FRAME = AacEncoder.SAMPLES_PER_FRAME
+        /** Silence before a jump: pushes the last sound out of the encoder, which holds some back. */
+        const val FRAMES_BEFORE_JUMP = 3
+        /** Silence after a jump: some encoders stamp one more frame with the time before it. */
+        const val FRAMES_AFTER_JUMP = 2
     }
 
-    private val encoder = AacEncoder(bitrate)
     private var startPtsMs = -1L
-    private var samplesIn = 0L
-    private val silence = ShortArray(AacEncoder.SAMPLES_PER_FRAME)
+    /** Where the next sample goes, counted from the first one; includes what was jumped over. */
+    private var position = 0L
+    private val silence = ShortArray(FRAME)
+
+    /** Stream time at which the next sample goes. */
+    val endUs: Long
+        get() = startPtsMs.coerceAtLeast(0L) * 1_000L + position * 1_000_000L / LiveAudio.SAMPLE_RATE
 
     fun write(chunk: LivePcmChunk) {
         if (startPtsMs < 0) startPtsMs = chunk.ptsMs
-        val writtenMs = samplesIn / LiveAudio.SAMPLES_PER_MS
-        val gapMs = chunk.ptsMs - startPtsMs - writtenMs
+        val gapMs = chunk.ptsMs - startPtsMs - position / LiveAudio.SAMPLES_PER_MS
         // Sound that overlaps what was written already arrived twice or out of order.
         if (gapMs < -chunk.durationMs) return
-        if (gapMs > GAP_TOLERANCE_MS) {
-            var missing = minOf(gapMs, MAX_SILENCE_MS) * LiveAudio.SAMPLES_PER_MS
-            while (missing > 0) {
-                val count = minOf(missing, silence.size.toLong()).toInt()
-                feed(silence, count)
-                missing -= count
-            }
-        }
+        if (gapMs > GAP_TOLERANCE_MS) pause(gapMs * LiveAudio.SAMPLES_PER_MS)
         feed(chunk.samples, chunk.samples.size)
+    }
+
+    private fun pause(samples: Long) {
+        // The encoder must have no half-filled frame when the time stamps jump.
+        val before = (FRAME - position % FRAME) % FRAME + FRAMES_BEFORE_JUMP * FRAME
+        val jump = (samples - before - FRAMES_AFTER_JUMP * FRAME).coerceAtLeast(0L) / FRAME * FRAME
+        if (jump == 0L) return feedSilence(samples)
+        feedSilence(before)
+        position += jump
+        feedSilence(samples - before - jump)
+    }
+
+    private fun feedSilence(samples: Long) {
+        var left = samples
+        while (left > 0) {
+            val count = minOf(left, silence.size.toLong()).toInt()
+            feed(silence, count)
+            left -= count
+        }
     }
 
     private fun feed(samples: ShortArray, count: Int) {
         var offset = 0
         while (offset < count) {
-            val part = minOf(AacEncoder.SAMPLES_PER_FRAME, count - offset)
-            val ptsUs = startPtsMs * 1_000L + samplesIn * 1_000_000L / LiveAudio.SAMPLE_RATE
-            val slice = if (offset == 0 && part == samples.size) samples else samples.copyOfRange(offset, offset + part)
-            encoder.encode(slice, part, ptsUs, endOfStream = false, onFrame = onFrame)
-            samplesIn += part
+            val part = minOf(FRAME, count - offset)
+            encode(if (offset == 0) samples else samples.copyOfRange(offset, offset + part), part, endUs)
+            position += part
             offset += part
         }
     }
+}
+
+/**
+ * Re-encodes decoded stream sound to AAC for the viewer's own recording, which stays an MP4
+ * every player opens. [LiveAudioTimeline] keeps the sound in step with the pictures.
+ */
+class LiveAudioRecorder(bitrate: Int, private val onFrame: (ByteArray, Long) -> Unit) {
+    private val encoder = AacEncoder(bitrate)
+    private val timeline = LiveAudioTimeline { samples, count, ptsUs ->
+        encoder.encode(samples, count, ptsUs, endOfStream = false, onFrame = onFrame)
+    }
+
+    fun write(chunk: LivePcmChunk) = timeline.write(chunk)
 
     fun finish() {
-        runCatching {
-            val ptsUs = startPtsMs.coerceAtLeast(0L) * 1_000L + samplesIn * 1_000_000L / LiveAudio.SAMPLE_RATE
-            encoder.encode(silence, 0, ptsUs, endOfStream = true, onFrame = onFrame)
-        }
+        runCatching { encoder.encode(ShortArray(0), 0, timeline.endUs, endOfStream = true, onFrame = onFrame) }
         encoder.release()
     }
 }
