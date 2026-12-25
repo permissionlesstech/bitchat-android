@@ -807,4 +807,17 @@ class ChatUIUtilsTest {
     fun `a mention beside a link leaves the link alone`() {
         assertEquals(listOf("https://example.com/a"), linkTargets("@bob see https://example.com/a"))
     }
+
+    @Test
+    fun `links with an at sign in the path stay whole`() {
+        listOf(
+            "https://youtube.com/@channel",
+            "https://mastodon.social/@alice",
+            "https://medium.com/@writer/a-post",
+            "https://www.tiktok.com/@creator/video/1",
+            "https://www.npmjs.com/package/@scope/name",
+        ).forEach { link ->
+            assertEquals(listOf(link), linkTargets("see $link now"))
+        }
+    }
 }
