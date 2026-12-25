@@ -70,4 +70,10 @@ class PaperToggleRowTest {
         show("Route through the onion network", fontScale = 2f)
         compose.onNodeWithTag("dot", useUnmergedTree = true).assertWidthIsEqualTo(8.dp)
     }
+
+    @Test
+    fun `an unbroken title leaves room for the status dot`() {
+        show("Onionroutingforeveryinternetconnection")
+        compose.onNodeWithTag("dot", useUnmergedTree = true).assertWidthIsEqualTo(8.dp)
+    }
 }
