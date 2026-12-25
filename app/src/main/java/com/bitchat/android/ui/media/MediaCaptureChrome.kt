@@ -174,6 +174,14 @@ internal const val TILE_WEIGHT = 1.4f
 /** The gallery and the lens switch either side of the shutter. */
 private val SideButtonSize = 52.dp
 
+/** What is under the frame, the same before and after a picture is taken so that nothing jumps. */
+private val ShutterRowHeight = 84.dp
+private val ModeRowGap = 16.dp
+private val ModeRowHeight = 48.dp
+
+/** As wide as the shutter's ring. */
+private val KeepButtonSize = 80.dp
+
 private const val AMBIENT_DISSOLVE_MS = 400
 
 // MARK: - Tray
@@ -816,8 +824,8 @@ internal fun StageChrome(
                             onShutter = onShutter,
                             onHoldDrag = onHoldDrag
                         )
-                        Spacer(Modifier.height(16.dp))
-                        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                        Spacer(Modifier.height(ModeRowGap))
+                        Box(Modifier.height(ModeRowHeight), contentAlignment = Alignment.Center) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = idle && videoEnabled,
                                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
@@ -876,6 +884,7 @@ private fun ShutterRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(ShutterRowHeight)
             .padding(horizontal = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -947,12 +956,15 @@ private fun ModeSwitch(mode: CameraMode, onMode: (CameraMode) -> Unit) {
     )
 }
 
+/** Keeps the check exactly where the shutter was, with the row of modes left empty below it. */
 @Composable
 private fun ReviewControls(keeping: Boolean, onRetake: () -> Unit, onKeep: () -> Unit) {
     val palette = LocalPaperPalette.current
     Box(
         modifier = Modifier
+            .padding(bottom = ModeRowGap + ModeRowHeight)
             .fillMaxWidth()
+            .height(ShutterRowHeight)
             .padding(horizontal = PaperSpacing.Screen)
     ) {
         PaperButton(
@@ -969,7 +981,7 @@ private fun ReviewControls(keeping: Boolean, onRetake: () -> Unit, onKeep: () ->
                 icon = PaperIcons.Check,
                 contentDescription = stringResource(R.string.cd_attach),
                 onClick = onKeep,
-                size = 76.dp,
+                size = KeepButtonSize,
                 iconSize = 32.dp,
                 filled = true,
                 enabled = !keeping,
