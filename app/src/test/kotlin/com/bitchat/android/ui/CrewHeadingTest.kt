@@ -41,4 +41,12 @@ class CrewHeadingTest {
         assertEquals(10f, filter.next(10f)!!, 0.001f)
         assertNull(filter.next(10f))
     }
+
+    @Test
+    fun `a turn smaller than the old dead band still arrives`() {
+        val filter = CrewHeadingFilter()
+        var shown = filter.next(0f)!!
+        repeat(100) { shown = filter.next(2f) ?: shown }
+        assertEquals(2f, shown, CrewHeading.MIN_CHANGE_DEGREES)
+    }
 }
