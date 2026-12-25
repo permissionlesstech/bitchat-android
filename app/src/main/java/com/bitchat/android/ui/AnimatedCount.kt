@@ -101,12 +101,14 @@ fun AnimatedCountLabel(
         modifier = modifier,
         label = "animatedCountLabel"
     ) { state ->
-        // Captured per state, so the outgoing copy keeps rendering the label it entered with.
+        // Held per state, so the outgoing copy keeps rendering the label it last had.
         // Reading `text` directly would show the *new* label on both sides of the cross-fade,
         // turning the transition into a flicker between two identical strings.
-        val stateText = remember(state) { text }
+        val held = remember(state) { HeldLabel(text) }
+        // The copy for the current count follows the label, which can change on its own.
+        if (state == count) held.text = text
         Text(
-            text = stateText,
+            text = held.text,
             style = style,
             color = color,
             fontSize = fontSize,
@@ -116,3 +118,6 @@ fun AnimatedCountLabel(
         )
     }
 }
+
+/** A plain holder: it is only written while the label that reads it is composing. */
+private class HeldLabel(var text: String)
