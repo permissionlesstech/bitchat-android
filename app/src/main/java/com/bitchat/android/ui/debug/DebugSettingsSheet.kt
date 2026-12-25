@@ -1,6 +1,10 @@
 package com.bitchat.android.ui.debug
 
 import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -126,7 +130,13 @@ fun DebugSettingsSheet(
                         listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
                     )
                     DebugTab.RADIO -> RadioTab(listState, manager)
-                    DebugTab.LOGS -> LogsTab(manager)
+                    // Bottom inset is handled by the list; a side navigation bar still needs room.
+                    DebugTab.LOGS ->
+                        Box(
+                            Modifier.windowInsetsPadding(
+                                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                            )
+                        ) { LogsTab(manager) }
                     DebugTab.APP -> AppTab(listState)
                 }
             }
