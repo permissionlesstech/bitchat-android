@@ -1,6 +1,7 @@
 package com.bitchat.android.features.video
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +17,11 @@ class LiveRecordingSoundTest {
     }
 
     private val pieces = ArrayList<Piece>()
-    private val timeline = LiveAudioTimeline { samples, count, ptsUs -> pieces += Piece(samples[0] != 0.toShort(), count, ptsUs) }
+    private val timeline: LiveAudioTimeline = LiveAudioTimeline(::encode)
+
+    private fun encode(samples: ShortArray, count: Int, encoderUs: Long) {
+        pieces += Piece(samples[0] != 0.toShort(), count, timeline.streamUs(encoderUs))
+    }
 
     private fun chunk(ptsMs: Long) =
         LivePcmChunk(ptsMs, ShortArray((CHUNK_MS * LiveAudio.SAMPLES_PER_MS).toInt()) { 1_000 })
@@ -66,12 +71,13 @@ class LiveRecordingSoundTest {
     @Test
     fun aPauseCostsTheSameHoweverLongTheSenderSaysItWas() {
         for (pauseMs in longArrayOf(1_000, 30_000, HOUR_MS, 0xFFFF_FFFFL - 1_000)) {
-            pieces.clear()
-            val fresh = LiveAudioTimeline { _, count, ptsUs -> pieces += Piece(false, count, ptsUs) }
+            var encoded = 0
+            val fresh = LiveAudioTimeline { _, count, _ -> encoded += count }
             fresh.write(chunk(0))
             fresh.write(chunk(pauseMs))
-            assertTrue("$pauseMs ms", pieces.sumOf { it.count } <= 8 * FRAME)
-            assertEquals(pauseMs, pieces.last().ptsUs / 1_000L)
+            assertTrue("$pauseMs ms", encoded <= 6 * FRAME)
+            val lastUs = fresh.encoderUs - CHUNK_MS * 1_000L
+            assertEquals(pauseMs, fresh.streamUs(lastUs) / 1_000L)
         }
     }
 
@@ -99,9 +105,46 @@ class LiveRecordingSoundTest {
         speak(0, 100)
         speak(30_000, 30_100)
         speak(80, 200)
-        speak(30_000, 30_060)
+        speak(30_000, 30_100)
         speak(30_100, 30_200)
         assertEquals(listOf(0L to 100L, 30_000L to 30_200L), sound())
+    }
+
+    @Test
+    fun onlyTheNewPartOfAnOverlappingChunkIsWritten() {
+        speak(0, 100)
+        timeline.write(LivePcmChunk(85, ShortArray(40 * LiveAudio.SAMPLES_PER_MS) { 1_000 }))
+        assertEquals(listOf(0L to 125L), sound())
+    }
+
+    @Test
+    fun framesTheEncoderHeldBackKeepTheTimeTheyWereSpokenAt() {
+        fun frameTimes(heldBack: Int, stampErrorUs: Long): List<Long> {
+            val inside = ArrayDeque<Long>()
+            val times = ArrayList<Long>()
+            lateinit var timeline: LiveAudioTimeline
+            timeline = LiveAudioTimeline { _, _, encoderUs ->
+                if (encoderUs % AacSilence.FRAME_US == 0L) inside += encoderUs
+                while (inside.size > heldBack) times += timeline.streamUs(inside.removeFirst() - stampErrorUs) + stampErrorUs
+            }
+            for (ptsMs in longArrayOf(0, 30_000, 60_000)) timeline.write(chunk(ptsMs))
+            timeline.rest()
+            return times
+        }
+        val exact = frameTimes(heldBack = 0, stampErrorUs = 0)
+        val late = frameTimes(heldBack = 2, stampErrorUs = 1)
+        assertEquals(2, exact.zipWithNext().count { (a, b) -> b - a > AacSilence.FRAME_US })
+        assertEquals(exact.dropLast(2), late)
+    }
+
+    @Test
+    fun aRestPushesTheLastSoundOutAndMovesNothing() {
+        speak(0, 1_010)
+        val spoken = pieces.size
+        timeline.rest()
+        assertTrue(pieces.drop(spoken).sumOf { it.count } >= 3 * FRAME)
+        speak(12_000, 12_100)
+        assertEquals(listOf(0L to 1_020L, 12_000L to 12_100L), sound())
     }
 
     // Filling
@@ -114,12 +157,13 @@ class LiveRecordingSoundTest {
     fun aHoleIsFilledFrameByFrame() {
         silence.begin(0)
         silence.onSound(0)
-        silence.fillTo(5 * AacSilence.FRAME_US)
+        assertTrue(silence.fillTo(5 * AacSilence.FRAME_US))
         assertEquals((1L..4L).map { it * AacSilence.FRAME_US }, filled)
     }
 
     @Test
     fun framesThatFollowEachOtherNeedNoSilence() {
+        silence.begin(0)
         // Rounded to milliseconds and back, as they come from the wire.
         for (index in 0L..50L) {
             val ptsUs = (index * AacSilence.FRAME_US + 700) / 1_000 * 1_000
@@ -150,10 +194,19 @@ class LiveRecordingSoundTest {
     fun aTimeStampTheSenderCannotHaveReachedYetFillsNothing() {
         silence.begin(0)
         nowMs += 1_000
-        silence.fillTo(0xFFFF_FFFFL * 1_000)
-        silence.fillTo(HOUR_MS * 1_000)
+        assertFalse(silence.fillTo(0xFFFF_FFFFL * 1_000))
+        assertFalse(silence.fillTo(HOUR_MS * 1_000))
         assertTrue(filled.isEmpty())
-        silence.fillTo(1_000_000)
+        assertTrue(silence.fillTo(1_000_000))
         assertTrue(filled.isNotEmpty())
+    }
+
+    @Test
+    fun soundFromBeforeTheFirstPictureHasNoPlace() {
+        assertFalse(silence.fillTo(1_000_000))
+        silence.begin(16_000_000)
+        assertFalse(silence.fillTo(1_472_000))
+        assertTrue(silence.fillTo(16_000_000))
+        assertTrue(filled.isEmpty())
     }
 }

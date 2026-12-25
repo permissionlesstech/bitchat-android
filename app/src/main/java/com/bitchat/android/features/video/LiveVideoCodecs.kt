@@ -396,7 +396,7 @@ class AacEncoder(bitrate: Int) {
  * nobody would hear, and sound gets lost on the way, so a live stream is full of such holes.
  *
  * Time stamps are the sender's word, and a false one must not cost storage. So a recording is
- * filled no further than time went by here, plus [MAX_AHEAD_MS]. A hole beyond that stays open.
+ * filled no further than time went by here, plus [MAX_AHEAD_MS]. Sound beyond that has no place.
  */
 internal class AacSilence(
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
@@ -422,15 +422,18 @@ internal class AacSilence(
         endUs = ptsUs
     }
 
-    /** Fills up to [ptsUs]; less than a frame may stay open. */
-    fun fillTo(ptsUs: Long) {
-        begin(ptsUs)
-        if (ptsUs - startUs > (nowMs() - startedMs + MAX_AHEAD_MS) * 1_000L) return
-        // Time stamps on the wire are rounded to milliseconds, so a frame is not quite exact.
-        while (ptsUs - endUs >= FRAME_US * 3 / 4) {
+    /**
+     * Fills up to [ptsUs], to the nearest frame. False when sound at [ptsUs] has no place in the
+     * recording: it is from before the first picture, or from a time that cannot have come yet.
+     */
+    fun fillTo(ptsUs: Long): Boolean {
+        if (startedMs < 0 || ptsUs < startUs) return false
+        if (ptsUs - startUs > (nowMs() - startedMs + MAX_AHEAD_MS) * 1_000L) return false
+        while (ptsUs - endUs >= FRAME_US / 2) {
             write(FRAME, endUs)
             endUs += FRAME_US
         }
+        return true
     }
 
     /** A frame of the stream's own sound was written at [ptsUs]. */
@@ -541,11 +544,12 @@ class Mp4Writer(private val file: File, private val includeAudio: Boolean) {
  * worker onto a dedicated writer thread. [finish] drains queued samples synchronously.
  * With [includeAudio] the sound lasts as long as the pictures; see [AacSilence].
  */
-class AsyncMp4Writer(file: File, private val includeAudio: Boolean) {
+class AsyncMp4Writer(file: File, includeAudio: Boolean) {
     private companion object {
         /**
          * Sound this far behind the pictures is not coming any more. Silence follows them at this
-         * distance, so that a long quiet stretch is not left to be filled all at once.
+         * distance, so that a long quiet stretch is not left to be filled all at once. Longer
+         * than [LiveAudioPlayout] waits before it lets the recorder rest.
          */
         const val SOUND_WAIT_US = 10_000_000L
     }
@@ -558,7 +562,7 @@ class AsyncMp4Writer(file: File, private val includeAudio: Boolean) {
     }
 
     private val delegate = Mp4Writer(file, includeAudio)
-    private val silence = AacSilence(write = delegate::writeAudio)
+    private val silence = if (includeAudio) AacSilence(write = delegate::writeAudio) else null
     private val queue = java.util.concurrent.LinkedBlockingQueue<Op>(512)
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var finishResult = false
@@ -592,12 +596,11 @@ class AsyncMp4Writer(file: File, private val includeAudio: Boolean) {
                 when (val op = queue.take()) {
                     is Op.Format -> delegate.setVideoFormat(op.format)
                     is Op.Video -> {
-                        silence.begin(op.ptsUs)
-                        silence.fillTo(op.ptsUs - SOUND_WAIT_US)
+                        silence?.begin(op.ptsUs)
+                        silence?.fillTo(op.ptsUs - SOUND_WAIT_US)
                         delegate.writeVideo(op.data, op.ptsUs, op.keyframe)
                     }
-                    is Op.Audio -> {
-                        silence.fillTo(op.ptsUs)
+                    is Op.Audio -> if (silence?.fillTo(op.ptsUs) == true) {
                         delegate.writeAudio(op.data, op.ptsUs)
                         silence.onSound(op.ptsUs)
                     }
@@ -607,7 +610,7 @@ class AsyncMp4Writer(file: File, private val includeAudio: Boolean) {
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } finally {
-            if (includeAudio && delegate.videoSamples > 0) silence.fillTo(delegate.lastPtsUs)
+            silence?.fillTo(delegate.lastPtsUs)
             finishResult = delegate.finish()
         }
     }

@@ -300,64 +300,91 @@ class LiveAudioDecoder(private val audioCodec: LiveVideoAudioCodec) {
 /**
  * Puts decoded stream sound on the time line of a recording and hands it to an AAC encoder.
  *
- * Chunks follow one another without a gap in what is encoded: sound that was never sent, or was
- * lost, becomes silence. Only the ends of a long pause are encoded, however long the sender says
- * it was. Time stamps jump over its middle by whole AAC frames, for [AacSilence] to fill.
+ * What is encoded has no gaps: sound that was never sent, or was lost, becomes silence. Only the
+ * ends of a long pause are encoded, however long the sender says it was. Its middle is jumped
+ * over by whole AAC frames, for [AacSilence] to fill.
+ *
+ * Encoders differ in what they do with time stamps that jump, so they are given an even clock.
+ * [streamUs] turns the times of the frames that come out back into stream time.
  */
-internal class LiveAudioTimeline(private val encode: (samples: ShortArray, count: Int, ptsUs: Long) -> Unit) {
+internal class LiveAudioTimeline(private val encode: (samples: ShortArray, count: Int, encoderUs: Long) -> Unit) {
     private companion object {
-        /** Gaps shorter than this are rounding between packets, not missing sound. */
-        const val GAP_TOLERANCE_MS = 10L
+        /** Differences shorter than this are rounding between packets, not missing sound. */
+        const val TOLERANCE = 10L * LiveAudio.SAMPLES_PER_MS
         const val FRAME = AacEncoder.SAMPLES_PER_FRAME
-        /** Silence before a jump: pushes the last sound out of the encoder, which holds some back. */
-        const val FRAMES_BEFORE_JUMP = 3
-        /** Silence after a jump: some encoders stamp one more frame with the time before it. */
-        const val FRAMES_AFTER_JUMP = 2
+        /** Silence that pushes the last sound out of the encoder, which holds some back. */
+        const val FLUSH_FRAMES = 3
+
+        fun toUs(samples: Long): Long = samples * 1_000_000L / LiveAudio.SAMPLE_RATE
     }
 
+    /** From the [encoded]th sample on, [skipped] samples in all were jumped over. */
+    private class Jump(val encoded: Long, val skipped: Long)
+
     private var startPtsMs = -1L
-    /** Where the next sample goes, counted from the first one; includes what was jumped over. */
-    private var position = 0L
+    private var encoded = 0L
+    private var skipped = 0L
+    /** Jumps that no frame leaving the encoder has reached yet. */
+    private val jumps = ArrayDeque<Jump>()
+    private var skippedAtOutput = 0L
     private val silence = ShortArray(FRAME)
 
-    /** Stream time at which the next sample goes. */
-    val endUs: Long
-        get() = startPtsMs.coerceAtLeast(0L) * 1_000L + position * 1_000_000L / LiveAudio.SAMPLE_RATE
+    /** The encoder's time for the next sample. */
+    val encoderUs: Long get() = toUs(encoded)
+
+    /** Stream time of the frame the encoder stamped [encoderUs]; to be asked in output order. */
+    fun streamUs(encoderUs: Long): Long {
+        while (jumps.isNotEmpty() && encoderUs + toUs(FRAME / 2L) >= toUs(jumps.first().encoded)) {
+            skippedAtOutput = jumps.removeFirst().skipped
+        }
+        return startPtsMs.coerceAtLeast(0L) * 1_000L + encoderUs + toUs(skippedAtOutput)
+    }
 
     fun write(chunk: LivePcmChunk) {
         if (startPtsMs < 0) startPtsMs = chunk.ptsMs
-        val gapMs = chunk.ptsMs - startPtsMs - position / LiveAudio.SAMPLES_PER_MS
-        // Sound that overlaps what was written already arrived twice or out of order.
-        if (gapMs < -chunk.durationMs) return
-        if (gapMs > GAP_TOLERANCE_MS) pause(gapMs * LiveAudio.SAMPLES_PER_MS)
-        feed(chunk.samples, chunk.samples.size)
+        val gap = (chunk.ptsMs - startPtsMs) * LiveAudio.SAMPLES_PER_MS - (encoded + skipped)
+        // Sound that was written already arrived twice or out of order.
+        if (gap <= -chunk.samples.size) return
+        if (gap > TOLERANCE) pause(gap)
+        feed(chunk.samples, from = if (gap < -TOLERANCE) -gap.toInt() else 0, to = chunk.samples.size)
     }
 
+    /** No sound came for a while: gets what the encoder holds back out of it. */
+    fun rest() {
+        if (startPtsMs >= 0) feedSilence(samplesToFlush())
+    }
+
+    /** Also ends the frame the encoder has begun, so that a jump falls between two frames. */
+    private fun samplesToFlush(): Long = (FRAME - encoded % FRAME) % FRAME + FLUSH_FRAMES * FRAME
+
     private fun pause(samples: Long) {
-        // The encoder must have no half-filled frame when the time stamps jump.
-        val before = (FRAME - position % FRAME) % FRAME + FRAMES_BEFORE_JUMP * FRAME
-        val jump = (samples - before - FRAMES_AFTER_JUMP * FRAME).coerceAtLeast(0L) / FRAME * FRAME
-        if (jump == 0L) return feedSilence(samples)
-        feedSilence(before)
-        position += jump
-        feedSilence(samples - before - jump)
+        val before = samplesToFlush()
+        val jump = (samples - before).coerceAtLeast(0L) / FRAME * FRAME
+        if (jump > 0) {
+            feedSilence(before)
+            skipped += jump
+            jumps.addLast(Jump(encoded, skipped))
+            feedSilence(samples - before - jump)
+        } else {
+            feedSilence(samples)
+        }
     }
 
     private fun feedSilence(samples: Long) {
         var left = samples
         while (left > 0) {
             val count = minOf(left, silence.size.toLong()).toInt()
-            feed(silence, count)
+            feed(silence, 0, count)
             left -= count
         }
     }
 
-    private fun feed(samples: ShortArray, count: Int) {
-        var offset = 0
-        while (offset < count) {
-            val part = minOf(FRAME, count - offset)
-            encode(if (offset == 0) samples else samples.copyOfRange(offset, offset + part), part, endUs)
-            position += part
+    private fun feed(samples: ShortArray, from: Int, to: Int) {
+        var offset = from
+        while (offset < to) {
+            val part = minOf(FRAME, to - offset)
+            encode(if (offset == 0) samples else samples.copyOfRange(offset, offset + part), part, encoderUs)
+            encoded += part
             offset += part
         }
     }
@@ -369,14 +396,23 @@ internal class LiveAudioTimeline(private val encode: (samples: ShortArray, count
  */
 class LiveAudioRecorder(bitrate: Int, private val onFrame: (ByteArray, Long) -> Unit) {
     private val encoder = AacEncoder(bitrate)
-    private val timeline = LiveAudioTimeline { samples, count, ptsUs ->
-        encoder.encode(samples, count, ptsUs, endOfStream = false, onFrame = onFrame)
+    private val timeline: LiveAudioTimeline = LiveAudioTimeline { samples, count, encoderUs ->
+        encode(samples, count, encoderUs, endOfStream = false)
     }
 
+    @Synchronized
     fun write(chunk: LivePcmChunk) = timeline.write(chunk)
 
+    /** To be called when no sound came for a while, or its last moments may come out too late. */
+    @Synchronized
+    fun rest() = timeline.rest()
+
+    @Synchronized
     fun finish() {
-        runCatching { encoder.encode(ShortArray(0), 0, timeline.endUs, endOfStream = true, onFrame = onFrame) }
+        runCatching { encode(ShortArray(0), 0, timeline.encoderUs, endOfStream = true) }
         encoder.release()
     }
+
+    private fun encode(samples: ShortArray, count: Int, encoderUs: Long, endOfStream: Boolean) =
+        encoder.encode(samples, count, encoderUs, endOfStream) { frame, ptsUs -> onFrame(frame, timeline.streamUs(ptsUs)) }
 }

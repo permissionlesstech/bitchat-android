@@ -18,13 +18,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * missing, because it was lost or because the sender heard only silence and sent nothing,
  * silence of the same length is played and the sound after it is still on time.
  *
- * [onPcm] receives all decoded sound in stream order, heard or not, for the recording.
+ * [onPcm] receives all decoded sound in stream order, heard or not, for the recording, and
+ * [onQuiet] is called once each time none came for [QUIET_MS].
  */
 internal class LiveAudioPlayout(
     private val audioCodec: LiveVideoAudioCodec,
     private val clock: LivePlayoutClock,
     private val nowMs: () -> Long,
     private val onPcm: ((LivePcmChunk) -> Unit)? = null,
+    private val onQuiet: (() -> Unit)? = null,
     /** Diagnostics: (ptsMs, `System.nanoTime()` at which the chunk reaches the speaker). */
     private val onPlayed: ((Long, Long) -> Unit)? = null,
     /** Diagnostics: play at zero volume. */
@@ -43,6 +45,7 @@ internal class LiveAudioPlayout(
         const val SILENCE_STEP_MS = 20L
         const val MAX_PENDING_MS = 4_000L
         const val QUEUE_CAPACITY = 256
+        const val QUIET_MS = 5_000L
     }
 
     private class QueuedUnit(
@@ -97,6 +100,7 @@ internal class LiveAudioPlayout(
         var framesWritten = 0L
         var playPtsMs: Long? = null
         val pending = TreeMap<Long, LivePcmChunk>()
+        var lastPcmMs: Long? = null
         // How full the speaker's buffer is kept: all of it, see openTrack.
         var fillMs = TARGET_BUFFER_MS
         val silence = ShortArray((SILENCE_STEP_MS * LiveAudio.SAMPLES_PER_MS).toInt())
@@ -195,6 +199,7 @@ internal class LiveAudioPlayout(
                         val active = decoder ?: LiveAudioDecoder(audioCodec).also { decoder = it }
                         for (chunk in active.decode(unit.ptsMs, unit.data)) {
                             onPcm?.invoke(chunk)
+                            lastPcmMs = nowMs()
                             // Kept even while muted, so unmuting is heard at once.
                             pending[chunk.ptsMs] = chunk
                         }
@@ -203,6 +208,10 @@ internal class LiveAudioPlayout(
                         }
                     }
                     unit = queue.poll()
+                }
+                if (lastPcmMs?.let { nowMs() - it >= QUIET_MS } == true) {
+                    onQuiet?.invoke()
+                    lastPcmMs = null
                 }
                 if (audible) {
                     val audioTrack = track ?: openTrack().also {

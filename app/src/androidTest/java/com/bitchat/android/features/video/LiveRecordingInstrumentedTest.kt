@@ -20,7 +20,8 @@ class LiveRecordingInstrumentedTest {
         const val LENGTH_MS = 26_000L
         const val FPS = 8
         const val CHUNK_MS = 20L
-        const val WINDOW_MS = 100L
+        const val WINDOW_MS = 20L
+        const val QUIET_MS = 5_000L
     }
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -37,9 +38,19 @@ class LiveRecordingInstrumentedTest {
     }
 
     @Test
+    fun soundFromATimeThatHasNotComeYetIsLeftOut() {
+        val file = record(listOf(2_000L to 3_000L)) { writer ->
+            writer.writeAudio(ByteArray(6), 3_600_000_000L)
+        }
+        val frames = soundTimesUs(file)
+        assertTrue("ends at ${frames.last()}", frames.last() / 1_000L in LENGTH_MS - 500L..LENGTH_MS)
+        assertEquals(1, heard(file).size)
+    }
+
+    @Test
     fun soundStaysWithItsPicturesAcrossLongPauses() {
         // It starts late, pauses for longer than ten seconds and ends before the pictures do.
-        val spoken = listOf(2_000L to 3_000L, 17_000L to 18_000L, 18_300L to 19_000L)
+        val spoken = listOf(2_000L to 2_200L, 17_000L to 18_000L, 18_300L to 19_000L)
         val file = record(spoken)
 
         val frames = soundTimesUs(file)
@@ -52,17 +63,22 @@ class LiveRecordingInstrumentedTest {
         assertEquals("$heard", spoken.size, heard.size)
         spoken.zip(heard).forEach { (expected, actual) ->
             assertEquals("$heard", expected.first.toDouble(), actual.first.toDouble(), 200.0)
-            assertEquals("$heard", expected.second.toDouble(), actual.second.toDouble(), 200.0)
+            // Whole: an encoder holds the last moments back until more sound follows.
+            val spokenMs = expected.second - expected.first
+            assertTrue("$heard", actual.second - actual.first in spokenMs - WINDOW_MS..spokenMs + 100L)
         }
     }
 
-    private fun record(spoken: List<Pair<Long, Long>>): File {
+    /** [extra] runs one second into the recording. */
+    private fun record(spoken: List<Pair<Long, Long>>, extra: (AsyncMp4Writer) -> Unit = {}): File {
         val file = File(directory, "recording.mp4")
         val writer = AsyncMp4Writer(file, includeAudio = true)
         val video = VideoEncoder(144, 192, FPS, 40_000, keyframeIntervalSeconds = 2)
         val pattern = SyntheticVideoPattern(144, 192)
         val recorder = LiveAudioRecorder(16_000) { frame, ptsUs -> writer.writeAudio(frame, ptsUs) }
         var formatSet = false
+        var lastSpokenMs = 0L
+        var resting = true
         fun drain(waitUs: Long) = video.drain(waitUs) { frame ->
             if (!formatSet) writer.setVideoFormat(video.outputFormat!!)
             formatSet = true
@@ -73,7 +89,16 @@ class LiveRecordingInstrumentedTest {
             val ptsMs = index * 1_000L / FPS
             while (!video.encode(pattern.frame(index), ptsMs * 1_000L, timeoutUs = 10_000L)) drain(0L)
             drain(0L)
-            while (chunks.isNotEmpty() && chunks.first() <= ptsMs) recorder.write(tone(chunks.removeFirst()))
+            while (chunks.isNotEmpty() && chunks.first() <= ptsMs) {
+                lastSpokenMs = chunks.removeFirst()
+                resting = false
+                recorder.write(tone(lastSpokenMs))
+            }
+            if (!resting && ptsMs - lastSpokenMs >= QUIET_MS) {
+                recorder.rest()
+                resting = true
+            }
+            if (index == FPS) extra(writer)
         }
         video.signalEndOfStream()
         drain(1_000_000L)
@@ -134,7 +159,9 @@ class LiveRecordingInstrumentedTest {
                 }
                 val output = decoder.dequeueOutputBuffer(info, 10_000L)
                 if (output < 0) continue
-                val samples = decoder.getOutputBuffer(output)!!.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val buffer = decoder.getOutputBuffer(output)!!
+                buffer.position(info.offset).limit(info.offset + info.size)
+                val samples = buffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                 for (index in 0 until info.size / 2) {
                     val atMs = info.presentationTimeUs / 1_000L + index / LiveAudio.SAMPLES_PER_MS
                     if (samples.get(index) > 4_000) loud += atMs / WINDOW_MS
