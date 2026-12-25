@@ -1185,6 +1185,10 @@
     <string name="media_tray_live_hint">Alefaso amin\'ity resaka ity</string>
     <string name="media_tray_clip_hint">Mandraketa horonan-tsary fohy</string>
     <string name="cd_retake_photo">Avereno alaina</string>
+    <string name="video_live_broadcast">Fandefasana mivantana</string>
+    <string name="cd_clip_start">Fiandohan’ny horonan-tsary</string>
+    <string name="cd_clip_end">Fiafaran’ny horonan-tsary</string>
+    <string name="cd_clip_position">Toerana amin’ny famakiana</string>
     <string name="photo_capture_failed">Tsy afaka naka ny sary</string>
     <string name="cd_shutter">Maka sary na mandrakitra horonan-tsary</string>
     <string name="cd_stop_recording">Atsaharo ny fandraiketana</string>

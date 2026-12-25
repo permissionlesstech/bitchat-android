@@ -1185,6 +1185,10 @@
     <string name="media_tray_live_hint">इस चैट में स्ट्रीम करें</string>
     <string name="media_tray_clip_hint">एक छोटी क्लिप रिकॉर्ड करें</string>
     <string name="cd_retake_photo">फिर से लें</string>
+    <string name="video_live_broadcast">लाइव प्रसारण</string>
+    <string name="cd_clip_start">वीडियो की शुरुआत</string>
+    <string name="cd_clip_end">वीडियो का अंत</string>
+    <string name="cd_clip_position">प्लेबैक की स्थिति</string>
     <string name="photo_capture_failed">फ़ोटो नहीं ली जा सकी</string>
     <string name="cd_shutter">फ़ोटो लें या वीडियो रिकॉर्ड करें</string>
     <string name="cd_stop_recording">रिकॉर्डिंग बंद करें</string>

@@ -1173,6 +1173,10 @@
     <string name="media_tray_live_hint">Strim ke sembang ini</string>
     <string name="media_tray_clip_hint">Rakam klip pendek</string>
     <string name="cd_retake_photo">Ambil semula</string>
+    <string name="video_live_broadcast">Siaran langsung</string>
+    <string name="cd_clip_start">Permulaan video</string>
+    <string name="cd_clip_end">Penghujung video</string>
+    <string name="cd_clip_position">Kedudukan main balik</string>
     <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
     <string name="cd_shutter">Ambil foto atau rakam video</string>
     <string name="cd_stop_recording">Hentikan rakaman</string>

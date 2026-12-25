@@ -1209,6 +1209,10 @@
     <string name="media_tray_live_hint">Трансляція в цей чат</string>
     <string name="media_tray_clip_hint">Записати короткий кліп</string>
     <string name="cd_retake_photo">Перезняти</string>
+    <string name="video_live_broadcast">Прямий ефір</string>
+    <string name="cd_clip_start">Початок відео</string>
+    <string name="cd_clip_end">Кінець відео</string>
+    <string name="cd_clip_position">Позиція відтворення</string>
     <string name="photo_capture_failed">Не вдалося зробити фото</string>
     <string name="cd_shutter">Зробити фото або записати відео</string>
     <string name="cd_stop_recording">Зупинити запис</string>

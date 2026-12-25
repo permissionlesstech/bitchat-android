@@ -1197,6 +1197,10 @@
     <string name="media_tray_live_hint">Trasmetti in questa chat</string>
     <string name="media_tray_clip_hint">Registra una breve clip</string>
     <string name="cd_retake_photo">Riscatta</string>
+    <string name="video_live_broadcast">Trasmissione in diretta</string>
+    <string name="cd_clip_start">Inizio del video</string>
+    <string name="cd_clip_end">Fine del video</string>
+    <string name="cd_clip_position">Posizione di riproduzione</string>
     <string name="photo_capture_failed">Impossibile scattare la foto</string>
     <string name="cd_shutter">Scatta una foto o registra un video</string>
     <string name="cd_stop_recording">Interrompi registrazione</string>

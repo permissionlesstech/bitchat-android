@@ -1197,6 +1197,10 @@
     <string name="media_tray_live_hint">שידור לצ׳אט הזה</string>
     <string name="media_tray_clip_hint">הקלטת קליפ קצר</string>
     <string name="cd_retake_photo">צילום מחדש</string>
+    <string name="video_live_broadcast">שידור חי</string>
+    <string name="cd_clip_start">תחילת הסרטון</string>
+    <string name="cd_clip_end">סוף הסרטון</string>
+    <string name="cd_clip_position">מיקום הניגון</string>
     <string name="photo_capture_failed">לא ניתן היה לצלם</string>
     <string name="cd_shutter">צילום תמונה או הקלטת וידאו</string>
     <string name="cd_stop_recording">הפסקת ההקלטה</string>

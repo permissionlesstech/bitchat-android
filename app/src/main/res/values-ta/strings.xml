@@ -1185,6 +1185,10 @@
     <string name="media_tray_live_hint">இந்த அரட்டைக்கு ஒளிபரப்பு</string>
     <string name="media_tray_clip_hint">ஒரு சிறிய கிளிப்பைப் பதிவுசெய்</string>
     <string name="cd_retake_photo">மீண்டும் எடு</string>
+    <string name="video_live_broadcast">நேரலை ஒளிபரப்பு</string>
+    <string name="cd_clip_start">வீடியோவின் தொடக்கம்</string>
+    <string name="cd_clip_end">வீடியோவின் முடிவு</string>
+    <string name="cd_clip_position">இயக்க நிலை</string>
     <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
     <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
     <string name="cd_stop_recording">பதிவை நிறுத்து</string>
