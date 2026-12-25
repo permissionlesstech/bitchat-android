@@ -188,4 +188,14 @@ class WalkieRiverBufferTest {
         buffer.erase(me)
         assertEquals(1_000L, buffer.lastSoundMs)
     }
+
+    @Test
+    fun erasingAVoiceThatSharedAColumnKeepsTheOtherAudible() {
+        val buffer = WalkieRiverBuffer()
+        buffer.record(1_000L, buffer.voiceId("bob"), 0.5f)
+        val me = buffer.voiceId("me")
+        buffer.record(1_000L, me, 0.8f)
+        buffer.erase(me)
+        assertEquals(1_000L, buffer.lastSoundMs)
+    }
 }
