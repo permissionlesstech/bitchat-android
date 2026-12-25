@@ -72,4 +72,10 @@ class LanguageCatalogContractTest {
                 }
             }
     }
+
+    @Test
+    fun `the unqualified strings behind the English entry are present`() {
+        assertTrue("en" in configuredLanguageTags())
+        assertTrue(File(resourcesDirectory, "values/strings.xml").isFile)
+    }
 }
