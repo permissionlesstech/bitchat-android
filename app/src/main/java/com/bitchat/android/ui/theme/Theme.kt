@@ -158,7 +158,10 @@ fun BitchatTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = remember(language) { paperTypography(language) },
+            typography = remember(language) {
+                PaperType.useLanguage(language)
+                paperTypography(language)
+            },
             content = content
         )
     }
