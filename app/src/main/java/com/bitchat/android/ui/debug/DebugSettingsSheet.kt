@@ -128,8 +128,7 @@ fun DebugSettingsSheet(
                         listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
                     )
                     DebugTab.RADIO -> RadioTab(listState, manager)
-                    DebugTab.LOGS ->
-                        Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { LogsTab(manager) }
+                    DebugTab.LOGS -> LogsTab(manager)
                     DebugTab.APP -> AppTab(listState)
                 }
             }
