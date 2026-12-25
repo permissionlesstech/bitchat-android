@@ -24,7 +24,8 @@ class LanguageCatalogContractTest {
             configuredLanguageTags.toSet().size,
             configuredLanguageTags.size,
         )
-        assertEquals(shippedLanguageTags, configuredLanguageTags.toSet())
+        // English lives in the unqualified `values/` folder, so no `values-en` announces it.
+        assertEquals(shippedLanguageTags + "en", configuredLanguageTags.toSet())
     }
 
     @Test

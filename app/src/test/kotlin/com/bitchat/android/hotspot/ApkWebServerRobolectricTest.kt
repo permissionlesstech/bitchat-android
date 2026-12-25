@@ -56,9 +56,9 @@ class ApkWebServerRobolectricTest {
     fun `every language of the app gets a complete page`() {
         start()
         val tags = LanguagePreferenceManager.readLanguageTags(app, R.xml.locales_config)
-        assertEquals(TextFiles.directory.listFiles().orEmpty().count { File(it, "strings.xml").isFile }, tags.size + 1)
+        assertEquals(TextFiles.directory.listFiles().orEmpty().count { File(it, "strings.xml").isFile }, tags.size)
 
-        (tags + "en").forEach { tag ->
+        tags.forEach { tag ->
             val texts = TextFiles.pageTexts(tag)
             assertEquals(tag, TextFiles.pageTexts("en").keys, texts.keys)
 
@@ -78,7 +78,7 @@ class ApkWebServerRobolectricTest {
         val english = TextFiles.pageTexts("en")
         val sentences = english.filterKeys { "step" in it || "note" in it || "offline" in it }
 
-        LanguagePreferenceManager.readLanguageTags(app, R.xml.locales_config).forEach { tag ->
+        (LanguagePreferenceManager.readLanguageTags(app, R.xml.locales_config) - "en").forEach { tag ->
             val texts = TextFiles.pageTexts(tag)
             sentences.forEach { (name, text) -> assertFalse("$tag $name", texts[name] == text) }
         }
