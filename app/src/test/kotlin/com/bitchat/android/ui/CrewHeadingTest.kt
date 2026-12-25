@@ -56,4 +56,12 @@ class CrewHeadingTest {
         filter.next(90f)
         repeat(50) { assertNull(filter.next(if (it % 2 == 0) 90.4f else 89.6f)) }
     }
+
+    @Test
+    fun `a slow turn across north is followed the short way`() {
+        val filter = CrewHeadingFilter()
+        var shown = filter.next(359f)!!
+        repeat(100) { shown = filter.next(1f) ?: shown }
+        assertEquals(0f, CrewHeading.shortestTurn(shown, 1f), CrewHeading.MIN_CHANGE_DEGREES)
+    }
 }
