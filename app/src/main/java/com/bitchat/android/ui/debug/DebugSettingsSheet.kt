@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -136,13 +137,18 @@ fun DebugSettingsSheet(
     }
 }
 
+/** Room under the last row of a debug tab. The list itself runs behind the navigation bar. */
+internal fun debugListBottomPadding(navigationBar: Dp): Dp = 32.dp + navigationBar
+
 @Composable
 private fun TabList(state: LazyListState, content: LazyListScope.() -> Unit) {
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            bottom = debugListBottomPadding(
+                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            )
         ),
         content = content
     )
