@@ -255,7 +255,7 @@ fun MessageItem(
                 modifier = Modifier.weight(1f, fill = false)
             )
             Text(
-                text = "  ${formatTime(message.timestamp)}",
+                text = "  ${rememberMessageTimeFormat().format(message.timestamp)}",
                 style = ChatVisualTokens.TimestampStyle,
                 color = palette.textTertiary
             )
