@@ -25,6 +25,12 @@ class LanguagePreferenceManagerTest {
     fun `English can be picked`() {
         assertEquals("English", languages.single { it.languageTag == "en" }.endonym)
     }
+
+    @Test
+    fun `each language is offered once`() {
+        val tags = languages.map { it.languageTag }
+        assertEquals(tags.distinct(), tags)
+    }
 }
 
 /** Unit tests are built without the app's resources, so the locale list is read from its file. */
