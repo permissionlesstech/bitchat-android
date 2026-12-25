@@ -1,8 +1,6 @@
 package com.bitchat.android.ui.debug
 
 import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
