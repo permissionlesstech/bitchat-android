@@ -155,6 +155,9 @@ class GeohashMessageHandlerSignatureTest {
         handler.onEvent(blankTagEvent, geohash)
 
         assertNull(repo.getCachedNickname(peer.publicKeyHex))
-        assertEquals("anon", repo.displayNameForNostrPubkeyUI(peer.publicKeyHex))
+        assertEquals(
+            "${peer.publicKeyHex.lowercase().take(8)}...",
+            repo.displayNameForNostrPubkeyUI(peer.publicKeyHex)
+        )
     }
 }
