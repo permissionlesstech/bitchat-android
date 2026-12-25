@@ -338,6 +338,7 @@
     <string name="mark_unread">Okunmadı olarak işaretle</string>
     <string name="pin_conversation">Sohbeti sabitle</string>
     <string name="unpin_conversation">Sohbetin sabitlemesini kaldır</string>
+    <string name="conversation_pinned">Sabitlendi</string>
     <string name="mute_conversation">Sohbeti sessize al</string>
     <string name="unmute_conversation">Sohbetin sesini aç</string>
     <string name="conversation_actions">Sohbet işlemleri</string>

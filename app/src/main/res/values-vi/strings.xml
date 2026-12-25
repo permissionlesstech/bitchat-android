@@ -329,6 +329,7 @@
     <string name="mark_unread">Đánh dấu là chưa đọc</string>
     <string name="pin_conversation">Ghim cuộc trò chuyện</string>
     <string name="unpin_conversation">Bỏ ghim cuộc trò chuyện</string>
+    <string name="conversation_pinned">Đã ghim</string>
     <string name="mute_conversation">Tắt thông báo cuộc trò chuyện</string>
     <string name="unmute_conversation">Bật thông báo cuộc trò chuyện</string>
     <string name="conversation_actions">Thao tác với cuộc trò chuyện</string>

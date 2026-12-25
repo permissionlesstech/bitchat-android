@@ -356,6 +356,7 @@
     <string name="mark_unread">Отметить как непрочитанное</string>
     <string name="pin_conversation">Закрепить чат</string>
     <string name="unpin_conversation">Открепить чат</string>
+    <string name="conversation_pinned">Закреплён</string>
     <string name="mute_conversation">Отключить уведомления чата</string>
     <string name="unmute_conversation">Включить уведомления чата</string>
     <string name="conversation_actions">Действия с чатом</string>

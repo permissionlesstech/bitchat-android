@@ -338,6 +338,7 @@
     <string name="mark_unread">Als ungelesen markieren</string>
     <string name="pin_conversation">Unterhaltung anpinnen</string>
     <string name="unpin_conversation">Unterhaltung lösen</string>
+    <string name="conversation_pinned">Angepinnt</string>
     <string name="mute_conversation">Unterhaltung stummschalten</string>
     <string name="unmute_conversation">Stummschaltung aufheben</string>
     <string name="conversation_actions">Aktionen für die Unterhaltung</string>

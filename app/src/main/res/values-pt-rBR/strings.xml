@@ -347,6 +347,7 @@
     <string name="mark_unread">Marcar como não lida</string>
     <string name="pin_conversation">Fixar conversa</string>
     <string name="unpin_conversation">Desafixar conversa</string>
+    <string name="conversation_pinned">Fixada</string>
     <string name="mute_conversation">Silenciar conversa</string>
     <string name="unmute_conversation">Reativar som da conversa</string>
     <string name="conversation_actions">Ações da conversa</string>

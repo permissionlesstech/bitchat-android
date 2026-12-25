@@ -338,6 +338,7 @@
     <string name="mark_unread">Markatu irakurri gabeko gisa</string>
     <string name="pin_conversation">Ainguratu elkarrizketa</string>
     <string name="unpin_conversation">Kendu aingura elkarrizketari</string>
+    <string name="conversation_pinned">Ainguratuta</string>
     <string name="mute_conversation">Isilarazi elkarrizketa</string>
     <string name="unmute_conversation">Aktibatu elkarrizketaren soinua</string>
     <string name="conversation_actions">Elkarrizketaren ekintzak</string>

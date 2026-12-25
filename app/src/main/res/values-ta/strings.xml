@@ -338,6 +338,7 @@
     <string name="mark_unread">படிக்காததாகக் குறி</string>
     <string name="pin_conversation">உரையாடலைப் பின் செய்</string>
     <string name="unpin_conversation">உரையாடலின் பின்னை அகற்று</string>
+    <string name="conversation_pinned">பின் செய்யப்பட்டது</string>
     <string name="mute_conversation">உரையாடலை ஒலியடக்கு</string>
     <string name="unmute_conversation">உரையாடலின் ஒலியடக்கத்தை நீக்கு</string>
     <string name="conversation_actions">உரையாடல் செயல்கள்</string>

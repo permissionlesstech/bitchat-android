@@ -338,6 +338,7 @@
     <string name="mark_unread">Marihina ho tsy voavaky</string>
     <string name="pin_conversation">Hanindrona ny resaka eny ambony</string>
     <string name="unpin_conversation">Hanala ny fanindronana ny resaka</string>
+    <string name="conversation_pinned">Voapetaka</string>
     <string name="mute_conversation">Hampangina ny resaka</string>
     <string name="unmute_conversation">Hamerina ny feon\'ny resaka</string>
     <string name="conversation_actions">Hetsika amin\'ny resaka</string>

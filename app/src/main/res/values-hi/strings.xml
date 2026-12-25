@@ -338,6 +338,7 @@
     <string name="mark_unread">बिना पढ़ा हुआ मार्क करें</string>
     <string name="pin_conversation">बातचीत पिन करें</string>
     <string name="unpin_conversation">बातचीत अनपिन करें</string>
+    <string name="conversation_pinned">पिन की गई</string>
     <string name="mute_conversation">बातचीत म्यूट करें</string>
     <string name="unmute_conversation">बातचीत अनम्यूट करें</string>
     <string name="conversation_actions">बातचीत के विकल्प</string>

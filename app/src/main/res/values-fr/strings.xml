@@ -347,6 +347,7 @@
     <string name="mark_unread">Marquer comme non lue</string>
     <string name="pin_conversation">Épingler la conversation</string>
     <string name="unpin_conversation">Désépingler la conversation</string>
+    <string name="conversation_pinned">Épinglée</string>
     <string name="mute_conversation">Mettre la conversation en sourdine</string>
     <string name="unmute_conversation">Réactiver les notifications de la conversation</string>
     <string name="conversation_actions">Actions de la conversation</string>

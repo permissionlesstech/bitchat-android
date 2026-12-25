@@ -329,6 +329,7 @@
     <string name="mark_unread">标为未读</string>
     <string name="pin_conversation">置顶会话</string>
     <string name="unpin_conversation">取消置顶</string>
+    <string name="conversation_pinned">已置顶</string>
     <string name="mute_conversation">将会话静音</string>
     <string name="unmute_conversation">取消会话静音</string>
     <string name="conversation_actions">会话操作</string>

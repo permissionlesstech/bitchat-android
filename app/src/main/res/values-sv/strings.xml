@@ -338,6 +338,7 @@
     <string name="mark_unread">Markera som oläst</string>
     <string name="pin_conversation">Fäst konversation</string>
     <string name="unpin_conversation">Lossa konversation</string>
+    <string name="conversation_pinned">Fäst</string>
     <string name="mute_conversation">Tysta konversation</string>
     <string name="unmute_conversation">Sluta tysta konversation</string>
     <string name="conversation_actions">Åtgärder för konversationen</string>

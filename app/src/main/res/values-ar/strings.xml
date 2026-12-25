@@ -374,6 +374,7 @@
     <string name="mark_unread">وضع علامة كغير مقروءة</string>
     <string name="pin_conversation">تثبيت المحادثة</string>
     <string name="unpin_conversation">إلغاء تثبيت المحادثة</string>
+    <string name="conversation_pinned">مثبّتة</string>
     <string name="mute_conversation">كتم المحادثة</string>
     <string name="unmute_conversation">إلغاء كتم المحادثة</string>
     <string name="conversation_actions">إجراءات المحادثة</string>

@@ -338,6 +338,7 @@
     <string name="mark_unread">नपढिएको चिन्ह लगाउनुहोस्</string>
     <string name="pin_conversation">कुराकानी पिन गर्नुहोस्</string>
     <string name="unpin_conversation">कुराकानी अनपिन गर्नुहोस्</string>
+    <string name="conversation_pinned">पिन गरिएको</string>
     <string name="mute_conversation">कुराकानी म्युट गर्नुहोस्</string>
     <string name="unmute_conversation">कुराकानी अनम्युट गर्नुहोस्</string>
     <string name="conversation_actions">कुराकानीका कार्यहरू</string>

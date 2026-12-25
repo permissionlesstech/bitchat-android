@@ -338,6 +338,7 @@
     <string name="mark_unread">علامت‌گذاری به‌عنوان خوانده‌نشده</string>
     <string name="pin_conversation">سنجاق کردن گفتگو</string>
     <string name="unpin_conversation">برداشتن سنجاق گفتگو</string>
+    <string name="conversation_pinned">سنجاق‌شده</string>
     <string name="mute_conversation">بی‌صدا کردن گفتگو</string>
     <string name="unmute_conversation">صدادار کردن گفتگو</string>
     <string name="conversation_actions">گزینه‌های گفتگو</string>
