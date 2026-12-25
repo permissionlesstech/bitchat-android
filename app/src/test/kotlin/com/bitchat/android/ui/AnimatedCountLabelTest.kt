@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Rule
@@ -54,5 +55,20 @@ class AnimatedCountLabelTest {
         label = "2 Personen"
         compose.onNodeWithText("2 Personen").assertExists()
         compose.onNodeWithText("2 people").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the outgoing label keeps its own text while the new one fades in`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnUiThread {
+            count = 3
+            label = "3 people"
+            Snapshot.sendApplyNotifications()
+        }
+        repeat(4) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithText("2 people").assertExists()
+        compose.onNodeWithText("3 people").assertExists()
     }
 }
