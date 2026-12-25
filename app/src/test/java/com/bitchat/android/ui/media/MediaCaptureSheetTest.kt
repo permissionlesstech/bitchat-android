@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
@@ -19,10 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -78,11 +83,7 @@ class MediaCaptureSheetTest {
     private fun label(id: Int) = "text $id"
 
     @Composable
-    private fun Sheet(
-        channel: String?,
-        canSendVideo: Boolean = true,
-        canSendFiles: Boolean = true
-    ) {
+    private fun WithLabels(content: @Composable () -> Unit) {
         val base = RuntimeEnvironment.getApplication().resources
         @Suppress("DEPRECATION")
         val resources = object : Resources(base.assets, base.displayMetrics, base.configuration) {
@@ -90,8 +91,18 @@ class MediaCaptureSheetTest {
         }
         CompositionLocalProvider(
             LocalResources provides resources,
-            LocalActivityResultRegistryOwner provides pickers
-        ) {
+            LocalActivityResultRegistryOwner provides pickers,
+            content = content
+        )
+    }
+
+    @Composable
+    private fun Sheet(
+        channel: String?,
+        canSendVideo: Boolean = true,
+        canSendFiles: Boolean = true
+    ) {
+        WithLabels {
             MediaCaptureSheet(
                 openedForPeer = null,
                 openedForChannel = channel,
@@ -211,5 +222,69 @@ class MediaCaptureSheetTest {
         compose.setContent { Sheet(channel = null) }
 
         compose.onNodeWithText(label(R.string.media_type_video)).assertExists()
+    }
+
+    @Test
+    fun `switching between photo and video is felt`() {
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            Sheet(channel = null)
+        }
+        openCamera()
+
+        tap(R.string.video_mode_clip)
+
+        compose.onNodeWithText(label(R.string.video_mode_clip)).assertIsSelected()
+        assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, shadowOf(view).lastHapticFeedbackPerformed())
+        tap(R.string.camera_mode_photo)
+        compose.onNodeWithText(label(R.string.camera_mode_photo)).assertIsSelected()
+    }
+
+    @Test
+    fun `the check after a photo is where the shutter was`() {
+        var phase by mutableStateOf(CapturePhase.IDLE)
+        compose.setContent {
+            WithLabels {
+                StageChrome(
+                    geometry = CaptureLayout.compute(320f, 640f, 0f, 0f, LocalDensity.current, withFileRow = false),
+                    heightPx = 640f,
+                    recipient = "everyone",
+                    topInset = 0f,
+                    bottomInset = 0f,
+                    mode = CameraMode.PHOTO,
+                    phase = phase,
+                    hold = HoldState.NONE,
+                    holdProgress = 0f,
+                    videoEnabled = true,
+                    liveAvailable = false,
+                    micOn = false,
+                    captureHasAudio = false,
+                    clipProgress = 0f,
+                    flipTurns = 0f,
+                    keepingDraft = false,
+                    hasCamera = true,
+                    onBack = {},
+                    onMic = {},
+                    onFlip = {},
+                    onGallery = {},
+                    onMode = {},
+                    onShutter = {},
+                    onHoldDrag = {},
+                    onRetake = {},
+                    onKeep = {}
+                )
+            }
+        }
+        fun center(id: Int) =
+            compose.onNodeWithContentDescription(label(id)).fetchSemanticsNode().boundsInRoot.center
+        val shutter = center(R.string.cd_shutter)
+
+        compose.runOnIdle { phase = CapturePhase.REVIEW }
+        compose.waitForIdle()
+
+        val check = center(R.string.cd_attach)
+        assertEquals(shutter.x, check.x, 1f)
+        assertEquals(shutter.y, check.y, 1f)
     }
 }

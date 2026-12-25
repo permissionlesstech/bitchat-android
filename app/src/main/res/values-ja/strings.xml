@@ -1157,9 +1157,6 @@
     <string name="video_quality_low">低</string>
     <string name="video_quality_medium">中</string>
     <string name="video_quality_high">高</string>
-    <string name="video_quality_low_hint">Bluetooth や多数のホップに最適</string>
-    <string name="video_quality_medium_hint">Bluetooth で 1〜2 ホップ</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware ピアのみ</string>
     <string name="cd_video">動画</string>
     <string name="cd_save_video">動画を保存</string>
     <string name="cd_share_video">動画を共有</string>
@@ -1169,7 +1166,6 @@
     <string name="cd_unmute">ミュート解除</string>
     <string name="cd_switch_camera">カメラを切り替え</string>
     <string name="camera_mode_photo">写真</string>
-    <string name="camera_hint_hold">タップで写真 · 長押しで動画</string>
     <string name="camera_hint_lock">右にスライドして録画を続ける</string>
     <string name="media_tray_gallery">ギャラリー</string>
     <string name="media_tray_gallery_hint">写真と動画</string>
