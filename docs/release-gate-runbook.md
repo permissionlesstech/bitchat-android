@@ -317,6 +317,7 @@ python3 tools/release_gate/mesh_lab.py scenario all \
 | `identity_reset` | pm clear B mid-session: new identity, rediscovery, handshake, DMs |
 | `group` | private group invite, bidirectional messages, co-admin promote/demote, offline delivery, restart persistence, removal |
 | `crew` | Crew Mode over physical BLE (synthetic coordinates near 0°/0° only, never reading device GPS): silent unfragmented pins, offline pinless check-in queueing vs offline pin non-queueing/non-gossip, bidirectional SOS/At-meetup check-ins with pins, 15-pin burst without chat pollution, memory-only wipe on restart, and removal cleanup |
+| `notices` | notices on the mesh board: a live one from A to B, a days-old 512-byte one that B gets in fragments through sync after being away, and deletions that reach B live and after being away |
 | `bridge_gateway` | live BLE GATEWAY/BRIDGE capabilities & TLV `0x06` discovery, `TO_GATEWAY`/`FROM_GATEWAY` channel delivery, passive `FROM_BRIDGE` `#mesh` delivery, peer-cell adoption, `TO_BRIDGE` uplink, and disable teardown (synthetic geohash only) |
 | `all` | every offline-capable scenario above in sequence (excludes `walkie_internet_fallback`) |
 

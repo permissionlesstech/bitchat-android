@@ -18,7 +18,14 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +81,7 @@ import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
@@ -80,6 +89,8 @@ import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperCard
+import com.bitchat.android.navigation.ScreenTransitions
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -303,21 +314,23 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                 )
             )
 
-            // Permission rationale (if needed)
-            if (permission.wasDenied && !permission.isBlocked) {
-                HotspotPermissionCallout()
-            }
+            Column {
+                // Permission rationale (if needed)
+                PaperReveal(permission.wasDenied && !permission.isBlocked) {
+                    HotspotPermissionCallout(Modifier.padding(bottom = PaperSpacing.Group))
+                }
 
-            PaperCallout(
-                icon = PaperIcons.CircleAlert,
-                title = stringResource(R.string.hotspot_note_title),
-                body = stringResource(R.string.hotspot_note_body),
-                iconTint = palette.accentOrange
-            )
+                PaperCallout(
+                    icon = PaperIcons.CircleAlert,
+                    title = stringResource(R.string.hotspot_note_title),
+                    body = stringResource(R.string.hotspot_note_body),
+                    iconTint = palette.accentOrange
+                )
+            }
         }
 
         // Right above the button: it is the answer to the tap on it.
-        if (permission.isBlocked) {
+        PaperReveal(permission.isBlocked) {
             HotspotPermissionCallout(
                 Modifier
                     .padding(horizontal = PaperSpacing.Screen)
@@ -442,16 +455,30 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
             modifier = Modifier.padding(horizontal = PaperSpacing.Screen, vertical = 8.dp)
         )
 
-        // Tab content
-        when (selectedTab) {
-            0 -> WifiTabContent(
-                ssid = state.ssid,
-                password = state.password
-            )
-            1 -> WebsiteTabContent(
-                ipAddress = state.ipAddress,
-                port = state.port
-            )
+        // Tab content, coming from the side its tab is on.
+        val layoutDirection = LocalLayoutDirection.current
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                val towardEnd = if (targetState > initialState) 1 else -1
+                val side = towardEnd * ScreenTransitions.directionSign(layoutDirection)
+                (fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    slideInHorizontally(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) {
+                        side * it / 6
+                    }) togetherWith fadeOut(tween(BitchatMotion.QUICK_MS))
+            },
+            label = "hotspotTab"
+        ) { tab ->
+            when (tab) {
+                0 -> WifiTabContent(
+                    ssid = state.ssid,
+                    password = state.password
+                )
+                1 -> WebsiteTabContent(
+                    ipAddress = state.ipAddress,
+                    port = state.port
+                )
+            }
         }
     }
 }

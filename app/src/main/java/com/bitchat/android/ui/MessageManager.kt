@@ -401,6 +401,12 @@ class MessageManager(private val state: ChatState) {
         state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
     }
 
+    /** Drop what people who are blocked by now said in the public #mesh timeline. */
+    fun removeBlockedPublicMessages() {
+        com.bitchat.android.services.AppStateStore.forgetBlockedPublicMessages()
+        state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
+    }
+
     // Remove a message from all locations (main timeline, private chats, channels)
     fun removeMessageById(messageID: String) {
         // Main timeline

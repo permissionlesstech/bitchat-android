@@ -1127,6 +1127,20 @@
     <string name="startup_error_failed">bitchat شروع نئیں ہو سکیا۔ فیر کوشش کرو۔</string>
     <string name="composer_talking_now">%1$s ہُن بول رہے نیں</string>
     <string name="cd_mention_person">%1$s دا ذکر کرو</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">اعلان</string>
+    <string name="notices_channels_subtitle">نیڑے دے لوکاں لئی اعلان چھڈو</string>
+    <string name="notices_composer_placeholder">اعلان لکھو</string>
+    <string name="notices_empty_title">حالے کوئی اعلان نئیں</string>
+    <string name="notices_empty_body">اعلان نیڑے دے سارے لوکاں لئی رہندا اے، تہاڈے جان توں بعد وی۔</string>
+    <string name="notices_replaces_oldest">ایہہ تہاڈے سبھ توں پرانے اعلان دی تھاں لے لوے گا۔</string>
+    <string name="notices_hide">ایس فون تے لکاؤ</string>
+    <string name="notices_delete_title">اعلان مٹاؤنا اے؟</string>
+    <string name="notices_delete_text">ایہہ نیڑے دے فوناں توں وی ہٹ جاوے گا۔ باقیاں توں اودوں ہٹے گا جدوں اوہ فیر رینج وچ آؤن گے۔</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">نیڑے دے لوکاں ولوں %d اعلان</item>
+        <item quantity="other">نیڑے دے لوکاں ولوں %d اعلان</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">ویڈیو</string>

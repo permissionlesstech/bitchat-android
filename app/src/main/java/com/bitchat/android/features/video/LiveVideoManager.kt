@@ -417,6 +417,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                 return true
             }
             if (packet.kind is VideoBurstPacket.Kind.End) return true
+            if (!isPrivate && AppStateStore.refusesPublicStream(peerID, BitchatMessageType.Video, streamHex)) return true
             if (streams.size >= MAX_CONCURRENT_STREAMS) return false
             stream = (if (closed != null) reopenStream(closed) else createStream(key, nickname, timestampMs)) ?: return false
             streams[key] = stream
@@ -519,7 +520,8 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         if (message.isPrivate) {
             AppStateStore.upsertPrivateMessage(peerID, replacement, isVisible(true, peerID))
         } else {
-            AppStateStore.upsertPublicMessage(replacement)
+            val isShown = AppStateStore.absorbPublicRecording(done.messageID, replacement.copy(id = message.id))
+            if (!isShown) File(message.content).delete()
         }
         done.file?.delete()
         finished.remove(entry.key)
@@ -557,7 +559,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         if (key.isPrivate) {
             AppStateStore.addPrivateMessage(key.peerID, message, isVisible(true, key.peerID))
         } else {
-            AppStateStore.addPublicMessage(message)
+            AppStateStore.addPublicMessage(message, isLive = true)
         }
         return stream
     }
@@ -589,7 +591,7 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
         if (key.isPrivate) {
             AppStateStore.upsertPrivateMessage(key.peerID, message, isVisible(true, key.peerID))
         } else {
-            AppStateStore.upsertPublicMessage(message)
+            AppStateStore.upsertPublicMessage(message, isLive = true)
         }
         return stream
     }
@@ -841,14 +843,17 @@ class LiveVideoManager private constructor(private val context: Context) : LiveV
                     stream.file = if (joined.renameTo(target)) target else joined
                 } else {
                     joined.delete()
-                    stream.file = segments.last().file
+                    // Under its final name, as a partial recording is deleted on the next start.
+                    segments.dropLast(1).forEach { it.file.delete() }
+                    stream.file = promoteSingleSegment(segments.last().file, target)
                 }
             }
             val finalized = stream.message.copy(content = stream.file.absolutePath)
             if (stream.key.isPrivate) {
                 AppStateStore.upsertPrivateMessage(stream.key.peerID, finalized, isVisible(true, stream.key.peerID))
             } else {
-                AppStateStore.upsertPublicMessage(finalized)
+                val isShown = AppStateStore.upsertPublicMessage(finalized)
+                if (!isShown) stream.file.delete()
             }
         }
         pruneFinished()

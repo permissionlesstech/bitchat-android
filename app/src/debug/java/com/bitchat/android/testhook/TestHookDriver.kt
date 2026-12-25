@@ -135,6 +135,7 @@ object TestHookDriver {
             "clear_results" -> clearResults(context)
             else -> GroupTestHook.execute(context, cmd, intent)
                 ?: BridgeTestHook.execute(context, cmd, intent)
+                ?: NoticeTestHook.execute(context, cmd, intent)
                 ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)

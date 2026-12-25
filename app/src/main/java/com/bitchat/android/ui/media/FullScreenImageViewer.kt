@@ -1,9 +1,16 @@
 package com.bitchat.android.ui.media
 
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.tween
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.ImageBitmap
+import com.bitchat.android.features.media.ImageUtils
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
@@ -143,22 +150,44 @@ internal fun FullScreenPhotoViewer(photos: List<ViewerPhoto>, initialIndex: Int 
                         .pullToClose(pull, enabled = !isZoomedIn, onClose = onClose)
                 ) { page ->
                     val photo = photos[page]
-                    val decoded = rememberDecoded(photo) ?: return@HorizontalPager
-                    val bmp = decoded.getOrNull()
-
-                    bmp?.let {
-                        val zoom = remember(it) { PhotoZoom(Size(it.width.toFloat(), it.height.toFloat())) }
+                    val decoded = rememberDecoded(photo)
+                    val bmp = decoded?.getOrNull()
+                    val isUnavailable = decoded != null && bmp == null
+                    // Comes up out of the dark, or over the small picture the chat had of it.
+                    val reveal = animateFloatAsState(
+                        if (decoded != null) 1f else 0f, tween(BitchatMotion.STANDARD_MS), label = "photoReveal"
+                    )
+                    val isRevealed by remember { derivedStateOf { reveal.value == 1f } }
+                    val preview = rememberChatThumbnail(photo)
+                    if (preview != null && !isRevealed) {
+                        Image(
+                            bitmap = preview,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = if (isUnavailable) 1f - reveal.value else 1f },
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    if (bmp != null) {
+                        val zoom = remember(bmp) { PhotoZoom(Size(bmp.width.toFloat(), bmp.height.toFloat())) }
                         DisposableEffect(zoom) {
                             zooms[page] = zoom
                             onDispose { if (zooms[page] === zoom) zooms.remove(page) }
                         }
                         Image(
-                            bitmap = it.asImageBitmap(),
+                            bitmap = bmp.asImageBitmap(),
                             contentDescription = stringResource(R.string.cd_image_index_of, page + 1, photos.size),
-                            modifier = Modifier.fillMaxSize().clipToBounds().zoomable(zoom),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = reveal.value }
+                                .clipToBounds()
+                                .zoomable(zoom),
                             contentScale = ContentScale.Fit
                         )
-                    } ?: ImageUnavailable()
+                    } else if (isUnavailable) {
+                        ImageUnavailable(Modifier.graphicsLayer { alpha = reveal.value })
+                    }
                 }
 
                 Row(
@@ -249,11 +278,20 @@ private fun rememberDecoded(photo: ViewerPhoto): Result<Bitmap?>? {
     return decoded
 }
 
+/** The small picture that the chat shows of [photo], if it is still in memory. */
+@Composable
+private fun rememberChatThumbnail(photo: ViewerPhoto): ImageBitmap? {
+    val widthPx = with(LocalDensity.current) { CHAT_IMAGE_CARD_WIDTH.roundToPx() }
+    return remember(photo, widthPx) {
+        photo.file?.let { ImageUtils.getCachedChatThumbnail(it.path, widthPx) }?.asImageBitmap()
+    }
+}
+
 /** Shown in place of a picture that can no longer be decoded. */
 @Composable
-private fun ImageUnavailable() {
+private fun ImageUnavailable(modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

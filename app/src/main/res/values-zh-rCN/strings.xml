@@ -1116,6 +1116,19 @@
     <string name="startup_error_failed">bitchat 无法启动。请重试。</string>
     <string name="composer_talking_now">%1$s 正在说话</string>
     <string name="cd_mention_person">提及 %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">公告</string>
+    <string name="notices_channels_subtitle">给附近的人留个公告</string>
+    <string name="notices_composer_placeholder">写公告</string>
+    <string name="notices_empty_title">还没有公告</string>
+    <string name="notices_empty_body">公告会一直让附近的所有人看到，你离开后也一样。</string>
+    <string name="notices_replaces_oldest">这会替换你最早的公告。</string>
+    <string name="notices_hide">在这部手机上隐藏</string>
+    <string name="notices_delete_title">删除公告？</string>
+    <string name="notices_delete_text">附近的手机也会移除这条公告，其他手机会在回到范围内时移除。</string>
+    <plurals name="notices_from_others">
+        <item quantity="other">附近的人发的 %d 条公告</item>
+    </plurals>
 
     <!-- Camera, live video and video messages -->
     <string name="media_type_video">视频</string>

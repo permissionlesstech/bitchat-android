@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.board.MeshBoardTraffic
 import com.bitchat.android.ui.appStrings
 import com.bitchat.android.ui.notice
 import com.bitchat.android.favorites.FavoriteControlMessage
@@ -271,7 +272,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     com.bitchat.android.sync.GossipArchiveRestoreCoordinator
                         .loadBlockedFingerprints(context)
                 }
-            )
+            ),
+            boardPacketsProvider = { MeshBoardTraffic.store?.syncCandidates().orEmpty() }
         )
 
         com.bitchat.android.service.MeshServiceHolder.setGossipManager(gossipSyncManager) { packet ->
@@ -1570,6 +1572,15 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             recipientPeerID,
             "group key update"
         )
+    }
+
+    fun sendBoardPayload(payload: ByteArray): Boolean {
+        val packet = signPacketBeforeBroadcast(
+            MeshBoardTraffic.createPacket(payload, hexStringToByteArray(myPeerID), MAX_TTL)
+        )
+        if (!MeshBoardTraffic.receive(packet, System.currentTimeMillis())) return false
+        serviceScope.launch { broadcastRoutedPacket(RoutedPacket(packet)) }
+        return true
     }
 
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) {

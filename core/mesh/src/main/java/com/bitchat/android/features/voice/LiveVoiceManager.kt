@@ -635,6 +635,9 @@ class LiveVoiceManager private constructor(private val context: Context) {
             if (packet.kind is VoiceBurstPacket.Kind.End || packet.kind == VoiceBurstPacket.Kind.Canceled) {
                 return IngestResult(true)
             }
+            if (key.scope == LiveVoiceScope.PUBLIC_MESH &&
+                AppStateStore.refusesPublicStream(key.peerID, BitchatMessageType.Audio, key.burstID)
+            ) return IngestResult(true)
             if (assemblies.size >= MAX_CONCURRENT_ASSEMBLIES) return IngestResult(false)
             val note = groupNote(key)
             // The whole note was fetched before the first frame arrived.
@@ -718,7 +721,10 @@ class LiveVoiceManager private constructor(private val context: Context) {
                     forceRead = isVisible(messageScope, peerID)
                 )
             } else {
-                AppStateStore.upsertPublicMessage(replacement)
+                val isShown = AppStateStore.absorbPublicRecording(
+                    finished.messageID, replacement.copy(id = message.id)
+                )
+                if (!isShown) File(message.content).delete()
             }
             finished.file.delete()
             finishedBursts.remove(entry.key)
@@ -866,7 +872,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             if (note != null) AppStateStore.upsertPrivateMessage(conversationID, message, isRead)
             else AppStateStore.addPrivateMessage(conversationID, message, isRead)
         } else {
-            AppStateStore.addPublicMessage(message)
+            AppStateStore.addPublicMessage(message, isLive = true)
         }
         val player = if (canAutoplay(key)) {
             stopInternetPlaybacksLocked()
@@ -983,7 +989,8 @@ class LiveVoiceManager private constructor(private val context: Context) {
                 isVisible(assembly.key.scope, conversationID)
             )
         } else {
-            AppStateStore.upsertPublicMessage(finalizedMessage)
+            val isShown = AppStateStore.upsertPublicMessage(finalizedMessage)
+            if (!isShown) assembly.file.delete()
         }
         pruneFinished()
         if (note == null) finishedBursts[assembly.key] = FinishedBurst(

@@ -9,6 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import com.bitchat.android.features.media.ImageBounds
 import com.bitchat.android.features.media.ImageBoundsCache
 import com.bitchat.android.features.media.ImageUtils
@@ -33,7 +36,7 @@ import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.model.BitchatMessage
 import androidx.compose.ui.platform.LocalDensity
 
-private val CHAT_IMAGE_CARD_WIDTH = 300.dp
+internal val CHAT_IMAGE_CARD_WIDTH = 300.dp
 
 /** The mat around a photo inside its card. */
 private val PhotoMat = 5.dp
@@ -75,19 +78,29 @@ internal fun ImageMessageContent(
         decodeSettled = true
     }
 
-    ImageMessageCard(
-        path = path,
-        bmp = bmp,
-        bounds = bounds,
-        decodeSettled = decodeSettled,
-        imagePaths = galleryPaths,
-        imageShape = imageShape,
-        sendProgress = message.sendProgress,
-        onImageClick = onImageClick,
-        onCancelSend = onCancelSend,
-        onLongPress = onLongPress,
-        modifier = Modifier.padding(PhotoMat),
-    )
+    PaperSwap(bmp == null && decodeSettled) { isUnavailable ->
+        if (isUnavailable) {
+            Text(
+                text = stringResource(com.bitchat.android.R.string.image_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalPaperBubbleStyle.current?.muted ?: LocalPaperPalette.current.inkMuted,
+                modifier = Modifier.padding(PhotoMat).padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        } else {
+            ImageMessageCard(
+                path = path,
+                bmp = bmp,
+                bounds = bounds,
+                imagePaths = galleryPaths,
+                imageShape = imageShape,
+                sendProgress = message.sendProgress,
+                onImageClick = onImageClick,
+                onCancelSend = onCancelSend,
+                onLongPress = onLongPress,
+                modifier = Modifier.padding(PhotoMat),
+            )
+        }
+    }
 }
 
 /** Proportions assumed for a photo whose dimensions are not known yet (a photo-like 4:3). */
@@ -99,7 +112,6 @@ private fun ImageMessageCard(
     path: String,
     bmp: android.graphics.Bitmap?,
     bounds: ImageBounds?,
-    decodeSettled: Boolean,
     imagePaths: List<String>,
     imageShape: androidx.compose.foundation.shape.RoundedCornerShape,
     sendProgress: Float?,
@@ -109,18 +121,14 @@ private fun ImageMessageCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPaperPalette.current
-    if (bmp == null && decodeSettled) {
-        Text(
-            text = stringResource(com.bitchat.android.R.string.image_unavailable),
-            style = MaterialTheme.typography.bodyMedium,
-            color = LocalPaperBubbleStyle.current?.muted ?: palette.inkMuted,
-            modifier = modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-        )
-        return
-    }
-    val aspect = (bounds?.aspectRatio ?: bmp?.let { it.width.toFloat() / it.height.toFloat() })
-        ?.takeIf { it.isFinite() && it > 0f }
-        ?: PLACEHOLDER_ASPECT
+    // Eased, for a photo whose proportions had to be read from its file first.
+    val aspect by animateFloatAsState(
+        (bounds?.aspectRatio ?: bmp?.let { it.width.toFloat() / it.height.toFloat() })
+            ?.takeIf { it.isFinite() && it > 0f }
+            ?: PLACEHOLDER_ASPECT,
+        tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "photoAspect",
+    )
     val sending = rememberSendProgress(sendProgress)
     // A photo decoded after the bubble appeared fades up out of its well instead of popping in.
     val reveal = remember(path) { Animatable(if (bmp != null) 1f else 0f) }

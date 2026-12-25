@@ -90,6 +90,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperReveal
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
@@ -103,6 +105,7 @@ import com.bitchat.android.ui.NearbyOffCard
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.media.VoiceNotePlayback
 import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
@@ -222,9 +225,10 @@ fun WalkieTalkieContent(
     }
 
     // The chip under the centre of the rail, which runs ahead of the tuned one while dragging.
-    var focusIndex by remember { mutableIntStateOf(selectedIndex) }
-    LaunchedEffect(selectedIndex) { focusIndex = selectedIndex }
-    val focus = channels.getOrElse(focusIndex) { channel }
+    // Kept by its key, as someone coming into range moves the others along.
+    var focusKey by remember { mutableStateOf(channel.channelKey) }
+    LaunchedEffect(channel.channelKey) { focusKey = channel.channelKey }
+    val focus = channels.firstOrNull { it.channelKey == focusKey } ?: channel
 
     // Leaving a group must not retune to the next channel, which would send a hold meant for the
     // group to someone else.
@@ -325,8 +329,16 @@ fun WalkieTalkieContent(
             ghosts.remove(voice)
         }
     }
+    // Takes with nothing to show for them: they fade as they are, then are wiped as well.
+    val fading = remember { mutableStateMapOf<String, Float>() }
     fun eraseTake(voice: String) {
-        rivers.values.forEach { it.erase(it.voiceId(voice)) }
+        if (voice in ghosts || voice in fading) return
+        fading[voice] = 1f
+        scope.launch {
+            animate(1f, 0f, animationSpec = tween(BitchatMotion.STANDARD_MS)) { value, _ -> fading[voice] = value }
+            rivers.values.forEach { it.erase(it.voiceId(voice)) }
+            fading.remove(voice)
+        }
     }
 
     // Outcome feedback: a haptic now, a ripple or a shake on the key, and a short-lived status.
@@ -443,7 +455,11 @@ fun WalkieTalkieContent(
     val styleOf: (String) -> RiverVoiceStyle? = remember(ghostColor, youLabel) {
         { voice ->
             val fade = ghosts[voice]
-            if (fade != null) RiverVoiceStyle(ghostColor, youLabel, ghost = true, alpha = fade) else riverStyles[voice]
+            if (fade != null) {
+                RiverVoiceStyle(ghostColor, youLabel, ghost = true, alpha = fade)
+            } else {
+                riverStyles[voice]?.let { style -> fading[voice]?.let { style.copy(alpha = it) } ?: style }
+            }
         }
     }
 
@@ -587,7 +603,7 @@ fun WalkieTalkieContent(
                     outcome = null
                 }
             },
-            onFocus = { focusIndex = it },
+            onFocus = { index -> channels.getOrNull(index)?.let { focusKey = it.channelKey } },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
@@ -658,18 +674,25 @@ fun WalkieTalkieContent(
             }
             Column(Modifier.fillMaxSize()) {
                 ScreenStatus(headline = headline, lamp = lamp, end = statusEnd)
-                WalkieRiver(
-                    buffer = river,
-                    styleOf = styleOf,
-                    frameTimeMs = { frameMs },
-                    nowColor = { nowColor },
-                    colors = deck,
+                Crossfade(
+                    targetState = river,
+                    animationSpec = tween(BitchatMotion.STANDARD_MS),
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
-                    idleAlpha = { 1f - radarAlpha * 0.85f }
-                )
+                    label = "walkieRiver"
+                ) { tape ->
+                    WalkieRiver(
+                        buffer = tape,
+                        styleOf = styleOf,
+                        frameTimeMs = { frameMs },
+                        nowColor = { nowColor },
+                        colors = deck,
+                        modifier = Modifier.fillMaxSize(),
+                        idleAlpha = { 1f - radarAlpha * 0.85f }
+                    )
+                }
             }
             if (aloneShown > 0.01f) {
                 Box(
@@ -813,46 +836,52 @@ private fun ChannelLine(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (showName || detail.isNotEmpty()) {
+        PaperReveal(visible = showName || detail.isNotEmpty(), style = PaperRevealStyle.Inline) {
             Box(
                 Modifier
+                    .padding(end = 8.dp)
                     .size(6.dp)
                     .graphicsLayer { alpha = dotAlpha }
                     .clip(CircleShape)
                     .background(dotColor)
             )
-            Spacer(Modifier.width(8.dp))
         }
-        if (showName) {
-            AnimatedContent(
-                targetState = Triple(name, color, isPrivate),
-                transitionSpec = {
-                    (fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 }) togetherWith
-                        (fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 }) using
-                        SizeTransform(clip = false)
-                },
-                label = "walkieChannelName"
-            ) { (label, tint, locked) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = label,
-                        style = style,
-                        fontFamily = walkieDeckColors().nameFont,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (locked) {
-                        Spacer(Modifier.width(4.dp))
-                        Canvas(Modifier.size(8.dp, 10.dp)) {
-                            drawLock(tertiary, left = (size.width - 7.dp.toPx()) / 2f, centerY = size.height / 2f + 1.dp.toPx())
+        PaperReveal(Triple(name, color, isPrivate).takeIf { showName }, style = PaperRevealStyle.Inline) { shown ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedContent(
+                    targetState = shown,
+                    transitionSpec = {
+                        (fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 }) togetherWith
+                            (fadeOut(tween(100)) + slideOutVertically(tween(100)) { -it / 2 }) using
+                            SizeTransform(clip = false)
+                    },
+                    label = "walkieChannelName"
+                ) { (label, tint, locked) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = label,
+                            style = style,
+                            fontFamily = walkieDeckColors().nameFont,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (locked) {
+                            Spacer(Modifier.width(4.dp))
+                            Canvas(Modifier.size(8.dp, 10.dp)) {
+                                drawLock(
+                                    tertiary,
+                                    left = (size.width - 7.dp.toPx()) / 2f,
+                                    centerY = size.height / 2f + 1.dp.toPx()
+                                )
+                            }
                         }
                     }
                 }
-            }
-            if (detail.isNotEmpty()) {
-                Text(" · ", style = style, fontFamily = BitchatFontFamily, color = tertiary)
+                PaperReveal(visible = detail.isNotEmpty(), style = PaperRevealStyle.Inline) {
+                    Text(" · ", style = style, fontFamily = BitchatFontFamily, color = tertiary)
+                }
             }
         }
         AnimatedContent(

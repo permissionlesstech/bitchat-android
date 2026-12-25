@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.paper
 
+import androidx.compose.runtime.remember
 import android.view.WindowManager
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,9 @@ fun PaperDropdownMenu(
     actions: List<PaperMenuAction>,
     modifier: Modifier = Modifier,
 ) {
+    // A choice closes the menu, which goes on showing what was chosen from until it is gone.
+    val shown = remember { arrayOf(actions) }
+    if (expanded) shown[0] = actions
     PaperDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -62,7 +66,7 @@ fun PaperDropdownMenu(
         modifier = modifier.widthIn(max = MenuMaxWidth)
     ) {
         PaperMenuItems(
-            actions = actions.map { action ->
+            actions = shown[0].map { action ->
                 action.copy(
                     onClick = {
                         onDismissRequest()

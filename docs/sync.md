@@ -6,12 +6,12 @@ This document specifies the gossip-based synchronization feature for BitChat, in
 
 - Each node maintains bounded rolling sets of public BitChat packets it has seen recently, separated by packet category:
   - Identity announcements (`MessageType.ANNOUNCE`): latest per sender peer ID, retained as live presence announcements for up to `STALE_PEER_TIMEOUT_MS` (3 minutes). When a sender has fresh 6-hour public `MESSAGE` packets, their latest verified `ANNOUNCE` is additionally retained as an offline historical key-bearing announcement (for up to 6 hours + 3 minutes grace) so peers catching up on departed senders can verify Ed25519 signatures without marking those senders online.
-  - Public broadcast messages (`MessageType.MESSAGE` with broadcast/null recipient): retained for up to 6 hours (with 2-minute future-skew tolerance), bounded by `seenCapacity()` (default 500). Phone clients additionally archive fresh signed broadcast messages and their senders' latest signed announcements locally in `noBackupFilesDir/sync/public-messages.bin` (v2 format, backward-compatible with v1, capped at 500 messages / 4 MiB) so 6-hour public history survives app restarts and silently hydrates `#mesh` after fail-closed verification; Wear OS disables disk archiving by default.
+  - Public broadcast messages (`MessageType.MESSAGE` with broadcast/null recipient): retained for up to 6 hours (with 2-minute future-skew tolerance), bounded by `seenCapacity()` (default 500). Phone clients additionally archive fresh signed broadcast messages and their senders' latest signed announcements locally in `noBackupFilesDir/sync/public-messages.bin` (v2 format, backward-compatible with v1, capped at 500 messages / 4 MiB) so that they can keep serving peers after an app restart; Wear OS disables disk archiving by default. The archive is not the history of the chat, see [Local `#mesh` history](#local-mesh-history).
   - Private-group ciphertext (`MessageType.GROUP_MESSAGE` with broadcast/null recipient): retained for up to 6 hours (with 2-minute future-skew tolerance), bounded to 200 packets / 4 MiB.
   - Broadcast fragments (`MessageType.FRAGMENT`) and broadcast file transfers (`MessageType.FILE_TRANSFER`): retained for up to 15 minutes (with 2-minute future-skew tolerance), bounded to 600 fragments / 4 MiB and 200 file transfers / 4 MiB. Broadcast `FRAGMENT` packets are admitted only after decoding their 13-byte `FragmentPayload` header and verifying `originalType` is a syncable public type (`ANNOUNCE`, `MESSAGE`, `FILE_TRANSFER`, or `GROUP_MESSAGE`); fragmented `NOSTR_CARRIER`, `VOICE_FRAME`, nested `FRAGMENT`, non-syncable, or malformed fragments are rejected fail-closed.
 - Nodes compute a GCS filter on demand when sending a `REQUEST_SYNC` rather than maintaining a rolling Bloom filter.
 - Sync rounds are type-scoped so fragment bursts cannot crowd out public or group messages:
-  - **Primary round**: `ANNOUNCE | MESSAGE | GROUP_MESSAGE` (sent every periodic tick and on initial per-peer sync).
+  - **Primary round**: `ANNOUNCE | MESSAGE | GROUP_MESSAGE` (sent every periodic tick and on initial per-peer sync). Devices that keep notices add `BOARD_POST` when one filter holds everything (see [MESH_NOTICES.md](MESH_NOTICES.md#sync)).
   - **Media round**: `FRAGMENT | FILE_TRANSFER` (sent as a separate `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick).
 - Every 30 seconds in foreground (scaled on battery/background power profiles), a node sends a `REQUEST_SYNC` packet to immediate neighbors (`TTL = 0`, local only; not relayed).
 - After receiving a direct announcement from a peer, a node schedules an initial unicast `REQUEST_SYNC` to that peer (`TTL = 0`, local only; not relayed).
@@ -60,6 +60,7 @@ MessageType: `REQUEST_SYNC (0x21)`
     - bit 1 (`0x02`): `MESSAGE`
     - bit 5 (`0x20`): `FRAGMENT`
     - bit 7 (`0x80`): `FILE_TRANSFER`
+    - bit 8 (`0x0100`, LE `0x00 0x01`): `BOARD_POST` (see [MESH_NOTICES.md](MESH_NOTICES.md))
     - bit 10 (`0x0400`, LE `0x00 0x04`): `GROUP_MESSAGE`
     - Omitted by legacy peers (defaults to `ANNOUNCE | MESSAGE`). Unknown bits are ignored.
   - `0x05`: `sinceTimestamp` (optional, `uint64`, big-endian ms) — oldest non-announce packet timestamp included in the requester's filter.
@@ -71,8 +72,8 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 
 ### Sender behavior
 
-- Periodic: every 30 seconds by default in the foreground (60 s in foreground low-battery modes; 120–300 s while backgrounded), send a primary `REQUEST_SYNC` (`ANNOUNCE | MESSAGE | GROUP_MESSAGE`) when peers are connected. Send a separate `FRAGMENT | FILE_TRANSFER` `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick.
-- Initial per-peer: upon observing a direct announcement from a peer, schedule a unicast primary `REQUEST_SYNC` to that peer (`TTL = 0`).
+- Periodic: every 30 seconds by default in the foreground (60 s in foreground low-battery modes; 120–300 s while backgrounded), send a primary `REQUEST_SYNC` (`ANNOUNCE | MESSAGE | GROUP_MESSAGE`) when peers are connected. Send a separate `FRAGMENT | FILE_TRANSFER` `REQUEST_SYNC` when fresh fragments/files are cached or every 3rd periodic tick. If notices do not fit the filter of the primary request, send a separate `BOARD_POST` one every 2nd tick.
+- Initial per-peer: upon observing a direct announcement from a peer, schedule a unicast primary `REQUEST_SYNC` to that peer (`TTL = 0`), followed by one for `BOARD_POST` if notices do not fit it.
 - Include TLV `0x05` (`sinceTimestamp`) whenever the built filter trimmed away older fresh non-announce packets, preventing peers with larger caches or filter budgets from repeatedly retransmitting older packets that cannot fit in the requester's filter.
 
 ### Receiver behavior
@@ -96,7 +97,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 
 - **Broadcast ingress bounds** (`BroadcastPacketPolicy`, enforced in `PacketProcessor`, `MessageHandler`, and `GossipSyncManager`):
   - Broadcast `MESSAGE` and `GROUP_MESSAGE`: drop packets older than 6 hours or more than 2 minutes in the future.
-  - Broadcast `FRAGMENT` and `FILE_TRANSFER`: drop packets older than 15 minutes or more than 2 minutes in the future.
+  - Broadcast `FRAGMENT` and `FILE_TRANSFER`: drop packets older than 15 minutes or more than 2 minutes in the future. Fragments of a `BOARD_POST` may be up to 7 days and 1 hour old.
 - **Announcement staleness & historical key retention**:
   - Store the most recent live `ANNOUNCE` per peer ID within `STALE_PEER_TIMEOUT_MS` (3 minutes).
   - Pruning or removing a stale `ANNOUNCE` does **not** delete that peer's 6-hour public `MESSAGE` history; instead, their latest verified `ANNOUNCE` is retained as a historical key-bearing prerequisite while any fresh 6-hour `MESSAGE` from that peer remains cached, allowing peers to verify departed senders' public history without resurrecting offline peers in the online roster.
@@ -105,9 +106,23 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
   - `/clear` on the main mesh timeline calls `removeAllPublicMessages()`, clearing cached public messages and historical sender announcements and wiping the archive file immediately.
   - Ordinary service shutdown (`MeshForegroundService` stop / `MeshServiceHolder.clear()`) persists dirty public messages and sender announcements and drops in-memory caches (`GossipSyncManager.clear(wipeArchive = false)`) without deleting the on-disk archive, so 6-hour history survives background-mode toggles and restarts.
   - Panic wipe clears all in-memory sync caches and wipes the archive (`GossipSyncManager.clear(wipeArchive = true)` and `GossipMessageArchive.wipeDefault(context)`), contributing to `wipeComplete`.
-- **Archive persistence & silent `#mesh` hydration**:
+- **Archive persistence**:
   - Phone clients store v2 archives (`public-messages.bin`) containing fresh signed broadcast `MESSAGE` packets and their senders' latest signed `ANNOUNCE` packets (backward-compatible reader for v1 archives).
-  - At startup, phone clients load the archive asynchronously on `ioDispatcher`, verify every announcement and message signature fail-closed (checking Noise-key-to-peerID bindings, persisted authenticated keys, and the blocked-user list), record offline historical sender keys in `PeerManager`, admit verified packets into `GossipSyncManager`, and silently merge verified messages into `AppStateStore.publicMessages` in chronological order (deduplicated, without notifications, haptics, or mention alerts). Writes coalesce on periodic maintenance ticks and flush via `persistNow()` on stop or power-profile/background transitions.
+  - At startup, phone clients load the archive asynchronously on `ioDispatcher`, verify every announcement and message signature fail-closed (checking Noise-key-to-peerID bindings, persisted authenticated keys, and the blocked-user list), record offline historical sender keys in `PeerManager`, and admit verified packets into `GossipSyncManager`. Writes coalesce on periodic maintenance ticks and flush via `persistNow()` on stop or power-profile/background transitions.
+
+### Local `#mesh` history
+
+What the phone shows in `#mesh` ("Nearby") after a restart comes from its own history, not from the sync archive. The archive holds signed packets for peers and therefore only text; the history holds what was on screen. None of it changes what is sent or served to peers.
+
+- **What is stored**: every message, incoming and outgoing alike: text (with replies and reactions, which are text on the wire), photos, voice notes, videos, files, the recordings that live voice and live video leave behind, and messages that arrived over a bridge. Sender, order of arrival, time, and delivery status come back with them. Notices of the app itself are not stored. A stream that is still running is stored once it ends.
+- **Where**: `NearbyHistory`, in separate tables of the encrypted conversation database, so that public traffic can never push out a private message. Message contents and file paths are encrypted with a key that the key of the conversation database protects, so a start has to unlock one key only. IDs, times, sizes, and a hash of the file path are not encrypted. Media files lie in the private storage of the app, as before. Incoming media stays in the cache directory, which Android may empty when storage runs low.
+- **How long**: one rule for all types. A message is kept for 6 hours after it was sent (`PUBLIC_MESSAGE_MAX_AGE_MS`), for at most 1,000 messages and 256 MB of media, oldest first out. The file goes with the message. Expired messages are deleted on start and every 15 minutes while the app runs. A message that expires while it is on screen stays there until the app ends, and so does its file. If the app is not running, deletion waits for the next start.
+- **Repetitions**: messages that a peer or a bridge sends again are recognised by packet ID and by a digest of sender, time, type, and content. A stream keeps the place in the order where it began, and once its finished recording is there, late packets do not show it again. What the user cleared, what blocking deleted, or what was dropped to stay within the limits is remembered as an encrypted list of IDs and digests for as long as peers may repeat it. A transport waits for the history to load before it admits a message.
+- **Interrupted transfers**: a transfer lives in memory. An outgoing file that was under way when the app ended comes back as failed and can be sent again.
+- **Removal**: `/clear` deletes the history and its files. Blocking somebody deletes what they sent and refuses what they send from then on, streams included, while packets are still relayed. Unblocking does not bring back what was deleted. A message hidden by the spam filter is never stored and its file is deleted. A file that another message uses stays. If the database refuses a removal, the next start deletes the whole history before it shows anything. Panic wipe destroys the key and deletes the database and all files.
+- **Unreadable history**: if the key cannot be unlocked, nothing is deleted before its time, as the next start may succeed. Until then the text messages of the archive are shown.
+- **Update from versions without this history**: the verified text messages of the archive that are older than the update are taken over once, silently.
+- Wear OS has no conversation database and keeps `#mesh` in memory only. Named channels and location channels are also kept in memory only.
 
 ## Android Integration
 

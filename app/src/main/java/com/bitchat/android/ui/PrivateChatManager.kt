@@ -296,6 +296,7 @@ class PrivateChatManager(
         val fingerprint = resolvePeerFingerprint(peerID)
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
+            messageManager.removeBlockedPublicMessages()
             runCatching {
                 com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
             }
