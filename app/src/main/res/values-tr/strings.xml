@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ödemesi</string>
     <string name="cashu_copy_token">Token\'ı kopyala</string>
     <string name="cashu_redeem_wallet">Cüzdanda bozdur</string>
-    <string name="cashu_redeem_web">Web\'de bozdur</string>
+    <string name="cashu_no_wallet_title">Cashu cüzdanı bulunamadı</string>
+    <string name="cashu_no_wallet_message">Cashu destekleyen bir cüzdan uygulaması yükleyin veya token\'ı kopyalayıp başka bir yerde bozdurun. Token\'a sahip olan herkes onu harcayabilir.</string>
     <string name="cashu_ticket_label">e-nakit</string>
     <string name="nickname_hint">Takma ad</string>
     <string name="channel_password_hint">Parola</string>
@@ -81,6 +82,7 @@
     <string name="group_cannot_demote_creator">grubun kurucusu her zaman yöneticidir</string>
     <string name="group_unavailable">bu özel grup kullanılamıyor</string>
     <string name="group_send_failed">mesaj şifrelenemedi</string>
+    <string name="group_message_too_long">gönderilmedi: mesaj özel grup için çok uzun</string>
     <string name="message_not_delivered_retry">İletilmedi · Yeniden denemek için dokun</string>
     <string name="media_retry_file_gone">Yeniden gönderilemiyor: dosya artık bu telefonda değil.</string>
     <string name="group_message_not_delivered">İletilmedi</string>
@@ -95,14 +97,24 @@
     </plurals>
     <string name="crew_alert_sos">%1$s SOS gönderdi</string>
     <string name="crew_alert_need_help">%1$s yardım istiyor</string>
-    <string name="crew_alert_share_to_see">Yolu görmek için konumunu paylaş.</string>
+    <string name="crew_alert_show_position">Yolu görmek için konumumu göster</string>
+    <string name="crew_show_position">Konumumu göster</string>
+    <string name="crew_show_position_note">Yalnızca bu telefonda. Paylaşılmaz.</string>
+    <string name="crew_offer_share_title">Konumun paylaşılsın mı?</string>
+    <string name="crew_offer_share_text">Böylece #%1$s seni bulabilir. İstediğin zaman durdurabilirsin.</string>
+    <string name="crew_offer_share_confirm">Paylaş</string>
+    <string name="crew_location_needs_precise">Tam konum gerekiyor.</string>
     <string name="crew_alert_battery">pil %%%1$d</string>
     <string name="crew_compass">Pusula</string>
     <string name="cd_crew_compass">Pusula, radarı telefonunla birlikte döndürür</string>
-    <string name="crew_radar_one_pin">Yalnızca %1$s paylaşıyor. Mesafeleri görmek için sen de konumunu paylaş.</string>
+    <string name="crew_radar_one_pin">Yalnızca %1$s paylaşıyor.</string>
     <string name="crew_radar_center_local">Merkezde sen varsın · paylaşılmıyor</string>
     <string name="crew_radar_center_member">Mesafelerin merkezi: %1$s</string>
     <string name="crew_radar_center_middle">Merkezde ekip var</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d kişi paylaşıyor</item>
+        <item quantity="other">%1$d kişi paylaşıyor</item>
+    </plurals>
     <string name="crew_radar_no_pins">Henüz kimse paylaşmıyor.</string>
     <string name="crew_radar_no_other_pins">Henüz başka kimse paylaşmıyor.</string>
     <string name="cd_crew_radar_summary">Ekip radarı. %1$s</string>
@@ -193,12 +205,19 @@
     <string name="cd_messages_unread">Mesajlar, okunmamış</string>
     <string name="profile_title">Profil</string>
     <string name="person_mute">Sessize al</string>
+    <string name="person_muted">Sessizde</string>
+    <string name="person_message">Mesaj</string>
+    <string name="person_groups_in_common">Ortak gruplar</string>
+    <string name="shared_media_title">Paylaşılanlar</string>
+    <string name="shared_media_all">Tümü (%1$d)</string>
+    <string name="shared_media_photos">Fotoğraflar</string>
+    <string name="shared_media_files">Dosyalar</string>
     <string name="person_block">Engelle</string>
     <string name="person_unblock">Engeli kaldır</string>
     <string name="person_unblock_title">%1$s için engel kaldırılsın mı?</string>
     <string name="person_unblock_text">Mesajlarını yeniden alırsın.</string>
     <string name="person_block_title">%1$s engellensin mi?</string>
-    <string name="person_block_text">Mesajlarını almazsın. Engeli kaldırmak için Mesajlar\'da kişiye dokun.</string>
+    <string name="person_block_text">Mesajlarını almazsın. Engeli Ayarlar\'dan kaldırabilirsin.</string>
     <string name="command_clear">Bu sohbeti temizle</string>
     <string name="command_clear_next">Bu sohbeti temizlemek için gönder</string>
     <string name="command_hug">Sarıl</string>
@@ -222,6 +241,8 @@
     <string name="command_pass_next">Yeni bir parola yaz, sonra gönder</string>
     <string name="erase_everything">Her şeyi sil</string>
     <string name="chat_empty_mesh">Henüz yakınında kimse yok</string>
+    <string name="chat_empty_mesh_next">Yakındaki birinden bitchat’i açmasını iste ya da bir kanalda internet üzerinden sohbet et.</string>
+    <string name="chat_empty_mesh_channels">Kanalları aç</string>
     <string name="chat_empty">Henüz mesaj yok</string>
     <string name="chat_empty_private">Merhaba de</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -229,6 +250,23 @@
     <string name="channels_teleport_subtitle">Haritadan bir yer seç veya geohash yaz</string>
 
     <string name="skip">Atla</string>
+    <string name="first_hop_hi">selam</string>
+    <string name="first_hop_reply">hey!</string>
+    <string name="first_hop_hops">4 atlama ✓✓</string>
+    <string name="first_hop_send_title">Sinyal yok mu?\nYine de selam ver.</string>
+    <string name="first_hop_send_body">bitchat internet olmadan da çalışır.</string>
+    <string name="first_hop_send_keep_holding">Düğme dolana kadar basılı tut.</string>
+    <string name="first_hop_sending">Telefondan telefona geçiyor.</string>
+    <string name="first_hop_send_action">Göndermek için basılı tut</string>
+    <string name="first_hop_delivered_title">İnternet olmadan\nulaştı.</string>
+    <string name="first_hop_delivered_body">Etrafındaki telefonlar mesajı iletti.</string>
+    <string name="first_hop_next">İleri</string>
+    <string name="first_hop_name_title">İnsanlar sana ne desin?</string>
+    <string name="first_hop_name_body">Telefon numarası yok, hesap yok.</string>
+    <string name="first_hop_name_action">Bu benim</string>
+    <string name="first_hop_live_title">Şimdi gerçekten dene</string>
+    <string name="first_hop_live_body">bitchat, etrafındaki telefonları bulmak için Bluetooth kullanır.</string>
+    <string name="first_hop_live_action">Yakındaki sohbeti aç</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d kişiden %1$d mesaj</string>
@@ -289,8 +327,8 @@
     <string name="cd_delivery_partial">Mesaj gönderiliyor, %2$d parçadan %1$d tanesi iletildi</string>
     <string name="a11y_incoming_message">%1$s yeni mesaj gönderdi: %2$s</string>
     <string name="a11y_incoming_voice_message">Sesli mesaj</string>
-    <string name="offline_not_in_mesh">Çevrimdışı · mesh\'te değil</string>
-    <string name="offline_reachable_via_nostr">Mesh\'te değil · Nostr ile ulaşılabilir</string>
+    <string name="offline_not_in_mesh">Yakında değil</string>
+    <string name="offline_reachable_via_nostr">İnternet üzerinden</string>
     <string name="delete">Sil</string>
     <string name="clear">Temizle</string>
     <string name="loading_conversations">Özel sohbetler yükleniyor…</string>
@@ -370,15 +408,12 @@
     <string name="wipe_incomplete_retrying">Siliniyor…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Dosya alındı</string>
-    <string name="file_viewer_open_save">📂 Aç / Kaydet</string>
-    <string name="pick_image">Görsel seç</string>
     <string name="cd_save_current_image">Bu görseli kaydet</string>
+    <string name="cd_share_photo">Fotoğrafı paylaş</string>
     <string name="cd_close">Kapat</string>
-    <string name="toast_image_saved">Görsel İndirilenler\'e kaydedildi</string>
-    <string name="toast_failed_to_save_image">Görsel kaydedilemedi</string>
+    <string name="toast_saved_to_downloads">İndirilenler’e kaydedildi</string>
+    <string name="toast_not_saved">Kaydedilmedi. Tekrar dene.</string>
     <string name="cd_image_index_of">Görsel %1$d / %2$d</string>
-    <string name="cd_pick_file">Dosya seç</string>
 
     <!-- About sheet -->
     <string name="about_tagline">Yakın çevrenin sohbeti</string>
@@ -442,7 +477,6 @@
     <string name="about_debug_settings">Hata ayıklama ayarları</string>
     <string name="about_footer">Açık kaynak • Önce gizlilik • Merkeziyetsiz</string>
     <string name="close_plain">Kapat</string>
-    <string name="cancel_lower">İptal</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat\'i paylaş</string>
@@ -460,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">Paylaşıma hazır • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %%%2$d indirildi</string>
-    <string name="prepare_apk_source_installed">Paylaşım kaynağı: yüklü olan bu APK</string>
-    <string name="prepare_apk_source_installed_arm64">Paylaşım kaynağı: yüklü olan bu APK • Yalnızca ARM64 cihazlar</string>
-    <string name="prepare_apk_source_downloaded">Paylaşım kaynağı: indirilmiş ve doğrulanmış evrensel APK</string>
-    <string name="prepare_apk_update_available">%1$s sürümü çıktı. Bu APK\'yı paylaşmaya devam edebilir veya güncellemeyi indirebilirsin.</string>
+    <string name="prepare_apk_source_installed">Bu telefondaki sürüm</string>
+    <string name="prepare_apk_source_installed_arm64">Bu telefondaki sürüm, yalnızca yeni telefonlar için</string>
+    <string name="prepare_apk_source_downloaded">İndirilen sürüm, her telefon için</string>
+    <string name="prepare_apk_update_available">%1$s sürümü çıktı. Bu sürümü paylaşmaya devam edebilir veya güncellemeyi indirebilirsin.</string>
     <string name="prepare_apk_update_warning">Yeni sürüm var</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">Evrensel APK\'yı indir</string>
+    <string name="prepare_apk_get_universal">Her telefon için olan sürümü indir</string>
     <string name="prepare_apk_retry">İndirmeyi yeniden dene</string>
     <string name="prepare_apk_status_downloading">İndiriliyor… %%%1$d</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -478,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">İmza doğrulanıyor…</string>
     <string name="prepare_apk_stop">İndirmeyi durdur</string>
     <string name="prepare_apk_button_delete">Sil</string>
-    <string name="prepare_apk_dialog_title">Evrensel APK indirilsin mi?</string>
-    <string name="prepare_apk_update_dialog_title">Daha yeni evrensel APK indirilsin mi?</string>
-    <string name="prepare_apk_dialog_message_unknown_size">Ayarlı bir kaynaktan doğrulanmış bir evrensel APK indirilir. Bunu yalnızca bir kez yapman yeterli.</string>
-    <string name="prepare_apk_update_dialog_message">%1$s sürümü GitHub\'da mevcut (%2$d MB). İndirme sırasında mevcut APK\'yı paylaşmaya devam edebilirsin.</string>
+    <string name="prepare_apk_dialog_title">Uygulama indirilsin mi?</string>
+    <string name="prepare_apk_update_dialog_title">Yeni sürüm indirilsin mi?</string>
+    <string name="prepare_apk_dialog_message_unknown_size">Bu, bitchat’in her telefonda çalışan sürümünü indirir. Bunu yalnızca bir kez yapman yeterli.</string>
+    <string name="prepare_apk_update_dialog_message">%1$s sürümü GitHub’da var (%2$d MB). İndirme sırasında mevcut sürümü paylaşmaya devam edebilirsin.</string>
     <string name="prepare_apk_dialog_confirm">İndir</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -489,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s geçici olarak istekleri sınırlıyor. Daha sonra tekrar dene.</string>
-    <string name="prepare_apk_error_no_universal">%1$s üzerinde şu anda evrensel APK yok.</string>
+    <string name="prepare_apk_error_no_universal">%1$s şu anda uygulamayı indirmeye sunmuyor.</string>
     <string name="prepare_apk_error_http">%1$s indirmesi başarısız oldu: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">İndirme başarısız oldu. Lütfen tekrar dene.</string>
     <string name="prepare_apk_error_storage_needed">Yeterli depolama alanı yok: %1$s MB gerekli, %2$s MB boş.</string>
-    <string name="prepare_apk_error_no_sources">Ayarlı bir APK indirme kaynağı yok.</string>
     <string name="prepare_apk_error_tor_connecting">Tor hâlâ bağlanıyor. Tor hazır olunca tekrar dene.</string>
-    <string name="prepare_apk_error_no_url">%1$s kullanılabilir bir APK URL\'si sunmuyor.</string>
     <string name="prepare_apk_error_unreachable">%1$s kaynağına ulaşılamadı.</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s güvenli olmayan bir URL\'ye yönlendirdi.</string>
     <string name="prepare_apk_error_resume_rejected">%1$s kayıtlı indirme konumunu reddetti. Sonraki denemede indirme baştan başlar.</string>
     <string name="prepare_apk_error_incomplete">%1$s indirmesi tamamlanmadan kesildi. Kaldığı yerden sürdürülebilir.</string>
     <string name="prepare_apk_error_invalid_resume">%1$s indirmeyi sürdürmek için geçersiz bir yanıt verdi. Sonraki denemede indirme baştan başlar.</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s kaynağından gelen APK, güvenilir bir bitchat sürüm anahtarıyla imzalanmamış.</string>
-    <string name="prepare_apk_error_not_universal">%1$s, gereken evrensel APK yerine belirli bir mimariye özel APK gönderdi.</string>
-    <string name="prepare_apk_error_apk_unreadable">İndirilen APK okunamadı.</string>
-    <string name="prepare_apk_error_not_bitchat">İndirilen dosya bir bitchat APK\'sı değil.</string>
-    <string name="prepare_apk_error_no_version">İndirilen APK\'da sürüm bilgisi yok.</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s kaynağından gelen dosyada bitchat imzası yok.</string>
+    <string name="prepare_apk_error_unusable">İndirilen dosya kullanılamıyor.</string>
     <string name="prepare_apk_error_source_failed">%1$s indirmesi başarısız oldu.</string>
-    <string name="prepare_apk_error_all_sources">Ayarlı APK kaynaklarının hiçbirinden indirilemedi.</string>
-    <string name="prepare_apk_delete_confirm">Önbellekteki APK silinsin mi?</string>
+    <string name="prepare_apk_error_all_sources">Uygulama indirilemedi. Daha sonra tekrar dene.</string>
+    <string name="prepare_apk_delete_confirm">İndirilen uygulama silinsin mi?</string>
     <string name="prepare_apk_delete_message">Yaklaşık %1$d MB depolama alanı açılır.</string>
     <string name="prepare_apk_download_interrupted">İndirme kesildi</string>
     <string name="prepare_apk_download_cancelled">İndirme iptal edildi</string>
-    <string name="apk_download_notification_title">Evrensel APK indiriliyor</string>
-    <string name="apk_download_channel_name">APK indirmeleri</string>
+    <string name="apk_download_notification_title">bitchat indiriliyor</string>
+    <string name="apk_download_channel_name">Uygulama indirmeleri</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">Hotspot ile paylaş</string>
@@ -525,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">Bağlantıyı kes ve başlat</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Doğrudan Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">Doğrudan Bluetooth</string>
-    <string name="cd_routed_mesh">Mesh üzerinden aktarmalı</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi ile yakında</string>
+    <string name="cd_direct_bluetooth">Bluetooth ile yakında</string>
+    <string name="cd_routed_mesh">Diğer telefonlar üzerinden yakında</string>
     <string name="cd_open_map">Haritayı aç</string>
     <string name="cd_remove_bookmark">Yer imini kaldır</string>
     <string name="notification_action_quit_bitchat">bitchat\'ten çık</string>
@@ -542,7 +571,6 @@
     <string name="cd_cancel">İptal</string>
     <string name="cd_link">Bağlantı</string>
     <string name="cd_record_voice">Sesli not kaydet</string>
-    <string name="cd_pick_media">Medya seç</string>
 
     <string name="image_unavailable">Görsel kullanılamıyor</string>
     <string name="remote_media_photo">Fotoğraf</string>
@@ -565,8 +593,6 @@
     <string name="unknown">Bilinmiyor</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">Bu mesaj veya kullanıcı için bir işlem seç</string>
-    <string name="choose_action_user">Bu kullanıcı için bir işlem seç</string>
     <string name="action_reply_title">Yanıtla</string>
     <string name="reply_banner_title">\@%1$s kişisine yanıt</string>
     <string name="cd_cancel_reply">Yanıtı iptal et</string>
@@ -577,13 +603,13 @@
     <string name="reply_preview_photo">Fotoğraf</string>
     <string name="reply_preview_voice">Sesli mesaj</string>
     <string name="reply_preview_file">Dosya</string>
+    <string name="reply_preview_video">Video</string>
     <string name="action_save_photo_title">Fotoğrafı kaydet</string>
+    <string name="action_save_file_title">Dosyayı kaydet</string>
+    <string name="action_view_profile">Profili gör</string>
     <string name="action_copy_message_title">Mesajı kopyala</string>
-    <string name="action_copy_message_subtitle">Bu mesajı panoya kopyala</string>
     <string name="action_block_title">%1$s kişisini engelle</string>
-    <string name="action_block_subtitle">Bu kullanıcıdan gelen tüm mesajları engelle</string>
     <string name="action_private_message_title">%1$s kişisine yaz</string>
-    <string name="action_private_message_subtitle">Özel mesaj gönder</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">Kanallar</string>
@@ -598,14 +624,12 @@
     <string name="section_on_location">Konumda olanlar</string>
     <string name="section_teleported_in">Işınlananlar</string>
 
-    <string name="location_permission_denied">Konum izni reddedildi. Konum kanallarını kullanmak için ayarlardan izin ver.</string>
 
     <string name="finding_nearby_channels">Yakındaki kanallar aranıyor…</string>
     <string name="bookmarked">Yer imleri</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">Işınlan</string>
     <string name="disable_location_services">Konum erişimini kaldır</string>
-    <string name="enable_location_services">Konum servislerini aç</string>
     <string name="location_level_block">Sokak</string>
     <string name="location_level_neighborhood">Mahalle</string>
     <string name="location_level_city">Şehir</string>
@@ -713,7 +737,7 @@
     <string name="place_feed_picker_bookmarks">Yer imleri</string>
     <string name="place_feed_picker_custom">Herhangi bir geohash</string>
     <string name="place_feed_picker_invalid">Geçerli bir geohash değil</string>
-    <string name="place_feed_picker_open">Aç</string>
+    <string name="action_open">Aç</string>
     <string name="place_feed_enable_location">Konumumu kullan</string>
     <string name="place_feed_enable_location_desc">Bu cihazda kalır</string>
     <string name="place_feed_settings_title">Ayarlar</string>
@@ -804,6 +828,7 @@
     <string name="verify_tab_my_qr">QR kodum</string>
     <string name="verify_tab_scan">Tara</string>
     <string name="verify_my_qr_title">Beni doğrulamak için tara</string>
+    <string name="qr_enlarge">Büyütmek için dokun</string>
     <string name="verify_scan_prompt_friend">Başkasının QR kodunu tara</string>
     <string name="verify_scan_someone">Başkasının QR kodunu tara</string>
     <string name="verify_remove">Doğrulamayı kaldır</string>
@@ -844,23 +869,13 @@
     <string name="debug_role_client">İstemci olarak (biz bağlanıyoruz)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">Konum servisleri gerekli</string>
-    <string name="background_location_settings_tip">Sonraki ekranda “Her zaman izin ver” seçeneğini belirle.</string>
     <string name="open_location_settings">Konum ayarlarını aç</string>
-    <string name="location_services_unavailable">Konum servisleri kullanılamıyor</string>
-    <string name="enable_bluetooth">Bluetooth\'u aç</string>
-    <string name="bluetooth_not_supported">Bluetooth desteklenmiyor</string>
-    <string name="continue_btn">Devam</string>
-    <string name="initializing_mesh_network">Mesh ağı başlatılıyor</string>
     <string name="setup_not_complete">Kurulum tamamlanmadı</string>
     <string name="try_again">Tekrar dene</string>
     <string name="open_settings">Ayarları aç</string>
-    <string name="grant_permissions">İzinleri ver</string>
     <string name="you_suffix">" (sen)"</string>
     <string name="type_a_message_placeholder">Mesaj yaz…</string>
     <string name="mention">Bahset</string>
-    <string name="media_type_image">Görsel</string>
-    <string name="media_type_file">Dosya</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">Tepki: %1$s</string>
@@ -887,20 +902,6 @@
     <string name="cd_pause_voice">Duraklat</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">Takip yok. Bluetooth sohbetleri çevrimdışı kalır; geohash sohbetleri interneti kullanır.</string>
-    <string name="location_privacy_note">bitchat konumunu asla takip etmez.</string>
-    <string name="perm_granted">İzin verildi</string>
-    <string name="perm_nearby_devices_desc">Yakındaki insanlarla Bluetooth üzerinden sohbet et.</string>
-    <string name="perm_location_desc">Android, Bluetooth cihazlarını taramak için bunu zorunlu kılar.</string>
-    <string name="perm_wifi_aware_desc">Yakındaki insanlarla Wi‑Fi üzerinden sohbet et.</string>
-    <string name="perm_background_location_desc">Uygulama kapalıyken insanları bul.</string>
-    <string name="perm_notifications_desc">Özel mesaj aldığında haberin olsun.</string>
-    <string name="perm_background_activity_desc">Uygulama kapalıyken mesh bağlantılarını koru.</string>
-    <string name="perm_type_nearby_devices">Yakındaki cihazlar</string>
-    <string name="perm_type_precise_location">Kesin konum</string>
-    <string name="perm_type_background_location">Arka planda konum</string>
-    <string name="perm_type_notifications">Bildirimler</string>
-    <string name="perm_type_background_activity">Arka plan etkinliği</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">Kanal parolasını gir</string>
@@ -910,7 +911,7 @@
     <string name="cancel">İptal</string>
     <string name="tor_not_available_in_this_build">Bu sürümde Tor yok</string>
     <string name="checking">Kontrol ediliyor…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK hazır değil. Lütfen önce hazırla.</string>
+    <string name="apk_not_ready_please_prepare_it_first">Uygulama henüz paylaşılmaya hazır değil. Önce indir.</string>
 
     <!-- Plurals -->
 
@@ -919,7 +920,6 @@
         <item quantity="other">%d kişi</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth önerilir</string>
     <string name="about_language">Dil</string>
     <string name="about_app_language">Uygulama dili</string>
     <string name="about_system_default">Sistem varsayılanı</string>
@@ -940,6 +940,8 @@
     <string name="walkie_title">Telsiz</string>
     <string name="cd_open_walkie">Telsizi aç</string>
     <string name="walkie_nearby_count">yakınında %1$d kişi</string>
+    <string name="walkie_online_count">çevrimiçi %1$d kişi</string>
+    <string name="walkie_nearby_and_online_count">yakınında %1$d kişi · çevrimiçi %2$d kişi</string>
     <string name="walkie_hold_to_talk">konuşmak için basılı tut</string>
     <string name="walkie_on_air">yayında</string>
     <string name="walkie_recording">kaydediliyor</string>
@@ -958,9 +960,31 @@
     <string name="walkie_a11y_next_channel">Sonraki kanal</string>
     <string name="walkie_a11y_previous_channel">Önceki kanal</string>
     <string name="walkie_alone_title">Henüz menzilde kimse yok</string>
+    <string name="walkie_alone_hint">Yakındaki birinden bitchat’i açmasını iste. Göründüğü anda konuşabilirsin.</string>
+    <string name="nearby_card_title">Yakındaki sohbeti aç</string>
+    <string name="nearby_card_body">Çevrendeki insanlara Bluetooth ile mesaj gönder. İnternet gerekmez.</string>
+    <string name="nearby_card_location_note">Android, Bluetooth cihazlarını bulmak için konum erişimine de ihtiyaç duyar. bitchat seni asla takip etmez.</string>
+    <string name="nearby_off">Yakındaki sohbet kapalı</string>
+    <string name="nearby_bluetooth_off">Bluetooth kapalı</string>
+    <string name="nearby_location_off">Konum kapalı</string>
+    <string name="turn_on">Aç</string>
+    <string name="location_use_precise">Kesin konumu kullan</string>
+    <string name="location_approximate_desc">Konum yaklaşık olduğundan küçük kanallar yanlış olabilir.</string>
+    <string name="not_now">Şimdi değil</string>
+    <string name="prompt_notifications">%1$s yanıt verdiğinde bilmek ister misin?</string>
+    <string name="prompt_notifications_group">%1$s grubunda biri yazdığında bilmek ister misin?</string>
+    <string name="prompt_notifications_messages">%1$s sana mesaj attığında bilmek ister misin?</string>
+    <string name="prompt_notifications_mentions">Biri senden bahsettiğinde bilmek ister misin?</string>
+    <string name="prompt_notifications_crew">%1$s grubunda birinin yardıma ihtiyacı olduğunda bilmek ister misin?</string>
+    <string name="prompt_background_activity">bitchat kapalıyken ulaşılabilir kalmak ister misin?</string>
+    <string name="location_find_chats_desc">Çevrendeki sohbetleri bul</string>
+    <string name="permissions_title">İzinler</string>
+    <string name="permission_settings_hint">İzinler\'e, ardından %1$s seçeneğine dokunun</string>
+    <string name="notifications_off">Bildirimler kapalı</string>
+    <string name="background_restricted">Android, bitchat kapalıyken onu durdurabilir</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh köprüsü</string>
-    <string name="about_mesh_bridge_desc">Yakındaki mesh adalarını internet üzerinden birleştirir ve konum kanalları için interneti çevrimdışı cihazlarla paylaşır</string>
+    <string name="about_mesh_bridge_desc">Yakındaki telefon gruplarını internet üzerinden birbirine bağlar ve interneti olmayan telefonların konum kanallarını kullanmasını sağlar</string>
     <string name="about_mesh_bridge_cell">Buluşma hücresi: %1$s</string>
     <string name="about_mesh_bridge_no_cell">Henüz buluşma hücresi yok — konum erişimi veya yakında köprü olan bir cihaz gerekiyor</string>
     <string name="bridge_people_section_title">Köprünün diğer ucunda</string>
@@ -970,6 +994,21 @@
     <string name="bridge_scope_nearby_only">Yalnızca yakındakiler</string>
     <string name="cd_bridged_message">Mesh köprüsü üzerinden geldi</string>
     <string name="cd_bridged_peers">Köprünün diğer ucunda %1$d kişi</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">bitchat\'i indir</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">İnternet gerekmez</string>
+    <string name="hotspot_page_steps_title">İndirdikten sonra</string>
+    <string name="hotspot_page_step_1_title">Dosyayı aç</string>
+    <string name="hotspot_page_step_1_body">Tarayıcının indirilenler bölümünde.</string>
+    <string name="hotspot_page_step_2_title">Android sorarsa izin ver</string>
+    <string name="hotspot_page_step_2_body">Tarayıcın için “Bilinmeyen uygulamaları yükleme” seçeneğini aç.</string>
+    <string name="hotspot_page_step_3_title">“Yükle” düğmesine dokun</string>
+    <string name="hotspot_page_step_3_body">Sonra bitchat\'i aç ve selam ver.</string>
+    <string name="hotspot_page_note_title">bitchat zaten var mı?</string>
+    <string name="hotspot_page_note_body">Önce onu kaldırman gerekebilir. Bu, içindeki mesajları siler.</string>
+    <string name="hotspot_page_apk_missing">APK dosyası bulunamadı</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat\'i paylaş</string>
@@ -1005,10 +1044,152 @@
     <string name="hotspot_instructions_2">Cihazında bir web tarayıcısı aç</string>
     <string name="hotspot_instructions_3">Yukarıdaki URL\'ye git veya QR kodu tara</string>
     <string name="hotspot_instructions_4">“Download bitchat” düğmesine dokun</string>
-    <string name="hotspot_instructions_5">İndirilen APK\'yı yükle</string>
+    <string name="hotspot_instructions_5">İndirilen uygulamayı yükle</string>
     <string name="hotspot_error_title">Hata</string>
     <string name="cd_cancel_recording">Kaydı iptal et</string>
-    <string name="voice_slide_to_cancel">iptal için kaydır</string>
     <string name="voice_live_label">canlı</string>
     <string name="file_too_large_to_send">%1$s gönderilemiyor: dosya çok büyük (%2$d MB, en fazla %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">Kamera</string>
+    <string name="cd_attach">Ekle</string>
+    <string name="attachment_to">Alıcı: %1$s</string>
+    <string name="attachment_to_nearby">Yakındaki herkese</string>
+    <string name="media_waiting_for">%1$s ile bağlantı kuruluyor…</string>
+    <string name="media_not_sent">Gönderilemedi. Tekrar dene.</string>
+    <string name="voice_seconds_left">%1$d sn kaldı</string>
+    <string name="voice_recording_full">Doldu. Göndermek için bırak</string>
+    <string name="voice_hold_to_record">Kaydetmek için basılı tut</string>
+    <string name="composer_photo_unreadable">Bu fotoğraf açılamıyor.</string>
+    <string name="composer_camera_unavailable">Kamera açılamıyor.</string>
+    <string name="composer_camera_blocked">Kamera erişimi kapalı.</string>
+    <string name="composer_file_unreadable">Bu dosya açılamıyor.</string>
+    <string name="composer_file_too_large">Bu dosya çok büyük. Sınır %1$d MB.</string>
+    <string name="composer_microphone_blocked">Mikrofon erişimi kapalı.</string>
+    <string name="composer_recording_failed">Kayıt yapılamadı. Tekrar dene.</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s kanalından ayrılmak istiyor musun?</string>
+    <string name="channel_leave_text">Mesajları bu cihazdan silinir. Daha sonra yeniden katılabilirsin.</string>
+    <string name="verify_remove_title">Doğrulama kaldırılsın mı?</string>
+    <string name="verify_remove_text">%1$s artık doğrulanmış olarak görünmez. Geri almak için yeniden doğrulaman gerekir.</string>
+    <string name="cd_messages_alert">Mesajlar, birinin yardıma ihtiyacı var</string>
+    <string name="notification_reply_not_sent_title">%1$s için yanıt gönderilmedi</string>
+    <string name="place_feed_photo_open">Fotoğrafı aç</string>
+    <string name="place_feed_copy_text">Metni kopyala</string>
+    <string name="place_feed_error_not_posted">Bu gönderilmedi. Metnin hâlâ burada.</string>
+    <string name="place_feed_error_pow">İş kanıtı çok uzun sürdü. Daha düşük bir zorluk dene.</string>
+    <string name="place_feed_error_reaction">Tepkin gönderilmedi.</string>
+    <string name="place_feed_error_not_deleted">Bu silinmedi.</string>
+    <string name="place_feed_offline_title">Çevrimdışısın</string>
+    <string name="place_feed_offline_body">İnternete bağlandığında gönderiler yüklenir.</string>
+    <string name="location_not_found_yet">Konumun henüz bulunamadı.</string>
+    <string name="verify_scan_not_a_code">Bu geçerli bir bitchat kodu değil.</string>
+    <string name="verify_scan_expired">Bu kodun süresi doldu. Yenisi de çalışmazsa iki telefonun saatini kontrol et.</string>
+    <string name="verify_scan_own_code">Bu senin kendi kodun.</string>
+    <string name="verify_scan_not_connected">%1$s sana bağlı değil. Yaklaş ve yeniden tara.</string>
+    <string name="verify_scan_checking">%1$s için kod kontrol ediliyor…</string>
+    <string name="verify_scan_no_answer">%1$s yanıt vermedi. Kodu yeniden tara.</string>
+    <string name="cmd_usage">kullanım: %1$s</string>
+    <string name="cmd_joined_channel">%1$s kanalına katıldın</string>
+    <string name="cmd_chat_started">%1$s ile özel sohbet başladı</string>
+    <string name="cmd_name_ambiguous">“%1$s” adında birden fazla kişi var; kişi listesinde adın ardındaki #xxxx kısmını ekle</string>
+    <string name="cmd_who">şu an burada: %1$s</string>
+    <string name="cmd_who_nobody">şu an başka kimse yok</string>
+    <string name="cmd_pass_no_channel">şifresini belirlemek için önce bir kanal aç</string>
+    <string name="cmd_pass_not_creator">şifreyi yalnızca kanalı oluşturan kişi belirleyebilir</string>
+    <string name="cmd_pass_changed">%1$s kanalının şifresi değişti</string>
+    <string name="cmd_no_channels">hiçbir kanala katılmadın</string>
+    <string name="cmd_channels">kanalların: %1$s</string>
+    <string name="cmd_pay_invalid">bu geçerli bir cashu token değil, bu yüzden gönderilmedi</string>
+    <string name="cmd_pay_confirm">buradaki herkes bu cashu token’ı bozdurabilir. yine de göndermek için şunu yaz: %1$s</string>
+    <string name="cmd_pay_sent">%1$s gönderildi. ilk bozduran alır</string>
+    <string name="cmd_unknown">bilinmeyen komut: %1$s. tüm komutlar için / yaz</string>
+    <string name="channel_join_protected">%1$s kanalına katılınamadı: şifreli kanallar henüz çalışmıyor</string>
+    <string name="channel_send_protected">gönderilmedi: şifreli kanallara henüz yazılamıyor</string>
+    <string name="geohash_not_sent_location">gönderilmedi: konumunuz artık kullanılamıyor. orada yazmak için konumu açın veya o yere ışınlanın</string>
+    <string name="chat_blocked_person">%1$s kişisini engelledin. yazmak için engeli kaldır</string>
+    <string name="cmd_blocked">%1$s engellendi</string>
+    <string name="cmd_unblocked">%1$s için engel kaldırıldı</string>
+    <string name="cmd_not_blocked">%1$s engelli değil</string>
+    <string name="cmd_blocked_count">engellenen kişi sayısı: %1$d</string>
+    <string name="favorite_removed_notice">Artık %1$s kişisinin favorilerinde değilsin. Birbirinizi yeniden favorilere ekleyene kadar Nostr mesajları duraklatıldı.</string>
+    <string name="media_error_unreachable">Gönderilmedi. Bu kişi yakında değil ve internetten ulaşılamıyor.</string>
+    <string name="media_error_busy">Gönderilmedi. Başka bir dosya hâlâ yolda. Birazdan tekrar dene.</string>
+    <string name="media_error_too_large_nearby">Gönderilmedi. Bu dosya internet olmadan göndermek için çok büyük.</string>
+    <string name="media_error_not_encrypted">Gönderilmedi. Karşı tarafın uygulaması şu anda şifreli dosya alamıyor.</string>
+    <string name="private_media_legacy_warning">Bu dosyayı ileten telefonlar onu açabilecek.</string>
+    <string name="hotspot_error_unsupported">Bu telefon uygulamayı erişim noktasıyla paylaşamıyor.</string>
+    <string name="hotspot_error_permission">bitchat’in erişim noktası için bir izni eksik. İzin ver ve tekrar dene.</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct şu anda kullanımda. Birazdan tekrar dene.</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct kullanılamıyor. Wi-Fi’yi kapatıp aç, sonra tekrar dene.</string>
+    <string name="hotspot_error_failed">Erişim noktası başlatılamadı. Tekrar dene.</string>
+    <string name="startup_error_failed">bitchat başlatılamadı. Tekrar dene.</string>
+    <string name="composer_talking_now">%1$s şu an konuşuyor</string>
+    <string name="cd_mention_person">%1$s kişisinden bahset</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">Duyurular</string>
+    <string name="notices_channels_subtitle">Yakındakilere bir duyuru bırak</string>
+    <string name="notices_composer_placeholder">Duyuru yaz</string>
+    <string name="notices_empty_title">Henüz duyuru yok</string>
+    <string name="notices_empty_body">Duyuru, sen gittikten sonra da yakındaki herkes için kalır.</string>
+    <string name="notices_replaces_oldest">Bu, en eski duyurunun yerini alacak.</string>
+    <string name="notices_hide">Bu telefonda gizle</string>
+    <string name="notices_delete_title">Duyuru silinsin mi?</string>
+    <string name="notices_delete_text">Yakındaki telefonlardan da kaldırılır. Diğerlerinden, yeniden kapsama girdiklerinde kaldırılır.</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">Yakındakilerden %d duyuru</item>
+        <item quantity="other">Yakındakilerden %d duyuru</item>
+    </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">Video</string>
+    <string name="video_live_badge">CANLI</string>
+    <string name="video_joining_live">Canlı yayına katılınıyor…</string>
+    <string name="video_weak_signal">Zayıf sinyal</string>
+    <string name="video_weak_signal_reconnecting">Zayıf sinyal · yetişiliyor</string>
+    <string name="video_reconnecting">Yeniden bağlanıyor…</string>
+    <string name="video_live_ended">Canlı video sona erdi</string>
+    <string name="video_live_ended_by">%1$s yayını sonlandırdı</string>
+    <string name="video_watch_replay">Kaydı izle</string>
+    <string name="video_live_rate">mesh üzerinden %1$.1f kbps</string>
+    <string name="video_unavailable">Video kullanılamıyor</string>
+    <string name="video_too_short">Video çok kısa</string>
+    <string name="video_prepare_failed">Bu video mesh için hazırlanamadı</string>
+    <string name="video_camera_failed">Kamera veya video kodlayıcı kullanılamıyor</string>
+    <string name="video_trimmed">Uzun video ilk dakikasına kırpıldı</string>
+    <string name="video_camera_permission">Fotoğraf ve video çekmek için kamera erişimi gerekiyor</string>
+    <string name="video_grant_camera">Kameraya izin ver</string>
+    <string name="video_preparing">Video hazırlanıyor…</string>
+    <string name="video_finishing">Tamamlanıyor…</string>
+    <string name="video_mode_clip">VİDEO</string>
+    <string name="video_live_nobody_nearby">Yakında canlı izleyecek kimse yok. Bunun yerine bir klip kaydedilecek.</string>
+    <string name="video_live_not_in_chat">Bu sohbette henüz canlı yayın yapılamıyor. Bunun yerine bir klip kaydedilecek.</string>
+    <string name="video_live_busy">%1$s zaten mesh\'te canlı yayında</string>
+    <string name="video_quality_low">Düşük</string>
+    <string name="video_quality_medium">Orta</string>
+    <string name="video_quality_high">Yüksek</string>
+    <string name="video_quality_low_hint">Bluetooth ve çok sayıda atlama için en iyisi</string>
+    <string name="video_quality_medium_hint">Bir veya iki Bluetooth atlaması</string>
+    <string name="video_quality_high_hint">Yalnızca Wi-Fi Aware eşleri</string>
+    <string name="cd_video">Video</string>
+    <string name="cd_save_video">Videoyu kaydet</string>
+    <string name="cd_share_video">Videoyu paylaş</string>
+    <string name="cd_play_video">Videoyu oynat</string>
+    <string name="cd_pause_video">Videoyu duraklat</string>
+    <string name="cd_mute">Sesi kapat</string>
+    <string name="cd_unmute">Sesi aç</string>
+    <string name="cd_switch_camera">Kamerayı değiştir</string>
+    <string name="camera_mode_photo">FOTOĞRAF</string>
+    <string name="camera_hint_hold">Fotoğraf için dokun · video için basılı tut</string>
+    <string name="camera_hint_lock">Kayda devam etmek için sağa kaydır</string>
+    <string name="media_tray_gallery">Galeri</string>
+    <string name="media_tray_gallery_hint">Fotoğraflar ve videolar</string>
+    <string name="media_tray_go_live">Canlı yayına geç</string>
+    <string name="media_tray_live_hint">Bu sohbete yayın yap</string>
+    <string name="media_tray_clip_hint">Kısa bir klip kaydet</string>
+    <string name="cd_retake_photo">Yeniden çek</string>
+    <string name="photo_capture_failed">Fotoğraf çekilemedi</string>
+    <string name="cd_shutter">Fotoğraf çek veya video kaydet</string>
+    <string name="cd_stop_recording">Kaydı durdur</string>
 </resources>

@@ -64,7 +64,7 @@ internal fun FormEdgeButton(
     enabled: Boolean = true,
 ) {
     EdgeButton(onClick = onClick, enabled = enabled, buttonSize = EdgeButtonSize.Medium) {
-        Text(label, maxLines = 1)
+        WearSwap(label) { Text(it, maxLines = 1) }
     }
 }
 

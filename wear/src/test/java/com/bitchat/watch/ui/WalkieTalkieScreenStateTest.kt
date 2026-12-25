@@ -78,7 +78,7 @@ class WalkieTalkieScreenStateTest {
         assertFalse(
             WearNotificationPolicy.shouldNotifyPrivateMessage(
                 senderPeerID = peerID,
-                senderIsSystem = false,
+                isAppNotice = false,
                 appInForeground = WearChatState.appInForeground,
                 openDmPeer = WearChatState.openDmPeer,
             )
@@ -95,7 +95,7 @@ class WalkieTalkieScreenStateTest {
         assertTrue(
             WearNotificationPolicy.shouldNotifyPrivateMessage(
                 senderPeerID = peerID,
-                senderIsSystem = false,
+                isAppNotice = false,
                 appInForeground = WearChatState.appInForeground,
                 openDmPeer = WearChatState.openDmPeer,
             )

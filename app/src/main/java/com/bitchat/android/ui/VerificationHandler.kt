@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import android.content.Context
@@ -20,9 +22,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
-import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 import com.bitchat.android.service.notifications.NotificationManager
+
+/** How scanning somebody's code went. */
+sealed interface QrScan {
+    /** Not a bitchat code, or one that was tampered with. */
+    data object NotACode : QrScan
+    data object Expired : QrScan
+    data object OwnCode : QrScan
+    data class NotConnected(val name: String) : QrScan
+
+    /** Asked their phone to prove that the code is theirs. */
+    data class Checking(val name: String) : QrScan
+    data class NoAnswer(val name: String) : QrScan
+    data class Verified(val name: String) : QrScan
+}
+
+/** Enough for a handshake and the answer over a slow link. */
+private const val QR_ANSWER_TIMEOUT_MS = 20_000L
 
 /**
  * Handles QR verification logic and state, extracted from ChatViewModel.
@@ -53,6 +71,15 @@ class VerificationHandler(
     private val lastInboundVerifyChallengeAt = ConcurrentHashMap<String, Long>()
     private val lastMutualToastAt = ConcurrentHashMap<String, Long>()
 
+    /** How the last scan went, for as long as the scanner is open. */
+    val qrScan: StateFlow<QrScan?> get() = _qrScan.asStateFlow()
+    private val _qrScan = MutableStateFlow<QrScan?>(null)
+    private var qrAnswerTimeout: Job? = null
+
+    /** Whose answer the scanner is waiting for. */
+    @Volatile
+    private var checkedPeerID: String? = null
+
     private fun refreshUnsentPendingState() {
         _hasUnsentPendingVerifications.value = pendingQRVerifications.values.any { !it.sent }
     }
@@ -80,14 +107,51 @@ class VerificationHandler(
         _verifiedFingerprints.value = current
     }
 
-    fun beginQRVerification(qr: VerificationService.VerificationQR): Boolean {
-        val targetNoise = qr.noiseKeyHex.lowercase()
-        val peerID = state.getConnectedPeersValue().firstOrNull { pid ->
-            val noiseKeyHex = meshService.getPeerInfo(pid)?.noisePublicKey?.hexEncodedString()?.lowercase()
-            noiseKeyHex == targetNoise
-        } ?: return false
+    /** Reads a scanned [code] and starts verifying the person it belongs to. See [qrScan]. */
+    fun scanQR(code: String) {
+        val qr = when (val scanned = VerificationService.readScannedQR(code)) {
+            VerificationService.ScannedQR.Invalid -> return report(QrScan.NotACode)
+            VerificationService.ScannedQR.Expired -> return report(QrScan.Expired)
+            is VerificationService.ScannedQR.Valid -> scanned.qr
+        }
+        val myNoiseHex = meshService.getStaticNoisePublicKey()?.hexEncodedString()
+        if (qr.noiseKeyHex.equals(myNoiseHex, ignoreCase = true)) return report(QrScan.OwnCode)
+        val name = qr.nickname.trim().ifEmpty { "anon" }
+        val peerID = connectedPeerWithKey(qr.noiseKeyHex) ?: return report(QrScan.NotConnected(name))
 
-        if (pendingQRVerifications.containsKey(peerID)) return true
+        report(QrScan.Checking(name))
+        checkedPeerID = peerID
+        beginQRVerification(peerID, qr)
+        qrAnswerTimeout = scope.launch {
+            delay(QR_ANSWER_TIMEOUT_MS)
+            // The question stays open: a late answer still counts.
+            _qrScan.compareAndSet(QrScan.Checking(name), QrScan.NoAnswer(name))
+        }
+    }
+
+    /** The scanner was closed, so what it said last is old news. */
+    fun clearQrScan() {
+        qrAnswerTimeout?.cancel()
+        checkedPeerID = null
+        _qrScan.value = null
+    }
+
+    private fun report(scan: QrScan) {
+        qrAnswerTimeout?.cancel()
+        checkedPeerID = null
+        _qrScan.value = scan
+    }
+
+    private fun connectedPeerWithKey(noiseKeyHex: String): String? =
+        state.getConnectedPeersValue().firstOrNull { pid ->
+            meshService.getPeerInfo(pid)?.noisePublicKey?.hexEncodedString().equals(noiseKeyHex, ignoreCase = true)
+        }
+
+    private fun beginQRVerification(peerID: String, qr: VerificationService.VerificationQR) {
+        // Asked again with a new nonce once an answer is overdue: the first question may be lost,
+        // and the other side does not answer the same one twice.
+        val asked = pendingQRVerifications[peerID]
+        if (asked != null && System.currentTimeMillis() - asked.startedAtMs < QR_ANSWER_TIMEOUT_MS) return
         val nonce = ByteArray(16)
         java.security.SecureRandom().nextBytes(nonce)
         val pending = PendingVerification(qr.noiseKeyHex, qr.signKeyHex, nonce, System.currentTimeMillis(), false)
@@ -105,7 +169,6 @@ class VerificationHandler(
             identityManager.cacheNoiseFingerprint(qr.noiseKeyHex, fp)
             identityManager.cachePeerNoiseKey(peerID, qr.noiseKeyHex)
         }
-        return true
     }
 
     fun sendPendingVerificationIfNeeded(peerID: String) {
@@ -169,6 +232,7 @@ class VerificationHandler(
             _verifiedFingerprints.value = current
 
             val name = resolvePeerDisplayNameForFingerprint(peerID)
+            if (peerID == checkedPeerID) report(QrScan.Verified(name))
             knownPeerName(peerID)?.let { identityManager.cacheFingerprintNickname(fp, it) }
             val noiseKeyHex = try {
                 meshService.getPeerInfo(peerID)?.noisePublicKey?.hexEncodedString()
@@ -276,10 +340,21 @@ class VerificationHandler(
         knownPeerName(peerID) ?: unknownPersonLabel(context)
 
     /**
+     * Keeps the [nickname] a group knows its member by, so that they have a name in a chat of their
+     * own too. Any name we already have for them wins.
+     */
+    fun rememberNameOf(fingerprint: String, nickname: String) {
+        val conversationID = ContactIdentityResolver.contactConversationIdForFingerprint(fingerprint) ?: return
+        if (nickname.isNotBlank() && knownPeerName(conversationID) == null) {
+            identityManager.cacheFingerprintNickname(fingerprint, nickname)
+        }
+    }
+
+    /**
      * Every source of a person's name in one order: what they announce now, what we saved about
      * them, and last the name on the messages they sent. Null when nobody told us one.
      */
-    private fun knownPeerName(peerID: String): String? {
+    internal fun knownPeerName(peerID: String): String? {
         fun String?.usable(): String? =
             this?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
 
@@ -312,10 +387,10 @@ class VerificationHandler(
         conversationIDs.firstNotNullOfOrNull {
             AppStateStore.privateConversationDisplayNames.value[it].usable()
         }?.let { return it }
-        val me = attempt { meshService.myPeerID }
+        val me = attempt { meshService.myPeerID }.orEmpty()
         return conversationIDs.firstNotNullOfOrNull { id ->
             state.privateChats.value[id].orEmpty().lastOrNull {
-                it.sender != "system" && it.senderPeerID != me && it.sender != state.nickname.value
+                !it.isAppNotice && !it.isFromSelf(me)
             }?.sender.usable()
         }
     }
@@ -341,11 +416,8 @@ class VerificationHandler(
     }
 
     private fun addVerificationSystemMessage(peerID: String, text: String) {
-        val msg = BitchatMessage(
-            sender = "system",
+        val msg = BitchatMessage.appNotice(
             content = text,
-            timestamp = Date(),
-            isRelay = false,
             isPrivate = true,
             senderPeerID = peerID
         )

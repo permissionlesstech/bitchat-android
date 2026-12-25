@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.res.stringResource
+import com.bitchat.android.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -29,6 +31,8 @@ internal data class ConversationPerson(
     val conversationID: String,
     /** Their id on the mesh right now, or null while they are not on it. */
     val meshPeerID: String?,
+    /** Of their mesh identity, or null while we do not know it. */
+    val fingerprint: String?,
     val name: String,
     /** [name], with the location channel in front for someone met in one. */
     val title: String,
@@ -52,6 +56,15 @@ internal data class ConversationPerson(
 ) {
     val color: Color
         @Composable get() = colorForPeer(identity, LocalPaperPalette.current)
+
+    /** How they are reached right now, in a few words. */
+    val reachability: String
+        @Composable get() = reachabilityDescription(
+            isConnected = isConnected && !isReachedOverNostr,
+            isReachableOverNostr = isReachedOverNostr,
+            isWifiAware = isWifiAware,
+            isDirect = isDirect
+        )
 
     /** A mesh session does not matter while Nostr carries the chat. */
     val hasFailedSession: Boolean
@@ -97,12 +110,13 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
 
     val isLocationContact = isNostrPeer && accountNostrPubkey == null
     val geohash = if (isLocationContact) GeohashConversationRegistry.get(peerID) ?: "geohash" else null
-    val name = remember(peerID, peerNicknames, contact, favoriteName, geohash) {
+    val unknownName = stringResource(R.string.unknown)
+    val name = remember(peerID, peerNicknames, contact, favoriteName, geohash, unknownName) {
         if (geohash != null) {
             GeohashAliasRegistry.get(peerID)?.takeIf(String::isNotEmpty)
                 ?.let { viewModel.displayNameForGeohashConversation(it, geohash) }
                 ?: peerNicknames[peerID]
-                ?: "Unknown"
+                ?: unknownName
         } else {
             val known = contact.displayName ?: favoriteName
             val account = accountNostrPubkey?.let { known ?: AccountNostrConversations.shortNpub(it) }
@@ -136,6 +150,7 @@ internal fun rememberConversationPerson(peerID: String, viewModel: ChatViewModel
     return ConversationPerson(
         conversationID = if (isGroup) peerID else contact.conversationID,
         meshPeerID = meshPeerID,
+        fingerprint = fingerprint,
         name = name,
         title = if (geohash != null) RtlBidiHelper.isolateLtr("#$geohash/@$name") else name,
         identity = (accountNostrPubkey ?: GeohashAliasRegistry.get(peerID)?.takeIf { isNostrPeer })

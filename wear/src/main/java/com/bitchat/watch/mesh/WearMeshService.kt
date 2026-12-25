@@ -131,6 +131,9 @@ class WearMeshService private constructor(private val context: Context) {
         override fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean =
             connectionManager.sendPacketToPeer(peerID, packet)
 
+        override suspend fun sendBulkToPeer(peerID: String, packet: BitchatPacket): Boolean =
+            connectionManager.sendBulkToPeer(peerID, packet)
+
         override fun sendPacketToLink(
             relayAddress: String,
             ingressLinkID: String,
@@ -249,7 +252,7 @@ class WearMeshService private constructor(private val context: Context) {
                 try { onPrivateMessage?.invoke(message) } catch (_: Exception) { }
                 true
             }
-            !SpamFilter.isLocalNotice(message) &&
+            !message.isAppNotice &&
                 SpamFilter.shared.shouldHide(message, SpamFilter.meshSenderKey(message)) -> false
             message.channel != null -> {
                 val channel = message.channel ?: return false

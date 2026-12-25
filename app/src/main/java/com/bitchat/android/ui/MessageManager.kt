@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
@@ -30,25 +31,12 @@ class MessageManager(private val state: ChatState) {
 
     // Log a system message into the main chat (visible to user)
     fun addSystemMessage(text: String) {
-        val sys = BitchatMessage(
-            sender = "system",
-            content = text,
-            timestamp = Date(),
-            isRelay = false
-        )
-        addMessage(sys)
+        addMessage(BitchatMessage.appNotice(text))
     }
     
     /** Adds a system message to whichever conversation the user is currently looking at. */
     fun addSystemMessageToActiveTimeline(content: String) {
-        addCommandReply(
-            BitchatMessage(
-                sender = "system",
-                content = content,
-                timestamp = Date(),
-                isRelay = false
-            )
-        )
+        addCommandReply(BitchatMessage.appNotice(content))
     }
 
     /** Local command feedback belongs to the conversation currently being viewed. */
@@ -193,7 +181,7 @@ class MessageManager(private val state: ChatState) {
             !forceRead &&
             !MessageReactionCodec.isReaction(message) &&
             selectedConversationID != conversationID &&
-            message.sender != state.getNicknameValue()
+            message.author == MessageAuthor.Other
         ) {
             val currentUnread = state.getUnreadPrivateMessagesValue().toMutableSet()
             currentUnread.add(conversationID)
@@ -374,6 +362,8 @@ class MessageManager(private val state: ChatState) {
             if (!isUnchangedDelivery(current, finalStatus)) {
                 updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                 state.setMessages(updatedMessages)
+                // The store too, or the next message to arrive would bring the old status back.
+                com.bitchat.android.services.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
             }
         }
 
@@ -390,6 +380,7 @@ class MessageManager(private val state: ChatState) {
                     channelMessagesList[channelMessageIndex] = channelMessagesList[channelMessageIndex].copy(deliveryStatus = finalStatus)
                     updatedChannelMessages[channel] = channelMessagesList
                     channelUpdated = true
+                    com.bitchat.android.services.AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
                 }
             }
         }
@@ -410,6 +401,12 @@ class MessageManager(private val state: ChatState) {
         state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
     }
 
+    /** Drop what people who are blocked by now said in the public #mesh timeline. */
+    fun removeBlockedPublicMessages() {
+        com.bitchat.android.services.AppStateStore.forgetBlockedPublicMessages()
+        state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
+    }
+
     // Remove a message from all locations (main timeline, private chats, channels)
     fun removeMessageById(messageID: String) {
         // Main timeline
@@ -419,6 +416,7 @@ class MessageManager(private val state: ChatState) {
             if (idx >= 0) {
                 list.removeAt(idx)
                 state.setMessages(list)
+                com.bitchat.android.services.AppStateStore.removePublicMessage(messageID)
             }
         }
         // Private chats
@@ -452,7 +450,10 @@ class MessageManager(private val state: ChatState) {
                     changed = true
                 }
             }
-            if (changed) state.setChannelMessages(chans)
+            if (changed) {
+                state.setChannelMessages(chans)
+                com.bitchat.android.services.AppStateStore.removeChannelMessage(messageID)
+            }
         }
     }
     

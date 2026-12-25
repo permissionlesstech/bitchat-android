@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu ادائیگی</string>
     <string name="cashu_copy_token">ٹوکن کاپی کرو</string>
     <string name="cashu_redeem_wallet">والٹ وچ وصول کرو</string>
-    <string name="cashu_redeem_web">ویب تے وصول کرو</string>
+    <string name="cashu_no_wallet_title">کوئی Cashu والٹ نہیں لبھیا</string>
+    <string name="cashu_no_wallet_message">Cashu نال چلن والی والٹ ایپ انسٹال کرو، یا ٹوکن کاپی کر کے کتے ہور وصول کرو۔ جیہدے کول ٹوکن ہووے، اوہ ایہنوں خرچ کر سکدا اے۔</string>
     <string name="cashu_ticket_label">ای کیش</string>
     <string name="nickname_hint">عرفی ناں</string>
     <string name="channel_password_hint">پاس ورڈ</string>
@@ -81,6 +82,7 @@
     <string name="group_cannot_demote_creator">گروپ بناؤن والا ہمیشہ ایڈمن رہندا اے</string>
     <string name="group_unavailable">ایہہ نجی گروپ دستیاب نئیں</string>
     <string name="group_send_failed">سنیہا انکرپٹ نئیں ہو سکیا</string>
+    <string name="group_message_too_long">نئیں گھلیا: نجی گروپ لئی سنیہا بہت لما اے</string>
     <string name="message_not_delivered_retry">نئیں پہنچیا · دوبارہ کوشش لئی ٹیپ کرو</string>
     <string name="media_retry_file_gone">دوبارہ نئیں بھیجیا جا سکدا: فائل ہُن ایس فون تے نئیں اے۔</string>
     <string name="group_message_not_delivered">نئیں پہنچیا</string>
@@ -95,14 +97,24 @@
     </plurals>
     <string name="crew_alert_sos">%1$s نے SOS بھیجیا اے</string>
     <string name="crew_alert_need_help">%1$s نوں مدد چاہیدی اے</string>
-    <string name="crew_alert_share_to_see">راہ ویکھن لئی اپنی لوکیشن شیئر کرو۔</string>
+    <string name="crew_alert_show_position">راہ ویکھن لئی میری جگہ وکھاؤ</string>
+    <string name="crew_show_position">میری جگہ وکھاؤ</string>
+    <string name="crew_show_position_note">صرف ایس فون تے۔ شیئر نئیں ہوندی۔</string>
+    <string name="crew_offer_share_title">اپنی لوکیشن شیئر کرنی اے؟</string>
+    <string name="crew_offer_share_text">تاں جے #%1$s تہانوں لبھ سکے۔ تُسی کدی وی روک سکدے او۔</string>
+    <string name="crew_offer_share_confirm">شیئر کرو</string>
+    <string name="crew_location_needs_precise">ٹھیک لوکیشن چاہیدی اے۔</string>
     <string name="crew_alert_battery">بیٹری %1$d%%</string>
     <string name="crew_compass">قطب نما</string>
     <string name="cd_crew_compass">قطب نما، ریڈار نوں تہاڈے فون دے نال گھماؤندا اے</string>
-    <string name="crew_radar_one_pin">صرف %1$s شیئر کر رہے نیں۔ فاصلے ویکھن لئی اپنی وی شیئر کرو۔</string>
+    <string name="crew_radar_one_pin">صرف %1$s شیئر کر رہے نیں۔</string>
     <string name="crew_radar_center_local">مرکز تُسی او · شیئر نئیں ہو رہی</string>
     <string name="crew_radar_center_member">%1$s توں فاصلے</string>
     <string name="crew_radar_center_middle">مرکز ٹولی دے وچکار</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="one">%1$d بندہ شیئر کر رہیا اے</item>
+        <item quantity="other">%1$d بندے شیئر کر رہے نیں</item>
+    </plurals>
     <string name="crew_radar_no_pins">حالے کوئی وی شیئر نئیں کر رہیا۔</string>
     <string name="crew_radar_no_other_pins">حالے کوئی ہور شیئر نئیں کر رہیا۔</string>
     <string name="cd_crew_radar_summary">ٹولی ریڈار۔ %1$s</string>
@@ -193,12 +205,19 @@
     <string name="cd_messages_unread">سنیہے، کجھ نئیں پڑھے گئے</string>
     <string name="profile_title">پروفائل</string>
     <string name="person_mute">خاموش کرو</string>
+    <string name="person_muted">خاموش اے</string>
+    <string name="person_message">سنیہا</string>
+    <string name="person_groups_in_common">سانجھے گروپ</string>
+    <string name="shared_media_title">سانجھا کیتا</string>
+    <string name="shared_media_all">سارے %1$d</string>
+    <string name="shared_media_photos">فوٹواں</string>
+    <string name="shared_media_files">فائلاں</string>
     <string name="person_block">بلاک کرو</string>
     <string name="person_unblock">بلاک ہٹاؤ</string>
     <string name="person_unblock_title">%1$s دا بلاک ہٹاؤنا اے؟</string>
     <string name="person_unblock_text">تہانوں اوہناں دے سنیہے دوبارہ ملن لگ پین گے۔</string>
     <string name="person_block_title">%1$s نوں بلاک کرنا اے؟</string>
-    <string name="person_block_text">تہانوں اوہناں دے سنیہے نئیں ملن گے۔ بلاک ہٹاؤن لئی سنیہیاں وچ اوہناں تے ٹیپ کرو۔</string>
+    <string name="person_block_text">تہانوں اوہناں دے سنیہے نئیں ملن گے۔ تسیں سیٹنگاں وچ بلاک ہٹا سکدے او۔</string>
     <string name="command_clear">ایہہ چیٹ صاف کرو</string>
     <string name="command_clear_next">ایہہ چیٹ صاف کرن لئی بھیجو</string>
     <string name="command_hug">کسے نوں جپھی پاؤ</string>
@@ -222,6 +241,8 @@
     <string name="command_pass_next">نواں پاس ورڈ لکھو، فیر بھیجو</string>
     <string name="erase_everything">سب کجھ مٹاؤ</string>
     <string name="chat_empty_mesh">حالے نیڑے کوئی نئیں</string>
+    <string name="chat_empty_mesh_next">نیڑے کسے نوں bitchat کھولن لئی آکھو، یا کسے چینل وچ انٹرنیٹ راہیں گل کرو۔</string>
+    <string name="chat_empty_mesh_channels">چینل کھولو</string>
     <string name="chat_empty">حالے کوئی سنیہا نئیں</string>
     <string name="chat_empty_private">سلام آکھو</string>
     <string name="channels_nearby">Bluetooth</string>
@@ -229,6 +250,23 @@
     <string name="channels_teleport_subtitle">نقشے تے تھاں چُنو یا geohash لکھو</string>
 
     <string name="skip">ہُن نئیں</string>
+    <string name="first_hop_hi">سلام</string>
+    <string name="first_hop_reply">سلام!</string>
+    <string name="first_hop_hops">4 ہاپ ✓✓</string>
+    <string name="first_hop_send_title">سگنل نئیں؟\nفیر وی سلام آکھو۔</string>
+    <string name="first_hop_send_body">انٹرنیٹ توں بغیر وی bitchat چلدا اے۔</string>
+    <string name="first_hop_send_keep_holding">بٹن بھرن تک دبا کے رکھو۔</string>
+    <string name="first_hop_sending">اک فون توں دوجے فون تیکر جا رہیا اے۔</string>
+    <string name="first_hop_send_action">گھلن لئی دبا کے رکھو</string>
+    <string name="first_hop_delivered_title">انٹرنیٹ توں بغیر\nاپڑ گیا۔</string>
+    <string name="first_hop_delivered_body">تہاڈے آلے دوالے دے فوناں نے ایہنوں اگے پہنچایا۔</string>
+    <string name="first_hop_next">اگلا</string>
+    <string name="first_hop_name_title">لوک تہانوں کیہ آکھ کے بلاون؟</string>
+    <string name="first_hop_name_body">نہ فون نمبر، نہ اکاؤنٹ۔</string>
+    <string name="first_hop_name_action">ایہہ میں آں</string>
+    <string name="first_hop_live_title">ہُن سچی مچی ازماؤ</string>
+    <string name="first_hop_live_body">bitchat تہاڈے آلے دوالے دے فون لبھن لئی Bluetooth ورتدا اے۔</string>
+    <string name="first_hop_live_action">نیڑے دی چیٹ چالو کرو</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">سنیہے: %1$d · لوک: %2$d</string>
@@ -289,8 +327,8 @@
     <string name="cd_delivery_partial">سنیہا جا رہیا اے، %2$d وچوں %1$d حصے پہنچ گئے</string>
     <string name="a11y_incoming_message">%1$s دا نواں سنیہا: %2$s</string>
     <string name="a11y_incoming_voice_message">آواز والا سنیہا</string>
-    <string name="offline_not_in_mesh">آف لائن · میش وچ نئیں</string>
-    <string name="offline_reachable_via_nostr">میش توں آف لائن · Nostr دستیاب</string>
+    <string name="offline_not_in_mesh">نیڑے نئیں</string>
+    <string name="offline_reachable_via_nostr">انٹرنیٹ راہیں</string>
     <string name="delete">مٹاؤ</string>
     <string name="clear">صاف کرو</string>
     <string name="loading_conversations">نجی گلاں باتاں لوڈ ہو رہیاں نیں…</string>
@@ -370,15 +408,12 @@
     <string name="wipe_incomplete_retrying">مٹ رہیا اے…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 فائل ملی</string>
-    <string name="file_viewer_open_save">📂 کھولو / سیو کرو</string>
-    <string name="pick_image">تصویر چُنو</string>
     <string name="cd_save_current_image">موجودہ تصویر سیو کرو</string>
+    <string name="cd_share_photo">تصویر شیئر کرو</string>
     <string name="cd_close">بند کرو</string>
-    <string name="toast_image_saved">تصویر ڈاؤن لوڈز وچ سیو ہو گئی</string>
-    <string name="toast_failed_to_save_image">تصویر سیو نئیں ہو سکی</string>
+    <string name="toast_saved_to_downloads">ڈاؤن لوڈز وچ سیو ہو گیا</string>
+    <string name="toast_not_saved">سیو نئیں ہویا۔ فیر کوشش کرو۔</string>
     <string name="cd_image_index_of">تصویر، %2$d وچوں %1$d</string>
-    <string name="cd_pick_file">فائل چُنو</string>
 
     <!-- About sheet -->
     <string name="about_tagline">اپنی ٹولی دی گپ شپ</string>
@@ -442,7 +477,6 @@
     <string name="about_debug_settings">ڈی بگ سیٹنگاں</string>
     <string name="about_footer">اوپن سورس • پرائیویسی پہلاں • غیر مرکزی</string>
     <string name="close_plain">بند کرو</string>
-    <string name="cancel_lower">منسوخ کرو</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">bitchat شیئر کرو</string>
@@ -460,13 +494,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">شیئر لئی تیار • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • %2$d%% ڈاؤن لوڈ ہو گیا</string>
-    <string name="prepare_apk_source_installed">شیئر ہون والی فائل: ایہہ انسٹال ہویا APK</string>
-    <string name="prepare_apk_source_installed_arm64">شیئر ہون والی فائل: ایہہ انسٹال ہویا APK • صرف ARM64 ڈیوائساں</string>
-    <string name="prepare_apk_source_downloaded">شیئر ہون والی فائل: ڈاؤن لوڈ کیتا تصدیق شدہ یونیورسل APK</string>
-    <string name="prepare_apk_update_available">ورژن %1$s دستیاب اے۔ تُسی ایہو APK شیئر کردے رہ سکدے او یا اپ ڈیٹ ڈاؤن لوڈ کر سکدے او۔</string>
+    <string name="prepare_apk_source_installed">ایس فون دا ورژن</string>
+    <string name="prepare_apk_source_installed_arm64">ایس فون دا ورژن، صرف نویں فوناں لئی</string>
+    <string name="prepare_apk_source_downloaded">ڈاؤن لوڈ کیتا ورژن، ہر فون لئی</string>
+    <string name="prepare_apk_update_available">ورژن %1$s دستیاب اے۔ تُسی ایہو ورژن شیئر کردے رہ سکدے او یا اپ ڈیٹ ڈاؤن لوڈ کر سکدے او۔</string>
     <string name="prepare_apk_update_warning">نواں ورژن دستیاب اے</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">یونیورسل APK ڈاؤن لوڈ کرو</string>
+    <string name="prepare_apk_get_universal">ہر فون لئی ورژن ڈاؤن لوڈ کرو</string>
     <string name="prepare_apk_retry">دوبارہ ڈاؤن لوڈ کرو</string>
     <string name="prepare_apk_status_downloading">ڈاؤن لوڈ ہو رہیا اے… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -478,10 +512,10 @@
     <string name="prepare_apk_phase_verifying_signature">دستخط دی تصدیق ہو رہی اے…</string>
     <string name="prepare_apk_stop">ڈاؤن لوڈ روکو</string>
     <string name="prepare_apk_button_delete">مٹاؤ</string>
-    <string name="prepare_apk_dialog_title">یونیورسل APK ڈاؤن لوڈ کرنا اے؟</string>
-    <string name="prepare_apk_update_dialog_title">نواں یونیورسل APK ڈاؤن لوڈ کرنا اے؟</string>
-    <string name="prepare_apk_dialog_message_unknown_size">ایہدے نال مقرر ذریعے توں تصدیق شدہ یونیورسل APK ڈاؤن لوڈ ہووے گا۔ ایہہ صرف اک وار کرنا اے۔</string>
-    <string name="prepare_apk_update_dialog_message">ورژن %1$s GitHub تے دستیاب اے (%2$d MB)۔ ڈاؤن لوڈ دے دوران وی تُسی موجودہ APK شیئر کر سکدے او۔</string>
+    <string name="prepare_apk_dialog_title">ایپ ڈاؤن لوڈ کرنی اے؟</string>
+    <string name="prepare_apk_update_dialog_title">نواں ورژن ڈاؤن لوڈ کرنا اے؟</string>
+    <string name="prepare_apk_dialog_message_unknown_size">bitchat دا اوہ ورژن ڈاؤن لوڈ ہووے گا جیہڑا ہر فون تے چلدا اے۔ ایہہ صرف اک واری کرنا پیندا اے۔</string>
+    <string name="prepare_apk_update_dialog_message">ورژن %1$s GitHub تے دستیاب اے (%2$d MB)۔ ڈاؤن لوڈ دے دوران وی تُسی موجودہ ورژن شیئر کر سکدے او۔</string>
     <string name="prepare_apk_dialog_confirm">ڈاؤن لوڈ کرو</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -489,31 +523,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s نے عارضی طور تے درخواستاں محدود کر دتیاں نیں۔ بعد وچ دوبارہ کوشش کرو۔</string>
-    <string name="prepare_apk_error_no_universal">%1$s تے حالے یونیورسل APK موجود نئیں۔</string>
+    <string name="prepare_apk_error_no_universal">%1$s اُتے ہن ایپ ڈاؤن لوڈ لئی دستیاب نئیں۔</string>
     <string name="prepare_apk_error_http">%1$s توں ڈاؤن لوڈ ناکام: HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">ڈاؤن لوڈ ناکام رہیا۔ دوبارہ کوشش کرو۔</string>
     <string name="prepare_apk_error_storage_needed">سٹوریج گھٹ اے: %1$s MB چاہیدی اے، %2$s MB خالی اے۔</string>
-    <string name="prepare_apk_error_no_sources">APK ڈاؤن لوڈ دا کوئی ذریعہ مقرر نئیں۔</string>
     <string name="prepare_apk_error_tor_connecting">Tor حالے جڑ رہیا اے۔ جدوں تیار ہو جاوے، دوبارہ کوشش کرو۔</string>
-    <string name="prepare_apk_error_no_url">%1$s تے APK دا کوئی کم دا URL نئیں۔</string>
     <string name="prepare_apk_error_unreachable">%1$s نال رابطہ نئیں ہو سکیا۔</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s نے اک غیر محفوظ URL ول بھیج دتا۔</string>
     <string name="prepare_apk_error_resume_rejected">%1$s نے سیو کیتی تھاں توں ڈاؤن لوڈ جاری رکھن توں انکار کر دتا۔ اگلی کوشش وچ ڈاؤن لوڈ شروع توں ہووے گا۔</string>
     <string name="prepare_apk_error_incomplete">%1$s توں ڈاؤن لوڈ پورا ہون توں پہلاں رک گیا۔ اوتھوں ای جاری رکھیا جا سکدا اے۔</string>
     <string name="prepare_apk_error_invalid_resume">%1$s نے ڈاؤن لوڈ جاری رکھن دا غلط جواب دتا۔ اگلی کوشش وچ ڈاؤن لوڈ شروع توں ہووے گا۔</string>
-    <string name="prepare_apk_error_untrusted_key">%1$s توں ملے APK تے bitchat دی بھروسے والی ریلیز کنجی دے دستخط نئیں نیں۔</string>
-    <string name="prepare_apk_error_not_universal">%1$s نے یونیورسل APK دی تھاں کسے خاص آرکیٹیکچر دا APK دتا۔</string>
-    <string name="prepare_apk_error_apk_unreadable">ڈاؤن لوڈ کیتا APK پڑھیا نئیں جا سکیا۔</string>
-    <string name="prepare_apk_error_not_bitchat">ڈاؤن لوڈ کیتی فائل bitchat دا APK نئیں اے۔</string>
-    <string name="prepare_apk_error_no_version">ڈاؤن لوڈ کیتے APK وچ ورژن دی جانکاری نئیں اے۔</string>
+    <string name="prepare_apk_error_untrusted_key">%1$s دی فائل اُتے bitchat دے دستخط نئیں۔</string>
+    <string name="prepare_apk_error_unusable">ڈاؤن لوڈ کیتی فائل ورتی نئیں جا سکدی۔</string>
     <string name="prepare_apk_error_source_failed">%1$s توں ڈاؤن لوڈ ناکام رہیا۔</string>
-    <string name="prepare_apk_error_all_sources">APK دے سارے مقرر ذریعے ناکام رہے۔</string>
-    <string name="prepare_apk_delete_confirm">سیو کیتا APK مٹاؤنا اے؟</string>
+    <string name="prepare_apk_error_all_sources">ایپ ڈاؤن لوڈ نئیں ہو سکی۔ بعد وچ فیر کوشش کرو۔</string>
+    <string name="prepare_apk_delete_confirm">ڈاؤن لوڈ کیتی ایپ مٹانی اے؟</string>
     <string name="prepare_apk_delete_message">ایہدے نال تقریباً %1$d MB تھاں خالی ہووے گی۔</string>
     <string name="prepare_apk_download_interrupted">ڈاؤن لوڈ رک گیا</string>
     <string name="prepare_apk_download_cancelled">ڈاؤن لوڈ منسوخ ہو گیا</string>
-    <string name="apk_download_notification_title">یونیورسل APK ڈاؤن لوڈ ہو رہیا اے</string>
-    <string name="apk_download_channel_name">APK ڈاؤن لوڈ</string>
+    <string name="apk_download_notification_title">bitchat ڈاؤن لوڈ ہو رہی اے</string>
+    <string name="apk_download_channel_name">ایپ ڈاؤن لوڈز</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">ہاٹ سپاٹ راہیں شیئر کرو</string>
@@ -525,9 +554,9 @@
     <string name="hotspot_disconnect_confirm">کنکشن توڑ کے شروع کرو</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">سدھا Wi-Fi Aware</string>
-    <string name="cd_direct_bluetooth">سدھا Bluetooth</string>
-    <string name="cd_routed_mesh">میش راہیں</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi راہیں نیڑے</string>
+    <string name="cd_direct_bluetooth">Bluetooth راہیں نیڑے</string>
+    <string name="cd_routed_mesh">دوجے فوناں راہیں نیڑے</string>
     <string name="cd_open_map">نقشہ کھولو</string>
     <string name="cd_remove_bookmark">بُک مارک ہٹاؤ</string>
     <string name="notification_action_quit_bitchat">bitchat بند کرو</string>
@@ -542,7 +571,6 @@
     <string name="cd_cancel">منسوخ کرو</string>
     <string name="cd_link">لنک</string>
     <string name="cd_record_voice">وائس نوٹ ریکارڈ کرو</string>
-    <string name="cd_pick_media">میڈیا چُنو</string>
 
     <string name="image_unavailable">تصویر دستیاب نئیں</string>
     <string name="remote_media_photo">تصویر</string>
@@ -565,8 +593,6 @@
     <string name="unknown">نامعلوم</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">ایس سنیہے یا یوزر لئی عمل چُنو</string>
-    <string name="choose_action_user">ایس یوزر لئی عمل چُنو</string>
     <string name="action_reply_title">جواب دیو</string>
     <string name="reply_banner_title">\@%1$s نوں جواب</string>
     <string name="cd_cancel_reply">جواب منسوخ کرو</string>
@@ -577,13 +603,13 @@
     <string name="reply_preview_photo">تصویر</string>
     <string name="reply_preview_voice">آواز والا سنیہا</string>
     <string name="reply_preview_file">فائل</string>
+    <string name="reply_preview_video">ویڈیو</string>
     <string name="action_save_photo_title">تصویر سیو کرو</string>
+    <string name="action_save_file_title">فائل سیو کرو</string>
+    <string name="action_view_profile">پروفائل ویکھو</string>
     <string name="action_copy_message_title">سنیہا کاپی کرو</string>
-    <string name="action_copy_message_subtitle">ایہہ سنیہا کلپ بورڈ تے کاپی کرو</string>
     <string name="action_block_title">%1$s نوں بلاک کرو</string>
-    <string name="action_block_subtitle">ایس یوزر دے سارے سنیہے بلاک کرو</string>
     <string name="action_private_message_title">%1$s نوں سنیہا بھیجو</string>
-    <string name="action_private_message_subtitle">نجی سنیہا بھیجو</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">چینل</string>
@@ -598,14 +624,12 @@
     <string name="section_on_location">ایسے تھاں موجود</string>
     <string name="section_teleported_in">ٹیلی پورٹ ہو کے آئے</string>
 
-    <string name="location_permission_denied">لوکیشن دی اجازت نئیں دتی گئی۔ لوکیشن چینل ورتن لئی سیٹنگاں وچ اجازت دیو۔</string>
 
     <string name="finding_nearby_channels">نیڑے دے چینل لبھ رہے نیں…</string>
     <string name="bookmarked">بُک مارک کیتے</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">ٹیلی پورٹ</string>
     <string name="disable_location_services">لوکیشن تک رسائی ہٹاؤ</string>
-    <string name="enable_location_services">لوکیشن سروسز چالو کرو</string>
     <string name="location_level_block">بلاک</string>
     <string name="location_level_neighborhood">محلہ</string>
     <string name="location_level_city">شہر</string>
@@ -713,7 +737,7 @@
     <string name="place_feed_picker_bookmarks">بُک مارک کیتے</string>
     <string name="place_feed_picker_custom">کوئی وی geohash</string>
     <string name="place_feed_picker_invalid">ایہہ geohash ٹھیک نئیں</string>
-    <string name="place_feed_picker_open">کھولو</string>
+    <string name="action_open">کھولو</string>
     <string name="place_feed_enable_location">میری لوکیشن ورتو</string>
     <string name="place_feed_enable_location_desc">ایسے ڈیوائس تے رہندی اے</string>
     <string name="place_feed_settings_title">سیٹنگاں</string>
@@ -804,6 +828,7 @@
     <string name="verify_tab_my_qr">میرا QR</string>
     <string name="verify_tab_scan">سکین</string>
     <string name="verify_my_qr_title">میری تصدیق لئی سکین کرو</string>
+    <string name="qr_enlarge">وڈا کرن لئی ٹیپ کرو</string>
     <string name="verify_scan_prompt_friend">کسے ہور دا QR سکین کرو</string>
     <string name="verify_scan_someone">کسے ہور دا QR سکین کرو</string>
     <string name="verify_remove">تصدیق ہٹاؤ</string>
@@ -844,23 +869,13 @@
     <string name="debug_role_client">کلائنٹ دے طور تے (اسیں جڑدے آں)</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">لوکیشن سروسز چاہیدیاں نیں</string>
-    <string name="background_location_settings_tip">اگلی سکرین تے “ہر ویلے اجازت دیو” چُنو۔</string>
     <string name="open_location_settings">لوکیشن سیٹنگاں کھولو</string>
-    <string name="location_services_unavailable">لوکیشن سروسز دستیاب نئیں</string>
-    <string name="enable_bluetooth">Bluetooth چالو کرو</string>
-    <string name="bluetooth_not_supported">Bluetooth سپورٹ نئیں</string>
-    <string name="continue_btn">جاری رکھو</string>
-    <string name="initializing_mesh_network">میش نیٹ ورک شروع ہو رہیا اے</string>
     <string name="setup_not_complete">سیٹ اپ پورا نئیں ہویا</string>
     <string name="try_again">دوبارہ کوشش کرو</string>
     <string name="open_settings">سیٹنگاں کھولو</string>
-    <string name="grant_permissions">اجازتاں دیو</string>
     <string name="you_suffix">" (تُسی)"</string>
     <string name="type_a_message_placeholder">سنیہا لکھو…</string>
     <string name="mention">ذکر کرو</string>
-    <string name="media_type_image">تصویر</string>
-    <string name="media_type_file">فائل</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">%1$s ردعمل دتا</string>
@@ -887,20 +902,6 @@
     <string name="cd_pause_voice">روکو</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">کوئی ٹریکنگ نئیں۔ Bluetooth چیٹاں آف لائن رہندیاں نیں؛ geohash چیٹاں انٹرنیٹ ورتدیاں نیں۔</string>
-    <string name="location_privacy_note">bitchat تہاڈی لوکیشن کدے ٹریک نئیں کردا۔</string>
-    <string name="perm_granted">اجازت مل گئی</string>
-    <string name="perm_nearby_devices_desc">Bluetooth راہیں نیڑے دے لوکاں نال چیٹ کرو۔</string>
-    <string name="perm_location_desc">Bluetooth ڈیوائساں لبھن لئی Android نوں ایہدی لوڑ اے۔</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi راہیں نیڑے دے لوکاں نال چیٹ کرو۔</string>
-    <string name="perm_background_location_desc">ایپ بند ہووے تاں وی لوکاں نوں لبھو۔</string>
-    <string name="perm_notifications_desc">نجی سنیہا آوے تاں پتا لگ جاوے۔</string>
-    <string name="perm_background_activity_desc">ایپ بند ہووے تاں وی میش کنکشن قائم رکھو۔</string>
-    <string name="perm_type_nearby_devices">نیڑے دیاں ڈیوائساں</string>
-    <string name="perm_type_precise_location">درست لوکیشن</string>
-    <string name="perm_type_background_location">بیک گراؤنڈ لوکیشن</string>
-    <string name="perm_type_notifications">اطلاعاں</string>
-    <string name="perm_type_background_activity">بیک گراؤنڈ سرگرمی</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">چینل دا پاس ورڈ لکھو</string>
@@ -910,7 +911,7 @@
     <string name="cancel">منسوخ کرو</string>
     <string name="tor_not_available_in_this_build">ایپ دے ایس بلڈ وچ Tor دستیاب نئیں</string>
     <string name="checking">جانچ ہو رہی اے…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK تیار نئیں۔ پہلاں اوہنوں تیار کرو۔</string>
+    <string name="apk_not_ready_please_prepare_it_first">ایپ حالے شیئر کرن لئی تیار نئیں۔ پہلاں اوہنوں ڈاؤن لوڈ کرو۔</string>
 
     <!-- Plurals -->
 
@@ -919,7 +920,6 @@
         <item quantity="other">%d بندے</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth چالو رکھنا چنگا اے</string>
     <string name="about_language">بولی</string>
     <string name="about_app_language">ایپ دی بولی</string>
     <string name="about_system_default">سسٹم ڈیفالٹ</string>
@@ -940,6 +940,8 @@
     <string name="walkie_title">واکی ٹاکی</string>
     <string name="cd_open_walkie">واکی ٹاکی کھولو</string>
     <string name="walkie_nearby_count">نیڑے: %1$d</string>
+    <string name="walkie_online_count">آن لائن: %1$d</string>
+    <string name="walkie_nearby_and_online_count">نیڑے: %1$d · آن لائن: %2$d</string>
     <string name="walkie_hold_to_talk">دبا کے رکھو تے بولو</string>
     <string name="walkie_on_air">آن ایئر</string>
     <string name="walkie_recording">ریکارڈ ہو رہیا اے</string>
@@ -958,9 +960,31 @@
     <string name="walkie_a11y_next_channel">اگلا چینل</string>
     <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
     <string name="walkie_alone_title">حالے کوئی رینج وچ نئیں</string>
+    <string name="walkie_alone_hint">نیڑے کسے نوں bitchat کھولن لئی آکھو۔ اوہدے نظر آندیاں ای تُسی گل کر سکدے او۔</string>
+    <string name="nearby_card_title">نیڑے دی گل بات چالو کرو</string>
+    <string name="nearby_card_body">بلوٹوتھ راہیں آلے دوالے دے لوکاں نوں سنیہا گھلو۔ انٹرنیٹ دی لوڑ نہیں۔</string>
+    <string name="nearby_card_location_note">بلوٹوتھ آلے لبھن لئی Android نوں مقام تک رسائی وی چاہیدی اے۔ bitchat کدے وی تہاڈا پِچھا نہیں کردا۔</string>
+    <string name="nearby_off">نیڑے دی گل بات بند اے</string>
+    <string name="nearby_bluetooth_off">بلوٹوتھ بند اے</string>
+    <string name="nearby_location_off">مقام بند اے</string>
+    <string name="turn_on">چالو کرو</string>
+    <string name="location_use_precise">ٹھیک ٹھیک مقام ورتو</string>
+    <string name="location_approximate_desc">مقام اندازے نال اے، ایس لئی نکے چینل غلط ہو سکدے نیں۔</string>
+    <string name="not_now">ہُن نہیں</string>
+    <string name="prompt_notifications">کیہ تسیں جاننا چاہندے او جدوں %1$s جواب دیوے؟</string>
+    <string name="prompt_notifications_group">کیہ تسیں جاننا چاہندے او جدوں کوئی %1$s وچ لکھے؟</string>
+    <string name="prompt_notifications_messages">کیہ تسیں جاننا چاہندے او جدوں %1$s تہانوں سنیہا گھلے؟</string>
+    <string name="prompt_notifications_mentions">کیہ تسیں جاننا چاہندے او جدوں کوئی تہاڈا ذکر کرے؟</string>
+    <string name="prompt_notifications_crew">کیہ تسیں جاننا چاہندے او جدوں %1$s وچ کسے نوں مدد چاہیدی ہووے؟</string>
+    <string name="prompt_background_activity">bitchat بند ہون تے وی رابطے وچ رہو؟</string>
+    <string name="location_find_chats_desc">آلے دوالے دیاں گلاں باتاں لبھو</string>
+    <string name="permissions_title">اجازتاں</string>
+    <string name="permission_settings_hint">اجازتاں تے ٹیپ کرو، فیر %1$s</string>
+    <string name="notifications_off">نوٹیفکیشن بند نیں</string>
+    <string name="background_restricted">بند ہون تے Android bitchat نوں روک سکدا اے</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">میش پُل</string>
-    <string name="about_mesh_bridge_desc">نیڑے دے وکھو وکھ میش انٹرنیٹ راہیں جوڑدا اے تے آف لائن پیئراں نوں لوکیشن چینلاں لئی انٹرنیٹ دیندا اے</string>
+    <string name="about_mesh_bridge_desc">نیڑے دے فوناں دے گروپاں نوں انٹرنیٹ راہیں جوڑدا اے تے بغیر انٹرنیٹ والے فوناں نوں لوکیشن چینل ورتن دیندا اے</string>
     <string name="about_mesh_bridge_cell">ملاپ دا خانہ: %1$s</string>
     <string name="about_mesh_bridge_no_cell">حالے ملاپ دا کوئی خانہ نئیں — لوکیشن دی اجازت یا نیڑے پُل والا کوئی پیئر چاہیدا اے</string>
     <string name="bridge_people_section_title">پُل دے پار</string>
@@ -970,6 +994,21 @@
     <string name="bridge_scope_nearby_only">صرف نیڑے</string>
     <string name="cd_bridged_message">میش پُل دے پار توں آیا</string>
     <string name="cd_bridged_peers">پُل دے پار لوک: %1$d</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">bitchat ڈاؤن لوڈ کرو</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">انٹرنیٹ دی لوڑ نہیں</string>
+    <string name="hotspot_page_steps_title">ڈاؤن لوڈ توں بعد</string>
+    <string name="hotspot_page_step_1_title">فائل کھولو</string>
+    <string name="hotspot_page_step_1_body">ایہہ تہاڈے براؤزر دے ڈاؤن لوڈز وچ اے۔</string>
+    <string name="hotspot_page_step_2_title">جے Android پُچھے تاں اجازت دیو</string>
+    <string name="hotspot_page_step_2_body">اپنے براؤزر لئی “نامعلوم ذرائع توں انسٹال کرو” چالو کرو۔</string>
+    <string name="hotspot_page_step_3_title">انسٹال والے بٹن تے ٹیپ کرو</string>
+    <string name="hotspot_page_step_3_body">فیر bitchat کھولو تے سلام آکھو۔</string>
+    <string name="hotspot_page_note_title">bitchat پہلاں توں اے؟</string>
+    <string name="hotspot_page_note_body">شاید پہلاں اوہنوں ان انسٹال کرنا پوے۔ ایس نال اوہدے سنیہے مٹ جان گے۔</string>
+    <string name="hotspot_page_apk_missing">APK فائل نئیں لبھی</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">bitchat شیئر کرو</string>
@@ -1005,10 +1044,152 @@
     <string name="hotspot_instructions_2">اپنی ڈیوائس تے ویب براؤزر کھولو</string>
     <string name="hotspot_instructions_3">اُتے دتا URL کھولو یا QR کوڈ سکین کرو</string>
     <string name="hotspot_instructions_4">“Download bitchat” تے ٹیپ کرو</string>
-    <string name="hotspot_instructions_5">ڈاؤن لوڈ کیتا APK انسٹال کرو</string>
+    <string name="hotspot_instructions_5">ڈاؤن لوڈ کیتی ایپ انسٹال کرو</string>
     <string name="hotspot_error_title">خرابی</string>
     <string name="cd_cancel_recording">ریکارڈنگ منسوخ کرو</string>
-    <string name="voice_slide_to_cancel">سلائیڈ کر کے منسوخ کرو</string>
     <string name="voice_live_label">لائیو</string>
     <string name="file_too_large_to_send">%1$s نئیں بھیجیا جا سکدا: فائل بہت وڈی اے (%2$d MB، ودھ توں ودھ %3$d MB)</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">کیمرا</string>
+    <string name="cd_attach">نال لاؤ</string>
+    <string name="attachment_to">%1$s نوں</string>
+    <string name="attachment_to_nearby">نیڑے دے سارے لوکاں نوں</string>
+    <string name="media_waiting_for">%1$s نال جڑ رہیا اے…</string>
+    <string name="media_not_sent">ایہہ گھلیا نہیں جا سکیا۔ فیر کوشش کرو۔</string>
+    <string name="voice_seconds_left">%1$d سکنٹ باقی</string>
+    <string name="voice_recording_full">بھر گیا۔ گھلن لئی چھڈو</string>
+    <string name="voice_hold_to_record">ریکارڈ کرن لئی دبا کے رکھو</string>
+    <string name="composer_photo_unreadable">ایہہ تصویر نہیں کھل سکدی۔</string>
+    <string name="composer_camera_unavailable">کیمرا نہیں کھل سکدا۔</string>
+    <string name="composer_camera_blocked">کیمرے دی اجازت بند اے۔</string>
+    <string name="composer_file_unreadable">ایہہ فائل نہیں کھل سکدی۔</string>
+    <string name="composer_file_too_large">ایہہ فائل بہت وڈی اے۔ حد %1$d MB اے۔</string>
+    <string name="composer_microphone_blocked">مائیکروفون دی اجازت بند اے۔</string>
+    <string name="composer_recording_failed">ریکارڈنگ نہیں ہو سکی۔ فیر کوشش کرو۔</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">%1$s چھڈنا اے؟</string>
+    <string name="channel_leave_text">ایہدے سنیہے ایس ڈیوائس توں مٹ جان گے۔ تسیں بعد وچ فیر شامل ہو سکدے او۔</string>
+    <string name="verify_remove_title">تصدیق ہٹانی اے؟</string>
+    <string name="verify_remove_text">%1$s ہن تصدیق شدہ نہیں دسے گا۔ واپس کرن لئی فیر تصدیق کرنی پوے گی۔</string>
+    <string name="cd_messages_alert">سنیہے، کسے نوں مدد چاہیدی اے</string>
+    <string name="notification_reply_not_sent_title">%1$s نوں جواب نہیں گھلیا گیا</string>
+    <string name="place_feed_photo_open">تصویر کھولو</string>
+    <string name="place_feed_copy_text">لکھت کاپی کرو</string>
+    <string name="place_feed_error_not_posted">ایہہ پوسٹ نہیں ہویا۔ تہاڈی لکھت ایتھے ای اے۔</string>
+    <string name="place_feed_error_pow">پروف آف ورک وچ بہت ویلا لگ گیا۔ گھٹ اوکھا درجہ چنو۔</string>
+    <string name="place_feed_error_reaction">تہاڈا ردعمل نہیں گھلیا گیا۔</string>
+    <string name="place_feed_error_not_deleted">ایہہ نہیں مٹیا۔</string>
+    <string name="place_feed_offline_title">تسیں آف لائن او</string>
+    <string name="place_feed_offline_body">انٹرنیٹ نال جڑن تے پوسٹاں لوڈ ہون گیاں۔</string>
+    <string name="location_not_found_yet">تہاڈی تھاں حالے نہیں لبھی۔</string>
+    <string name="verify_scan_not_a_code">ایہہ ٹھیک bitchat کوڈ نہیں۔</string>
+    <string name="verify_scan_expired">ایس کوڈ دی میعاد مک گئی اے۔ نواں کوڈ وی نہ چلے تے دوواں فوناں دا ویلا ویکھو۔</string>
+    <string name="verify_scan_own_code">ایہہ تہاڈا اپنا کوڈ اے۔</string>
+    <string name="verify_scan_not_connected">%1$s تہاڈے نال جڑیا نہیں۔ نیڑے جا کے فیر سکین کرو۔</string>
+    <string name="verify_scan_checking">%1$s دا کوڈ ویکھیا جا رہیا اے…</string>
+    <string name="verify_scan_no_answer">%1$s ولوں جواب نہیں آیا۔ کوڈ فیر سکین کرو۔</string>
+    <string name="cmd_usage">ورتوں: %1$s</string>
+    <string name="cmd_joined_channel">تسیں چینل %1$s وچ رل گئے او</string>
+    <string name="cmd_chat_started">%1$s نال نجی چیٹ شروع ہو گئی</string>
+    <string name="cmd_name_ambiguous">“%1$s” ناں دے اک توں ودھ لوک نیں؛ لوکاں دی لسٹ وچ ناں توں بعد والا #xxxx وی لاؤ</string>
+    <string name="cmd_who">ہُن ایتھے: %1$s</string>
+    <string name="cmd_who_nobody">ہُن ایتھے ہور کوئی نئیں</string>
+    <string name="cmd_pass_no_channel">پاس ورڈ رکھن لئی پہلاں کوئی چینل کھولو</string>
+    <string name="cmd_pass_not_creator">صرف چینل بنان والا اوہدا پاس ورڈ رکھ سکدا اے</string>
+    <string name="cmd_pass_changed">چینل %1$s دا پاس ورڈ بدل گیا</string>
+    <string name="cmd_no_channels">تسیں کسے چینل وچ نئیں او</string>
+    <string name="cmd_channels">تہاڈے چینل: %1$s</string>
+    <string name="cmd_pay_invalid">ایہہ ٹھیک cashu ٹوکن نئیں، ایس لئی نئیں گھلیا</string>
+    <string name="cmd_pay_confirm">ایتھے کوئی وی ایہہ cashu ٹوکن کیش کر سکدا اے۔ فیر وی گھلن لئی لکھو: %1$s</string>
+    <string name="cmd_pay_sent">%1$s گھل دتا۔ جیہڑا پہلاں کیش کرے گا اوہدا</string>
+    <string name="cmd_unknown">انجان کمانڈ: %1$s۔ ساریاں کمانڈاں ویکھن لئی / لکھو</string>
+    <string name="channel_join_protected">%1$s وچ نئیں رل سکے: پاس ورڈ والے چینل اجے کم نئیں کردے</string>
+    <string name="channel_send_protected">نئیں گھلیا: پاس ورڈ والے چینلاں وچ اجے لکھیا نئیں جا سکدا</string>
+    <string name="geohash_not_sent_location">نئیں گھلیا: تہاڈا مقام ہن دستیاب نئیں۔ اوتھے لکھن لئی مقام چالو کرو یا اوس تھاں تے ٹیلی پورٹ کرو</string>
+    <string name="chat_blocked_person">تسیں %1$s نوں بلاک کیتا اے۔ لکھن لئی بلاک ہٹاؤ</string>
+    <string name="cmd_blocked">%1$s نوں بلاک کر دتا</string>
+    <string name="cmd_unblocked">%1$s دا بلاک ہٹا دتا</string>
+    <string name="cmd_not_blocked">%1$s بلاک نئیں اے</string>
+    <string name="cmd_blocked_count">بلاک کیتے لوک: %1$d</string>
+    <string name="favorite_removed_notice">تسیں ہُن %1$s دے پسندیدہ نئیں رہے۔ Nostr دے سنیہے اودوں تک رکے رہن گے جدوں تک تسیں دوویں اک دوجے نوں فیر پسندیدہ نہ بناؤ۔</string>
+    <string name="media_error_unreachable">نئیں گھلیا۔ ایہہ بندہ نیڑے نئیں تے انٹرنیٹ تے وی نئیں ملدا۔</string>
+    <string name="media_error_busy">نئیں گھلیا۔ اک ہور فائل اجے جا رہی اے۔ تھوڑی دیر بعد کوشش کرو۔</string>
+    <string name="media_error_too_large_nearby">نئیں گھلیا۔ ایہہ فائل انٹرنیٹ توں بغیر گھلن لئی بہت وڈی اے۔</string>
+    <string name="media_error_not_encrypted">نئیں گھلیا۔ اوہناں دی ایپ ہُن انکرپٹڈ فائلاں نئیں لے سکدی۔</string>
+    <string name="private_media_legacy_warning">جیہڑے فون ایہہ فائل اگے گھلن گے، اوہ ایہنوں کھول سکن گے۔</string>
+    <string name="hotspot_error_unsupported">ایہہ فون ہاٹ اسپاٹ راہیں ایپ شیئر نئیں کر سکدا۔</string>
+    <string name="hotspot_error_permission">bitchat کول ہاٹ اسپاٹ لئی لوڑیندی اجازت نئیں۔ اجازت دیو تے فیر کوشش کرو۔</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct ہُن ورتوں وچ اے۔ تھوڑی دیر بعد کوشش کرو۔</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct نئیں مل رہیا۔ Wi-Fi بند کر کے فیر چالو کرو، تے فیر کوشش کرو۔</string>
+    <string name="hotspot_error_failed">ہاٹ اسپاٹ شروع نئیں ہو سکیا۔ فیر کوشش کرو۔</string>
+    <string name="startup_error_failed">bitchat شروع نئیں ہو سکیا۔ فیر کوشش کرو۔</string>
+    <string name="composer_talking_now">%1$s ہُن بول رہے نیں</string>
+    <string name="cd_mention_person">%1$s دا ذکر کرو</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">اعلان</string>
+    <string name="notices_channels_subtitle">نیڑے دے لوکاں لئی اعلان چھڈو</string>
+    <string name="notices_composer_placeholder">اعلان لکھو</string>
+    <string name="notices_empty_title">حالے کوئی اعلان نئیں</string>
+    <string name="notices_empty_body">اعلان نیڑے دے سارے لوکاں لئی رہندا اے، تہاڈے جان توں بعد وی۔</string>
+    <string name="notices_replaces_oldest">ایہہ تہاڈے سبھ توں پرانے اعلان دی تھاں لے لوے گا۔</string>
+    <string name="notices_hide">ایس فون تے لکاؤ</string>
+    <string name="notices_delete_title">اعلان مٹاؤنا اے؟</string>
+    <string name="notices_delete_text">ایہہ نیڑے دے فوناں توں وی ہٹ جاوے گا۔ باقیاں توں اودوں ہٹے گا جدوں اوہ فیر رینج وچ آؤن گے۔</string>
+    <plurals name="notices_from_others">
+        <item quantity="one">نیڑے دے لوکاں ولوں %d اعلان</item>
+        <item quantity="other">نیڑے دے لوکاں ولوں %d اعلان</item>
+    </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">ویڈیو</string>
+    <string name="video_live_badge">لائیو</string>
+    <string name="video_joining_live">لائیو وچ شامل ہو رہے آں…</string>
+    <string name="video_weak_signal">کمزور سگنل</string>
+    <string name="video_weak_signal_reconnecting">کمزور سگنل · برابر ہو رہیا اے</string>
+    <string name="video_reconnecting">دوبارہ جڑ رہیا اے…</string>
+    <string name="video_live_ended">لائیو ویڈیو مک گئی</string>
+    <string name="video_live_ended_by">%1$s نے سٹریم مکا دتی</string>
+    <string name="video_watch_replay">ریکارڈنگ ویکھو</string>
+    <string name="video_live_rate">mesh راہیں %1$.1f kbps</string>
+    <string name="video_unavailable">ویڈیو دستیاب نہیں</string>
+    <string name="video_too_short">ویڈیو بہت چھوٹی اے</string>
+    <string name="video_prepare_failed">ایس ویڈیو نوں mesh لئی تیار نہیں کیتا جا سکیا</string>
+    <string name="video_camera_failed">کیمرا یا ویڈیو انکوڈر دستیاب نہیں</string>
+    <string name="video_trimmed">لمی ویڈیو نوں اوہدے پہلے منٹ تک کٹ دتا گیا</string>
+    <string name="video_camera_permission">تصویراں تے ویڈیوز بنان لئی کیمرے تک رسائی چاہیدی اے</string>
+    <string name="video_grant_camera">کیمرے دی اجازت دیو</string>
+    <string name="video_preparing">ویڈیو تیار ہو رہی اے…</string>
+    <string name="video_finishing">مکمل ہو رہیا اے…</string>
+    <string name="video_mode_clip">ویڈیو</string>
+    <string name="video_live_nobody_nearby">لائیو ویکھن لئی نیڑے کوئی نہیں۔ ایہدی تھاں اک کلپ ریکارڈ ہووے گی۔</string>
+    <string name="video_live_not_in_chat">ایس چیٹ وچ حالے لائیو ممکن نہیں۔ ایہدی تھاں اک کلپ ریکارڈ ہووے گی۔</string>
+    <string name="video_live_busy">%1$s پہلاں ای mesh تے لائیو اے</string>
+    <string name="video_quality_low">گھٹ</string>
+    <string name="video_quality_medium">درمیانہ</string>
+    <string name="video_quality_high">ودھ</string>
+    <string name="video_quality_low_hint">Bluetooth تے کئی ہاپس لئی سب توں ودھیا</string>
+    <string name="video_quality_medium_hint">اک یا دو Bluetooth ہاپس</string>
+    <string name="video_quality_high_hint">صرف Wi-Fi Aware پیئرز</string>
+    <string name="cd_video">ویڈیو</string>
+    <string name="cd_save_video">ویڈیو سیو کرو</string>
+    <string name="cd_share_video">ویڈیو شیئر کرو</string>
+    <string name="cd_play_video">ویڈیو چلاؤ</string>
+    <string name="cd_pause_video">ویڈیو روکو</string>
+    <string name="cd_mute">آواز بند کرو</string>
+    <string name="cd_unmute">آواز کھولو</string>
+    <string name="cd_switch_camera">کیمرا بدلو</string>
+    <string name="camera_mode_photo">تصویر</string>
+    <string name="camera_hint_hold">تصویر لئی ٹیپ کرو · ویڈیو لئی دبا کے رکھو</string>
+    <string name="camera_hint_lock">ریکارڈنگ جاری رکھن لئی تالے ول سلائیڈ کرو</string>
+    <string name="media_tray_gallery">گیلری</string>
+    <string name="media_tray_gallery_hint">تصویراں تے ویڈیوز</string>
+    <string name="media_tray_go_live">لائیو جاؤ</string>
+    <string name="media_tray_live_hint">ایس چیٹ وچ سٹریم کرو</string>
+    <string name="media_tray_clip_hint">اک چھوٹی کلپ ریکارڈ کرو</string>
+    <string name="cd_retake_photo">فیر کھچو</string>
+    <string name="photo_capture_failed">تصویر نہیں کھچی جا سکی</string>
+    <string name="cd_shutter">تصویر کھچو یا ویڈیو ریکارڈ کرو</string>
+    <string name="cd_stop_recording">ریکارڈنگ بند کرو</string>
 </resources>

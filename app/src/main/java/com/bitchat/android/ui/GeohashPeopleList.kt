@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.itemMotion
+import com.bitchat.android.core.ui.component.paper.ArrangedItems
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.size
@@ -138,6 +140,7 @@ internal fun rememberGeohashPeople(
 /** People who are here, then those who teleported in, each as one card. */
 internal fun LazyListScope.geohashPeopleItems(
     people: GeohashPeople,
+    arranged: ArrangedItems<*>,
     viewModel: ChatViewModel,
     onOpen: (GeoPerson) -> Unit
 ) {
@@ -147,6 +150,7 @@ internal fun LazyListScope.geohashPeopleItems(
             val palette = LocalPaperPalette.current
             NetworkSectionLabel(
                 text = stringResource(title),
+                modifier = itemMotion(arranged),
                 count = members.size,
                 dotColor = if (isTeleported) palette.accentPurple else palette.accentGreen
             )
@@ -160,7 +164,7 @@ internal fun LazyListScope.geohashPeopleItems(
             NetworkCardRow(
                 isFirst = index == 0,
                 isLast = index == members.lastIndex,
-                modifier = Modifier.animateItem()
+                modifier = itemMotion(arranged)
             ) {
                 GeohashPersonRow(
                     person = person,
@@ -262,6 +266,9 @@ private fun GeohashPersonRow(
     // The identity hue lives on the avatar; the name stays ink so it reads first. Orange is self.
     val color = if (isMe) palette.accentOrange
     else colorForPeer(viewModel.peerIdentityForNostrPubkey(person.id), palette)
+    val draft = if (isMe) "" else {
+        rememberConversationDraft(viewModel, "nostr_${person.id.take(16)}")
+    }
     NetworkRow(
         avatar = {
             PeerAvatar(
@@ -283,7 +290,8 @@ private fun GeohashPersonRow(
                 }
             )
         },
-        onClick = onClick
+        onClick = onClick,
+        details = if (draft.isEmpty()) null else ({ DraftPreview(draft) })
     ) {
         NetworkName(
             name = truncateNickname(name),

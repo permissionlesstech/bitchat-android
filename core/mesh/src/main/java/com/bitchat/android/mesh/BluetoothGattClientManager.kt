@@ -13,17 +13,25 @@ import com.bitchat.android.util.AppConstants
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.*
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.Job
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.diagnostics.DebugScanResult
 
 /**
- * Manages GATT client operations, scanning, and client-side connections
+ * Manages GATT client operations, scanning, and client-side connections.
+ *
+ * Everything between [start] and [stop] belongs to one run. Work and callbacks of an ended run do
+ * nothing, so nothing left over from it can touch the next one.
  */
 class BluetoothGattClientManager(
     private val context: Context,
@@ -41,42 +49,31 @@ class BluetoothGattClientManager(
         private const val SCAN_MAX_RETRY_DELAY_MS = 30_000L    // cap on backoff delay
         private const val SCAN_WATCHDOG_INTERVAL_MS = 30_000L  // how often to verify the scanner is alive
         private const val SCAN_STALE_RESULT_MS = 120_000L      // force a scan restart if no results for this long
+        private const val SUBSCRIBE_ATTEMPTS = 20
+        private const val SUBSCRIBE_RETRY_MS = 50L
+        private const val LINK_SETUP_TIMEOUT_MS = 20_000L
     }
     
     // Core Bluetooth components
     private val bluetoothManager: BluetoothManager = 
         context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
-    private val bleScanner: BluetoothLeScanner? = bluetoothAdapter?.bluetoothLeScanner
+    // Android hands out no scanner while Bluetooth is off, so never keep one.
+    private val bleScanner: BluetoothLeScanner? get() = bluetoothAdapter?.bluetoothLeScanner
 
-    private fun isBleTransportEnabled(): Boolean {
-        return try {
-            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
-        } catch (_: Exception) {
-            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
-        }
-    }
-
-    private fun isClientRoleEnabled(): Boolean {
-        return isBleTransportEnabled() &&
-            (try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().gattClientEnabled.value } catch (_: Exception) { true })
-    }
-    
     /**
      * Public: Connect to a device by MAC address (for debug UI / test hooks)
      */
     fun connectToAddress(deviceAddress: String): Boolean {
-        if (!isClientRoleEnabled() || !permissionManager.hasBluetoothPermissions()) {
-            Log.d(TAG, "connectToAddress skipped: BLE client disabled or missing permissions")
+        if (run?.isActive != true || !permissionManager.hasBluetoothPermissions()) {
+            Log.d(TAG, "connectToAddress skipped: BLE client not running or missing permissions")
             return false
         }
         if (connectionTracker.hasClientConnection(deviceAddress)) {
             Log.d(TAG, "connectToAddress skipped: client already connected to $deviceAddress")
             return true
         }
-        if (inFlightConnectAddresses.contains(deviceAddress) &&
-            !connectionTracker.isConnectionAttemptAllowed(deviceAddress)
-        ) {
+        if (isConnecting(deviceAddress, peerID = null)) {
             Log.d(TAG, "connectToAddress skipped: client connection already in flight for $deviceAddress")
             return true
         }
@@ -95,10 +92,59 @@ class BluetoothGattClientManager(
         }
     }
 
-    // Addresses with an active connectGatt attempt awaiting service discovery or disconnect.
-    private val inFlightConnectAddresses = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * One outgoing connection on its way to becoming a link. A peer can be reachable at several
+     * addresses (Android changes them), so attempts are also matched by the advertised peer ID.
+     */
+    private class ConnectAttempt(val address: String, val peerID: String?) {
+        val startedAt = System.currentTimeMillis()
+        var gatt: BluetoothGatt? = null
+        @Volatile var connected = false
 
-    // Scan management
+        /** Android reports nothing for 30 s when the other end has gone, so make room before that. */
+        val mayBeReplaced: Boolean
+            get() = !connected &&
+                System.currentTimeMillis() - startedAt > MeshConnectionTracker.CONNECTION_RETRY_DELAY
+    }
+
+    private val attempts = mutableListOf<ConnectAttempt>() // guarded by itself
+
+    private fun isConnecting(address: String, peerID: String?): Boolean = synchronized(attempts) {
+        attempts.any { it.isFor(address, peerID) && !it.mayBeReplaced }
+    }
+
+    private fun ConnectAttempt.isFor(address: String, peerID: String?): Boolean =
+        this.address == address || (peerID != null && this.peerID == peerID)
+
+    /** Registers a new attempt in place of expired ones, or returns null while one is under way. */
+    private fun beginAttempt(address: String, peerID: String?): ConnectAttempt? {
+        val attempt = ConnectAttempt(address, peerID)
+        val replaced = synchronized(attempts) {
+            val same = attempts.filter { it.isFor(address, peerID) }
+            if (same.any { !it.mayBeReplaced }) return null
+            attempts.removeAll(same)
+            attempts.add(attempt)
+            same.mapNotNull { it.gatt }
+        }
+        replaced.forEach(::abandon)
+        return attempt
+    }
+
+    private fun endAttempt(attempt: ConnectAttempt) {
+        synchronized(attempts) { attempts.remove(attempt) }
+    }
+
+    private fun abandon(gatt: BluetoothGatt) {
+        try {
+            gatt.disconnect()
+            gatt.close()
+        } catch (e: Exception) {
+            Log.w(TAG, "Error abandoning connection attempt: ${e.message}")
+        }
+    }
+
+    // Scan management. Scans start and stop from several threads; scanLock keeps the two in order.
+    private val scanLock = Any()
     private var scanCallback: ScanCallback? = null
     
     // Scan rate limiting to prevent "scanning too frequently" errors
@@ -113,105 +159,92 @@ class BluetoothGattClientManager(
     @Volatile private var scanningDesired = false
     @Volatile private var lastScanResultTime = 0L
     private var scanRetryCount = 0
-    private var scanWatchdogJob: Job? = null
-    private var scanDutyCycleJob: Job? = null
-    
-    // State management
-    private var isActive = false
-    
+
+    // The current run, or null when stopped.
+    @Volatile private var run: CoroutineScope? = null
+
     /**
-     * Start client manager
+     * Scan and connect to peers until [stop]. Does nothing when already running.
      */
     fun start(): Boolean {
-        // Respect debug setting
-        if (!isClientRoleEnabled()) {
-            Log.i(TAG, "Client start skipped: BLE/GATT Client disabled in debug settings")
-            return false
-        }
-
-        if (isActive) {
-            return true
-        }
+        if (run?.isActive == true) return true
         if (!permissionManager.hasBluetoothPermissions()) {
             Log.e(TAG, "Missing Bluetooth permissions")
             return false
         }
-        
         if (bluetoothAdapter?.isEnabled != true) {
             Log.e(TAG, "Bluetooth is not enabled")
             return false
         }
-        
-        if (bleScanner == null) {
-            Log.e(TAG, "BLE scanner not available")
-            return false
+
+        val newRun = CoroutineScope(
+            connectionScope.coroutineContext + SupervisorJob(connectionScope.coroutineContext[Job])
+        )
+        run = newRun
+        newRun.launch {
+            powerManager.profile.map { it.mode to it.ble }.distinctUntilChanged()
+                .collectLatest { (_, schedule) -> scan(schedule) }
         }
-        
-        isActive = true
-        
-        connectionScope.launch {
-            applyPowerProfile(powerManager.profile.value)
-        }
-        
         return true
     }
-    
+
     /**
-     * Stop client manager
+     * Stop scanning and give up every connection attempt. Established links stay in the tracker
+     * for the caller to close.
      */
     fun stop() {
-        scanningDesired = false
-        scanDutyCycleJob?.cancel()
-        scanDutyCycleJob = null
-        stopScanWatchdog()
-        if (!isActive) {
-            // Idempotent stop
-            stopScanning()
-            return
+        val ended = run ?: return
+        run = null
+        ended.cancel()
+        onScanStateChanged(false)
+
+        val abandoned = synchronized(attempts) {
+            attempts.mapNotNull { it.gatt }.also { attempts.clear() }
         }
-
-        isActive = false
-        inFlightConnectAddresses.clear()
-
-        // Disconnect all client connections synchronously so callers (e.g. stopServices)
-        // can safely clear tracker state immediately after stop() returns.
-        try {
-            val conns = connectionTracker.getClientConnections().filter { it.gatt != null }
-            conns.forEach { dc ->
-                try { dc.gatt?.disconnect() } catch (_: Exception) { }
-            }
-        } catch (_: Exception) { }
-
-        stopScanning()
+        abandoned.forEach(::abandon)
         Log.i(TAG, "GATT client manager stopped")
     }
-    
+
+    /** Live media has the radio to itself while there is a link that it can flow over. */
+    private val isPausedForLiveMedia: Boolean
+        get() = LiveMediaLinkBoost.isActive && connectionTracker.getConnectedDeviceCount() > 0
+
+    /**
+     * Pause active BLE scanning while live media is flowing over existing links so the radio
+     * does not preempt GATT writes/notifications; resume scanning as soon as live media ends.
+     */
+    fun setLiveMediaBoost(active: Boolean): Unit = synchronized(scanLock) {
+        if (active) {
+            if (isPausedForLiveMedia) stopScanning()
+        } else {
+            startScanning()
+        }
+    }
+
     /**
      * Handle scan state changes from power manager
      */
     fun onScanStateChanged(shouldScan: Boolean) {
-        val enabled = isClientRoleEnabled()
-        scanningDesired = shouldScan && enabled
-        if (shouldScan && enabled) {
-            startScanning()
-        } else {
-            stopScanning()
+        synchronized(scanLock) {
+            scanningDesired = shouldScan
+            if (shouldScan) startScanning() else stopScanning()
         }
     }
     
     /**
      * Start scanning with rate limiting
      */
-    @Suppress("DEPRECATION")
-    private fun startScanning() {
-        // Respect debug setting
-        val enabled = isClientRoleEnabled()
-        if (!permissionManager.hasBluetoothPermissions() || bleScanner == null || !isActive || !enabled) return
+    private fun startScanning(): Unit = synchronized(scanLock) {
+        val run = run ?: return@synchronized
+        if (!scanningDesired || isPausedForLiveMedia) return@synchronized
+        val scanner = bleScanner
+            ?: return@synchronized scheduleScanRestart("no-scanner", SCAN_RETRY_BASE_MS)
+        if (!permissionManager.hasBluetoothPermissions()) return@synchronized
         
         // Rate limit scan starts to prevent "scanning too frequently" errors
         val currentTime = System.currentTimeMillis()
         if (isCurrentlyScanning) {
-            return
+            return@synchronized
         }
 
         val timeSinceLastStart = currentTime - lastScanStartTime
@@ -220,13 +253,11 @@ class BluetoothGattClientManager(
             Log.d(TAG, "Scan rate limited: waiting ${remainingWait}ms before starting scan")
             
             // Schedule delayed scan start
-            connectionScope.launch {
+            run.launch {
                 delay(remainingWait)
-                if (isActive && !isCurrentlyScanning && isClientRoleEnabled()) {
-                    startScanning()
-                }
+                startScanning()
             }
-            return
+            return@synchronized
         }
         
         val scanFilter = ScanFilter.Builder()
@@ -290,7 +321,7 @@ class BluetoothGattClientManager(
             lastScanStartTime = currentTime
             isCurrentlyScanning = true
             
-            bleScanner.startScan(scanFilters, powerManager.getScanSettings(), scanCallback)
+            scanner.startScan(scanFilters, powerManager.getScanSettings(), scanCallback)
             Log.i(TAG, "BLE scan started")
         } catch (e: Exception) {
             Log.e(TAG, "Exception starting scan: ${e.message}")
@@ -301,22 +332,17 @@ class BluetoothGattClientManager(
     /**
      * Stop scanning
      */
-    @Suppress("DEPRECATION")
-    private fun stopScanning(force: Boolean = false) {
-        if (!permissionManager.hasBluetoothPermissions() || bleScanner == null) return
-        
-        if (isCurrentlyScanning || force) {
-            try {
-                scanCallback?.let {
-                    bleScanner.stopScan(it)
-                    Log.i(TAG, "BLE scan stopped")
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Error stopping scan: ${e.message}")
-            }
-            
-            isCurrentlyScanning = false
-            lastScanStopTime = System.currentTimeMillis()
+    private fun stopScanning(force: Boolean = false): Unit = synchronized(scanLock) {
+        if (!isCurrentlyScanning && !force) return@synchronized
+        // Without a scanner Bluetooth is off, which has already ended the scan.
+        isCurrentlyScanning = false
+        lastScanStopTime = System.currentTimeMillis()
+        val callback = scanCallback ?: return@synchronized
+        try {
+            bleScanner?.stopScan(callback)
+            Log.i(TAG, "BLE scan stopped")
+        } catch (e: Exception) {
+            Log.w(TAG, "Error stopping scan: ${e.message}")
         }
     }
 
@@ -329,11 +355,9 @@ class BluetoothGattClientManager(
         scanRetryCount++
         val delayMs = (baseDelayMs * scanRetryCount).coerceAtMost(SCAN_MAX_RETRY_DELAY_MS)
         Log.w(TAG, "Scheduling scan restart in ${delayMs}ms (attempt $scanRetryCount, reason=$reason)")
-        connectionScope.launch {
+        run?.launch {
             delay(delayMs)
-            if (isActive && scanningDesired && isClientRoleEnabled() && !isCurrentlyScanning) {
-                startScanning()
-            }
+            startScanning()
         }
     }
 
@@ -342,58 +366,39 @@ class BluetoothGattClientManager(
      * onScanFailed (internal stack reset, Doze, background throttling), which leaves the app
      * believing it is scanning while it is not. This re-arms the scanner in those cases.
      */
-    private fun startScanWatchdog() {
-        scanWatchdogJob?.cancel()
-        scanWatchdogJob = connectionScope.launch {
-            while (isActive) {
-                delay(SCAN_WATCHDOG_INTERVAL_MS)
-                try {
-                    // Only act when we are supposed to be scanning. Honors duty-cycle OFF windows
-                    // and the client-disabled state via scanningDesired.
-                    if (!isActive || !scanningDesired || !isClientRoleEnabled()) continue
-                    if (!permissionManager.hasBluetoothPermissions() || bluetoothAdapter?.isEnabled != true) continue
-
-                    val now = System.currentTimeMillis()
-                    if (!isCurrentlyScanning) {
-                        Log.w(TAG, "Watchdog: scan desired but not running -> restarting scan")
-                        startScanning()
-                    } else if (lastScanResultTime > 0L &&
-                        now - lastScanResultTime > SCAN_STALE_RESULT_MS &&
-                        now - lastScanStartTime > SCAN_STALE_RESULT_MS) {
-                        // We think we're scanning but haven't seen anything for a long time. The scan
-                        // may have silently died (flag wedged true). Force a clean re-arm.
-                        Log.w(TAG, "Watchdog: no scan results for ${(now - lastScanResultTime) / 1000}s -> forcing scan restart")
-                        forceRestartScan()
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Scan watchdog error: ${e.message}")
-                }
+    private suspend fun watchScanner() {
+        while (true) {
+            delay(SCAN_WATCHDOG_INTERVAL_MS)
+            if (isPausedForLiveMedia) continue
+            val now = System.currentTimeMillis()
+            if (!isCurrentlyScanning) {
+                Log.w(TAG, "Watchdog: scan desired but not running -> restarting scan")
+                startScanning()
+            } else if (lastScanResultTime > 0L &&
+                now - lastScanResultTime > SCAN_STALE_RESULT_MS &&
+                now - lastScanStartTime > SCAN_STALE_RESULT_MS) {
+                // We think we're scanning but haven't seen anything for a long time. The scan
+                // may have silently died (flag wedged true). Force a clean re-arm.
+                Log.w(TAG, "Watchdog: no scan results for ${(now - lastScanResultTime) / 1000}s -> forcing scan restart")
+                forceRestartScan()
             }
         }
-    }
-
-    private fun stopScanWatchdog() {
-        scanWatchdogJob?.cancel()
-        scanWatchdogJob = null
     }
 
     /**
      * Force a clean scan restart, clearing a possibly-wedged isCurrentlyScanning flag.
      */
-    private fun forceRestartScan() {
+    private suspend fun forceRestartScan() {
         stopScanning()
-        connectionScope.launch {
-            delay(500)
-            if (isActive && scanningDesired && isClientRoleEnabled() && !isCurrentlyScanning) {
-                startScanning()
-            }
-        }
+        delay(500)
+        startScanning()
     }
     
     /**
      * Handle scan result and initiate connection if appropriate
      */
     private fun handleScanResult(result: ScanResult) {
+        if (run == null) return
         val device = result.device
         val rssi = result.rssi
         val deviceAddress = device.address
@@ -447,6 +452,14 @@ class BluetoothGattClientManager(
             return
         }
         
+        // One attempt per peer: a second one to another of its addresses would double every packet.
+        if (isConnecting(deviceAddress, peerID)) {
+            return
+        }
+
+        // Avoid initiating new GATT connections while live media is saturating existing links.
+        if (isPausedForLiveMedia) return
+
         // Check if already connected via a usable link (client or subscribed server)
         if (connectionTracker.hasUsableConnection(deviceAddress)) {
             return
@@ -477,46 +490,95 @@ class BluetoothGattClientManager(
     @Suppress("DEPRECATION")
     @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
     private fun connectToDevice(device: BluetoothDevice, rssi: Int, peerID: String? = null) {
-        if (!isClientRoleEnabled()) return
+        val run = run ?: return
         if (!permissionManager.hasBluetoothPermissions()) return
 
         val deviceAddress = device.address
-        val linkID = UUID.randomUUID().toString()
+        val attempt = beginAttempt(deviceAddress, peerID) ?: return
         Log.d(TAG, "Connecting to bitchat device: $deviceAddress (peerID: $peerID)")
 
         val mtuConfigured = AtomicBoolean(false)
         val disconnected = AtomicBoolean(false)
 
         val gattCallback = object : BluetoothGattCallback() {
+            // Changes when the peer starts over on the same radio link.
+            @Volatile private var linkID = UUID.randomUUID().toString()
+
+            /** Registers the current link, in place of one that it follows, and looks for the mesh. */
+            private fun openLink(gatt: BluetoothGatt) {
+                val deviceConn = BluetoothConnectionTracker.DeviceConnection(
+                    device = gatt.device,
+                    gatt = gatt,
+                    rssi = rssi,
+                    role = BluetoothConnectionTracker.ConnectionRole.CLIENT,
+                    peerID = peerID, // Store the peerID discovered during scan
+                    linkID = linkID
+                )
+                connectionTracker.addDeviceConnection(deviceAddress, deviceConn)?.let {
+                    delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
+                }
+                if (disconnected.get() || !run.isActive) {
+                    // Ended meanwhile: the cleanup may already have passed this link by.
+                    connectionTracker.removeDeviceConnectionIfCurrent(deviceAddress, linkID)
+                        ?.let { connectionTracker.closeClientConnections(listOf(it)) }
+                    return
+                }
+                gatt.discoverServices()
+            }
+
+            /** A link that never becomes ready would keep us from trying this peer again. */
+            private fun limitSetupTime(gatt: BluetoothGatt) {
+                val link = linkID
+                run.launch {
+                    delay(LINK_SETUP_TIMEOUT_MS)
+                    val ready = connectionTracker.getDeviceConnection(deviceAddress, link)?.isReady == true
+                    if (!ready && link == linkID && !disconnected.get()) {
+                        Log.w(TAG, "Client: $deviceAddress did not become ready in time; disconnecting")
+                        gatt.disconnect()
+                    }
+                }
+            }
+
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                    attempt.connected = true
+                    limitSetupTime(gatt)
                     // Request a larger MTU. Must be done before any data transfer.
-                    connectionScope.launch {
+                    run.launch {
                         delay(200) // A small delay can improve reliability of MTU request.
                         if (!disconnected.get() && !mtuConfigured.get()) {
                             try {
                                 gatt.requestMtu(517)
                             } catch (e: Exception) {
                                 Log.w(TAG, "Error requesting MTU for $deviceAddress: ${e.message}")
-                                inFlightConnectAddresses.remove(deviceAddress)
+                                endAttempt(attempt)
                                 try { gatt.disconnect() } catch (_: Exception) { }
+                            }
+                        }
+                        if (LiveMediaLinkBoost.isActive && !disconnected.get()) {
+                            delay(300)
+                            if (!disconnected.get()) {
+                                runCatching { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
                             }
                         }
                     }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     disconnected.set(true)
-                    inFlightConnectAddresses.remove(deviceAddress)
+                    endAttempt(attempt)
                     if (status != BluetoothGatt.GATT_SUCCESS) {
                         Log.w(TAG, "Disconnected from $deviceAddress with error status $status (client)")
                     } else {
                         Log.i(TAG, "Disconnected from $deviceAddress (client)")
                     }
-                    // Capture ONLY this link's observed peer atomically on removal so a stale or
-                    // failed client link cannot report a live server link's peer as disconnected.
-                    val removed = connectionTracker.removeDeviceConnectionIfCurrent(deviceAddress, linkID)
+                    // Once the run has ended, its links have already been removed and reported.
+                    if (run.isActive) {
+                        // Capture ONLY this link's observed peer atomically on removal so a stale or
+                        // failed client link cannot report a live server link's peer as disconnected.
+                        val removed = connectionTracker.removeDeviceConnectionIfCurrent(deviceAddress, linkID)
 
-                    // Notify higher layers about device disconnection to update direct flags
-                    delegate?.onDeviceDisconnected(gatt.device, linkID, removed?.observedPeerID)
+                        // Notify higher layers about device disconnection to update direct flags
+                        delegate?.onDeviceDisconnected(gatt.device, linkID, removed?.observedPeerID)
+                    }
 
                     connectionScope.launch(start = CoroutineStart.ATOMIC) {
                         try {
@@ -533,7 +595,7 @@ class BluetoothGattClientManager(
             }
 
             override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-                if (disconnected.get()) return
+                if (disconnected.get() || !run.isActive) return
                 val deviceAddress = gatt.device.address
 
                 if (status == BluetoothGatt.GATT_SUCCESS) {
@@ -545,31 +607,51 @@ class BluetoothGattClientManager(
                     }
                     // Keep pendingConnections armed until onServicesDiscovered succeeds so
                     // immediate service-discovery failures still honor retry backoff.
-                    val deviceConn = BluetoothConnectionTracker.DeviceConnection(
-                        device = gatt.device,
-                        gatt = gatt,
-                        rssi = rssi,
-                        role = BluetoothConnectionTracker.ConnectionRole.CLIENT,
-                        peerID = peerID, // Store the peerID discovered during scan
-                        linkID = linkID
-                    )
-                    connectionTracker.addDeviceConnection(deviceAddress, deviceConn)
-                    if (disconnected.get()) {
-                        connectionTracker.removeDeviceConnectionIfCurrent(deviceAddress, linkID)
-                        return
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                        runCatching { bluetoothAdapter?.isLe2MPhySupported == true }.getOrDefault(false)
+                    ) {
+                        runCatching {
+                            gatt.setPreferredPhy(
+                                BluetoothDevice.PHY_LE_2M_MASK,
+                                BluetoothDevice.PHY_LE_2M_MASK,
+                                BluetoothDevice.PHY_OPTION_NO_PREFERRED
+                            )
+                        }
                     }
-
                     // Start service discovery only AFTER MTU is set.
-                    gatt.discoverServices()
+                    openLink(gatt)
                 } else {
                     Log.w(TAG, "MTU negotiation failed for $deviceAddress with status: $status. Disconnecting.")
-                    inFlightConnectAddresses.remove(deviceAddress)
+                    endAttempt(attempt)
                     gatt.disconnect()
                 }
             }
 
+            /**
+             * The peer's services changed while the radio link stayed up, as when it restarts its
+             * mesh. Its new server has no subscription from us and may have lost its encryption
+             * sessions, so what we knew and queued for the old one no longer holds: this is a new
+             * link. If the peer has gone, discovery ends it.
+             *
+             * The same goes for the peer's own link to us on this radio link. Its subscription went
+             * with the old app; a peer that did not restart can still write there, and hears us
+             * through this link.
+             */
+            override fun onServiceChanged(gatt: BluetoothGatt) {
+                if (disconnected.get() || !run.isActive) return
+                // Nothing to replace before the first discovery, or once we are disconnecting.
+                if (!connectionTracker.isLinkCurrent(deviceAddress, linkID)) return
+                Log.i(TAG, "Services of $deviceAddress changed; discovering them again")
+                connectionTracker.renewServerConnection(deviceAddress, subscribed = false)?.let {
+                    delegate?.onDeviceDisconnected(it.device, it.linkID, it.observedPeerID)
+                }
+                linkID = UUID.randomUUID().toString()
+                openLink(gatt)
+                limitSetupTime(gatt)
+            }
+
             override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-                if (disconnected.get()) return
+                if (disconnected.get() || !run.isActive) return
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     val service = gatt.getService(AppConstants.Mesh.Gatt.SERVICE_UUID)
                     if (service != null) {
@@ -580,7 +662,7 @@ class BluetoothGattClientManager(
                                     linkID
                                 ) { it.copy(characteristic = characteristic) }
                             ) {
-                                inFlightConnectAddresses.remove(deviceAddress)
+                                endAttempt(attempt)
                                 gatt.disconnect()
                                 return
                             }
@@ -588,12 +670,16 @@ class BluetoothGattClientManager(
                             gatt.setCharacteristicNotification(characteristic, true)
                             val descriptor = characteristic.getDescriptor(AppConstants.Mesh.Gatt.DESCRIPTOR_UUID)
                             if (descriptor != null) {
-                                descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                                gatt.writeDescriptor(descriptor)
-                                inFlightConnectAddresses.remove(deviceAddress)
+                                endAttempt(attempt)
                                 connectionTracker.removePendingConnection(deviceAddress)
 
-                                connectionScope.launch {
+                                val linkID = linkID
+                                run.launch {
+                                    if (!subscribe(gatt, descriptor)) {
+                                        Log.w(TAG, "Client: Could not subscribe to $deviceAddress")
+                                        gatt.disconnect()
+                                        return@launch
+                                    }
                                     delay(200)
                                     if (!disconnected.get() && connectionTracker.isLinkCurrent(deviceAddress, linkID)) {
                                         Log.i(TAG, "Connected to $deviceAddress (client)")
@@ -602,27 +688,28 @@ class BluetoothGattClientManager(
                                 }
                             } else {
                                 Log.e(TAG, "Client: CCCD descriptor not found for $deviceAddress")
-                                inFlightConnectAddresses.remove(deviceAddress)
+                                endAttempt(attempt)
                                 gatt.disconnect()
                             }
                         } else {
                             Log.e(TAG, "Client: Required characteristic not found for $deviceAddress")
-                            inFlightConnectAddresses.remove(deviceAddress)
+                            endAttempt(attempt)
                             gatt.disconnect()
                         }
                     } else {
                         Log.e(TAG, "Client: Required service not found for $deviceAddress")
-                        inFlightConnectAddresses.remove(deviceAddress)
+                        endAttempt(attempt)
                         gatt.disconnect()
                     }
                 } else {
                     Log.e(TAG, "Client: Service discovery failed with status $status for $deviceAddress")
-                    inFlightConnectAddresses.remove(deviceAddress)
+                    endAttempt(attempt)
                     gatt.disconnect()
                 }
             }
             
             override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+                if (disconnected.get() || !run.isActive) return
                 val value = characteristic.value
                 val packet = BitchatPacket.fromBinaryData(value)
                 if (packet != null) {
@@ -638,6 +725,7 @@ class BluetoothGattClientManager(
                 characteristic: BluetoothGattCharacteristic,
                 status: Int
             ) {
+                if (disconnected.get() || !run.isActive) return
                 if (characteristic.uuid == AppConstants.Mesh.Gatt.CHARACTERISTIC_UUID) {
                     delegate?.onGattClientWriteComplete(gatt.device.address, linkID, status)
                 }
@@ -645,62 +733,60 @@ class BluetoothGattClientManager(
             
         }
         
-        inFlightConnectAddresses.add(deviceAddress)
         try {
             val gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
             if (gatt == null) {
                 Log.e(TAG, "connectGatt returned null for $deviceAddress")
-                inFlightConnectAddresses.remove(deviceAddress)
+                endAttempt(attempt)
+                return
+            }
+            synchronized(attempts) { attempt.gatt = gatt }
+            if (!run.isActive) {
+                // Stopped meanwhile, when stop() could not see it yet.
+                endAttempt(attempt)
+                abandon(gatt)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Client: Exception connecting to $deviceAddress: ${e.message}")
-            inFlightConnectAddresses.remove(deviceAddress)
+            endAttempt(attempt)
         }
     }
     
     /**
-     * Restart scanning for power mode changes
+     * Ask for notifications, waiting for our turn: the stack refuses while a packet is being written.
      */
-    fun restartScanning() {
-        // Respect debug setting
-        val enabled = isClientRoleEnabled()
-        if (!isActive || !enabled) return
-        
-        connectionScope.launch {
-            stopScanning()
-            delay(1000) // Extra delay to avoid rate limiting
-            applyPowerProfile(powerManager.profile.value)
+    @Suppress("DEPRECATION")
+    private suspend fun subscribe(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor): Boolean {
+        repeat(SUBSCRIBE_ATTEMPTS) {
+            descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            val accepted = try {
+                gatt.writeDescriptor(descriptor)
+            } catch (e: Exception) {
+                // Android throws here, unlike elsewhere, when its Bluetooth service has died.
+                Log.w(TAG, "Client: Error subscribing: ${e.message}")
+                return false
+            }
+            if (accepted) return true
+            delay(SUBSCRIBE_RETRY_MS)
         }
+        return false
     }
 
     /**
-     * Apply the current process-wide profile without ever disabling background discovery.
+     * Scan on [schedule] until cancelled, without ever disabling background discovery.
      */
-    fun applyPowerProfile(profile: PowerManager.RuntimePerformanceProfile) {
-        scanDutyCycleJob?.cancel()
-        scanDutyCycleJob = null
-        if (!isActive || !isClientRoleEnabled()) {
-            onScanStateChanged(false)
-            return
-        }
-
-        if (profile.ble.continuousScan) {
-            startScanWatchdog()
+    private suspend fun scan(schedule: PowerManager.BleSchedule) {
+        if (schedule.continuousScan) {
             onScanStateChanged(true)
-            return
+            watchScanner()
         }
-
-        // Duty-cycled scans are re-armed every window, so the continuous-scan watchdog would only
-        // create background wakeups during intentional OFF periods.
-        stopScanWatchdog()
-        scanDutyCycleJob = connectionScope.launch {
-            while (isActive && isClientRoleEnabled()) {
-                onScanStateChanged(true)
-                delay(profile.ble.scanOnMs)
-                if (!isActive || !isClientRoleEnabled()) break
-                onScanStateChanged(false)
-                delay(profile.ble.scanOffMs)
-            }
+        // Duty-cycled scans are re-armed every window, so the watchdog would only create
+        // background wakeups during intentional OFF periods.
+        while (true) {
+            onScanStateChanged(true)
+            delay(schedule.scanOnMs)
+            onScanStateChanged(false)
+            delay(schedule.scanOffMs)
         }
     }
-} 
+}

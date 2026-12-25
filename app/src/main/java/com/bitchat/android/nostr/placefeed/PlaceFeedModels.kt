@@ -94,6 +94,15 @@ enum class PlaceFeedState {
     NO_RELAYS
 }
 
+/** What went wrong last. The screen has the words for it. */
+enum class PlaceFeedError {
+    NO_RELAYS,
+    NOT_POSTED,
+    POW_TIMED_OUT,
+    REACTION_FAILED,
+    NOT_DELETED
+}
+
 /**
  * Active Place Feed scope describing which geohash is currently displayed.
  */

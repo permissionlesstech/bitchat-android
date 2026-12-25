@@ -4,7 +4,8 @@
     <string name="cashu_payment_description">Cashu 付款</string>
     <string name="cashu_copy_token">复制代币</string>
     <string name="cashu_redeem_wallet">在钱包中兑换</string>
-    <string name="cashu_redeem_web">在网页上兑换</string>
+    <string name="cashu_no_wallet_title">未找到 Cashu 钱包</string>
+    <string name="cashu_no_wallet_message">请安装支持 Cashu 的钱包应用，或复制代币到其他地方兑换。任何持有此代币的人都可以花费它。</string>
     <string name="cashu_ticket_label">电子现金</string>
     <string name="nickname_hint">昵称</string>
     <string name="channel_password_hint">密码</string>
@@ -80,6 +81,7 @@
     <string name="group_cannot_demote_creator">群组的创建者始终是管理员</string>
     <string name="group_unavailable">这个私密群组不可用</string>
     <string name="group_send_failed">无法加密这条消息</string>
+    <string name="group_message_too_long">未发送：消息过长，无法发到私密群组</string>
     <string name="message_not_delivered_retry">未送达 · 点按重试</string>
     <string name="media_retry_file_gone">无法重新发送：文件已不在这部手机上。</string>
     <string name="group_message_not_delivered">未送达</string>
@@ -93,14 +95,23 @@
     </plurals>
     <string name="crew_alert_sos">%1$s 发出了 SOS</string>
     <string name="crew_alert_need_help">%1$s 需要帮助</string>
-    <string name="crew_alert_share_to_see">共享你的位置即可查看方向。</string>
+    <string name="crew_alert_show_position">显示我的位置以查看方向</string>
+    <string name="crew_show_position">显示我的位置</string>
+    <string name="crew_show_position_note">仅在此手机上显示，不会共享。</string>
+    <string name="crew_offer_share_title">共享你的位置？</string>
+    <string name="crew_offer_share_text">以便 #%1$s 找到你。你可以随时停止。</string>
+    <string name="crew_offer_share_confirm">共享</string>
+    <string name="crew_location_needs_precise">需要精确位置。</string>
     <string name="crew_alert_battery">电量 %1$d%%</string>
     <string name="crew_compass">指南针</string>
     <string name="cd_crew_compass">指南针，让雷达随手机转动</string>
-    <string name="crew_radar_one_pin">只有 %1$s 在共享位置。你也共享后即可查看距离。</string>
+    <string name="crew_radar_one_pin">只有 %1$s 在共享位置。</string>
     <string name="crew_radar_center_local">以你为中心 · 未共享</string>
     <string name="crew_radar_center_member">与 %1$s 的距离</string>
     <string name="crew_radar_center_middle">以小队为中心</string>
+    <plurals name="crew_sharing_count">
+        <item quantity="other">%1$d 人正在共享</item>
+    </plurals>
     <string name="crew_radar_no_pins">还没有人共享位置。</string>
     <string name="crew_radar_no_other_pins">还没有其他人共享位置。</string>
     <string name="cd_crew_radar_summary">小队雷达。%1$s</string>
@@ -186,12 +197,19 @@
     <string name="cd_messages_unread">消息，有未读</string>
     <string name="profile_title">个人资料</string>
     <string name="person_mute">静音</string>
+    <string name="person_muted">已静音</string>
+    <string name="person_message">发消息</string>
+    <string name="person_groups_in_common">共同群组</string>
+    <string name="shared_media_title">共享内容</string>
+    <string name="shared_media_all">全部 %1$d</string>
+    <string name="shared_media_photos">照片</string>
+    <string name="shared_media_files">文件</string>
     <string name="person_block">屏蔽</string>
     <string name="person_unblock">取消屏蔽</string>
     <string name="person_unblock_title">取消屏蔽 %1$s？</string>
     <string name="person_unblock_text">你将重新收到对方的消息。</string>
     <string name="person_block_title">屏蔽 %1$s？</string>
-    <string name="person_block_text">你将不会收到对方的消息。如需取消屏蔽，请在“消息”中点按对方。</string>
+    <string name="person_block_text">你将不会收到对方的消息。可在“设置”中取消屏蔽。</string>
     <string name="command_clear">清空此聊天</string>
     <string name="command_clear_next">发送即可清空此聊天</string>
     <string name="command_hug">送上一个拥抱</string>
@@ -215,6 +233,8 @@
     <string name="command_pass_next">输入新密码，然后发送</string>
     <string name="erase_everything">清除所有数据</string>
     <string name="chat_empty_mesh">附近还没有人</string>
+    <string name="chat_empty_mesh_next">请附近的人打开 bitchat，或在频道中通过互联网聊天。</string>
+    <string name="chat_empty_mesh_channels">打开频道</string>
     <string name="chat_empty">还没有消息</string>
     <string name="chat_empty_private">打个招呼吧</string>
     <string name="channels_nearby">蓝牙</string>
@@ -222,6 +242,23 @@
     <string name="channels_teleport_subtitle">在地图上选个地点，或输入 geohash</string>
 
     <string name="skip">跳过</string>
+    <string name="first_hop_hi">嗨</string>
+    <string name="first_hop_reply">嘿！</string>
+    <string name="first_hop_hops">4 跳 ✓✓</string>
+    <string name="first_hop_send_title">没有信号？\n照样打个招呼。</string>
+    <string name="first_hop_send_body">没有互联网，bitchat 也能用。</string>
+    <string name="first_hop_send_keep_holding">请按住，直到按钮填满。</string>
+    <string name="first_hop_sending">正在从一部手机传到另一部手机。</string>
+    <string name="first_hop_send_action">按住发送</string>
+    <string name="first_hop_delivered_title">没有互联网，\n也送到了。</string>
+    <string name="first_hop_delivered_body">你身边的手机一路传了过去。</string>
+    <string name="first_hop_next">下一步</string>
+    <string name="first_hop_name_title">大家该怎么称呼你？</string>
+    <string name="first_hop_name_body">无需手机号，无需账号。</string>
+    <string name="first_hop_name_action">就叫这个</string>
+    <string name="first_hop_live_title">现在来真的</string>
+    <string name="first_hop_live_body">bitchat 使用蓝牙寻找你身边的手机。</string>
+    <string name="first_hop_live_action">开启附近聊天</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">来自 %2$d 人的 %1$d 条消息</string>
@@ -281,8 +318,8 @@
     <string name="cd_delivery_partial">消息发送中，已送达 %1$d 个部分，共 %2$d 个</string>
     <string name="a11y_incoming_message">来自 %1$s 的新消息：%2$s</string>
     <string name="a11y_incoming_voice_message">语音消息</string>
-    <string name="offline_not_in_mesh">离线 · 不在 mesh 中</string>
-    <string name="offline_reachable_via_nostr">不在 mesh 中 · 可通过 Nostr 联系</string>
+    <string name="offline_not_in_mesh">不在附近</string>
+    <string name="offline_reachable_via_nostr">通过互联网</string>
     <string name="delete">删除</string>
     <string name="clear">清除</string>
     <string name="loading_conversations">正在加载私聊…</string>
@@ -362,15 +399,12 @@
     <string name="wipe_incomplete_retrying">正在清除…</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 已收到文件</string>
-    <string name="file_viewer_open_save">📂 打开/保存</string>
-    <string name="pick_image">选择图片</string>
     <string name="cd_save_current_image">保存当前图片</string>
+    <string name="cd_share_photo">分享照片</string>
     <string name="cd_close">关闭</string>
-    <string name="toast_image_saved">图片已保存到“下载”文件夹</string>
-    <string name="toast_failed_to_save_image">图片保存失败</string>
+    <string name="toast_saved_to_downloads">已保存到“下载”</string>
+    <string name="toast_not_saved">未保存。请重试。</string>
     <string name="cd_image_index_of">第 %1$d 张图片，共 %2$d 张</string>
-    <string name="cd_pick_file">选择文件</string>
 
     <!-- About sheet -->
     <string name="about_tagline">身边的小群聊</string>
@@ -434,7 +468,6 @@
     <string name="about_debug_settings">调试设置</string>
     <string name="about_footer">开源 • 隐私优先 • 去中心化</string>
     <string name="close_plain">关闭</string>
-    <string name="cancel_lower">取消</string>
 
     <!-- APK Sharing -->
     <string name="share_bitchat_title">分享 bitchat</string>
@@ -452,13 +485,13 @@
     <!-- Assembled as one string so translators control separator and line order, not Kotlin. -->
     <string name="prepare_apk_ready_detail">可以分享 • %1$s • %2$d MB\n%3$s</string>
     <string name="prepare_apk_status_resumable">%1$s • 已下载 %2$d%%</string>
-    <string name="prepare_apk_source_installed">分享来源：本机安装的 APK</string>
-    <string name="prepare_apk_source_installed_arm64">分享来源：本机安装的 APK • 仅限 ARM64 设备</string>
-    <string name="prepare_apk_source_downloaded">分享来源：已下载并验证的通用 APK</string>
-    <string name="prepare_apk_update_available">%1$s 版本现已推出。你可以继续分享当前的 APK，或下载更新。</string>
+    <string name="prepare_apk_source_installed">此手机上的版本</string>
+    <string name="prepare_apk_source_installed_arm64">此手机上的版本，仅适用于较新的手机</string>
+    <string name="prepare_apk_source_downloaded">已下载的版本，适用于所有手机</string>
+    <string name="prepare_apk_update_available">%1$s 版本现已推出。你可以继续分享当前版本，或下载更新。</string>
     <string name="prepare_apk_update_warning">有新版本可用</string>
     <!-- Now the accessibility label and tooltip for an icon-only button, not a visible label. -->
-    <string name="prepare_apk_get_universal">下载通用 APK</string>
+    <string name="prepare_apk_get_universal">下载适用于所有手机的版本</string>
     <string name="prepare_apk_retry">重新下载</string>
     <string name="prepare_apk_status_downloading">正在下载… %1$d%%</string>
     <!-- Stages of preparing the APK. Only the transfer has a meaningful percentage. -->
@@ -470,10 +503,10 @@
     <string name="prepare_apk_phase_verifying_signature">正在验证签名…</string>
     <string name="prepare_apk_stop">停止下载</string>
     <string name="prepare_apk_button_delete">删除</string>
-    <string name="prepare_apk_dialog_title">下载通用 APK？</string>
-    <string name="prepare_apk_update_dialog_title">下载新版通用 APK？</string>
-    <string name="prepare_apk_dialog_message_unknown_size">这会从已配置的来源下载经过验证的通用 APK。只需下载一次。</string>
-    <string name="prepare_apk_update_dialog_message">GitHub 上已有 %1$s 版本（%2$d MB）。下载期间仍可分享当前的 APK。</string>
+    <string name="prepare_apk_dialog_title">要下载应用吗？</string>
+    <string name="prepare_apk_update_dialog_title">要下载新版本吗？</string>
+    <string name="prepare_apk_dialog_message_unknown_size">这会下载可在所有手机上运行的 bitchat 版本。只需下载一次。</string>
+    <string name="prepare_apk_update_dialog_message">%1$s 版本可从 GitHub 下载（%2$d MB）。下载期间你仍可分享当前版本。</string>
     <string name="prepare_apk_dialog_confirm">下载</string>
     <!--
     Download failures. These are named in the util layer, which has no Context, and resolved at
@@ -481,31 +514,26 @@
     toast shown when an APK is still shareable.
   -->
     <string name="prepare_apk_error_rate_limited">%1$s 暂时限制了请求次数。请稍后再试。</string>
-    <string name="prepare_apk_error_no_universal">%1$s 目前没有通用 APK。</string>
+    <string name="prepare_apk_error_no_universal">%1$s 目前不提供应用下载。</string>
     <string name="prepare_apk_error_http">从 %1$s 下载失败：HTTP %2$s %3$s</string>
     <string name="prepare_apk_error_generic">下载失败。请重试。</string>
     <string name="prepare_apk_error_storage_needed">存储空间不足：需要 %1$s MB，剩余 %2$s MB。</string>
-    <string name="prepare_apk_error_no_sources">未配置 APK 下载来源。</string>
     <string name="prepare_apk_error_tor_connecting">Tor 仍在连接。请在 Tor 就绪后重试。</string>
-    <string name="prepare_apk_error_no_url">%1$s 没有可用的 APK 网址。</string>
     <string name="prepare_apk_error_unreachable">无法连接到 %1$s。</string>
     <string name="prepare_apk_error_insecure_redirect">%1$s 重定向到了不安全的网址。</string>
     <string name="prepare_apk_error_resume_rejected">%1$s 拒绝从已保存的位置继续下载。下次尝试将从头开始。</string>
     <string name="prepare_apk_error_incomplete">从 %1$s 的下载在完成前中断。可以继续下载。</string>
     <string name="prepare_apk_error_invalid_resume">%1$s 返回了无效的续传响应。下次尝试将从头开始。</string>
-    <string name="prepare_apk_error_untrusted_key">来自 %1$s 的 APK 没有可信的 bitchat 发布密钥签名。</string>
-    <string name="prepare_apk_error_not_universal">%1$s 返回的 APK 只适用于特定架构，不是所需的通用 APK。</string>
-    <string name="prepare_apk_error_apk_unreadable">无法读取下载的 APK。</string>
-    <string name="prepare_apk_error_not_bitchat">下载的文件不是 bitchat APK。</string>
-    <string name="prepare_apk_error_no_version">下载的 APK 没有版本信息。</string>
+    <string name="prepare_apk_error_untrusted_key">来自 %1$s 的文件没有 bitchat 签名。</string>
+    <string name="prepare_apk_error_unusable">下载的文件无法使用。</string>
     <string name="prepare_apk_error_source_failed">从 %1$s 下载失败。</string>
-    <string name="prepare_apk_error_all_sources">所有已配置的 APK 来源均下载失败。</string>
-    <string name="prepare_apk_delete_confirm">删除缓存的 APK？</string>
+    <string name="prepare_apk_error_all_sources">无法下载应用。请稍后重试。</string>
+    <string name="prepare_apk_delete_confirm">要删除已下载的应用吗？</string>
     <string name="prepare_apk_delete_message">这将释放约 %1$d MB 存储空间。</string>
     <string name="prepare_apk_download_interrupted">下载中断</string>
     <string name="prepare_apk_download_cancelled">下载已取消</string>
-    <string name="apk_download_notification_title">正在下载通用 APK</string>
-    <string name="apk_download_channel_name">APK 下载</string>
+    <string name="apk_download_notification_title">正在下载 bitchat</string>
+    <string name="apk_download_channel_name">应用下载</string>
 
     <!-- Hotspot Sharing -->
     <string name="hotspot_share_via">通过热点分享</string>
@@ -517,9 +545,9 @@
     <string name="hotspot_disconnect_confirm">断开并启动</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi Aware 直连</string>
-    <string name="cd_direct_bluetooth">蓝牙直连</string>
-    <string name="cd_routed_mesh">经 mesh 中继</string>
+    <string name="cd_direct_wifi_aware">在附近，通过 Wi-Fi</string>
+    <string name="cd_direct_bluetooth">在附近，通过蓝牙</string>
+    <string name="cd_routed_mesh">在附近，经由其他手机</string>
     <string name="cd_open_map">打开地图</string>
     <string name="cd_remove_bookmark">移除书签</string>
     <string name="notification_action_quit_bitchat">退出 bitchat</string>
@@ -534,7 +562,6 @@
     <string name="cd_cancel">取消</string>
     <string name="cd_link">链接</string>
     <string name="cd_record_voice">录制语音消息</string>
-    <string name="cd_pick_media">选择媒体</string>
 
     <string name="image_unavailable">图片不可用</string>
     <string name="remote_media_photo">照片</string>
@@ -557,8 +584,6 @@
     <string name="unknown">未知</string>
 
     <!-- Chat user sheet actions -->
-    <string name="choose_action_message_or_user">为此消息或用户选择操作</string>
-    <string name="choose_action_user">为此用户选择操作</string>
     <string name="action_reply_title">回复</string>
     <string name="reply_banner_title">正在回复 @%1$s</string>
     <string name="cd_cancel_reply">取消回复</string>
@@ -569,13 +594,13 @@
     <string name="reply_preview_photo">照片</string>
     <string name="reply_preview_voice">语音消息</string>
     <string name="reply_preview_file">文件</string>
+    <string name="reply_preview_video">视频</string>
     <string name="action_save_photo_title">保存照片</string>
+    <string name="action_save_file_title">保存文件</string>
+    <string name="action_view_profile">查看资料</string>
     <string name="action_copy_message_title">复制消息</string>
-    <string name="action_copy_message_subtitle">将此消息复制到剪贴板</string>
     <string name="action_block_title">屏蔽 %1$s</string>
-    <string name="action_block_subtitle">屏蔽此用户的所有消息</string>
     <string name="action_private_message_title">给 %1$s 发消息</string>
-    <string name="action_private_message_subtitle">发送私信</string>
 
     <!-- Location channels sheet -->
     <string name="location_channels_title">频道</string>
@@ -590,14 +615,12 @@
     <string name="section_on_location">在当地</string>
     <string name="section_teleported_in">传送而来</string>
 
-    <string name="location_permission_denied">位置权限被拒绝。请在设置中开启，以使用位置频道。</string>
 
     <string name="finding_nearby_channels">正在查找附近的频道…</string>
     <string name="bookmarked">已加书签</string>
     <string name="geohash_placeholder">geohash</string>
     <string name="teleport">传送</string>
     <string name="disable_location_services">移除位置权限</string>
-    <string name="enable_location_services">开启定位服务</string>
     <string name="location_level_block">街区</string>
     <string name="location_level_neighborhood">社区</string>
     <string name="location_level_city">城市</string>
@@ -704,7 +727,7 @@
     <string name="place_feed_picker_bookmarks">已加书签</string>
     <string name="place_feed_picker_custom">任意 geohash</string>
     <string name="place_feed_picker_invalid">不是有效的 geohash</string>
-    <string name="place_feed_picker_open">打开</string>
+    <string name="action_open">打开</string>
     <string name="place_feed_enable_location">使用我的位置</string>
     <string name="place_feed_enable_location_desc">仅保留在本设备上</string>
     <string name="place_feed_settings_title">设置</string>
@@ -795,6 +818,7 @@
     <string name="verify_tab_my_qr">我的二维码</string>
     <string name="verify_tab_scan">扫描</string>
     <string name="verify_my_qr_title">扫描以验证我</string>
+    <string name="qr_enlarge">点按放大</string>
     <string name="verify_scan_prompt_friend">扫描对方的二维码</string>
     <string name="verify_scan_someone">扫描对方的二维码</string>
     <string name="verify_remove">移除验证</string>
@@ -835,23 +859,13 @@
     <string name="debug_role_client">作为客户端（由我们连接）</string>
 
     <!-- Onboarding screens -->
-    <string name="location_services_required">需要定位服务</string>
-    <string name="background_location_settings_tip">请在下一个界面选择“始终允许”。</string>
     <string name="open_location_settings">打开位置设置</string>
-    <string name="location_services_unavailable">定位服务不可用</string>
-    <string name="enable_bluetooth">开启蓝牙</string>
-    <string name="bluetooth_not_supported">不支持蓝牙</string>
-    <string name="continue_btn">继续</string>
-    <string name="initializing_mesh_network">正在初始化 mesh 网络</string>
     <string name="setup_not_complete">设置未完成</string>
     <string name="try_again">重试</string>
     <string name="open_settings">打开设置</string>
-    <string name="grant_permissions">授予权限</string>
     <string name="you_suffix">" (你)"</string>
     <string name="type_a_message_placeholder">输入消息…</string>
     <string name="mention">提及</string>
-    <string name="media_type_image">图片</string>
-    <string name="media_type_file">文件</string>
 
     <!-- Notification text helpers -->
     <string name="reaction_preview">回应了 %1$s</string>
@@ -878,20 +892,6 @@
     <string name="cd_pause_voice">暂停</string>
 
     <!-- Permission descriptions -->
-    <string name="onboarding_privacy">不追踪。蓝牙聊天无需联网；geohash 聊天使用互联网。</string>
-    <string name="location_privacy_note">bitchat 绝不追踪你的位置。</string>
-    <string name="perm_granted">已授予</string>
-    <string name="perm_nearby_devices_desc">通过蓝牙与附近的人聊天。</string>
-    <string name="perm_location_desc">Android 要求此权限才能扫描蓝牙设备。</string>
-    <string name="perm_wifi_aware_desc">通过 Wi‑Fi 与附近的人聊天。</string>
-    <string name="perm_background_location_desc">应用关闭后也能发现附近的人。</string>
-    <string name="perm_notifications_desc">收到私信时通知你。</string>
-    <string name="perm_background_activity_desc">应用关闭后保持 mesh 连接。</string>
-    <string name="perm_type_nearby_devices">附近的设备</string>
-    <string name="perm_type_precise_location">精确位置</string>
-    <string name="perm_type_background_location">后台位置</string>
-    <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_background_activity">后台活动</string>
 
     <!-- Password prompt dialog -->
     <string name="pwd_prompt_title">输入频道密码</string>
@@ -901,7 +901,7 @@
     <string name="cancel">取消</string>
     <string name="tor_not_available_in_this_build">此版本不支持 Tor</string>
     <string name="checking">正在检查…</string>
-    <string name="apk_not_ready_please_prepare_it_first">APK 尚未就绪。请先准备。</string>
+    <string name="apk_not_ready_please_prepare_it_first">应用还不能分享。请先下载。</string>
 
     <!-- Plurals -->
 
@@ -909,7 +909,6 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-    <string name="bluetooth_recommended">建议开启蓝牙</string>
     <string name="about_language">语言</string>
     <string name="about_app_language">应用语言</string>
     <string name="about_system_default">跟随系统</string>
@@ -930,6 +929,8 @@
     <string name="walkie_title">对讲机</string>
     <string name="cd_open_walkie">打开对讲机</string>
     <string name="walkie_nearby_count">附近 %1$d 人</string>
+    <string name="walkie_online_count">%1$d 人在线</string>
+    <string name="walkie_nearby_and_online_count">附近 %1$d 人 · %2$d 人在线</string>
     <string name="walkie_hold_to_talk">按住说话</string>
     <string name="walkie_on_air">实时对讲中</string>
     <string name="walkie_recording">录音中</string>
@@ -948,9 +949,31 @@
     <string name="walkie_a11y_next_channel">下一个频道</string>
     <string name="walkie_a11y_previous_channel">上一个频道</string>
     <string name="walkie_alone_title">范围内还没有人</string>
+    <string name="walkie_alone_hint">请附近的人打开 bitchat。对方一出现，你就可以说话。</string>
+    <string name="nearby_card_title">开启附近聊天</string>
+    <string name="nearby_card_body">通过蓝牙给身边的人发消息，无需联网。</string>
+    <string name="nearby_card_location_note">Android 还需要位置权限才能查找蓝牙设备。bitchat 绝不会跟踪你。</string>
+    <string name="nearby_off">附近聊天已关闭</string>
+    <string name="nearby_bluetooth_off">蓝牙已关闭</string>
+    <string name="nearby_location_off">位置信息已关闭</string>
+    <string name="turn_on">开启</string>
+    <string name="location_use_precise">使用精确位置</string>
+    <string name="location_approximate_desc">当前为大致位置，小范围频道可能不准确。</string>
+    <string name="not_now">暂不</string>
+    <string name="prompt_notifications">想在 %1$s 回复时收到通知吗？</string>
+    <string name="prompt_notifications_group">想在 %1$s 有人发言时收到通知吗？</string>
+    <string name="prompt_notifications_messages">想在 %1$s 给你发消息时收到通知吗？</string>
+    <string name="prompt_notifications_mentions">想在有人提到你时收到通知吗？</string>
+    <string name="prompt_notifications_crew">想在 %1$s 有人需要帮助时收到通知吗？</string>
+    <string name="prompt_background_activity">关闭 bitchat 后仍保持在线？</string>
+    <string name="location_find_chats_desc">查找你周围的聊天</string>
+    <string name="permissions_title">权限</string>
+    <string name="permission_settings_hint">点按“权限”，然后点按“%1$s”</string>
+    <string name="notifications_off">通知已关闭</string>
+    <string name="background_restricted">bitchat 关闭后，Android 可能会停止它</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">mesh 桥接</string>
-    <string name="about_mesh_bridge_desc">通过互联网连接附近各个独立的 mesh，并为离线节点提供网络，以使用位置频道</string>
+    <string name="about_mesh_bridge_desc">通过互联网连接附近的手机群组，并让没有网络的手机使用位置频道</string>
     <string name="about_mesh_bridge_cell">会合区域：%1$s</string>
     <string name="about_mesh_bridge_no_cell">还没有会合区域 — 需要位置权限，或附近有桥接节点</string>
     <string name="bridge_people_section_title">桥接的另一端</string>
@@ -960,6 +983,21 @@
     <string name="bridge_scope_nearby_only">仅限附近</string>
     <string name="cd_bridged_message">经 mesh 桥接收到</string>
     <string name="cd_bridged_peers">桥接的另一端有 %1$d 人</string>
+
+    <!-- The page a visitor downloads the app from over the hotspot -->
+    <string name="hotspot_page_download">下载 bitchat</string>
+    <string name="hotspot_page_size_mb">%1$d MB</string>
+    <string name="hotspot_page_offline">无需联网</string>
+    <string name="hotspot_page_steps_title">下载完成后</string>
+    <string name="hotspot_page_step_1_title">打开文件</string>
+    <string name="hotspot_page_step_1_body">文件在浏览器的下载内容中。</string>
+    <string name="hotspot_page_step_2_title">如果 Android 询问，请允许</string>
+    <string name="hotspot_page_step_2_body">为你的浏览器开启“安装未知应用”。</string>
+    <string name="hotspot_page_step_3_title">点按“安装”</string>
+    <string name="hotspot_page_step_3_body">然后打开 bitchat，打个招呼。</string>
+    <string name="hotspot_page_note_title">已经有 bitchat？</string>
+    <string name="hotspot_page_note_body">可能需要先卸载它，其中的消息会随之删除。</string>
+    <string name="hotspot_page_apk_missing">找不到 APK 文件</string>
 
     <!-- Offline app sharing over a hotspot -->
     <string name="hotspot_title">分享 bitchat</string>
@@ -995,10 +1033,151 @@
     <string name="hotspot_instructions_2">在设备上打开浏览器</string>
     <string name="hotspot_instructions_3">访问上方的网址或扫描二维码</string>
     <string name="hotspot_instructions_4">点按“Download bitchat”</string>
-    <string name="hotspot_instructions_5">安装下载好的 APK</string>
+    <string name="hotspot_instructions_5">安装下载的应用</string>
     <string name="hotspot_error_title">错误</string>
     <string name="cd_cancel_recording">取消录音</string>
-    <string name="voice_slide_to_cancel">滑动取消</string>
     <string name="voice_live_label">实时</string>
     <string name="file_too_large_to_send">无法发送 %1$s：文件过大（%2$d MB，上限 %3$d MB）</string>
+
+    <!-- Attaching and recording in the composer -->
+    <string name="attach_camera">相机</string>
+    <string name="cd_attach">附加</string>
+    <string name="attachment_to">发送给 %1$s</string>
+    <string name="attachment_to_nearby">发送给附近所有人</string>
+    <string name="media_waiting_for">正在连接 %1$s…</string>
+    <string name="media_not_sent">无法发送。请重试。</string>
+    <string name="voice_seconds_left">剩 %1$d 秒</string>
+    <string name="voice_recording_full">已满，松开即发送</string>
+    <string name="voice_hold_to_record">按住录音</string>
+    <string name="composer_photo_unreadable">无法打开这张照片。</string>
+    <string name="composer_camera_unavailable">无法打开相机。</string>
+    <string name="composer_camera_blocked">相机权限已关闭。</string>
+    <string name="composer_file_unreadable">无法打开此文件。</string>
+    <string name="composer_file_too_large">文件太大。上限为 %1$d MB。</string>
+    <string name="composer_microphone_blocked">麦克风权限已关闭。</string>
+    <string name="composer_recording_failed">录音失败。请重试。</string>
+
+    <!-- What stopped working, and questions before something is lost -->
+    <string name="channel_leave_title">离开 %1$s？</string>
+    <string name="channel_leave_text">频道消息将从此设备删除。以后可以重新加入。</string>
+    <string name="verify_remove_title">移除验证？</string>
+    <string name="verify_remove_text">%1$s 将不再标记为已验证。要恢复，需要重新验证。</string>
+    <string name="cd_messages_alert">消息，有人需要帮助</string>
+    <string name="notification_reply_not_sent_title">未能发送给 %1$s 的回复</string>
+    <string name="place_feed_photo_open">打开照片</string>
+    <string name="place_feed_copy_text">复制文本</string>
+    <string name="place_feed_error_not_posted">未能发布。你的文字还在这里。</string>
+    <string name="place_feed_error_pow">工作量证明耗时太长。请尝试较低的难度。</string>
+    <string name="place_feed_error_reaction">你的回应未发送。</string>
+    <string name="place_feed_error_not_deleted">未能删除。</string>
+    <string name="place_feed_offline_title">你已离线</string>
+    <string name="place_feed_offline_body">连接互联网后会加载帖子。</string>
+    <string name="location_not_found_yet">尚未找到你的位置。</string>
+    <string name="verify_scan_not_a_code">这不是有效的 bitchat 二维码。</string>
+    <string name="verify_scan_expired">此二维码已过期。如果新的也不行，请检查两部手机的时间。</string>
+    <string name="verify_scan_own_code">这是你自己的二维码。</string>
+    <string name="verify_scan_not_connected">%1$s 未与你连接。请靠近后重新扫描。</string>
+    <string name="verify_scan_checking">正在检查 %1$s 的二维码…</string>
+    <string name="verify_scan_no_answer">%1$s 没有回应。请重新扫描二维码。</string>
+    <string name="cmd_usage">用法：%1$s</string>
+    <string name="cmd_joined_channel">已加入频道 %1$s</string>
+    <string name="cmd_chat_started">已开始与 %1$s 私聊</string>
+    <string name="cmd_name_ambiguous">有多个人叫“%1$s”；请加上人员列表中名字后面的 #xxxx</string>
+    <string name="cmd_who">现在在这里：%1$s</string>
+    <string name="cmd_who_nobody">现在没有其他人在</string>
+    <string name="cmd_pass_no_channel">请先打开一个频道，再设置密码</string>
+    <string name="cmd_pass_not_creator">只有频道创建者可以设置密码</string>
+    <string name="cmd_pass_changed">已更改频道 %1$s 的密码</string>
+    <string name="cmd_no_channels">你还没有加入任何频道</string>
+    <string name="cmd_channels">你的频道：%1$s</string>
+    <string name="cmd_pay_invalid">这不是有效的 cashu 代币，因此没有发送</string>
+    <string name="cmd_pay_confirm">这里的任何人都可以兑换这个 cashu 代币。仍要发送，请输入：%1$s</string>
+    <string name="cmd_pay_sent">已发送 %1$s。谁先兑换就归谁</string>
+    <string name="cmd_unknown">未知命令：%1$s。输入 / 查看所有命令</string>
+    <string name="channel_join_protected">无法加入 %1$s：暂不支持有密码的频道</string>
+    <string name="channel_send_protected">未发送：暂时无法在有密码的频道中发言</string>
+    <string name="geohash_not_sent_location">未发送：你的位置已不可用。要在那里发言，请打开位置信息或传送到那个地点</string>
+    <string name="chat_blocked_person">你已屏蔽 %1$s。取消屏蔽后才能发消息</string>
+    <string name="cmd_blocked">已屏蔽 %1$s</string>
+    <string name="cmd_unblocked">已取消屏蔽 %1$s</string>
+    <string name="cmd_not_blocked">%1$s 未被屏蔽</string>
+    <string name="cmd_blocked_count">已屏蔽人数：%1$d</string>
+    <string name="favorite_removed_notice">%1$s 不再收藏你。在你们重新互相收藏之前，Nostr 消息会暂停。</string>
+    <string name="media_error_unreachable">未发送。对方不在附近，也无法通过互联网联系到。</string>
+    <string name="media_error_busy">未发送。另一个文件还在发送中，请稍后再试。</string>
+    <string name="media_error_too_large_nearby">未发送。这个文件太大，没有互联网时无法发送。</string>
+    <string name="media_error_not_encrypted">未发送。对方的应用目前无法接收加密文件。</string>
+    <string name="private_media_legacy_warning">转发此文件的手机将能够打开它。</string>
+    <string name="hotspot_error_unsupported">这部手机无法通过热点分享应用。</string>
+    <string name="hotspot_error_permission">bitchat 缺少热点所需的权限。请允许后重试。</string>
+    <string name="hotspot_error_busy">Wi-Fi Direct 正在使用中，请稍后再试。</string>
+    <string name="hotspot_error_unavailable">Wi-Fi Direct 不可用。请关闭再打开 Wi-Fi，然后重试。</string>
+    <string name="hotspot_error_failed">热点无法启动。请重试。</string>
+    <string name="startup_error_failed">bitchat 无法启动。请重试。</string>
+    <string name="composer_talking_now">%1$s 正在说话</string>
+    <string name="cd_mention_person">提及 %1$s</string>
+    <!-- Notices on the mesh board -->
+    <string name="notices_title">公告</string>
+    <string name="notices_channels_subtitle">给附近的人留个公告</string>
+    <string name="notices_composer_placeholder">写公告</string>
+    <string name="notices_empty_title">还没有公告</string>
+    <string name="notices_empty_body">公告会一直让附近的所有人看到，你离开后也一样。</string>
+    <string name="notices_replaces_oldest">这会替换你最早的公告。</string>
+    <string name="notices_hide">在这部手机上隐藏</string>
+    <string name="notices_delete_title">删除公告？</string>
+    <string name="notices_delete_text">附近的手机也会移除这条公告，其他手机会在回到范围内时移除。</string>
+    <plurals name="notices_from_others">
+        <item quantity="other">附近的人发的 %d 条公告</item>
+    </plurals>
+
+    <!-- Camera, live video and video messages -->
+    <string name="media_type_video">视频</string>
+    <string name="video_live_badge">直播</string>
+    <string name="video_joining_live">正在加入直播…</string>
+    <string name="video_weak_signal">信号弱</string>
+    <string name="video_weak_signal_reconnecting">信号弱 · 正在追赶</string>
+    <string name="video_reconnecting">正在重新连接…</string>
+    <string name="video_live_ended">直播已结束</string>
+    <string name="video_live_ended_by">%1$s 结束了直播</string>
+    <string name="video_watch_replay">观看回放</string>
+    <string name="video_live_rate">通过 mesh 传输 %1$.1f kbps</string>
+    <string name="video_unavailable">视频不可用</string>
+    <string name="video_too_short">视频太短</string>
+    <string name="video_prepare_failed">无法为 mesh 准备此视频</string>
+    <string name="video_camera_failed">摄像头或视频编码器不可用</string>
+    <string name="video_trimmed">长视频已裁剪为前一分钟</string>
+    <string name="video_camera_permission">拍摄照片和视频需要相机权限</string>
+    <string name="video_grant_camera">允许使用摄像头</string>
+    <string name="video_preparing">正在准备视频…</string>
+    <string name="video_finishing">正在完成…</string>
+    <string name="video_mode_clip">视频</string>
+    <string name="video_live_nobody_nearby">附近没有人可以观看直播，将改为录制短片。</string>
+    <string name="video_live_not_in_chat">此聊天暂时无法直播，将改为录制短片。</string>
+    <string name="video_live_busy">%1$s 已在 mesh 上直播</string>
+    <string name="video_quality_low">低</string>
+    <string name="video_quality_medium">中</string>
+    <string name="video_quality_high">高</string>
+    <string name="video_quality_low_hint">最适合 Bluetooth 和多跳</string>
+    <string name="video_quality_medium_hint">一到两跳 Bluetooth</string>
+    <string name="video_quality_high_hint">仅限 Wi-Fi Aware 节点</string>
+    <string name="cd_video">视频</string>
+    <string name="cd_save_video">保存视频</string>
+    <string name="cd_share_video">分享视频</string>
+    <string name="cd_play_video">播放视频</string>
+    <string name="cd_pause_video">暂停视频</string>
+    <string name="cd_mute">静音</string>
+    <string name="cd_unmute">取消静音</string>
+    <string name="cd_switch_camera">切换摄像头</string>
+    <string name="camera_mode_photo">照片</string>
+    <string name="camera_hint_hold">轻点拍照 · 按住录像</string>
+    <string name="camera_hint_lock">向右滑动以继续录制</string>
+    <string name="media_tray_gallery">图库</string>
+    <string name="media_tray_gallery_hint">照片和视频</string>
+    <string name="media_tray_go_live">开始直播</string>
+    <string name="media_tray_live_hint">直播到此聊天</string>
+    <string name="media_tray_clip_hint">录制一段短片</string>
+    <string name="cd_retake_photo">重拍</string>
+    <string name="photo_capture_failed">无法拍摄照片</string>
+    <string name="cd_shutter">拍照或录像</string>
+    <string name="cd_stop_recording">停止录像</string>
 </resources>

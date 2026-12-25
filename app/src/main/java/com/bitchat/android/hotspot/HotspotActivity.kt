@@ -1,5 +1,11 @@
 package com.bitchat.android.hotspot
 
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.animation.core.updateTransition
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.Presentation
@@ -9,11 +15,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +81,7 @@ import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
@@ -75,19 +89,20 @@ import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperCard
+import com.bitchat.android.navigation.ScreenTransitions
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.util.UniversalApkManager
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import java.io.File
 
 /**
  * Activity for managing Wi-Fi P2P hotspot for offline APK sharing.
  * Pure Compose implementation, no fragments.
  */
-class HotspotActivity : ComponentActivity() {
+class HotspotActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_APK_PATH = "apk_path"
@@ -140,6 +155,7 @@ class HotspotActivity : ComponentActivity() {
 /** Side QR size, shared by both QR codes so they render at the same scale. */
 private val QrSize = 260.dp
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun HotspotScreen(
     viewModel: HotspotViewModel,
@@ -154,9 +170,10 @@ fun HotspotScreen(
         contentColor = palette.ink,
         topBar = { HotspotTopBar(onClose = onClose) }
     ) { padding ->
-        Crossfade(
-            targetState = state,
-            label = "HotspotStateCrossfade",
+        // Only another screen fades in. A changed detail, such as one more friend connected, stays
+        // on the screen it is on, with its tab and scroll position.
+        updateTransition(state, label = "HotspotState").Crossfade(
+            contentKey = { it::class },
             modifier = Modifier.padding(padding)
         ) { currentState ->
             when (currentState) {
@@ -259,15 +276,12 @@ private fun StepsGroup(title: String, steps: List<String>) {
     }
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun IntroScreen(onStartHotspot: () -> Unit) {
     val palette = LocalPaperPalette.current
     val requiredPermissions = remember { HotspotPermissions.requiredForSdk() }
-    val permissionState = rememberMultiplePermissionsState(requiredPermissions) { results ->
-        if (requiredPermissions.all { results[it] == true }) {
-            onStartHotspot()
-        }
+    val permission = rememberPermissionRequester(requiredPermissions) { granted ->
+        if (granted) onStartHotspot()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -300,28 +314,27 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                 )
             )
 
-            // Permission rationale (if needed)
-            if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale) {
+            Column {
+                // Permission rationale (if needed)
+                PaperReveal(permission.wasDenied && !permission.isBlocked) {
+                    HotspotPermissionCallout(Modifier.padding(bottom = PaperSpacing.Group))
+                }
+
                 PaperCallout(
-                    icon = PaperIcons.Info,
-                    title = stringResource(R.string.hotspot_permission_title),
-                    iconTint = palette.ink,
-                    body = when {
-                        Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
-                            stringResource(R.string.hotspot_permission_nearby_and_network)
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                            stringResource(R.string.hotspot_permission_nearby)
-                        else ->
-                            stringResource(R.string.hotspot_permission_location)
-                    }
+                    icon = PaperIcons.CircleAlert,
+                    title = stringResource(R.string.hotspot_note_title),
+                    body = stringResource(R.string.hotspot_note_body),
+                    iconTint = palette.accentOrange
                 )
             }
+        }
 
-            PaperCallout(
-                icon = PaperIcons.CircleAlert,
-                title = stringResource(R.string.hotspot_note_title),
-                body = stringResource(R.string.hotspot_note_body),
-                iconTint = palette.accentOrange
+        // Right above the button: it is the answer to the tap on it.
+        PaperReveal(permission.isBlocked) {
+            HotspotPermissionCallout(
+                Modifier
+                    .padding(horizontal = PaperSpacing.Screen)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
 
@@ -329,24 +342,39 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
         PaperButton(
             // Starting the hotspot is the user's action. Android will ask for the required
             // permission only when it has not already been granted.
-            text = stringResource(R.string.hotspot_start),
+            text = stringResource(
+                if (permission.isBlocked) R.string.open_settings else R.string.hotspot_start
+            ),
             onClick = {
-                // Check permission before starting hotspot
-                if (permissionState.allPermissionsGranted) {
-                    // No permission needed or already granted
-                    onStartHotspot()
-                } else {
-                    // Request permission (auto-start handled by onPermissionResult callback)
-                    permissionState.launchMultiplePermissionRequest()
-                }
+                // A refusal Android no longer asks about opens settings instead.
+                if (permission.isGranted) onStartHotspot() else permission.request()
             },
-            leadingIcon = PaperIcons.Wifi,
+            leadingIcon = if (permission.isBlocked) null else PaperIcons.Wifi,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PaperSpacing.Screen, vertical = PaperSpacing.Screen)
                 .heightIn(min = 52.dp)
         )
     }
+}
+
+/** Why the hotspot needs the permission that is missing. */
+@Composable
+private fun HotspotPermissionCallout(modifier: Modifier = Modifier) {
+    PaperCallout(
+        icon = PaperIcons.Info,
+        title = stringResource(R.string.hotspot_permission_title),
+        iconTint = LocalPaperPalette.current.ink,
+        body = stringResource(
+            when {
+                Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
+                    R.string.hotspot_permission_nearby_and_network
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> R.string.hotspot_permission_nearby
+                else -> R.string.hotspot_permission_location
+            }
+        ),
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -410,7 +438,9 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         PaperDot(color = palette.accentGreen, size = 6.dp)
-                        MonoLabel(text = "${state.connectedPeers} device(s) connected")
+                        MonoLabel(
+                            text = "${stringResource(R.string.debug_connected_devices)}: ${state.connectedPeers}"
+                        )
                     }
                 }
             }
@@ -425,16 +455,30 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
             modifier = Modifier.padding(horizontal = PaperSpacing.Screen, vertical = 8.dp)
         )
 
-        // Tab content
-        when (selectedTab) {
-            0 -> WifiTabContent(
-                ssid = state.ssid,
-                password = state.password
-            )
-            1 -> WebsiteTabContent(
-                ipAddress = state.ipAddress,
-                port = state.port
-            )
+        // Tab content, coming from the side its tab is on.
+        val layoutDirection = LocalLayoutDirection.current
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                val towardEnd = if (targetState > initialState) 1 else -1
+                val side = towardEnd * ScreenTransitions.directionSign(layoutDirection)
+                (fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    slideInHorizontally(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) {
+                        side * it / 6
+                    }) togetherWith fadeOut(tween(BitchatMotion.QUICK_MS))
+            },
+            label = "hotspotTab"
+        ) { tab ->
+            when (tab) {
+                0 -> WifiTabContent(
+                    ssid = state.ssid,
+                    password = state.password
+                )
+                1 -> WebsiteTabContent(
+                    ipAddress = state.ipAddress,
+                    port = state.port
+                )
+            }
         }
     }
 }
@@ -620,7 +664,7 @@ private fun CredentialRow(
 
 @Composable
 fun ErrorScreen(
-    message: String,
+    @StringRes message: Int,
     onRetry: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -645,7 +689,7 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = message,
+            text = stringResource(message),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = palette.inkMuted

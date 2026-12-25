@@ -61,7 +61,8 @@ class PrivateChatManagerTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = dataManager,
-            noiseSessionDelegate = mock()
+            noiseSessionDelegate = mock(),
+            strings = EnglishStrings
         )
     }
 
@@ -108,7 +109,8 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
-            trackUnreadMessages = false
+            trackUnreadMessages = false,
+            strings = EnglishStrings
         )
         val message = BitchatMessage(
             id = "background-nostr-message",
@@ -214,7 +216,8 @@ class PrivateChatManagerTest {
             messageManager = MessageManager(state),
             dataManager = DataManager(RuntimeEnvironment.getApplication()),
             noiseSessionDelegate = mock(),
-            hasReadReceiptBeenSent = { it == oldMessage.id }
+            hasReadReceiptBeenSent = { it == oldMessage.id },
+            strings = EnglishStrings
         )
         state.setNickname("bob")
         state.setPrivateChats(mapOf(conversationID to listOf(oldMessage, unreadMessage)))
@@ -265,7 +268,7 @@ class PrivateChatManagerTest {
     }
 
     @Test
-    fun `blockPeer cancels pending outbox messages for blocked peer while preserving other peers`() {
+    fun `blockPeer cancels outbox messages and removes public messages of blocked peer while preserving other peers`() {
         val app = RuntimeEnvironment.getApplication()
         val blockedKey = ByteArray(32) { 0x31 }
         val otherKey = ByteArray(32) { 0x32 }
@@ -301,6 +304,15 @@ class PrivateChatManagerTest {
         )
         PeerFingerprintManager.getInstance().storeFingerprintForPeer(blockedPeerID, blockedKey)
 
+        val blockedFingerprint = ContactIdentityResolver.fingerprintHex(blockedKey)
+        AppStateStore.setConversationRepositoryForTest(null) {
+            it.senderPeerID == blockedPeerID && dataManager.isUserBlocked(blockedFingerprint)
+        }
+        listOf(blockedPeerID, otherPeerID).forEach { peerID ->
+            AppStateStore.addPublicMessage(
+                BitchatMessage(sender = "x", content = peerID, timestamp = Date(), senderPeerID = peerID)
+            )
+        }
         val outboxFile = File(app.cacheDir, "pcm-block-outbox-${UUID.randomUUID()}.sealed")
         try {
             MessageRouter.disableSchedulerForTesting = true
@@ -321,7 +333,12 @@ class PrivateChatManagerTest {
 
             assertTrue(manager.blockPeer(blockedPeerID, meshService))
             assertEquals(1, router.pendingMessageCount())
+            assertEquals(
+                listOf(otherPeerID),
+                AppStateStore.publicMessages.value.mapNotNull { it.senderPeerID }
+            )
         } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
             outboxFile.delete()
             File(outboxFile.path + ".tmp").delete()
         }

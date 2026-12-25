@@ -31,10 +31,26 @@ interface MeshService {
     fun sendGroupInvite(payload: ByteArray, recipientPeerID: String)
     fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String)
     fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true)
+    /**
+     * Keeps a signed notice, or the deletion of one, and broadcasts it. Returns whether it was
+     * accepted; nobody has to be in range.
+     */
+    fun sendBoardPayload(payload: ByteArray): Boolean
     fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean = false
     fun sendFileBroadcast(file: BitchatFilePacket)
     fun sendFilePrivate(recipientPeerID: String, file: BitchatFilePacket)
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray)
+    /** Ephemeral live video packet; best-effort, never retransmitted. */
+    fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {}
+    /** Packets waiting in the busiest outbound link queue; live senders treat growth as congestion. */
+    fun liveSendBacklog(): Int = 0
+    /** Route-aware outbound backlog for [recipientPeerID] (null: public mesh). */
+    fun liveSendBacklog(recipientPeerID: String?): Int = liveSendBacklog()
+    /**
+     * Live packets per second the route to [recipientPeerID] (null: public mesh) sustains without
+     * queueing. Measured BLE links carry about two dozen 512-byte writes per second (higher on 2M PHY).
+     */
+    fun liveSendPacketBudget(recipientPeerID: String?): Int = 24
     fun prepareFilePrivate(
         recipientPeerID: String,
         file: BitchatFilePacket,
@@ -54,6 +70,8 @@ interface MeshService {
     fun initiateNoiseHandshake(peerID: String)
     fun getPeerFingerprint(peerID: String): String?
     fun getPeerInfo(peerID: String): PeerInfo?
+    /** Someone who wrote in the public chat and is out of range by now. Kept for a few hours. */
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = null
     fun updatePeerInfo(
         peerID: String,
         nickname: String,

@@ -69,7 +69,7 @@ class WearNotificationCoordinator private constructor(context: Context) {
     ) {
         val shouldNotify = WearNotificationPolicy.shouldNotifyPrivateMessage(
             senderPeerID = senderPeerID,
-            senderIsSystem = message.sender == "system",
+            isAppNotice = message.isAppNotice,
             appInForeground = WearChatState.appInForeground,
             openDmPeer = WearChatState.openDmPeer
         )

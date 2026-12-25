@@ -12,7 +12,9 @@ data class TransferProgressEvent(
     val sent: Int,
     val total: Int,
     val completed: Boolean,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** No link took it, or not all of it. A broadcast still reaches those who come near and sync. */
+    val unsent: Boolean = false
 )
 
 object TransferProgressManager {
@@ -25,7 +27,11 @@ object TransferProgressManager {
     fun complete(id: String, total: Int) { emit(id, total, total, true) }
     fun fail(id: String) { emit(id, 0, 0, done = true, failed = true) }
 
-    private fun emit(id: String, sent: Int, total: Int, done: Boolean, failed: Boolean = false) {
-        scope.launch { _events.emit(TransferProgressEvent(id, sent, total, done, failed)) }
+    fun unsent(id: String) { emit(id, 0, 0, done = false, unsent = true) }
+
+    private fun emit(
+        id: String, sent: Int, total: Int, done: Boolean, failed: Boolean = false, unsent: Boolean = false
+    ) {
+        scope.launch { _events.emit(TransferProgressEvent(id, sent, total, done, failed, unsent)) }
     }
 }

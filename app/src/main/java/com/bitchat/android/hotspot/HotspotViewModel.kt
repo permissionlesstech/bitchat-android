@@ -1,5 +1,7 @@
 package com.bitchat.android.hotspot
 
+import com.bitchat.android.R
+import androidx.annotation.StringRes
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
@@ -76,7 +78,7 @@ class HotspotViewModel(application: Application) : AndroidViewModel(application)
                             // Get connection info
                             val info = manager.getConnectionInfo()
                             if (info == null) {
-                                failWith("Failed to get hotspot connection info")
+                                failWith(R.string.hotspot_error_failed)
                                 return@launch
                             }
 
@@ -98,7 +100,7 @@ class HotspotViewModel(application: Application) : AndroidViewModel(application)
                                 )
                             } catch (e: Exception) {
                                 Log.e(TAG, "Failed to start web server", e)
-                                failWith("Failed to start web server: ${e.message}")
+                                failWith(R.string.hotspot_error_failed)
                             }
                         }
                     }
@@ -124,14 +126,14 @@ class HotspotViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
 
-                    override fun onError(message: String) {
+                    override fun onError(@StringRes message: Int) {
                         viewModelScope.launch { failWith(message) }
                     }
                 }, confirmedGroupName)
 
             } catch (e: Exception) {
                 Log.e(TAG, "Error starting hotspot", e)
-                failWith(e.message ?: "Unknown error")
+                failWith(R.string.hotspot_error_failed)
             }
         }
     }
@@ -176,8 +178,8 @@ class HotspotViewModel(application: Application) : AndroidViewModel(application)
      * Wi-Fi Aware hold blocks the mesh until the user happens to retry or close the
      * screen.
      */
-    private fun failWith(message: String) {
-        Log.e(TAG, "Hotspot failed: $message")
+    private fun failWith(@StringRes message: Int) {
+        Log.e(TAG, "Hotspot failed: ${context.resources.getResourceEntryName(message)}")
         pendingApk = null
         pendingGroupName = null
         teardown()
@@ -250,6 +252,6 @@ class HotspotViewModel(application: Application) : AndroidViewModel(application)
             val port: Int,
             val connectedPeers: Int
         ) : HotspotState()
-        data class Error(val message: String) : HotspotState()
+        data class Error(@param:StringRes val message: Int) : HotspotState()
     }
 }
