@@ -70,11 +70,13 @@ sealed class NostrRequest {
                 .create()
         }
         
+        private val sharedGson: Gson by lazy { createGson() }
+
         /**
          * Serialize request to JSON string
          */
         fun toJson(request: NostrRequest): String {
-            return createGson().toJson(request)
+            return sharedGson.toJson(request)
         }
     }
 }
