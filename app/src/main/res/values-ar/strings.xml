@@ -1239,4 +1239,23 @@
     <string name="photo_capture_failed">تعذّر التقاط الصورة</string>
     <string name="cd_shutter">التقط صورة أو سجّل فيديو</string>
     <string name="cd_stop_recording">إيقاف التسجيل</string>
+    <string name="friend_invite_title">دعوة وإضافة أصدقاء</string>
+    <string name="friend_invite_tab_my_invite">دعوتي</string>
+    <string name="friend_invite_tab_add_friend">إضافة صديق</string>
+    <string name="friend_invite_qr_title">امسح الرمز لإضافتي</string>
+    <string name="friend_invite_subtitle">شارك هذا الرابط أو رمز QR مع صديق. النقر عليه يربطكما بتشفير تام بين الطرفين — عبر الإنترنت باستخدام Nostr ودون اتصال عبر شبكة بلوتوث.</string>
+    <string name="friend_invite_share">مشاركة رابط الدعوة</string>
+    <string name="friend_invite_copy">نسخ رابط الدعوة</string>
+    <string name="friend_invite_paste_label">أو الصق رابط دعوة</string>
+    <string name="friend_invite_add">إضافة</string>
+    <string name="friend_invite_share_payload">أضفني (@%1$s) على bitchat للدردشة بخصوصية — حتى دون اتصال:\n%2$s\n\nاحصل على bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">لا يبدو هذا رابط دعوة bitchat صالحًا.</string>
+    <string name="friend_invite_error_identity_unavailable">مفاتيح هويتك ليست جاهزة بعد. حاول مجددًا بعد لحظة.</string>
+    <string name="friend_invite_error_self">هذا رابط الدعوة الخاص بك — شاركه مع صديق بدلًا من ذلك.</string>
+    <string name="friend_invite_error_blocked">لقد حظرت هذا الشخص. ألغِ الحظر من الإعدادات أولًا.</string>
+    <string name="channel_share_action">مشاركة القناة</string>
+    <string name="channel_share_payload">انضم إلى قناة #%1$s على bitchat: bitchat://geohash/%1$s — جديد على bitchat؟ حمّله من %2$s / %3$s ثم اكتب #%1$s ضمن قنوات الموقع.</string>
+    <string name="channel_share_precision_title">مشاركة قناة موقع دقيقة؟</string>
+    <string name="channel_share_precision_message">تغطي هذه القناة منطقة صغيرة. الدعوة عبر الرسائل تظهر لمشغّل الشبكة والجهازين — وتكشف الاهتمام بذلك المكان، وليس فقط أن شخصًا يستخدم bitchat.</string>
+    <string name="channel_share_precision_confirm">المشاركة على أي حال</string>
 </resources>

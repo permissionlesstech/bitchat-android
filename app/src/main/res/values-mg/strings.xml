@@ -1191,4 +1191,23 @@
     <string name="photo_capture_failed">Tsy afaka naka ny sary</string>
     <string name="cd_shutter">Maka sary na mandrakitra horonan-tsary</string>
     <string name="cd_stop_recording">Atsaharo ny fandraiketana</string>
+    <string name="friend_invite_title">Manasa sy manampy namana</string>
+    <string name="friend_invite_tab_my_invite">Fanasako</string>
+    <string name="friend_invite_tab_add_friend">Hanampy namana</string>
+    <string name="friend_invite_qr_title">Ataovy scan raha hanampy ahy</string>
+    <string name="friend_invite_subtitle">Zarao amin\'ny namana ity rohy na QR ity. Ny fipihana azy dia mampifandray anareo amin\'ny fanafenana hatramin\'ny farany — an-tserasera amin\'ny Nostr ary tsy mila aterineto amin\'ny Bluetooth mesh.</string>
+    <string name="friend_invite_share">Zarao ny rohy fanasana</string>
+    <string name="friend_invite_copy">Adikao ny rohy fanasana</string>
+    <string name="friend_invite_paste_label">Na apetaho eto ny rohy fanasana</string>
+    <string name="friend_invite_add">Ampio</string>
+    <string name="friend_invite_share_payload">Ampio aho (@%1$s) ao amin\'ny bitchat hiresaka manokana — na tsy misy aterineto aza:\n%2$s\n\nAlaina ny bitchat: %3$s / %4$s</string>
+    <string name="friend_invite_error_invalid">Tsy rohy fanasana bitchat manan-kery io.</string>
+    <string name="friend_invite_error_identity_unavailable">Mbola tsy vonona ny fanalahidin\'ny mombamomba anao. Andramo indray afaka kelikely.</string>
+    <string name="friend_invite_error_self">Rohy fanasanao manokana io — zarao amin\'ny namana kosa.</string>
+    <string name="friend_invite_error_blocked">Nosakananao io olona io. Esory aloha ny sakana ao amin\'ny Fikirana.</string>
+    <string name="channel_share_action">Zarao ny fantsona</string>
+    <string name="channel_share_payload">Midira ao amin\'ny fantsona #%1$s ao amin\'ny bitchat: bitchat://geohash/%1$s — vaovao amin\'ny bitchat? Alao ao amin\'ny %2$s / %3$s dia soraty ny #%1$s ao amin\'ny fantsona toerana.</string>
+    <string name="channel_share_precision_title">Hizara fantsona toerana voafaritra tsara?</string>
+    <string name="channel_share_precision_message">Mandrakotra faritra kely ity fantsona ity. Ny fanasana alefa amin\'ny SMS dia hitan\'ny mpandraharaha sy ny finday roa — mampiseho fahalianana amin\'io toerana io izany, fa tsy hoe misy mampiasa bitchat fotsiny.</string>
+    <string name="channel_share_precision_confirm">Zarao ihany</string>
 </resources>
