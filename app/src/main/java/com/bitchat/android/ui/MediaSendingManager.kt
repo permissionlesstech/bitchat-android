@@ -21,6 +21,7 @@ import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.util.toHexString
 import java.util.Date
 import java.security.MessageDigest
 import java.util.UUID
@@ -1111,7 +1112,7 @@ class MediaSendingManager(
     private fun sha256Hex(bytes: ByteArray): String = try {
         val md = MessageDigest.getInstance("SHA-256")
         md.update(bytes)
-        md.digest().joinToString("") { "%02x".format(it) }
+        md.digest().toHexString()
     } catch (_: Exception) {
         bytes.size.toString(16)
     }
