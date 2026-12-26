@@ -387,8 +387,6 @@
     <string name="you">تُسی</string>
     <string name="cd_teleported">ٹیلی پورٹ ہویا</string>
     <string name="cd_open_location_channels">لوکیشن تے چینل دیاں سیٹنگاں کھولو</string>
-    <string name="cd_connected_peers">جڑے ہوئے پیئر</string>
-    <string name="cd_geohash_participants">geohash وچ شامل لوک</string>
     <string name="cd_handshake_failed">ہینڈ شیک ناکام</string>
 
     <!-- One-shot private-media downgrade consent -->

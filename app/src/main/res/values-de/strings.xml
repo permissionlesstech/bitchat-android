@@ -387,8 +387,6 @@
     <string name="you">Du</string>
     <string name="cd_teleported">Teleportiert</string>
     <string name="cd_open_location_channels">Standort- und Kanaleinstellungen öffnen</string>
-    <string name="cd_connected_peers">Verbundene Personen</string>
-    <string name="cd_geohash_participants">Geohash-Teilnehmer</string>
     <string name="cd_handshake_failed">Handshake fehlgeschlagen</string>
 
     <!-- One-shot private-media downgrade consent -->

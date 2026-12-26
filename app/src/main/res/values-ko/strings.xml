@@ -378,8 +378,6 @@
     <string name="you">나</string>
     <string name="cd_teleported">텔레포트함</string>
     <string name="cd_open_location_channels">위치 및 채널 설정 열기</string>
-    <string name="cd_connected_peers">연결된 피어</string>
-    <string name="cd_geohash_participants">geohash 참여자</string>
     <string name="cd_handshake_failed">핸드셰이크 실패</string>
 
     <!-- One-shot private-media downgrade consent -->

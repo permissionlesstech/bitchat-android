@@ -54,10 +54,12 @@ more than one screen there, not here.
 
 ## Header and profiles
 
-- The main header has three targets: your avatar (your profile), the current channel with an arrow
-  and its people count (Channels) and Messages, a paper disc like every header button, with an
-  orange dot while something is unread, or the red `!` of a call for help. Muted conversations never
-  raise the dot. The avatar opens the profile at once. Two more quick taps on the same spot ask to
+- The main header has your avatar (your profile), the current channel with an arrow (Channels) and at
+  the end an island (`PaperIsland`): the people of the channel, and Messages with an orange dot while
+  something is unread, or the red `!` of a call for help. Muted conversations never raise the dot.
+  The people are one number, green while anyone is there, and include those across the bridge. They
+  open the page of Messages where it lists the people around. A `#channel` has Messages at the end
+  too, and its `#` is the mark in front of its name. The avatar opens the profile at once. Two more quick taps on the same spot ask to
   erase everything (`QuickTaps`), whatever page has opened there.
 - **Your profile** holds your nickname, your QR code, the scanner and Settings. A tap on the code
   fills the screen with it on white, at full brightness, in every theme. "Erase everything" is

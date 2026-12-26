@@ -378,8 +378,6 @@
     <string name="you">Anda</string>
     <string name="cd_teleported">Diteleport</string>
     <string name="cd_open_location_channels">Buka tetapan lokasi dan saluran</string>
-    <string name="cd_connected_peers">Rakan yang disambungkan</string>
-    <string name="cd_geohash_participants">Peserta geohash</string>
     <string name="cd_handshake_failed">Jabat tangan gagal</string>
 
     <!-- One-shot private-media downgrade consent -->

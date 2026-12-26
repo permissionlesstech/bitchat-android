@@ -387,8 +387,6 @@
     <string name="you">আপনি</string>
     <string name="cd_teleported">টেলিপোর্ট করা</string>
     <string name="cd_open_location_channels">লোকেশন ও চ্যানেল সেটিংস খুলুন</string>
-    <string name="cd_connected_peers">সংযুক্ত পিয়ার</string>
-    <string name="cd_geohash_participants">জিওহ্যাশের অংশগ্রহণকারী</string>
     <string name="cd_handshake_failed">হ্যান্ডশেক ব্যর্থ হয়েছে</string>
 
     <!-- One-shot private-media downgrade consent -->

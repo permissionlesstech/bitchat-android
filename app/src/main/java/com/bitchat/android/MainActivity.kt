@@ -54,6 +54,7 @@ import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
+import com.bitchat.android.navigation.PeopleRoute
 import com.bitchat.android.navigation.StartupErrorRoute
 import com.bitchat.android.navigation.WelcomeRoute
 import com.bitchat.android.navigation.LaunchIntentPolicy
@@ -409,6 +410,7 @@ class MainActivity : OrientationAwareActivity() {
                                 accessPrompts = accessPrompts,
                                 noticesViewModel = noticesViewModel,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
+                                onOpenPeople = { navigator.goTo(PeopleRoute) },
                                 onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenNotices = { navigator.goTo(NoticesRoute) },
@@ -426,6 +428,17 @@ class MainActivity : OrientationAwareActivity() {
                                 accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(MeshPeerListRoute) },
                                 onShowVerification = { navigator.goTo(VerificationRoute()) }
+                            )
+                        }
+
+                        entry<PeopleRoute> {
+                            MeshPeerListSheet(
+                                isPresented = true,
+                                viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
+                                onDismiss = { navigator.remove(PeopleRoute) },
+                                onShowVerification = { navigator.goTo(VerificationRoute()) },
+                                startsAtPeople = true
                             )
                         }
 

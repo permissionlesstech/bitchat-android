@@ -387,8 +387,6 @@
     <string name="you">Sen</string>
     <string name="cd_teleported">Işınlandı</string>
     <string name="cd_open_location_channels">Konum ve kanal ayarlarını aç</string>
-    <string name="cd_connected_peers">Bağlı cihazlar</string>
-    <string name="cd_geohash_participants">Geohash katılımcıları</string>
     <string name="cd_handshake_failed">El sıkışma başarısız</string>
 
     <!-- One-shot private-media downgrade consent -->

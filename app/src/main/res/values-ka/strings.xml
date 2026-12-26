@@ -387,8 +387,6 @@
     <string name="you">თქვენ</string>
     <string name="cd_teleported">ტელეპორტით</string>
     <string name="cd_open_location_channels">მდებარეობისა და არხების პარამეტრების გახსნა</string>
-    <string name="cd_connected_peers">დაკავშირებული მოწყობილობები</string>
-    <string name="cd_geohash_participants">Geohash არხის მონაწილეები</string>
     <string name="cd_handshake_failed">დაშიფრული კავშირი ვერ დამყარდა</string>
 
     <!-- One-shot private-media downgrade consent -->

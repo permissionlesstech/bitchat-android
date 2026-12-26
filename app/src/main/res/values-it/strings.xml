@@ -396,8 +396,6 @@
     <string name="you">Tu</string>
     <string name="cd_teleported">Teletrasportato</string>
     <string name="cd_open_location_channels">Apri le impostazioni di posizione e canali</string>
-    <string name="cd_connected_peers">Peer connessi</string>
-    <string name="cd_geohash_participants">Partecipanti geohash</string>
     <string name="cd_handshake_failed">Handshake non riuscito</string>
 
     <!-- One-shot private-media downgrade consent -->

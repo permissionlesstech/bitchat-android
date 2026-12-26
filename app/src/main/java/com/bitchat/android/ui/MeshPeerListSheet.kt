@@ -65,13 +65,21 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.bitchat.android.services.ConversationStoreState
 
-private enum class NetworkNoticeKind { LOADING, ERROR, NO_RESULTS, EMPTY }
+internal enum class NetworkNoticeKind { LOADING, ERROR, NO_RESULTS, EMPTY }
+
+/** How long the page may take to find the people it was opened for. */
+private const val PEOPLE_WAIT_MS = 1_000L
 
 /** What [MeshPeerListSheet] lists. */
-private data class NetworkEntries(
+internal data class NetworkEntries(
+    /** False while some of the lists below are still empty only because they are being read. */
+    val isLoaded: Boolean,
     val hasNearbyCard: Boolean,
     val notice: NetworkNoticeKind?,
     val conversations: List<ConversationSummary>,
@@ -81,6 +89,21 @@ private data class NetworkEntries(
     val others: List<NetworkPerson>,
     val bridged: List<BridgedParticipant>
 ) {
+    /**
+     * Where the crowd begins: the heading above everyone we have neither a conversation with nor
+     * marked as a favorite. Null while nobody else is there, or while that is not known yet.
+     */
+    fun peopleIndex(): Int? {
+        val hasPeople = others.isNotEmpty() || bridged.isNotEmpty() ||
+            geohashPeople?.sections?.let { it.onLocation.isNotEmpty() || it.teleportedIn.isNotEmpty() } == true
+        if (!isLoaded || !hasPeople) return null
+        val search = 1
+        val nearbyCard = if (hasNearbyCard) 1 else 0
+        val noticeRow = if (notice != null) 1 else 0
+        val channelRows = if (channels.isEmpty()) 0 else channels.size + 1
+        return search + nearbyCard + noticeRow + conversations.size + favorites.size + channelRows
+    }
+
     /** Which items there are and in what order, whatever they show. */
     fun arrangement(): List<Any?> = buildList {
         add(hasNearbyCard)
@@ -106,7 +129,9 @@ fun MeshPeerListSheet(
     accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Opens at the people around instead of at the newest conversation. */
+    startsAtPeople: Boolean = false
 ) {
     if (!isPresented) return
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
@@ -161,6 +186,7 @@ fun MeshPeerListSheet(
         shownOthers.size + shownBridged.size + (shownGeohashPeople?.count ?: 0)
     val arranged = rememberArrangedItems(
         NetworkEntries(
+            isLoaded = people != null && storeState !is ConversationStoreState.Loading,
             hasNearbyCard = !isLocationChannel,
             notice = when {
                 conversations.isEmpty() && storeState is ConversationStoreState.Loading -> NetworkNoticeKind.LOADING
@@ -223,6 +249,17 @@ fun MeshPeerListSheet(
     }
 
     val listState = rememberLazyListState()
+    var hasFoundPeople by rememberSaveable { mutableStateOf(!startsAtPeople) }
+    LaunchedEffect(Unit) {
+        if (hasFoundPeople) return@LaunchedEffect
+        // They are loaded with the page. Whoever turns up later must not move what is being read.
+        withTimeoutOrNull(PEOPLE_WAIT_MS) {
+            snapshotFlow { arranged.current.peopleIndex() }
+                .filterNotNull()
+                .first()
+        }?.let { listState.scrollToItem(it) }
+        hasFoundPeople = true
+    }
     val isScrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0

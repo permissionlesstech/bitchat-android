@@ -79,6 +79,8 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperIsland
+import com.bitchat.android.core.ui.component.paper.PaperIslandAction
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -181,26 +183,28 @@ internal fun PlaceFeedTimeline(
                 )
             },
             actions = {
-                PaperReveal(showFeed, style = PaperRevealStyle.Inline) {
-                    PlaceFeedTopBarAction(
-                        imageVector = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
-                        description = stringResource(
-                            if (searchOpen) R.string.close_plain else R.string.place_feed_search
-                        ),
-                        // Ink while a search is open or still narrowing the feed.
-                        active = searchOpen || query.text.isNotEmpty(),
-                        onClick = {
-                            searchOpen = !searchOpen
-                            focusSearch = searchOpen
-                            if (!searchOpen) query.onTextChange("")
-                        }
+                PaperIsland {
+                    PaperReveal(showFeed, style = PaperRevealStyle.Inline) {
+                        PaperIslandAction(
+                            icon = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
+                            contentDescription = stringResource(
+                                if (searchOpen) R.string.close_plain else R.string.place_feed_search
+                            ),
+                            // Ink while a search is open or still narrowing the feed.
+                            active = searchOpen || query.text.isNotEmpty(),
+                            onClick = {
+                                searchOpen = !searchOpen
+                                focusSearch = searchOpen
+                                if (!searchOpen) query.onTextChange("")
+                            }
+                        )
+                    }
+                    PaperIslandAction(
+                        icon = PaperIcons.Settings,
+                        contentDescription = stringResource(R.string.place_feed_settings_title),
+                        onClick = onOpenSettings
                     )
                 }
-                PlaceFeedTopBarAction(
-                    imageVector = PaperIcons.Settings,
-                    description = stringResource(R.string.place_feed_settings_title),
-                    onClick = onOpenSettings
-                )
             }
         )
 

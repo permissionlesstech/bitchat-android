@@ -378,8 +378,6 @@
     <string name="you">คุณ</string>
     <string name="cd_teleported">เทเลพอร์ตมา</string>
     <string name="cd_open_location_channels">เปิดการตั้งค่าตำแหน่งและช่อง</string>
-    <string name="cd_connected_peers">อุปกรณ์ที่เชื่อมต่อ</string>
-    <string name="cd_geohash_participants">ผู้เข้าร่วม geohash</string>
     <string name="cd_handshake_failed">แฮนด์เชกล้มเหลว</string>
 
     <!-- One-shot private-media downgrade consent -->

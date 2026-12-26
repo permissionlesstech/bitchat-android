@@ -378,8 +378,6 @@
     <string name="you">あなた</string>
     <string name="cd_teleported">テレポート中</string>
     <string name="cd_open_location_channels">位置情報とチャンネルの設定を開く</string>
-    <string name="cd_connected_peers">接続中のピア</string>
-    <string name="cd_geohash_participants">geohash の参加者</string>
     <string name="cd_handshake_failed">ハンドシェイクに失敗しました</string>
 
     <!-- One-shot private-media downgrade consent -->

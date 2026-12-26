@@ -387,8 +387,6 @@
     <string name="you">آپ</string>
     <string name="cd_teleported">ٹیلی پورٹ شدہ</string>
     <string name="cd_open_location_channels">مقام اور چینل کی سیٹنگز کھولیں</string>
-    <string name="cd_connected_peers">جڑے ہوئے پیئرز</string>
-    <string name="cd_geohash_participants">geohash کے شرکاء</string>
     <string name="cd_handshake_failed">ہینڈ شیک ناکام</string>
 
     <!-- One-shot private-media downgrade consent -->

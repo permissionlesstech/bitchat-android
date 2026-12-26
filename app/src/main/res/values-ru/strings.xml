@@ -405,8 +405,6 @@
     <string name="you">Вы</string>
     <string name="cd_teleported">Через телепорт</string>
     <string name="cd_open_location_channels">Открыть настройки местоположения и каналов</string>
-    <string name="cd_connected_peers">Подключённые устройства</string>
-    <string name="cd_geohash_participants">Участники geohash</string>
     <string name="cd_handshake_failed">Сбой рукопожатия</string>
 
     <!-- One-shot private-media downgrade consent -->

@@ -423,8 +423,6 @@
     <string name="you">أنت</string>
     <string name="cd_teleported">منتقل آنيًا</string>
     <string name="cd_open_location_channels">فتح إعدادات الموقع والقنوات</string>
-    <string name="cd_connected_peers">الأقران المتصلون</string>
-    <string name="cd_geohash_participants">المشاركون في geohash</string>
     <string name="cd_handshake_failed">فشلت المصافحة</string>
 
     <!-- One-shot private-media downgrade consent -->

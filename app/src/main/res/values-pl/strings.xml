@@ -405,8 +405,6 @@
     <string name="you">Ty</string>
     <string name="cd_teleported">Przez teleport</string>
     <string name="cd_open_location_channels">Otwórz ustawienia lokalizacji i kanałów</string>
-    <string name="cd_connected_peers">Połączone urządzenia</string>
-    <string name="cd_geohash_participants">Uczestnicy geohash</string>
     <string name="cd_handshake_failed">Uzgadnianie nie powiodło się</string>
 
     <!-- One-shot private-media downgrade consent -->

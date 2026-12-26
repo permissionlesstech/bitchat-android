@@ -69,6 +69,7 @@ fun ChatScreen(
     accessPrompts: AccessPromptsViewModel,
     noticesViewModel: NoticesViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
+    onOpenPeople: () -> Unit = onOpenPeerList,
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
@@ -512,6 +513,10 @@ fun ChatScreen(
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
+            },
+            onPeopleClick = {
+                focusManager.clearFocus()
+                onOpenPeople()
             }
         )
 
@@ -863,7 +868,8 @@ private fun ChatFloatingHeader(
     onMessagesClick: () -> Unit,
     onProfileClick: () -> Unit,
     avatarTaps: QuickTaps,
-    onLocationChannelsClick: () -> Unit
+    onLocationChannelsClick: () -> Unit,
+    onPeopleClick: () -> Unit
 ) {
 
     Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
@@ -888,7 +894,8 @@ private fun ChatFloatingHeader(
                 onMessagesClick = onMessagesClick,
                 onProfileClick = onProfileClick,
                 avatarTaps = avatarTaps,
-                onLocationChannelsClick = onLocationChannelsClick
+                onLocationChannelsClick = onLocationChannelsClick,
+                onPeopleClick = onPeopleClick
             )
         }
         ConversationHeaderFade()

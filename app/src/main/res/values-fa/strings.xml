@@ -387,8 +387,6 @@
     <string name="you">شما</string>
     <string name="cd_teleported">تله‌پورت‌شده</string>
     <string name="cd_open_location_channels">باز کردن تنظیمات مکان و کانال‌ها</string>
-    <string name="cd_connected_peers">همتایان متصل</string>
-    <string name="cd_geohash_participants">شرکت‌کنندگان geohash</string>
     <string name="cd_handshake_failed">دست‌دهی ناموفق بود</string>
 
     <!-- One-shot private-media downgrade consent -->

@@ -378,8 +378,6 @@
     <string name="you">Bạn</string>
     <string name="cd_teleported">Đã dịch chuyển</string>
     <string name="cd_open_location_channels">Mở cài đặt vị trí và kênh</string>
-    <string name="cd_connected_peers">Thiết bị đã kết nối</string>
-    <string name="cd_geohash_participants">Người tham gia geohash</string>
     <string name="cd_handshake_failed">Handshake thất bại</string>
 
     <!-- One-shot private-media downgrade consent -->

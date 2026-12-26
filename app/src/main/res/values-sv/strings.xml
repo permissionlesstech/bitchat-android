@@ -387,8 +387,6 @@
     <string name="you">Du</string>
     <string name="cd_teleported">Teleporterad</string>
     <string name="cd_open_location_channels">Öppna plats- och kanalinställningar</string>
-    <string name="cd_connected_peers">Anslutna personer</string>
-    <string name="cd_geohash_participants">Geohashdeltagare</string>
     <string name="cd_handshake_failed">Handskakningen misslyckades</string>
 
     <!-- One-shot private-media downgrade consent -->

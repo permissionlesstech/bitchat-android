@@ -387,8 +387,6 @@
     <string name="you">Ikaw</string>
     <string name="cd_teleported">Naka-teleport</string>
     <string name="cd_open_location_channels">Buksan ang mga setting ng lokasyon at channel</string>
-    <string name="cd_connected_peers">Mga nakakonektang peer</string>
-    <string name="cd_geohash_participants">Mga kalahok sa geohash</string>
     <string name="cd_handshake_failed">Hindi nagtagumpay ang handshake</string>
 
     <!-- One-shot private-media downgrade consent -->

@@ -387,8 +387,6 @@
     <string name="you">Jij</string>
     <string name="cd_teleported">Geteleporteerd</string>
     <string name="cd_open_location_channels">Locatie- en kanaalinstellingen openen</string>
-    <string name="cd_connected_peers">Verbonden mensen</string>
-    <string name="cd_geohash_participants">Geohashdeelnemers</string>
     <string name="cd_handshake_failed">Handshake mislukt</string>
 
     <!-- One-shot private-media downgrade consent -->
