@@ -462,7 +462,10 @@ class MessageManager(private val state: ChatState) {
     fun parseMentions(content: String, peerNicknames: Set<String>, currentNickname: String?): List<String> {
         val allNicknames = peerNicknames + (currentNickname ?: "")
         
+        val links = MessageSpecialParser.findUrls(content)
         return mentionRegex.findAll(content)
+            // An "@name" inside a link addresses no one; a link cannot begin at the "@" itself.
+            .filterNot { match -> links.any { match.range.first > it.start && match.range.first < it.endExclusive } }
             .map { it.groupValues[1] }
             .filter { allNicknames.contains(it) }
             .distinct()
