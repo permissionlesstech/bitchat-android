@@ -50,6 +50,7 @@ class WearMeshForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "bitchat_mesh"
         const val NOTIFICATION_ID = 1
+        internal const val ACTION_STOP_CREW_SHARING = "com.bitchat.watch.service.STOP_CREW_SHARING"
 
         /** Starts the service from the app in front, or lets it take up what has changed. */
         fun start(context: Context) {
@@ -65,6 +66,7 @@ class WearMeshForegroundService : Service() {
     private lateinit var notificationCoordinator: WearNotificationCoordinator
     private lateinit var mesh: WearMeshService
     private var peerCountJob: Job? = null
+    private var isInForeground = false
 
     override fun onCreate() {
         super.onCreate()
@@ -79,8 +81,16 @@ class WearMeshForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_CREW_SHARING) {
+            WearGroupRuntime.getInstance(applicationContext).stopAllCrewSharing()
+        }
         // Again each time: only with the location type does sharing go on in the background.
         startForeground(WearNotificationPolicy.activePeerCount(AppStateStore.peers.value))
+        if (!isInForeground) {
+            // Started from the background, where the system does not let it run. The app starts it again.
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
@@ -112,22 +122,25 @@ class WearMeshForegroundService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    private fun startForeground(activePeers: Int) {
+    /** Shows the notification with the types that hold now. A refusal leaves the service as it was. */
+    internal fun startForeground(activePeers: Int) {
         val notification = buildNotification(activePeers)
         val connectedDevice = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
         if (CrewSharingNotificationState.snapshot.value.isSharing && hasPreciseLocationPermission(this)) {
-            try {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    connectedDevice or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                )
-                return
-            } catch (_: SecurityException) {
-                // The app is not in front, so the system refuses the type. The mesh goes on.
-            }
+            // The system refuses the type unless the app is in front. The mesh goes on without it.
+            if (promote(notification, connectedDevice or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)) return
         }
-        startForeground(NOTIFICATION_ID, notification, connectedDevice)
+        promote(notification, connectedDevice)
+    }
+
+    private fun promote(notification: Notification, types: Int): Boolean = try {
+        startForeground(NOTIFICATION_ID, notification, types)
+        isInForeground = true
+        true
+    } catch (_: SecurityException) {
+        false
+    } catch (_: IllegalStateException) {
+        false
     }
 
     private fun observePeerCount() {
@@ -151,6 +164,7 @@ class WearMeshForegroundService : Service() {
         try {
             val text = meshStatusText(activePeers)
             notificationBuilder.setContentText(text)
+            applySharing(notificationBuilder)
             ongoingActivity.update(this, Status.forPart(Status.TextPart(text)))
         } catch (_: SecurityException) {
             // Permission can be revoked between the preflight check and notify().
@@ -192,6 +206,8 @@ class WearMeshForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        applySharing(notificationBuilder)
         // setOngoing(true) alone does not create Wear's watch-face return affordance.
         // Retain the activity and builder so peer changes update the same session.
         ongoingActivity = OngoingActivity.Builder(this, NOTIFICATION_ID, notificationBuilder)
@@ -200,6 +216,33 @@ class WearMeshForegroundService : Service() {
             .build()
         ongoingActivity.apply(this)
         return notificationBuilder.build()
+    }
+
+    /** While we share our location: a way to stop from here, and no group names on a locked watch. */
+    private fun applySharing(builder: NotificationCompat.Builder) {
+        builder.clearActions()
+        if (!CrewSharingNotificationState.snapshot.value.isSharing) {
+            builder.setPublicVersion(null)
+            return
+        }
+        val stop = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, WearMeshForegroundService::class.java).setAction(ACTION_STOP_CREW_SHARING),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        builder.addAction(
+            android.R.drawable.ic_menu_mylocation,
+            getString(R.string.notification_action_stop_sharing),
+            stop
+        )
+        builder.setPublicVersion(
+            NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.crew_service_sharing_redacted))
+                .build()
+        )
     }
 
     private fun meshStatusText(activePeers: Int): String {

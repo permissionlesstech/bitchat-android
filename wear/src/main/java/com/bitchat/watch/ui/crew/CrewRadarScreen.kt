@@ -503,7 +503,7 @@ private fun DurationRow(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
                     .background(if (isSelected) palette.action else palette.segmentedTrack)
                     .selectable(isSelected, role = Role.RadioButton) { onChange(duration) }

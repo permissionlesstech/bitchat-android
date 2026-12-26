@@ -157,7 +157,12 @@ internal fun sendGroupVoice(
         runtime.reportVoiceNotHeard(conversationID)
         return
     }
-    if (!file.isFile || !runtime.isMember(conversationID)) return
+    if (!runtime.isMember(conversationID)) {
+        // Left or removed while it was recorded.
+        file.delete()
+        return
+    }
+    if (!file.isFile) return
     AppStateStore.addPrivateMessage(
         conversationID,
         BitchatMessage(

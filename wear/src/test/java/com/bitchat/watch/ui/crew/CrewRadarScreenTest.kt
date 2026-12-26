@@ -125,6 +125,14 @@ class CrewRadarScreenTest {
     }
 
     @Test
+    fun `a call for help and the ways onto the radar are large enough for a finger`() {
+        show(shared.copy(pins = shared.pins + CrewTestData.pin("satoshi", 90.0, -110.0, CrewCheckInStatus.SOS)))
+        assertTrue(ui.boundsOf("satoshi sent SOS, 142 m to the southeast")!!.height >= MIN_TOUCH)
+        scrollTo("Share for 1 hour")
+        assertTrue(ui.boundsOf("Share for 1 hour")!!.height >= MIN_TOUCH)
+    }
+
+    @Test
     fun `a check-in takes one tap and shows how it went`() {
         show(shared)
         scrollTo("Moving")
@@ -155,5 +163,10 @@ class CrewRadarScreenTest {
         ui.drag(120f, steps = 6, lift = false)
         ui.frames(SOS_HOLD_MS / 16 + 20)
         assertTrue(events.isEmpty())
+    }
+
+    private companion object {
+        /** 48dp at the density of these tests. */
+        const val MIN_TOUCH = 96f
     }
 }

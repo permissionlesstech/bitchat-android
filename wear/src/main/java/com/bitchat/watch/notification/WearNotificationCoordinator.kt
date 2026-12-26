@@ -16,6 +16,7 @@ import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import com.bitchat.android.groups.CrewCheckInPayload
 import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.watch.MainActivity
@@ -32,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
  * coordinator directly. UI state is consulted only to suppress an alert for the exact DM that is
  * currently visible while the app is resumed.
  */
-class WearNotificationCoordinator private constructor(context: Context) {
+class WearNotificationCoordinator internal constructor(context: Context) {
 
     companion object {
         const val EXTRA_OPEN_DM = "com.bitchat.watch.extra.OPEN_DM"
@@ -249,15 +250,16 @@ class WearNotificationCoordinator private constructor(context: Context) {
     private fun postConversationNotification(peerID: String) {
         val messages = pendingMessages[peerID] ?: return
         val latest = messages.lastOrNull() ?: return
-        val sender = Person.Builder()
-            .setName(latest.senderNickname)
-            .setKey(peerID)
-            .build()
         val user = Person.Builder()
             .setName(appContext.getString(R.string.app_name))
             .build()
         val style = NotificationCompat.MessagingStyle(user)
         messages.takeLast(5).forEach { pending ->
+            // In a group each message may be from someone else.
+            val sender = Person.Builder()
+                .setName(pending.senderNickname)
+                .setKey(if (GroupIds.isGroup(peerID)) "$peerID:${pending.senderNickname}" else peerID)
+                .build()
             style.addMessage(pending.preview, pending.timestamp, sender)
         }
 

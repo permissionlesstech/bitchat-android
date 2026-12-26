@@ -15,6 +15,7 @@ import org.junit.rules.TemporaryFolder
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 class SendHelpersGroupVoiceTest {
     @get:Rule
@@ -51,6 +52,14 @@ class SendHelpersGroupVoiceTest {
         assertTrue(messages().isEmpty())
         assertFalse(recording.exists())
         verify(runtime).reportVoiceNotHeard(GROUP)
+    }
+
+    @Test
+    fun `what was recorded for a group we have left meanwhile is deleted`() {
+        whenever(runtime.isMember(GROUP)).thenReturn(false)
+        sendGroupVoice(mesh, runtime, GROUP, recording.path, isHeard = true)
+        assertTrue(messages().isEmpty())
+        assertFalse(recording.exists())
     }
 
     private companion object {

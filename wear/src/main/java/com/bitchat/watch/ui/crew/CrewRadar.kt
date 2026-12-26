@@ -247,7 +247,7 @@ private fun RadarCaption(caption: RadarCaption, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(CircleShape)
             .clickable(role = Role.Button) { caption.onClick() }
-            .heightIn(min = 40.dp)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -291,38 +291,45 @@ private fun AlertPill(
     val palette = LocalPaperPalette.current
     val text = alertLabel(alerts)
     val way = vector?.let { "${distanceLabel(it.distanceMeters)} to the ${it.cardinal.spoken}" }
-    Row(
+    // Reaches further for a finger than the pill that is seen.
+    Box(
         modifier = modifier
-            .clip(CircleShape)
-            .background(palette.accentRed)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .heightIn(min = 48.dp)
+            .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = listOfNotNull(text, way).joinToString(", ")
                 liveRegion = LiveRegionMode.Assertive
             },
-        verticalAlignment = Alignment.CenterVertically
+        contentAlignment = Alignment.Center
     ) {
-        if (vector != null) {
-            BearingArrow(vector, palette.onAccentRed, 18.dp, heading)
-        } else {
-            Icon(PaperIcons.Siren, null, tint = palette.onAccentRed, modifier = Modifier.size(16.dp))
-        }
-        Column(Modifier.padding(start = 6.dp).weight(1f, fill = false)) {
-            Text(
-                text = text,
-                style = ChatVisualTokens.HintStyle.copy(fontWeight = FontWeight.Bold),
-                color = palette.onAccentRed,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            WearReveal(vector) {
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(palette.accentRed)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (vector != null) {
+                BearingArrow(vector, palette.onAccentRed, 18.dp, heading)
+            } else {
+                Icon(PaperIcons.Siren, null, tint = palette.onAccentRed, modifier = Modifier.size(16.dp))
+            }
+            Column(Modifier.padding(start = 6.dp).weight(1f, fill = false)) {
                 Text(
-                    text = distanceLabel(it.distanceMeters),
-                    style = ChatVisualTokens.MonoValueStyle.copy(fontWeight = FontWeight.Bold),
+                    text = text,
+                    style = ChatVisualTokens.HintStyle.copy(fontWeight = FontWeight.Bold),
                     color = palette.onAccentRed,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                WearReveal(vector) {
+                    Text(
+                        text = distanceLabel(it.distanceMeters),
+                        style = ChatVisualTokens.MonoValueStyle.copy(fontWeight = FontWeight.Bold),
+                        color = palette.onAccentRed,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -380,7 +387,7 @@ private fun RadarAction(
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .background(fill)
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {

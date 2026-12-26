@@ -8,6 +8,7 @@ import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.bitchat.android.geohash.LiveLocationAccessPolicy
 import com.bitchat.android.geohash.LocationProvider
 import java.util.concurrent.atomic.AtomicBoolean
@@ -233,8 +234,8 @@ fun hasPreciseLocationPermission(context: Context): Boolean =
 fun isSystemLocationEnabled(context: Context): Boolean = runCatching {
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         ?: return false
-    manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+    // Not by provider: a watch may have only the fused one.
+    LocationManagerCompat.isLocationEnabled(manager)
 }.getOrDefault(false)
 
 /**

@@ -385,7 +385,8 @@ any other person.
   others, turning with the watch's compass; sharing the live location; all check-ins and SOS. The
   location comes from the watch's system (fused, GPS or network) and needs no Play services. It is
   asked for only when someone turns on their own position or shares it. While it is shared, the mesh
-  service runs with the `location` type and its notification says so. Quitting the app ends sharing.
+  service runs with the `location` type, and its notification says so and has a button to stop. Quitting
+  the app ends sharing too.
 - **Notifications.** A check-in opens the radar. Need help and SOS break through the open chat too.
 
 ## Not supported on Android

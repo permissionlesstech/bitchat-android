@@ -29,6 +29,8 @@
     <string name="notification_crew_redacted">Crew check-in</string>
     <string name="notification_crew_urgent_redacted">Urgent crew check-in</string>
     <string name="crew_service_sharing_one">Sharing location with %1$s</string>
+    <string name="crew_service_sharing_redacted">Sharing location</string>
+    <string name="notification_action_stop_sharing">Stop sharing</string>
     <string name="crew_service_sharing_many">Sharing location with %1$d groups</string>
 
     <string name="group_joined">you joined %1$s, invited by %2$s</string>
