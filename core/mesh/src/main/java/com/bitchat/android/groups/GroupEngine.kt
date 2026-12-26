@@ -286,7 +286,7 @@ abstract class GroupEngine<E : MeshGroupEnvironment> protected constructor(
             environment.broadcastCrewBeacon(beacon, senderID)
         override fun report(beacon: ByteArray) = reportOwnBeacon(beacon)
         override fun knownPosition() = crewFindLocation.known()
-        override suspend fun refreshPosition() = crewFindLocation.refresh(CrewFindLocation.OWN_INTERVAL_MS)
+        override suspend fun refreshPosition(maxAgeMs: Long) = crewFindLocation.refresh(maxAgeMs)
     }
 
     /** Whether crew radars show our own position, without sharing it. */

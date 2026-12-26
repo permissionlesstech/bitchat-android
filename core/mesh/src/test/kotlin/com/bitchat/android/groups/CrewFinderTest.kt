@@ -56,7 +56,8 @@ class CrewFinderTest {
             reported += beacon
         }
         override fun knownPosition() = known
-        override suspend fun refreshPosition(): Boolean {
+        override suspend fun refreshPosition(maxAgeMs: Long): Boolean {
+            if (known.let { it != null && it.ageMs <= maxAgeMs }) return false
             val found = next ?: return false
             delay(readingTakesMs)
             known = found
@@ -187,6 +188,23 @@ class CrewFinderTest {
         val ben = Phone(this, ben)
         assertTrue(ben.getsReport(phone.reported.last(), null, START_MS + CrewFinder.REPORT_INTERVAL_MS))
         assertEquals(700, ben.lastSeen(ada)!!.sighting!!.location.latitudeMicrodegrees)
+    }
+
+    @Test
+    fun `a share tells where they are now, not only where they were before it`() = runTest {
+        val phone = Phone(this, ada).apply {
+            known = KnownPosition(CrewFindPosition(100, 200, 12), ageMs = 4 * 60_000L)
+            next = KnownPosition(CrewFindPosition(700, 200, 12), ageMs = 0)
+            readingTakesMs = 20_000
+            finder.start()
+        }
+        phone.radar.startSharing(crewID, CrewShareDuration.ONE_HOUR)
+        advanceTimeBy(25_000)
+
+        val far = Phone(this, ben)
+        phone.reported.forEach { far.getsReport(it, null) }
+        assertEquals(700, far.lastSeen(ada)!!.sighting!!.location.latitudeMicrodegrees)
+        assertEquals("helpers do not skip it either", 2, phone.sent.map { it.second }.distinct().size)
     }
 
     @Test

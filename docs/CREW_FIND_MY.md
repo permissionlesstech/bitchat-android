@@ -119,12 +119,13 @@ A device sends beacons for a crew in two cases:
 
 Neither needs a location. If the device has one that is at most 15 minutes old, it goes into the
 beacon. When the location is switched off or no longer permitted, it forgets the position at once and
-sends beacons without one. It reads its location for this at most every 5 minutes. The beacon that is
-due then waits up to 10 seconds for it. If the position takes longer, another beacon follows as soon as
-it is there.
+sends beacons without one. It reads its location for this at most every 5 minutes, or every minute
+while it shares. The beacon that is due then waits up to 10 seconds for it. If the position takes
+longer, another beacon follows as soon as it is there.
 
 The first beacon with a position after one without gets a **new sender ID**. Otherwise a helper that
-just reported this device would skip it.
+just reported this device would skip it. While the member shares, a position older than a minute counts
+as none here and below, or the crew would be left with where they were before the share.
 
 While it shares, a device with internet of its own also **reports itself** at most every 5 minutes, and
 once more when it first has a position: it leaves the beacon with the relays as a
@@ -133,8 +134,9 @@ find it there later. In the first case it does not, and leaves reporting to phon
 
 When the member turns the first off, or stops the share or its time is up, and the other case does not
 hold either, the device sends one beacon with `keep` = 0. It reports that one itself as well, once it
-has internet, so that it reaches members everywhere. This beacon goes out under a **new sender ID**, so that helpers do not take it for one they just reported. That
-ID is used only once: if the member wants to be found again, the next beacon has another new one.
+has internet, so that it reaches members everywhere. This beacon goes out under a **new sender ID**, so
+that helpers do not take it for one they just reported. That ID is used only once: if the member wants
+to be found again, the next beacon has another new one.
 
 A watch does exactly the same. The current watch app cannot upload or look up reports, but it learns
 from the beacons it hears.

@@ -29,8 +29,8 @@ interface CrewFinderDevice {
     /** Our last fix and its age, without reading the location for it. */
     fun knownPosition(): KnownPosition?
 
-    /** Reads the location if that is due. Returns whether [knownPosition] has something new. */
-    suspend fun refreshPosition(): Boolean
+    /** Reads the location if ours is older than [maxAgeMs]. Returns whether [knownPosition] has something new. */
+    suspend fun refreshPosition(maxAgeMs: Long): Boolean
 }
 
 class KnownPosition(val position: CrewFindPosition, val ageMs: Long)
@@ -96,7 +96,9 @@ class CrewFinder internal constructor(
 
     /** Waits a moment for a position that is due. One that takes longer is told once it is there. */
     private suspend fun sendWithNewPosition(crews: Set<String>) = coroutineScope {
-        val reading = async { device.refreshPosition() }
+        val isSharing = crews.any { it in radar.sharing.value }
+        val maxAgeMs = if (isSharing) SHARE_POSITION_MAX_AGE_MS else CrewFindLocation.OWN_INTERVAL_MS
+        val reading = async { device.refreshPosition(maxAgeMs) }
         val isDone = withTimeoutOrNull(POSITION_WAIT_MS) { reading.join() } != null
         sendBeacons(crews)
         if (!isDone && reading.await()) sendBeacons(crews)
@@ -141,8 +143,11 @@ class CrewFinder internal constructor(
         )
         val slot = keyring.current(record, nowMs)
         val sealed = beacon.seal(slot, sign = device::sign) ?: return
-        device.broadcast(sealed, senderID(conversationID, slot.keys.hour, hasPosition = known != null))
-        if (keepMinutes == 0 || isReportDue(conversationID, hasPosition = known != null)) device.report(sealed)
+        // Where we were before a share must not keep where we are now from being reported.
+        val hasPosition = known != null &&
+            (conversationID !in radar.sharing.value || known.ageMs <= SHARE_POSITION_MAX_AGE_MS)
+        device.broadcast(sealed, senderID(conversationID, slot.keys.hour, hasPosition))
+        if (keepMinutes == 0 || isReportDue(conversationID, hasPosition)) device.report(sealed)
     }
 
     /**
@@ -272,6 +277,9 @@ class CrewFinder internal constructor(
 
         /** How often we report ourselves while we share, as often as a helper would. */
         const val REPORT_INTERVAL_MS = 5 * 60_000L
+
+        /** While we share, our beacons say where we are now rather than where we were before. */
+        const val SHARE_POSITION_MAX_AGE_MS = 60_000L
 
         /** How long a beacon waits for a position. Longer than receivers want between two of them. */
         const val POSITION_WAIT_MS = 10_000L
