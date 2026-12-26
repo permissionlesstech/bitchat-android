@@ -57,6 +57,8 @@ class MeshCore(
     /** Features this device can actually serve; the watch supports fewer than the phone. */
     localCapabilities: PeerCapabilities = PeerCapabilities.LOCAL_SUPPORTED
 ) {
+    /** The screen, while there is one. Set on the main thread and read on every other. */
+    @Volatile
     var delegate: MeshDelegate? = null
 
     private val lifecycle = MeshLifecycle()

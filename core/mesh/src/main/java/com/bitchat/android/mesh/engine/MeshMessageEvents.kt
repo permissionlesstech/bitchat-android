@@ -164,11 +164,16 @@ internal class MeshMessageEvents(
 
     override fun hasMessage(messageID: String): Boolean = AppStateStore.hasSeenMessage(messageID)
 
+    /**
+     * An admitted message goes to the screen, or is reported when there is none. Screens come and go
+     * on another thread: one that leaves during the call may have missed the message, so that is
+     * reported as well. One that comes during the call reads the message from the app state.
+     */
     override fun onMessageReceived(message: BitchatMessage) {
         if (hooks.onMessageReceived?.invoke(message) == false) return
-        delegate()?.didReceiveMessage(message)
-        // Asked again afterwards: a screen that left in the meantime may have missed the message.
-        if (delegate() == null) hooks.onMessageWithoutScreen?.invoke(message)
+        val screen = delegate()
+        screen?.didReceiveMessage(message)
+        if (screen == null || delegate() == null) hooks.onMessageWithoutScreen?.invoke(message)
     }
 
     override fun onChannelLeave(channel: String, fromPeer: String) {
