@@ -17,17 +17,15 @@ class LanguageCatalogContractTest {
             .mapNotNull { directory -> directory.name.toLanguageTagOrNull() }
             .toSet()
 
-        val configuredLanguageTags = Regex("""android:name="([^"]+)"""")
-            .findAll(File(resourcesDirectory, "xml/locales_config.xml").readText())
-            .map { match -> match.groupValues[1] }
-            .toList()
+        val configuredLanguageTags = configuredLanguageTags()
 
         assertEquals(
             "Locale configuration must not contain duplicate entries",
             configuredLanguageTags.toSet().size,
             configuredLanguageTags.size,
         )
-        assertEquals(shippedLanguageTags, configuredLanguageTags.toSet())
+        // English lives in the unqualified `values/` folder, so no `values-en` announces it.
+        assertEquals(shippedLanguageTags + "en", configuredLanguageTags.toSet())
     }
 
     @Test
@@ -56,6 +54,12 @@ class LanguageCatalogContractTest {
             }
     }
 
+    private fun configuredLanguageTags(): List<String> =
+        Regex("""android:name="([^"]+)"""")
+            .findAll(File(resourcesDirectory, "xml/locales_config.xml").readText())
+            .map { match -> match.groupValues[1] }
+            .toList()
+
     private fun String.toLanguageTagOrNull(): String? {
         if (!startsWith("values-") || this == "values-night") return null
         return removePrefix("values-")
@@ -67,5 +71,11 @@ class LanguageCatalogContractTest {
                     qualifier
                 }
             }
+    }
+
+    @Test
+    fun `the unqualified strings behind the English entry are present`() {
+        assertTrue("en" in configuredLanguageTags())
+        assertTrue(File(resourcesDirectory, "values/strings.xml").isFile)
     }
 }
