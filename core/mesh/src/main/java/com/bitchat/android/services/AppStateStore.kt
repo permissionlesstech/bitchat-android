@@ -7,6 +7,8 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageAuthor
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.canBecome
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,11 +48,14 @@ object AppStateStore {
     // Private messages by peerID
     private val _privateMessages = MutableStateFlow<Map<String, List<BitchatMessage>>>(emptyMap())
     val privateMessages: StateFlow<Map<String, List<BitchatMessage>>> = _privateMessages.asStateFlow()
-    private val _readPrivateMessageIDs = MutableStateFlow<Set<String>>(emptySet())
-    val readPrivateMessageIDs: StateFlow<Set<String>> = _readPrivateMessageIDs.asStateFlow()
-    private val _unreadPrivateMessageCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
-    val unreadPrivateMessageCounts: StateFlow<Map<String, Int>> =
-        _unreadPrivateMessageCounts.asStateFlow()
+    private val _unreadPrivateMessageIDs = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+
+    /**
+     * The unread messages of each conversation, as [ConversationRepository] last published them.
+     * The database alone decides what is read: this class queues changes there and never edits this.
+     */
+    val unreadPrivateMessageIDs: StateFlow<Map<String, Set<String>>> =
+        _unreadPrivateMessageIDs.asStateFlow()
     private val _privateConversationDisplayNames =
         MutableStateFlow<Map<String, String>>(emptyMap())
     val privateConversationDisplayNames: StateFlow<Map<String, String>> =
@@ -84,6 +89,15 @@ object AppStateStore {
     private val _selectedPrivateChatPeer = MutableStateFlow<String?>(null)
     val selectedPrivateChatPeer: StateFlow<String?> = _selectedPrivateChatPeer.asStateFlow()
 
+    private val _visiblePrivateChatPeer = MutableStateFlow<String?>(null)
+
+    /**
+     * The private or group chat on screen in the foreground. Unlike the selected one, it is null
+     * while the app is in the background or another page covers the chat.
+     */
+    val visiblePrivateChatPeer: StateFlow<String?> = _visiblePrivateChatPeer.asStateFlow()
+    private var visiblePrivateChatOwner: Any? = null
+
     // Channel messages by channel name
     private val _channelMessages = MutableStateFlow<Map<String, List<BitchatMessage>>>(emptyMap())
     val channelMessages: StateFlow<Map<String, List<BitchatMessage>>> = _channelMessages.asStateFlow()
@@ -102,9 +116,62 @@ object AppStateStore {
         _selectedPrivateChatPeer.value = peerID
     }
 
+    /**
+     * Puts the chat with [peerID] on screen for [owner] and marks it read. Messages enter a chat
+     * under the same lock, so each one is either marked read here or enters a chat that is already
+     * on screen.
+     */
+    fun showPrivateChat(peerID: String, owner: Any) {
+        synchronized(this) {
+            val conversationID = ContactDirectory.canonicalConversationId(peerID)
+            _visiblePrivateChatPeer.value = conversationID
+            visiblePrivateChatOwner = owner
+            if (!privateConversationWritesSuspended) {
+                setPrivateConversationReadLocked(conversationID, isRead = true)
+            }
+        }
+    }
+
+    /**
+     * Takes the visible chat off screen. With [owner] only if that one showed it, so an Activity on
+     * its way out does not hide the chat of its successor. Returns whether it did.
+     */
+    fun hidePrivateChat(owner: Any? = null): Boolean = synchronized(this) {
+        if (_visiblePrivateChatPeer.value == null) return false
+        if (owner != null && visiblePrivateChatOwner !== owner) return false
+        _visiblePrivateChatPeer.value = null
+        visiblePrivateChatOwner = null
+        true
+    }
+
+    fun isViewingPrivateConversation(conversationID: String): Boolean {
+        val visible = _visiblePrivateChatPeer.value ?: return false
+        return ContactDirectory.canonicalConversationId(visible)
+            .equals(ContactDirectory.canonicalConversationId(conversationID), ignoreCase = true)
+    }
+
+    private fun isReadOnArrival(conversationID: String, message: BitchatMessage): Boolean =
+        neverCountsAsUnread(message) || isViewingPrivateConversation(conversationID)
+
+    private fun neverCountsAsUnread(message: BitchatMessage): Boolean =
+        message.author != MessageAuthor.Other || MessageReactionCodec.isReaction(message)
+
+    private fun attachRepositoryLocked(repository: ConversationRepository?) {
+        if (repository !== conversationRepository) _unreadPrivateMessageIDs.value = emptyMap()
+        conversationRepository = repository
+        repository?.onUnreadChanged = { unread ->
+            synchronized(this) {
+                // Writes queued before a panic wipe still finish, and must not show anything again.
+                if (repository === conversationRepository && !privateConversationWritesSuspended) {
+                    _unreadPrivateMessageIDs.value = unread
+                }
+            }
+        }
+    }
+
     fun initializeConversationPersistence(context: Context) {
         val repository = ConversationRepository.getInstance(context.applicationContext)
-        conversationRepository = repository
+        synchronized(this) { attachRepositoryLocked(repository) }
         isPublicSenderBlocked = BlockedSenders(context.applicationContext)::sent
         repository.initialize(::restorePrivateConversations)
         restoreNearbyHistory(repository)
@@ -116,7 +183,7 @@ object AppStateStore {
      */
     fun reloadConversationPersistence(context: Context) {
         val repository = ConversationRepository.getInstance(context.applicationContext)
-        conversationRepository = repository
+        synchronized(this) { attachRepositoryLocked(repository) }
         repository.reload(::restorePrivateConversations)
         restoreNearbyHistory(repository)
     }
@@ -125,7 +192,7 @@ object AppStateStore {
         repository: ConversationRepository?,
         isPublicSenderBlocked: (BitchatMessage) -> Boolean = { false }
     ) {
-        conversationRepository = repository
+        synchronized(this) { attachRepositoryLocked(repository) }
         this.isPublicSenderBlocked = isPublicSenderBlocked
     }
 
@@ -607,7 +674,13 @@ object AppStateStore {
         msg: BitchatMessage,
         forceRead: Boolean = false
     ): Boolean = synchronized(this) {
-        addPrivateMessageLocked(peerID, msg, forceRead, persistAsynchronously = true)
+        if (!addPrivateMessageLocked(peerID, msg)) return false
+        // A durable insert of the same message that is still being written must not add it as well.
+        reservedPrivateMessageIds.remove(msg.id)
+        val isRead = forceRead ||
+            isReadOnArrival(ContactDirectory.canonicalConversationId(peerID), msg)
+        persistPrivateMessageLocked(peerID, msg, isRead)
+        true
     }
 
     /** Replace-or-append used by a live voice row as its partial file becomes final media. */
@@ -630,15 +703,12 @@ object AppStateStore {
             }
             map[matchingKey] = messages
             _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
-            if (forceRead) {
-                _readPrivateMessageIDs.value = _readPrivateMessageIDs.value + msg.id
-            }
             conversationRepository?.upsertMessage(
                 conversationID = canonicalID,
                 aliases = privateConversationAliases(peerID, canonicalID),
                 displayName = ContactDirectory.resolve(canonicalID).displayName,
                 message = msg,
-                isRead = forceRead
+                isRead = forceRead || isReadOnArrival(canonicalID, msg)
             )
             // The stored row keeps the first content it was given, which for a live recording is the
             // partial file that is gone by now.
@@ -674,17 +744,13 @@ object AppStateStore {
             PrivateMessageArrivalOrder.transfer(oldID, replacement.id)
             map[matchingKey] = messages
             _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
-            val isRead = forceRead || oldID in _readPrivateMessageIDs.value
-            _readPrivateMessageIDs.value = (_readPrivateMessageIDs.value - oldID).let {
-                if (isRead) it + replacement.id else it
-            }
             conversationRepository?.replaceMessage(
                 oldMessageID = oldID,
                 conversationID = canonicalID,
                 aliases = privateConversationAliases(peerID, canonicalID),
                 displayName = ContactDirectory.resolve(canonicalID).displayName,
                 message = replacement,
-                isRead = isRead
+                isRead = forceRead || isReadOnArrival(canonicalID, replacement)
             )
         }
     }
@@ -692,55 +758,53 @@ object AppStateStore {
     /**
      * Persists an incoming private message before it is admitted to UI, unread, haptic, or
      * notification state. Transport callbacks invoke this from their background worker.
+     *
+     * It is stored as unread even while its chat is on screen, and marked read once it has entered
+     * the chat. If the user leaves before that, or the process ends, it was never seen.
      */
     suspend fun addPrivateMessageDurably(
         peerID: String,
         msg: BitchatMessage,
         forceRead: Boolean = false
     ): Boolean {
-        val persistence = synchronized(this) {
-            if (privateConversationWritesSuspended) return false
+        val isRead = forceRead || neverCountsAsUnread(msg)
+        val (write, generation) = synchronized(this) {
+            if (privateConversationWritesSuspended || conversationRepository == null) return false
             if (seenMessageIds.contains(msg.id) || !reservedPrivateMessageIds.add(msg.id)) {
                 return false
             }
-            privateMessagePersistence(peerID, msg, forceRead)
+            persistPrivateMessageLocked(peerID, msg, isRead) to privateConversationGeneration
         }
-        val repository = persistence.repository
-        if (repository == null) {
+        val persisted = try {
+            write?.await() == true
+        } catch (cancelled: CancellationException) {
+            write?.cancel()
             synchronized(this) { reservedPrivateMessageIds.remove(msg.id) }
-            return false
+            throw cancelled
         }
-        val persisted = repository.upsertMessageAndWait(
-            conversationID = persistence.conversationID,
-            aliases = persistence.aliases,
-            displayName = persistence.displayName,
-            message = msg,
-            isRead = persistence.isRead
-        )
         return synchronized(this) {
-            reservedPrivateMessageIds.remove(msg.id)
+            val isStillExpected = reservedPrivateMessageIds.remove(msg.id)
             if (
+                !isStillExpected ||
                 !persisted ||
                 privateConversationWritesSuspended ||
-                persistence.generation != privateConversationGeneration ||
-                seenMessageIds.contains(msg.id)
+                generation != privateConversationGeneration
             ) {
                 return@synchronized false
             }
-            addPrivateMessageLocked(
-                peerID = peerID,
-                msg = msg,
-                forceRead = forceRead,
-                persistAsynchronously = false
-            )
+            // The history may have been read between this write and now, and shows it already.
+            val isShown = seenMessageIds.contains(msg.id) || addPrivateMessageLocked(peerID, msg)
+            val conversationID = ContactDirectory.canonicalConversationId(peerID)
+            if (isShown && !isRead && isViewingPrivateConversation(conversationID)) {
+                setPrivateConversationReadLocked(conversationID, isRead = true)
+            }
+            isShown
         }
     }
 
     private fun addPrivateMessageLocked(
         peerID: String,
-        msg: BitchatMessage,
-        forceRead: Boolean,
-        persistAsynchronously: Boolean
+        msg: BitchatMessage
     ): Boolean {
         if (privateConversationWritesSuspended) return false
         if (seenMessageIds.contains(msg.id)) return false
@@ -752,20 +816,6 @@ object AppStateStore {
         map[conversationID] = list
         _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
 
-        val isRead = forceRead ||
-            msg.author != MessageAuthor.Other ||
-            MessageReactionCodec.isReaction(msg) ||
-            _selectedPrivateChatPeer.value
-                ?.let(ContactDirectory::canonicalConversationId)
-                ?.equals(conversationID, ignoreCase = true) == true
-        if (isRead) {
-            _readPrivateMessageIDs.value = _readPrivateMessageIDs.value + msg.id
-        } else {
-            val counts = _unreadPrivateMessageCounts.value.toMutableMap()
-            counts[conversationID] = (counts[conversationID] ?: 0) + 1
-            _unreadPrivateMessageCounts.value = counts
-        }
-        val aliases = privateConversationAliases(peerID, conversationID)
         val displayName = ContactDirectory.resolve(conversationID).displayName
             ?: msg.nameOfOtherPerson(conversationID)
         displayName
@@ -773,43 +823,26 @@ object AppStateStore {
                 it.isBlank() || it.equals("Unknown", ignoreCase = true)
             }
             ?.let { updateConversationDisplayNameLocked(conversationID, it) }
-        if (persistAsynchronously) {
-            conversationRepository?.upsertMessage(
-                conversationID = conversationID,
-                aliases = aliases,
-                displayName = displayName,
-                message = msg,
-                isRead = isRead
-            )
-        }
         prunePrivateMessagesLocked(conversationID)
         return true
     }
 
-    private fun privateMessagePersistence(
+    /** Queues the write of a new message. The result tells whether it was not stored before. */
+    private fun persistPrivateMessageLocked(
         peerID: String,
         msg: BitchatMessage,
-        forceRead: Boolean
-    ): PendingPrivateMessagePersistence {
+        isRead: Boolean
+    ): Deferred<Boolean>? {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val existingMessages = _privateMessages.value[conversationID].orEmpty()
-        val isRead = forceRead ||
-            msg.author != MessageAuthor.Other ||
-            MessageReactionCodec.isReaction(msg) ||
-            _selectedPrivateChatPeer.value
-                ?.let(ContactDirectory::canonicalConversationId)
-                ?.equals(conversationID, ignoreCase = true) == true
-        val aliases = privateConversationAliases(peerID, conversationID)
-        val displayName = ContactDirectory.resolve(conversationID).displayName
-            ?: (existingMessages + msg).asReversed()
-                .firstNotNullOfOrNull { it.nameOfOtherPerson(conversationID) }
-        return PendingPrivateMessagePersistence(
-            repository = conversationRepository,
+        return conversationRepository?.upsertMessage(
             conversationID = conversationID,
-            aliases = aliases,
-            displayName = displayName,
-            isRead = isRead,
-            generation = privateConversationGeneration
+            aliases = privateConversationAliases(peerID, conversationID),
+            displayName = ContactDirectory.resolve(conversationID).displayName
+                ?: (existingMessages + msg).asReversed()
+                    .firstNotNullOfOrNull { it.nameOfOtherPerson(conversationID) },
+            message = msg,
+            isRead = isRead
         )
     }
 
@@ -997,65 +1030,31 @@ object AppStateStore {
         }
     }
 
-    fun markPrivateMessageRead(messageID: String) {
-        synchronized(this) {
-            if (privateConversationWritesSuspended) return
-            if (messageID in _readPrivateMessageIDs.value) return
-            canonicalizePrivateConversationStateLocked()
-            _readPrivateMessageIDs.value = _readPrivateMessageIDs.value + messageID
-            val conversationID = _privateMessages.value.entries
-                .firstOrNull { (_, messages) -> messages.any { it.id == messageID } }
-                ?.key
-            if (conversationID != null) {
-                val counts = _unreadPrivateMessageCounts.value.toMutableMap()
-                val remaining = ((counts[conversationID] ?: 0) - 1).coerceAtLeast(0)
-                if (remaining == 0) counts.remove(conversationID) else {
-                    counts[conversationID] = remaining
-                }
-                _unreadPrivateMessageCounts.value = counts
-            }
-            conversationRepository?.markRead(messageID)
-        }
-    }
-
-    fun isPrivateMessageRead(messageID: String): Boolean =
-        messageID in _readPrivateMessageIDs.value
-
+    /** Returns once the change is stored and shows in [unreadPrivateMessageIDs]. */
     suspend fun setPrivateConversationRead(
         conversationID: String,
         isRead: Boolean
     ): Boolean {
-        val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
-        val repository = conversationRepository ?: return false
-        val result = repository.setConversationReadAndWait(canonicalID, isRead)
-        if (!result.success) return false
-        synchronized(this) {
-            val messageIDs = _privateMessages.value
-                .filterKeys { key ->
-                    ContactDirectory.canonicalConversationId(key)
-                        .equals(canonicalID, ignoreCase = true)
-                }
-                .values
-                .flatten()
-                .mapTo(linkedSetOf(), BitchatMessage::id)
-            if (isRead) {
-                _readPrivateMessageIDs.value = _readPrivateMessageIDs.value + messageIDs
-                _unreadPrivateMessageCounts.value =
-                    _unreadPrivateMessageCounts.value.filterKeys { key ->
-                        !ContactDirectory.canonicalConversationId(key)
-                            .equals(canonicalID, ignoreCase = true)
-                    }
-            } else {
-                result.affectedMessageID?.let { latestMessageID ->
-                    _readPrivateMessageIDs.value =
-                        _readPrivateMessageIDs.value - latestMessageID
-                    _unreadPrivateMessageCounts.value =
-                        _unreadPrivateMessageCounts.value + (canonicalID to 1)
-                }
-            }
+        val write = synchronized(this) {
+            if (privateConversationWritesSuspended) return false
+            setPrivateConversationReadLocked(
+                ContactDirectory.canonicalConversationId(conversationID),
+                isRead
+            )
         }
-        return true
+        return write?.await() == true
     }
+
+    private fun setPrivateConversationReadLocked(
+        conversationID: String,
+        isRead: Boolean
+    ): Deferred<Boolean>? = conversationRepository?.setConversationRead(
+        conversationID = conversationID,
+        aliases = privateConversationAliases(conversationID, conversationID),
+        isRead = isRead,
+        // Stored or about to be, but not in the chat yet, so nobody has read them.
+        notShownMessageIDs = reservedPrivateMessageIds - seenMessageIds
+    )
 
     fun deletePrivateConversation(peerOrConversationID: String): Set<String> {
         synchronized(this) {
@@ -1082,9 +1081,6 @@ object AppStateStore {
             matchingKeys.forEach(updated::remove)
             _privateMessages.value = updated
             removeConversationDisplayNamesLocked(canonicalID)
-            _readPrivateMessageIDs.value = _readPrivateMessageIDs.value - messageIDs
-            _unreadPrivateMessageCounts.value =
-                _unreadPrivateMessageCounts.value - matchingKeys - canonicalID
             if (
                 _selectedPrivateChatPeer.value
                     ?.let(ContactDirectory::canonicalConversationId)
@@ -1133,16 +1129,7 @@ object AppStateStore {
             }
             _privateMessages.value = updated
             removeConversationDisplayNamesLocked(deletion.conversationID)
-            _readPrivateMessageIDs.value =
-                _readPrivateMessageIDs.value - deletion.messageIDs
             canonicalizePrivateConversationStateLocked()
-            val counts = _unreadPrivateMessageCounts.value.toMutableMap()
-            val currentCount = counts[deletion.conversationID] ?: 0
-            val remainingUnread = (currentCount - deletion.unreadMessageCount).coerceAtLeast(0)
-            if (remainingUnread == 0) counts.remove(deletion.conversationID) else {
-                counts[deletion.conversationID] = remainingUnread
-            }
-            _unreadPrivateMessageCounts.value = counts
             if (
                 _selectedPrivateChatPeer.value
                     ?.let(ContactDirectory::canonicalConversationId)
@@ -1179,12 +1166,7 @@ object AppStateStore {
         synchronized(this) {
             seenMessageIds.removeAll(deletion.messageIDs)
             deletion.messages.forEach { message ->
-                addPrivateMessageLocked(
-                    peerID = deletion.conversationID,
-                    msg = message,
-                    forceRead = message.id in deletion.readMessageIDs,
-                    persistAsynchronously = false
-                )
+                addPrivateMessageLocked(peerID = deletion.conversationID, msg = message)
             }
             restoredDisplayName?.let {
                 updateConversationDisplayNameLocked(deletion.conversationID, it)
@@ -1238,7 +1220,6 @@ object AppStateStore {
             .flatMap { _privateMessages.value[it].orEmpty() }
             .distinctBy(BitchatMessage::id)
         val messageIDs = messages.mapTo(linkedSetOf(), BitchatMessage::id)
-        val readIDs = _readPrivateMessageIDs.value.intersect(messageIDs)
         return DeletedPrivateConversation(
             conversationID = canonicalID,
             aliases = aliases,
@@ -1250,10 +1231,7 @@ object AppStateStore {
                 ?.value
                 ?: ContactDirectory.resolve(canonicalID).displayName,
             messages = messages,
-            readMessageIDs = readIDs,
-            unreadMessageCount = messages.count { message ->
-                message.id !in readIDs && message.author == MessageAuthor.Other
-            }
+            readMessageIDs = messageIDs - _unreadPrivateMessageIDs.value.values.flatten().toSet()
         )
     }
 
@@ -1285,7 +1263,6 @@ object AppStateStore {
                     ContactDirectory.canonicalConversationId(it).lowercase() in
                         retainedConversationIDs
                 }
-            _readPrivateMessageIDs.value = _readPrivateMessageIDs.value - messageID
         }
     }
 
@@ -1298,10 +1275,10 @@ object AppStateStore {
             privateConversationWritesSuspended = true
             privateConversationGeneration += 1
             _privateMessages.value = emptyMap()
-            _readPrivateMessageIDs.value = emptySet()
-            _unreadPrivateMessageCounts.value = emptyMap()
+            _unreadPrivateMessageIDs.value = emptyMap()
             _privateConversationDisplayNames.value = emptyMap()
             _selectedPrivateChatPeer.value = null
+            hidePrivateChat()
             conversationRepository
         }
         return repository?.clearAllAndWait() ?: true
@@ -1454,12 +1431,12 @@ object AppStateStore {
             _directPeers.value = emptySet()
             _publicMessages.value = emptyList()
             _privateMessages.value = emptyMap()
-            _readPrivateMessageIDs.value = emptySet()
-            _unreadPrivateMessageCounts.value = emptyMap()
+            _unreadPrivateMessageIDs.value = emptyMap()
             _privateConversationDisplayNames.value = emptyMap()
             _channelMessages.value = emptyMap()
             _nickname.value = ""
             _selectedPrivateChatPeer.value = null
+            hidePrivateChat()
         }
     }
 
@@ -1495,15 +1472,6 @@ object AppStateStore {
 
             merged.values.flatten().forEach { seenMessageIds.add(it.id) }
             seenMessageIds.addAll(snapshot.deletedMessageIDs)
-            _readPrivateMessageIDs.value =
-                (snapshot.readMessageIDs + _readPrivateMessageIDs.value) -
-                    snapshot.deletedMessageIDs
-            val unreadCounts = _unreadPrivateMessageCounts.value.toMutableMap()
-            snapshot.unreadCounts.forEach { (conversationID, count) ->
-                if (count > 0) unreadCounts[conversationID] = count
-                else unreadCounts.remove(conversationID)
-            }
-            _unreadPrivateMessageCounts.value = unreadCounts
             _privateConversationDisplayNames.value =
                 snapshot.displayNames + _privateConversationDisplayNames.value
             _privateMessages.value = ContactDirectory.canonicalizePrivateChats(
@@ -1550,17 +1518,6 @@ object AppStateStore {
             _privateMessages.value = canonicalChats
         }
 
-        val canonicalUnreadCounts = linkedMapOf<String, Int>()
-        _unreadPrivateMessageCounts.value.forEach { (conversationID, count) ->
-            if (count <= 0) return@forEach
-            val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
-            canonicalUnreadCounts[canonicalID] =
-                (canonicalUnreadCounts[canonicalID] ?: 0) + count
-        }
-        if (canonicalUnreadCounts != _unreadPrivateMessageCounts.value) {
-            _unreadPrivateMessageCounts.value = canonicalUnreadCounts
-        }
-
         val canonicalDisplayNames = linkedMapOf<String, String>()
         _privateConversationDisplayNames.value.forEach { (conversationID, displayName) ->
             if (displayName.isBlank()) return@forEach
@@ -1577,6 +1534,9 @@ object AppStateStore {
             if (canonicalSelected != selected) {
                 _selectedPrivateChatPeer.value = canonicalSelected
             }
+        }
+        _visiblePrivateChatPeer.value?.let {
+            _visiblePrivateChatPeer.value = ContactDirectory.canonicalConversationId(it)
         }
     }
 
@@ -1668,16 +1628,14 @@ object AppStateStore {
 
         if (removedIDs.isNotEmpty()) {
             _privateMessages.value = chats.filterValues { it.isNotEmpty() }
-            _readPrivateMessageIDs.value = _readPrivateMessageIDs.value - removedIDs
         }
     }
 
-    private fun privateMessagePruneComparator(): Comparator<BitchatMessage> =
-        compareByDescending<BitchatMessage> {
-            it.id in _readPrivateMessageIDs.value
-        }.thenBy {
-            PrivateMessageArrivalOrder.sequenceOf(it.id) ?: Long.MAX_VALUE
-        }
+    private fun privateMessagePruneComparator(): Comparator<BitchatMessage> {
+        val unreadIDs = _unreadPrivateMessageIDs.value.values.flatten().toSet()
+        return compareBy<BitchatMessage> { it.id in unreadIDs }
+            .thenBy { PrivateMessageArrivalOrder.sequenceOf(it.id) ?: Long.MAX_VALUE }
+    }
 
     private fun privateMessagePayloadBytes(message: BitchatMessage): Long =
         message.content.toByteArray(Charsets.UTF_8).size.toLong() +
@@ -1687,22 +1645,12 @@ object AppStateStore {
             }
 }
 
-private data class PendingPrivateMessagePersistence(
-    val repository: ConversationRepository?,
-    val conversationID: String,
-    val aliases: Set<String>,
-    val displayName: String?,
-    val isRead: Boolean,
-    val generation: Long
-)
-
 data class DeletedPrivateConversation(
     val conversationID: String,
     val aliases: Set<String>,
     val displayName: String?,
     val messages: List<BitchatMessage>,
     val readMessageIDs: Set<String>,
-    val unreadMessageCount: Int,
     val wasPinned: Boolean = false,
     val wasMuted: Boolean = false,
     val draft: String? = null,

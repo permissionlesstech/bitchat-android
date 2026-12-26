@@ -1093,6 +1093,8 @@
     <string name="cmd_unknown">arahan tidak dikenali: %1$s. taip / untuk melihat semua arahan</string>
     <string name="channel_join_protected">tidak dapat menyertai %1$s: saluran dengan kata laluan belum berfungsi</string>
     <string name="channel_send_protected">tidak dihantar: belum boleh menulis dalam saluran dengan kata laluan</string>
+    <string name="composer_channel_protected">Belum boleh menulis dalam saluran dengan kata laluan</string>
+    <string name="composer_reach_waiting">Dihantar apabila mereka dapat dihubungi</string>
     <string name="geohash_not_sent_location">tidak dihantar: lokasi anda tidak lagi tersedia. hidupkan lokasi atau teleport ke tempat itu untuk menulis di sana</string>
     <string name="chat_blocked_person">anda menyekat %1$s. nyahsekat untuk menulis</string>
     <string name="cmd_blocked">%1$s disekat</string>

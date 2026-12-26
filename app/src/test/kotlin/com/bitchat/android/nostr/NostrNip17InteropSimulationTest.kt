@@ -646,7 +646,7 @@ class NostrNip17InteropSimulationTest {
         assertEquals("1122334455667788", mirrored.senderPeerID)
         assertTrue(mirrored.isFromSelf("1122334455667788"))
         assertEquals(DeliveryStatus.Sent, mirrored.deliveryStatus)
-        assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
+        assertTrue(AppStateStore.unreadPrivateMessageIDs.value.isEmpty())
         assertTrue(accountOutbound.isEmpty())
         assertEquals(
             externalPeer.publicKeyHex,

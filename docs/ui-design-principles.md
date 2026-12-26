@@ -282,7 +282,8 @@ message. Lists rest at the newest message, and only a reader who is there is mov
 - Text colours on a bubble come from `PaperBubbleStyle`, so every message type works on both.
 - **A message has its final size in its first frame**, and sending, sent and loaded look alike in size. Media
   reserve their real proportions (4:3 if unknown), a voice note is as high while it is processed.
-- Composer: a floating pill, at least 52 high, corner 26, buttons 36 in 48. What will be sent waits
+- Composer: a floating pill, at least 52 high, corner 26, buttons 36 in 48. The disc at its start says who
+  gets the message (`ComposerReachButton`); a new kind of message field needs one. What will be sent waits
   above the field and can be removed.
 - Every new kind of message needs: a bubble or framed figure in the kit's style, sending, failed and
   retry states, reactions, reply and quote, the hold menu, a one-line preview without emoji, a
@@ -334,6 +335,7 @@ floats. Put padding and gaps *inside* what is revealed; outside, or from `spaced
 | Sheet | Slides up while the scrim fades in | Slides down, also when closed from code |
 | Change of the root screen | Crossfade 180 | 180 |
 | Header fade, compass, sheet-level | 240 | 240 |
+| Composer's reach glyph | Fade 100 after 54, spring .62 / 700 from scale .6 | 90 |
 | Reaction bar and menu | Spring .72 / 900 from scale .7 and .85 | 120 |
 | New message | Spring 1 / 520, shared by the message and all that it pushes | Fades, then the room closes |
 

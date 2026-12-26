@@ -1104,6 +1104,8 @@
     <string name="cmd_unknown">hindi kilalang command: %1$s. i-type ang / para makita ang lahat ng command</string>
     <string name="channel_join_protected">hindi makasali sa %1$s: hindi pa gumagana ang mga channel na may password</string>
     <string name="channel_send_protected">hindi naipadala: hindi pa puwedeng magsulat sa mga channel na may password</string>
+    <string name="composer_channel_protected">Hindi pa puwedeng magsulat sa mga channel na may password</string>
+    <string name="composer_reach_waiting">Ipapadala kapag naabot na sila</string>
     <string name="geohash_not_sent_location">hindi naipadala: hindi na available ang lokasyon mo. i-on ang lokasyon o mag-teleport sa lugar na iyon para makapagsulat doon</string>
     <string name="chat_blocked_person">bina-block mo si %1$s. i-unblock para makasulat</string>
     <string name="cmd_blocked">na-block si %1$s</string>

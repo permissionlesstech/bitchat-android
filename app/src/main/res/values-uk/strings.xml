@@ -1126,6 +1126,8 @@
     <string name="cmd_unknown">невідома команда: %1$s. введіть /, щоб побачити всі команди</string>
     <string name="channel_join_protected">не вдалося приєднатися до %1$s: канали з паролем ще не працюють</string>
     <string name="channel_send_protected">не надіслано: у каналах із паролем ще не можна писати</string>
+    <string name="composer_channel_protected">У каналах із паролем ще не можна писати</string>
+    <string name="composer_reach_waiting">Надішлеться, коли людина буде на зв’язку</string>
     <string name="geohash_not_sent_location">не надіслано: ваше місцезнаходження більше недоступне. щоб писати там, увімкніть геолокацію або перемістіться туди через телепорт</string>
     <string name="chat_blocked_person">ви заблокували %1$s. розблокуйте, щоб написати</string>
     <string name="cmd_blocked">заблоковано: %1$s</string>

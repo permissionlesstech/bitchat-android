@@ -130,8 +130,21 @@ more than one screen there, not here.
   message field below what was typed there. The conversation stays unread.
 - **Seen.** Sending anything, not only text, brings the chat to its end. The arrow that leads back
   there counts what others wrote since the newest message that was on screen (`countUnseenBelow`).
-- **Bridge.** While the mesh bridge is on, the button at the start of the composer shows how far a
-  message goes and opens a menu that names both choices in a few words.
+- **Who gets it.** The disc at the start of every message field (`ComposerReachButton`) shows who will
+  read the message and how far it goes; a tap says it in words. Solid purple is public on the
+  internet: the mesh for the bridge, a globe for a location channel, Place Feed's glyph for a post, an
+  arrow for a reply. Grey stays nearby or within the group: a radio tower, `#` for a #channel, a
+  megaphone for a notice, people for a private group. A private chat has a padlock, purple while it goes
+  over the internet, and a clock while the person cannot be reached. It is purple for a mutual favorite
+  nearby too, until the secure session with them stands, because Nostr carries the message until then.
+  Red is a failed secure connection (the shackle is open) and an urgent notice. While the bridge is on,
+  the menu of the mesh chat offers the choice between bridge and mesh only.
+- **When that changes**, the disc stays and blends its colour. The old glyph shrinks away and the new one
+  springs in after it; a padlock stays and only changes its colour, or opens. The way back from the
+  internet to the mesh has to last a second first (`rememberSteadyReach`), so that someone at the edge of
+  range does not make it flicker.
+- **Channels with a password** cannot be written in yet. A card above the field says so from the start;
+  the field stays, because commands still work.
 - **Press.** Round buttons dip under the finger instead of showing a ripple. A ripple is always
   clipped to the shape it is in, never a bare rectangle.
 

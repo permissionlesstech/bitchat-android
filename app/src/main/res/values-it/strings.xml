@@ -1115,6 +1115,8 @@
     <string name="cmd_unknown">comando sconosciuto: %1$s. scrivi / per vedere tutti i comandi</string>
     <string name="channel_join_protected">impossibile entrare in %1$s: i canali con password non funzionano ancora</string>
     <string name="channel_send_protected">non inviato: non si può ancora scrivere nei canali con password</string>
+    <string name="composer_channel_protected">Non si può ancora scrivere nei canali con password</string>
+    <string name="composer_reach_waiting">Parte appena la persona è raggiungibile</string>
     <string name="geohash_not_sent_location">non inviato: la tua posizione non è più disponibile. attiva la posizione o teletrasportati in quel luogo per scrivere lì</string>
     <string name="chat_blocked_person">hai bloccato %1$s. sblocca questa persona per scriverle</string>
     <string name="cmd_blocked">hai bloccato %1$s</string>

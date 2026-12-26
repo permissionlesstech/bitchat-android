@@ -1104,6 +1104,8 @@
     <string name="cmd_unknown">தெரியாத கட்டளை: %1$s. எல்லாக் கட்டளைகளையும் காண / தட்டச்சு செய்யவும்</string>
     <string name="channel_join_protected">%1$s இல் சேர முடியவில்லை: கடவுச்சொல் உள்ள சேனல்கள் இன்னும் இயங்கவில்லை</string>
     <string name="channel_send_protected">அனுப்பப்படவில்லை: கடவுச்சொல் உள்ள சேனல்களில் இன்னும் எழுத முடியாது</string>
+    <string name="composer_channel_protected">கடவுச்சொல் உள்ள சேனல்களில் இன்னும் எழுத முடியாது</string>
+    <string name="composer_reach_waiting">தொடர்பு எல்லைக்குள் வந்ததும் அனுப்பப்படும்</string>
     <string name="geohash_not_sent_location">அனுப்பப்படவில்லை: உங்கள் இருப்பிடம் இனி கிடைக்கவில்லை. அங்கே எழுத, இருப்பிடத்தை இயக்கவும் அல்லது அந்த இடத்திற்கு டெலிபோர்ட் செய்யவும்</string>
     <string name="chat_blocked_person">%1$s ஐத் தடுத்துள்ளீர்கள். எழுதத் தடையை நீக்கவும்</string>
     <string name="cmd_blocked">%1$s தடுக்கப்பட்டார்</string>

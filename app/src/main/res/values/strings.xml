@@ -1122,6 +1122,8 @@
     <string name="cmd_unknown">unknown command: %1$s. type / to see all commands</string>
     <string name="channel_join_protected">could not join %1$s: channels with a password don\'t work yet</string>
     <string name="channel_send_protected">not sent: you can\'t write in channels with a password yet</string>
+    <string name="composer_channel_protected">You can\'t write in channels with a password yet</string>
+    <string name="composer_reach_waiting">Goes out once they’re in reach</string>
     <string name="geohash_not_sent_location">not sent: your location is no longer available. turn location on, or teleport to that place, to write there</string>
     <string name="chat_blocked_person">you blocked %1$s. unblock them to write to them</string>
     <string name="cmd_blocked">blocked %1$s</string>

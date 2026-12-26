@@ -28,6 +28,8 @@ import com.bitchat.android.R
 import com.bitchat.android.board.BoardWire
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.ComposerReach
+import com.bitchat.android.ui.ReachKind
 import com.bitchat.android.ui.placefeed.ChoiceChip
 import com.bitchat.android.ui.placefeed.PlaceFeedChip
 import com.bitchat.android.ui.placefeed.PlaceFeedHorizontalPadding
@@ -100,7 +102,12 @@ internal fun NoticeComposer(
             text = draft.text,
             onTextChange = { draft.text = it },
             maxBytes = BoardWire.MAX_CONTENT_BYTES,
-            placeholder = stringResource(R.string.notices_composer_placeholder)
+            placeholder = stringResource(R.string.notices_composer_placeholder),
+            reach = ComposerReach(
+                kind = if (draft.isUrgent) ReachKind.UrgentNotice else ReachKind.Notice,
+                title = stringResource(R.string.bridge_scope_nearby_only),
+                detail = stringResource(R.string.notices_empty_body)
+            )
         ) {
             SendButton(enabled = draft.canSend, onClick = onSend)
         }
