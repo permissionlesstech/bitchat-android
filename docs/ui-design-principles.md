@@ -482,6 +482,8 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
   message of a run (`MessageRuns`, the same rule as on the phone), the rest follow without them.
 - `PaperIcons` like the phone. Marks of 11 to 14 beside text come from `WearGlyphs`, with a heavier
   stroke.
+- The app icon and the notification icon are the phone's BIT letters, ink on black, in the heavy cut of
+  `ic_notification`.
 - **Large areas stay dark at rest.** The walkie-talkie's key is a `card` disc, not a bright one, because
   its screen stays on. Red fills it, and the microphone of a voice note, only while on air.
 - **Canceling takes the red away**: the disc empties around a large cross and the rest turns grey.
