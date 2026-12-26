@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
@@ -26,6 +30,7 @@ import com.bitchat.android.bridge.BridgedParticipant
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperIsland
 import com.bitchat.android.core.ui.component.paper.PaperIslandAction
+import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,7 +44,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The people and the messages at the end of the header, and where the people lead. */
+/** The place in the header, the people and messages at its end, and where the people lead. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class HeaderIslandTest {
@@ -64,6 +69,7 @@ class HeaderIslandTest {
         return object : Resources(base.assets, base.displayMetrics, base.configuration) {
             override fun getText(id: Int): CharSequence = when (id) {
                 R.string.messages_title -> "Messages"
+                R.string.place_feed_scope_remote -> "teleported"
                 R.string.cd_messages_unread -> "Messages, unread"
                 R.string.cd_messages_alert -> "Messages, someone needs help"
                 else -> "label"
@@ -108,7 +114,7 @@ class HeaderIslandTest {
     }
 
     @Test
-    fun `the people are one number, and those across the bridge are only told apart in words`() {
+    fun `everyone is counted in words, and those across the bridge once more on their own`() {
         island(HeaderPeople(here = 4, acrossTheBridge = 3))
 
         compose.onNodeWithContentDescription("7 people, 3 bridged").assertExists()
@@ -120,6 +126,24 @@ class HeaderIslandTest {
 
         compose.onNodeWithContentDescription("0 people").assertExists()
         compose.onNodeWithContentDescription("Messages, someone needs help").assertExists()
+    }
+
+    @Test
+    fun `a location channel says where it is, and only a remote one that we are teleported`() {
+        var place by mutableStateOf(PlaceFeedTarget("u4pr", "Old harbour", isLiveDerived = true))
+        show { ChannelButton(place = place, onClick = {}) }
+
+        compose.onNodeWithText("#u4pr", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Old harbour", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("teleported", substring = true, useUnmergedTree = true).assertDoesNotExist()
+
+        place = PlaceFeedTarget("u4pr", "Old harbour", isTeleported = true)
+        compose.onNodeWithText(" · teleported", useUnmergedTree = true).assertExists()
+
+        // The name is not known: nothing stands in for it.
+        place = PlaceFeedTarget("u4pr", locationName = null, isTeleported = true)
+        compose.onNodeWithText("Old harbour", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("teleported", useUnmergedTree = true).assertExists()
     }
 
     @Test

@@ -586,32 +586,39 @@ private fun PlaceName(place: PlaceFeedTarget?, locating: Boolean) {
                 ?: stringResource(R.string.place_feed_scope_live)
             else -> place.locationName?.takeIf { it.isNotBlank() }
         }
-        // "teleported" is never the part that gets cut: a long place name gives way first.
-        val teleported = place != null && !place.isLiveDerived
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
-            if (teleported) {
-                Text(
-                    text = if (subtitle != null) {
-                        " · " + stringResource(R.string.place_feed_scope_remote)
-                    } else {
-                        stringResource(R.string.place_feed_scope_remote)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+        PlaceStatus(name = subtitle, isTeleported = place != null && !place.isLiveDerived)
+    }
+}
+
+/** The name of a place, and whether we are only there by teleport. */
+@Composable
+internal fun PlaceStatus(name: String?, isTeleported: Boolean) {
+    val palette = LocalPaperPalette.current
+    // "teleported" is never the part that gets cut: a long place name gives way first.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (name != null) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
+        if (isTeleported) {
+            Text(
+                text = if (name != null) {
+                    " · " + stringResource(R.string.place_feed_scope_remote)
+                } else {
+                    stringResource(R.string.place_feed_scope_remote)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

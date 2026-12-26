@@ -279,7 +279,8 @@ fun ChatScreen(
             .background(colorScheme.background) // Extend background to fill entire screen including status bar
     ) {
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-        val headerHeight = ChatHeaderHeight
+        // Measured, since the header grows with the text size.
+        var headerHeight by remember { mutableStateOf(ChatHeaderHeight) }
         val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
         var bannersHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
@@ -517,7 +518,8 @@ fun ChatScreen(
             onPeopleClick = {
                 focusManager.clearFocus()
                 onOpenPeople()
-            }
+            },
+            modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
         )
 
         ReactionPickerHost(
@@ -869,7 +871,9 @@ private fun ChatFloatingHeader(
     onProfileClick: () -> Unit,
     avatarTaps: QuickTaps,
     onLocationChannelsClick: () -> Unit,
-    onPeopleClick: () -> Unit
+    onPeopleClick: () -> Unit,
+    /** For the header alone, without the status bar above it and the fade below. */
+    modifier: Modifier = Modifier
 ) {
 
     Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
@@ -881,6 +885,7 @@ private fun ChatFloatingHeader(
                 .background(colorScheme.background)
                 .windowInsetsPadding(WindowInsets.pageTop) // Extend into status bar area
                 .readableContentWidth()
+                .then(modifier)
         ) {
             // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
             // applies its own minimum heights, which made the header's spacing impossible to specify
