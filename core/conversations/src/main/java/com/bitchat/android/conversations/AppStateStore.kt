@@ -25,17 +25,10 @@ object AppStateStore {
     private val channelTimelines = ChannelTimelineState(lock = this, ledger)
     private val privateState = PrivateConversationState(lock = this)
     private val publicTimeline = PublicTimelineState(lock = this, ledger, privateState)
-    private val privateIdentities = PrivateConversationIdentities(lock = this, privateState)
-    private val privateRetention = PrivateMessageRetention(privateState)
+    private val privateIdentities = PrivateConversationIdentities(privateState)
+    private val privateMessageState = PrivateMessages(privateState, ledger, privateIdentities)
     private val privateHistory =
-        PrivateConversationHistory(lock = this, privateState, ledger, privateIdentities)
-    private val privateIntake =
-        PrivateMessageIntake(lock = this, privateState, ledger, privateIdentities, privateRetention)
-    private val privateUpdates =
-        PrivateMessageUpdates(lock = this, privateState, privateIdentities)
-    private val privateDeletion = PrivateConversationDeletion(
-        lock = this, privateState, ledger, privateIdentities, privateHistory, privateIntake
-    )
+        PrivateConversationHistory(privateState, ledger, privateIdentities, privateMessageState)
 
     val directPeers: StateFlow<Set<String>> = peerPresence.directPeers
 
@@ -219,43 +212,43 @@ object AppStateStore {
         peerID: String,
         msg: BitchatMessage,
         forceRead: Boolean = false
-    ): Boolean = privateIntake.addPrivateMessage(peerID, msg, forceRead)
+    ): Boolean = privateMessageState.addPrivateMessage(peerID, msg, forceRead)
 
     suspend fun addPrivateMessageDurably(
         peerID: String,
         msg: BitchatMessage,
         forceRead: Boolean = false
-    ): Boolean = privateIntake.addPrivateMessageDurably(peerID, msg, forceRead)
+    ): Boolean = privateMessageState.addPrivateMessageDurably(peerID, msg, forceRead)
 
     fun upsertPrivateMessage(peerID: String, msg: BitchatMessage, forceRead: Boolean = false) =
-        privateIntake.upsertPrivateMessage(peerID, msg, forceRead)
+        privateMessageState.upsertPrivateMessage(peerID, msg, forceRead)
 
     fun replacePrivateMessage(
         peerID: String,
         oldID: String,
         replacement: BitchatMessage,
         forceRead: Boolean = false
-    ) = privateIntake.replacePrivateMessage(peerID, oldID, replacement, forceRead)
+    ) = privateMessageState.replacePrivateMessage(peerID, oldID, replacement, forceRead)
 
     fun updatePrivateMessageStatus(messageID: String, status: DeliveryStatus) =
-        privateUpdates.updatePrivateMessageStatus(messageID, status)
+        privateMessageState.updatePrivateMessageStatus(messageID, status)
 
     fun claimFailedPrivateMessage(messageID: String): Boolean =
-        privateUpdates.claimFailedPrivateMessage(messageID)
+        privateMessageState.claimFailedPrivateMessage(messageID)
 
     fun isFailedPrivateMessage(messageID: String): Boolean =
-        privateUpdates.isFailedPrivateMessage(messageID)
+        privateMessageState.isFailedPrivateMessage(messageID)
 
     suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean =
-        privateUpdates.replacePrivateMessageContent(messageID, content)
+        privateMessageState.replacePrivateMessageContent(messageID, content)
 
     fun markPrivateMessageRead(messageID: String) =
-        privateUpdates.markPrivateMessageRead(messageID)
+        privateMessageState.markPrivateMessageRead(messageID)
 
     fun isPrivateMessageRead(messageID: String): Boolean =
-        privateUpdates.isPrivateMessageRead(messageID)
+        privateMessageState.isPrivateMessageRead(messageID)
 
-    fun removePrivateMessage(messageID: String) = privateUpdates.removePrivateMessage(messageID)
+    fun removePrivateMessage(messageID: String) = privateMessageState.removePrivateMessage(messageID)
 
     // --- Private conversations
 
@@ -277,7 +270,7 @@ object AppStateStore {
         privateHistory.restorePrivateConversations(snapshot)
 
     suspend fun setPrivateConversationRead(conversationID: String, isRead: Boolean): Boolean =
-        privateUpdates.setPrivateConversationRead(conversationID, isRead)
+        privateMessageState.setPrivateConversationRead(conversationID, isRead)
 
     fun unifyPrivateChatsIntoPeer(
         targetPeerID: String,
@@ -294,18 +287,18 @@ object AppStateStore {
         privateIdentities.updatePrivateConversationDisplayNames(peerNicknames)
 
     fun deletePrivateConversation(peerOrConversationID: String): Set<String> =
-        privateDeletion.deletePrivateConversation(peerOrConversationID)
+        privateHistory.deletePrivateConversation(peerOrConversationID)
 
     suspend fun deletePrivateConversationAndWait(
         peerOrConversationID: String
     ): DeletedPrivateConversation? =
-        privateDeletion.deletePrivateConversationAndWait(peerOrConversationID)
+        privateHistory.deletePrivateConversationAndWait(peerOrConversationID)
 
     suspend fun restoreDeletedConversation(deletion: DeletedPrivateConversation): Boolean =
-        privateDeletion.restoreDeletedConversation(deletion)
+        privateHistory.restoreDeletedConversation(deletion)
 
     fun finishConversationDeletion(deletion: DeletedPrivateConversation) =
-        privateDeletion.finishConversationDeletion(deletion)
+        privateHistory.finishConversationDeletion(deletion)
 
     // --- Wiping
 
@@ -321,7 +314,7 @@ object AppStateStore {
             ledger.clear()
             privateState.startNewGenerationLocked()
             PrivateMessageArrivalOrder.clear()
-            privateRetention.resetLocked()
+            privateMessageState.resetLocked()
             peerPresence.clearLocked()
             publicTimeline.clearLocked()
             privateState.clearConversationsLocked()

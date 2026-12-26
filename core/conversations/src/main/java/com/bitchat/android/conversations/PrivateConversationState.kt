@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * Changes are made while holding [lock]. Functions named `Locked` expect the caller to hold it.
  */
-internal class PrivateConversationState(private val lock: Any) {
+internal class PrivateConversationState(val lock: Any) {
     // Private messages by peerID
     val messages = MutableStateFlow<Map<String, List<BitchatMessage>>>(emptyMap())
     val readMessageIDs = MutableStateFlow<Set<String>>(emptySet())

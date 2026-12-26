@@ -2,12 +2,11 @@ package com.bitchat.android.conversations
 
 /**
  * Keeps each private conversation, its name and its unread count under the one ID of the person it
- * is with, while the IDs that person is known by change. Guarded by [lock].
+ * is with, while the IDs that person is known by change. Guarded by the lock of [state].
  */
-internal class PrivateConversationIdentities(
-    private val lock: Any,
-    private val state: PrivateConversationState
-) {
+internal class PrivateConversationIdentities(private val state: PrivateConversationState) {
+    private val lock = state.lock
+
     /**
      * Derive aliases from the routed conversation, never from the message author.
      *
