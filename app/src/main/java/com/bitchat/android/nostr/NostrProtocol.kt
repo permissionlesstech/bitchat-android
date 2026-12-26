@@ -1212,7 +1212,7 @@ object NostrProtocol {
 
         val jsonObject = jsonElement.asJsonObject
         val pubkey = jsonObject.get("pubkey")?.takeIf { it.isJsonPrimitive }?.asString ?: return null
-        val createdAt = jsonObject.get("created_at")?.takeIf { it.isJsonPrimitive }?.asInt ?: return null
+        val createdAt = NostrTimestampPolicy.exactJsonInt(jsonObject.get("created_at")) ?: return null
         val kind = jsonObject.get("kind")?.takeIf { it.isJsonPrimitive }?.asInt ?: return null
         val content = jsonObject.get("content")?.takeIf { it.isJsonPrimitive }?.asString ?: return null
         val tagsElement = jsonObject.get("tags") ?: return null

@@ -1,25 +1,77 @@
 package com.bitchat.android
 
+import android.app.ActivityManager
 import android.app.Application
-import com.bitchat.android.nostr.RelayDirectory
-import com.bitchat.android.ui.theme.ThemePreferenceManager
+import android.content.Context
+import android.os.Build
+import android.os.Process
+import com.bitchat.android.language.LocalizedApplication
+import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
+import com.bitchat.android.net.TorAppBackground
+import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.panic.PanicCleanup
+import com.bitchat.android.panic.PanicOutcome
+import com.bitchat.android.panic.StartupWipe
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.TransportToggles
+import com.bitchat.android.ui.theme.ThemePreferenceManager
+import dagger.Lazy
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 /**
  * Main application class for bitchat Android
  */
-class BitchatApplication : Application() {
+@HiltAndroidApp
+class BitchatApplication : LocalizedApplication() {
+
+    @Inject lateinit var powerManager: Lazy<PowerManager>
+    @Inject lateinit var torAppBackground: Lazy<TorAppBackground>
+    @Inject lateinit var torManager: Lazy<ArtiTorManager>
+    @Inject lateinit var debugSettingsManager: Lazy<DebugSettingsManager>
+    @Inject lateinit var transportToggles: Lazy<TransportToggles>
+    @Inject lateinit var panicCleanups: Lazy<Set<@JvmSuppressWildcards PanicCleanup>>
 
     override fun onCreate() {
+        val restartHelper = isRestartHelperProcess()
+        // Must execute BEFORE super.onCreate() / Hilt injection / Tor / Nostr / SQLite / FGS.
+        // Skipped in the lightweight `:restart` helper process, which only hosts ProcessRestartActivity.
+        val pendingWipe = if (restartHelper) null else StartupWipe.finishPendingWipe(this)
         super.onCreate()
 
+        if (restartHelper) {
+            return
+        }
+
+        if (StartupWipe.isIncompleteOnLaunch) {
+            // Fail-closed: do not initialize identity, databases, Tor, Nostr, or transports.
+            // MainActivity displays WipeIncompleteScreen so the user can retry without a crash loop.
+            return
+        }
+
+        if (pendingWipe?.foundPending == true) {
+            val cleanupsConfirmed = StartupWipe.replayCleanups(panicCleanups.get())
+            if (!cleanupsConfirmed) {
+                PanicOutcome.record(this, PanicOutcome.INCOMPLETE)
+            }
+        }
+
         // Start the single process-wide power policy before transport components are constructed.
-        com.bitchat.android.mesh.PowerManager.getInstance(this).start()
+        powerManager.get().start()
+
+        // Bind :core:tor's background-state port to PowerManager before Tor initializes.
+        ArtiTorManager.setAppBackgroundProvider(torAppBackground.get())
+
+        // Bind :core:mesh's debug transport toggle port to phone-owned transports.
+        debugSettingsManager.get().setTransportToggles(transportToggles.get())
+
+        // Registers the live video player with the shared mesh ingress before any packet arrives.
+        com.bitchat.android.features.video.LiveVideoManager.getInstance(this)
 
         // Initialize Tor first so any early network goes over Tor
         try {
-            val torProvider = ArtiTorManager.getInstance()
-            torProvider.init(this)
+            torManager.get().init(this)
         } catch (_: Exception){}
 
         // Initialize relay directory (loads assets/nostr_relays.csv)
@@ -51,15 +103,15 @@ class BitchatApplication : Application() {
         // Initialize theme preference
         ThemePreferenceManager.init(this)
 
-        // Initialize chat UI mode (matrix transcript vs bubbles)
+        // Initialize visual theme style (Paper vs Matrix)
         com.bitchat.android.ui.theme.ChatUiModeManager.init(this)
 
         // Initialize debug preference manager (persists debug toggles)
-        try { com.bitchat.android.ui.debug.DebugPreferenceManager.init(this) } catch (_: Exception) { }
+        try { com.bitchat.android.diagnostics.DebugPreferenceManager.init(this) } catch (_: Exception) { }
 
         // Initialize Wi‑Fi Aware controller with persisted default
         try {
-            val enabled = com.bitchat.android.ui.debug.DebugPreferenceManager.getWifiAwareEnabled(false)
+            val enabled = com.bitchat.android.diagnostics.DebugPreferenceManager.getWifiAwareEnabled(false)
             com.bitchat.android.wifiaware.WifiAwareController.initialize(this, enabled)
         } catch (_: Exception) { }
 
@@ -69,6 +121,9 @@ class BitchatApplication : Application() {
             com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
             com.bitchat.android.nostr.NostrPeerInteropStore.shared.initialize(this)
         } catch (_: Exception) { }
+
+        // Keeps notices from the mesh board, must be there before any transport delivers or syncs them
+        com.bitchat.android.board.MeshBoardTraffic.store = com.bitchat.android.board.BoardStore.open(this)
 
         // Private groups must be listening before any transport delivers keys or messages
         try { com.bitchat.android.groups.GroupRuntime.getInstance(this).start() } catch (_: Exception) { }
@@ -87,5 +142,23 @@ class BitchatApplication : Application() {
         try { com.bitchat.android.service.MeshForegroundService.start(this) } catch (_: Exception) { }
 
         // TorManager already initialized above
+    }
+
+    private fun isRestartHelperProcess(): Boolean {
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            val pid = Process.myPid()
+            (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                ?.runningAppProcesses
+                ?.firstOrNull { it.pid == pid }
+                ?.processName
+        }
+        return isRestartHelperProcessName(processName)
+    }
+
+    internal companion object {
+        fun isRestartHelperProcessName(processName: String?): Boolean =
+            processName?.endsWith(":restart") == true
     }
 }

@@ -69,7 +69,8 @@ right person or the right text.
   then the snippet, at most two lines.
 - Tapping the quote scrolls to the original message and highlights it briefly. If the original is
   not in this chat, a short notice says so.
-- Long-pressing a message offers **Reply**. The composer then shows "Replying to @sender" with the
+- Dragging a message to the left replies to it, and so does **Reply** in its long-press menu. The
+  drag is mirrored in right-to-left languages. The composer then shows "Replying to @sender" with the
   snippet and a button to cancel. Each conversation keeps its own reply draft. The draft is
   cleared once the message is sent, and also on panic wipe.
 - Copying a reply copies only its body. Conversation previews and notifications show only the

@@ -11,11 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,121 +20,133 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperSwap
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.bitchat.android.features.media.remote.RemoteMediaLoad
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import java.text.SimpleDateFormat
+import com.bitchat.android.model.remoteMedia
+import com.bitchat.android.ui.theme.ChatVisualTokens
 
 /**
  * A received photo or voice note that is still on a server. Loads by itself for trusted contacts
- * and on tap for everyone else; afterwards the ordinary image or audio item takes its place.
+ * and on tap for everyone else; afterwards the ordinary image or audio content takes its place.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun RemoteMediaMessageItem(
-    message: BitchatMessage,
-    currentUserNickname: String,
-    myPeerID: String,
-    colorScheme: ColorScheme,
-    timeFormatter: SimpleDateFormat,
-    onNicknameClick: ((String) -> Unit)?,
-    onMessageLongPress: ((BitchatMessage) -> Unit)?,
-    modifier: Modifier = Modifier,
-    showSender: Boolean = true,
-    bubbles: Boolean = false,
-) {
+internal fun RemoteMediaContent(message: BitchatMessage, onLongPress: (() -> Unit)?) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     val service = RemoteMediaService.getInstance(context)
     val loads by service.loads.collectAsState()
-    val load = loads[message.id]
+    // Once loaded this is only fading out, and must not offer to load again.
+    val load = if (message.remoteMedia == null) RemoteMediaLoad.Loading else loads[message.id]
 
     LaunchedEffect(message.id) { service.loadIfTrusted(message) }
 
-    MediaMessageLayout(
-        message = message,
-        currentUserNickname = currentUserNickname,
-        myPeerID = myPeerID,
-        colorScheme = colorScheme,
-        timeFormatter = timeFormatter,
-        showSender = showSender,
-        bubbles = bubbles,
-        onNicknameClick = onNicknameClick,
-        onMessageLongPress = onMessageLongPress,
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .widthIn(max = 300.dp)
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = { service.load(message) },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onMessageLongPress?.invoke(message)
-                    },
-                )
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            when (load) {
-                RemoteMediaLoad.Loading -> CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = colorScheme.primary
-                )
-                is RemoteMediaLoad.Failed, null -> Icon(
-                    imageVector = if (load == null) Icons.Filled.Download else Icons.Filled.Refresh,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+    val palette = com.bitchat.android.ui.theme.LocalPaperPalette.current
+    val bubble = com.bitchat.android.ui.LocalPaperBubbleStyle.current
+    val ink = bubble?.content ?: palette.ink
+    val muted = bubble?.muted ?: palette.inkMuted
+    val dash = bubble?.faint ?: palette.inkFaint
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .padding(
+                horizontal = ChatVisualTokens.BubblePaddingHorizontal - 3.dp,
+                vertical = ChatVisualTokens.BubblePaddingVertical,
+            )
+            .widthIn(min = 220.dp, max = 280.dp)
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            // A dashed outline: the media is not here yet, only its promise.
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                drawRoundRect(
+                    color = dash.copy(alpha = 0.7f),
+                    topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                    size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = stroke,
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(4.dp.toPx(), 3.dp.toPx())
+                        ),
+                    ),
                 )
             }
-            Column {
+            .combinedClickable(
+                role = Role.Button,
+                enabled = load != RemoteMediaLoad.Loading,
+                onClick = { service.load(message) },
+                onLongClick = onLongPress,
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(
+                    when (message.type) {
+                        BitchatMessageType.Image -> R.string.remote_media_photo
+                        BitchatMessageType.Audio -> R.string.remote_media_voice_note
+                        else -> R.string.remote_media_file
+                    }
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink,
+            )
+            // From one line to three and back, which moves the messages above.
+            PaperSwap(load, Modifier.fillMaxWidth()) { shown ->
                 Text(
-                    text = stringResource(
-                        when (message.type) {
-                            BitchatMessageType.Image -> R.string.remote_media_photo
-                            BitchatMessageType.Audio -> R.string.remote_media_voice_note
-                            else -> R.string.remote_media_file
-                        }
-                    ),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    color = colorScheme.onSurface
-                )
-                Text(
-                    text = when (load) {
+                    text = when (shown) {
                         null -> stringResource(R.string.remote_media_tap_to_load)
                         RemoteMediaLoad.Loading -> stringResource(R.string.remote_media_loading)
                         is RemoteMediaLoad.Failed -> stringResource(
                             R.string.remote_media_tap_to_retry,
-                            stringResource(load.messageRes)
+                            stringResource(shown.messageRes)
                         )
                     },
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    color = if (load is RemoteMediaLoad.Failed) {
-                        colorScheme.error
-                    } else {
-                        colorScheme.onSurface.copy(alpha = 0.7f)
-                    }
+                    style = com.bitchat.android.ui.theme.PaperType.monoValue,
+                    color = if (shown is RemoteMediaLoad.Failed) palette.accentRed else muted,
                 )
+            }
+        }
+        // The action: an ink pill (onInk inside the user's own card).
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(ink),
+            contentAlignment = Alignment.Center,
+        ) {
+            PaperSwap(load, alignment = Alignment.Center, contentKey = { it?.javaClass }) { shown ->
+                if (shown == RemoteMediaLoad.Loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = bubble?.container ?: palette.paper,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (shown == null) PaperIcons.Download else PaperIcons.RotateCw,
+                        contentDescription = null,
+                        tint = bubble?.container ?: palette.paper,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

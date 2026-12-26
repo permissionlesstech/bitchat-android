@@ -40,6 +40,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReaction
@@ -49,10 +50,11 @@ import com.bitchat.watch.ui.media.FileMessageChip
 import com.bitchat.watch.ui.media.FullScreenImageViewer
 import com.bitchat.watch.ui.media.ImageMessageItem
 import com.bitchat.watch.ui.media.VoiceNoteItem
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.peerIdentityForMessage
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -152,7 +154,11 @@ private fun ChatHeader(
         onClickLabel = "Open people",
         onClick = onOpenPeople,
     ) {
-        if (unreadDms == 0) {
+        WearReveal(
+            visible = unreadDms == 0,
+            modifier = Modifier.weight(1f, fill = false),
+            style = PaperRevealStyle.Inline,
+        ) {
             Text(
                 text = "bitchat",
                 style = MaterialTheme.typography.titleSmall,
@@ -162,7 +168,7 @@ private fun ChatHeader(
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).padding(end = 2.dp),
+                modifier = Modifier.padding(end = 2.dp),
             )
         }
         Icon(
@@ -178,24 +184,26 @@ private fun ChatHeader(
             lineHeight = (titleSize * 1.3f).sp,
             maxLines = 1,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 2.dp),
+            modifier = Modifier.padding(start = 2.dp).easedCountWidth(),
         )
-        if (unreadDms > 0) {
-            Icon(
-                imageVector = Icons.Filled.MailOutline,
-                contentDescription = unreadDescription(unreadDms),
-                tint = LocalBitchatPalette.current.accentOrange,
-                modifier = Modifier.padding(start = 6.dp).size(iconSize),
-            )
-            Text(
-                text = if (unreadDms > 99) "99+" else "$unreadDms",
-                style = MaterialTheme.typography.bodySmall,
-                fontSize = 12.sp,
-                lineHeight = (titleSize * 1.3f).sp,
-                maxLines = 1,
-                color = LocalBitchatPalette.current.accentOrange,
-                modifier = Modifier.padding(start = 2.dp),
-            )
+        WearReveal(unreadDms.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.MailOutline,
+                    contentDescription = unreadDescription(count),
+                    tint = LocalBitchatPalette.current.accentOrange,
+                    modifier = Modifier.padding(start = 6.dp).size(iconSize),
+                )
+                Text(
+                    text = if (count > 99) "99+" else "$count",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 12.sp,
+                    lineHeight = (titleSize * 1.3f).sp,
+                    maxLines = 1,
+                    color = LocalBitchatPalette.current.accentOrange,
+                    modifier = Modifier.padding(start = 2.dp).easedCountWidth(),
+                )
+            }
         }
     }
 }
@@ -210,10 +218,10 @@ fun MessageItem(
     reactions: List<MessageReaction> = emptyList()
 ) {
     val palette = LocalBitchatPalette.current
-    val isSelf = message.senderPeerID == myPeerID
+    val isSelf = message.isFromSelf(myPeerID)
     val senderColor = when {
         isSelf -> palette.accentOrange
-        else -> colorForPeer(message.sender + (message.senderPeerID ?: ""), palette)
+        else -> colorForPeer(peerIdentityForMessage(message), palette)
     }
 
     // Snappy appear animation for new messages (BitchatMotion.EMPHASIZED_MS)
@@ -263,7 +271,8 @@ fun MessageItem(
                 path = message.content.trim(),
                 messageID = message.id
             )
-            BitchatMessageType.File -> {
+            // The watch has no video player; a video reads as an attachment chip.
+            BitchatMessageType.File, BitchatMessageType.Video -> {
                 val path = message.content.trim()
                 val file = remember(path) { File(path) }
                 val sizeBytes = remember(path) { file.length() }
@@ -276,12 +285,12 @@ fun MessageItem(
                 modifier = Modifier.padding(top = 1.dp)
             )
         }
-        if (reactions.isNotEmpty()) {
+        WearReveal(reactions.takeIf { it.isNotEmpty() }) {
             Text(
-                text = reactionLine(reactions),
+                text = reactionLine(it),
                 style = ChatVisualTokens.TimestampStyle,
                 color = palette.textTertiary,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(top = 2.dp).wearEasedTextHeight()
             )
         }
     }

@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -67,9 +68,9 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.ripple
 import com.bitchat.watch.ui.media.WaveformBars
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 /**
  * Native Wear bottom action bar (designed for the ScreenScaffold `edgeButton` slot): a keyboard
@@ -232,6 +233,41 @@ fun VoiceRecordOverlay(
     magnetPull: Offset,
     onCancelBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
+    // Lifting the finger resets all three before the overlay has faded. It leaves as it was at
+    // that moment, and starts over once it is gone.
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = voice.recording
+    val pose = remember { CancelPose() }
+    if (voice.recording) pose.set(hoveringCancel, proximity, magnetPull)
+    else if (visibility.isIdle && !visibility.currentState) pose.set(false, 0f, Offset.Zero)
+    VoiceRecordPane(voice, visibility, pose.hovering, pose.proximity, pose.pull, onCancelBounds)
+}
+
+/** The finger's part in what [VoiceRecordOverlay] shows. */
+private class CancelPose {
+    var hovering = false
+        private set
+    var proximity = 0f
+        private set
+    var pull = Offset.Zero
+        private set
+
+    fun set(hovering: Boolean, proximity: Float, pull: Offset) {
+        this.hovering = hovering
+        this.proximity = proximity
+        this.pull = pull
+    }
+}
+
+@Composable
+private fun VoiceRecordPane(
+    voice: VoiceNoteController,
+    visibility: MutableTransitionState<Boolean>,
+    hoveringCancel: Boolean,
+    proximity: Float,
+    magnetPull: Offset,
+    onCancelBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
+) {
     val palette = LocalBitchatPalette.current
     // The cancel morph, choreographed for feel:
     // - color flows green→red CONTINUOUSLY as the finger approaches (finger-driven, so it
@@ -289,8 +325,13 @@ fun VoiceRecordOverlay(
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "voiceBudgetRing",
     )
+    val slideHintAlpha by animateFloatAsState(
+        targetValue = if (hoveringCancel) 0f else 1f,
+        animationSpec = wearTween(BitchatMotion.QUICK_MS),
+        label = "slideHint",
+    )
     AnimatedVisibility(
-        visible = voice.recording,
+        visibleState = visibility,
         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
             scaleIn(tween(BitchatMotion.EMPHASIZED_MS), initialScale = 0.96f),
         exit = fadeOut(tween(BitchatMotion.STANDARD_MS)),
@@ -408,16 +449,17 @@ fun VoiceRecordOverlay(
                         else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 )
-                Text(
-                    text = if (hoveringCancel) "Lift to cancel" else "Lift to send",
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color =
-                        if (hoveringCancel) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                WearSwap(hoveringCancel, Modifier.fillMaxWidth()) { cancel ->
+                    Text(
+                        text = if (cancel) "Lift to cancel" else "Lift to send",
+                        style = ChatVisualTokens.SystemActionStyle,
+                        color =
+                            if (cancel) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
                 // Without this line the cancel gesture is invisible until discovered by luck.
                 Text(
                     text = "Slide up to cancel",
@@ -427,7 +469,7 @@ fun VoiceRecordOverlay(
                     maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .graphicsLayer { alpha = if (hoveringCancel) 0f else 1f },
+                        .graphicsLayer { alpha = slideHintAlpha },
                 )
             }
         }

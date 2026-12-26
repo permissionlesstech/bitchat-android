@@ -1,6 +1,5 @@
 package com.bitchat.android.util
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
@@ -13,6 +12,8 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.bitchat.android.R
+import com.bitchat.android.panic.StartupWipe
+import com.bitchat.android.service.notifications.AppNotificationChannel
 
 /**
  * WorkManager worker that downloads the universal APK in the background.
@@ -40,7 +41,7 @@ class ApkDownloadWorker(
         const val KEY_ERROR_ARGS = "error_args"
         const val KEY_RESUMABLE_PERCENT = "resumable_percent"
 
-        private const val CHANNEL_ID = "apk_download"
+        private val CHANNEL_ID = AppNotificationChannel.ApkDownload.id
         private const val NOTIFICATION_ID = 4201
         private const val NOTIFY_STEP_PERCENT = 5
     }
@@ -54,6 +55,10 @@ class ApkDownloadWorker(
     private var currentPhase = ApkDownloader.DownloadPhase.SelectingSource
 
     override suspend fun doWork(): Result {
+        if (StartupWipe.isIncompleteOnLaunch) {
+            Log.w(TAG, "Deferring APK download during incomplete panic wipe")
+            return Result.retry()
+        }
         Log.d(TAG, "Starting APK download work")
 
         // Promote to foreground so long transfers aren't stopped by the
@@ -133,7 +138,7 @@ class ApkDownloadWorker(
     }
 
     private fun createForegroundInfo(progress: Int): ForegroundInfo {
-        ensureChannel()
+        AppNotificationChannel.ApkDownload.create(applicationContext)
         val notification = buildNotification(progress)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
@@ -186,14 +191,5 @@ class ApkDownloadWorker(
             // the download itself is unaffected.
             Log.w(TAG, "Could not update download notification", e)
         }
-    }
-
-    private fun ensureChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            applicationContext.getString(R.string.apk_download_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        )
-        notificationManager.createNotificationChannel(channel)
     }
 }

@@ -1,0 +1,366 @@
+package com.bitchat.android.groups
+
+import android.location.Location
+import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.geohash.LocationProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Synthetic coordinates near 0°/0° only. No real location is read. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class CrewPinSharerTest {
+    private val group = "group_" + "ab".repeat(16)
+    private val otherGroup = "group_" + "cd".repeat(16)
+    private val provider = FakeLocationProvider()
+    private var hasPermission = true
+    private var groupTakesPins = true
+    private var relaysTakePins = true
+    private val sent = mutableListOf<Sent>()
+
+    private class Sent(val conversationID: String, val pin: CrewLocationBeacon, val viaRelays: Boolean, val atMs: Long)
+
+    private class Crew(val radar: CrewRadarStore, val locator: CrewPinLocator, val sharer: CrewPinSharer)
+
+    private fun TestScope.crew(
+        wallClock: () -> Long = { testScheduler.currentTime },
+        monoClock: () -> Long = { testScheduler.currentTime }
+    ): Crew {
+        val radar = CrewRadarStore(backgroundScope, wallClock)
+        val locator = CrewPinLocator(
+            ApplicationProvider.getApplicationContext(),
+            providerFactory = { isAllowed -> provider.also { it.isAllowed = isAllowed } },
+            elapsedRealtimeMs = monoClock,
+            hasPermission = { hasPermission },
+            isSystemLocationOn = { true }
+        )
+        val sharer = CrewPinSharer(
+            scope = backgroundScope,
+            radar = radar,
+            locator = { locator },
+            prepareAccess = { locator.setAllowed(radar.sharing.value.isNotEmpty()) },
+            batteryPercent = { 70 },
+            send = { conversationID, pin, viaRelays ->
+                if (groupTakesPins) sent += Sent(conversationID, pin, viaRelays, wallClock())
+                CrewPinDispatch(
+                    accepted = groupTakesPins,
+                    sentOverRelays = groupTakesPins && viaRelays && relaysTakePins
+                )
+            },
+            clock = wallClock,
+            monotonicClock = monoClock
+        )
+        return Crew(radar, locator, sharer)
+    }
+
+    private fun TestScope.fixNow() = Location("synthetic").apply {
+        latitude = 0.0001
+        longitude = -0.0002
+        accuracy = 5f
+        elapsedRealtimeNanos = testScheduler.currentTime * 1_000_000
+    }
+
+    /** Starts sharing and answers the first fix right away. */
+    private fun TestScope.start(crew: Crew, vararg groups: String, duration: CrewShareDuration) {
+        groups.forEach { crew.radar.startSharing(it, duration) }
+        runCurrent()
+        provider.answer(fixNow())
+        runCurrent()
+    }
+
+    /** Moves on [ms] while the device reports a fix every ten seconds. */
+    private fun TestScope.walk(ms: Long) {
+        var left = ms
+        while (left > 0) {
+            provider.update(fixNow())
+            val step = minOf(CrewPinSharer.UPDATE_INTERVAL_MS, left)
+            advanceTimeBy(step)
+            runCurrent()
+            left -= step
+        }
+    }
+
+    @Test
+    fun `a share sends a pin at once, then every ten seconds, and over the relays every thirty`() = runTest {
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        walk(60_000)
+
+        assertEquals((0..6).map { it * 10_000L }, sent.map { it.atMs })
+        assertEquals(
+            listOf(true, false, false, true, false, false, true),
+            sent.map { it.viaRelays }
+        )
+        assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
+        assertEquals(CrewPinSharer.PIN_TTL_SECONDS, sent.last().pin.ttlSeconds)
+        assertEquals(70, sent.last().pin.batteryPercent)
+        assertEquals(1, provider.updateRequests)
+    }
+
+    @Test
+    fun `every sharing group gets each pin`() = runTest {
+        val crew = crew()
+        start(crew, group, otherGroup, duration = CrewShareDuration.ONE_HOUR)
+        walk(10_000)
+
+        assertEquals(listOf(group, otherGroup, group, otherGroup), sent.map { it.conversationID })
+    }
+
+    @Test
+    fun `a share ends on time, its last pins expire with it and nothing goes out after`() = runTest {
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        walk(65 * 60_000L)
+
+        assertTrue(sent.isNotEmpty())
+        assertTrue(sent.all { it.atMs < 60 * 60_000L })
+        // A pin never outlives the share by more than the shortest lifetime receivers accept.
+        sent.forEach { assertTrue(it.atMs + it.pin.ttlSeconds * 1000L <= 61 * 60_000L) }
+        assertTrue(crew.radar.sharing.value.isEmpty())
+        assertEquals(CrewShareHealth.IDLE, crew.sharer.health.value)
+        assertTrue(provider.updateRemovals > 0)
+    }
+
+    @Test
+    fun `until stopped shares past eight hours, until the user stops`() = runTest {
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.UNTIL_STOPPED)
+        advanceTimeBy(9 * 60 * 60_000L)
+        walk(10_000)
+        assertEquals(9 * 60 * 60_000L + 10_000L, sent.last().atMs)
+
+        crew.radar.stopSharing(group)
+        val count = sent.size
+        walk(60_000)
+        assertEquals(count, sent.size)
+        assertEquals(CrewShareHealth.IDLE, crew.sharer.health.value)
+    }
+
+    @Test
+    fun `without a recent fix no pin goes out and the user is told`() = runTest {
+        val crew = crew()
+        crew.radar.startSharing(group, CrewShareDuration.ONE_HOUR)
+        runCurrent()
+        assertEquals(CrewShareHealth.LOCATING, crew.sharer.health.value)
+
+        advanceTimeBy(CrewPinLocator.FIX_TIMEOUT_MS + CrewPinSharer.UPDATE_INTERVAL_MS)
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertEquals(CrewShareHealth.NO_FIX, crew.sharer.health.value)
+
+        // One update is sent while it is recent, but not once it is older than half a minute.
+        val fixAtMs = testScheduler.currentTime
+        provider.update(fixNow())
+        advanceTimeBy(CrewPinSharer.MAX_PIN_FIX_AGE_MS + 2 * CrewPinSharer.UPDATE_INTERVAL_MS)
+        runCurrent()
+        assertTrue(sent.isNotEmpty())
+        assertTrue(sent.all { it.atMs - fixAtMs <= CrewPinSharer.MAX_PIN_FIX_AGE_MS })
+        assertEquals(CrewShareHealth.NO_FIX, crew.sharer.health.value)
+    }
+
+    @Test
+    fun `without the permission nothing is read and the user is told`() = runTest {
+        hasPermission = false
+        val crew = crew()
+        crew.radar.startSharing(group, CrewShareDuration.ONE_HOUR)
+        runCurrent()
+        advanceTimeBy(CrewPinSharer.UPDATE_INTERVAL_MS)
+        runCurrent()
+
+        assertEquals(CrewShareHealth.UNAVAILABLE, crew.sharer.health.value)
+        assertEquals(0, provider.requests)
+        assertEquals(0, provider.updateRequests)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `a pin no group takes is reported`() = runTest {
+        groupTakesPins = false
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(CrewShareHealth.NOT_SENT, crew.sharer.health.value)
+    }
+
+    @Test
+    fun `starting a share reuses a fresh fix already on the locator without waiting`() = runTest {
+        val crew = crew()
+        crew.locator.setAllowed(true)
+        crew.locator.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+        provider.update(fixNow())
+        assertEquals(0, provider.requests)
+
+        crew.radar.startSharing(group, CrewShareDuration.ONE_HOUR)
+        runCurrent()
+        assertEquals(0, provider.requests)
+        assertEquals(1, sent.size)
+        assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
+    }
+
+    @Test
+    fun `a pin lives two minutes at most, never past its share, and at least one minute`() {
+        val nowMs = 1_000_000L
+        assertEquals(120, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.UNTIL_STOPPED, null), nowMs))
+        assertEquals(120, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 3_600_000), nowMs))
+        assertEquals(90, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 89_001), nowMs))
+        assertEquals(60, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 10_000), nowMs))
+        assertFalse(CrewShare(CrewShareDuration.ONE_HOUR, nowMs).isActiveAt(nowMs))
+    }
+
+    @Test
+    fun `offline relays do not burn the thirty-second relay cooldown`() = runTest {
+        relaysTakePins = false
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(listOf(true), sent.map { it.viaRelays })
+
+        // Relays reconnect before the next 10s tick: sharer must retry viaRelays immediately
+        // instead of waiting 30s.
+        relaysTakePins = true
+        walk(10_000)
+        assertEquals(listOf(true, true), sent.map { it.viaRelays })
+
+        // Once relays accepted at t=10s, the 30s cooldown applies (t=20s, 30s skip relays; t=40s sends).
+        walk(30_000)
+        assertEquals(listOf(true, true, false, false, true), sent.map { it.viaRelays })
+    }
+
+    @Test
+    fun `backward wall-clock jump does not pause relay pin sends`() = runTest {
+        var wallOffsetMs = 1_000_000L
+        val crew = crew(
+            wallClock = { testScheduler.currentTime + wallOffsetMs },
+            monoClock = { testScheduler.currentTime }
+        )
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(listOf(true), sent.map { it.viaRelays })
+
+        // Simulate NTP pulling wall clock backward by 5 minutes while monotonic clock advances 30s.
+        wallOffsetMs -= 5 * 60_000L
+        walk(30_000)
+
+        assertEquals(listOf(true, false, false, true), sent.map { it.viaRelays })
+    }
+
+    @Test
+    fun `fix update wakes sharer immediately when monotonic clock advances during CPU sleep`() = runTest {
+        var monoOffsetMs = 0L
+        val crew = crew(
+            wallClock = { testScheduler.currentTime + monoOffsetMs },
+            monoClock = { testScheduler.currentTime + monoOffsetMs }
+        )
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(1, sent.size)
+
+        // Simulate 15 seconds of CPU deep sleep: coroutine delay clock (testScheduler) barely
+        // moved (+1s), while elapsedRealtime advanced by 15s and GPS delivered a wakeup fix.
+        monoOffsetMs += 15_000L
+        advanceTimeBy(1_000L)
+        val wokeFix = Location("synthetic").apply {
+            latitude = 0.0002
+            longitude = -0.0003
+            accuracy = 5f
+            elapsedRealtimeNanos = (testScheduler.currentTime + monoOffsetMs) * 1_000_000
+        }
+        provider.update(wokeFix)
+        runCurrent()
+
+        assertEquals(
+            "Location callback must wake CrewPinSharer immediately without waiting for paused delay",
+            2,
+            sent.size
+        )
+    }
+
+    @Test
+    fun `shouldAcceptFix rejects coarse network fix while recent GPS fix is fresh and allows indoor fallback`() {
+        val gpsFix = CrewFix(
+            latitude = 0.0001,
+            longitude = -0.0002,
+            accuracyMeters = 5f,
+            elapsedRealtimeMs = 10_000L
+        )
+        val coarseNetworkImmediatelyAfter = CrewFix(
+            latitude = 0.0010,
+            longitude = -0.0010,
+            accuracyMeters = 120f,
+            elapsedRealtimeMs = 11_000L
+        )
+        val olderFix = CrewFix(
+            latitude = 0.0001,
+            longitude = -0.0002,
+            accuracyMeters = 3f,
+            elapsedRealtimeMs = 9_000L
+        )
+        val slightGpsDrift = CrewFix(
+            latitude = 0.00015,
+            longitude = -0.00025,
+            accuracyMeters = 8f,
+            elapsedRealtimeMs = 16_000L
+        )
+        val indoorNetworkAfterStale = CrewFix(
+            latitude = 0.0005,
+            longitude = -0.0005,
+            accuracyMeters = 40f,
+            elapsedRealtimeMs = 10_000L + CrewPinLocator.COARSE_SUPERSEDE_AGE_MS
+        )
+
+        assertFalse(CrewPinLocator.shouldAcceptFix(gpsFix, coarseNetworkImmediatelyAfter))
+        assertFalse(CrewPinLocator.shouldAcceptFix(gpsFix, olderFix))
+        assertTrue(CrewPinLocator.shouldAcceptFix(gpsFix, slightGpsDrift))
+        assertTrue(CrewPinLocator.shouldAcceptFix(gpsFix, indoorNetworkAfterStale))
+    }
+
+    private class FakeLocationProvider : LocationProvider {
+        var requests = 0
+        var updateRequests = 0
+        var updateRemovals = 0
+        var isAllowed: () -> Boolean = { false }
+        private var pending: ((Location?) -> Unit)? = null
+        private var updates: ((Location) -> Unit)? = null
+
+        /** Like the real providers, answers nothing while consent is missing. */
+        fun answer(location: Location?) {
+            pending?.invoke(location?.takeIf { isAllowed() })
+            pending = null
+        }
+
+        fun update(location: Location) {
+            if (isAllowed()) updates?.invoke(location)
+        }
+
+        override fun getLastKnownLocation(callback: (Location?) -> Unit) = callback(null)
+
+        override fun requestFreshLocation(callback: (Location?) -> Unit) {
+            requests += 1
+            pending = callback
+        }
+
+        override fun requestLocationUpdates(
+            intervalMs: Long,
+            minDistanceMeters: Float,
+            callback: (Location) -> Unit
+        ) {
+            updateRequests += 1
+            updates = callback
+        }
+
+        override fun removeLocationUpdates(callback: (Location) -> Unit) {
+            updateRemovals += 1
+            if (updates === callback) updates = null
+        }
+
+        override fun cancel() {
+            updates = null
+            pending = null
+        }
+    }
+}

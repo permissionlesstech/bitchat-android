@@ -53,16 +53,18 @@ with a specific destination.
 
 ## Project Structure & Architecture
 
-`app/` is the Kotlin/Compose phone client; its main packages cover UI, services,
-BLE/Wi-Fi mesh, protocol, Noise/crypto, identity, Nostr, geohash, and media.
-`wear/` is the Wear OS client. Module resources live in `src/main/`
-and JVM tests in `src/test/`. Specifications are in `docs/`; tooling is in
-`tools/`.
+`app/` is the Kotlin/Compose phone client; its main packages cover UI,
+Navigation 3, Hilt DI, services, BLE/Wi-Fi mesh, Nostr, geohash, private groups,
+and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
+`:core:domain` (models & message identities), `:core:designsystem` (palette,
+peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and `:core:mesh`
+(shared protocol, Noise/crypto, identity, sync, favorites, spam, BLE mesh core,
+panic sandbox wipe, and conversation persistence). Shared Gradle conventions
+live in `build-logic/`. Module resources live in `src/main/` and JVM tests in
+`src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
 
-`app/` is the source of truth for shared mesh/protocol code.
-`syncSharedAppSources` generates `wear/build/sharedSrc` from the include list
-in `wear/build.gradle.kts`. Extend that list; never copy shared
-Kotlin into `wear/src/` or edit generated `build/` content.
+Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,
+and `:core:mesh`; never copy shared Kotlin into `wear/src/`.
 
 ## Build, Test & Development Commands
 
@@ -89,6 +91,16 @@ structured coroutines and suspend I/O, and never block the main thread.
 
 Protocol and security changes must remain fail-closed and cross-client
 compatible. Update the relevant specification and golden-vector tests.
+
+## UI & UX
+
+Read `docs/ui-design-principles.md` before you design, write, change or review
+anything a person sees, touches, hears or feels on phone or watch: screens,
+components, colors, icons, texts, gestures, haptics, animations and custom
+canvases. Its first table says which sections a task needs; its last section is
+the checklist to pass before a pull request. The behavior of each existing
+screen is in `docs/soft-paper-design.md`. When a rule or a screen changes,
+update the matching document in the same change.
 
 ## Testing & Physical Mesh Lab
 

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import com.bitchat.android.mesh.BluetoothMeshDelegate
 import com.bitchat.android.services.ReactionNotificationPolicy
 import com.bitchat.android.mesh.MeshService
@@ -16,8 +17,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import com.bitchat.android.services.PeerConversationReconciler
 import java.util.Date
-
-private val meshMentionPattern = Regex("@([\\p{L}0-9_]+)")
+import com.bitchat.android.service.notifications.ChannelAttention
+import com.bitchat.android.service.notifications.ChannelNotificationMatcher
+import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.service.notifications.NotificationTextUtils
 
 /**
  * Handles all BluetoothMeshDelegate callbacks and routes them to appropriate managers
@@ -32,6 +35,7 @@ class MeshDelegateHandler(
     private val onHapticFeedback: () -> Unit,
     private val getMyPeerID: () -> String,
     private val getMeshService: () -> MeshService,
+    private val strings: AppStrings,
     private val markMessageReadLocally: (messageID: String) -> Unit = {},
     private val reconciliationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BluetoothMeshDelegate {
@@ -75,8 +79,8 @@ class MeshDelegateHandler(
             if (!isReaction) onHapticFeedback()
 
             if (message.isPrivate) {
-                if (message.sender == "system") {
-                    // System notices (e.g. "x favorited you"): no unread badge, read receipt or push
+                if (message.isAppNotice) {
+                    // App notices (e.g. "x favorited you"): no unread badge, read receipt or push
                     privateChatManager.handleIncomingPrivateMessage(message, suppressUnread = true)
                 } else {
                     // Private message
@@ -93,7 +97,7 @@ class MeshDelegateHandler(
                     }?.let { senderPeerID ->
                         // Use nickname if available, fall back to sender or senderPeerID
                         val senderNickname = message.sender.takeIf { it != senderPeerID } ?: senderPeerID
-                        val preview = NotificationTextUtils.buildPrivateMessagePreview(message)
+                        val preview = NotificationTextUtils.buildPrivateMessagePreview(message, messagePreviewLabels(strings))
                         notificationManager.showPrivateMessageNotification(
                             senderPeerID = senderPeerID,
                             senderNickname = senderNickname,
@@ -102,9 +106,9 @@ class MeshDelegateHandler(
                     }
                 }
             } else if (message.channel != null) {
+                val channel = message.channel
                 // Channel message: AppStateStore is the source of truth for list; only manage unread
-                if (state.getJoinedChannelsValue().contains(message.channel)) {
-                    val channel = message.channel
+                if (channel != null && state.getJoinedChannelsValue().contains(channel)) {
                     val viewingClassic = state.getCurrentChannelValue() == channel
                     val viewingGeohash = try {
                         if (channel.startsWith("geo:")) {
@@ -224,7 +228,7 @@ class MeshDelegateHandler(
     }
     
     /**
-     * Check for mentions in mesh messages and trigger notifications
+     * Check for mentions (`@username`) or direct quoted replies in mesh messages and trigger notifications
      */
     private fun checkAndTriggerMeshMentionNotification(message: BitchatMessage) {
         try {
@@ -234,32 +238,22 @@ class MeshDelegateHandler(
                 return
             }
 
-            // Check if this message mentions the current user using @username format
-            val isMention = checkForMeshMention(message.content, currentNickname)
-
-            if (isMention) {
-                android.util.Log.d("MeshDelegateHandler", "🔔 Triggering mesh mention notification from ${message.sender}")
+            val attention = ChannelNotificationMatcher.classify(message.content, currentNickname)
+            if (attention != ChannelAttention.NONE) {
+                android.util.Log.d(
+                    "MeshDelegateHandler",
+                    "Triggering mesh notification (attention=$attention) from ${message.sender}"
+                )
 
                 notificationManager.showMeshMentionNotification(
                     senderNickname = message.sender,
                     messageContent = message.content,
-                    senderPeerID = message.senderPeerID
+                    senderPeerID = message.senderPeerID,
+                    isReply = attention == ChannelAttention.REPLY
                 )
             }
         } catch (e: Exception) {
             android.util.Log.e("MeshDelegateHandler", "Error checking mesh mentions: ${e.message}")
-        }
-    }
-
-    /**
-     * Check if the content mentions the current user with @username format (simple, no hash suffix)
-     */
-    private fun checkForMeshMention(content: String, currentNickname: String): Boolean {
-        if (content.indexOf('@') < 0) return false
-        return meshMentionPattern.findAll(content).any { match ->
-            val mentionedUsername = match.groupValues[1]
-            // Direct comparison for mesh mentions (no hash suffix to remove)
-            mentionedUsername.equals(currentNickname, ignoreCase = true)
         }
     }
 

@@ -1,6 +1,5 @@
 package com.bitchat.android.ui.placefeed
 
-import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -9,8 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -18,39 +16,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.R
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.onboarding.LocationPermission
+import com.bitchat.android.onboarding.PreciseLocationPermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 
-/** What still stands between the user and nearby cells, for the picker's "Use my location" row. */
-internal enum class PlaceFeedLocationBlocker {
+/** What still stands between the user and nearby cells, for the "Use my location" row. */
+internal enum class PlaceFeedLocationBlocker(@StringRes val description: Int) {
     /** Nothing the system needs: tapping asks for permission or turns the app toggle on. */
-    NONE,
+    NONE(R.string.place_feed_enable_location_desc),
 
     /** Runtime permission was denied without "ask again"; only app settings can grant it. */
-    PERMISSION_BLOCKED,
+    PERMISSION_BLOCKED(R.string.open_settings),
 
     /** Permission is granted but device location is off. */
-    SYSTEM_LOCATION_OFF
+    SYSTEM_LOCATION_OFF(R.string.open_location_settings)
 }
 
 @Immutable
 internal class PlaceFeedLocationAccess(
     val blocker: PlaceFeedLocationBlocker,
-    val request: () -> Unit
-)
-
-private val LocationPermissions = arrayOf(
-    Manifest.permission.ACCESS_COARSE_LOCATION,
-    Manifest.permission.ACCESS_FINE_LOCATION
+    /** Only approximate access was granted, which can be a neighborhood or two off. */
+    val isApproximate: Boolean,
+    val request: () -> Unit,
+    val requestPrecise: () -> Unit
 )
 
 /**
- * The "Use my location" flow, following the location sheet's gates: runtime permission first
+ * The "Use my location" flow, shared with the location sheet: runtime permission first
  * (or app settings once it is permanently denied), then system location, and the app's own
  * location toggle only once permission is actually granted. State is re-synced on every resume
- * while the Place Feed is shown, so returning from Settings picks up what changed there.
+ * while it is shown, so returning from Settings picks up what changed there.
  *
  * Location is only requested after the user taps the row; resuming never starts it on its own.
  */
@@ -64,8 +63,6 @@ internal fun rememberPlaceFeedLocationAccess(
 
     // The user tapped "Use my location" and the flow is waiting on a system screen.
     var wantsLocation by rememberSaveable { mutableStateOf(false) }
-    // The last request was denied with "don't ask again": only app settings can grant it now.
-    var permissionBlocked by rememberSaveable { mutableStateOf(false) }
 
     /** Permission is granted: turn the app toggle on, then make sure system location is too. */
     fun continueWithPermission() {
@@ -78,31 +75,23 @@ internal fun rememberPlaceFeedLocationAccess(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        if (locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED) {
-            permissionBlocked = false
-            continueWithPermission()
-        } else {
-            wantsLocation = false
-            // Denied and the system will no longer show the dialog: send the next tap to settings.
-            permissionBlocked = context.findActivity()?.let { activity ->
-                LocationPermissions.none {
-                    ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
-                }
-            } ?: false
-        }
+    val permission = rememberPermissionRequester(LocationPermission, anyOf = true) { granted ->
+        locationManager.syncPermissionState()
+        if (granted) continueWithPermission() else wantsLocation = false
+    }
+    val precise = rememberPermissionRequester(PreciseLocationPermission) { granted ->
+        if (granted) locationManager.refreshChannels()
     }
 
     LifecycleResumeEffect(systemLocationEnabled) {
+        // Read now rather than waiting on the broadcast, which can arrive after the resume.
+        val systemEnabled = locationManager.syncSystemLocationState()
         val currentPermission = locationManager.syncPermissionState()
         if (currentPermission == LocationChannelManager.PermissionState.AUTHORIZED) {
-            permissionBlocked = false
             if (wantsLocation) {
                 // Back from app or location settings with the missing piece in place.
                 locationManager.enableLocationServices()
-                if (systemLocationEnabled) wantsLocation = false
+                if (systemEnabled) wantsLocation = false
             }
         }
         onPauseOrDispose { }
@@ -110,35 +99,38 @@ internal fun rememberPlaceFeedLocationAccess(
 
     val blocker = when {
         permissionState != LocationChannelManager.PermissionState.AUTHORIZED ->
-            if (permissionBlocked) PlaceFeedLocationBlocker.PERMISSION_BLOCKED else PlaceFeedLocationBlocker.NONE
+            if (permission.isBlocked) PlaceFeedLocationBlocker.PERMISSION_BLOCKED else PlaceFeedLocationBlocker.NONE
         !systemLocationEnabled -> PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF
         else -> PlaceFeedLocationBlocker.NONE
     }
 
-    return PlaceFeedLocationAccess(blocker) {
-        wantsLocation = true
-        when {
-            locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED ->
+    return PlaceFeedLocationAccess(
+        blocker = blocker,
+        isApproximate = permission.isGranted && !precise.isGranted,
+        request = {
+            wantsLocation = true
+            if (locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED) {
                 continueWithPermission()
-            permissionBlocked -> openAppDetailsSettings(context)
-            else -> permissionLauncher.launch(LocationPermissions)
-        }
-    }
+            } else {
+                permission.request()
+            }
+        },
+        requestPrecise = precise::request
+    )
 }
 
-/** Same destination as the location sheet's "Open Settings" for a denied permission. */
-private fun openAppDetailsSettings(context: Context) {
+internal fun openAppDetailsSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
         data = Uri.fromParts("package", context.packageName, null)
     }
     startSettings(context, intent)
 }
 
-private fun openLocationSourceSettings(context: Context) {
+internal fun openLocationSourceSettings(context: Context) {
     startSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
 }
 
-private fun startSettings(context: Context, intent: Intent) {
+internal fun startSettings(context: Context, intent: Intent) {
     if (context.findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)
@@ -147,7 +139,7 @@ private fun startSettings(context: Context, intent: Intent) {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

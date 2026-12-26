@@ -35,15 +35,17 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.ui.media.FullScreenImageViewer
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 
 @Composable
 fun DmScreen(
@@ -55,7 +57,9 @@ fun DmScreen(
 ) {
     val context = LocalContext.current
     val privateMessages by AppStateStore.privateMessages.collectAsState()
-    val messages = privateMessages[peerID] ?: emptyList()
+    val messages = remember(peerID, privateMessages) {
+        AppStateStore.privateThread(peerID, privateMessages)
+    }
     val mesh = WearMeshService.peek()
     val myPeerID = mesh?.myPeerID ?: ""
     val palette = LocalBitchatPalette.current
@@ -181,7 +185,7 @@ private fun DmHeader(
             fontSize = headerTitleSize.sp,
             lineHeight = (headerTitleSize * 1.3f).sp,
             fontWeight = FontWeight.Bold,
-            color = colorForPeer(nickname + peerID, palette),
+            color = colorForPeer(PeerIdentity.mesh(peerID), palette),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -193,7 +197,7 @@ private fun DmHeader(
             size = headerIconSize,
             modifier = Modifier.padding(start = 5.dp),
         )
-        if (isFavorite) {
+        WearReveal(isFavorite, style = PaperRevealStyle.Inline) {
             Icon(
                 painter = painterResource(R.drawable.ic_spec_star_filled),
                 contentDescription = "Favorite",
@@ -201,7 +205,7 @@ private fun DmHeader(
                 modifier = Modifier.padding(start = 4.dp).size(headerIconSize),
             )
         }
-        if (isVerified) {
+        WearReveal(isVerified, style = PaperRevealStyle.Inline) {
             Icon(
                 imageVector = Icons.Filled.Verified,
                 contentDescription = "Verified",

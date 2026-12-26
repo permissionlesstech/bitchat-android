@@ -1,11 +1,13 @@
 package com.bitchat.android.services
 
+import com.bitchat.android.ui.EnglishStrings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager
@@ -20,6 +22,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.util.Date
 import java.util.UUID
 
@@ -74,6 +77,24 @@ class IncomingMessageAdmissionTest {
 
         assertTrue(IncomingMessageAdmission.admitToAppState(message))
         assertFalse(IncomingMessageAdmission.admitToAppState(message))
+    }
+
+    @Test
+    fun `a live recording is stored with its final file, not the partial one`() {
+        val live = privateMessage(id = "live-row").copy(content = "/live/partial.mp4")
+        assertTrue(AppStateStore.addPrivateMessage("peer-alice", live))
+        AppStateStore.upsertPrivateMessage("peer-alice", live.copy(content = "/incoming/final.mp4"))
+
+        AppStateStore.clear()
+        repository.reload { snapshot ->
+            AppStateStore.restorePrivateConversations(snapshot)
+        }
+        runBlocking { repository.awaitPendingWrites() }
+
+        assertEquals(
+            listOf("/incoming/final.mp4"),
+            AppStateStore.privateMessages.value.values.flatten().map { it.content }
+        )
     }
 
     @Test
@@ -150,6 +171,43 @@ class IncomingMessageAdmissionTest {
     }
 
     @Test
+    fun `a public photo that a peer repeats is refused without leaving its second file`() {
+        val photo = publicPhoto("photo.jpg")
+        assertTrue(IncomingMessageAdmission.admitToAppState(photo))
+        val again = photo.copy(content = publicPhoto("photo (1).jpg").content)
+
+        assertFalse(IncomingMessageAdmission.admitToAppState(again))
+
+        assertEquals(listOf(photo), AppStateStore.publicMessages.value)
+        assertTrue(File(photo.content).exists())
+        assertFalse(File(again.content).exists())
+    }
+
+    @Test
+    fun `a public photo from somebody who is blocked is refused without leaving its file`() {
+        AppStateStore.setConversationRepositoryForTest(repository) { it.sender == "alice" }
+        val photo = publicPhoto("blocked.jpg")
+
+        assertFalse(IncomingMessageAdmission.admitToAppState(photo))
+
+        assertTrue(AppStateStore.publicMessages.value.isEmpty())
+        assertFalse(File(photo.content).exists())
+    }
+
+    private fun publicPhoto(name: String): BitchatMessage {
+        val file = File(context.cacheDir, "images/incoming/$name")
+        file.parentFile!!.mkdirs()
+        file.writeText("synthetic")
+        return BitchatMessage(
+            sender = "alice",
+            content = file.absolutePath,
+            type = BitchatMessageType.Image,
+            timestamp = Date(),
+            senderPeerID = "0123456789abcdef"
+        )
+    }
+
+    @Test
     fun `outgoing callback runs only after local echo survives process state clear`() {
         val state = ChatState(TestScope())
         state.setNickname("me")
@@ -157,7 +215,8 @@ class IncomingMessageAdmissionTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
-            noiseSessionDelegate = testNoiseDelegate()
+            noiseSessionDelegate = testNoiseDelegate(),
+            strings = EnglishStrings
         )
         var callbackInvoked = false
 
@@ -193,7 +252,8 @@ class IncomingMessageAdmissionTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
-            noiseSessionDelegate = testNoiseDelegate()
+            noiseSessionDelegate = testNoiseDelegate(),
+            strings = EnglishStrings
         )
 
         runBlocking {
@@ -257,7 +317,8 @@ class IncomingMessageAdmissionTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = DataManager(context),
-            noiseSessionDelegate = testNoiseDelegate()
+            noiseSessionDelegate = testNoiseDelegate(),
+            strings = EnglishStrings
         )
         var callbackInvoked = false
 
@@ -319,16 +380,11 @@ class IncomingMessageAdmissionTest {
     }
 
     @Test
-    fun `local system notices are never spam filtered`() {
+    fun `app notices are never spam filtered`() {
         val run = UUID.randomUUID().toString()
         val admitted = (1..10).map { index ->
             IncomingMessageAdmission.admitToAppState(
-                BitchatMessage(
-                    id = "notice-$run-$index",
-                    sender = "system",
-                    content = "peer$index favorited you — favorite back to continue DMs later.",
-                    timestamp = Date()
-                )
+                BitchatMessage.appNotice("peer$index favorited you — $run")
             )
         }
 

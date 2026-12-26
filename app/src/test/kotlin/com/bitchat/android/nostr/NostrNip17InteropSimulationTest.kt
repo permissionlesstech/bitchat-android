@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.EnglishStrings
 import android.os.Build
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -18,11 +19,10 @@ import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager
-import com.bitchat.android.ui.isFromSelf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -162,7 +162,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -327,7 +328,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -443,7 +445,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -489,7 +492,7 @@ class NostrNip17InteropSimulationTest {
         val app = RuntimeEnvironment.getApplication()
         val recipient = NostrIdentity.generate()
         val sender = NostrIdentity.generate()
-        val nowSec = 1_750_000_000L
+        val nowSec = System.currentTimeMillis() / 1000L
 
         val state = ChatState(scope).apply { setNickname("AndroidUser") }
         val dataManager = DataManager(app)
@@ -500,7 +503,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -526,12 +530,12 @@ class NostrNip17InteropSimulationTest {
             handler.onGiftWrap(wrap, geohash = "", identity = recipient)
         }
 
-        // Implausible future (> 10m ahead) and stale (> 48h + 15m old) rumor timestamps
+        // Implausible future (> 15m ahead) and stale (> 48h + 15m old) rumor timestamps
         val futureWrap = NostrProtocol.createNip17PrivateMessage(
             content = "from the future",
             recipientPubkey = recipient.publicKeyHex,
             senderIdentity = sender,
-            rumorCreatedAt = (nowSec + 601).toInt()
+            rumorCreatedAt = (nowSec + 901).toInt()
         )
         val staleWrap = NostrProtocol.createNip17PrivateMessage(
             content = "too old",
@@ -551,6 +555,7 @@ class NostrNip17InteropSimulationTest {
         val app = RuntimeEnvironment.getApplication()
         val mesh = mock<MeshService>()
         whenever(mesh.myPeerID).thenReturn("1122334455667788")
+        MessageRouter.nostrReadyProvider = { true }
         val router = MessageRouter.getInstance(app, mesh)
 
         val accountPeer = NostrIdentity.generate()
@@ -605,7 +610,8 @@ class NostrNip17InteropSimulationTest {
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate> {
                     on { getMyPeerID() } doReturn "1122334455667788"
-                }
+                },
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -638,7 +644,7 @@ class NostrNip17InteropSimulationTest {
         assertEquals("AndroidUser", mirrored.sender)
         // It stays outgoing after a nickname change, like messages sent from this device.
         assertEquals("1122334455667788", mirrored.senderPeerID)
-        assertTrue(mirrored.isFromSelf("RenamedUser", "1122334455667788"))
+        assertTrue(mirrored.isFromSelf("1122334455667788"))
         assertEquals(DeliveryStatus.Sent, mirrored.deliveryStatus)
         assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
         assertTrue(accountOutbound.isEmpty())
@@ -679,7 +685,8 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -833,6 +840,7 @@ class NostrNip17InteropSimulationTest {
 
         val mesh = mock<MeshService>()
         whenever(mesh.myPeerID).thenReturn("1122334455667788")
+        MessageRouter.nostrReadyProvider = { true }
         val router = MessageRouter.getInstance(app, mesh)
         assertEquals(MessageRouter.RouteResult.DROPPED, router.sendPrivate(overLimit, convKey, "External", "msg-big"))
         assertEquals(MessageRouter.RouteResult.NOSTR, router.sendPrivate(atLimit, convKey, "External", "msg-ok"))
@@ -853,5 +861,123 @@ class NostrNip17InteropSimulationTest {
         transport.sendAccountDirectMessage(atLimit, externalPeer.publicKeyHex, "msg-ok")
         val toPeer = accountOutbound.single { NostrProtocol.isGiftWrapAddressed(it, externalPeer.publicKeyHex) }
         assertEquals(atLimit, NostrProtocol.decryptPrivateMessageDetailed(toPeer, externalPeer)!!.content)
+    }
+
+    @Test
+    fun `mutual favorite speaking standard NIP-17 plaintext sends once without retry spam and drops oversized`() {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val mutualPeerNostr = NostrIdentity.generate()
+        val peerNoiseKey = ByteArray(32) { 0x42 }
+        val peerMeshID = "4242424242424242"
+
+        val favPrefs = app.getSharedPreferences(
+            "favorites-interop-test-${UUID.randomUUID()}",
+            android.content.Context.MODE_PRIVATE
+        )
+        FavoritesPersistenceService.initializeForTesting(
+            com.bitchat.android.identity.SecureIdentityStateManager(favPrefs, testOnly = true)
+        )
+        try {
+            FavoritesPersistenceService.shared.updateFavoriteStatus(peerNoiseKey, "MutualDamus", true)
+            FavoritesPersistenceService.shared.updatePeerFavoritedUs(peerNoiseKey, true)
+            FavoritesPersistenceService.shared.updateNostrPublicKey(peerNoiseKey, mutualPeerNostr.npub)
+            FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(peerMeshID, mutualPeerNostr.npub)
+
+            val accountOutbound = mutableListOf<NostrEvent>()
+            val transport = NostrTransport(
+                context = app,
+                senderPeerID = "1122334455667788",
+                peerInteropStore = NostrPeerInteropStore.shared,
+                accountIdentityProvider = { androidAccount },
+                dmRelayResolverProvider = {
+                    DmRelayListResolver(
+                        subscribe = { _, _, _, _ -> },
+                        unsubscribe = {},
+                        peerInteropStore = NostrPeerInteropStore.shared,
+                        scope = scope,
+                        relayTargetsProvider = { emptyList() }
+                    )
+                },
+                accountEventSender = { event, _ -> accountOutbound += event },
+                accountInboxEventSender = { _, _ -> },
+                dispatcher = Dispatchers.Unconfined
+            )
+
+            // Peer sends a plain NIP-17 message from an external client -> mode switches to STANDARD_NIP17_PLAINTEXT.
+            val state = ChatState(scope).apply { setNickname("AndroidUser") }
+            val dataManager = DataManager(app)
+            val seenStore = mock<SeenMessageStore>()
+            whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+            val handler = NostrDirectMessageHandler(
+                application = app,
+                state = state,
+                privateChatManager = PrivateChatManager(
+                    state = state,
+                    messageManager = MessageManager(state),
+                    dataManager = dataManager,
+                    noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                    strings = EnglishStrings
+                ),
+                updateDeliveryStatus = { _, _ -> },
+                scope = scope,
+                repo = GeohashRepository(app, state, dataManager, scope),
+                dataManager = dataManager,
+                seenStoreProvider = { seenStore },
+                peerInteropStore = NostrPeerInteropStore.shared,
+                nostrTransportProvider = { transport }
+            )
+            val incoming = NostrProtocol.createNip17PrivateMessage(
+                content = "Switched to Damus",
+                recipientPubkey = androidAccount.publicKeyHex,
+                senderIdentity = mutualPeerNostr
+            )
+            handler.onGiftWrap(incoming, geohash = "", identity = androidAccount)
+            assertEquals(
+                NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+                NostrPeerInteropStore.shared.mode(mutualPeerNostr.publicKeyHex)
+            )
+
+            val mesh = mock<MeshService>()
+            whenever(mesh.myPeerID).thenReturn("1122334455667788")
+            var fakeNow = 10_000_000L
+            val expired = mutableListOf<String>()
+            MessageRouter.resetForTesting()
+            MessageRouter.defaultClock = { fakeNow }
+            MessageRouter.nostrTransportFactory = { transport }
+            MessageRouter.nostrReadyProvider = { true }
+            val router = MessageRouter.getInstance(app, mesh).apply {
+                clock = { fakeNow }
+                onMessageExpired = { expired.add(it) }
+            }
+
+            // Oversized reply is dropped cleanly even though the peer is a mutual favorite.
+            val oversized = "z".repeat(NostrProtocol.MAX_STANDARD_NIP17_PLAINTEXT_BYTES + 1)
+            assertEquals(
+                MessageRouter.RouteResult.DROPPED,
+                router.sendPrivate(oversized, peerMeshID, "MutualDamus", "msg-mf-big")
+            )
+            assertTrue(accountOutbound.isEmpty())
+
+            // Normal reply is sent ONCE (peer copy + self copy = 2 gift wraps), not queued, not retried 8x.
+            assertEquals(
+                MessageRouter.RouteResult.NOSTR,
+                router.sendPrivate("Hello on Damus", peerMeshID, "MutualDamus", "msg-mf-ok")
+            )
+            val toPeerWraps = accountOutbound.filter { NostrProtocol.isGiftWrapAddressed(it, mutualPeerNostr.publicKeyHex) }
+            assertEquals(1, toPeerWraps.size)
+            assertEquals(0, router.pendingMessageCount())
+
+            // Advancing past retry windows and 24h TTL sends zero duplicates and reports zero expiry failures.
+            fakeNow += com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS + 60_000L
+            router.tickOutbox(fakeNow)
+            assertEquals(
+                1,
+                accountOutbound.count { NostrProtocol.isGiftWrapAddressed(it, mutualPeerNostr.publicKeyHex) }
+            )
+            assertTrue(expired.isEmpty())
+        } finally {
+            FavoritesPersistenceService.resetForTesting()
+        }
     }
 }

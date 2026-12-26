@@ -1,6 +1,7 @@
 package com.bitchat.watch.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,12 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -40,11 +41,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
-import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -52,12 +55,13 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
-import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -86,12 +90,13 @@ fun ChatScaffold(
 ) {
     // Reactions travel as messages; only the messages people wrote are shown as rows.
     val reactionAggregator = remember { ReactionAggregator() }
-    val nickname by AppStateStore.nickname.collectAsState()
-    val shown = remember(timeline, myPeerID, nickname) {
-        reactionAggregator.timeline(timeline, OwnMessages.matcher(myPeerID, nickname))
+    val shown = remember(timeline, myPeerID) {
+        reactionAggregator.timeline(timeline, isOwn = { it.isFromSelf(myPeerID) })
     }
     val messages = shown.messages
     val reactions = shown.summary
+    val chatRowKeys = remember { ChatRowKeys() }
+    val rowKeys = remember(messages) { chatRowKeys.of(messages) }
     val columnState = rememberTransformingLazyColumnState()
 
     // Haptics on incoming messages.
@@ -139,10 +144,14 @@ fun ChatScaffold(
         }
     }
 
-    // Stick to bottom when the user has not intentionally moved into history.
+    // Stick to bottom when the user has not intentionally moved into history. The conversation
+    // opens there; only what arrives after that pushes it up.
+    var hasOpened by remember { mutableStateOf(false) }
+    var fitsDisplay by remember { mutableStateOf(false) }
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(columnState, messages.size) {
         if (messages.isNotEmpty() && scrollIntent.followsNewest) {
-            val expectedSingleMessageKey = messages.singleOrNull()?.id
+            val expectedSingleMessageKey = rowKeys.singleOrNull()
             scrollToNewestAfterItemsMeasured(
                 expectedItemCount = messages.size,
                 expectedSingleMessageKey = expectedSingleMessageKey,
@@ -158,15 +167,34 @@ fun ChatScaffold(
                     )
                 }
             ) {
-                // scrollBy to the end of the range: animateScrollToItem stops as soon as the
-                // item is partially visible, which left the last message cropped.
+                val eased = hasOpened && !reduceMotion
+                val fitDisplay = fitsDisplay
+                fitsDisplay = !columnState.canScrollForward && !columnState.canScrollBackward
+                // The message that fills the display first moves the others up to the top edge.
+                // A scroll would end that animation where it is, so it comes after.
+                if (eased && fitDisplay && !fitsDisplay) {
+                    animate(0f, 1f, animationSpec = tween(BitchatMotion.STANDARD_MS)) { _, _ -> }
+                }
                 // Do not seize the list from an active drag/crown gesture, or follow an
                 // append whose measurement completed after the user entered history.
-                followNewestWhenIdle(
-                    scrolling = snapshotFlow { columnState.isScrollInProgress },
-                    shouldFollow = { scrollIntent.followsNewest }
-                ) {
-                    columnState.scroll { scrollBy(Float.MAX_VALUE) }
+                var hasArrived = false
+                while (!hasArrived) {
+                    try {
+                        followNewestWhenIdle(
+                            scrolling = snapshotFlow { columnState.isScrollInProgress },
+                            shouldFollow = { scrollIntent.followsNewest }
+                        ) {
+                            columnState.scrollToNewest(eased)
+                            hasOpened = true
+                        }
+                        hasArrived = true
+                    } catch (_: CancellationException) {
+                        // A touch or the crown stopped the list on its way. It goes on once that
+                        // lets go, unless the user has turned to older messages meanwhile.
+                        currentCoroutineContext().ensureActive()
+                        // What took over only starts to scroll now; until then it seems idle.
+                        withFrameNanos { }
+                    }
                 }
             }
         }
@@ -174,6 +202,7 @@ fun ChatScaffold(
 
     ChatBody(
         messages = messages,
+        rowKeys = rowKeys,
         reactions = reactions.byMessageID,
         myPeerID = myPeerID,
         emptyText = emptyText,
@@ -242,9 +271,54 @@ internal suspend fun followNewestWhenIdle(
     if (shouldFollow()) scrollToEnd()
 }
 
+/**
+ * Scrolls to the end of the range, exactly: animateScrollToItem stops as soon as the item is
+ * partially visible, which left the last message cropped.
+ *
+ * A drag or the crown takes the list over at any point of an [eased] scroll. More than a few new
+ * messages at once are jumped to.
+ */
+internal suspend fun TransformingLazyColumnState.scrollToNewest(eased: Boolean) {
+    // Nothing to do while all of it fits, and a scroll would cut short the rows making room.
+    if (!canScrollForward) return
+    scroll {
+        val isNear = distanceToEnd().let { it != null && it > 0f }
+        if (eased && isNear) {
+            var left = 1f
+            animate(0f, 1f, animationSpec = tween(BitchatMotion.EMPHASIZED_MS)) { progress, _ ->
+                // Measured anew on each frame: rows change height as they travel up the display.
+                scrollBy((distanceToEnd() ?: 0f) * (1f - (1f - progress) / left))
+                left = 1f - progress
+            }
+        }
+        // Not Float.MAX_VALUE: the list adds a row's offset to it as an Int, which overflows and
+        // ends at the oldest message when that offset is negative.
+        do {
+            val moved = scrollBy(FAR_PX)
+        } while (canScrollForward && moved > 0f)
+    }
+}
+
+/** How far the end of the list is below its resting place, or null if too many rows are between. */
+private fun TransformingLazyColumnState.distanceToEnd(): Float? {
+    val info = layoutInfo
+    val rows = info.visibleItems
+    val last = rows.lastOrNull() ?: return null
+    val hidden = info.totalItemsCount - 1 - last.index
+    if (hidden > MAX_EASED_ROWS) return null
+    // Rows not reached yet count as an average one; the next frames correct it.
+    val average = rows.sumOf { it.transformedHeight } / rows.size
+    val restingBottom = info.viewportSize.height - info.afterContentPadding
+    return (last.offset + last.transformedHeight + hidden * average - restingBottom).toFloat()
+}
+
+private const val MAX_EASED_ROWS = 6
+private const val FAR_PX = 1_000_000f
+
 @Composable
 private fun ChatBody(
     messages: List<BitchatMessage>,
+    rowKeys: List<String>,
     reactions: Map<String, List<MessageReaction>>,
     myPeerID: String,
     emptyText: String,
@@ -292,7 +366,20 @@ private fun ChatBody(
 
     // Only messages that arrive while the thread is open animate in. Rows scrolled back into
     // view are recomposed from scratch by the lazy list and must not replay their entrance.
-    val knownMessageIDs = remember { messages.mapTo(HashSet()) { it.id } }
+    val knownRows = remember { rowKeys.toHashSet() }
+    val reduceMotion = LocalReduceMotion.current
+    val fadeSpec = if (reduceMotion) null else tween<Float>(BitchatMotion.STANDARD_MS)
+    // Rows glide only when one comes or goes. A row that grows, for its reactions say, does so over
+    // time by itself, and the ones below have to keep up with it.
+    var settledRows by remember { mutableStateOf(rowKeys) }
+    val placementSpec =
+        if (reduceMotion || rowKeys == settledRows) null
+        else tween<IntOffset>(BitchatMotion.STANDARD_MS)
+    LaunchedEffect(rowKeys) {
+        if (rowKeys == settledRows) return@LaunchedEffect
+        animate(0f, 1f, animationSpec = tween(2 * BitchatMotion.STANDARD_MS)) { _, _ -> }
+        settledRows = rowKeys
+    }
 
     // Tactile tick each time the finger enters or leaves the cancel target.
     var hoverHapticState by remember { mutableStateOf(false) }
@@ -399,20 +486,26 @@ private fun ChatBody(
                 )
             ) {
                 if (messages.isEmpty()) {
-                    item {
-                        Text(
-                            text = emptyText,
-                            style = ChatVisualTokens.SystemActionStyle,
-                            color = palette.textTertiary,
-                            textAlign = TextAlign.Center,
+                    item(key = "empty") {
+                        WearSwap(
+                            state = emptyText,
                             modifier = Modifier
+                                .animateItem(fadeSpec, placementSpec, fadeSpec)
                                 .fillMaxWidth()
                                 .padding(bottom = 48.dp)
-                        )
+                        ) {
+                            Text(
+                                text = it,
+                                style = ChatVisualTokens.SystemActionStyle,
+                                color = palette.textTertiary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
-                items(messages, key = { it.id }) { message ->
-                    val animateAppear = remember(message.id) { knownMessageIDs.add(message.id) }
+                itemsIndexed(messages, key = { index, _ -> rowKeys[index] }) { index, message ->
+                    val animateAppear = remember { knownRows.add(rowKeys[index]) }
                     MessageItem(
                         message = message,
                         reactions = reactions[message.id].orEmpty(),
@@ -420,6 +513,8 @@ private fun ChatBody(
                         onOpenImage = onOpenImage,
                         animateAppear = animateAppear,
                         modifier = Modifier
+                            // MessageItem fades in by itself, together with its slide.
+                            .animateItem(null, placementSpec, fadeSpec)
                             .transformedHeight(this, transformationSpec)
                             .graphicsLayer {
                                 with(transformationSpec) {

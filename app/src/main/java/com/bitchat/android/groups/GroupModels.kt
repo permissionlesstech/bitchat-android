@@ -1,5 +1,6 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import java.text.BreakIterator
@@ -54,6 +55,11 @@ data class BitchatGroup(
 
     fun memberWithSigningKey(signingKey: ByteArray): GroupMember? =
         members.firstOrNull { it.signingKey.contentEquals(signingKey) }
+
+    /** Whoever of the members wrote [message], which carries the start of their fingerprint. */
+    fun memberWhoSent(message: BitchatMessage): GroupMember? =
+        message.senderPeerID?.takeIf { it.length == SENDER_ID_LENGTH }
+            ?.let { sender -> members.firstOrNull { it.fingerprint.startsWith(sender) } }
 
     fun isMember(fingerprint: String): Boolean = member(fingerprint) != null
 
@@ -119,6 +125,8 @@ data class BitchatGroup(
         const val MAX_NAME_UTF8_BYTES = 160
         const val GROUP_ID_LENGTH = 16
         const val KEY_LENGTH = 32
+        /** How much of a member's fingerprint their messages carry as the sender's ID. */
+        const val SENDER_ID_LENGTH = 16
 
         internal val FINGERPRINT = Regex("^[0-9a-f]{64}$")
 
@@ -166,7 +174,17 @@ class GroupMessagePlaintext(
     val timestampMs: Long,
     val content: String,
     /** Set only when the sender proved ownership of this Nostr key. */
-    val senderNostrPubkeyHex: String?
+    val senderNostrPubkeyHex: String?,
+    /** Crew Mode pin and check-in, set only when the author signed them for this message. */
+    val crew: CrewTelemetry? = null,
+    /** Walkie PTT v1 metadata, set only when the author signed it for this message. */
+    val walkiePtt: WalkiePttPayload? = null,
+    /**
+     * True whenever a Walkie PTT extension field (`0x0E` or `0x0F`) appeared in the decrypted
+     * message, even if it failed validation, so fail-closed callers do not fall back to filename
+     * heuristics on a rejected extension.
+     */
+    val hasWalkiePttExtension: Boolean = false
 )
 
 /** Proof that one person holds both an Ed25519 group signing key and a Nostr key. */

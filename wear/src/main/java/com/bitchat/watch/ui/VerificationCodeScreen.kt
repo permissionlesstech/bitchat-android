@@ -27,9 +27,9 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.bitchat.watch.mesh.WearMeshService
-import com.bitchat.watch.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 @Composable
 fun VerificationCodeScreen(peerID: String) {
@@ -41,9 +41,6 @@ fun VerificationCodeScreen(peerID: String) {
     val myFingerprint = WearPeerIdentityState.myFingerprint(mesh)
     val listState = rememberScalingLazyListState()
     val palette = LocalBitchatPalette.current
-    // Icon and title share one state color, so the header reads as a single status.
-    val statusColor =
-        if (identity.isVerified) MaterialTheme.colorScheme.primary else palette.accentOrange
 
     // The decision is the screen's edge button: it grows out of the bottom edge once both
     // codes have been scrolled past, the Wear pattern for a list's primary action.
@@ -75,25 +72,34 @@ fun VerificationCodeScreen(peerID: String) {
         ) {
             item {
                 ListHeader {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = if (identity.isVerified) {
-                                Icons.Filled.Verified
-                            } else {
-                                Icons.Outlined.Warning
-                            },
-                            contentDescription = null,
-                            tint = statusColor
-                        )
-                        Text(
-                            text = if (identity.isVerified) "Verified" else "Unverified",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = statusColor
-                        )
+                    WearSwap(identity.isVerified, Modifier.fillMaxWidth()) { isVerified ->
+                        // Icon and title share one state color, so the header reads as a single
+                        // status.
+                        val statusColor = if (isVerified) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            palette.accentOrange
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = if (isVerified) {
+                                    Icons.Filled.Verified
+                                } else {
+                                    Icons.Outlined.Warning
+                                },
+                                contentDescription = null,
+                                tint = statusColor
+                            )
+                            Text(
+                                text = if (isVerified) "Verified" else "Unverified",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColor
+                            )
+                        }
                     }
                 }
             }
@@ -147,23 +153,26 @@ private fun FingerprintCard(
             color = palette.textTertiary,
             fontWeight = FontWeight.Bold
         )
-        Text(
-            text = fingerprint?.let(::formatVerificationCode) ?: "Pending…",
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 16.sp
-            ),
-            color = if (fingerprint == null) {
-                palette.accentOrange
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-        )
+        // One line turns into eight: the card grows with it and clips to its own shape.
+        WearSwap(fingerprint, Modifier.fillMaxWidth(), Alignment.TopCenter) { code ->
+            Text(
+                text = code?.let(::formatVerificationCode) ?: "Pending…",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = BitchatFontFamily,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                ),
+                color = if (code == null) {
+                    palette.accentOrange
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            )
+        }
     }
 }
 

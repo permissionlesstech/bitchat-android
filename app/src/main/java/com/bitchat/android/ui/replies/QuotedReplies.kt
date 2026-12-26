@@ -16,10 +16,17 @@ import com.bitchat.android.ui.CashuTokenDecoder
  * What a quote says in place of a message that is not text. iOS writes these in the sender's
  * language, so a quote of a photo from another language may not match ours.
  */
-data class ReplyPreviewLabels(val photo: String, val voice: String, val file: String) {
+data class ReplyPreviewLabels(
+    val photo: String,
+    val voice: String,
+    val video: String,
+    val file: String
+) {
     companion object {
-        /** The labels an English-language iPhone sends. */
-        val ENGLISH = ReplyPreviewLabels(photo = "Photo", voice = "Voice message", file = "File")
+        /** The labels an English-language iPhone sends, and ours for a video, which iOS has no word for. */
+        val ENGLISH = ReplyPreviewLabels(
+            photo = "Photo", voice = "Voice message", video = "Video", file = "File"
+        )
     }
 }
 
@@ -27,8 +34,9 @@ data class ReplyPreviewLabels(val photo: String, val voice: String, val file: St
 fun rememberReplyPreviewLabels(): ReplyPreviewLabels {
     val photo = stringResource(R.string.reply_preview_photo)
     val voice = stringResource(R.string.reply_preview_voice)
+    val video = stringResource(R.string.reply_preview_video)
     val file = stringResource(R.string.reply_preview_file)
-    return remember(photo, voice, file) { ReplyPreviewLabels(photo, voice, file) }
+    return remember(photo, voice, video, file) { ReplyPreviewLabels(photo, voice, video, file) }
 }
 
 /** Replying to messages and finding the message a reply quotes. */
@@ -44,9 +52,9 @@ object QuotedReplies {
         return ReplyTarget(messageID = message.id, sender = message.sender, snippet = snippet)
     }
 
-    /** People's messages can be replied to; system lines and reactions cannot. */
+    /** People's messages can be replied to; app notices and reactions cannot. */
     fun canReply(message: BitchatMessage): Boolean =
-        message.sender != MessageReactionCodec.SYSTEM_SENDER &&
+        !message.isAppNotice &&
             message.sender.isNotBlank() &&
             !MessageReactionCodec.isReaction(message)
 
@@ -54,6 +62,7 @@ object QuotedReplies {
     fun preview(message: BitchatMessage, labels: ReplyPreviewLabels): String = when (message.type) {
         BitchatMessageType.Image -> labels.photo
         BitchatMessageType.Audio -> labels.voice
+        BitchatMessageType.Video -> labels.video
         BitchatMessageType.File -> labels.file
         else -> {
             val body = MessageReplyCodec.bodyOf(message.content)

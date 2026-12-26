@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.foundation.SwipeToDismissKeys
 import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import androidx.wear.compose.material3.AlertDialogContent
@@ -67,9 +69,12 @@ import com.bitchat.watch.ui.WearFormScreen
 import com.bitchat.watch.ui.formHeader
 import com.bitchat.watch.ui.sendPrivateMessage
 import com.bitchat.watch.ui.sendPublicMessage
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.watch.ui.wearTween
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.BitchatWearTheme
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.collectLatest
 
 sealed interface WearScreen {
     data object Chat : WearScreen
@@ -83,6 +88,7 @@ sealed interface WearScreen {
     data class Walkie(val peerID: String) : WearScreen
 }
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private var hasPermissions by mutableStateOf(false)
@@ -119,29 +125,13 @@ class MainActivity : ComponentActivity() {
                     }
                 ) {
                     CompositionLocalProvider(LocalTimeTextAlpha provides timeTextAlpha) {
-                        when {
-                            !hasPermissions ->
-                                PermissionRequestScreen(onGranted = { refreshState() })
-                            !bluetoothEnabled ->
-                                BluetoothEnableScreen(onEnabled = { refreshState() })
-                            !nicknameChosen -> NicknameSetupScreen(
-                                initialNickname =
-                                    WearMeshService.getOrCreate(applicationContext).nickname
-                            ) { name ->
-                                WearMeshService.getOrCreate(applicationContext).setNickname(name)
-                                getSharedPreferences("bitchat_watch_prefs", Context.MODE_PRIVATE)
-                                    .edit().putBoolean("nickname_chosen", true).apply()
-                                nicknameChosen = true
+                        val step = setupStep()
+                        if (step != null) {
+                            ScreenEntrance(key = step.name, move = WearNavMove.Push) {
+                                SetupScreen(step)
                             }
-                            !notificationsGranted && !notificationPromptDismissed ->
-                                NotificationPermissionScreen(
-                                    onResult = { granted ->
-                                        notificationPromptDismissed = !granted
-                                        refreshState()
-                                    },
-                                    onSkip = { notificationPromptDismissed = true }
-                                )
-                            else -> WearNavHost(
+                        } else {
+                            WearNavHost(
                                 launchRequest = pendingLaunchRequest,
                                 onQuit = ::quit,
                                 onLaunchRequestHandled = { requestID ->
@@ -154,6 +144,40 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** What is still in the way of the app itself, if anything. */
+    private enum class SetupStep { Permissions, Bluetooth, Nickname, Notifications }
+
+    private fun setupStep(): SetupStep? = when {
+        !hasPermissions -> SetupStep.Permissions
+        !bluetoothEnabled -> SetupStep.Bluetooth
+        !nicknameChosen -> SetupStep.Nickname
+        !notificationsGranted && !notificationPromptDismissed -> SetupStep.Notifications
+        else -> null
+    }
+
+    @Composable
+    private fun SetupScreen(step: SetupStep) {
+        when (step) {
+            SetupStep.Permissions -> PermissionRequestScreen(onGranted = { refreshState() })
+            SetupStep.Bluetooth -> BluetoothEnableScreen(onEnabled = { refreshState() })
+            SetupStep.Nickname -> NicknameSetupScreen(
+                initialNickname = WearMeshService.getOrCreate(applicationContext).nickname
+            ) { name ->
+                WearMeshService.getOrCreate(applicationContext).setNickname(name)
+                getSharedPreferences("bitchat_watch_prefs", Context.MODE_PRIVATE)
+                    .edit().putBoolean("nickname_chosen", true).apply()
+                nicknameChosen = true
+            }
+            SetupStep.Notifications -> NotificationPermissionScreen(
+                onResult = { granted ->
+                    notificationPromptDismissed = !granted
+                    refreshState()
+                },
+                onSkip = { notificationPromptDismissed = true }
+            )
         }
     }
 
@@ -465,10 +489,19 @@ internal fun WearNavHost(
     // sits over the header of the screen being revealed.
     val timeTextAlpha = LocalTimeTextAlpha.current
     val swipeFadeDistance = with(LocalDensity.current) { 48.dp.toPx() }
-    LaunchedEffect(swipeState) {
-        snapshotFlow { swipeState.offset }.collect { offset ->
-            timeTextAlpha.floatValue =
+    val timeTextSpec = wearTween<Float>(BitchatMotion.STANDARD_MS)
+    LaunchedEffect(swipeState, timeTextSpec) {
+        snapshotFlow { swipeState.offset }.collectLatest { offset ->
+            val alpha =
                 if (offset.isNaN()) 1f else (1f - offset / swipeFadeDistance).coerceIn(0f, 1f)
+            // A completed swipe puts the offset back in one frame; the clock then eases in.
+            if (alpha == 1f && timeTextAlpha.floatValue < 1f) {
+                animate(timeTextAlpha.floatValue, 1f, animationSpec = timeTextSpec) { value, _ ->
+                    timeTextAlpha.floatValue = value
+                }
+            } else {
+                timeTextAlpha.floatValue = alpha
+            }
         }
     }
     // Native Wear back: the screen follows the finger and reveals the one underneath, instead
@@ -512,7 +545,9 @@ internal fun WearNavHost(
  */
 @Composable
 private fun ScreenEntrance(key: String, move: WearNavMove, content: @Composable () -> Unit) {
-    val progress = remember(key) { Animatable(if (move == WearNavMove.Swipe) 1f else 0f) }
+    val reduceMotion = LocalReduceMotion.current
+    val progress =
+        remember(key) { Animatable(if (move == WearNavMove.Swipe || reduceMotion) 1f else 0f) }
     LaunchedEffect(key) {
         progress.animateTo(1f, tween(BitchatMotion.EMPHASIZED_MS, easing = WearEnterEasing))
     }

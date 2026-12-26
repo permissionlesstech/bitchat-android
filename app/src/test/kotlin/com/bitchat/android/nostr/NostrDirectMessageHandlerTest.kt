@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.ui.EnglishStrings
 import android.os.Build
 import com.bitchat.android.features.media.remote.RemoteMediaFixture
 import com.bitchat.android.model.BitchatMessageType
@@ -10,10 +11,10 @@ import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
-import com.bitchat.android.ui.NotificationTextUtils
+import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.ui.PrivateChatManager
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
@@ -77,7 +78,7 @@ class NostrDirectMessageHandlerTest {
     }
 
     @Test
-    fun `private messages use authenticated rumor time instead of randomized gift wrap time`() {
+    fun `thirty-hour offline messages retain authenticated rumor time instead of gift wrap time`() {
         val application = RuntimeEnvironment.getApplication()
         val state = ChatState(scope).apply { setNickname("recipient") }
         val dataManager = DataManager(application)
@@ -86,7 +87,8 @@ class NostrDirectMessageHandlerTest {
             state = state,
             messageManager = messageManager,
             dataManager = dataManager,
-            noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+            strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasDelivered(any())).thenReturn(true)
@@ -105,7 +107,7 @@ class NostrDirectMessageHandlerTest {
         val sender = NostrIdentity.generate()
         val recipient = NostrIdentity.generate()
         val now = (System.currentTimeMillis() / 1000).toInt()
-        val firstRumorTime = now - 120
+        val firstRumorTime = now - 30 * 60 * 60
         val secondRumorTime = now - 60
         val firstId = "first-real-time"
         val secondId = "second-real-time"
@@ -120,7 +122,7 @@ class NostrDirectMessageHandlerTest {
             sender = sender,
             recipient = recipient,
             rumorCreatedAt = firstRumorTime,
-            giftWrapCreatedAt = now - 5
+            giftWrapCreatedAt = firstRumorTime - 22 * 60 * 60
         )
         val second = privateMessageGiftWrap(
             content = requireNotNull(
@@ -155,7 +157,8 @@ class NostrDirectMessageHandlerTest {
             state = state,
             messageManager = MessageManager(state),
             dataManager = dataManager,
-            noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+            strings = EnglishStrings
         )
         val seenStore = mock<SeenMessageStore>()
         val handler = NostrDirectMessageHandler(
@@ -214,7 +217,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -272,7 +276,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -307,7 +312,7 @@ class NostrDirectMessageHandlerTest {
         assertEquals(RemoteMediaFixture.URL, message.remoteMedia?.url)
         // Reactions find it by this ID once the content has become a local path.
         assertEquals("photo", message.wireMessageID)
-        assertEquals("📷 sent an image", NotificationTextUtils.buildPrivateMessagePreview(message))
+        assertEquals("Sent an image", NotificationTextUtils.buildPrivateMessagePreview(message))
     }
 
     @Test
@@ -372,7 +377,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -424,8 +430,204 @@ class NostrDirectMessageHandlerTest {
         assertEquals(listOf(messageId, messageId, messageId), ackedMessageIds)
     }
 
+    @Test
+    fun `implausible gift-wrap and rumor timestamps are rejected for both account and geohash DMs`() {
+        val application = RuntimeEnvironment.getApplication()
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val dataManager = DataManager(application)
+        val seenStore = mock<SeenMessageStore>()
+        whenever(seenStore.hasDelivered(any())).thenReturn(true)
+        whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+        val nowSec = 1_750_000_000L
+        val handler = NostrDirectMessageHandler(
+            application = application,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(application, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { seenStore },
+            nostrTransportProvider = { mock<NostrTransport>() },
+            clockSeconds = { nowSec }
+        )
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+
+        fun wrap(id: String, rumorTs: Int, wrapTs: Int): NostrEvent = privateMessageGiftWrap(
+            content = requireNotNull(
+                NostrEmbeddedBitChat.encodePMForNostrNoRecipient(
+                    content = "body-$id",
+                    messageID = id
+                )
+            ),
+            sender = sender,
+            recipient = recipient,
+            rumorCreatedAt = rumorTs,
+            giftWrapCreatedAt = wrapTs
+        )
+
+        val now = nowSec.toInt()
+        for (geohash in listOf("", "zzzzzz")) {
+            val tag = if (geohash.isEmpty()) "acct" else "geo"
+            handler.onGiftWrap(wrap("$tag-old-wrap", now - 60, now - 346_501), geohash, recipient)
+            handler.onGiftWrap(wrap("$tag-future-wrap", now - 60, now + 1_801), geohash, recipient)
+            handler.onGiftWrap(wrap("$tag-old-rumor", now - 173_701, now - 60), geohash, recipient)
+            handler.onGiftWrap(wrap("$tag-future-rumor", now + 901, now - 60), geohash, recipient)
+        }
+
+        assertEquals(
+            emptyList<String>(),
+            state.getPrivateChatsValue().values.flatten().map { it.id }
+        )
+
+        // Boundary-valid geohash DM is accepted
+        handler.onGiftWrap(wrap("geo-valid", now - 173_700, now - 346_500), "zzzzzz", recipient)
+        waitForMessage(state, "geo-valid")
+        assertEquals(
+            listOf("geo-valid"),
+            state.getPrivateChatsValue().values.flatten().map { it.id }
+        )
+    }
+
+    @Test
+    fun `decryptPrivateMessageDetailed rejects fractional or string rumor created_at`() {
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val now = 1_750_000_000
+
+        fun wrapWithRawRumorJson(rumorJson: String): NostrEvent {
+            val sealContent = NostrCrypto.encryptLegacyBitChatEnvelope(
+                plaintext = rumorJson,
+                recipientPublicKeyHex = recipient.publicKeyHex,
+                senderPrivateKeyHex = sender.privateKeyHex
+            )
+            val seal = NostrEvent(
+                pubkey = sender.publicKeyHex,
+                createdAt = now - 10,
+                kind = NostrKind.SEAL,
+                tags = emptyList(),
+                content = sealContent
+            ).sign(sender.privateKeyHex)
+            val (wrapPriv, wrapPub) = NostrCrypto.generateKeyPair()
+            val wrapContent = NostrCrypto.encryptLegacyBitChatEnvelope(
+                plaintext = gson.toJson(seal),
+                recipientPublicKeyHex = recipient.publicKeyHex,
+                senderPrivateKeyHex = wrapPriv
+            )
+            return NostrEvent(
+                pubkey = wrapPub,
+                createdAt = now - 5,
+                kind = NostrKind.GIFT_WRAP,
+                tags = listOf(listOf("p", recipient.publicKeyHex)),
+                content = wrapContent
+            ).sign(wrapPriv)
+        }
+
+        val fractionalRumor =
+            """{"id":"","pubkey":"${sender.publicKeyHex}","created_at":1750000000.5,"kind":14,"tags":[["p","${recipient.publicKeyHex}"]],"content":"hi"}"""
+        val stringRumor =
+            """{"id":"","pubkey":"${sender.publicKeyHex}","created_at":"1750000000","kind":14,"tags":[["p","${recipient.publicKeyHex}"]],"content":"hi"}"""
+
+        org.junit.Assert.assertNull(
+            NostrProtocol.decryptPrivateMessageDetailed(wrapWithRawRumorJson(fractionalRumor), recipient)
+        )
+        org.junit.Assert.assertNull(
+            NostrProtocol.decryptPrivateMessageDetailed(wrapWithRawRumorJson(stringRumor), recipient)
+        )
+    }
+
+    @Test
+    fun `nostr DM notifications fire for admitted NIP-17 and bitchat1 messages when not viewing`() {
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val notified = mutableListOf<Triple<String, String, String>>()
+        val handler = handlerWithContactNames(
+            state = state,
+            onNotifyPrivateMessage = { conversationID, senderNickname, message ->
+                notified += Triple(conversationID, senderNickname, NotificationTextUtils.buildPrivateMessagePreview(message))
+            }
+        ) { "Cedar" }
+        val recipient = NostrIdentity.generate()
+        val now = (System.currentTimeMillis() / 1000).toInt()
+
+        handler.onGiftWrap(textGiftWrap("nostr-dm-1", recipient), "", recipient)
+        waitForMessage(state, "nostr-dm-1")
+
+        handler.onGiftWrap(
+            privateMessageGiftWrap(
+                content = "plain nip17 hello",
+                sender = NostrIdentity.generate(),
+                recipient = recipient,
+                rumorCreatedAt = now - 30,
+                giftWrapCreatedAt = now - 5
+            ),
+            "",
+            recipient
+        )
+        kotlinx.coroutines.runBlocking {
+            withTimeout(5_000) {
+                while (notified.size < 2) delay(10)
+            }
+        }
+
+        assertEquals(2, notified.size)
+        assertEquals("Cedar", notified[0].second)
+        assertEquals("hello", notified[0].third)
+        assertEquals("plain nip17 hello", notified[1].third)
+    }
+
+    @Test
+    fun `backgrounded bitchat1 nostr DM notifies even when that conversation remained selected`() {
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val convKey = "nostr_${sender.publicKeyHex.take(16)}"
+        val state = ChatState(scope).apply {
+            setNickname("recipient")
+            setSelectedPrivateChatPeer(convKey)
+        }
+        val notified = mutableListOf<String>()
+        val handler = handlerWithContactNames(
+            state = state,
+            isAppInBackground = { true },
+            onNotifyPrivateMessage = { _, _, message ->
+                notified += message.id
+            }
+        ) { "Cedar" }
+        val now = (System.currentTimeMillis() / 1000).toInt()
+        val giftWrap = privateMessageGiftWrap(
+            content = requireNotNull(
+                NostrEmbeddedBitChat.encodePMForNostrNoRecipient(
+                    content = "hello while backgrounded",
+                    messageID = "nostr-bg-1"
+                )
+            ),
+            sender = sender,
+            recipient = recipient,
+            rumorCreatedAt = now - 30,
+            giftWrapCreatedAt = now - 5
+        )
+
+        handler.onGiftWrap(giftWrap, "", recipient)
+        waitForMessage(state, "nostr-bg-1")
+        kotlinx.coroutines.runBlocking {
+            withTimeout(5_000) {
+                while (notified.isEmpty()) delay(10)
+            }
+        }
+
+        assertEquals(listOf("nostr-bg-1"), notified)
+    }
+
     private fun handlerWithContactNames(
         state: ChatState,
+        isAppInBackground: () -> Boolean = { false },
+        onNotifyPrivateMessage: (String, String, com.bitchat.android.model.BitchatMessage) -> Unit = { _, _, _ -> },
         contactName: (String) -> String?
     ): NostrDirectMessageHandler {
         val application = RuntimeEnvironment.getApplication()
@@ -440,7 +642,8 @@ class NostrDirectMessageHandlerTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate>(),
+                strings = EnglishStrings
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -448,7 +651,9 @@ class NostrDirectMessageHandlerTest {
             dataManager = dataManager,
             seenStoreProvider = { seenStore },
             contactNameProvider = contactName,
-            nostrTransportProvider = { mock<NostrTransport>() }
+            nostrTransportProvider = { mock<NostrTransport>() },
+            isAppInBackground = isAppInBackground,
+            onNotifyPrivateMessage = onNotifyPrivateMessage
         )
     }
 

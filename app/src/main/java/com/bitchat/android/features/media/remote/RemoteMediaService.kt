@@ -9,6 +9,10 @@ import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.RemoteMediaException.Reason
+import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -37,7 +41,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Date
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** Progress of fetching one received file. A message without a state has not been asked for. */
@@ -46,8 +50,25 @@ sealed interface RemoteMediaLoad {
     data class Failed(@param:StringRes val messageRes: Int) : RemoteMediaLoad
 }
 
+/** The part of private groups that sending media to them needs. */
+interface GroupMediaRoute {
+    fun isMember(conversationID: String): Boolean
+
+    /**
+     * Sends [content] as the message [messageID], which the conversation already shows, and keeps
+     * its delivery status current. Returns false if the group cannot be sent to.
+     */
+    suspend fun send(
+        conversationID: String,
+        messageID: String,
+        content: String,
+        walkiePtt: WalkiePttPayload? = null
+    ): Boolean
+}
+
 /**
- * Photos and voice notes for contacts that are only reachable over the internet.
+ * Photos and voice notes for contacts that are only reachable over the internet, and voice notes
+ * for private groups.
  *
  * Nostr relays do not carry files, so the sender encrypts the file, uploads it to a public server
  * and sends a [RemoteMediaReference] through the ordinary private-message path. The receiver
@@ -61,7 +82,8 @@ class RemoteMediaService internal constructor(
     private val blossom: BlossomClient,
     private val router: () -> MessageRouter?,
     private val isTrustedSender: (peerID: String) -> Boolean,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val groups: GroupMediaRoute
 ) : InternetMediaSender {
 
     private val uploads = ConcurrentHashMap<String, Job>()
@@ -74,7 +96,7 @@ class RemoteMediaService internal constructor(
     // Sending
 
     override fun canReach(peerID: String): Boolean =
-        runCatching { router()?.canReachOverInternet(peerID) }.getOrNull() == true
+        if (GroupIds.isGroup(peerID)) groups.isMember(peerID) else runCatching { router()?.canReachOverInternet(peerID) }.getOrNull() == true
 
     override fun rejectionReason(file: BitchatFilePacket): String? {
         val isSupportedType = file.mimeType.startsWith("image/", ignoreCase = true) ||
@@ -92,6 +114,14 @@ class RemoteMediaService internal constructor(
         recipientNickname: String,
         messageID: String,
         file: BitchatFilePacket
+    ) = send(peerID, recipientNickname, messageID, file, null)
+
+    override fun send(
+        peerID: String,
+        recipientNickname: String,
+        messageID: String,
+        file: BitchatFilePacket,
+        walkieOptions: WalkieMediaSendOptions?
     ) {
         launchTracked(uploads, messageID) { job ->
             try {
@@ -99,19 +129,54 @@ class RemoteMediaService internal constructor(
                 // Taking the job out of the map is what decides a race with cancel().
                 if (!uploads.remove(messageID, job)) return@launchTracked
                 job.ensureActive()
+                if (GroupIds.isGroup(peerID)) {
+                    // The group reports the status itself: it knows whom the message reached.
+                    val sent = groups.send(
+                        peerID,
+                        messageID,
+                        reference.encode(),
+                        walkieOptions?.walkiePtt
+                    )
+                    if (!sent) throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
+                    return@launchTracked
+                }
                 val sent = router()?.sendOverInternet(
                     reference.encode(), peerID, recipientNickname, messageID
                 ) == true
                 if (!sent) throw RemoteMediaException(Reason.RECIPIENT_UNREACHABLE)
                 AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Sent)
             } catch (error: RemoteMediaException) {
-                reportSendFailure(peerID, messageID, error.reason)
+                onSendFailed(peerID, messageID, file, error.reason, walkieOptions)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 Log.e(TAG, "Remote media send failed: ${error.javaClass.simpleName}")
-                reportSendFailure(peerID, messageID, Reason.SERVER_UNREACHABLE)
+                onSendFailed(peerID, messageID, file, Reason.SERVER_UNREACHABLE, walkieOptions)
             }
+        }
+    }
+
+    private fun onSendFailed(
+        peerID: String,
+        messageID: String,
+        file: BitchatFilePacket,
+        reason: Reason,
+        walkieOptions: WalkieMediaSendOptions?
+    ) {
+        // Makes room first: showing the failure lets the user send the same message again.
+        uploads.remove(messageID)
+        val heardLiveOverMesh = walkieOptions?.streamedLiveOverMesh
+            ?: (LiveVoiceManager.burstIDFromVoiceFileName(file.fileName) != null)
+        when {
+            !GroupIds.isGroup(peerID) -> reportSendFailure(peerID, messageID, reason)
+            // Leaving a group deletes its conversation, and an explanation would bring it back.
+            !groups.isMember(peerID) -> AppStateStore.updatePrivateMessageStatus(
+                messageID, DeliveryStatus.Failed(context.getString(reason.messageRes))
+            )
+            // Off the grid nothing can be uploaded, but the members in range heard it live.
+            heardLiveOverMesh ->
+                AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Sent)
+            else -> reportSendFailure(peerID, messageID, reason)
         }
     }
 
@@ -145,10 +210,8 @@ class RemoteMediaService internal constructor(
         AppStateStore.updatePrivateMessageStatus(messageID, DeliveryStatus.Failed(explanation))
         AppStateStore.addPrivateMessage(
             peerID = peerID,
-            msg = BitchatMessage(
-                sender = "system",
+            msg = BitchatMessage.appNotice(
                 content = context.getString(R.string.remote_media_not_sent, explanation),
-                timestamp = Date(),
                 isPrivate = true,
                 senderPeerID = peerID
             ),
@@ -177,27 +240,117 @@ class RemoteMediaService internal constructor(
         }
     }
 
+    /**
+     * Fetches and decrypts a group walkie-talkie audio clip for immediate playback.
+     *
+     * Allowed when [allowGroupMemberWithoutFavorite] is true (explicitly tuned to the group in
+     * walkie-talkie) or when [isTrustedSender] approves the sender. Joins any in-flight download
+     * for [message] or returns the already-saved local file without double-downloading.
+     */
+    fun loadForWalkie(
+        message: BitchatMessage,
+        allowGroupMemberWithoutFavorite: Boolean,
+        onReady: (File?) -> Unit
+    ) {
+        if (message.type != BitchatMessageType.Audio) {
+            onReady(null)
+            return
+        }
+        val reference = message.remoteMedia
+        if (reference == null) {
+            val existing = findLocalMediaFile(message.id)
+                ?: File(message.content).takeIf { it.isFile }
+            onReady(existing)
+            return
+        }
+        if (reference.messageType != BitchatMessageType.Audio) {
+            onReady(null)
+            return
+        }
+        scope.launch {
+            var delivered = false
+            try {
+                findLocalMediaFile(message.id)?.let { local ->
+                    delivered = true
+                    onReady(local)
+                    return@launch
+                }
+                val isAllowed = allowGroupMemberWithoutFavorite || run {
+                    val sender = message.senderPeerID ?: return@run false
+                    try {
+                        isTrustedSender(sender)
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not check sender trust: ${error.javaClass.simpleName}")
+                        false
+                    }
+                }
+                if (!isAllowed) {
+                    delivered = true
+                    onReady(null)
+                    return@launch
+                }
+                findLocalMediaFile(message.id)?.let { local ->
+                    delivered = true
+                    onReady(local)
+                    return@launch
+                }
+                val job = ensureDownloadJob(message.id, reference)
+                job.join()
+                val file = findLocalMediaFile(message.id)
+                delivered = true
+                onReady(file)
+            } finally {
+                if (!delivered) {
+                    onReady(null)
+                }
+            }
+        }
+    }
+
     fun load(message: BitchatMessage) {
         val reference = message.remoteMedia ?: return
-        launchTracked(downloads, message.id) {
-            _loads.update { it + (message.id to RemoteMediaLoad.Loading) }
+        ensureDownloadJob(message.id, reference)
+    }
+
+    private fun ensureDownloadJob(messageID: String, reference: RemoteMediaReference): Job {
+        lateinit var job: Job
+        job = scope.launch(start = CoroutineStart.LAZY) {
+            _loads.update { it + (messageID to RemoteMediaLoad.Loading) }
             val failure = try {
-                download(reference, message.id)
+                download(reference, messageID)
                 null
             } catch (error: RemoteMediaException) {
                 error.reason
             } catch (error: CancellationException) {
-                _loads.update { it - message.id }
+                _loads.update { it - messageID }
                 throw error
             } catch (error: Exception) {
                 Log.e(TAG, "Remote media download failed: ${error.javaClass.simpleName}")
                 Reason.STORAGE
             }
             _loads.update {
-                if (failure == null) it - message.id
-                else it + (message.id to RemoteMediaLoad.Failed(failure.messageRes))
+                if (failure == null) it - messageID
+                else it + (messageID to RemoteMediaLoad.Failed(failure.messageRes))
             }
         }
+        val existing = downloads.putIfAbsent(messageID, job)
+        if (existing != null) {
+            job.cancel()
+            return existing
+        }
+        job.invokeOnCompletion { downloads.remove(messageID, job) }
+        job.start()
+        return job
+    }
+
+    private fun findLocalMediaFile(messageID: String): File? {
+        val stored = AppStateStore.privateMessages.value.values
+            .asSequence()
+            .flatten()
+            .firstOrNull { it.id == messageID }
+            ?: return null
+        if (stored.remoteMedia != null) return null
+        return File(stored.content).takeIf { it.isFile }
     }
 
     private suspend fun download(reference: RemoteMediaReference, messageID: String) {
@@ -295,7 +448,20 @@ class RemoteMediaService internal constructor(
                             SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
                                 Log.e(TAG, "Remote media task failed: ${error.javaClass.simpleName}")
                             }
-                        )
+                        ),
+                        groups = object : GroupMediaRoute {
+                            private val runtime get() = GroupRuntime.getInstance(appContext)
+
+                            override fun isMember(conversationID: String) =
+                                runtime.isMember(conversationID)
+
+                            override suspend fun send(
+                                conversationID: String,
+                                messageID: String,
+                                content: String,
+                                walkiePtt: WalkiePttPayload?
+                            ) = runtime.sendPrepared(messageID, content, conversationID, walkiePtt)
+                        }
                     )
                 }.also { instance = it }
             }

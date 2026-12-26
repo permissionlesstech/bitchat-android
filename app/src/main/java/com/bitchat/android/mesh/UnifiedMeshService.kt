@@ -5,6 +5,7 @@ import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.CoroutineScope
@@ -31,12 +32,20 @@ class UnifiedMeshService(
 ) : MeshService, BluetoothMeshDelegate {
 
     companion object {
+        private const val WIFI_LIVE_PACKET_BUDGET = 300
         private const val TAG = "UnifiedMeshService"
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val powerManager = PowerManager.getInstance(context.applicationContext)
     private var announcementJob: Job? = null
+
+    init {
+        // Viewers answer the streamer over whichever transport this service would stream on.
+        LiveVideoIngress.feedback = { streamerPeerID, isPrivate, payload ->
+            sendVideoFeedback(streamerPeerID, isPrivate, payload)
+        }
+    }
 
     override val myPeerID: String
         get() = bluetooth.myPeerID
@@ -167,11 +176,17 @@ class UnifiedMeshService(
         }
     }
 
-    override fun broadcastGroupMessage(payload: ByteArray) {
+    override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) {
         when {
-            isBleEnabled() -> bluetooth.broadcastGroupMessage(payload)
-            else -> wifiService()?.broadcastGroupMessage(payload)
+            isBleEnabled() -> bluetooth.broadcastGroupMessage(payload, recordForGossip)
+            else -> wifiService()?.broadcastGroupMessage(payload, recordForGossip)
         }
+    }
+
+    override fun sendBoardPayload(payload: ByteArray): Boolean {
+        // Without a transport the notice is still kept, and spreads once there is one.
+        val wifi = if (isBleEnabled()) null else wifiService()
+        return wifi?.sendBoardPayload(payload) ?: bluetooth.sendBoardPayload(payload)
     }
 
     override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean {
@@ -192,6 +207,8 @@ class UnifiedMeshService(
         when {
             isBleEnabled() -> bluetooth.sendFileBroadcast(file)
             else -> wifiService()?.sendFileBroadcast(file)
+                // There is no mesh at all to keep it, so it has to be sent again.
+                ?: file.encode()?.let { TransferProgressManager.fail(MeshPacketUtils.sha256Hex(it)) }
         }
     }
 
@@ -219,6 +236,83 @@ class UnifiedMeshService(
             isBleConnected(recipientPeerID) || (isBleEnabled() && !isWifiConnected(recipientPeerID)) ->
                 bluetooth.sendVoiceFrame(recipientPeerID, payload)
             else -> wifiService()?.sendVoiceFrame(recipientPeerID, payload)
+        }
+    }
+
+    override fun liveSendBacklog(): Int = liveSendBacklog(null)
+
+    override fun liveSendBacklog(recipientPeerID: String?): Int {
+        return if (shouldUseWifiForLiveVideo(recipientPeerID)) {
+            wifiService()?.liveSendBacklog(recipientPeerID) ?: 0
+        } else if (isBleEnabled()) {
+            bluetooth.liveSendBacklog()
+        } else {
+            wifiService()?.liveSendBacklog(recipientPeerID) ?: 0
+        }
+    }
+
+    override fun liveSendPacketBudget(recipientPeerID: String?): Int {
+        // Mirrors sendVideoFrame's route choice: prefer Wi-Fi Aware when ready (an order of magnitude more room).
+        return if (shouldUseWifiForLiveVideo(recipientPeerID)) {
+            WIFI_LIVE_PACKET_BUDGET
+        } else if (isBleEnabled()) {
+            bluetooth.liveSendPacketBudget(recipientPeerID)
+        } else {
+            WIFI_LIVE_PACKET_BUDGET
+        }
+    }
+
+    override fun sendVideoFrame(recipientPeerID: String?, payload: ByteArray) {
+        if (recipientPeerID == null) {
+            when {
+                shouldUseWifiForLiveVideo(null) -> wifiService()?.sendVideoFrame(null, payload)
+                isBleEnabled() -> bluetooth.sendVideoFrame(null, payload)
+                else -> wifiService()?.sendVideoFrame(null, payload)
+            }
+            return
+        }
+        when {
+            isWifiReady(recipientPeerID) -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+            isBleReady(recipientPeerID) -> bluetooth.sendVideoFrame(recipientPeerID, payload)
+            isWifiConnected(recipientPeerID) -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+            isBleConnected(recipientPeerID) || isBleEnabled() ->
+                bluetooth.sendVideoFrame(recipientPeerID, payload)
+            else -> wifiService()?.sendVideoFrame(recipientPeerID, payload)
+        }
+    }
+
+    override fun sendVideoFeedback(streamerPeerID: String, isPrivate: Boolean, payload: ByteArray) {
+        if (isPrivate) {
+            // The report rides the same Noise session the stream does.
+            when {
+                isWifiReady(streamerPeerID) -> wifiService()?.sendVideoFeedback(streamerPeerID, true, payload)
+                isBleReady(streamerPeerID) -> bluetooth.sendVideoFeedback(streamerPeerID, true, payload)
+                isWifiConnected(streamerPeerID) -> wifiService()?.sendVideoFeedback(streamerPeerID, true, payload)
+                else -> bluetooth.sendVideoFeedback(streamerPeerID, true, payload)
+            }
+            return
+        }
+        when {
+            shouldUseWifiForLiveVideo(null) -> wifiService()?.sendVideoFeedback(streamerPeerID, false, payload)
+            isBleEnabled() -> bluetooth.sendVideoFeedback(streamerPeerID, false, payload)
+            else -> wifiService()?.sendVideoFeedback(streamerPeerID, false, payload)
+        }
+    }
+
+    private fun shouldUseWifiForLiveVideo(recipientPeerID: String?): Boolean {
+        return if (recipientPeerID == null) {
+            hasWifiConnectedPeers() || !isBleEnabled()
+        } else {
+            isWifiReady(recipientPeerID) || (!isBleReady(recipientPeerID) && isWifiConnected(recipientPeerID))
+        }
+    }
+
+    private fun hasWifiConnectedPeers(): Boolean {
+        return try {
+            val wifi = wifiService() ?: return false
+            wifi.getActivePeerCount() > 0
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -315,8 +409,8 @@ class UnifiedMeshService(
 
     override fun initiateNoiseHandshake(peerID: String) {
         when {
-            isBleConnected(peerID) -> bluetooth.initiateNoiseHandshake(peerID)
             isWifiConnected(peerID) -> wifiService()?.initiateNoiseHandshake(peerID)
+            isBleConnected(peerID) -> bluetooth.initiateNoiseHandshake(peerID)
             isBleEnabled() -> bluetooth.initiateNoiseHandshake(peerID)
             else -> wifiService()?.initiateNoiseHandshake(peerID)
         }
@@ -330,14 +424,19 @@ class UnifiedMeshService(
     override fun getPeerInfo(peerID: String): PeerInfo? {
         val ble = try { bluetooth.getPeerInfo(peerID) } catch (_: Exception) { null }
         val wifi = try { wifiService()?.getPeerInfo(peerID) } catch (_: Exception) { null }
-        return when {
-            ble?.isConnected == true && hasEstablishedSessionOnBluetooth(peerID) -> ble
-            wifi?.isConnected == true && wifiService()?.hasEstablishedSession(peerID) == true -> wifi
-            ble?.isConnected == true -> ble
-            wifi?.isConnected == true -> wifi
-            else -> ble ?: wifi
+        val (primary, secondary) = when {
+            ble?.isConnected == true && hasEstablishedSessionOnBluetooth(peerID) -> ble to wifi
+            wifi?.isConnected == true && wifiService()?.hasEstablishedSession(peerID) == true -> wifi to ble
+            ble?.isConnected == true -> ble to wifi
+            wifi?.isConnected == true -> wifi to ble
+            else -> (ble ?: wifi) to (if (ble != null) wifi else null)
         }
+        return mergeTransportPeerInfo(primary, secondary)
     }
+
+    override fun getHistoricalPeerInfo(peerID: String): PeerInfo? =
+        try { bluetooth.getHistoricalPeerInfo(peerID) } catch (_: Exception) { null }
+            ?: try { wifiService()?.getHistoricalPeerInfo(peerID) } catch (_: Exception) { null }
 
     override fun updatePeerInfo(
         peerID: String,
@@ -420,8 +519,12 @@ class UnifiedMeshService(
     }
 
     override fun clearAllInternalData() {
+        announcementJob?.cancel()
+        announcementJob = null
+        delegate = null
+        try { WifiAwareController.stopForPanic() } catch (_: Exception) { }
         try { bluetooth.clearAllInternalData() } catch (_: Exception) { }
-        try { wifiService()?.clearAllInternalData() } catch (_: Exception) { }
+        try { com.bitchat.android.service.MeshServiceHolder.clearForPanic() } catch (_: Exception) { }
     }
 
     override fun clearAllEncryptionData(): Boolean {
@@ -492,9 +595,9 @@ class UnifiedMeshService(
 
     private fun isBleEnabled(): Boolean {
         return try {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().bleEnabled.value
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
         } catch (_: Exception) {
-            try { com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
+            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
         }
     }
 
@@ -522,4 +625,81 @@ class UnifiedMeshService(
     private fun hasEstablishedSessionOnBluetooth(peerID: String): Boolean {
         return try { bluetooth.hasEstablishedSession(peerID) } catch (_: Exception) { false }
     }
+}
+
+/**
+ * Reconciles peer state across BLE and Wi-Fi Aware when both transports know the same peer.
+ *
+ * [primary] keeps ownership of static/Noise-authenticated capabilities and connection preference.
+ * When [secondary] is connected and holds a verified announcement proving the exact same Noise
+ * and Ed25519 keys, fresher dynamic bridge/gateway state (GATEWAY | BRIDGE bits and TLV 0x06
+ * rendezvous cell) is folded into the returned [PeerInfo] so neither transport silently hides
+ * runtime bridge/gateway toggles.
+ */
+internal fun mergeTransportPeerInfo(primary: PeerInfo?, secondary: PeerInfo?): PeerInfo? {
+    if (primary == null) return secondary
+    if (secondary == null || !secondary.isConnected || !secondary.hasVerifiedAnnouncement) {
+        return primary
+    }
+    val primaryNoise = primary.noisePublicKey
+    val secondaryNoise = secondary.noisePublicKey
+    val primarySigning = primary.signingPublicKey
+    val secondarySigning = secondary.signingPublicKey
+    val sameVerifiedIdentity =
+        primaryNoise != null && secondaryNoise != null && primaryNoise.contentEquals(secondaryNoise) &&
+            primarySigning != null && secondarySigning != null && primarySigning.contentEquals(secondarySigning)
+    if (!sameVerifiedIdentity) return primary
+
+    // Primary only has Noise PEER_STATE so far, while secondary already verified a matching ANNOUNCE.
+    if (!primary.hasVerifiedAnnouncement) {
+        val primaryCaps = primary.capabilities
+        val secondaryCaps = secondary.capabilities
+        val mergedCaps = when {
+            primaryCaps == null && secondaryCaps == null -> null
+            else -> (primaryCaps ?: PeerCapabilities.NONE)
+                .withDynamicRuntimeFrom(secondaryCaps)
+        }
+        return primary.copy(
+            nickname = if (primary.isVerifiedNickname) primary.nickname else secondary.nickname,
+            isVerifiedNickname = primary.isVerifiedNickname || secondary.isVerifiedNickname,
+            capabilities = mergedCaps,
+            hasVerifiedAnnouncement = true,
+            verifiedAnnouncementNoisePublicKey = secondary.verifiedAnnouncementNoisePublicKey?.copyOf(),
+            bridgeGeohash = secondary.bridgeGeohash,
+            verifiedAnnouncementAtMs = secondary.verifiedAnnouncementAtMs
+        )
+    }
+
+    // Both transports have verified announcements for the same identity: prefer the fresher
+    // announcement's dynamic runtime bridge/gateway bits and rendezvous cell (supports both ON and OFF).
+    if (secondary.verifiedAnnouncementAtMs > primary.verifiedAnnouncementAtMs) {
+        val primaryCaps = primary.capabilities
+        val secondaryCaps = secondary.capabilities
+        val mergedCaps = when {
+            primaryCaps == null && secondaryCaps == null -> null
+            else -> (primaryCaps ?: PeerCapabilities.NONE)
+                .replacingDynamicRuntimeFrom(secondaryCaps)
+        }
+        return primary.copy(
+            capabilities = mergedCaps,
+            bridgeGeohash = secondary.bridgeGeohash,
+            verifiedAnnouncementAtMs = secondary.verifiedAnnouncementAtMs
+        )
+    }
+
+    // Equal/unset timestamps (e.g. legacy callers): preserve dynamic runtime bits and cell if primary lacks them.
+    if (primary.verifiedAnnouncementAtMs == 0L && secondary.verifiedAnnouncementAtMs == 0L) {
+        val primaryCaps = primary.capabilities
+        val mergedCaps = primaryCaps?.withDynamicRuntimeFrom(secondary.capabilities)
+            ?: secondary.capabilities
+        val mergedCell = primary.bridgeGeohash ?: secondary.bridgeGeohash
+        if (mergedCaps != primaryCaps || mergedCell != primary.bridgeGeohash) {
+            return primary.copy(
+                capabilities = mergedCaps,
+                bridgeGeohash = mergedCell
+            )
+        }
+    }
+
+    return primary
 }

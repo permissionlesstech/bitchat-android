@@ -3,7 +3,7 @@ package com.bitchat.android.nostr
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.geohash.Geohash
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
