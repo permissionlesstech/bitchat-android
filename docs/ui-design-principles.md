@@ -57,7 +57,7 @@ words are the loudest thing. It ships in two styles, **Paper** and **Matrix**, e
 layouts are identical in all four; only tokens differ. Never write a hex value in a screen, and never
 branch on the mode: if two styles must differ, that is a token, or a material derived from the palette in
 one place (`WalkieDeckColors`). Fixed black and white are only for `Darkroom` and QR codes. The watch
-does not use this palette (section 9).
+has one theme, dark Paper on true black (section 9).
 
 The styles must be told apart at a glance. Paper is **stationery**: warm neutrals, ink-black actions,
 flat instruments, no glow, green only for success. Matrix is **lit hardware**: green actions, links
@@ -473,8 +473,18 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
 
 ## 9. Watch
 
-- Its own theme: true black, `BitchatWearColorScheme`, Geist Mono for everything (body 13/17, time
-  10/12). No paper, no shadows, no light theme.
+- One theme: `WearPaperPalette`, the phone's dark Paper on a true black page. No Matrix, no light theme,
+  no shadows and no hairlines around cards. Take colours from `LocalPaperPalette`; Wear Material's
+  `primary` is ink, as on the phone.
+- Sans to read (`MessageBodyStyle` 14/18, names 13/15 SemiBold), mono for times, counts, durations and
+  codes (`TimestampStyle` 10/12, `MonoValueStyle` 12/16).
+- **No bubbles in a chat**: lines on black hold more. The name, its dot and the time stand above the first
+  message of a run (`MessageRuns`, the same rule as on the phone), the rest follow without them.
+- `PaperIcons` like the phone. Marks of 11 to 14 beside text come from `WearGlyphs`, with a heavier
+  stroke.
+- **Large areas stay dark at rest.** The walkie-talkie's key is a `card` disc, not a bright one, because
+  its screen stays on. Red fills it, and the microphone of a voice note, only while on air.
+- **Canceling takes the red away**: the disc empties around a large cross and the rest turns grey.
 - The same meaning of colours, the same people's hues and the same motion rule. Use `WearReveal`,
   `WearSwap` and `wearTween`, which respect the watch's reduced motion.
 - Use Wear Material: `TransformingLazyColumn`, `EdgeButton`, rows of equal height. Keep its shape-aware

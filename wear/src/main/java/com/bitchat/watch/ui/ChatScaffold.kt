@@ -56,9 +56,10 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.model.ReactionAggregator
+import com.bitchat.android.ui.MessageRuns
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -330,7 +331,7 @@ private fun ChatBody(
     actionBar: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val context = LocalContext.current
     val transformationSpec = rememberTransformationSpec()
     val isScreenRound = LocalConfiguration.current.isScreenRound
@@ -497,7 +498,7 @@ private fun ChatBody(
                             Text(
                                 text = it,
                                 style = ChatVisualTokens.SystemActionStyle,
-                                color = palette.textTertiary,
+                                color = palette.inkFaint,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -511,6 +512,7 @@ private fun ChatBody(
                         reactions = reactions[message.id].orEmpty(),
                         myPeerID = myPeerID,
                         onOpenImage = onOpenImage,
+                        startsRun = !MessageRuns.isContinuation(messages.getOrNull(index - 1), message),
                         animateAppear = animateAppear,
                         modifier = Modifier
                             // MessageItem fades in by itself, together with its slide.

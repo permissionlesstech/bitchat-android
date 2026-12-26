@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,8 +64,8 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.animatePaperColorAsState
+import com.bitchat.android.ui.theme.avatarWash
 import com.bitchat.android.ui.theme.colorForPeer
-import java.text.BreakIterator
 
 internal val PeerAvatarBadgeSize = 18.dp
 internal val PeerAvatarSize = 44.dp
@@ -263,10 +262,6 @@ private fun GroupMosaic(members: List<AvatarMember>, size: Dp) {
     }
 }
 
-/** An identity colour thinned to a wash on the card. */
-internal fun avatarWash(color: Color, palette: PaperPalette): Color =
-    color.copy(alpha = if (palette.isDark) 0.24f else 0.14f).compositeOver(palette.card)
-
 @Composable
 private fun AvatarInitial(name: String, color: Color, size: Dp) {
     val initial = remember(name) { avatarInitial(name) }
@@ -303,17 +298,6 @@ internal fun groupAvatarMembers(
 /** The colour a member has in the group's chat. */
 internal fun groupMemberColor(fingerprint: String, palette: PaperPalette): Color =
     colorForPeer(PeerIdentity.fingerprint(fingerprint), palette)
-
-/** The first character as people see it, so that a leading emoji stays whole. */
-internal fun avatarInitial(name: String): String {
-    val trimmed = name.trim()
-    if (trimmed.isEmpty()) return "#"
-    val boundaries = BreakIterator.getCharacterInstance()
-    boundaries.setText(trimmed)
-    boundaries.first()
-    val end = boundaries.next()
-    return trimmed.substring(0, if (end == BreakIterator.DONE) trimmed.length else end).uppercase()
-}
 
 /** A small card-coloured button that holds one status glyph on the edge of an avatar. */
 @Composable

@@ -798,6 +798,19 @@ object PaperIcons {
             "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2Z",
         )
     }
+    val Keyboard: ImageVector by line("Keyboard") {
+        listOf(
+            "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2Z",
+            "M10 8h.01",
+            "M12 12h.01",
+            "M14 8h.01",
+            "M16 12h.01",
+            "M18 8h.01",
+            "M6 8h.01",
+            "M7 16h10",
+            "M8 12h.01",
+        )
+    }
     val Mic: ImageVector by line("Mic") {
         listOf(
             "M12 19v3",
@@ -988,7 +1001,7 @@ object PaperIcons {
  * large one drawn at list weight looks heavy beside the text; heroes and empty states use a lighter
  * cut. Solid shapes are unaffected.
  */
-internal fun ImageVector.withStrokeScale(factor: Float): ImageVector =
+fun ImageVector.withStrokeScale(factor: Float): ImageVector =
     ImageVector.Builder(
         name = "$name@$factor",
         defaultWidth = defaultWidth,
