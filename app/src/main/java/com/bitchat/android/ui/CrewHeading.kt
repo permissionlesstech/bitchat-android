@@ -54,6 +54,27 @@ internal object CrewHeading {
         normalize(bearing.toFloat() - (heading ?: 0f))
 }
 
+/** Turns raw compass readings into the headings that are worth showing. */
+internal class CrewHeadingFilter {
+    /** Follows every reading, including steps too small to show. */
+    private var smoothed: Float? = null
+    private var shown: Float? = null
+
+    /** The heading to show after [reading], or null when what is on screen can stay. */
+    fun next(reading: Float): Float? {
+        val next = CrewHeading.smooth(smoothed, reading)
+        smoothed = next
+        val previous = shown
+        if (previous != null &&
+            abs(CrewHeading.shortestTurn(previous, next)) < CrewHeading.MIN_CHANGE_DEGREES
+        ) {
+            return null
+        }
+        shown = next
+        return next
+    }
+}
+
 /**
  * How far the radar and its arrows are turned, 0 being north up. Follows the compass at once while
  * it runs, but eases the shortest way round where that starts or ends.
@@ -133,7 +154,8 @@ internal fun rememberDeviceHeading(
         val remapped = FloatArray(9)
         val orientation = FloatArray(3)
         val listener = object : SensorEventListener {
-            private var heading: Float? = null
+            private val filter = CrewHeadingFilter()
+            private var started = false
 
             override fun onSensorChanged(event: SensorEvent) {
                 SensorManager.getRotationMatrixFromVector(rotation, event.values)
@@ -147,14 +169,12 @@ internal fun rememberDeviceHeading(
                 SensorManager.remapCoordinateSystem(rotation, axisX, axisY, remapped)
                 SensorManager.getOrientation(remapped, orientation)
                 val reading = Math.toDegrees(orientation[0].toDouble()).toFloat() + declination.value
-                val previous = heading
-                val next = CrewHeading.smooth(previous, reading)
-                if (previous == null) {
-                    heading = next
-                    turn.easeTo(next)
-                } else if (abs(CrewHeading.shortestTurn(previous, next)) >= CrewHeading.MIN_CHANGE_DEGREES) {
-                    heading = next
+                val next = filter.next(reading) ?: return
+                if (started) {
                     turn.follow(next)
+                } else {
+                    started = true
+                    turn.easeTo(next)
                 }
             }
 
