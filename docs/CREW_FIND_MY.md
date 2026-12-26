@@ -261,7 +261,8 @@ still there after a restart. Leaving the crew or a panic wipe deletes them.
 Known limits of the Android prototype: with the screen off for long, Android may stretch the minute
 between beacons. With "Run in background" turned off, the app sends none while it is closed, like
 everything else on the mesh. After a start in the background the app may not read the location until it is opened;
-beacons still go out, without one. It has not been tried on physical devices yet.
+beacons still go out, without one. It was tried on two phones and a watch, but range, battery use and
+deep doze were not measured.
 
 ## Test vectors
 
