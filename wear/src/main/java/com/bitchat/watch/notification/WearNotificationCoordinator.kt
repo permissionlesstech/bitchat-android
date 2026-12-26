@@ -13,7 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.ui.NotificationTextUtils
+import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.watch.MainActivity
 import com.bitchat.watch.R
 import com.bitchat.watch.ui.WearChatState
@@ -69,7 +69,7 @@ class WearNotificationCoordinator private constructor(context: Context) {
     ) {
         val shouldNotify = WearNotificationPolicy.shouldNotifyPrivateMessage(
             senderPeerID = senderPeerID,
-            senderIsSystem = message.sender == "system",
+            isAppNotice = message.isAppNotice,
             appInForeground = WearChatState.appInForeground,
             openDmPeer = WearChatState.openDmPeer
         )

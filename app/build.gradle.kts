@@ -4,6 +4,9 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
 }
 
 // Opt-in instrumentation of the minified variant; production release signing is unchanged.
@@ -121,6 +124,10 @@ android {
         buildConfig = true
     }
     packaging {
+        jniLibs {
+            // Required for 16 KB page-size alignment on Android 15+ / Google Play.
+            useLegacyPackaging = false
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -147,6 +154,11 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:domain"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:tor"))
+    implementation(project(":core:mesh"))
+
     // Core Android dependencies
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -162,10 +174,15 @@ dependencies {
     
     // Navigation
     implementation(libs.androidx.navigation.compose)
-    
-    // Permissions
-    implementation(libs.accompanist.permissions)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
+    // Dependency injection (Hilt)
+    implementation(libs.hilt.android)
+    implementation(libs.androidx.hilt.navigation.compose)
+    ksp(libs.hilt.compiler)
+    
     // QR
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)
@@ -212,6 +229,8 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     
     // Testing
+    testImplementation(testFixtures(project(":core:mesh")))
+    testImplementation(libs.androidx.lifecycle.runtime.testing)
     testImplementation(libs.bundles.testing)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
@@ -225,6 +244,9 @@ dependencies {
 // Robolectric resolves Android runtime jars itself (outside Gradle dependency resolution).
 // Its legacy repo1 endpoint rejects cold GitHub-hosted runners with HTTP 403.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    // Robolectric keeps every Android version it has run in memory. The tests need more than
+    // Gradle's 512 MB, and near that limit they are slow enough to run into their timeouts.
+    maxHeapSize = "2g"
     systemProperty(
         "robolectric.dependency.repo.url",
         "https://repo.maven.apache.org/maven2"

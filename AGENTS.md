@@ -53,16 +53,18 @@ with a specific destination.
 
 ## Project Structure & Architecture
 
-`app/` is the Kotlin/Compose phone client; its main packages cover UI, services,
-BLE/Wi-Fi mesh, protocol, Noise/crypto, identity, Nostr, geohash, and media.
-`wear/` is the Wear OS client. Module resources live in `src/main/`
-and JVM tests in `src/test/`. Specifications are in `docs/`; tooling is in
-`tools/`.
+`app/` is the Kotlin/Compose phone client; its main packages cover UI,
+Navigation 3, Hilt DI, services, BLE/Wi-Fi mesh, Nostr, geohash, private groups,
+and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
+`:core:domain` (models & message identities), `:core:designsystem` (palette,
+peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and `:core:mesh`
+(shared protocol, Noise/crypto, identity, sync, favorites, spam, BLE mesh core,
+panic sandbox wipe, and conversation persistence). Shared Gradle conventions
+live in `build-logic/`. Module resources live in `src/main/` and JVM tests in
+`src/test/`. Specifications are in `docs/`; tooling is in `tools/`.
 
-`app/` is the source of truth for shared mesh/protocol code.
-`syncSharedAppSources` generates `wear/build/sharedSrc` from the include list
-in `wear/build.gradle.kts`. Extend that list; never copy shared
-Kotlin into `wear/src/` or edit generated `build/` content.
+Both `:app` and `:wear` depend directly on `:core:domain`, `:core:designsystem`,
+and `:core:mesh`; never copy shared Kotlin into `wear/src/`.
 
 ## Build, Test & Development Commands
 
@@ -76,7 +78,7 @@ Use JDK 21 and the Android SDK versions in `gradle/libs.versions.toml`.
 tools/arti-build/verify-checksums.sh
 ```
 
-CI runs `testDebugUnitTest lintDebug`; instrumented tests require a device.
+CI runs `testDebugUnitTest lintDebug`; instrumented tests require a device or emulator.
 Follow `docs/reproducible-builds.md` and `docs/maintainer-release-guide.md` for
 dependency and release work.
 
@@ -90,6 +92,16 @@ structured coroutines and suspend I/O, and never block the main thread.
 Protocol and security changes must remain fail-closed and cross-client
 compatible. Update the relevant specification and golden-vector tests.
 
+## UI & UX
+
+Read `docs/ui-design-principles.md` before you design, write, change or review
+anything a person sees, touches, hears or feels on phone or watch: screens,
+components, colors, icons, texts, gestures, haptics, animations and custom
+canvases. Its first table says which sections a task needs; its last section is
+the checklist to pass before a pull request. The behavior of each existing
+screen is in `docs/soft-paper-design.md`. When a rule or a screen changes,
+update the matching document in the same change.
+
 ## Testing & Physical Mesh Lab
 
 Tests use JUnit 4, Robolectric, Mockito, and coroutine test utilities. Name files
@@ -97,21 +109,17 @@ Tests use JUnit 4, Robolectric, Mockito, and coroutine test utilities. Name file
 relays, live user data, and nondeterministic completion. See
 `docs/testing-conventions.md`.
 
-Changes affecting discovery, routing, transports, Noise/crypto, identity,
-foreground-service power, messaging, transfers, packets, or fragmentation
-require Mesh Lab validation on physical devices. Debug-only hooks live in
-`app/src/debug/` and `wear/src/debug/`; never move them into release sources.
+Mesh Lab validation on physical devices is required only for changes touching
+hardware-dependent features—such as mesh discovery/routing, Bluetooth/BLE,
+Wi-Fi Aware, foreground-service radio/power behavior, or audio/Wear hardware.
+For non-hardware or internet-only features (e.g., Nostr, geohash, Tor, or UI),
+unit and emulator tests are recommended instead.
 
-```sh
-python3 tools/release_gate/mesh_lab.py setup \
-  --serial-a <device-a> --serial-b <device-b> --apk <debug-apk>
-python3 tools/release_gate/mesh_lab.py scenario all \
-  --serial-a <device-a> --serial-b <device-b> --out /tmp/mesh-evidence
-```
-
-For phone-to-watch interop, replace `--serial-b` with `--serial-watch` and add
-`--watch-apk`. Keep devices unlocked and awake. Follow the Mesh Lab appendix in
-`docs/release-gate-runbook.md`; raw evidence and logcat must remain local.
+Debug-only hooks live in `app/src/debug/` and `wear/src/debug/`; never move
+them into release sources. Follow the Mesh Lab appendix in
+`docs/release-gate-runbook.md` for `tools/release_gate/mesh_lab.py` setup,
+phone-to-watch interop, and scenarios; keep devices unlocked/awake and raw
+evidence/logcat local.
 
 ## Commits, Pull Requests & Privacy
 

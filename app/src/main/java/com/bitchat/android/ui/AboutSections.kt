@@ -1,64 +1,64 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperRow
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperBadge
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperSegmented
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.icon.BitChatIcon
-import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.PaperType
 
 /**
- * Building blocks for the redesigned About sheet.
+ * Building blocks for the About sheet, plus a few sheet primitives other sheets share.
  *
  * Kept in a separate file from [AboutSheet] because the sheet itself is mostly wiring for
- * preferences, whereas these are pure presentation.
+ * preferences, whereas these are pure presentation. Everything here is drawn with the Soft Paper
+ * kit: white cards on paper, ink for emphasis, mono only for labels and machine values.
  */
 
 /** Horizontal inset shared by every About section, so cards and labels align to one grid. */
-internal val AboutHorizontalPadding = 20.dp
+internal val AboutHorizontalPadding = PaperSpacing.Screen
 
 /** Card corner radius for grouped rows. */
-internal val AboutCardShape = RoundedCornerShape(16.dp)
+internal val AboutCardShape = PaperShapes.Card
 
 /** Leading icon column in settings-style sheet rows. */
 internal val SheetRowLeadingSlot = 22.dp
@@ -78,6 +78,9 @@ internal val SheetRowDividerInset = SheetRowHorizontal + SheetRowLeadingSlot + S
 /** Selection indicator sized for [SheetRowLeadingSlot]. */
 internal val SheetRowSelectedDot = 12.dp
 
+/** Inset for dividers between [PaperRow]s that carry a leading glyph. */
+internal val PaperRowDividerInset = PaperRowIconInset
+
 /**
  * Two top-level views of the sheet: what the app is and how to drive it, versus the knobs.
  */
@@ -89,23 +92,24 @@ enum class AboutTab {
 /**
  * Small uppercase section label, e.g. `SETTINGS`.
  *
- * Uppercasing happens here rather than in the string resource so translators supply natural
- * sentence case and locales without a case distinction are unaffected.
+ * Uppercasing happens in [MonoLabel] rather than in the string resource so translators supply
+ * natural sentence case and locales without a case distinction are unaffected.
  */
 @Composable
 internal fun AboutSectionLabel(
     text: String,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
-    Text(
-        text = text.uppercase(),
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.8.sp,
-        color = palette.textTertiary,
-        modifier = modifier.padding(start = AboutHorizontalPadding, top = 24.dp, bottom = 8.dp)
+    MonoLabel(
+        text = text,
+        color = LocalPaperPalette.current.sectionLabel,
+        style = PaperType.monoSection,
+        modifier = modifier.padding(
+            start = AboutHorizontalPadding + 6.dp,
+            end = AboutHorizontalPadding,
+            top = PaperSpacing.Group,
+            bottom = PaperSpacing.Label
+        )
     )
 }
 
@@ -119,7 +123,7 @@ internal fun SheetIconSectionHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
 
     Column(
         modifier = modifier
@@ -134,24 +138,20 @@ internal fun SheetIconSectionHeader(
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                tint = colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                tint = palette.ink,
+                modifier = Modifier.size(20.dp)
             )
             Text(
                 text = title,
-                fontSize = 17.sp,
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.primary
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.ink
             )
         }
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted
             )
         }
     }
@@ -160,76 +160,80 @@ internal fun SheetIconSectionHeader(
 /** Inset divider used inside grouped sheet cards (aligns with text column after the leading slot). */
 @Composable
 internal fun SheetCardDivider() {
-    val colorScheme = MaterialTheme.colorScheme
-    HorizontalDivider(
-        modifier = Modifier.padding(start = SheetRowDividerInset),
-        thickness = 1.dp,
-        color = colorScheme.outlineVariant
-    )
+    PaperDivider(startInset = SheetRowDividerInset)
 }
 
 /**
- * Centered app identity block: logo, wordmark, tagline, version.
+ * App identity card: the bare logo, the wordmark in sans, the tagline and the version
+ * as a quiet mono label.
  */
 @Composable
 internal fun AboutHero(
     versionName: String,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
-    Column(
+    PaperCard(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = AboutHorizontalPadding),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp)
     ) {
-        Icon(
-            imageVector = BitChatIcon,
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(64.dp)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(R.string.app_name),
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 40.sp,
-            // Monospace at display size leaves too much air between glyphs; pull it in slightly
-            // so the wordmark reads as a single unit.
-            letterSpacing = (-0.5).sp,
-            color = colorScheme.primary
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = stringResource(R.string.about_tagline),
-            fontFamily = BitchatFontFamily,
-            fontSize = 16.sp,
-            color = colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = stringResource(R.string.version_prefix, versionName),
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            color = palette.textTertiary
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Icon(
+                imageVector = BitChatIcon,
+                contentDescription = null,
+                tint = palette.action,
+                modifier = Modifier.size(52.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = PaperType.display.copy(
+                        fontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                        lineHeight = MaterialTheme.typography.headlineLarge.lineHeight
+                    ),
+                    color = palette.ink,
+                    maxLines = 1
+                )
+                Text(
+                    text = stringResource(R.string.about_tagline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.inkMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (versionName.isNotBlank()) {
+                // Version is a machine value: mono, set in a sunken pill. Not upper-cased, since
+                // `V1.2.3` reads worse than `v1.2.3`.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Top)
+                        .background(palette.sunken, PaperShapes.Chip)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.version_prefix, versionName),
+                        style = PaperType.monoLabel,
+                        color = palette.inkMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 
 /**
- * Two-up tab bar with a sliding underline indicator.
- *
- * The indicator animates its offset rather than cross-fading two static bars, which is what
- * makes the switch feel physically connected to the tap.
+ * Two-up switch between the Info and Settings views, drawn as a Soft Paper segmented track.
  */
 @Composable
 internal fun AboutTabBar(
@@ -237,174 +241,70 @@ internal fun AboutTabBar(
     onSelect: (AboutTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-
-    var rowWidth by remember { mutableStateOf(0.dp) }
-    val tabWidth = rowWidth / 2
-    val indicatorOffset by animateDpAsState(
-        targetValue = if (selected == AboutTab.Info) 0.dp else tabWidth,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "aboutTabIndicator"
-    )
-
-    Column(
+    val infoLabel = stringResource(R.string.about_tab_info)
+    val settingsLabel = stringResource(R.string.about_tab_settings)
+    PaperSegmented(
+        options = AboutTab.entries,
+        selected = selected,
+        onSelect = onSelect,
+        label = { tab ->
+            when (tab) {
+                AboutTab.Info -> infoLabel
+                AboutTab.Settings -> settingsLabel
+            }
+        },
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = AboutHorizontalPadding)
-            .onSizeChanged { size ->
-                rowWidth = with(density) { size.width.toDp() }
-            }
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            AboutTabLabel(
-                text = stringResource(R.string.about_tab_info),
-                isSelected = selected == AboutTab.Info,
-                onClick = { onSelect(AboutTab.Info) },
-                modifier = Modifier.weight(1f)
-            )
-            AboutTabLabel(
-                text = stringResource(R.string.about_tab_settings),
-                isSelected = selected == AboutTab.Settings,
-                onClick = { onSelect(AboutTab.Settings) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Box(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-            Box(
-                modifier = Modifier
-                    // Lambda overload: the offset is animated every frame, and the non-lambda
-                    // version would invalidate composition rather than just layout.
-                    .offset { IntOffset(x = indicatorOffset.roundToPx(), y = 0) }
-                    .width(tabWidth)
-                    .height(2.dp)
-                    .background(colorScheme.primary)
-            )
-        }
-    }
-}
-
-@Composable
-private fun AboutTabLabel(
-    text: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    val color by animateColorAsState(
-        targetValue = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-        label = "aboutTabLabelColor"
     )
-
-    Box(
-        modifier = modifier
-            .height(44.dp)
-            .clickable(onClickLabel = text) { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text.uppercase(),
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.8.sp,
-            color = color
-        )
-    }
 }
 
-/** One line of the "How To Use" list: an icon plus a single instruction. */
+/** A read-only row: a glyph, a title and an optional muted body that may wrap freely. */
 @Composable
-private fun AboutInstructionRow(
+private fun AboutReadingRow(
     @DrawableRes iconRes: Int,
-    text: String
+    title: String,
+    body: String? = null,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(22.dp)
-        )
-        Text(
-            text = text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = colorScheme.onSurface
-        )
-    }
+    // The rows of the settings next door, so the two tabs read as one page.
+    PaperRow(
+        title = title,
+        subtitle = body,
+        subtitleMaxLines = Int.MAX_VALUE,
+        leading = { PaperRowIcon(iconRes = iconRes) }
+    )
 }
 
 /**
- * The "How To Use" tab: a short, scannable list of the gestures that are not self-evident.
+ * The "How To Use" group: a short, scannable list of the gestures that are not self-evident.
  */
 @Composable
 internal fun AboutHowToUseSection(modifier: Modifier = Modifier) {
-    val colorScheme = MaterialTheme.colorScheme
+    val items = listOf(
+        R.drawable.ic_spec_person to R.string.about_howto_nickname,
+        R.drawable.ic_spec_globe to R.string.about_howto_channels,
+        R.drawable.ic_spec_chat_bubbles to R.string.about_howto_people,
+        R.drawable.ic_spec_bookmark_outline to R.string.about_howto_bookmark,
+        R.drawable.ic_spec_mention to R.string.about_howto_mention,
+        R.drawable.ic_spec_command to R.string.about_howto_commands,
+        R.drawable.ic_spec_panic to R.string.about_howto_panic,
+    )
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.about_how_to_use_heading),
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = colorScheme.primary,
-            modifier = Modifier.padding(
-                start = AboutHorizontalPadding,
-                top = 20.dp,
-                bottom = 8.dp
-            )
-        )
-
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_person,
-            text = stringResource(R.string.about_howto_nickname)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_globe,
-            text = stringResource(R.string.about_howto_channels)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_people,
-            text = stringResource(R.string.about_howto_people)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_bookmark_outline,
-            text = stringResource(R.string.about_howto_bookmark)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_mention,
-            text = stringResource(R.string.about_howto_mention)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_command,
-            text = stringResource(R.string.about_howto_commands)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_waveform,
-            text = stringResource(R.string.about_howto_panic)
-        )
+    PaperGroup(
+        modifier = modifier
+            .padding(horizontal = AboutHorizontalPadding)
+            .padding(top = PaperSpacing.Group),
+        title = stringResource(R.string.about_how_to_use_heading)
+    ) {
+        items.forEachIndexed { index, (icon, textRes) ->
+            if (index > 0) PaperDivider(startInset = PaperRowDividerInset)
+            AboutReadingRow(iconRes = icon, title = stringResource(textRes))
+        }
     }
 }
 
 /**
- * Capability list, laid out like [AboutHowToUseSection]: flat rows, no card surface or dividers.
+ * What the app is: four capabilities, each a glyph, a title and one explanatory line.
  */
 @Composable
 internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
@@ -431,89 +331,26 @@ internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
         ),
     )
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        features.forEach { (icon, titleRes, descRes) ->
-            AboutFeatureRow(
+    PaperCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = AboutHorizontalPadding)
+    ) {
+        features.forEachIndexed { index, (icon, titleRes, descRes) ->
+            if (index > 0) PaperDivider(startInset = PaperRowDividerInset)
+            AboutReadingRow(
                 iconRes = icon,
                 title = stringResource(titleRes),
-                subtitle = stringResource(descRes)
+                body = stringResource(descRes)
             )
         }
-    }
-}
-
-@Composable
-private fun AboutFeatureRow(
-    @DrawableRes iconRes: Int,
-    title: String,
-    subtitle: String
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(22.dp)
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 20.sp,
-                color = colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/**
- * Small uppercase pill, e.g. the `RECOMMENDED` badge beside the Tor routing toggle.
- */
-@Composable
-internal fun BitchatBadge(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .background(colorScheme.primary.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = text.uppercase(),
-            fontFamily = BitchatFontFamily,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
-            color = colorScheme.primary
-        )
     }
 }
 
 // MARK: - Shared bottom-sheet primitives
 
 /** Horizontal inset for sheet content. Cards inset from here; labels align to the same edge. */
-internal val SheetHorizontalPadding = 16.dp
+internal val SheetHorizontalPadding = PaperSpacing.Screen
 
 /**
  * Section divider label used across the sheets, e.g. `BOOKMARKED`, `NEARBY`, `ON LOCATION`.
@@ -523,54 +360,26 @@ internal fun SheetSectionLabel(
     text: String,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
-    Text(
-        text = text.uppercase(),
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.8.sp,
-        color = palette.textTertiary,
+    MonoLabel(
+        text = text,
+        style = PaperType.monoSection,
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = SheetHorizontalPadding + 14.dp,
+                start = SheetHorizontalPadding + 6.dp,
                 end = SheetHorizontalPadding,
-                top = 20.dp,
-                bottom = 6.dp
+                top = PaperSpacing.Group,
+                bottom = PaperSpacing.Label
             )
     )
 }
 
 /**
- * Circular tinted badge holding a section's icon, used at the top of the sheets.
- */
-@Composable
-internal fun SheetHeaderBadge(
-    icon: ImageVector,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .size(44.dp)
-            .background(colorScheme.surface, androidx.compose.foundation.shape.CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(26.dp)
-        )
-    }
-}
-
-/**
- * Full-width destructive action, e.g. `REMOVE LOCATION ACCESS`.
+ * Full-width destructive action, e.g. `Remove location access`.
  *
- * Tinted fill plus an outline rather than a solid red button: the action is legitimate but
- * rarely wanted, and a solid red block would dominate the sheet.
+ * A soft red wash with red text rather than a solid red pill: the action is legitimate but
+ * rarely wanted, and a solid red block would dominate the sheet. Non-destructive uses fall back
+ * to the ink outline button.
  */
 @Composable
 internal fun SheetDestructiveButton(
@@ -579,27 +388,40 @@ internal fun SheetDestructiveButton(
     modifier: Modifier = Modifier,
     isDestructive: Boolean = true
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val accent = if (isDestructive) colorScheme.error else colorScheme.primary
+    if (!isDestructive) {
+        PaperButton(
+            text = text,
+            onClick = onClick,
+            style = PaperButtonStyle.Secondary,
+            modifier = modifier.fillMaxWidth()
+        )
+        return
+    }
 
-    Surface(
-        onClick = onClick,
+    val palette = LocalPaperPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction, pressedScale = 0.97f)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = accent.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.30f))
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = text.uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
-                color = accent
+            .heightIn(min = 48.dp)
+            .scale(scale)
+            .background(palette.accentRed.copy(alpha = if (palette.isDark) 0.16f else 0.10f), PaperShapes.Pill)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
             )
-        }
+            .padding(horizontal = 22.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.accentRed,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

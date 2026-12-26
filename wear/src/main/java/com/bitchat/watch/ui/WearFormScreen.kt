@@ -1,5 +1,6 @@
 package com.bitchat.watch.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Arrangement
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -64,7 +64,7 @@ internal fun FormEdgeButton(
     enabled: Boolean = true,
 ) {
     EdgeButton(onClick = onClick, enabled = enabled, buttonSize = EdgeButtonSize.Medium) {
-        Text(label, maxLines = 1)
+        WearSwap(label) { Text(it, maxLines = 1) }
     }
 }
 
@@ -91,7 +91,7 @@ internal fun TransformingLazyColumnScope.formHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
             )

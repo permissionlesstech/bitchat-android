@@ -1,7 +1,10 @@
 package com.bitchat.watch.ui.media
 
 import android.graphics.BitmapFactory
-import android.media.MediaPlayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,19 +24,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,23 +46,30 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.features.voice.VoiceWaveformCache
-import com.bitchat.watch.ui.theme.ChatVisualTokens
+import com.bitchat.android.features.voice.resampleWave
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.watch.ui.WearReveal
+import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.roundFitSize
-import com.bitchat.watch.ui.theme.BitchatMotion
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import kotlinx.coroutines.delay
+import com.bitchat.watch.ui.theme.ChatVisualTokens
+import com.bitchat.watch.ui.wearTween
 import java.io.File
+import kotlinx.coroutines.delay
 
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
@@ -139,7 +144,7 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                 )
             }
             Icon(
-                imageVector = Icons.Filled.Close,
+                imageVector = PaperIcons.Close,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier
@@ -157,66 +162,55 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
  */
 @Composable
 fun VoiceNoteItem(path: String, messageID: String? = null) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val context = LocalContext.current
     val liveIDs by com.bitchat.android.features.voice.LiveVoiceManager
         .getInstance(context).liveMessageIDs.collectAsState()
     val isLive = messageID != null && messageID in liveIDs
-    var samples by remember { mutableStateOf(VoiceWaveformCache.get(path)) }
-    var playing by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var durationMs by remember { mutableIntStateOf(0) }
-    val player = remember { MediaPlayer() }
+    var samples by remember(path) { mutableStateOf(VoiceWaveformCache.get(path)) }
+    var progress by remember(path) { mutableFloatStateOf(0f) }
+    val player = remember(path) { VoiceNotePlayer(context) }
+    val playing = player.isPlaying
+    val durationMs = player.durationMs
 
     LaunchedEffect(path) {
-        if (samples == null) {
-            AudioWaveformExtractor.extractAsync(path) { extracted ->
-                if (extracted != null) {
-                    VoiceWaveformCache.put(path, extracted)
-                    samples = extracted
-                }
-            }
-        }
+        if (samples == null) samples = AudioWaveformExtractor.read(path)
     }
 
-    DisposableEffect(path) {
-        runCatching {
-            player.reset()
-            player.setDataSource(path)
-            player.setOnCompletionListener {
-                playing = false
-                progress = 0f
-            }
-            player.prepare()
-            durationMs = player.duration
-        }
-        onDispose {
-            runCatching { if (player.isPlaying) player.stop() }
-            runCatching { player.release() }
-        }
+    // Outlives the path, which changes when a live note is complete: the bars it had stay until
+    // the new ones are read.
+    val wave = remember { EasedWave(samples) }
+    val waveSpec = wearTween<Float>(BitchatMotion.STANDARD_MS)
+    LaunchedEffect(samples) { samples?.let { wave.easeTo(it, waveSpec) } }
+
+    DisposableEffect(player) {
+        player.open(path)
+        onDispose(player::release)
     }
 
-    LaunchedEffect(playing) {
+    LaunchedEffect(player, playing) {
+        fun position() = player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1)
         while (playing) {
-            progress = if (durationMs > 0) player.currentPosition.toFloat() / durationMs else 0f
+            progress = position()
             delay(100)
         }
+        progress = position()
     }
 
     Row(
         modifier = Modifier
             .padding(top = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.inputSurface)
+            .background(palette.card)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isLive) {
+        WearReveal(isLive, style = PaperRevealStyle.Inline) {
             Text(
                 text = "LIVE",
                 color = palette.accentOrange,
-                style = ChatVisualTokens.SystemActionStyle,
-                modifier = Modifier.padding(end = 4.dp)
+                style = ChatVisualTokens.TimestampStyle,
+                modifier = Modifier.padding(end = 6.dp)
             )
         }
         Box(
@@ -224,38 +218,32 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
                 .size(26.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary)
-                .clickable {
-                    if (playing) {
-                        player.pause()
-                        playing = false
-                    } else {
-                        runCatching { player.start() }
-                        playing = true
-                    }
-                },
+                .clickable(onClick = player::toggle),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = if (playing) "Pause" else "Play",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(16.dp)
-            )
+            WearSwap(playing) {
+                Icon(
+                    imageVector = if (it) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (it) "Pause" else "Play",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
-        WaveformBars(
-            samples = samples,
+        WaveformCanvas(
+            bar = wave::bar,
             progress = progress,
             modifier = Modifier
                 .padding(start = 6.dp)
                 .weight(1f)
                 .height(22.dp),
             activeColor = MaterialTheme.colorScheme.primary,
-            inactiveColor = palette.textTertiary.copy(alpha = 0.5f)
+            inactiveColor = palette.inkFaint.copy(alpha = 0.5f)
         )
         Text(
             text = formatDuration(if (playing) (durationMs * progress).toInt() else durationMs),
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
+            style = ChatVisualTokens.MonoValueStyle,
+            color = palette.inkFaint,
             modifier = Modifier.padding(start = 6.dp)
         )
     }
@@ -269,13 +257,49 @@ fun WaveformBars(
     activeColor: Color,
     inactiveColor: Color
 ) {
+    val values = remember(samples) { waveBars(samples) }
+    WaveformCanvas({ values[it] }, progress, modifier, activeColor, inactiveColor)
+}
+
+private const val WAVE_BARS = 32
+
+/** As many bars as are drawn; all alike until there are [samples]. */
+private fun waveBars(samples: FloatArray?): FloatArray =
+    samples?.let { resampleWave(it, WAVE_BARS) } ?: FloatArray(WAVE_BARS) { 0.3f }
+
+/** A voice note's bars, easing from what they show to what was read from the file. */
+internal class EasedWave(samples: FloatArray?) {
+    private var from = waveBars(samples)
+    private var to = from
+    private val progress = Animatable(1f)
+
+    /** Read while drawing only, so that easing recomposes nothing. */
+    fun bar(index: Int): Float = lerp(from[index], to[index], progress.value)
+
+    suspend fun easeTo(samples: FloatArray, spec: FiniteAnimationSpec<Float>) {
+        val next = waveBars(samples)
+        if (next.contentEquals(to)) return
+        val shown = FloatArray(WAVE_BARS, ::bar)
+        progress.snapTo(0f)
+        from = shown
+        to = next
+        progress.animateTo(1f, spec)
+    }
+}
+
+@Composable
+private fun WaveformCanvas(
+    bar: (Int) -> Float,
+    progress: Float,
+    modifier: Modifier,
+    activeColor: Color,
+    inactiveColor: Color
+) {
     Canvas(modifier = modifier) {
-        val bars = 32
-        val values = samples?.let { com.bitchat.android.features.voice.resampleWave(it, bars) }
-            ?: FloatArray(bars) { 0.3f }
+        val bars = WAVE_BARS
         val barWidth = size.width / (bars * 2 - 1)
         for (i in 0 until bars) {
-            val v = values.getOrElse(i) { 0f }.coerceIn(0.08f, 1f)
+            val v = bar(i).coerceIn(0.08f, 1f)
             val barHeight = size.height * v
             val x = i * barWidth * 2
             drawRoundRect(
@@ -294,12 +318,12 @@ fun WaveformBars(
  */
 @Composable
 fun FileMessageChip(name: String, sizeBytes: Long) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .padding(top = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.inputSurface)
+            .background(palette.card)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -313,8 +337,8 @@ fun FileMessageChip(name: String, sizeBytes: Long) {
             )
             Text(
                 text = formatSize(sizeBytes),
-                style = ChatVisualTokens.SystemActionStyle,
-                color = palette.textTertiary
+                style = ChatVisualTokens.TimestampStyle,
+                color = palette.inkFaint
             )
         }
     }

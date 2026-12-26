@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,30 +31,36 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
 
 private const val MENU_PAGE = 0
 private const val CHAT_PAGE = 1
+private const val WALKIE_PAGE = 2
 
 /**
- * Home of the app: the public mesh chat, with an app menu one page to its left. Swiping the
- * chat to the right reveals the menu (the Wear pattern used by Fitbit, Health and similar
- * apps); swiping right again from the menu's left edge falls through to the system
- * swipe-to-dismiss, so leaving the app still works as everywhere else on the watch.
+ * Home of the app: the public mesh chat, with an app menu one page to its left and the mesh
+ * walkie-talkie one page to its right. Swiping the chat to the right reveals the menu (the Wear
+ * pattern used by Fitbit, Health and similar apps); swiping right again from the menu's left
+ * edge falls through to the system swipe-to-dismiss, so leaving the app still works as
+ * everywhere else on the watch. Swiping the chat to the left turns the watch into a radio.
  *
  * [swipeEnabled] is false while the chat owns a horizontal gesture (push-to-talk drag,
- * full-screen image), so the pager never steals the pointer mid-gesture.
+ * full-screen image), so the pager never steals the pointer mid-gesture. A walkie-talkie hold
+ * needs no switch: its pad consumes the whole gesture.
+ * [walkie] is told whether it is the settled page, so it only holds the screen awake there.
  */
 @Composable
 fun ChatHomePager(
     swipeEnabled: Boolean,
     menu: @Composable () -> Unit,
     chat: @Composable () -> Unit,
+    walkie: @Composable (isCurrentPage: Boolean) -> Unit,
 ) {
-    val pagerState = rememberPagerState(initialPage = CHAT_PAGE) { 2 }
+    val pagerState = rememberPagerState(initialPage = CHAT_PAGE) { 3 }
     // No page indicator: the menu is a peek-behind page, not a peer of the chat, and the
     // dots would crowd the chat's edge action bar.
     HorizontalPagerScaffold(pagerState = pagerState, pageIndicator = null) {
@@ -69,6 +73,7 @@ fun ChatHomePager(
             when (page) {
                 MENU_PAGE -> menu()
                 CHAT_PAGE -> chat()
+                WALKIE_PAGE -> walkie(pagerState.currentPage == WALKIE_PAGE && !pagerState.isScrollInProgress)
             }
         }
     }
@@ -81,7 +86,7 @@ fun ChatHomePager(
 @Composable
 fun ChatMenuScreen(onQuit: () -> Unit) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val peers by AppStateStore.peers.collectAsState()
     val listState = rememberScalingLazyListState()
     var confirmQuit by rememberSaveable { mutableStateOf(false) }
@@ -98,18 +103,22 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     Text(
                         text = "bitchat",
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
             item {
-                Text(
-                    text = meshStatusText(peers.size),
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = palette.textTertiary,
-                    textAlign = TextAlign.Center,
+                WearSwap(
+                    state = meshStatusText(peers.size),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                )
+                ) {
+                    Text(
+                        text = it,
+                        style = ChatVisualTokens.SystemActionStyle,
+                        color = palette.inkFaint,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             item {
                 SwitchButton(
@@ -132,7 +141,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     icon = {
                         Icon(
-                            imageVector = Icons.Filled.PowerSettingsNew,
+                            imageVector = PaperIcons.Power,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -140,7 +149,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     secondaryLabel = {
                         Text(
                             text = "Ends mesh",
-                            color = palette.textTertiary,
+                            color = palette.inkFaint,
                             maxLines = 1,
                         )
                     },
@@ -156,7 +165,7 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
         onDismissRequest = { confirmQuit = false },
         icon = {
             Icon(
-                imageVector = Icons.Filled.PowerSettingsNew,
+                imageVector = PaperIcons.Power,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(32.dp),

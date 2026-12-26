@@ -27,10 +27,11 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 
 /**
  * Internal debug screen (M2): raw peer list with RSSI. Kept for troubleshooting; the real
@@ -41,7 +42,7 @@ fun PeerDebugScreen() {
     val peers by AppStateStore.peers.collectAsState()
     val mesh = WearMeshService.peek()
     val listState = rememberScalingLazyListState()
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val nicknames = mesh?.getPeerNicknames() ?: emptyMap()
     val rssi = mesh?.getPeerRSSI() ?: emptyMap()
     val identityRevision by WearPeerIdentityState.revision.collectAsState()
@@ -65,7 +66,7 @@ fun PeerDebugScreen() {
                     Text(
                         text = "Scanning for bitchat devices…",
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.textTertiary,
+                        color = palette.inkFaint,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -89,7 +90,7 @@ fun PeerDebugScreen() {
                     Text(
                         text = nick,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colorForPeer(nick + peerID, palette),
+                        color = colorForPeer(PeerIdentity.mesh(peerID), palette),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -115,7 +116,7 @@ fun PeerDebugScreen() {
                         Icon(
                             imageVector = Icons.Filled.Verified,
                             contentDescription = "Verified",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = palette.accentGreen,
                             modifier = Modifier
                                 .padding(start = 4.dp)
                                 .size(11.dp)
@@ -125,7 +126,7 @@ fun PeerDebugScreen() {
                         Text(
                             text = "${it}dBm",
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.textTertiary,
+                            color = palette.inkFaint,
                             modifier = Modifier.padding(start = 6.dp)
                         )
                     }

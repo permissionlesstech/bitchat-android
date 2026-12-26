@@ -18,7 +18,20 @@ The remaining implementation work and milestone progress are tracked in
 | Identity/security | Announcement extensions, capability bitfield endianness, Noise static-key binding, handshake identity binding, signatures | `IdentityAnnouncementTest`, `NoiseSessionManagerIdentityBindingTest`, `ClientRewritePrimitiveContractTest` |
 | Sync/routing | Stable packet IDs, GCS bitstream, replay collapse, TTL handling, relay choice, confirmed graph edges | `ClientRewritePrimitiveContractTest`, `GCSFilterTest`, `PacketRelayManagerTest`, `MeshGraphServiceTest`, `TransportBridgeServiceTest` |
 | Nostr | Bech32, secp256k1 key derivation, NIP-01 event IDs/signatures, NIP-44 authenticated encryption, NIP-13 PoW, authenticated NIP-17 seals, 22h outbound envelope randomization | `ClientRewriteNostrContractTest`, `NostrProtocolTest` |
+| Remote media | Reference format, AES-256-GCM file layout, private-message TLV `0x02`, download address rules ([REMOTE_MEDIA_V1.md](REMOTE_MEDIA_V1.md)) | `RemoteMediaReferenceTest`, `RemoteMediaCipherTest`, `BlossomClientTest`, `PublicInternetTest` |
 | Application state | Peer unions, canonical private conversations, chronological history, delivery/read behavior, media migration policy | `AppStateStoreTest`, `PrivateChatManagerTest`, `MediaSendingManagerMigrationTest` |
+
+## Nickname resolution
+
+Nickname commands resolve only a unique identity. Case and NFC-normalized
+base names use the same collision policy in command resolution, autocomplete,
+and the people list. An abbreviated identity that still matches multiple
+peers remains ambiguous and cannot select the first match.
+
+A displayed or typed `#xxxx` suffix is derived from the actual mesh peer ID
+(first four hex characters) or Nostr public key (last four). A suffix inside
+an announced nickname is untrusted decoration. It cannot override the identity
+suffix or grant self styling to a remote peer named `You`.
 
 ## Golden-vector policy
 
@@ -34,7 +47,10 @@ at least one literal vector.
 NIP-17 receivers should reserve safety slack beyond the maximum timestamp
 randomization used by senders. Android caps outbound seal and gift-wrap
 randomization at 22h, leaving 2 hours of slack inside iOS's 24-hour
-subscription window, while retaining its 48-hour receive lookback.
+subscription window. Inbound Android rumors retain a 48-hour lookback plus
+15 minutes of clock skew so the timestamp policy does not shorten offline
+delivery to one day. Outer receive filters also reserve the sender's full
+two-day randomization allowance; see [NIP17_TIMESTAMP_POLICY.md](NIP17_TIMESTAMP_POLICY.md).
 
 Geohash (recipient-less) `bitchat1:` envelopes and their acks carry 8 fresh
 random bytes in the embedded packet's sender field, never the mesh peer ID,
@@ -78,3 +94,30 @@ shipping a rewrite, run the following on at least two physical devices:
 
 Those scenarios belong in instrumented tests or a two-device interoperability
 harness; they must not be represented as passing JVM mocks.
+
+### Geohash subscription tag matching
+
+Geohash `g` tag names and values in `NostrFilter.matches` tolerate case to match
+iOS and `PlaceFeedManager` tag handling. Other Nostr tag filters retain exact
+names and values; this exception must not change recipient or address-tag
+matching. Relay-side filtering is unchanged, so this only covers events delivered
+to the client. `LocationNotesCaseAndExpiryTest` covers these boundaries with
+synthetic fixtures.
+
+### Embedded Nostr frame bound
+
+The embedded Base64 decoder bounds the complete wire frame before allocation,
+including v2 headers, identifiers, route hops, signature and padding. The
+binary parser separately enforces the unchanged 10 MiB payload cap. Framing
+allowance must not cause a valid maximum payload to be rejected, or let an
+oversized declared payload through. `NostrEmbeddedPacketDecoderTest` covers
+both cases with synthetic frames.
+
+### Tor fail-closed routing
+
+Tor routing defaults fail-closed before initialization completes, remains
+fail-closed if initialization fails, and stays fail-closed during application
+shutdown so in-flight HTTP or WebSocket callers cannot silently fall back to
+direct connections. Route waiters must check `awaitSelectedRoute` and abort the
+request when it returns `false`. `ArtiTorManagerFailClosedRobolectricTest` and
+`OkHttpProviderTest` cover these invariants.
