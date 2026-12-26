@@ -1107,6 +1107,8 @@
     <string name="cmd_unknown">komando ezezaguna: %1$s. idatzi / komando guztiak ikusteko</string>
     <string name="channel_join_protected">ezin izan da %1$s kanalean sartu: pasahitza duten kanalek ez dute oraindik funtzionatzen</string>
     <string name="channel_send_protected">ez da bidali: pasahitza duten kanaletan ezin da oraindik idatzi</string>
+    <string name="composer_channel_protected">Pasahitza duten kanaletan ezin da oraindik idatzi</string>
+    <string name="composer_reach_waiting">Eskura dagoenean bidaliko da</string>
     <string name="geohash_not_sent_location">ez da bidali: zure kokapena ez dago jada erabilgarri. han idazteko, aktibatu kokapena edo teleportatu leku horretara</string>
     <string name="chat_blocked_person">%1$s blokeatu duzu. desblokeatu idazteko</string>
     <string name="cmd_blocked">%1$s blokeatuta</string>

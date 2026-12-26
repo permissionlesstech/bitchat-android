@@ -1107,6 +1107,8 @@
     <string name="cmd_unknown">onbekende opdracht: %1$s. typ / om alle opdrachten te zien</string>
     <string name="channel_join_protected">kan niet deelnemen aan %1$s: kanalen met een wachtwoord werken nog niet</string>
     <string name="channel_send_protected">niet verzonden: je kunt nog niet schrijven in kanalen met een wachtwoord</string>
+    <string name="composer_channel_protected">Je kunt nog niet schrijven in kanalen met een wachtwoord</string>
+    <string name="composer_reach_waiting">Wordt verzonden zodra diegene bereikbaar is</string>
     <string name="geohash_not_sent_location">niet verzonden: je locatie is niet meer beschikbaar. zet locatie aan of teleporteer naar die plek om daar te schrijven</string>
     <string name="chat_blocked_person">je hebt %1$s geblokkeerd. hef de blokkering op om te schrijven</string>
     <string name="cmd_blocked">%1$s geblokkeerd</string>

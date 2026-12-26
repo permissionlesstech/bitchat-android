@@ -1151,6 +1151,8 @@
     <string name="cmd_unknown">أمر غير معروف: %1$s. اكتب / لعرض كل الأوامر</string>
     <string name="channel_join_protected">تعذّر الانضمام إلى %1$s: القنوات المحمية بكلمة مرور لا تعمل بعد</string>
     <string name="channel_send_protected">لم يُرسل: لا يمكن الكتابة بعد في القنوات المحمية بكلمة مرور</string>
+    <string name="composer_channel_protected">لا يمكن الكتابة بعد في القنوات المحمية بكلمة مرور</string>
+    <string name="composer_reach_waiting">تُرسل عندما يصبح في المتناول</string>
     <string name="geohash_not_sent_location">لم يُرسل: موقعك لم يعد متاحًا. للكتابة هناك، شغّل الموقع أو استخدم الانتقال الآني إلى ذلك المكان</string>
     <string name="chat_blocked_person">لقد حظرت %1$s. ألغِ الحظر لتتمكن من الكتابة</string>
     <string name="cmd_blocked">تم حظر %1$s</string>

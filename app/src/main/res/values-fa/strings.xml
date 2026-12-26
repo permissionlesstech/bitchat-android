@@ -1107,6 +1107,8 @@
     <string name="cmd_unknown">فرمان ناشناخته: %1$s. برای دیدن همهٔ فرمان‌ها / را بنویسید</string>
     <string name="channel_join_protected">پیوستن به %1$s ممکن نشد: کانال‌های گذرواژه‌دار هنوز کار نمی‌کنند</string>
     <string name="channel_send_protected">ارسال نشد: هنوز نمی‌توان در کانال‌های گذرواژه‌دار نوشت</string>
+    <string name="composer_channel_protected">هنوز نمی‌توان در کانال‌های گذرواژه‌دار نوشت</string>
+    <string name="composer_reach_waiting">وقتی در دسترس باشد فرستاده می‌شود</string>
     <string name="geohash_not_sent_location">ارسال نشد: مکان شما دیگر در دسترس نیست. برای نوشتن در آنجا مکان را روشن کنید یا به آن محل تله‌پورت کنید</string>
     <string name="chat_blocked_person">شما %1$s را مسدود کرده‌اید. برای نوشتن، مسدودی را بردارید</string>
     <string name="cmd_blocked">%1$s مسدود شد</string>

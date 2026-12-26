@@ -1107,6 +1107,8 @@
     <string name="cmd_unknown">অজানা কমান্ড: %1$s। সব কমান্ড দেখতে / লিখুন</string>
     <string name="channel_join_protected">%1$s-এ যোগ দেওয়া যায়নি: পাসওয়ার্ড দেওয়া চ্যানেল এখনো কাজ করে না</string>
     <string name="channel_send_protected">পাঠানো হয়নি: পাসওয়ার্ড দেওয়া চ্যানেলে এখনো লেখা যায় না</string>
+    <string name="composer_channel_protected">পাসওয়ার্ড দেওয়া চ্যানেলে এখনো লেখা যায় না</string>
+    <string name="composer_reach_waiting">নাগালে এলে পাঠানো হবে</string>
     <string name="geohash_not_sent_location">পাঠানো হয়নি: আপনার অবস্থান আর পাওয়া যাচ্ছে না। সেখানে লিখতে অবস্থান চালু করুন বা সেই জায়গায় টেলিপোর্ট করুন</string>
     <string name="chat_blocked_person">আপনি %1$s-কে ব্লক করেছেন। লিখতে হলে আনব্লক করুন</string>
     <string name="cmd_blocked">%1$s-কে ব্লক করা হয়েছে</string>

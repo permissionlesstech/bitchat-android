@@ -1096,6 +1096,8 @@
     <string name="cmd_unknown">未知命令：%1$s。输入 / 查看所有命令</string>
     <string name="channel_join_protected">无法加入 %1$s：暂不支持有密码的频道</string>
     <string name="channel_send_protected">未发送：暂时无法在有密码的频道中发言</string>
+    <string name="composer_channel_protected">暂时无法在有密码的频道中发言</string>
+    <string name="composer_reach_waiting">对方可以联系到时发送</string>
     <string name="geohash_not_sent_location">未发送：你的位置已不可用。要在那里发言，请打开位置信息或传送到那个地点</string>
     <string name="chat_blocked_person">你已屏蔽 %1$s。取消屏蔽后才能发消息</string>
     <string name="cmd_blocked">已屏蔽 %1$s</string>

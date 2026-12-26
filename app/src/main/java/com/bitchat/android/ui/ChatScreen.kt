@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import com.bitchat.android.R
+import com.bitchat.android.bridge.BridgeUiState
+import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.core.ui.component.paper.PaperButton
@@ -110,6 +112,7 @@ fun ChatScreen(
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
     val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
+    val protectedChannels by viewModel.passwordProtectedChannels.collectAsStateWithLifecycle()
 
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
 
@@ -345,11 +348,11 @@ fun ChatScreen(
                         nickname = nickname,
                         colorScheme = colorScheme,
                         showMediaButtons = showMediaButtons,
-                        showBridgeScopeToggle = bridgeUiState.enabled &&
-                            currentChannel == null &&
-                            selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
-                        bridgeNearbyOnly = bridgeUiState.nearbyOnly,
-                        onBridgeNearbyOnlyChange = viewModel::setBridgeNearbyOnly,
+                        reach = publicReach(currentChannel, selectedLocationChannel, bridgeUiState),
+                        onNearbyOnlyChange = if (bridgeUiState.enabled) viewModel::setBridgeNearbyOnly else null,
+                        sendingUnavailable = if (currentChannel != null && currentChannel in protectedChannels) {
+                            stringResource(R.string.composer_channel_protected)
+                        } else null,
                         // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
                         onOpenWalkieTalkie = if (
                             currentChannel == null && selectedLocationChannel is ChannelID.Mesh
@@ -582,8 +585,29 @@ private fun EmptyChatIcon(icon: ImageVector) {
     PaperHeroIcon(icon = icon, tint = LocalPaperPalette.current.inkMuted, size = PaperEmptyIconSize)
 }
 
+/** Who reads what is written in the main chat: a #channel, a location channel, or everyone nearby. */
 @Composable
-fun ChatInputSection(
+private fun publicReach(channel: String?, location: ChannelID?, bridge: BridgeUiState): ComposerReach = when {
+    channel != null -> ComposerReach(
+        kind = ReachKind.Channel,
+        title = RtlBidiHelper.isolateLtr("#${channel.removePrefix("#")}"),
+        detail = stringResource(R.string.bridge_scope_nearby_only)
+    )
+    location is ChannelID.Location -> ComposerReach(
+        kind = ReachKind.LocationChannel,
+        title = RtlBidiHelper.isolateLtr("#${location.channel.geohash}"),
+        detail = stringResource(R.string.offline_reachable_via_nostr)
+    )
+    bridge.enabled && !bridge.nearbyOnly -> ComposerReach(
+        kind = ReachKind.Bridged,
+        title = stringResource(R.string.about_mesh_bridge_title),
+        detail = stringResource(R.string.bridge_scope_bridged_hint)
+    )
+    else -> ComposerReach(ReachKind.Nearby, stringResource(R.string.bridge_scope_nearby_only))
+}
+
+@Composable
+internal fun ChatInputSection(
     messageText: TextFieldValue,
     onMessageTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
@@ -602,9 +626,11 @@ fun ChatInputSection(
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
     videoActions: com.bitchat.android.ui.media.VideoComposerActions? = null,
-    showBridgeScopeToggle: Boolean = false,
-    bridgeNearbyOnly: Boolean = false,
-    onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
+    /** Who gets what is typed here, and how far it goes. */
+    reach: ComposerReach? = null,
+    onNearbyOnlyChange: ((Boolean) -> Unit)? = null,
+    /** Why nothing can be sent here, although commands still work. */
+    sendingUnavailable: String? = null,
     onOpenWalkieTalkie: (() -> Unit)? = null,
     isPrivatePeerTalking: Boolean = false,
     /** The photo, video or file waiting to be sent with the text. */
@@ -777,6 +803,7 @@ fun ChatInputSection(
             }
         }
         ComposerPanel(recipientName.orEmpty().takeIf { isMediaWaiting }) { ComposerWaitingCard(it) }
+        ComposerPanel(sendingUnavailable) { ComposerUnavailableCard(it) }
         ComposerPanel(problem) { ComposerProblemCard(it) }
         // Kept through the exit animation, which would otherwise have nothing left to show.
         var shownReply by remember { mutableStateOf(replyTarget) }
@@ -824,9 +851,8 @@ fun ChatInputSection(
             recorderFactory = recorderFactory,
             videoActions = videoActions,
             activePublicTalker = activePublicTalker,
-            showBridgeScopeToggle = showBridgeScopeToggle,
-            bridgeNearbyOnly = bridgeNearbyOnly,
-            onBridgeNearbyOnlyChange = onBridgeNearbyOnlyChange,
+            reach = reach,
+            onNearbyOnlyChange = onNearbyOnlyChange,
             onOpenWalkieTalkie = onOpenWalkieTalkie,
             isPrivatePeerTalking = isPrivatePeerTalking,
             modifier = Modifier.fillMaxWidth()

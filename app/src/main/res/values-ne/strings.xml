@@ -1107,6 +1107,8 @@
     <string name="cmd_unknown">अज्ञात कमान्ड: %1$s। सबै कमान्ड हेर्न / लेख्नुहोस्</string>
     <string name="channel_join_protected">%1$s मा सामेल हुन सकिएन: पासवर्ड भएका च्यानल अझै चल्दैनन्</string>
     <string name="channel_send_protected">पठाइएन: पासवर्ड भएका च्यानलमा अझै लेख्न मिल्दैन</string>
+    <string name="composer_channel_protected">पासवर्ड भएका च्यानलमा अझै लेख्न मिल्दैन</string>
+    <string name="composer_reach_waiting">सम्पर्कमा आएपछि पठाइनेछ</string>
     <string name="geohash_not_sent_location">पठाइएन: तपाईंको स्थान अब उपलब्ध छैन। त्यहाँ लेख्न स्थान खोल्नुहोस् वा त्यस ठाउँमा टेलिपोर्ट गर्नुहोस्</string>
     <string name="chat_blocked_person">तपाईंले %1$s लाई ब्लक गर्नुभएको छ। लेख्न अनब्लक गर्नुहोस्</string>
     <string name="cmd_blocked">%1$s लाई ब्लक गरियो</string>

@@ -462,6 +462,7 @@ private fun ColumnScope.FeedContent(
         isSending = ui.isSending,
         isMining = ui.isMining,
         onSend = onSend,
+        reach = placeReach(feed.place?.geohash, isReply = false),
         // The body already says it when no relay can be reached.
         error = feed.error.takeUnless { it == PlaceFeedError.NO_RELAYS && body != FeedBody.POSTS },
         onDismissError = onDismissError

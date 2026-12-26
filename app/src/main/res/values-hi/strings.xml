@@ -1107,6 +1107,8 @@
     <string name="cmd_unknown">अनजान कमांड: %1$s। सभी कमांड देखने के लिए / लिखें</string>
     <string name="channel_join_protected">%1$s में शामिल नहीं हो सके: पासवर्ड वाले चैनल अभी काम नहीं करते</string>
     <string name="channel_send_protected">नहीं भेजा गया: पासवर्ड वाले चैनल में अभी लिखा नहीं जा सकता</string>
+    <string name="composer_channel_protected">पासवर्ड वाले चैनल में अभी लिखा नहीं जा सकता</string>
+    <string name="composer_reach_waiting">पहुँच में आने पर भेजा जाएगा</string>
     <string name="geohash_not_sent_location">नहीं भेजा गया: आपकी लोकेशन अब उपलब्ध नहीं है। वहाँ लिखने के लिए लोकेशन चालू करें या उस जगह पर टेलीपोर्ट करें</string>
     <string name="chat_blocked_person">आपने %1$s को ब्लॉक किया है। लिखने के लिए अनब्लॉक करें</string>
     <string name="cmd_blocked">%1$s को ब्लॉक किया</string>

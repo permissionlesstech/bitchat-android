@@ -136,6 +136,7 @@ internal fun PlaceFeedThreadView(
                         isSending = ui.isSending,
                         isMining = ui.isMining,
                         onSend = onSend,
+                        reach = placeReach(shown.root.geohash, isReply = true),
                         error = error,
                         onDismissError = onDismissError,
                         replyingTo = "@${(shown.replyTarget ?: shown.root).displayName}",

@@ -39,9 +39,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import com.bitchat.watch.R
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -112,15 +113,27 @@ fun TextInputScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = recipient?.let { "To $it" } ?: "To #mesh",
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // The phone's marks for the same two kinds of message: private, or everyone nearby.
+            Icon(
+                painter = painterResource(if (recipient != null) R.drawable.ic_spec_lock else R.drawable.ic_spec_radio_tower),
+                contentDescription = null,
+                tint = palette.textTertiary,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = recipient?.let { "To $it" } ?: "To #mesh",
+                style = ChatVisualTokens.SystemActionStyle,
+                color = palette.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
         CompositionLocalProvider(LocalTextSelectionColors provides HiddenHandleSelectionColors) {
             BasicTextField(
                 value = text,

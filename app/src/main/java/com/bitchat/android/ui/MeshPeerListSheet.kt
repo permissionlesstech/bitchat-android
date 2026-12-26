@@ -27,6 +27,7 @@ import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
 import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.groups.BitchatGroup
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -670,6 +671,42 @@ internal class OpenTimeline {
     }
 }
 
+/** Who reads what is written in a private chat, and the way it goes there. */
+@Composable
+private fun privateReach(
+    peerID: String,
+    isGroup: Boolean,
+    group: BitchatGroup?,
+    person: ConversationPerson
+): ComposerReach {
+    if (isGroup) {
+        return ComposerReach(
+            kind = ReachKind.Group,
+            title = group?.name ?: stringResource(R.string.private_group),
+            detail = group?.let {
+                pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
+            }
+        )
+    }
+    val kind = personReach(
+        isConnected = person.isConnected,
+        isReachedOverNostr = person.isReachedOverNostr,
+        hasFailedSession = person.hasFailedSession
+    )
+    return rememberSteadyReach(
+        conversation = peerID,
+        reach = ComposerReach(
+            kind = kind,
+            title = person.title,
+            detail = when (kind) {
+                ReachKind.PersonUnprotected -> stringResource(R.string.cd_handshake_failed)
+                ReachKind.PersonAway -> stringResource(R.string.composer_reach_waiting)
+                else -> person.reachability
+            }
+        )
+    )
+}
+
 /** A chat with one person or a private group. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -941,6 +978,7 @@ fun PrivateChatSheet(
                                 nickname = nickname,
                                 colorScheme = colorScheme,
                                 showMediaButtons = acceptsMedia,
+                                reach = privateReach(peerID, isGroupConversation, group, person),
                                 onOpenWalkieTalkie = walkieTarget?.let { target ->
                                     {
                                         focusManager.clearFocus()
