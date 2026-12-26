@@ -72,9 +72,7 @@ fun DmScreen(
             val target = if (
                 mesh != null && mesh.hasEstablishedSession(peerID) &&
                 com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context)
-            ) com.bitchat.android.features.voice.LiveVoiceTarget { payload ->
-                mesh.sendVoiceFrame(peerID, payload)
-            } else null
+            ) TapSafeLiveTarget({ payload -> mesh.sendVoiceFrame(peerID, payload) }) else null
             com.bitchat.android.features.voice.VoiceRecorder(context, target)
         }
     ) { path -> mesh?.let { sendVoiceNote(it, peerID, path) } }
@@ -102,8 +100,8 @@ fun DmScreen(
         }
     }
 
-    // Push-to-talk drags and the image viewer own the screen; swipe-back must not steal them.
-    val horizontalGestureActive = voice.recording || viewerPath != null
+    // The recording view and the image viewer own the screen; swipe-back must not steal them.
+    val horizontalGestureActive = voice.isOpen || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
 
     LaunchedEffect(peerID) {
