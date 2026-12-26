@@ -42,6 +42,7 @@ class WalletViewModel @Inject constructor(
         val quote: CashuWallet.LightningQuote? = null,
         /** A token whose mint the wallet does not hold yet: mint to the token. */
         val unknownMint: Pair<String, String>? = null,
+        val offline: Boolean = false,
         /** The recovery phrase, only while its sheet shows it. */
         val phrase: List<String>? = null
     )
@@ -73,7 +74,8 @@ class WalletViewModel @Inject constructor(
             payments.asking.drop(1).collect { asking ->
                 val received = asking?.received ?: return@collect
                 load()
-                _state.update { it.copy(notice = Notice(context.getString(R.string.wallet_nearby_received, CashuWallet.sats(received), asking.payer.orEmpty()), true)) }
+                val words = context.getString(CashuPayments.arrived(asking.kept), CashuWallet.sats(received), asking.payer.orEmpty())
+                _state.update { it.copy(notice = Notice(words, asking.kept != "uncounted")) }
             }
         }
     }
@@ -104,16 +106,22 @@ class WalletViewModel @Inject constructor(
     private suspend fun load() = withContext(Dispatchers.IO) {
         val summary = runCatching { CashuWallet.summary(context) }.getOrNull() ?: return@withContext
         val history = runCatching { CashuWallet.history(context) }.getOrDefault(emptyList())
-        _state.update { it.copy(summary = summary, history = history) }
+        _state.update { it.copy(summary = summary, history = history, offline = CashuWallet.offlineSending(context)) }
     }
 
     fun sync() {
         if (_state.value.syncing) return
         _state.update { it.copy(syncing = true) }
         viewModelScope.launch(Dispatchers.IO) {
-            val minted = payments.sync()
+            val synced = payments.sync()
             load()
-            _state.update { it.copy(syncing = false, notice = if (minted > 0) Notice(context.getString(R.string.wallet_topped_up, minted), true) else it.notice) }
+            _state.update {
+                it.copy(syncing = false, notice = when {
+                    synced.minted > 0 -> Notice(context.getString(R.string.wallet_topped_up, synced.minted), true)
+                    synced.settled > 0 -> Notice(context.getString(R.string.wallet_settled, synced.settled), true)
+                    else -> it.notice
+                })
+            }
         }
     }
 
@@ -205,6 +213,11 @@ class WalletViewModel @Inject constructor(
     fun restore(words: String) = act {
         val found = CashuWallet.restore(context, words)
         return@act { copy(notice = if (found > 0) Notice(context.getString(R.string.wallet_restored, found), true) else Notice(context.getString(R.string.wallet_restored_nothing))) }
+    }
+
+    fun setOffline(on: Boolean) = act {
+        val moved = CashuWallet.setOfflineSending(context, on)
+        return@act { copy(notice = Notice(context.getString(if (on) R.string.wallet_offline_now_on else R.string.wallet_offline_now_off) + if (moved > 0) " · " + context.getString(R.string.wallet_moved, moved) else "", true)) }
     }
 
     /** A sheet closed: drop what it was showing. */

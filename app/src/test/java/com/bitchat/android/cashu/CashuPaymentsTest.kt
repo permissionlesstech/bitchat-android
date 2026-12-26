@@ -42,17 +42,51 @@ class CashuPaymentsTest {
         val received = mutableListOf<String>()
         val sent = mutableListOf<String>()
         val owed = mutableMapOf<String, String>()
+        /** Whether the mint answers, offline sending is on, and what this device can take without the mint. */
+        var online = true
+        var optin = false
+        var cached = listOf(mint)
+        var room = 1023L
+        /** What the wallet says about a payment with evidence: not valid money, or kept as counted or not. */
+        var invalid = false
+        var attested = true
+        var noEvidence = false
+        /** What the mint does with kept ecash once it answers. */
+        var mintRefuses = false
+        val kept = mutableListOf<String>()
+        /** Sats that left the wallet. */
+        val debited = mutableListOf<Long>()
         override fun mints() = listOf(mint)
-        override suspend fun reachable(mint: String) = true
+        override suspend fun reachable(mint: String) = online
         override suspend fun balances() = mapOf(mint to 1000L)
-        override suspend fun create(amount: Long, mint: String, peer: String) = "token-$amount"
+        override suspend fun create(amount: Long, mint: String, peer: String) = "token-$amount".also { debited += amount }
+        override fun offlineSending() = optin
+        override suspend fun offlineMints() = cached
+        override suspend fun headroom() = room
+        override suspend fun formats() = listOf(CashuEvidence.ANDROID, CashuEvidence.APPLE)
+        override suspend fun seal(amount: Long, mints: List<String>, peer: String, id: String, k: ByteArray): CashuEnvelope.Sealed {
+            if (noEvidence) throw CashuAttestationException("no key attestation")
+            return CashuEnvelope.seal(payload(amount, mints.first()).encode(), k).also { debited += amount }
+        }
+        override suspend fun accept(payload: CashuPayload, id: String, from: String, option: CashuAttOption, asked: List<String>): CashuWallet.Accepted {
+            if (invalid || payload.mint !in asked) throw CashuWallet.WalletException("not valid money")
+            kept += id
+            return CashuWallet.Accepted(payload.proofs.sumOf { it.amount }, attested, null)
+        }
+        override suspend fun fee(payload: CashuPayload) = 1L
+        override suspend fun settle() =
+            if (!online) CashuWallet.Settled(0, emptySet(), emptySet())
+            else if (mintRefuses) CashuWallet.Settled(0, emptySet(), kept.toSet())
+            else CashuWallet.Settled(kept.size.toLong(), kept.toSet(), emptySet())
+        override suspend fun refused() = emptyList<CashuWallet.Pending>()
+        fun payload(amount: Long, mint: String = this.mint) = CashuPayload("p", mint, listOf(CashuProof(amount, "00ab", "secret-$amount", "02cd")))
         /** `token-<sats>` is ecash of [mint], `token-other-<sats>` of another mint, anything else unreadable. */
         override fun read(token: String) = token.takeIf { it.startsWith("token-") }?.let {
             CashuWallet.TokenInfo(if ("other" in it) "https://other.example" else mint, it.substringAfterLast('-').toLong(), true)
         }
         override suspend fun receive(token: String, from: String?): Long {
             gate?.await()
-            check(!refuses)
+            check(!refuses && online)
             received += token
             return read(token)!!.amount - 1
         }
@@ -336,8 +370,8 @@ class CashuPaymentsTest {
         assertEquals(rejected("d1", CashuNearbyWire.NOT_OPEN), receipts())
     }
 
-    private fun request(id: String, noise: ByteArray = aliceNoise, signing: ByteArray = aliceSigning) = CashuNearbyWire.encodeRequest(
-        CashuNearbyWire.Request(id, null, "sat", true, listOf(money.mint), null, noise.hexEncodedString(), signing.hexEncodedString())
+    private fun request(id: String, noise: ByteArray = aliceNoise, signing: ByteArray = aliceSigning, att: CashuAttOption? = null) = CashuNearbyWire.encodeRequest(
+        CashuNearbyWire.Request(id, null, "sat", true, listOf(money.mint), null, noise.hexEncodedString(), signing.hexEncodedString(), att)
     )
 
     private fun offer(request: String, on: AuthenticatedNoiseSession = session, nonce: String? = receiverNonce) =
@@ -347,25 +381,26 @@ class CashuPaymentsTest {
 
     private fun step() = engine.paying.value?.step
 
-    /** Alice asks, this device picks her from the list and says the emojis match. */
-    private fun checkAlice() {
-        engine.onBroadcast(alice, false, CashuNearbyWire.encode(Message(Kind.REQUEST, "r1", request("r1"))))
+    /** Alice asks, this device picks her from the list and says the emojis match. [att]: she has no internet. */
+    private fun checkAlice(att: CashuAttOption? = null) {
+        engine.onBroadcast(alice, false, CashuNearbyWire.encode(Message(Kind.REQUEST, "r1", request("r1", att = att))))
         scheduler.runCurrent()
         engine.select("r1")
         scheduler.runCurrent()
-        offer(request("r1"))
+        offer(request("r1", att = att))
         engine.confirm()
         scheduler.runCurrent()
-        assertEquals(Step.AMOUNT, step())
     }
 
     /** The same, and it sends 40 sat. */
-    private fun payAlice() {
-        checkAlice()
-        engine.send(40)
+    private fun payAlice(att: CashuAttOption? = null, amount: Long = 40) {
+        checkAlice(att)
+        engine.send(amount)
         scheduler.runCurrent()
-        assertEquals(Step.SENDING, step())
-        assertTrue(NoisePayloadType.CASHU_TOKEN to Message(Kind.TOKEN, "r1", "token-40") in sent)
+        if (att == null) {
+            assertEquals(Step.SENDING, step())
+            assertTrue(NoisePayloadType.CASHU_TOKEN to Message(Kind.TOKEN, "r1", "token-40") in sent)
+        }
     }
 
     private fun receipt(status: Int, amount: Long? = null, reason: Int? = null) =
@@ -554,4 +589,220 @@ class CashuPaymentsTest {
         scheduler.advanceTimeBy(13_000)
         assertTrue(engine.offers.value.isEmpty())
     }
+
+    // region A receiver without internet (docs/cashu-attestation.md)
+
+    private fun asked() = CashuNearbyWire.decodeRequest(broadcasts.last { !it.first }.second.text!!)!!
+
+    /** A payment with evidence as a payer seals it to the request key [k]. */
+    private fun evidence(id: String, k: String, amount: Long = 300, mint: String = money.mint, from: String = alice, on: AuthenticatedNoiseSession = session): Message {
+        val sealed = CashuEnvelope.seal(money.payload(amount, mint).encode(), CashuDleq.unhex(k))
+        return Message(Kind.TOKEN, id, key = sealed.E, payload = sealed.c).also { arrives(NoisePayloadType.CASHU_TOKEN, it, from, on) }
+    }
+
+    private fun receipt(id: String, status: Int, amount: Long) = listOf(Message(Kind.RECEIPT, id, status = status, amount = amount))
+
+    @Test fun withoutAMintTheRequestAsksForEvidenceOrIsHidden() {
+        money.online = false
+        val id = ask(300)
+        assertEquals(1023L, engine.asking.value!!.offline)
+        assertTrue(engine.asking.value!!.visible)
+        val att = asked().att!!
+        assertEquals(listOf(CashuEvidence.ANDROID, CashuEvidence.APPLE) to 1023L, att.f to att.mx)
+        assertEquals(listOf(money.mint), asked().mints)
+        // The same key for as long as the request is open.
+        scheduler.advanceTimeBy(3_500)
+        assertEquals(att.k, asked().att!!.k)
+
+        // The limit is used up: nobody is asked any more.
+        money.room = 0
+        scheduler.advanceTimeBy(3_500)
+        scheduler.runCurrent()
+        assertEquals("mint", engine.asking.value!!.hidden)
+        assertNull(engine.asking.value!!.offline)
+        assertTrue(broadcasts.any { it.first })
+        // No mint keys on this device: a payment could not be checked.
+        money.room = 1023
+        money.cached = emptyList()
+        scheduler.advanceTimeBy(3_500)
+        scheduler.runCurrent()
+        assertEquals("mint", engine.asking.value!!.hidden)
+
+        // The mint answers again: the same request, without `att`.
+        money.online = true
+        scheduler.advanceTimeBy(3_500)
+        scheduler.runCurrent()
+        assertTrue(engine.asking.value!!.visible)
+        assertNull(engine.asking.value!!.offline)
+        assertEquals(id, asked().id)
+        assertNull(asked().att)
+    }
+
+    @Test fun evidenceIsKeptAsPendingAndClosesTheRequest() {
+        money.online = false
+        val id = ask(300)
+        val token = evidence(id, asked().att!!.k)
+        assertEquals(receipt(id, CashuNearbyWire.PENDING, 300), receipts())
+        assertEquals(300L to "pending", engine.asking.value!!.let { it.received to it.kept })
+        assertEquals(1, money.kept.size)
+        // The same payment again gets the same answer and is not kept twice.
+        arrives(NoisePayloadType.CASHU_TOKEN, token)
+        assertEquals(receipt(id, CashuNearbyWire.PENDING, 300), receipts())
+        assertEquals(1, money.kept.size)
+        assertEquals(listOf(Message(Kind.CANCEL, id)), broadcasts.filter { it.first }.map { it.second }.distinct())
+        // The request closed with the payment.
+        evidence(id, asked().att!!.k, 200)
+        assertEquals(rejected(id, CashuNearbyWire.NOT_OPEN), receipts())
+    }
+
+    @Test fun evidenceTheWalletDoesNotCountIsKeptUnconfirmed() {
+        money.online = false
+        money.attested = false
+        val id = ask(null)
+        evidence(id, asked().att!!.k)
+        assertEquals(receipt(id, CashuNearbyWire.UNCONFIRMED, 300), receipts())
+        assertEquals(300L to "uncounted", engine.asking.value!!.let { it.received to it.kept })
+    }
+
+    @Test fun evidenceThatIsNotValidMoneyIsRejected() {
+        money.online = false
+        val id = ask(null)
+        val k = asked().att!!.k
+        // Sealed to another key: it cannot be read.
+        evidence(id, CashuDleq.hex(CashuEnvelope.publicKey(ByteArray(32) { 9 })))
+        assertEquals(rejected(id, CashuNearbyWire.UNREADABLE), receipts())
+        // A mint the request did not name.
+        evidence(id, k, mint = "https://other.example")
+        assertEquals(rejected(id, CashuNearbyWire.TERMS), receipts())
+        money.invalid = true
+        evidence(id, k)
+        assertEquals(rejected(id, CashuNearbyWire.TERMS), receipts())
+        assertTrue(money.kept.isEmpty())
+        assertTrue(engine.asking.value!!.let { it.failed && it.visible })
+    }
+
+    @Test fun aMintThatAnswersAfterAllSwapsTheEvidencePayment() {
+        money.online = false
+        val id = ask(null)
+        val k = asked().att!!.k
+        money.online = true
+        money.mintRefuses = true
+        evidence(id, k, 200)
+        assertEquals(rejected(id, CashuNearbyWire.NOT_CLAIMED), receipts())
+        money.mintRefuses = false
+        evidence(id, k)
+        // What arrived after the mint's fee, and nothing waits.
+        assertEquals(receipt(id, CashuNearbyWire.ACCEPTED, 299), receipts())
+        assertEquals(299L to null, engine.asking.value!!.let { it.received to it.kept })
+    }
+
+    @Test fun aPlainTokenWithoutTheMintIsNotClaimed() {
+        money.online = false
+        val id = ask(null)
+        token(id, "token-10")
+        assertEquals(rejected(id, CashuNearbyWire.NOT_CLAIMED), receipts())
+        assertTrue(engine.asking.value!!.visible)
+    }
+
+    @Test fun evidenceIsReadOnlyForARequestThatAskedForIt() {
+        val id = ask(null)
+        assertNull(asked().att)
+        evidence(id, CashuDleq.hex(CashuEnvelope.publicKey(ByteArray(32) { 9 })))
+        assertEquals(rejected(id, CashuNearbyWire.UNREADABLE), receipts())
+        assertTrue(money.kept.isEmpty())
+    }
+
+    @Test fun aDirectSelectWithoutAMintIsAnsweredWithEvidenceTermsOrRefused() {
+        money.online = false
+        arrives(NoisePayloadType.CASHU_SELECT, Message(Kind.SELECT, "d1", direct = true))
+        val att = CashuNearbyWire.decodeRequest(sent.single().second.text!!)!!.att!!
+        sent.clear()
+        // Only the key that asked may pay it.
+        evidence("d1", att.k, from = bob, on = bobSession)
+        assertEquals(rejected("d1", CashuNearbyWire.NOT_OPEN), receipts())
+        evidence("d1", att.k, 30)
+        assertEquals(receipt("d1", CashuNearbyWire.PENDING, 30), receipts())
+        assertEquals(listOf("✓ wallet_nearby_received_pending 30 alice"), notes)
+
+        money.cached = emptyList()
+        arrives(NoisePayloadType.CASHU_SELECT, Message(Kind.SELECT, "d2", direct = true))
+        assertEquals(rejected("d2", CashuNearbyWire.NOT_OPEN), receipts())
+    }
+
+    private val offline = CashuAttOption(CashuDleq.hex(CashuEnvelope.publicKey(ByteArray(32) { 8 })), listOf(CashuEvidence.ANDROID, CashuEvidence.APPLE), 500)
+
+    private fun outcome() = engine.paying.value!!.outcome!!
+
+    @Test fun withoutOfflineSendingNothingIsDebited() {
+        payAlice(offline)
+        assertEquals(CashuPayments.Outcome("refused:optin", 0, "false", "wallet_nearby_offline_off alice"), outcome())
+        assertTrue(money.debited.isEmpty())
+        assertTrue(sent.none { it.first == NoisePayloadType.CASHU_TOKEN || it.first == NoisePayloadType.CASHU_VERIFY })
+        assertTrue(engine.offers.value.single().offline)
+    }
+
+    @Test fun moreThanTheReceiverTakesOrEvidenceItCannotCheckIsRefusedBeforeAnyDebit() {
+        money.optin = true
+        payAlice(offline, amount = 501)
+        assertEquals(CashuPayments.Outcome("refused:limit", 501, "false", "wallet_nearby_offline_limit alice 500"), outcome())
+        payAlice(offline.copy(f = listOf(CashuEvidence.APPLE)))
+        assertEquals("refused:evidence", outcome().result)
+        money.noEvidence = true
+        payAlice(offline)
+        assertEquals(CashuPayments.Outcome("refused:evidence", 40, "false", "wallet_nearby_offline_evidence alice"), outcome())
+        assertTrue(money.debited.isEmpty())
+        assertTrue(sent.none { it.first == NoisePayloadType.CASHU_TOKEN })
+    }
+
+    @Test fun anEvidencePaymentEndsPendingUncountedOrPaid() {
+        money.optin = true
+        payAlice(offline)
+        // Evidence in place of the token, sealed to the request key.
+        val token = sent.last { it.first == NoisePayloadType.CASHU_TOKEN }.second
+        assertNull(token.text)
+        assertEquals(money.payload(40), CashuPayload.decode(CashuEnvelope.open(token.payload!!, CashuDleq.unhex(token.key!!), ByteArray(32) { 8 })))
+        receipt(CashuNearbyWire.PENDING, amount = 40)
+        assertEquals(CashuPayments.Outcome("pending", 40, "false", "wallet_nearby_paid_pending 40 alice"), outcome())
+
+        payAlice(offline)
+        receipt(CashuNearbyWire.UNCONFIRMED, amount = 40)
+        assertEquals(CashuPayments.Outcome("uncounted", 40, "false", "wallet_nearby_paid_uncounted 40 alice"), outcome())
+
+        payAlice(offline)
+        receipt(CashuNearbyWire.ACCEPTED, amount = 39)
+        assertEquals("paid", outcome().result)
+        assertEquals(listOf(40L, 40L, 40L), money.debited)
+        // No token was made, so none is marked as claimed.
+        assertTrue(money.sent.isEmpty())
+    }
+
+    @Test fun anEvidencePaymentIsNeverTakenBack() {
+        money.optin = true
+        payAlice(offline)
+        // A busy receiver may still take a repeat.
+        receipt(CashuNearbyWire.REJECTED, reason = CashuNearbyWire.BUSY)
+        assertEquals(Step.SENDING, step())
+        receipt(CashuNearbyWire.REJECTED, reason = CashuNearbyWire.TERMS)
+        assertEquals(CashuPayments.Outcome("rejected:04", 40, "false", "wallet_nearby_offline_refused alice"), outcome())
+
+        // No receipt: repeated from memory for 15 s, then left unconfirmed until one arrives.
+        payAlice(offline)
+        scheduler.advanceTimeBy(15_001)
+        assertEquals(CashuPayments.Outcome("unconfirmed", 40, "false", "wallet_nearby_unconfirmed 40 alice"), outcome())
+        val tokens = sent.filter { it.first == NoisePayloadType.CASHU_TOKEN }.map { it.second }.takeLast(5)
+        assertEquals(1, tokens.distinct().size)
+        receipt(CashuNearbyWire.PENDING, amount = 40)
+        assertEquals("pending", outcome().result)
+        assertTrue(money.received.isEmpty() && money.owed.isEmpty())
+    }
+
+    @Test fun aRequestWithoutAttIsPaidWithAPlainTokenInEitherMode() {
+        money.optin = true
+        payAlice()
+        receipt(CashuNearbyWire.ACCEPTED, amount = 39)
+        assertEquals("paid", outcome().result)
+        assertEquals(listOf("token-40"), money.sent)
+    }
+
+    // endregion
 }

@@ -15,6 +15,9 @@ object CashuNearbyWire {
 
     const val ACCEPTED = 1
     const val REJECTED = 2
+    /** Only in answer to a token with evidence: kept and counted, or kept and not counted, until the mint swaps it. */
+    const val PENDING = 0xe1
+    const val UNCONFIRMED = 0xe2
     const val STARTED = 1
     const val MATCHED = 2
     const val STOPPED = 3
@@ -33,7 +36,7 @@ object CashuNearbyWire {
         val text: String? = null,
         val expires: Long? = null,
         val direct: Boolean = false,
-        /** RECEIPT: [ACCEPTED], [REJECTED]. VERIFY: [STARTED], [MATCHED], [STOPPED]. */
+        /** RECEIPT: [ACCEPTED], [REJECTED], [PENDING], [UNCONFIRMED]. VERIFY: [STARTED], [MATCHED], [STOPPED]. */
         val status: Int = 0,
         val amount: Long? = null,
         val reason: Int? = null,
@@ -41,10 +44,15 @@ object CashuNearbyWire {
          * The 32 bytes of the emoji check, as hex: the payer's commitment in a SELECT, the receiver's
          * nonce in an OFFER, the payer's nonce in a [STARTED] VERIFY.
          */
-        val sas: String? = null
+        val sas: String? = null,
+        /** TOKEN with evidence, in place of [text]: the payer's key (66 hex) and the NIP-44 payload sealed to the request's key. */
+        val key: String? = null,
+        val payload: String? = null
     )
 
     private const val DIRECT = 0xe0
+    private const val KEY = 0xe1
+    private const val SEALED = 0xe2
 
     fun encode(message: Message): ByteArray {
         val out = ByteArrayOutputStream()
@@ -69,7 +77,10 @@ object CashuNearbyWire {
                 member(2, message.text!!.toByteArray(), wide = true)
                 sas?.let { member(3, it) }
             }
-            Kind.TOKEN -> member(2, message.text!!.toByteArray(), wide = true)
+            Kind.TOKEN -> if (message.payload == null) member(2, message.text!!.toByteArray(), wide = true) else {
+                member(KEY, CashuDleq.unhex(message.key!!))
+                member(SEALED, message.payload.toByteArray(), wide = true)
+            }
             Kind.SELECT -> {
                 sas?.let { member(2, it) }
                 if (message.direct) member(DIRECT, byteArrayOf(1))
@@ -97,11 +108,13 @@ object CashuNearbyWire {
         var amount: Long? = null
         var reason: Int? = null
         var sas: String? = null
+        var key: String? = null
+        var payload: String? = null
         val wideText = kind == Kind.REQUEST || kind == Kind.OFFER || kind == Kind.TOKEN
         var at = 0
         while (at < data.size) {
             val type = data[at++].toInt() and 0xff
-            val wide = type == 2 && wideText
+            val wide = (type == 2 && wideText) || type == SEALED
             if (at + (if (wide) 2 else 1) > data.size) return null
             var length = data[at++].toInt() and 0xff
             if (wide) length = (length shl 8) or (data[at++].toInt() and 0xff)
@@ -113,7 +126,7 @@ object CashuNearbyWire {
             when {
                 type == 1 -> id = value.decodeToString()
                 type == 2 && wideText -> text = value.decodeToString()
-                type == 2 && kind == Kind.RECEIPT -> status = byte()?.takeIf { it in ACCEPTED..REJECTED } ?: return null
+                type == 2 && kind == Kind.RECEIPT -> status = byte()?.takeIf { it in ACCEPTED..REJECTED || it in PENDING..UNCONFIRMED } ?: return null
                 type == 2 && kind == Kind.VERIFY -> status = byte()?.takeIf { it in STARTED..STOPPED } ?: return null
                 type == 3 && kind == Kind.REQUEST -> expires = long() ?: return null
                 type == 3 && kind == Kind.RECEIPT -> amount = long()?.takeIf { it > 0 } ?: return null
@@ -121,15 +134,20 @@ object CashuNearbyWire {
                 (type == 2 && kind == Kind.SELECT) || (type == 3 && (kind == Kind.OFFER || kind == Kind.VERIFY)) ->
                     sas = value.takeIf { it.size == 32 && sas == null }?.hexEncodedString() ?: return null
                 type == DIRECT && kind == Kind.SELECT -> direct = (byte() ?: return null) == 1 || return null
+                type == KEY && kind == Kind.TOKEN -> key = value.takeIf { it.size == 33 }?.hexEncodedString() ?: return null
+                type == SEALED && kind == Kind.TOKEN -> payload = value.decodeToString()
                 else -> return null
             }
         }
         if (id.isNullOrBlank()) return null
-        if (wideText && text.isNullOrBlank()) return null
+        // A token is the token string, or key and payload: never both, never half.
+        val sealed = kind == Kind.TOKEN && text == null && key != null && !payload.isNullOrBlank()
+        if (wideText && !sealed && (text.isNullOrBlank() || key != null || payload != null)) return null
         if ((kind == Kind.RECEIPT || kind == Kind.VERIFY) && status == null) return null
         // Only `started` reveals the nonce.
         if (kind == Kind.VERIFY && sas != null && status != STARTED) return null
-        return Message(kind, id, text, expires, direct, status ?: 0, amount, reason, sas)
+        if (kind == Kind.RECEIPT && status!! >= PENDING && amount == null) return null
+        return Message(kind, id, text, expires, direct, status ?: 0, amount, reason, sas, key, payload)
     }
 
     /** A NUT-18 payment request. [noiseKey] is null when it has no usable `bitchat` transport. */
@@ -141,12 +159,14 @@ object CashuNearbyWire {
         val mints: List<String> = emptyList(),
         val description: String? = null,
         val noiseKey: String? = null,
-        val signingKey: String? = null
+        val signingKey: String? = null,
+        /** NUT-XX: the receiver has no internet and asks for ecash with device evidence (docs/cashu-attestation.md). */
+        val att: CashuAttOption? = null
     )
 
     private const val PREFIX = "creqA"
 
-    /** Members in the order the wallet app writes them: i, a, u, s, m, d, t. */
+    /** Members in the order the wallet app writes them: i, a, u, s, m, d, t; bitchat's att comes last. */
     fun encodeRequest(request: Request): String {
         val out = ByteArrayOutputStream()
         fun head(major: Int, value: Long) {
@@ -166,7 +186,7 @@ object CashuNearbyWire {
         val members = listOfNotNull(
             "i", "a".takeIf { request.amount != null }, "u".takeIf { request.unit != null },
             "s".takeIf { request.singleUse != null }, "m".takeIf { request.mints.isNotEmpty() },
-            "d".takeIf { request.description != null }, "t"
+            "d".takeIf { request.description != null }, "t", "att".takeIf { request.att != null }
         )
         head(5, members.size.toLong())
         for (member in members) {
@@ -184,6 +204,12 @@ object CashuNearbyWire {
                     text("a"); text(request.noiseKey!!)
                     text("g"); head(4, 1); head(4, 2); text("s"); text(request.signingKey!!)
                 }
+                "att" -> request.att!!.let { att ->
+                    head(5, if (att.mx == null) 2 else 3)
+                    text("k"); text(att.k)
+                    text("f"); head(4, att.f.size.toLong()); att.f.forEach(::text)
+                    att.mx?.let { text("mx"); head(0, it) }
+                }
             }
         }
         return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray())
@@ -197,8 +223,16 @@ object CashuNearbyWire {
         }.getOrNull() as? Map<*, *> ?: return null
         val amount = root["a"]
         if (amount != null && amount !is Long) return null
-        fun key(value: Any?) = (value as? String)?.trim()?.lowercase()
-            ?.takeIf { it.length == 64 && it.all { c -> c in "0123456789abcdef" } }
+        fun key(value: Any?, length: Int = 64) = (value as? String)?.trim()?.lowercase()
+            ?.takeIf { it.length == length && it.all { c -> c in "0123456789abcdef" } }
+        // An `att` that cannot be used makes the request unpayable: it must not be paid as if it had none.
+        val att = root["att"]?.let { raw ->
+            val map = raw as? Map<*, *> ?: return null
+            val formats = (map["f"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+            val limit = map["mx"]
+            if (formats.isEmpty() || (limit != null && (limit !is Long || limit < 0))) return null
+            CashuAttOption(key(map["k"], 66) ?: return null, formats, limit as Long?, map["exp"] as? Long)
+        }
         val transport = (root["t"] as? List<*>)?.firstNotNullOfOrNull { entry ->
             (entry as? Map<*, *>)?.takeIf { (it["t"] as? String).equals("bitchat", ignoreCase = true) && key(it["a"]) != null }
         }
@@ -212,7 +246,8 @@ object CashuNearbyWire {
             noiseKey = key(transport?.get("a")),
             signingKey = (transport?.get("g") as? List<*>)?.firstNotNullOfOrNull { tag ->
                 (tag as? List<*>)?.takeIf { it.size >= 2 && it[0] == "s" }?.let { key(it[1]) }
-            }
+            },
+            att = att
         )
     }
 

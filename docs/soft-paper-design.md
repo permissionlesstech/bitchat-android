@@ -363,6 +363,12 @@ more than one screen there, not here.
   the sheet, and ecash the other side could not claim is back in the wallet.
 - A token made here stays in the activity. Its row opens it again, to copy it or to take it back.
 - The recovery phrase shows its 12 words only after a tap. The same sheet restores from a phrase.
+- Offline sending is a row below the recovery phrase that says on or off. Its sheet names the price
+  before the switch: the ecash moves to this phone only and the recovery phrase no longer restores
+  it. The phrase's row then says that it does not cover ecash kept on this device.
+- While the mint doesn't answer, Receive's Nearby tab says that only people who turned on offline
+  sending can pay, and up to how much. Ecash received that way is a line below the balance until
+  the mint settles it; ecash the mint has not confirmed yet is a line in orange.
 
 ## Still to check on a device
 

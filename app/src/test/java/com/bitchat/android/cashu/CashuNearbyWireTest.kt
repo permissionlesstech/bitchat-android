@@ -39,7 +39,8 @@ class CashuNearbyWireTest {
                 id = f.getString("id"), amount = f.number("amount"), unit = f.text("unit"),
                 singleUse = if (f.has("singleUse")) f.getBoolean("singleUse") else null,
                 mints = strings(f.optJSONArray("mints")), description = f.text("description"),
-                noiseKey = f.getString("noiseKey"), signingKey = f.getString("signingKey")
+                noiseKey = f.getString("noiseKey"), signingKey = f.getString("signingKey"),
+                att = f.optJSONObject("att")?.let { CashuAttOption(it.getString("key"), strings(it.getJSONArray("formats")), it.number("max")) }
             )
             assertEquals(entry.getString("name"), entry.getString("creq"), CashuNearbyWire.encodeRequest(request))
             assertEquals(entry.getString("name"), request, CashuNearbyWire.decodeRequest(entry.getString("creq")))
@@ -49,6 +50,8 @@ class CashuNearbyWireTest {
             assertEquals(entry.getString("id"), request.id)
             assertEquals(entry.getLong("amount"), request.amount)
             assertNotNull(request.noiseKey)
+            // What `att` says besides its known members changes nothing.
+            assertEquals(CashuAttOption("02" + "ab".repeat(32), listOf(CashuEvidence.ANDROID), 1023, request.att?.exp), request.att)
         }
         each("requestRejects") { assertNull(it.getString("name"), CashuNearbyWire.decodeRequest(it.getString("creq"))) }
         each("requestsWithoutTransport") { entry ->
@@ -67,9 +70,12 @@ class CashuNearbyWireTest {
                     "accepted", "started" -> 1
                     "rejected", "matched" -> 2
                     "stopped" -> 3
+                    "pending" -> CashuNearbyWire.PENDING
+                    "unconfirmed" -> CashuNearbyWire.UNCONFIRMED
                     else -> 0
                 },
-                amount = f.number("amount"), reason = f.number("reason")?.toInt(), sas = f.text("sas")
+                amount = f.number("amount"), reason = f.number("reason")?.toInt(), sas = f.text("sas"),
+                key = f.text("key"), payload = f.text("payload")
             )
             val bytes = entry.getString("hex").dataFromHexString()!!
             assertEquals(entry.getString("name"), message, CashuNearbyWire.decode(kind, bytes))

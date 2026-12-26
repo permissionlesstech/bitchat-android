@@ -84,7 +84,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
 
-private enum class WalletSheet { Receive, Send, AddMint, Phrase }
+private enum class WalletSheet { Receive, Send, AddMint, Phrase, Offline }
 private enum class Rail { Lightning, Ecash, Nearby }
 
 private fun sats(amount: Long): String = CashuWallet.sats(amount)
@@ -102,7 +102,7 @@ internal fun pasted(text: String): String {
 
 /**
  * The wallet: one balance over all mints, receive and send over Lightning or as an ecash token,
- * or to and from a person nearby, the mints, and what happened.
+ * or to and from a person nearby, the mints, and what happened. Offline sending is switched here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +112,7 @@ fun WalletScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     var sheet by rememberSaveable {
         mutableStateOf(when (viewModel.preview) { "receive" -> WalletSheet.Receive; "send" -> WalletSheet.Send; else -> null })
     }
@@ -121,6 +122,8 @@ fun WalletScreen(
     val summary = state.summary
     val mints = summary?.mints.orEmpty()
     val noMint = summary != null && mints.isEmpty()
+    val waiting = summary?.waiting.orEmpty().associateBy { it.id }
+    val refused = summary?.doubleSpent.orEmpty().map { it.id }.toSet()
 
     fun closeSheet() {
         sheet = null
@@ -151,6 +154,9 @@ fun WalletScreen(
                             color = colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline()
                         )
                     }
+                    if ((summary?.pending ?: 0) > 0) Caption(stringResource(R.string.wallet_pending, summary!!.pending), colorScheme.onSurfaceVariant)
+                    if ((summary?.unconfirmed ?: 0) > 0) Caption(stringResource(R.string.wallet_unconfirmed, summary!!.unconfirmed), palette.accentOrange)
+                    if ((summary?.moving ?: 0) > 0) Caption(stringResource(R.string.wallet_moving, summary!!.moving), colorScheme.onSurfaceVariant)
                     state.notice?.takeIf { sheet == null }?.let { Outcome(it) }
                 }
             }
@@ -196,8 +202,15 @@ fun WalletScreen(
                     Card {
                         WalletRow(
                             title = stringResource(R.string.wallet_phrase),
-                            subtitle = stringResource(R.string.wallet_phrase_subtitle),
+                            subtitle = stringResource(if (state.offline) R.string.wallet_phrase_not_covering else R.string.wallet_phrase_subtitle),
                             onClick = { viewModel.clearNotice(); sheet = WalletSheet.Phrase }
+                        )
+                        PaperDivider(startInset = SheetRowHorizontal)
+                        WalletRow(
+                            title = stringResource(R.string.wallet_offline),
+                            subtitle = stringResource(R.string.wallet_offline_subtitle),
+                            trailing = stringResource(if (state.offline) R.string.wallet_on else R.string.wallet_off),
+                            onClick = { viewModel.clearNotice(); sheet = WalletSheet.Offline }
                         )
                     }
                 }
@@ -217,6 +230,13 @@ fun WalletScreen(
 
             items(state.history, key = { it.mint + it.id + it.time }) { entry ->
                 val incoming = entry.kind in setOf("topup", "received", "claimed", "restored")
+                val pending = waiting[entry.id]
+                val tag = when {
+                    entry.id in refused -> stringResource(R.string.wallet_state_refused)
+                    pending == null -> null
+                    pending.attested -> stringResource(R.string.wallet_state_pending)
+                    else -> stringResource(R.string.wallet_state_unconfirmed)
+                }
                 val kind = stringResource(when (entry.kind) {
                     "topup" -> R.string.wallet_kind_topup
                     "sent" -> R.string.wallet_kind_sent
@@ -229,10 +249,15 @@ fun WalletScreen(
                 WalletRow(
                     title = listOfNotNull(kind, entry.peer).joinToString(" · "),
                     subtitle = listOfNotNull(
-                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.time)), host(entry.mint)
+                        tag, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.time)), host(entry.mint)
                     ).joinToString(" · "),
                     trailing = (if (incoming) "+" else "−") + sats(entry.amount),
-                    trailingColor = if (incoming) colorScheme.primary else colorScheme.onSurface,
+                    trailingColor = when {
+                        entry.id in refused -> colorScheme.error
+                        tag != null -> palette.accentOrange
+                        incoming -> colorScheme.primary
+                        else -> colorScheme.onSurface
+                    },
                     onClick = entry.token?.let { token -> { viewModel.clearNotice(); openToken = token } },
                     modifier = Modifier.padding(horizontal = AboutHorizontalPadding - SheetRowHorizontal + 10.dp)
                 )
@@ -276,7 +301,9 @@ fun WalletScreen(
             var words by rememberSaveable { mutableStateOf("") }
             SheetBody(stringResource(R.string.wallet_phrase), state) {
                 val phrase = state.phrase
-                if (phrase != null) {
+                if (state.offline) {
+                    Hint(stringResource(R.string.wallet_phrase_offline))
+                } else if (phrase != null) {
                     // Three columns of numbered words, read row by row.
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (row in phrase.withIndex().chunked(3)) {
@@ -290,9 +317,29 @@ fun WalletScreen(
                     Hint(stringResource(R.string.wallet_phrase_about))
                     Action(stringResource(R.string.wallet_phrase_show), state.busy) { viewModel.showPhrase() }
                 }
-                Field(words, { words = it }, stringResource(R.string.wallet_phrase_field), KeyboardType.Password, paste = true, prose = true)
-                Hint(stringResource(R.string.wallet_restore_hint))
-                Action(stringResource(R.string.wallet_restore), state.busy || words.isBlank()) { viewModel.restore(words) }
+                if (!state.offline) {
+                    Field(words, { words = it }, stringResource(R.string.wallet_phrase_field), KeyboardType.Password, paste = true, prose = true)
+                    Hint(stringResource(R.string.wallet_restore_hint))
+                    Action(stringResource(R.string.wallet_restore), state.busy || words.isBlank()) { viewModel.restore(words) }
+                }
+            }
+        }
+        WalletSheet.Offline -> BitchatBottomSheet(onDismissRequest = ::closeSheet) {
+            SheetBody(stringResource(R.string.wallet_offline), state) {
+                if (state.offline) {
+                    Hint(stringResource(R.string.wallet_offline_is_on))
+                    Hint(stringResource(R.string.wallet_offline_turning_off))
+                    Action(stringResource(R.string.wallet_offline_turn_off), state.busy) { viewModel.setOffline(false) }
+                } else {
+                    Hint(stringResource(R.string.wallet_offline_about))
+                    Text(
+                        stringResource(R.string.wallet_offline_warning),
+                        fontFamily = BitchatFontFamily, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Hint(stringResource(R.string.wallet_offline_cost))
+                    Action(stringResource(R.string.wallet_offline_turn_on), state.busy) { viewModel.setOffline(true) }
+                }
             }
         }
         null -> Unit
@@ -426,6 +473,8 @@ private fun ReceiveNearby(asking: CashuPayments.Asking?, viewModel: WalletViewMo
             when {
                 asking?.matched == true -> Waiting(stringResource(R.string.wallet_nearby_matched, asking.payer.orEmpty()))
                 asking?.payer != null && !asking.failed -> Waiting(stringResource(R.string.wallet_nearby_connected, asking.payer))
+                asking?.visible == true && asking.offline != null ->
+                    Waiting(stringResource(R.string.wallet_nearby_visible_offline, viewModel.nickname, sats(asking.offline)))
                 asking?.visible == true -> Waiting(stringResource(R.string.wallet_nearby_visible, viewModel.nickname))
                 asking?.hidden == "bluetooth" -> Hint(stringResource(R.string.wallet_nearby_receive_bluetooth))
                 asking?.hidden == "mint" -> Hint(stringResource(R.string.wallet_nearby_no_mint))
@@ -452,7 +501,8 @@ private fun SendNearby(payment: CashuPayments.Paying?, good: Boolean, viewModel:
             for (offer in offers) {
                 WalletRow(
                     title = offer.name,
-                    subtitle = offer.amount?.let { stringResource(R.string.wallet_nearby_asks, sats(it)) } ?: stringResource(R.string.wallet_nearby_any),
+                    subtitle = (offer.amount?.let { stringResource(R.string.wallet_nearby_asks, sats(it)) } ?: stringResource(R.string.wallet_nearby_any))
+                        .let { if (offer.offline) stringResource(R.string.wallet_nearby_offline, it) else it },
                     onClick = { amount = ""; viewModel.select(offer.id) }
                 )
             }

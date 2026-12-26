@@ -32,12 +32,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
  * Nearby payments (docs/cashu-nearby.md): this device asks to be paid, pays a request it sees
  * nearby, or pays the person in a private chat (`/pay`). It lives as long as the chat session
- * and works with the wallet screen closed. All of its state is touched on [scope] only.
+ * and works with the wallet screen closed. A receiver without internet is paid with device
+ * evidence (docs/cashu-attestation.md). All of its payment state is touched on [scope] only.
  */
 @ActivityRetainedScoped
 class CashuPayments(
@@ -78,10 +80,81 @@ class CashuPayments(
         open suspend fun sent(token: String, mint: String) = withContext(Dispatchers.IO) { CashuWallet.markSent(context, token, mint) }
         open fun owed(): Map<String, String> = CashuWallet.owed(context)
         open fun owe(token: String, mint: String?) = CashuWallet.owe(context, token, mint)
+
+        // Paying and being paid without the mint.
+
+        open fun offlineSending(): Boolean = CashuWallet.offlineSending(context)
+        /** The mints whose ecash can be checked without them. Nothing is opened before the wallet was used once. */
+        open suspend fun offlineMints(): List<String> =
+            withContext(Dispatchers.IO) { if (CashuWallet.exists(context)) CashuWallet.offlineMints(context) else emptyList() }
+        open suspend fun headroom(): Long = withContext(Dispatchers.IO) { CashuWallet.headroom(context) }
+        /** Evidence that can be verified now: Android's needs a fresh revocation list. */
+        open suspend fun formats(): List<String> = withContext(Dispatchers.IO) {
+            listOfNotNull(
+                CashuEvidence.ANDROID.takeIf { runCatching { CashuRevocations.load(context)!!.check(emptyList(), System.currentTimeMillis()) }.isSuccess },
+                CashuEvidence.APPLE
+            )
+        }
+
+        /** Evidence this device's own verifier accepts: nothing leaves the wallet on evidence a receiver would refuse. */
+        private fun attest(k: ByteArray, secrets: List<String>): CashuEvidence {
+            val evidence = CashuDeviceAttestor.evidence(CashuAttestationVerifier.paymentDigest(k, secrets))
+            val now = System.currentTimeMillis()
+            // The receiver's revocation list decides, not this one: use it whatever its age, and pay without it too.
+            val revocations = CashuRevocations.load(context)?.copy(fetchedAt = now) ?: CashuRevocations(now, emptySet())
+            CashuAttestationVerifier.verify(evidence, k, secrets, revocations, now, CashuTrust.policy(context))
+            return evidence
+        }
+
+        /**
+         * Ecash worth exactly [amount] from one of [mints] with this device's evidence, sealed to the
+         * request key [k]. The proofs are gone from the wallet when this returns; a failure leaves them,
+         * a [CashuAttestationException] when it is the evidence that could not be made.
+         */
+        open suspend fun seal(amount: Long, mints: List<String>, peer: String, id: String, k: ByteArray): CashuEnvelope.Sealed =
+            withContext(Dispatchers.IO) {
+                CashuWallet.send(context, amount, mints, peer) { mint, proofs ->
+                    val sealed = try {
+                        CashuEnvelope.seal(CashuPayload(id, mint, proofs, attest(k, proofs.map { it.secret })).encode(), k)
+                    } catch (e: Exception) {
+                        throw CashuAttestationException(e.message ?: "no device evidence")
+                    }
+                    // Checked before the delete: a payload the wire cannot carry would lose the ecash.
+                    if (sealed.c.length > 0xffff) throw CashuWallet.WalletException("this payment is too large to send")
+                    sealed
+                }
+            }
+
+        /** Keeps a payment that came with evidence if it is valid money; throws if it is not. [option]: what its request asked for. */
+        open suspend fun accept(payload: CashuPayload, id: String, from: String, option: CashuAttOption, asked: List<String>): CashuWallet.Accepted =
+            withContext(Dispatchers.IO) {
+                if (payload.unit != "sat") throw CashuWallet.WalletException("malformed ecash")
+                val secrets = payload.proofs.map { it.secret }
+                val evidence = payload.att
+                val accepted = evidence != null && runCatching {
+                    if (evidence.f !in option.f) throw CashuAttestationException("evidence format was not asked for")
+                    CashuAttestationVerifier.verify(evidence, CashuDleq.unhex(option.k), secrets, CashuRevocations.load(context), System.currentTimeMillis(), CashuTrust.policy(context))
+                }.isSuccess
+                CashuWallet.accept(context, payload.mint, payload.proofs, id, from, accepted, asked = asked)
+            }
+        open suspend fun fee(payload: CashuPayload): Long = withContext(Dispatchers.IO) { CashuWallet.settleFee(context, payload.mint, payload.proofs) }
+        /** Swaps the ecash that waits for it at every mint in reach. */
+        open suspend fun settle(): CashuWallet.Settled = withContext(Dispatchers.IO) {
+            val nothing = CashuWallet.Settled(0, emptySet(), emptySet())
+            if (CashuWallet.exists(context)) runCatching { CashuWallet.settle(context) }.getOrDefault(nothing) else nothing
+        }
+        /** Kept ecash the mint refused. */
+        open suspend fun refused(): List<CashuWallet.Pending> = withContext(Dispatchers.IO) {
+            if (CashuWallet.exists(context)) runCatching { CashuWallet.summary(context).doubleSpent }.getOrDefault(emptyList()) else emptyList()
+        }
     }
 
+    private val settlingAll = AtomicBoolean(false)
+
+    /** Settles pending ecash. Does nothing (and contacts nobody) until the wallet has been used once. */
     init {
         instance = this
+        settle()
     }
 
     private fun debug(message: String) {
@@ -183,11 +256,20 @@ class CashuPayments(
         val settling: Boolean = false,
         val failed: Boolean = false,
         /** Sats that arrived. The request is closed. */
-        val received: Long? = null
+        val received: Long? = null,
+        /** No mint answers and the request asks for evidence: the most it takes. */
+        val offline: Long? = null,
+        /** How [received] is kept until the mint swaps it: "pending" (counted) or "uncounted". Null: swapped. */
+        val kept: String? = null
     )
 
-    /** [key]: the Noise key a request made for `/pay` is bound to; null for the Nearby request. */
-    private class Open(val id: String, val amount: Long?, var mints: List<String>, var request: String, val key: ByteArray?)
+    /**
+     * [key]: the Noise key a request made for `/pay` is bound to; null for the Nearby request.
+     * [att], [attMints] and [secret]: set once the request went out with `att`: the option, the
+     * mints it named and its key's secret. They stay when a mint answers again, for a payer on its way.
+     */
+    private class Open(val id: String, val amount: Long?, var mints: List<String>, var request: String, val key: ByteArray?,
+                       var att: CashuAttOption? = null, var attMints: List<String> = emptyList(), var secret: ByteArray? = null)
 
     val asking = MutableStateFlow<Asking?>(null)
     private var open: Open? = null
@@ -207,12 +289,26 @@ class CashuPayments(
     private val receipts = LinkedHashMap<String, Message>()
     private var settling: String? = null
 
-    private fun request(id: String, amount: Long?, mints: List<String>): String? {
+    private fun request(id: String, amount: Long?, mints: List<String>, att: CashuAttOption? = null): String? {
         val noise = mesh().getStaticNoisePublicKey() ?: return null
         val signing = mesh().getSigningPublicKey() ?: return null
         return CashuNearbyWire.encodeRequest(
-            CashuNearbyWire.Request(id, amount, "sat", true, mints, null, noise.hexEncodedString(), signing.hexEncodedString())
+            CashuNearbyWire.Request(id, amount, "sat", true, mints, null, noise.hexEncodedString(), signing.hexEncodedString(), att)
         )
+    }
+
+    /**
+     * What a request asks for while no mint answers: the mints whose ecash this device can check,
+     * and the `att` option under [open]'s key. Null: it could not count a payment on evidence alone.
+     */
+    private suspend fun withoutMint(open: Open): Pair<List<String>, CashuAttOption>? {
+        val mints = wallet.offlineMints()
+        val formats = wallet.formats()
+        val limit = if (mints.isEmpty() || formats.isEmpty()) 0 else wallet.headroom()
+        if (limit <= 0) return null
+        val secret = open.secret ?: CashuEnvelope.randomBytes(32).also { open.secret = it }
+        open.attMints = mints
+        return mints to CashuAttOption(CashuDleq.hex(CashuEnvelope.publicKey(secret)), formats, limit).also { open.att = it }
     }
 
     private fun cancel(id: String) = thrice { mesh().broadcastCashu(true, CashuNearbyWire.encode(Message(Kind.CANCEL, id))) }
@@ -227,20 +323,25 @@ class CashuPayments(
         asker = run {
             while (true) {
                 // Asked again on every round, so visibility follows the network. The wallet reuses an answer for 10 s.
-                val mints = if (bluetoothOn()) reachableMints() else emptyList()
-                val encoded = request(id, amount, mints)
+                val answering = if (bluetoothOn()) reachableMints() else emptyList()
+                val offline = if (bluetoothOn() && answering.isEmpty()) withoutMint(request) else null
+                val mints = offline?.first ?: answering
+                val limit = offline?.second?.mx
+                val encoded = request(id, amount, mints, offline?.second)
                 val hidden = if (!bluetoothOn()) "bluetooth" else if (mints.isEmpty() || encoded == null) "mint" else null
                 val was = asking.value ?: break
                 if (hidden == null) {
                     request.mints = mints
                     request.request = encoded!!
-                    if (!was.visible) debug("nearby visible id=$id amount=${amount ?: "any"}")
+                    if (!was.visible || (was.offline == null) != (limit == null)) {
+                        debug("nearby visible id=$id amount=${amount ?: "any"}" + (limit?.let { " offline=$it" } ?: ""))
+                    }
                     mesh().broadcastCashu(false, CashuNearbyWire.encode(Message(Kind.REQUEST, id, encoded)))
                 } else if (was.visible || was.hidden != hidden) {
                     if (was.visible) cancel(id)
                     debug("nearby hidden reason=$hidden")
                 }
-                asking.update { it?.copy(visible = hidden == null, hidden = hidden) }
+                asking.update { it?.copy(visible = hidden == null, hidden = hidden, offline = limit.takeIf { hidden == null }) }
                 delay(3_500)
             }
         }
@@ -304,10 +405,12 @@ class CashuPayments(
         // The payer asks again while it waits: the same request, and only for the key that asked first.
         direct[id]?.let { known -> return known.takeIf { it.key.contentEquals(key) } }
         if (open?.id == id) return null
-        val mints = reachableMints()
+        val request = Open(id, null, reachableMints(), "", key)
+        val offline = if (request.mints.isEmpty()) withoutMint(request) else null
         direct[id]?.let { known -> return known.takeIf { it.key.contentEquals(key) } }
-        if (mints.isEmpty()) return null
-        val request = Open(id, null, mints, request(id, null, mints) ?: return null, key)
+        if (offline != null) request.mints = offline.first
+        if (request.mints.isEmpty()) return null
+        request.request = request(id, null, request.mints, offline?.second) ?: return null
         if (direct.size >= 64) direct.remove(direct.keys.first())
         direct[id] = request
         run { delay(120_000); direct.remove(id, request) }
@@ -372,21 +475,32 @@ class CashuPayments(
     }
 
     private fun answer(peer: String, receipt: Message) {
-        debug("nearby receipt ${if (receipt.status == CashuNearbyWire.ACCEPTED) "accepted" else "rejected:%02d".format(receipt.reason ?: 0)} id=${receipt.id} to=$peer")
+        val state = when (receipt.status) {
+            CashuNearbyWire.ACCEPTED -> "accepted"
+            CashuNearbyWire.PENDING -> "pending"
+            CashuNearbyWire.UNCONFIRMED -> "uncounted"
+            else -> "rejected:%02d".format(receipt.reason ?: 0)
+        }
+        debug("nearby receipt $state id=${receipt.id} to=$peer")
         thrice { send(peer, NoisePayloadType.CASHU_RECEIPT, receipt) }
         forget(peer)
     }
 
     private suspend fun token(peer: String, session: AuthenticatedNoiseSession, message: Message) {
         fun rejected(reason: Int) = Message(Kind.RECEIPT, message.id, status = CashuNearbyWire.REJECTED, reason = reason)
-        val token = message.text ?: return
-        val key = message.id + " " + CashuNearbyWire.sha256Hex(token)
+        val token = message.text ?: message.payload ?: return
+        val hash = CashuNearbyWire.sha256Hex(token)
+        val key = message.id + " " + hash
         receipts[key]?.let { return answer(peer, it) }
         if (settling == key) return
         val request = open?.takeIf { it.id == message.id }
             ?: direct[message.id]?.takeIf { it.key.contentEquals(session.remoteStaticKey) }
             ?: return answer(peer, rejected(CashuNearbyWire.NOT_OPEN))
-        val info = wallet.read(token) ?: return answer(peer, rejected(CashuNearbyWire.UNREADABLE))
+        // Evidence is read only for a request that asked for it, with that request's key.
+        val payload = if (message.text != null) null else runCatching {
+            CashuPayload.decode(CashuEnvelope.open(token, CashuDleq.unhex(message.key!!), request.secret!!))
+        }.getOrNull() ?: return answer(peer, rejected(CashuNearbyWire.UNREADABLE))
+        val info = if (payload != null) null else wallet.read(token) ?: return answer(peer, rejected(CashuNearbyWire.UNREADABLE))
         if (settling != null) return answer(peer, rejected(CashuNearbyWire.BUSY))
         settling = key
         val nearby = request.key == null
@@ -396,19 +510,27 @@ class CashuPayments(
             endCheck()
             asking.update { it?.copy(payer = name, emojis = null, matched = true, settling = true, failed = false) }
         }
-        val meets = info.sat && info.mint in request.mints && info.amount >= (request.amount ?: 1)
-        val received = if (meets) runCatching { wallet.receive(token, name) }.getOrNull() else null
-        val receipt = if (received != null) Message(Kind.RECEIPT, message.id, status = CashuNearbyWire.ACCEPTED, amount = received)
-        else rejected(if (meets) CashuNearbyWire.NOT_CLAIMED else CashuNearbyWire.TERMS)
+        val receipt = if (info != null) {
+            val meets = info.sat && info.mint in request.mints && info.amount >= (request.amount ?: 1)
+            val swapped = if (meets) runCatching { wallet.receive(token, name) }.getOrNull() else null
+            if (swapped != null) Message(Kind.RECEIPT, message.id, status = CashuNearbyWire.ACCEPTED, amount = swapped)
+            else rejected(if (meets) CashuNearbyWire.NOT_CLAIMED else CashuNearbyWire.TERMS)
+        } else keep(payload!!, hash.take(32), name, request, message.id)
         receipts[key] = receipt
         if (receipts.size > 32) receipts.remove(receipts.keys.first())
         settling = null
         answer(peer, receipt)
-        if (received != null) debug("nearby received $received from=$name id=${message.id}")
+        val received = receipt.amount
+        val kept = when (receipt.status) {
+            CashuNearbyWire.PENDING -> "pending"
+            CashuNearbyWire.UNCONFIRMED -> "uncounted"
+            else -> null
+        }
+        if (received != null) debug("nearby received $received from=$name id=${message.id}" + (kept?.let { " state=$it" } ?: ""))
         when {
             !nearby -> if (received != null) {
                 direct.remove(message.id)
-                notify("✓ " + text(R.string.wallet_nearby_received, CashuWallet.sats(received), name))
+                notify((if (kept != "uncounted") "✓ " else "") + text(arrived(kept), CashuWallet.sats(received), name))
             }
             received == null -> asking.update { if (it?.id == message.id) it.copy(payer = null, matched = false, settling = false, failed = true) else it }
             else -> {
@@ -418,24 +540,56 @@ class CashuPayments(
                 open = null
                 payers.clear()
                 cancel(message.id)
-                asking.update { if (it?.id == message.id) it.copy(visible = false, settling = false, received = received) else it }
+                asking.update { if (it?.id == message.id) it.copy(visible = false, settling = false, received = received, kept = kept) else it }
             }
         }
+    }
+
+    /**
+     * A payment with evidence: valid money is kept whatever its evidence says (the payer has
+     * deleted it), then swapped if a mint answers after all. [id] names it in the wallet.
+     */
+    private suspend fun keep(payload: CashuPayload, id: String, from: String, request: Open, requestId: String): Message {
+        fun receipt(status: Int, amount: Long? = null, reason: Int? = null) = Message(Kind.RECEIPT, requestId, status = status, amount = amount, reason = reason)
+        // Not valid money: another mint, no mint signature, ecash that was received before.
+        val accepted = runCatching { wallet.accept(payload, id, from, request.att!!, request.attMints) }.getOrNull()
+            ?: return receipt(CashuNearbyWire.REJECTED, reason = CashuNearbyWire.TERMS)
+        // The swap gets 5 s of the payer's 15; past that it goes on and the payment stays as it was kept.
+        val swap = scope.async { settleNow() }
+        val settled = if (wallet.reachable(CashuWallet.canonical(payload.mint))) withTimeoutOrNull(5_000) { swap.await() } else null
+        return when {
+            settled?.ids?.contains(id) == true ->
+                receipt(CashuNearbyWire.ACCEPTED, maxOf(1, accepted.amount - runCatching { wallet.fee(payload) }.getOrDefault(0)))
+            settled?.refused?.contains(id) == true -> receipt(CashuNearbyWire.REJECTED, reason = CashuNearbyWire.NOT_CLAIMED)
+            else -> receipt(if (accepted.attested) CashuNearbyWire.PENDING else CashuNearbyWire.UNCONFIRMED, accepted.amount)
+        }
+    }
+
+    /** Swaps pending ecash at every mint in reach; silent when offline. */
+    private suspend fun settleNow(): CashuWallet.Settled {
+        val settled = wallet.settle()
+        debug("settle result ${settled.amount}")
+        return settled
+    }
+
+    fun settle() {
+        if (!settlingAll.compareAndSet(false, true)) return
+        scope.launch { try { settleNow() } finally { settlingAll.set(false) } }
     }
 
     // endregion
 
     // region Paying
 
-    /** A payment request seen nearby. */
-    data class Offer(val id: String, val peer: String, val name: String, val amount: Long?, val mints: Int)
+    /** A payment request seen nearby. [offline]: it asks for evidence, its receiver has no internet. */
+    data class Offer(val id: String, val peer: String, val name: String, val amount: Long?, val mints: Int, val offline: Boolean = false)
 
     enum class Step { CONNECTING, CHECK, AMOUNT, SENDING, DONE }
 
     /** How a payment ended: [result], [amount] and [takenBack] as the debug script prints them, [words] for the user. */
     data class Outcome(val result: String, val amount: Long, val takenBack: String, val words: String) {
         /** The money reached the receiver for good: the wallet shows these with a checkmark. */
-        val good: Boolean get() = result == "paid"
+        val good: Boolean get() = result == "paid" || result == "pending"
     }
 
     /** The payment under way, or the last one once it is [Step.DONE]. */
@@ -469,6 +623,10 @@ class CashuPayments(
     private var theirNonce: String? = null
     /** Active for 10 s after the receiver's last message. */
     private var heard: Job? = null
+    /** Its request asked for evidence: the option, the mints it named, and whether the ecash has left with it. */
+    private var att: CashuAttOption? = null
+    private var attMints: List<String> = emptyList()
+    private var sealed = false
 
     fun onBroadcast(peer: String, cancel: Boolean, payload: ByteArray) {
         val message = CashuNearbyWire.decode(if (cancel) Kind.CANCEL else Kind.REQUEST, payload) ?: return
@@ -484,7 +642,7 @@ class CashuPayments(
             }
             val request = message.text?.let(CashuNearbyWire::decodeRequest)?.takeIf { bound(it, message.id, peer, null) } ?: return@run
             if (message.expires?.let { it < System.currentTimeMillis() / 1000 } == true) return@run
-            val offer = Offer(message.id, peer, name(peer), request.amount, request.mints.size)
+            val offer = Offer(message.id, peer, name(peer), request.amount, request.mints.size, request.att != null)
             if (offers.value.none { it.id == message.id }) debug("nearby request seen id=${message.id} from=${offer.name}")
             // One request per peer: a new one replaces the one before.
             offers.value.filter { it.peer == peer && it.id != message.id }.forEach { drop(it.id) }
@@ -559,6 +717,8 @@ class CashuPayments(
         agreed = null
         selectedOn = null
         heard?.cancel()
+        att = null
+        sealed = false
         paying.value = p
         payment = run {
             // Choosing a receiver runs a new handshake: a session takes one commitment, and the wallet app
@@ -631,8 +791,13 @@ class CashuPayments(
         reached = true
         if (agreed != null) return
         agreed = request
-        debug("nearby offer id=${p.id} from=${p.name} amount=${request.amount ?: "any"} mints=${request.mints.size}")
+        debug("nearby offer id=${p.id} from=${p.name} amount=${request.amount ?: "any"} mints=${request.mints.size}" +
+            (request.att?.let { " offline=${it.mx ?: "any"}" } ?: ""))
         payment?.cancel()
+        // The receiver has no internet: what cannot be paid is refused here, before anything is debited.
+        request.att?.let { option -> refusal(p, option, if (p.direct) p.amount else request.amount)?.let { return finish(p, it) } }
+        att = request.att
+        attMints = request.mints
         // From a mint the request lists, the one that holds the most; a request without mints takes any.
         val accepted = request.mints.map(CashuWallet::canonical)
         val balances = runCatching { wallet.balances() }.getOrDefault(emptyMap())
@@ -712,28 +877,50 @@ class CashuPayments(
         deliver(p, p.amount ?: amount)
     }
 
+    /** Why a request from a receiver without internet cannot be paid. Nothing has left the wallet. */
+    private fun refusal(p: Paying, option: CashuAttOption, amount: Long?): Outcome? {
+        val limit = minOf(option.mx ?: CashuWallet.MAX_OFFLINE_AMOUNT, CashuWallet.MAX_OFFLINE_AMOUNT)
+        val (result, words) = when {
+            // Evidence says this device cannot recreate what it sends. Under the recovery phrase it could.
+            !wallet.offlineSending() -> "refused:optin" to text(R.string.wallet_nearby_offline_off, p.name)
+            option.exp != null && System.currentTimeMillis() / 1000 >= option.exp -> "failed:expired" to "the receiver's request expired — try again"
+            CashuEvidence.ANDROID !in option.f -> "refused:evidence" to text(R.string.wallet_nearby_offline_evidence, p.name)
+            amount != null && amount > limit -> "refused:limit" to text(R.string.wallet_nearby_offline_limit, p.name, CashuWallet.sats(limit))
+            else -> return null
+        }
+        return Outcome(result, amount ?: 0, "false", words)
+    }
+
     private fun deliver(p: Paying, amount: Long) {
         val from = mint ?: return
+        val option = att
         val sending = p.copy(amount = amount, step = Step.SENDING)
         paying.value = sending
         payment = run {
+            option?.let { refusal(sending, it, amount) }?.let { return@run finish(sending, it) }
             val unreachable = Outcome("failed:no connection", amount, "false", text(R.string.wallet_nearby_no_connection, p.name))
             // A receiver that went quiet may have dropped the session, and a token sent into that is lost: ask again first.
             if (heard?.isActive != true && !reach(sending, fresh = false)) return@run finish(sending, unreachable)
             // The ecash goes to the key that was checked, over the session that holds it.
             if (mesh().getNoiseSession(p.peer)?.remoteStaticKey?.contentEquals(offerKey) != true) return@run finish(sending, unreachable)
             val made = try {
-                wallet.create(amount, from, p.name)
+                if (option == null) Message(Kind.TOKEN, p.id, wallet.create(amount, from, p.name))
+                // Select, attest, seal, delete: when this returns the ecash is gone from the wallet and only in the message.
+                else wallet.seal(amount, attMints, p.name, p.id, CashuDleq.unhex(option.k)).let { Message(Kind.TOKEN, p.id, key = it.E, payload = it.c) }
+            } catch (e: CashuAttestationException) {
+                return@run finish(sending, Outcome("refused:evidence", amount, "false", text(R.string.wallet_nearby_offline_evidence, p.name)))
             } catch (e: Exception) {
                 val why = e.message ?: "wallet error"
                 return@run finish(sending, Outcome("failed:$why", amount, "false", why))
             }
-            token = made
+            token = made.text
+            sealed = option != null
             val answer = CompletableDeferred<Message>().also { answered = it }
             // 15 s for the receipt, the token again every 3.5 s: the receiver answers the same token the same way.
+            // Evidence is repeated from memory only: nothing is written down and nothing is taken back.
             val resend = scope.launch {
                 while (true) {
-                    send(p.peer, NoisePayloadType.CASHU_TOKEN, Message(Kind.TOKEN, p.id, made))
+                    send(p.peer, NoisePayloadType.CASHU_TOKEN, made)
                     delay(3_500)
                 }
             }
@@ -752,13 +939,24 @@ class CashuPayments(
                 payment?.cancel()
                 finish(p, Outcome("rejected:%02d".format(message.reason ?: 0), p.amount ?: 0, "false", text(R.string.wallet_nearby_no_connection, p.name)))
             }
-            p.step == Step.SENDING -> answered?.complete(message)
+            // Evidence cannot be taken back: a busy receiver is not an answer, the repeats may still get through.
+            p.step == Step.SENDING -> if (!(sealed && message.reason == CashuNearbyWire.BUSY)) answered?.complete(message)
             // A receipt that took longer than 15 s still settles the payment.
             p.outcome?.result == "unconfirmed" -> settle(p, message, p.outcome.amount)
         }
     }
 
     private suspend fun settle(p: Paying, receipt: Message, amount: Long) {
+        if (sealed) {
+            sealed = false
+            val (result, words) = when (receipt.status) {
+                CashuNearbyWire.ACCEPTED -> "paid" to R.string.wallet_nearby_paid
+                CashuNearbyWire.PENDING -> "pending" to R.string.wallet_nearby_paid_pending
+                CashuNearbyWire.UNCONFIRMED -> "uncounted" to R.string.wallet_nearby_paid_uncounted
+                else -> return finish(p, Outcome("rejected:%02d".format(receipt.reason ?: 0), amount, "false", text(R.string.wallet_nearby_offline_refused, p.name)))
+            }
+            return finish(p, Outcome(result, amount, "false", text(words, CashuWallet.sats(amount), p.name)))
+        }
         val sent = token ?: return
         val from = mint ?: return
         token = null
@@ -779,16 +977,23 @@ class CashuPayments(
 
     // endregion
 
-    /** Everything the wallet does when it can reach its mints. Each step is best-effort. Returns sats topped up. */
-    suspend fun sync(): Long {
+    class Synced(val minted: Long, val settled: Long, val problem: String?)
+
+    /** Everything the wallet does when it can reach its mints. Each step is best-effort, so it also runs offline. */
+    suspend fun sync(): Synced {
         // A panic wipe that was cut short finishes before anything else reads the wallet.
         if (CashuWallet.scrubOwed(context)) runCatching { CashuWallet.scrub(context) }
+        val problem = runCatching { CashuRevocations.refresh(context) }.exceptionOrNull()?.message
+        runCatching { CashuWallet.refreshMintKeys(context) }
         val minted = runCatching { CashuWallet.claimFunding(context) }.getOrDefault(0)
         for ((token, mint) in wallet.owed()) {
             // A swap the mint refuses while it answers will not work later either: someone claimed the token.
             if (runCatching { wallet.receive(token, null) }.isSuccess || wallet.reachable(mint)) wallet.owe(token, null)
         }
-        return minted
+        val settled = settleNow().amount
+        // After the steps above: what they put under the other seed moves on with the rest.
+        if (CashuWallet.exists(context)) runCatching { CashuWallet.sweep(context) }
+        return Synced(minted, settled, problem)
     }
 
     /** `/wallet` (status) and `/wallet fund <sats>` (Lightning invoice). */
@@ -799,11 +1004,16 @@ class CashuPayments(
                     notify("pay this lightning invoice, then run /wallet:\n${CashuWallet.fundingInvoice(context, fund)}")
                     return@launch
                 }
-                val minted = sync()
+                val synced = sync()
+                synced.problem?.let { notify("attestation security data could not refresh: $it") }
                 val summary = CashuWallet.summary(context)
                 val lines = mutableListOf("🥜 wallet: ${summary.balance} sat · ${summary.mints.joinToString(", ") { android.net.Uri.parse(it.url).host.orEmpty() }.ifEmpty { "no mint yet" }}")
-                if (minted > 0) lines += "topped up $minted sat"
-                lines += "pay someone nearby: /pay <sats> in a private chat"
+                if (synced.minted > 0) lines += "topped up ${synced.minted} sat"
+                if (synced.settled > 0) lines += "settled ${synced.settled} sat"
+                if (summary.pending > 0) lines += "${summary.pending} sat received offline, waiting to settle"
+                if (summary.unconfirmed > 0) lines += "${summary.unconfirmed} sat received unconfirmed — not yours until the mint settles it"
+                for (bad in summary.doubleSpent) lines += "⚠️ ${bad.amount} sat from ${bad.sender} was refused by the mint"
+                lines += "/pay <sats> in a private chat pays that person"
                 notify(lines.joinToString("\n"))
             } catch (e: Exception) {
                 notify("wallet error: ${e.message}")
@@ -819,5 +1029,12 @@ class CashuPayments(
 
         /** Set by the debug hook only: the wallet opens on this sheet ("receive" or "send") and shows the state the hook put there. */
         val preview = MutableStateFlow<String?>(null)
+
+        /** The words for ecash that arrived: swapped, or [kept] ([Asking.kept]) until it can be. */
+        fun arrived(kept: String?) = when (kept) {
+            "pending" -> R.string.wallet_nearby_received_pending
+            "uncounted" -> R.string.wallet_nearby_received_uncounted
+            else -> R.string.wallet_nearby_received
+        }
     }
 }
