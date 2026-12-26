@@ -29,7 +29,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** How a message sits between its neighbours. */
 internal class TranscriptPlace(
-    val startsDay: Boolean,
+    val showsDay: Boolean,
     val isGrouped: Boolean,
     val endsRun: Boolean,
     val topSpacing: Dp,
@@ -51,7 +51,7 @@ internal fun placeInTranscript(messages: List<BitchatMessage>, reversedIndex: In
     // A day break always starts a new run, so the name shows again under the divider.
     val isGrouped = !newDay && MessageGrouping.shouldGroup(previous, message)
     return TranscriptPlace(
-        startsDay = newDay,
+        showsDay = needsDayDivider(previous, message, System.currentTimeMillis()),
         isGrouped = isGrouped,
         endsRun = next == null || startsNewDay(message, next) ||
             !MessageGrouping.shouldGroup(message, next),
@@ -124,7 +124,7 @@ internal fun LazyItemScope.TranscriptRow(
             .riseWithList(enabled = handsOnTime, spec = MessageEntrySpec)
             .risesFromComposer(message.id, rowKey, enteringIds, risesInPlace && placementArmed, listState)
     ) {
-        AnimatedRowSlot(if (place.startsDay) ({ PaperDayDivider(date = message.timestamp) }) else null)
+        AnimatedRowSlot(if (place.showsDay) ({ PaperDayDivider(date = message.timestamp) }) else null)
         SwipeToReply(
             enabled = onReply != null && QuotedReplies.canReply(message),
             onReply = { onReply?.invoke(message) }

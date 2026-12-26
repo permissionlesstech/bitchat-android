@@ -228,6 +228,7 @@ more than one screen there, not here.
 - **A file** opens on tap in whatever app handles it. "Save file" is in its menu.
 - The menu of a message leads to "View profile" where the chat does not already.
 - Day labels name today and yesterday. Older ones are a date: "Fri, Dec 18".
+  A chat that begins today has no day label until a message from another day joins it.
 - A message of up to six emoji is large and has no bubble.
 - Names appear only where more than two people can write, never in a private chat.
 - An empty chat says one thing: "No messages yet", or the person's avatar and name with "Say hi".

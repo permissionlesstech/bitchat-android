@@ -28,6 +28,11 @@ fun startsNewDay(previous: BitchatMessage?, current: BitchatMessage): Boolean {
     return localDayBucket(previous.timestamp.time, tz) != localDayBucket(current.timestamp.time, tz)
 }
 
+/** A chat that begins today needs no label: messages without one are read as today's. */
+internal fun needsDayDivider(previous: BitchatMessage?, current: BitchatMessage, nowMs: Long): Boolean =
+    if (previous == null) localDayBucket(current.timestamp.time) != localDayBucket(nowMs)
+    else startsNewDay(previous, current)
+
 /** Today and yesterday go by their names; "3 days ago" would leave the reader to work out the date. */
 internal fun isNamedDay(timestampMs: Long, nowMs: Long): Boolean =
     localDayBucket(nowMs) - localDayBucket(timestampMs) in 0L..1L
