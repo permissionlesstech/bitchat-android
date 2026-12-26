@@ -44,7 +44,9 @@ import androidx.wear.compose.material3.Text
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.peerIdentityForMessage
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -220,6 +222,16 @@ fun MessageItem(
     reactions: List<MessageReaction> = emptyList()
 ) {
     val palette = LocalPaperPalette.current
+    if (message.isAppNotice) {
+        Text(
+            text = message.content,
+            style = ChatVisualTokens.HintStyle,
+            color = palette.inkFaint,
+            textAlign = TextAlign.Center,
+            modifier = modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)
+        )
+        return
+    }
     val isSelf = message.isFromSelf(myPeerID)
     val senderColor = when {
         isSelf -> palette.accentOrange
@@ -271,7 +283,11 @@ fun MessageItem(
                 )
             }
         }
-        when (message.type) {
+        val remote = message.remoteMedia
+        if (remote != null) {
+            // Its file is on the internet, where the watch never goes.
+            FileMessageChip(name = remoteMediaLabel(message.type), detail = "Open on phone")
+        } else when (message.type) {
             BitchatMessageType.Image -> ImageMessageItem(
                 path = message.content.trim(),
                 onOpen = onOpenImage
@@ -294,6 +310,14 @@ fun MessageItem(
                 modifier = Modifier.padding(top = 1.dp)
             )
         }
+        WearReveal(isSelf && message.deliveryStatus is DeliveryStatus.Failed) {
+            Text(
+                text = "Not delivered",
+                style = ChatVisualTokens.TimestampStyle,
+                color = palette.accentRed,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
         WearReveal(reactions.takeIf { it.isNotEmpty() }) {
             Text(
                 text = reactionLine(it),
@@ -303,6 +327,13 @@ fun MessageItem(
             )
         }
     }
+}
+
+private fun remoteMediaLabel(type: BitchatMessageType): String = when (type) {
+    BitchatMessageType.Image -> "Photo"
+    BitchatMessageType.Audio -> "Voice message"
+    BitchatMessageType.Video -> "Video"
+    else -> "File"
 }
 
 /** Air above the first message of a run. */

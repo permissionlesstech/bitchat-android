@@ -29,7 +29,7 @@ data class GroupVoiceRoute(
 )
 
 object MeshGroupTraffic {
-    /** Null in apps without private groups, such as Wear, which only relay group messages. */
+    /** Null until the app runs private groups; group messages are only relayed then. */
     @Volatile
     var handler: MeshGroupTrafficHandler? = null
 }

@@ -6,13 +6,10 @@ import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceManager
-import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.mediaFileName
-import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.DmRelayListResolver
 import com.bitchat.android.nostr.NostrEmbeddedBitChat
 import com.bitchat.android.nostr.NostrIdentity
@@ -28,58 +25,36 @@ import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.service.notifications.NotificationTextUtils
+import com.bitchat.android.service.notifications.messagePreviewLabels
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Connects the group logic to this app. [post] runs an action on the thread that owns the group
- * state, where every method here is called too.
- */
-internal class AndroidGroupEnvironment(
-    private val context: Context,
-    private val post: (() -> Unit) -> Unit,
-    private val canSendCrewLocation: (String) -> Boolean = { true },
-    private val isGroupActive: (String) -> Boolean = { true }
-) : GroupEnvironment {
-    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+/** Connects the group logic to this app. Called on the thread that owns the group state. */
+class AndroidGroupEnvironment internal constructor(
+    context: Context,
+    host: GroupEngineHost
+) : MeshGroupEnvironment(context, host) {
     private val relays by lazy { NostrRelayManager.getInstance(context) }
     private val notifications by lazy {
         NotificationManager(context, NotificationManagerCompat.from(context))
     }
     private val preferences by lazy { DataManager(context) }
-    private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
     private var blockListGeneration: Long? = null
-    private var identities: SecureIdentityStateManager? = null
     private val fingerprints = ConcurrentHashMap<String, String>()
 
-    private val mesh: MeshService
+    override val mesh: MeshService
         get() = MeshServiceHolder.unifiedMeshService
             ?: MeshServiceHolder.getUnifiedOrCreate(context)
-
-    override val nowMs: Long get() = System.currentTimeMillis()
 
     override val nickname: String
         get() = AppStateStore.nickname.value.ifBlank { preferences.loadNickname() }
 
-    override val myPeerID: String get() = mesh.myPeerID
-
-    override fun myFingerprint(): String? =
-        mesh.getIdentityFingerprint().lowercase().takeIf(BitchatGroup.FINGERPRINT::matches)
-
-    override fun mySigningKey(): ByteArray? = mesh.getSigningPublicKey()?.takeIf { it.size == 32 }
-
-    override fun sign(data: ByteArray): ByteArray? = mesh.signData(data)
-
     override fun myNostrIdentity(): NostrIdentity? =
         NostrIdentityBridge.getCurrentNostrIdentity(context)
 
-    /** Drops everything that belongs to the identity a panic wipe is about to erase. */
-    fun forget() {
-        identities = null
+    override fun forget() {
+        super.forget()
         blockListGeneration = null
         fingerprints.clear()
         notifications.clearAllNotifications(removeConversationShortcuts = true)
@@ -89,23 +64,7 @@ internal class AndroidGroupEnvironment(
 
     override fun contacts(): List<GroupContact> {
         val ownFingerprint = myFingerprint()
-        val contacts = LinkedHashMap<String, GroupContact>()
-        val transport = mesh
-        transport.getPeerNicknames().forEach { (peerID, nickname) ->
-            val fingerprint = fingerprintOf(peerID) ?: return@forEach
-            val peer = transport.getPeerInfo(peerID) ?: return@forEach
-            val proven = identities().getAuthenticatedPeerState(fingerprint)
-            contacts[fingerprint] = GroupContact(
-                fingerprint,
-                proven?.signingPublicKey ?: peer.signingPublicKey?.takeIf { it.size == 32 },
-                nickname,
-                GroupSupport.from(
-                    peer.capabilities ?: proven?.capabilities, peer.hasVerifiedAnnouncement
-                ),
-                isOnMesh = true,
-                nostrPubkeyHex = favoriteNostrPubkeyHex(fingerprint)
-            )
-        }
+        val contacts = meshContacts()
         favorites().filter { it.isFavorite }.forEach { favorite ->
             val fingerprint = fingerprintOf(favorite)
             val pubkeyHex = nostrPubkeyHex(favorite) ?: return@forEach
@@ -122,37 +81,6 @@ internal class AndroidGroupEnvironment(
         }
         return contacts.values.filter { it.fingerprint != ownFingerprint && !isBlocked(it.fingerprint) }
     }
-
-    /** Fingerprint proven by the peer's current Noise session. */
-    fun fingerprintOf(peerID: String): String? {
-        val transport = mesh
-        if (!transport.hasEstablishedSession(peerID)) return null
-        return transport.getPeerFingerprint(peerID)?.lowercase()
-            ?.takeIf(BitchatGroup.FINGERPRINT::matches)
-    }
-
-    override fun connectedPeerID(fingerprint: String): String? {
-        val peerID = peerID(fingerprint)
-        return peerID.takeIf { isInRange(it) && fingerprintOf(it) == fingerprint }
-    }
-
-    override fun requestSession(fingerprint: String) = requestSessionWithPeer(peerID(fingerprint))
-
-    fun requestSessionsWithNearbyPeers() {
-        mesh.getPeerNicknames().keys.filter { it != myPeerID }.forEach(::requestSessionWithPeer)
-    }
-
-    private fun requestSessionWithPeer(peerID: String) {
-        val transport = mesh
-        if (!isInRange(peerID) || transport.hasEstablishedSession(peerID)) return
-        if (transport.getSessionState(peerID) is NoiseSession.NoiseSessionState.Handshaking) return
-        transport.initiateNoiseHandshake(peerID)
-    }
-
-    private fun isInRange(peerID: String): Boolean = mesh.getPeerInfo(peerID)?.isConnected == true
-
-    /** Mesh peer IDs are the first 16 characters of the fingerprint. */
-    private fun peerID(fingerprint: String): String = fingerprint.take(16)
 
     /** Asked for every live voice frame too, on the mesh's threads. */
     @Synchronized
@@ -183,21 +111,7 @@ internal class AndroidGroupEnvironment(
             ?.lowercase()
             ?.takeIf { fixedHex(it) != null }
 
-    private fun identities(): SecureIdentityStateManager =
-        identities ?: SecureIdentityStateManager(context).also { identities = it }
-
     // Transports
-
-    override fun sendState(payload: ByteArray, kind: PendingState, peerID: String) = when (kind) {
-        PendingState.INVITE -> mesh.sendGroupInvite(payload, peerID)
-        PendingState.KEY_UPDATE -> mesh.sendGroupKeyUpdate(payload, peerID)
-    }
-
-    /** Requires a peer ID from [connectedPeerID]. */
-    fun sendVoiceFrame(peerID: String, packet: ByteArray) = mesh.sendVoiceFrame(peerID, packet)
-
-    override fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean) =
-        mesh.broadcastGroupMessage(payload, recordForGossip)
 
     override val isNostrConnected: Boolean get() = relays.isDirectMessageRelayConnected
 
@@ -217,7 +131,7 @@ internal class AndroidGroupEnvironment(
             pubkeyHex = pubkeyHex,
             ephemeral = false,
             owner = conversationID?.let(::groupOwner),
-            deliveryGuard = conversationID?.let { id -> { isGroupActive(id) } },
+            deliveryGuard = conversationID?.let { id -> { host.isGroupActive(id) } },
             onResult = onResult
         )
     }
@@ -232,7 +146,7 @@ internal class AndroidGroupEnvironment(
         pubkeyHex = pubkeyHex,
         ephemeral = false,
         owner = conversationID?.let(::groupOwner),
-        deliveryGuard = conversationID?.let { id -> { isGroupActive(id) } },
+        deliveryGuard = conversationID?.let { id -> { host.isGroupActive(id) } },
         onResult = onResult
     )
 
@@ -246,7 +160,7 @@ internal class AndroidGroupEnvironment(
         pubkeyHex = pubkeyHex,
         ephemeral = true,
         owner = null,
-        deliveryGuard = { canSendCrewLocation(conversationID) },
+        deliveryGuard = { host.canSendCrewLocation(conversationID) },
         onResult = onResult
     )
 
@@ -264,12 +178,12 @@ internal class AndroidGroupEnvironment(
         deliveryGuard: (() -> Boolean)?,
         onResult: (Boolean) -> Unit
     ) {
-        if (deliveryGuard?.invoke() == false) return post { onResult(false) }
+        if (deliveryGuard?.invoke() == false) return host.post { onResult(false) }
         val identity = myNostrIdentity()
-        if (content == null || identity == null) return post { onResult(false) }
+        if (content == null || identity == null) return host.post { onResult(false) }
         background.launch {
             if (deliveryGuard?.invoke() == false) {
-                post { onResult(false) }
+                host.post { onResult(false) }
                 return@launch
             }
             val format = if (NostrPeerInteropStore.shared.mode(pubkeyHex) == NostrPeerWireMode.BITCHAT_NIP44_V2) {
@@ -286,7 +200,7 @@ internal class AndroidGroupEnvironment(
                 ).single()
             }.getOrNull()
             if (event == null || deliveryGuard?.invoke() == false) {
-                post { onResult(false) }
+                host.post { onResult(false) }
             } else {
                 NostrRelayManager.registerPendingGiftWrap(event.id)
                 val extraRelays = NostrPeerInteropStore.shared.dmRelays(pubkeyHex)
@@ -299,7 +213,7 @@ internal class AndroidGroupEnvironment(
                     owner = owner,
                     ttlMs = ttlMs
                 ) { accepted ->
-                    post { onResult(accepted) }
+                    host.post { onResult(accepted) }
                 }
                 // For non-ephemeral messages, refresh the NIP-44 v2 member's inbox list and
                 // follow up to any newly advertised inbox relays. For ephemeral location pins,
@@ -329,18 +243,6 @@ internal class AndroidGroupEnvironment(
 
     // Conversations
 
-    override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean =
-        AppStateStore.addPrivateMessage(conversationID, message)
-
-    override fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean =
-        liveVoice.absorbFinalizedGroupNote(conversationID, message)
-
-    override fun absorbLiveVoice(
-        conversationID: String,
-        message: BitchatMessage,
-        onIncompleteRecovery: ((BitchatMessage) -> Unit)?
-    ): Boolean = liveVoice.absorbFinalizedGroupNote(conversationID, message, onIncompleteRecovery)
-
     override fun onInternetWalkieVoice(
         conversationID: String,
         groupName: String,
@@ -350,13 +252,13 @@ internal class AndroidGroupEnvironment(
         isUnsolicitedGroup: Boolean,
         senderFingerprint: String?
     ) {
-        if (!isGroupActive(conversationID) || (senderFingerprint != null && isBlocked(senderFingerprint))) return
+        if (!host.isGroupActive(conversationID) || (senderFingerprint != null && isBlocked(senderFingerprint))) return
         val burstID = walkiePtt?.burstIDHex
             ?: LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName)
             ?: return
         val senderPeerID = message.senderPeerID ?: return
         if (!liveVoice.claimInternetGroupBurst(senderPeerID, conversationID, burstID)) return
-        val allowGroupMemberWithoutFavorite = allowWalkieDownloadWithoutFavorite(
+        val allowGroupMemberWithoutFavorite = GroupVoice.allowsDownloadWithoutFavorite(
             isUnsolicitedGroup = isUnsolicitedGroup,
             isWalkieTunedToGroup = liveVoice.isWalkieTunedToGroup(conversationID)
         )
@@ -367,7 +269,7 @@ internal class AndroidGroupEnvironment(
             ) { file ->
                 if (
                     file == null ||
-                    !isGroupActive(conversationID) ||
+                    !host.isGroupActive(conversationID) ||
                     (senderFingerprint != null && isBlocked(senderFingerprint))
                 ) {
                     liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
@@ -392,22 +294,12 @@ internal class AndroidGroupEnvironment(
         }
     }
 
-    override fun conversation(conversationID: String): List<BitchatMessage> =
-        AppStateStore.privateMessages.value[conversationID].orEmpty()
-
-    override fun setDeliveryStatus(messageID: String, status: DeliveryStatus) =
-        AppStateStore.updatePrivateMessageStatus(messageID, status)
-
     override fun deleteConversation(conversationID: String) {
         liveVoice.discardGroup(conversationID)
         AppStateStore.deletePrivateConversation(conversationID)
         ConversationListPreferences.getInstance(context).removeConversation(conversationID)
         NotificationManager.acknowledgeConversation(context, conversationID)
         notifications.removeConversationShortcut(conversationID)
-    }
-
-    override fun addSystemMessage(text: String) {
-        AppStateStore.addPublicMessage(BitchatMessage.appNotice(text))
     }
 
     override fun isViewing(conversationID: String): Boolean =
@@ -461,20 +353,8 @@ internal class AndroidGroupEnvironment(
         notifications.syncFocusFromApp()
     }
 
-    override fun text(id: Int, vararg arguments: Any): String = context.getString(id, *arguments)
+    override fun text(id: GroupText, vararg arguments: Any): String =
+        context.getString(id.stringRes, *arguments)
 
-    override fun schedule(delayMs: Long, action: () -> Unit): GroupEnvironment.Cancellable {
-        val job = background.launch {
-            delay(delayMs)
-            post(action)
-        }
-        return GroupEnvironment.Cancellable(job::cancel)
-    }
-
-    internal companion object {
-        fun allowWalkieDownloadWithoutFavorite(
-            isUnsolicitedGroup: Boolean,
-            isWalkieTunedToGroup: Boolean
-        ): Boolean = !isUnsolicitedGroup && isWalkieTunedToGroup
-    }
+    override val previewLabels: NotificationTextUtils.Labels get() = context.messagePreviewLabels()
 }

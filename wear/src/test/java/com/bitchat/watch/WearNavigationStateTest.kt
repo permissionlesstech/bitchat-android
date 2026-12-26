@@ -97,6 +97,21 @@ class WearNavigationStateTest {
     }
 
     @Test
+    fun `a check-in opens the crew radar, which goes back to its group and survives recreation`() {
+        val navigation = WearNavigationState()
+        navigation.navigate(WearScreen.People)
+        navigation.openCrewRadarFromNotification("group_a")
+        assertEquals(WearScreen.CrewRadar("group_a"), navigation.screen)
+
+        val restored = requireNotNull(WearNavigationState.restore(navigation.toSavedStateValues()))
+        assertEquals(WearScreen.CrewRadar("group_a"), restored.screen)
+        assertTrue(restored.goBack())
+        assertEquals(WearScreen.Dm("group_a"), restored.screen)
+        assertTrue(restored.goBack())
+        assertEquals(WearScreen.Chat, restored.screen)
+    }
+
+    @Test
     fun `navigation state survives activity recreation`() {
         val navigation = WearNavigationState()
         navigation.openDmFromNotification("peer-a")

@@ -40,6 +40,33 @@ class CrewRadarLayoutTest {
     }
 
     @Test
+    fun `a name keeps clear of what stands over the radar`() {
+        val caption = Rect(150f, 115f, 250f, 140f)
+        val (_, rect) = CrewRadarLayout.placeLabels(
+            listOf(label(200f, 100f)),
+            listOf(RadarObstacle(Offset(200f, 100f), 15f)),
+            bounds,
+            gap = 3f,
+            taken = listOf(caption)
+        ).single()
+        assertFalse(rect.overlaps(caption))
+    }
+
+    @Test
+    fun `labels on a round display stay within its edge`() {
+        val center = Offset(200f, 200f)
+        listOf(Offset(0f, 330f), Offset(340f, 340f), Offset(10f, 60f), Offset(170f, 395f)).forEach { corner ->
+            val rect = CrewRadarLayout.intoCircle(Rect(corner, name), center, radius = 200f)
+            assertEquals(name, rect.size)
+            listOf(rect.topLeft, rect.topRight, rect.bottomLeft, rect.bottomRight).forEach {
+                assertTrue("$corner", (it - center).getDistance() <= 200.01f)
+            }
+        }
+        val inside = Rect(Offset(180f, 100f), name)
+        assertEquals(inside, CrewRadarLayout.intoCircle(inside, center, radius = 200f))
+    }
+
+    @Test
     fun `names do not cover one another`() {
         val placed = CrewRadarLayout.placeLabels(
             listOf(label(200f, 100f), label(200f, 140f)),

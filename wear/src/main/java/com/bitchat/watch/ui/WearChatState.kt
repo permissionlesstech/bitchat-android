@@ -15,12 +15,23 @@ object WearChatState {
     var appInForeground: Boolean = false
         private set
 
+    /** The private or group chat on screen. */
     @Volatile
     var openDmPeer: String? = null
 
+    /** The group whose crew radar is on screen. */
+    @Volatile
+    var openRadar: String? = null
+
+    /** Whether the user sees what arrives in this private or group chat. */
+    fun isViewing(peerID: String): Boolean = appInForeground && openDmPeer == peerID
+
+    fun isViewingRadar(conversationID: String): Boolean =
+        appInForeground && openRadar == conversationID
+
     @Synchronized
     fun onPrivateMessageArrived(peerID: String) {
-        if (appInForeground && openDmPeer == peerID) return
+        if (isViewing(peerID)) return
         _unreadDms.value = _unreadDms.value + (peerID to ((_unreadDms.value[peerID] ?: 0) + 1))
     }
 
@@ -37,6 +48,12 @@ object WearChatState {
     @Synchronized
     fun closeDm() {
         openDmPeer = null
+    }
+
+    /** Drops what is counted for a group that is gone. */
+    @Synchronized
+    fun forget(peerID: String) {
+        _unreadDms.value = _unreadDms.value - peerID
     }
 
     fun unreadCount(peerID: String): Int = _unreadDms.value[peerID] ?: 0

@@ -8,7 +8,7 @@ import com.bitchat.android.protocol.SpecialRecipients
  *
  * The outer packet is unsigned and anyone can send one, so only well-formed, broadcast and recent
  * packets may reach the gossip store. Lives in the mesh package because relays without private
- * groups, such as Wear, enforce it too.
+ * groups enforce it too.
  */
 object GroupMessagePacketPolicy {
     /** Same as iOS `TransportConfig.bleMaxTimestampSkewMs`. */

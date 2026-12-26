@@ -3,11 +3,10 @@ package com.bitchat.android.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.bitchat.android.groups.CrewCheckInOutcome
 import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
-import com.bitchat.android.groups.CrewPinLocator
-import com.bitchat.android.groups.CrewPinSharer
 import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.groups.CrewShare
 import com.bitchat.android.groups.CrewShareDuration
@@ -22,22 +21,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/** The outcome of the last check-in, shown while it is still relevant. */
-data class CrewCheckInOutcome(
-    val status: CrewCheckInStatus,
-    val isSent: Boolean,
-    val atMs: Long = System.currentTimeMillis()
-) {
-    fun isLiveAt(nowMs: Long): Boolean {
-        val ttlMs = if (isSent) CrewRadarStore.CHECK_IN_TTL_MS else FAILED_OUTCOME_TTL_MS
-        return nowMs - atMs < ttlMs
-    }
-
-    companion object {
-        private const val FAILED_OUTCOME_TTL_MS = 60_000L
-    }
-}
 
 /**
  * Crew Mode for one group: what the radar sheet shows and the actions it offers.
@@ -100,20 +83,7 @@ class CrewRadarViewModel(
      * recent; it never waits for a new one.
      */
     fun checkIn(status: CrewCheckInStatus) {
-        viewModelScope.launch {
-            val nowMs = System.currentTimeMillis()
-            // Like a live pin, the one in a check-in never outlives the share.
-            val beacon = runtime.crewSharing.value[conversationID]
-                ?.takeIf { it.isActiveAt(nowMs) }
-                ?.let { share ->
-                    runtime.crewLocator.recentFix()?.toBeacon(
-                        CrewPinLocator.batteryPercent(getApplication()),
-                        CrewPinSharer.pinTtlSeconds(share, nowMs)
-                    )
-                }
-            val isSent = runtime.sendCrewCheckIn(conversationID, status, beacon)
-            _lastCheckIn.value = CrewCheckInOutcome(status, isSent)
-        }
+        viewModelScope.launch { _lastCheckIn.value = runtime.checkIn(conversationID, status) }
     }
 
     /** While the radar is on screen, check-ins of this group need no notification. */

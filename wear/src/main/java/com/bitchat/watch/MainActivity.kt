@@ -49,8 +49,11 @@ import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimeText
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.watch.groups.WearGroupRuntime
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.service.WearMeshForegroundService
@@ -59,26 +62,35 @@ import com.bitchat.watch.ui.ChatMenuScreen
 import com.bitchat.watch.ui.ChatScreen
 import com.bitchat.watch.ui.DmScreen
 import com.bitchat.watch.ui.FormEdgeButton
+import com.bitchat.watch.ui.GroupChatScreen
+import com.bitchat.watch.ui.GroupInfoScreen
 import com.bitchat.watch.ui.NicknameSetupScreen
+import com.bitchat.watch.ui.OnGroupGone
 import com.bitchat.watch.ui.PeopleScreen
 import com.bitchat.watch.ui.UserDetailScreen
 import com.bitchat.watch.ui.VerificationCodeScreen
 import com.bitchat.watch.ui.WearChatState
 import com.bitchat.watch.ui.WearFormScreen
+import com.bitchat.watch.ui.crew.CrewRadarScreen
 import com.bitchat.watch.ui.formHeader
+import com.bitchat.watch.ui.rememberGroup
 import com.bitchat.watch.ui.sendPrivateMessage
 import com.bitchat.watch.ui.sendPublicMessage
 import com.bitchat.watch.ui.theme.BitchatWearTheme
 import com.bitchat.watch.ui.wearTween
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 sealed interface WearScreen {
     data object Chat : WearScreen
     data object People : WearScreen
     data object Nickname : WearScreen
+    /** A private chat; with the conversation ID of a private group, the chat of that group. */
     data class Dm(val peerID: String) : WearScreen
+    /** What stands behind a private chat's title: the person, or the group. */
     data class UserDetail(val peerID: String) : WearScreen
+    data class CrewRadar(val conversationID: String) : WearScreen
     data class Verification(val peerID: String) : WearScreen
     data class TextInput(val peerID: String?) : WearScreen
     /** A private conversation's walkie-talkie; the mesh one is a page of the home screen. */
@@ -107,9 +119,9 @@ class MainActivity : ComponentActivity() {
             savedInstanceState?.getLong(KEY_NEXT_LAUNCH_REQUEST_ID, 0L) ?: 0L,
             pendingLaunchRequest?.id ?: 0L
         )
-        val notificationPeer = consumePrivateMessagePeer(intent)
-        if (savedInstanceState == null && notificationPeer != null) {
-            requestLaunch(WearLaunchTarget.Dm(notificationPeer))
+        val notificationTarget = consumeNotificationTarget(intent)
+        if (savedInstanceState == null && notificationTarget != null) {
+            requestLaunch(notificationTarget)
         }
         refreshState()
         setContent {
@@ -211,10 +223,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val notificationPeer = consumePrivateMessagePeer(intent)
-        requestLaunch(
-            notificationPeer?.let(WearLaunchTarget::Dm) ?: WearLaunchTarget.Chat
-        )
+        requestLaunch(consumeNotificationTarget(intent) ?: WearLaunchTarget.Chat)
     }
 
     private fun refreshState() {
@@ -231,7 +240,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startMeshService() {
         WearMeshService.getOrCreate(applicationContext)
-        startForegroundService(Intent(this, WearMeshForegroundService::class.java))
+        WearMeshForegroundService.start(this)
     }
 
     /**
@@ -243,11 +252,18 @@ class MainActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
-    private fun consumePrivateMessagePeer(intent: Intent?): String? {
+    private fun consumeNotificationTarget(intent: Intent?): WearLaunchTarget? {
         val peerID = privateMessagePeerFromIntent(intent)
+        val opensRadar =
+            intent?.getBooleanExtra(WearNotificationCoordinator.EXTRA_OPEN_CREW_RADAR, false) == true
         intent?.removeExtra(WearNotificationCoordinator.EXTRA_OPEN_DM)
         intent?.removeExtra(WearNotificationCoordinator.EXTRA_PEER_ID)
-        return peerID
+        intent?.removeExtra(WearNotificationCoordinator.EXTRA_OPEN_CREW_RADAR)
+        return when {
+            peerID == null -> null
+            opensRadar && GroupIds.isGroup(peerID) -> WearLaunchTarget.CrewRadar(peerID)
+            else -> WearLaunchTarget.Dm(peerID)
+        }
     }
 
     private fun privateMessagePeerFromIntent(intent: Intent?): String? {
@@ -290,6 +306,7 @@ class MainActivity : ComponentActivity() {
 internal sealed interface WearLaunchTarget {
     data object Chat : WearLaunchTarget
     data class Dm(val peerID: String) : WearLaunchTarget
+    data class CrewRadar(val conversationID: String) : WearLaunchTarget
 }
 
 internal data class WearLaunchRequest(
@@ -301,6 +318,7 @@ internal fun WearLaunchRequest.toSavedStateValues(): ArrayList<String> {
     val (type, peerID) = when (val launchTarget = target) {
         WearLaunchTarget.Chat -> "chat" to ""
         is WearLaunchTarget.Dm -> "dm" to launchTarget.peerID
+        is WearLaunchTarget.CrewRadar -> "crew_radar" to launchTarget.conversationID
     }
     return arrayListOf(id.toString(), type, peerID)
 }
@@ -313,6 +331,10 @@ internal fun restoreWearLaunchRequest(values: List<String>?): WearLaunchRequest?
         "dm" -> values[2]
             .takeIf(String::isNotBlank)
             ?.let(WearLaunchTarget::Dm)
+            ?: return null
+        "crew_radar" -> values[2]
+            .takeIf(String::isNotBlank)
+            ?.let(WearLaunchTarget::CrewRadar)
             ?: return null
         else -> return null
     }
@@ -351,6 +373,12 @@ internal class WearNavigationState(
         backStack.clear()
         backStack.add(WearScreen.Chat)
         screen = WearScreen.Dm(peerID)
+    }
+
+    /** Back from the radar leads to the group's chat, as when it was opened from there. */
+    fun openCrewRadarFromNotification(conversationID: String) {
+        openDmFromNotification(conversationID)
+        navigate(WearScreen.CrewRadar(conversationID))
     }
 
     fun goBack(): Boolean {
@@ -422,6 +450,7 @@ internal class WearNavigationState(
             is WearScreen.TextInput -> screen.peerID?.let { "text_dm" to it }
                 ?: ("text_public" to "")
             is WearScreen.Walkie -> "walkie" to screen.peerID
+            is WearScreen.CrewRadar -> "crew_radar" to screen.conversationID
         }
 
         private fun decodeScreen(type: String, peerID: String): WearScreen? = when (type) {
@@ -438,6 +467,7 @@ internal class WearNavigationState(
             "text_dm" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::TextInput)
             "text_public" -> WearScreen.TextInput(null)
             "walkie" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::Walkie)
+            "crew_radar" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::CrewRadar)
             else -> null
         }
     }
@@ -474,6 +504,8 @@ internal fun WearNavHost(
             when (val target = request.target) {
                 WearLaunchTarget.Chat -> navigation.openChat()
                 is WearLaunchTarget.Dm -> navigation.openDmFromNotification(target.peerID)
+                is WearLaunchTarget.CrewRadar ->
+                    navigation.openCrewRadarFromNotification(target.conversationID)
             }
             onLaunchRequestHandled(request.id)
         }
@@ -525,6 +557,10 @@ internal fun WearNavHost(
                     active = !isBackground,
                     onNavigate = if (isBackground) { _ -> } else ::push,
                     onBack = if (isBackground) { {} } else { { back() } },
+                    onGroupGone = {
+                        lastMove = WearNavMove.Back
+                        navigation.openChat()
+                    },
                     onQuit = onQuit,
                     onGestureOwned = if (isBackground) { _ -> } else { owned ->
                         screenOwnsGesture = owned
@@ -580,6 +616,7 @@ private fun WearScreenContent(
     active: Boolean,
     onNavigate: (WearScreen) -> Unit,
     onBack: () -> Unit,
+    onGroupGone: () -> Unit,
     onQuit: () -> Unit,
     onGestureOwned: (Boolean) -> Unit,
 ) {
@@ -633,19 +670,55 @@ private fun WearScreenContent(
                 }
             )
         }
-        is WearScreen.Dm -> DmScreen(
-            peerID = screen.peerID,
-            active = active,
-            onOpenUserDetail = { onNavigate(WearScreen.UserDetail(screen.peerID)) },
-            onOpenTextInput = { onNavigate(WearScreen.TextInput(screen.peerID)) },
-            onHorizontalGestureActive = onGestureOwned
-        )
-        is WearScreen.UserDetail -> UserDetailScreen(
-            peerID = screen.peerID,
-            onOpenVerification = { onNavigate(WearScreen.Verification(screen.peerID)) },
-            onOpenWalkie = { onNavigate(WearScreen.Walkie(screen.peerID)) }
-        )
-        is WearScreen.Walkie -> {
+        is WearScreen.Dm -> if (GroupIds.isGroup(screen.peerID)) {
+            GroupChatScreen(
+                conversationID = screen.peerID,
+                active = active,
+                onOpenInfo = { onNavigate(WearScreen.UserDetail(screen.peerID)) },
+                onOpenRadar = { onNavigate(WearScreen.CrewRadar(screen.peerID)) },
+                onOpenTextInput = { onNavigate(WearScreen.TextInput(screen.peerID)) },
+                onGone = onGroupGone,
+                onHorizontalGestureActive = onGestureOwned
+            )
+        } else {
+            DmScreen(
+                peerID = screen.peerID,
+                active = active,
+                onOpenUserDetail = { onNavigate(WearScreen.UserDetail(screen.peerID)) },
+                onOpenTextInput = { onNavigate(WearScreen.TextInput(screen.peerID)) },
+                onHorizontalGestureActive = onGestureOwned
+            )
+        }
+        is WearScreen.UserDetail -> if (GroupIds.isGroup(screen.peerID)) {
+            GroupScreen(screen.peerID, active, onGroupGone) { group, myFingerprint ->
+                GroupInfoScreen(
+                    group = group,
+                    myFingerprint = myFingerprint,
+                    onOpenRadar = { onNavigate(WearScreen.CrewRadar(screen.peerID)) },
+                    onOpenWalkie = { onNavigate(WearScreen.Walkie(screen.peerID)) }
+                )
+            }
+        } else {
+            UserDetailScreen(
+                peerID = screen.peerID,
+                onOpenVerification = { onNavigate(WearScreen.Verification(screen.peerID)) },
+                onOpenWalkie = { onNavigate(WearScreen.Walkie(screen.peerID)) }
+            )
+        }
+        is WearScreen.CrewRadar ->
+            GroupScreen(screen.conversationID, active, onGroupGone) { group, myFingerprint ->
+                CrewRadarScreen(group, myFingerprint, active)
+            }
+        is WearScreen.Walkie -> if (GroupIds.isGroup(screen.peerID)) {
+            GroupScreen(screen.peerID, active, onGroupGone) { group, _ ->
+                com.bitchat.watch.ui.WalkieTalkieScreen(
+                    target = remember(group.peerID, group.name) {
+                        com.bitchat.android.ui.walkie.WalkieTarget.Group(group.peerID, group.name)
+                    },
+                    active = active
+                )
+            }
+        } else {
             val mesh = WearMeshService.peek()
             com.bitchat.watch.ui.WalkieTalkieScreen(
                 target = com.bitchat.android.ui.walkie.WalkieTarget.Direct(
@@ -659,7 +732,9 @@ private fun WearScreenContent(
         is WearScreen.Verification -> VerificationCodeScreen(peerID = screen.peerID)
         is WearScreen.TextInput -> {
             val mesh = WearMeshService.peek()
-            val recipient = screen.peerID?.let { peerID ->
+            val group = screen.peerID?.takeIf(GroupIds::isGroup)?.let { rememberGroup(it) }
+            val runtime = WearGroupRuntime.peek()
+            val recipient = group?.name ?: screen.peerID?.let { peerID ->
                 mesh?.getPeerNickname(peerID) ?: peerID.take(8)
             }
             com.bitchat.watch.ui.TextInputScreen(
@@ -669,6 +744,8 @@ private fun WearScreenContent(
                     mesh?.let { m ->
                         if (screen.peerID == null) {
                             sendPublicMessage(m, text)
+                        } else if (GroupIds.isGroup(screen.peerID)) {
+                            m.serviceScope.launch { runtime?.send(text, screen.peerID) }
                         } else {
                             val nick = m.getPeerNickname(screen.peerID) ?: screen.peerID
                             sendPrivateMessage(m, screen.peerID, nick, text)
@@ -678,6 +755,22 @@ private fun WearScreenContent(
                 }
             )
         }
+    }
+}
+
+/** A screen of the group [conversationID], which closes once we are no longer in it. */
+@Composable
+private fun GroupScreen(
+    conversationID: String,
+    active: Boolean,
+    onGone: () -> Unit,
+    content: @Composable (group: BitchatGroup, myFingerprint: String) -> Unit
+) {
+    val group = rememberGroup(conversationID)
+    if (active) OnGroupGone(conversationID, onGone)
+    // While leaving, and while the groups load after a restart, there is nothing to show.
+    if (group != null) {
+        content(group, WearMeshService.peek()?.getIdentityFingerprint().orEmpty())
     }
 }
 
