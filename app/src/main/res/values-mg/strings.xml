@@ -1168,9 +1168,6 @@
     <string name="video_quality_low">Ambany</string>
     <string name="video_quality_medium">Antonony</string>
     <string name="video_quality_high">Avo</string>
-    <string name="video_quality_low_hint">Tsara indrindra ho an\'ny Bluetooth sy hop maro</string>
-    <string name="video_quality_medium_hint">Hop Bluetooth iray na roa</string>
-    <string name="video_quality_high_hint">Peer Wi-Fi Aware ihany</string>
     <string name="cd_video">Horonan-tsary</string>
     <string name="cd_save_video">Hitahiry ny horonan-tsary</string>
     <string name="cd_share_video">Hizara ny horonan-tsary</string>
@@ -1180,7 +1177,6 @@
     <string name="cd_unmute">Avereno ny feo</string>
     <string name="cd_switch_camera">Ovay ny fakan-tsary</string>
     <string name="camera_mode_photo">SARY</string>
-    <string name="camera_hint_hold">Tsindrio raha sary · tazomy raha horonan-tsary</string>
     <string name="camera_hint_lock">Atosiho miankavanana raha hanohy handrakitra</string>
     <string name="media_tray_gallery">Galeria</string>
     <string name="media_tray_gallery_hint">Sary sy horonan-tsary</string>

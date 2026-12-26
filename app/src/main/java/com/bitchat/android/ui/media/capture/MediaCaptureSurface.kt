@@ -117,6 +117,7 @@ internal fun MediaCaptureSurface(
             motion = motion,
             session = session,
             cameraProblem = cameraProblem,
+            liveUnavailableText = liveUnavailableText,
             geometry = geometry,
             heightPx = heightPx,
             trayVisible = trayVisible
@@ -136,8 +137,6 @@ internal fun MediaCaptureSurface(
                     holdProgress = state.holdProgress,
                     videoEnabled = state.videoEnabled,
                     liveAvailable = state.liveAvailable,
-                    liveUnavailableText = liveUnavailableText,
-                    quality = state.quality,
                     micOn = state.micOn,
                     captureHasAudio = state.captureHasAudio,
                     clipProgress = state.clipProgress,
@@ -187,6 +186,7 @@ private fun CapturePicture(
     motion: CaptureMotion,
     session: CameraSession,
     cameraProblem: CameraProblem?,
+    liveUnavailableText: String,
     geometry: CaptureLayout,
     heightPx: Float,
     trayVisible: Boolean
@@ -196,6 +196,8 @@ private fun CapturePicture(
     val tileInteraction = remember { MutableInteractionSource() }
     val swipeThreshold = with(density) { 48.dp.toPx() }
     val cameraLabel = stringResource(R.string.attach_camera)
+    val choosingVideo = state.phase == CapturePhase.IDLE && state.mode == CameraMode.VIDEO &&
+        state.videoEnabled && state.draft == null
     Box(
         modifier = Modifier
             .tileToFrame(motion, geometry, heightPx)
@@ -254,9 +256,10 @@ private fun CapturePicture(
                     startedAt = state.startedAt,
                     weakLink = state.weakLink,
                     frameCorner = with(density) { geometry.frameCorner.toDp() },
-                    showQuality = state.phase == CapturePhase.IDLE && state.mode == CameraMode.VIDEO &&
-                        state.liveAvailable && state.draft == null,
+                    showQuality = choosingVideo && state.liveAvailable,
                     quality = state.quality,
+                    showClipReason = choosingVideo && !state.liveAvailable && cameraProblem == null,
+                    clipReason = liveUnavailableText,
                     processingLabel = state.processingLabel,
                     onQuality = state::selectQuality,
                     onGrantCamera = state::requestCamera,

@@ -1168,9 +1168,6 @@
     <string name="video_quality_low">নিম্ন</string>
     <string name="video_quality_medium">মাঝারি</string>
     <string name="video_quality_high">উচ্চ</string>
-    <string name="video_quality_low_hint">Bluetooth এবং অনেক হপের জন্য সেরা</string>
-    <string name="video_quality_medium_hint">এক বা দুটি Bluetooth হপ</string>
-    <string name="video_quality_high_hint">শুধুমাত্র Wi-Fi Aware পিয়ার</string>
     <string name="cd_video">ভিডিও</string>
     <string name="cd_save_video">ভিডিও সেভ করুন</string>
     <string name="cd_share_video">ভিডিও শেয়ার করুন</string>
@@ -1180,7 +1177,6 @@
     <string name="cd_unmute">আনমিউট করুন</string>
     <string name="cd_switch_camera">ক্যামেরা পরিবর্তন করুন</string>
     <string name="camera_mode_photo">ছবি</string>
-    <string name="camera_hint_hold">ছবির জন্য ট্যাপ · ভিডিওর জন্য ধরে রাখুন</string>
     <string name="camera_hint_lock">রেকর্ডিং চালু রাখতে ডানে সরান</string>
     <string name="media_tray_gallery">গ্যালারি</string>
     <string name="media_tray_gallery_hint">ছবি ও ভিডিও</string>

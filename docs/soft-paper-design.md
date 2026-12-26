@@ -418,6 +418,11 @@ read as a second family.
   current style.
 - One shutter does both. A tap takes a photo, a hold records and sliding to the lock keeps recording.
   In VIDEO a tap starts and stops. Without a camera it is dimmed.
+- PHOTO and VIDEO are a `PaperSegmented` under the shutter, with no line of text below it. Where a video
+  will be a clip rather than a stream, a pill on the picture says why, in the place of the quality.
+- The shutter is felt each time it does something: a photo, a start and a stop, also one at the time
+  limit. So are the switches around it: mode, lens, quality and microphone.
+- The backdrop around the picture is the scene, blurred. It follows the scene slowly and never pulses.
 - A photo or a clip is looked at before it is kept; the clip plays over and over. "Retake" goes back,
   the check puts it above the field. The check is not the send arrow, because nothing is sent yet.
 - On air is one strong red in every theme, the darkroom's `accentRed`: the frame around the picture,

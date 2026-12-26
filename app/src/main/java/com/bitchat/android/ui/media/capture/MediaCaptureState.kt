@@ -356,14 +356,24 @@ internal class MediaCaptureState(
         if (phase != CapturePhase.IDLE || target == mode) return
         if (target == CameraMode.VIDEO && !videoEnabled) return
         mode = target
-        haptic(HapticFeedbackConstants.CLOCK_TICK)
+        haptic(HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
     fun selectQuality(selected: LiveVideoQuality) {
         if (phase == CapturePhase.IDLE && selected != quality) {
             quality = selected
-            haptic(HapticFeedbackConstants.CLOCK_TICK)
+            haptic(HapticFeedbackConstants.CONTEXT_CLICK)
         }
+    }
+
+    private fun stopVideo(canceled: Boolean = false) {
+        if (phase == CapturePhase.STARTING) {
+            if (stopWhenStarted) return
+            stopWhenStarted = true
+        } else {
+            finish(canceled)
+        }
+        haptic(HapticFeedbackConstants.LONG_PRESS)
     }
 
     fun onShutter(gesture: ShutterGesture, camera: CameraSession) {
@@ -371,7 +381,7 @@ internal class MediaCaptureState(
             ShutterAction.TAKE_PHOTO -> takePhoto(camera)
             ShutterAction.START_VIDEO -> startVideo(holding = false)
             ShutterAction.START_HOLD -> startVideo(holding = true)
-            ShutterAction.STOP_VIDEO -> if (phase == CapturePhase.STARTING) stopWhenStarted = true else finish(canceled = false)
+            ShutterAction.STOP_VIDEO -> stopVideo()
             ShutterAction.LOCK -> {
                 hold = HoldState.LOCKED
                 holdProgress = 0f
@@ -393,6 +403,7 @@ internal class MediaCaptureState(
         } else {
             micOn = !micOn
             captureRef.get()?.setMuted(!micOn)
+            haptic(HapticFeedbackConstants.CONTEXT_CLICK)
         }
     }
 
@@ -400,7 +411,7 @@ internal class MediaCaptureState(
         if (phase == CapturePhase.CAPTURING_PHOTO || phase == CapturePhase.REVIEW || hold == HoldState.HOLDING) return
         useFrontCamera = !useFrontCamera
         flipTurns += 1f
-        haptic(HapticFeedbackConstants.CLOCK_TICK)
+        haptic(HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
     fun onBack() {
@@ -408,7 +419,7 @@ internal class MediaCaptureState(
         when (phase) {
             CapturePhase.REVIEW -> retake()
             // Ending a live stream keeps what viewers received; an unfinished clip is discarded.
-            CapturePhase.RUNNING -> finish(canceled = !recordingLive)
+            CapturePhase.RUNNING -> stopVideo(canceled = !recordingLive)
             CapturePhase.IDLE -> if (expanded && openedFromTray) expanded = false else dismiss()
             else -> Unit
         }
@@ -434,7 +445,7 @@ internal class MediaCaptureState(
                 val elapsed = capture.elapsedMs()
                 clipProgress = (elapsed.toFloat() / LiveVideoLimits.MAX_CLIP_DURATION_MS).coerceIn(0f, 1f)
                 if (elapsed >= LiveVideoLimits.MAX_CLIP_DURATION_MS) {
-                    finish(canceled = false)
+                    stopVideo()
                     break
                 }
             }

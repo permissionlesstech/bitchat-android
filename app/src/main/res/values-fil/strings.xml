@@ -1168,9 +1168,6 @@
     <string name="video_quality_low">Mababa</string>
     <string name="video_quality_medium">Katamtaman</string>
     <string name="video_quality_high">Mataas</string>
-    <string name="video_quality_low_hint">Pinakamainam para sa Bluetooth at maraming hop</string>
-    <string name="video_quality_medium_hint">Isa o dalawang Bluetooth hop</string>
-    <string name="video_quality_high_hint">Mga Wi-Fi Aware peer lamang</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">I-save ang video</string>
     <string name="cd_share_video">Ibahagi ang video</string>
@@ -1180,7 +1177,6 @@
     <string name="cd_unmute">I-unmute</string>
     <string name="cd_switch_camera">Palitan ang camera</string>
     <string name="camera_mode_photo">LARAWAN</string>
-    <string name="camera_hint_hold">I-tap para sa larawan · pindutin nang matagal para sa video</string>
     <string name="camera_hint_lock">I-slide pakanan para magpatuloy sa pag-record</string>
     <string name="media_tray_gallery">Gallery</string>
     <string name="media_tray_gallery_hint">Mga larawan at video</string>

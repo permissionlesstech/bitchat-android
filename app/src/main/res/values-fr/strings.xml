@@ -1180,9 +1180,6 @@
     <string name="video_quality_low">Basse</string>
     <string name="video_quality_medium">Moyenne</string>
     <string name="video_quality_high">Haute</string>
-    <string name="video_quality_low_hint">Idéal pour Bluetooth et de nombreux sauts</string>
-    <string name="video_quality_medium_hint">Un ou deux sauts Bluetooth</string>
-    <string name="video_quality_high_hint">Pairs Wi-Fi Aware uniquement</string>
     <string name="cd_video">Vidéo</string>
     <string name="cd_save_video">Enregistrer la vidéo</string>
     <string name="cd_share_video">Partager la vidéo</string>
@@ -1192,7 +1189,6 @@
     <string name="cd_unmute">Réactiver le son</string>
     <string name="cd_switch_camera">Changer de caméra</string>
     <string name="camera_mode_photo">PHOTO</string>
-    <string name="camera_hint_hold">Touchez pour une photo · maintenez pour une vidéo</string>
     <string name="camera_hint_lock">Glissez à droite pour continuer l\'enregistrement</string>
     <string name="media_tray_gallery">Galerie</string>
     <string name="media_tray_gallery_hint">Photos et vidéos</string>

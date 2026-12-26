@@ -1156,9 +1156,6 @@
     <string name="video_quality_low">低</string>
     <string name="video_quality_medium">中</string>
     <string name="video_quality_high">高</string>
-    <string name="video_quality_low_hint">最適合 Bluetooth 與多跳</string>
-    <string name="video_quality_medium_hint">一到兩跳 Bluetooth</string>
-    <string name="video_quality_high_hint">僅限 Wi-Fi Aware 節點</string>
     <string name="cd_video">影片</string>
     <string name="cd_save_video">儲存影片</string>
     <string name="cd_share_video">分享影片</string>
@@ -1168,7 +1165,6 @@
     <string name="cd_unmute">取消靜音</string>
     <string name="cd_switch_camera">切換相機</string>
     <string name="camera_mode_photo">照片</string>
-    <string name="camera_hint_hold">輕觸拍照 · 按住錄影</string>
     <string name="camera_hint_lock">向右滑動以繼續錄製</string>
     <string name="media_tray_gallery">相簿</string>
     <string name="media_tray_gallery_hint">照片和影片</string>

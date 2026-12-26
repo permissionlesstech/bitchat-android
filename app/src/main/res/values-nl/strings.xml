@@ -1168,9 +1168,6 @@
     <string name="video_quality_low">Laag</string>
     <string name="video_quality_medium">Gemiddeld</string>
     <string name="video_quality_high">Hoog</string>
-    <string name="video_quality_low_hint">Het beste voor Bluetooth en veel hops</string>
-    <string name="video_quality_medium_hint">Eén of twee Bluetooth-hops</string>
-    <string name="video_quality_high_hint">Alleen Wi-Fi Aware-peers</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Video opslaan</string>
     <string name="cd_share_video">Video delen</string>
@@ -1180,7 +1177,6 @@
     <string name="cd_unmute">Dempen opheffen</string>
     <string name="cd_switch_camera">Camera wisselen</string>
     <string name="camera_mode_photo">FOTO</string>
-    <string name="camera_hint_hold">Tik voor foto · houd vast voor video</string>
     <string name="camera_hint_lock">Schuif naar rechts om door te blijven opnemen</string>
     <string name="media_tray_gallery">Galerij</string>
     <string name="media_tray_gallery_hint">Foto\'s en video\'s</string>

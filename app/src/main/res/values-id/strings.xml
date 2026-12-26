@@ -1156,9 +1156,6 @@
     <string name="video_quality_low">Rendah</string>
     <string name="video_quality_medium">Sedang</string>
     <string name="video_quality_high">Tinggi</string>
-    <string name="video_quality_low_hint">Terbaik untuk Bluetooth dan banyak hop</string>
-    <string name="video_quality_medium_hint">Satu atau dua hop Bluetooth</string>
-    <string name="video_quality_high_hint">Hanya peer Wi-Fi Aware</string>
     <string name="cd_video">Video</string>
     <string name="cd_save_video">Simpan video</string>
     <string name="cd_share_video">Bagikan video</string>
@@ -1168,7 +1165,6 @@
     <string name="cd_unmute">Bunyikan</string>
     <string name="cd_switch_camera">Ganti kamera</string>
     <string name="camera_mode_photo">FOTO</string>
-    <string name="camera_hint_hold">Ketuk untuk foto · tahan untuk video</string>
     <string name="camera_hint_lock">Geser ke kanan untuk terus merekam</string>
     <string name="media_tray_gallery">Galeri</string>
     <string name="media_tray_gallery_hint">Foto &amp; video</string>

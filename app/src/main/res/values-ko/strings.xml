@@ -1156,9 +1156,6 @@
     <string name="video_quality_low">낮음</string>
     <string name="video_quality_medium">보통</string>
     <string name="video_quality_high">높음</string>
-    <string name="video_quality_low_hint">Bluetooth 및 다중 홉에 적합</string>
-    <string name="video_quality_medium_hint">Bluetooth 1~2홉</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware 피어 전용</string>
     <string name="cd_video">동영상</string>
     <string name="cd_save_video">동영상 저장</string>
     <string name="cd_share_video">동영상 공유</string>
@@ -1168,7 +1165,6 @@
     <string name="cd_unmute">음소거 해제</string>
     <string name="cd_switch_camera">카메라 전환</string>
     <string name="camera_mode_photo">사진</string>
-    <string name="camera_hint_hold">탭하여 사진 · 길게 눌러 동영상</string>
     <string name="camera_hint_lock">오른쪽으로 밀어 계속 녹화</string>
     <string name="media_tray_gallery">갤러리</string>
     <string name="media_tray_gallery_hint">사진 및 동영상</string>

@@ -69,6 +69,9 @@ internal fun FrameOverlays(
     frameCorner: Dp,
     showQuality: Boolean,
     quality: LiveVideoQuality,
+    showClipReason: Boolean,
+    /** Why a video will be a clip rather than a stream. */
+    clipReason: String,
     processingLabel: Int,
     onQuality: (LiveVideoQuality) -> Unit,
     onGrantCamera: () -> Unit,
@@ -127,6 +130,25 @@ internal fun FrameOverlays(
                 label = { stringResource(it.labelRes()) },
                 modifier = Modifier.width(264.dp)
             )
+        }
+
+        // In the place of the quality, which only a stream has.
+        AnimatedVisibility(
+            visible = showClipReason,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(14.dp)
+        ) {
+            PicturePill(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                Text(
+                    text = clipReason,
+                    color = ViewerContent,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
 
         AnimatedVisibility(

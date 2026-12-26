@@ -1216,9 +1216,6 @@
     <string name="video_quality_low">منخفضة</string>
     <string name="video_quality_medium">متوسطة</string>
     <string name="video_quality_high">عالية</string>
-    <string name="video_quality_low_hint">الأفضل لـ Bluetooth والقفزات المتعددة</string>
-    <string name="video_quality_medium_hint">قفزة أو قفزتان عبر Bluetooth</string>
-    <string name="video_quality_high_hint">نظراء Wi-Fi Aware فقط</string>
     <string name="cd_video">فيديو</string>
     <string name="cd_save_video">حفظ الفيديو</string>
     <string name="cd_share_video">مشاركة الفيديو</string>
@@ -1228,7 +1225,6 @@
     <string name="cd_unmute">إلغاء كتم الصوت</string>
     <string name="cd_switch_camera">تبديل الكاميرا</string>
     <string name="camera_mode_photo">صورة</string>
-    <string name="camera_hint_hold">انقر لالتقاط صورة · اضغط مطولاً للفيديو</string>
     <string name="camera_hint_lock">اسحب نحو القفل لمواصلة التسجيل</string>
     <string name="media_tray_gallery">المعرض</string>
     <string name="media_tray_gallery_hint">صور وفيديوهات</string>

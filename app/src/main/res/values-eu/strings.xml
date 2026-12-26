@@ -1168,9 +1168,6 @@
     <string name="video_quality_low">Baxua</string>
     <string name="video_quality_medium">Ertaina</string>
     <string name="video_quality_high">Altua</string>
-    <string name="video_quality_low_hint">Bluetooth eta jauzi askotarako egokiena</string>
-    <string name="video_quality_medium_hint">Bluetooth jauzi bat edo bi</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware peerak soilik</string>
     <string name="cd_video">Bideoa</string>
     <string name="cd_save_video">Gorde bideoa</string>
     <string name="cd_share_video">Partekatu bideoa</string>
@@ -1180,7 +1177,6 @@
     <string name="cd_unmute">Aktibatu audioa</string>
     <string name="cd_switch_camera">Aldatu kamera</string>
     <string name="camera_mode_photo">ARGAZKIA</string>
-    <string name="camera_hint_hold">Sakatu argazkirako · eutsi bideorako</string>
     <string name="camera_hint_lock">Irristatu eskuinera grabatzen jarraitzeko</string>
     <string name="media_tray_gallery">Galeria</string>
     <string name="media_tray_gallery_hint">Argazkiak eta bideoak</string>
