@@ -64,6 +64,14 @@ object GroupStorageCoding {
         addProperty("unsolicited", record.isUnsolicited)
         addProperty("unseen", record.isUnseen)
         addProperty("addedAt", record.addedAtMs)
+        addProperty("findable", record.isFindable)
+        add("retiredKeys", array(record.retiredKeys) { retired ->
+            JsonObject().apply {
+                addProperty("epoch", retired.epoch)
+                addProperty("key", retired.key.bytes.hexEncodedString())
+                addProperty("at", retired.retiredAtMs)
+            }
+        })
     }
 
     private fun decodeRecord(json: JsonObject): GroupRecord? {
@@ -100,7 +108,15 @@ object GroupStorageCoding {
             json["unseen"].asBoolean,
             pending,
             routes,
-            json["addedAt"]?.asLong ?: 0
+            json["addedAt"]?.asLong ?: 0,
+            json.objects("retiredKeys").map { retired ->
+                RetiredGroupKey(
+                    retired["epoch"].asLong,
+                    GroupKey(requireNotNull(retired.string("key").dataFromHexString())),
+                    retired["at"].asLong
+                )
+            },
+            json["findable"]?.asBoolean ?: false
         )
     }
 

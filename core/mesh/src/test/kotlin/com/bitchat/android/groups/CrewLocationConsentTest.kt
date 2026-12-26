@@ -189,6 +189,17 @@ class CrewLocationConsentTest {
         assertNull(locator!!.recentFix())
     }
 
+    @Test
+    fun `reading once allows it only until it is done`() = runTest {
+        val consent = consent()
+        val wasAllowed = consent.readOnce { locator!!.isAllowed }
+        assertTrue(wasAllowed)
+        assertFalse(locator!!.isAllowed)
+
+        isSuspended = true
+        assertFalse(consent.readOnce { locator!!.isAllowed })
+    }
+
     private class FakeLocationProvider : LocationProvider {
         var updateRequests = 0
         var cancels = 0

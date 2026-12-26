@@ -9,8 +9,10 @@ import kotlinx.coroutines.flow.flow
 /**
  * Decides when Crew Mode may read the device location, which it does on this device only:
  * - while we share our live location with some group, Crew Mode's own consent; or
+ * - for a moment, to say in a beacon where we are, or where we were when we heard one, after the
+ *   user turned that on; see [readOnce]; or
  * - while a crew radar is shown and the user chose to show their position on it, to centre the
- *   radar on us. What is read for this is never sent: only a share sends pins.
+ *   radar on us. What is read for this is never sent.
  *
  * Neither depends on the app's location channels.
  *
@@ -28,15 +30,28 @@ class CrewLocationConsent(
     private val canUseDeviceLocation: () -> Boolean = { true }
 ) {
     private val viewers = AtomicInteger(0)
+    private val readers = AtomicInteger(0)
 
     val allowsReading: Boolean
         get() = !isSuspended() &&
             canUseDeviceLocation() &&
-            (isSharing() || (viewers.get() > 0 && showsPosition()))
+            (isSharing() || readers.get() > 0 || (viewers.get() > 0 && showsPosition()))
 
     /** Allows or revokes reading to match the consent; revoking forgets what was read. */
     fun sync() {
         locator()?.setAllowed(allowsReading)
+    }
+
+    /** Allows [read] to use the locator until it returns, whether or not anything else does. */
+    suspend fun <T> readOnce(read: suspend () -> T): T {
+        readers.incrementAndGet()
+        try {
+            sync()
+            return read()
+        } finally {
+            readers.decrementAndGet()
+            sync()
+        }
     }
 
     /**

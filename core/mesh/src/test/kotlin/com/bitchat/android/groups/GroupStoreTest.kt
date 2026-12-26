@@ -171,6 +171,36 @@ class GroupStoreTest {
         group, "$group-$number", 1, SealedPayload(ByteArray(size)), mapOf(member.fingerprint to 0),
         sentOverMesh = false, confirmedByRelay = false, createdAtMs = number.toLong()
     )
+
+    @Test
+    fun `replaced keys and the wish to be found survive a reload`() {
+        val store = open()
+        val first = store.create("Trip", founder.member())!!
+        val id = first.group.peerID
+        store.update(id) { it.copy(isFindable = true) }
+        repeat(RetiredGroupKey.MAX_COUNT + 1) {
+            store.rotate(id, listOf(founder.member()), listOf(founder.fingerprint), founder.fingerprint)
+        }
+
+        val record = open().record(id)!!
+        assertEquals(store.record(id), record)
+        assertTrue(record.isFindable)
+        assertEquals(RetiredGroupKey.MAX_COUNT, record.retiredKeys.size)
+        assertEquals(record.group.epoch - 1, record.retiredKeys.first().epoch)
+        assertFalse("the oldest key is gone", record.retiredKeys.any { it.key == first.key })
+        assertEquals(setOf(id), open().findableGroupIDs.value)
+    }
+
+    @Test
+    fun `a replaced key is dropped after a week`() {
+        val record = open().create("Trip", founder.member())!!
+        val group = record.group
+        val second = record.withKey(group.copy(epoch = 2), GroupKey(ByteArray(32) { 2 }), 0)
+        val third = second.withKey(group.copy(epoch = 3), GroupKey(ByteArray(32) { 3 }), RetiredGroupKey.MAX_AGE_MS + 1)
+        assertEquals(listOf(2L), third.retiredKeys.map { it.epoch })
+        // The same key again, as when only the name changes, retires nothing.
+        assertEquals(third.retiredKeys, third.withKey(third.group, third.key, 0).retiredKeys)
+    }
 }
 
 /** AES-GCM with a key in memory, with the same failure modes as the Android Keystore. */
