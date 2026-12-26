@@ -38,11 +38,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +62,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -81,7 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -89,11 +84,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.avatarWash
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.ui.walkie.WalkieOutcome
 import com.bitchat.android.ui.walkie.WalkieReadiness
 import com.bitchat.android.ui.walkie.WalkieTalkieRules
@@ -103,19 +104,15 @@ import com.bitchat.android.ui.walkie.WalkieTransmitter
 import com.bitchat.android.ui.walkie.asWalkieRecorder
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
-import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
-import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
+import kotlin.math.PI
+import kotlin.math.min
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.min
-import kotlin.math.sin
 
 /** Share of the display's short side the talk pad takes. */
 private const val PAD_FRACTION = 0.44f
@@ -124,8 +121,11 @@ private const val PAD_FRACTION = 0.44f
 private const val PAD_CENTER_Y = 0.49f
 
 private const val OUTCOME_VISIBLE_MS = 1_400L
-private const val BREATH_MS = 2_800
-private const val WAVE_MS = 1_500
+
+/** How far the halo stands out from the pad, as a share of its radius: in silence, and what a full
+ * voice adds. Together they end where the status line begins. */
+private const val HALO_REST = 0.08f
+private const val HALO_REACH = 0.12f
 
 private enum class WalkieMode { IDLE, RECEIVING, ON_AIR, CANCEL_ARMED, SENDING }
 
@@ -151,7 +151,7 @@ fun WalkieTalkieScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colors = MaterialTheme.colorScheme
     val mesh = WearMeshService.peek()
 
@@ -188,7 +188,7 @@ fun WalkieTalkieScreen(
     val readiness = WalkieTalkieRules.readiness(liveEnabled, canStreamLive)
     val talker = WalkieTalkieRules.talkerFor(target, talkers)
     val talkerColor = talker?.let { colorForPeer(PeerIdentity.mesh(it.peerID), palette) }
-    val talkerLabel = talker?.let { "@" + ((target as? WalkieTarget.Direct)?.displayName ?: it.nickname) }
+    val talkerLabel = talker?.let { (target as? WalkieTarget.Direct)?.displayName ?: it.nickname }
 
     val scope = rememberCoroutineScope()
     val latestPeersNotEmpty = rememberUpdatedState(peers.isNotEmpty())
@@ -332,9 +332,11 @@ fun WalkieTalkieScreen(
     val pastWarning by remember { derivedStateOf { WalkieTalkieRules.isNearLimit(elapsedMs) } }
     val nearLimit = mode == WalkieMode.ON_AIR && pastWarning
     val accent = when (mode) {
-        WalkieMode.CANCEL_ARMED -> colors.error
-        WalkieMode.RECEIVING -> talkerColor ?: colors.primary
-        else -> if (nearLimit) palette.accentOrange else colors.primary
+        // Talking is red already, so leaving it takes the red away.
+        WalkieMode.CANCEL_ARMED -> palette.inkFaint
+        WalkieMode.RECEIVING -> talkerColor ?: palette.ink
+        WalkieMode.ON_AIR -> if (nearLimit) palette.accentOrange else palette.accentRed
+        else -> palette.ink
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -350,7 +352,6 @@ fun WalkieTalkieScreen(
         val padCenterY = maxHeight * PAD_CENTER_Y
 
         WalkieStage(
-            active = active,
             mode = mode,
             accent = accent,
             micLevel = transmitter.micLevel,
@@ -425,7 +426,7 @@ fun WalkieTalkieScreen(
     }
 }
 
-/** "#mesh · 3" or "@alice", with a light that breathes while a live route is up. */
+/** "Nearby 3" or "alice", with a light that breathes while a live route is up. */
 @Composable
 private fun ChannelLine(
     target: WalkieTarget,
@@ -435,8 +436,7 @@ private fun ChannelLine(
     showCancelHint: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalBitchatPalette.current
-    val colors = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     AnimatedContent(
         targetState = showCancelHint,
         transitionSpec = {
@@ -448,15 +448,15 @@ private fun ChannelLine(
     ) { hint ->
         if (hint) {
             Text(
-                text = "slide off to cancel",
-                style = ChatVisualTokens.TimestampStyle,
-                color = palette.textTertiary,
+                text = "Slide off to cancel",
+                style = ChatVisualTokens.HintStyle,
+                color = palette.inkFaint,
                 maxLines = 1,
                 modifier = Modifier.clearAndSetSemantics { },
             )
         } else {
             val dotColor by animateColorAsState(
-                targetValue = if (live) colors.primary else palette.textTertiary,
+                targetValue = if (live) palette.accentGreen else palette.inkFaint,
                 animationSpec = tween(BitchatMotion.STANDARD_MS),
                 label = "walkieLinkDot",
             )
@@ -471,10 +471,10 @@ private fun ChannelLine(
                 null
             }
             val (name, nameColor) = when (target) {
-                WalkieTarget.PublicMesh -> "#mesh" to colors.primary
+                WalkieTarget.PublicMesh -> "Nearby" to palette.ink
                 is WalkieTarget.Direct ->
-                    "@${target.displayName}" to colorForPeer(PeerIdentity.mesh(target.peerID), palette)
-                is WalkieTarget.Group -> "#${target.name}" to colors.primary
+                    target.displayName to colorForPeer(PeerIdentity.mesh(target.peerID), palette)
+                is WalkieTarget.Group -> target.name to palette.ink
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -486,7 +486,7 @@ private fun ChannelLine(
                 )
                 Text(
                     text = name,
-                    style = ChatVisualTokens.SystemActionStyle,
+                    style = ChatVisualTokens.SenderStyle,
                     color = nameColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -494,11 +494,11 @@ private fun ChannelLine(
                 )
                 if (target == WalkieTarget.PublicMesh) {
                     Text(
-                        text = " · $peerCount",
-                        style = ChatVisualTokens.SystemActionStyle,
-                        color = colors.onSurfaceVariant,
+                        text = "$peerCount",
+                        style = ChatVisualTokens.MonoValueStyle,
+                        color = palette.inkFaint,
                         maxLines = 1,
-                        modifier = Modifier.easedCountWidth(),
+                        modifier = Modifier.padding(start = 6.dp).easedCountWidth(),
                     )
                 }
             }
@@ -507,14 +507,12 @@ private fun ChannelLine(
 }
 
 /**
- * Everything around the pad, drawn on one canvas across the whole display so the waves can run
- * to the physical edge: an idle breath, waves leaving the pad while talking and arriving from
- * the edge while listening, a loudness halo, the sent ring, and the time budget around the
- * bezel. Per-frame values are read in the draw phase only.
+ * Everything around the pad, drawn on one canvas across the whole display: a halo that is the
+ * level of the voice, the ring that leaves with a sent message, and the time budget around the
+ * bezel. At rest it draws nothing. Per-frame values are read in the draw phase only.
  */
 @Composable
 private fun WalkieStage(
-    active: Boolean,
     mode: WalkieMode,
     accent: Color,
     micLevel: kotlinx.coroutines.flow.StateFlow<Float>,
@@ -524,7 +522,7 @@ private fun WalkieStage(
     progress: () -> Float,
     sentPulse: () -> Float,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val animatedAccent by animateColorAsState(accent, tween(BitchatMotion.STANDARD_MS), label = "walkieStageAccent")
     val transmitting = mode == WalkieMode.ON_AIR || mode == WalkieMode.CANCEL_ARMED || mode == WalkieMode.SENDING
     val mic by micLevel.collectAsState()
@@ -537,58 +535,22 @@ private fun WalkieStage(
     val level = remember { Animatable(0f) }
     LaunchedEffect(rawLevel) { level.animateTo(rawLevel, tween(90, easing = LinearEasing)) }
 
-    val breathing by animateFloatAsState(if (mode == WalkieMode.IDLE) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieBreath")
-    val outward by animateFloatAsState(if (mode == WalkieMode.ON_AIR) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieOut")
-    val inward by animateFloatAsState(if (mode == WalkieMode.RECEIVING) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieIn")
+    val hasVoice = mode == WalkieMode.ON_AIR || mode == WalkieMode.RECEIVING
+    val halo by animateFloatAsState(if (hasVoice) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieHalo")
     val bezel by animateFloatAsState(if (transmitting) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieBezel")
-    val infinite = if (active) rememberInfiniteTransition(label = "walkieStage") else null
-    val breathPhaseState = infinite?.animateFloat(0f, 1f, infiniteRepeatable(tween(BREATH_MS, easing = FastOutSlowInEasing)), label = "walkieBreathPhase")
-    val wavePhaseState = infinite?.animateFloat(0f, 1f, infiniteRepeatable(tween(WAVE_MS, easing = LinearEasing)), label = "walkieWavePhase")
-    val trackColor = palette.inputButton
+    val trackColor = palette.hairline
 
     Canvas(Modifier.fillMaxSize()) {
         val center = Offset(size.width / 2f, size.height * padCenterYFraction)
         val padRadius = padDiameter.toPx() / 2f
-        // Waves run to the display edge, measured from the pad's (slightly raised) centre.
+        // The sent ring runs to the display edge, measured from the pad's (slightly raised) centre.
         val reach = min(size.width, size.height) / 2f + (size.height / 2f - center.y)
         val currentLevel = level.value
-        val breathPhase = breathPhaseState?.value ?: 0f
-        val wavePhase = wavePhaseState?.value ?: 0f
 
-        if (breathing > 0f) {
+        if (halo > 0f) {
             drawCircle(
-                color = animatedAccent.copy(alpha = 0.24f * (1f - breathPhase) * breathing),
-                radius = padRadius * (1f + 0.22f * breathPhase),
-                center = center,
-                style = Stroke(width = 1.dp.toPx()),
-            )
-        }
-        if (outward > 0f) {
-            for (i in 0 until 3) {
-                val p = (wavePhase + i / 3f) % 1f
-                drawCircle(
-                    color = animatedAccent.copy(alpha = (1f - p) * 0.34f * (0.35f + 0.65f * currentLevel) * outward),
-                    radius = padRadius + (reach - padRadius) * p,
-                    center = center,
-                    style = Stroke(width = (1.25f + 1.75f * currentLevel).dp.toPx()),
-                )
-            }
-        }
-        if (inward > 0f) {
-            for (i in 0 until 3) {
-                val p = (wavePhase + i / 3f) % 1f
-                drawCircle(
-                    color = animatedAccent.copy(alpha = p * 0.32f * (0.35f + 0.65f * currentLevel) * inward),
-                    radius = reach - (reach - padRadius) * p,
-                    center = center,
-                    style = Stroke(width = (1f + 1.75f * currentLevel).dp.toPx()),
-                )
-            }
-        }
-        if (currentLevel > 0.001f) {
-            drawCircle(
-                color = animatedAccent.copy(alpha = 0.18f),
-                radius = padRadius * (1.04f + 0.26f * currentLevel),
+                color = animatedAccent.copy(alpha = 0.24f),
+                radius = padRadius * (1f + (HALO_REST + HALO_REACH * currentLevel) * halo),
                 center = center,
             )
         }
@@ -634,7 +596,7 @@ private fun WalkieStage(
     }
 }
 
-/** The talk pad: a tinted disc whose touch target is the disc itself. */
+/** The talk pad: a flat disc that fills with red on air, and whose touch target is the disc itself. */
 @Composable
 private fun WalkiePad(
     active: Boolean,
@@ -648,7 +610,6 @@ private fun WalkiePad(
     onRelease: (cancel: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animatedAccent by animateColorAsState(accent, tween(BitchatMotion.STANDARD_MS), label = "walkiePadAccent")
     val transmitting = mode == WalkieMode.ON_AIR || mode == WalkieMode.CANCEL_ARMED || mode == WalkieMode.SENDING
     val padScale by animateFloatAsState(
         targetValue = when (mode) {
@@ -659,15 +620,25 @@ private fun WalkiePad(
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
         label = "walkiePadScale",
     )
-    val fillAlpha by animateFloatAsState(
+    val palette = LocalPaperPalette.current
+    val fill by animateColorAsState(
         targetValue = when (mode) {
-            WalkieMode.IDLE -> 0.14f
-            WalkieMode.RECEIVING -> 0.22f
-            WalkieMode.SENDING -> 0.2f
-            else -> 0.32f
+            WalkieMode.ON_AIR -> accent
+            WalkieMode.RECEIVING -> avatarWash(accent, palette)
+            else -> palette.card
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "walkiePadFill",
+    )
+    val glyphTint by animateColorAsState(
+        targetValue = when (mode) {
+            WalkieMode.ON_AIR -> palette.onAccentRed
+            WalkieMode.RECEIVING -> accent
+            WalkieMode.CANCEL_ARMED -> palette.accentRed
+            else -> palette.ink
+        },
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "walkiePadGlyph",
     )
     val latestActive = rememberUpdatedState(active)
     val latestOnPress = rememberUpdatedState(onPress)
@@ -680,7 +651,7 @@ private fun WalkiePad(
             .size(diameter)
             .scale(padScale)
             .clip(CircleShape)
-            .background(animatedAccent.copy(alpha = fillAlpha))
+            .background(fill)
             .semantics {
                 role = Role.Button
                 contentDescription = "Hold to talk"
@@ -721,10 +692,10 @@ private fun WalkiePad(
         contentAlignment = Alignment.Center,
     ) {
         val glyph: ImageVector = when {
-            showSentGlyph && mode == WalkieMode.IDLE -> Icons.Filled.Check
-            mode == WalkieMode.CANCEL_ARMED -> Icons.Filled.Close
-            mode == WalkieMode.RECEIVING -> Icons.AutoMirrored.Filled.VolumeUp
-            else -> Icons.Filled.Mic
+            showSentGlyph && mode == WalkieMode.IDLE -> PaperIcons.Check
+            mode == WalkieMode.CANCEL_ARMED -> PaperIcons.Close
+            mode == WalkieMode.RECEIVING -> PaperIcons.Volume
+            else -> PaperIcons.Mic
         }
         AnimatedContent(
             targetState = glyph,
@@ -738,9 +709,9 @@ private fun WalkiePad(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                // Red on a red pad reads poorly on a small screen; the cancel mark goes light.
-                tint = if (icon == Icons.Filled.Close) MaterialTheme.colorScheme.onSurface else animatedAccent,
-                modifier = Modifier.size(diameter * 0.34f),
+                tint = glyphTint,
+                // The cross is what tells canceling from talking, so it is the largest.
+                modifier = Modifier.size(diameter * if (icon == PaperIcons.Close) 0.5f else 0.36f),
             )
         }
     }
@@ -762,31 +733,31 @@ private fun WalkieStatus(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val headline: Pair<String, Color> = when {
-        mode == WalkieMode.CANCEL_ARMED -> "lift to cancel" to colors.error
-        mode == WalkieMode.SENDING -> "sending…" to colors.primary
-        mode == WalkieMode.ON_AIR -> (if (isLive) "on air" else "recording") to accent
+        mode == WalkieMode.CANCEL_ARMED -> "Lift to cancel" to colors.onSurface
+        mode == WalkieMode.SENDING -> "Sending…" to colors.onSurface
+        mode == WalkieMode.ON_AIR -> (if (isLive) "On air" else "Recording") to accent
         outcome != null -> when (outcome) {
-            WalkieOutcome.SENT -> "sent" to colors.primary
-            WalkieOutcome.SENT_AT_LIMIT -> "sent · 1 min limit" to colors.primary
-            WalkieOutcome.CANCELED -> "canceled" to colors.onSurfaceVariant
-            WalkieOutcome.TOO_SHORT -> "hold longer" to palette.accentOrange
-            WalkieOutcome.FAILED -> "mic unavailable" to colors.error
+            WalkieOutcome.SENT -> "Sent" to colors.onSurface
+            WalkieOutcome.SENT_AT_LIMIT -> "Sent · 1 min limit" to colors.onSurface
+            WalkieOutcome.CANCELED -> "Canceled" to colors.onSurfaceVariant
+            WalkieOutcome.TOO_SHORT -> "Hold longer" to palette.accentOrange
+            WalkieOutcome.FAILED -> "Mic unavailable" to colors.error
         }
         mode == WalkieMode.RECEIVING && talkerLabel != null -> talkerLabel to (talkerColor ?: colors.primary)
-        else -> "hold to talk" to colors.onSurface
+        else -> "Hold to talk" to colors.onSurface
     }
     val transmitting = mode == WalkieMode.ON_AIR || mode == WalkieMode.CANCEL_ARMED || mode == WalkieMode.SENDING
     val detail = when {
         transmitting -> WalkieTalkieRules.clockLabel(elapsedMs) + " / " +
             WalkieTalkieRules.clockLabel(WalkieTalkieRules.MAX_TRANSMISSION_MS)
-        mode == WalkieMode.RECEIVING -> "talking · live"
+        mode == WalkieMode.RECEIVING -> "Talking · live"
         else -> when (readiness) {
-            WalkieReadiness.LIVE -> "live"
-            WalkieReadiness.INTERNET -> "online"
-            WalkieReadiness.VOICE_NOTE -> "no live link · note"
-            WalkieReadiness.LIVE_OFF -> "live off · note"
+            WalkieReadiness.LIVE -> "Live"
+            WalkieReadiness.INTERNET -> "Online"
+            WalkieReadiness.VOICE_NOTE -> "No live link · note"
+            WalkieReadiness.LIVE_OFF -> "Live off · note"
         }
     }
 
@@ -804,7 +775,7 @@ private fun WalkieStatus(
             ) { (text, color) ->
                 Text(
                     text = text,
-                    style = ChatVisualTokens.SenderStyle.copy(fontSize = 15.sp, lineHeight = 18.sp),
+                    style = ChatVisualTokens.SenderStyle.copy(fontSize = 15.sp, lineHeight = 19.sp),
                     color = color,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -821,7 +792,7 @@ private fun WalkieStatus(
             Text(
                 text = shown.text,
                 style = ChatVisualTokens.TimestampStyle,
-                color = if (shown.isClock) colors.onSurface.copy(alpha = 0.8f) else palette.textTertiary,
+                color = if (shown.isClock) palette.inkMuted else palette.inkFaint,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )

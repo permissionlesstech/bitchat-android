@@ -18,10 +18,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BluetoothDisabled
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -30,11 +26,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -52,6 +48,9 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimeText
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.service.WearMeshForegroundService
@@ -59,20 +58,18 @@ import com.bitchat.watch.ui.ChatHomePager
 import com.bitchat.watch.ui.ChatMenuScreen
 import com.bitchat.watch.ui.ChatScreen
 import com.bitchat.watch.ui.DmScreen
+import com.bitchat.watch.ui.FormEdgeButton
 import com.bitchat.watch.ui.NicknameSetupScreen
 import com.bitchat.watch.ui.PeopleScreen
 import com.bitchat.watch.ui.UserDetailScreen
 import com.bitchat.watch.ui.VerificationCodeScreen
 import com.bitchat.watch.ui.WearChatState
-import com.bitchat.watch.ui.FormEdgeButton
 import com.bitchat.watch.ui.WearFormScreen
 import com.bitchat.watch.ui.formHeader
 import com.bitchat.watch.ui.sendPrivateMessage
 import com.bitchat.watch.ui.sendPublicMessage
-import com.bitchat.watch.ui.wearTween
-import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.BitchatWearTheme
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.watch.ui.wearTween
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 
@@ -711,7 +708,7 @@ fun NotificationPermissionScreen(onResult: (Boolean) -> Unit, onSkip: () -> Unit
             dismissButton = { AlertDialogDefaults.DismissButton(onClick = onSkip) },
             icon = {
                 Icon(
-                    imageVector = Icons.Filled.Notifications,
+                    imageVector = PaperIcons.Bell,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -739,7 +736,7 @@ fun PermissionRequestScreen(onGranted: () -> Unit) {
         formHeader(
             title = "bitchat",
             body = "Mesh chat over Bluetooth",
-            icon = Icons.Filled.Bluetooth,
+            icon = PaperIcons.Bluetooth,
         )
     }
 }
@@ -750,7 +747,7 @@ fun BluetoothEnableScreen(onEnabled: () -> Unit) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             onEnabled()
         }
-    val warning = LocalBitchatPalette.current.accentOrange
+    val warning = LocalPaperPalette.current.accentOrange
 
     WearFormScreen(
         edgeButton = {
@@ -763,7 +760,7 @@ fun BluetoothEnableScreen(onEnabled: () -> Unit) {
         formHeader(
             title = "Bluetooth off",
             body = "Needed to mesh",
-            icon = Icons.Filled.BluetoothDisabled,
+            icon = PaperIcons.BluetoothOff,
             iconTint = warning,
         )
     }

@@ -9,9 +9,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -20,16 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.MaterialTheme
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 enum class NoiseSessionUiState { Idle, Handshaking, Established }
 
 /**
  * Noise session lock icon, same visual language as the phone's NoiseSessionIcon: quiet grey
  * open lock when idle, orange open lock with a soft pulse while the handshake is in flight,
- * green closed lock once established. Tint and glyph transitions land together.
+ * quiet closed lock once established. Tint and glyph transitions land together.
  */
 @Composable
 fun NoiseLockIcon(
@@ -37,13 +33,12 @@ fun NoiseLockIcon(
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = 13.dp
 ) {
-    val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
 
     val targetTint = when (state) {
         NoiseSessionUiState.Handshaking -> palette.accentOrange
-        NoiseSessionUiState.Established -> colorScheme.primary
-        NoiseSessionUiState.Idle -> colorScheme.onSurfaceVariant
+        NoiseSessionUiState.Established -> palette.inkMuted
+        NoiseSessionUiState.Idle -> palette.inkFaint
     }
     val tint by animateColorAsState(
         targetValue = targetTint,
@@ -82,8 +77,8 @@ fun NoiseLockIcon(
         contentKey = { it == NoiseSessionUiState.Established }
     ) { shown ->
         Icon(
-            imageVector = if (shown == NoiseSessionUiState.Established) Icons.Filled.Lock
-            else Icons.Filled.LockOpen,
+            imageVector = if (shown == NoiseSessionUiState.Established) WearGlyphs.Lock
+            else WearGlyphs.LockOpen,
             contentDescription = when (shown) {
                 NoiseSessionUiState.Handshaking -> "handshake in progress"
                 NoiseSessionUiState.Established -> "encrypted"
