@@ -8,6 +8,10 @@ android {
 
 // The mesh itself: the engine every transport shares, Bluetooth, peers, routing and gossip sync.
 dependencies {
+    api(project(":core:domain"))
+    api(project(":core:protocol"))
+    api(project(":core:identity"))
+    api(project(":core:conversations"))
     api(project(":core:voice"))
     api(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)

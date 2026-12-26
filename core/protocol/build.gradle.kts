@@ -9,7 +9,7 @@ android {
 
 // The wire format both apps speak: packets, their payloads, and the filters used to compare histories.
 dependencies {
-    api(project(":core:domain"))
+    implementation(project(":core:domain"))
 
     testImplementation(testFixtures(project(":core:domain")))
     testImplementation(libs.bundles.testing)

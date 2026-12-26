@@ -8,7 +8,8 @@ android {
 
 // Live voice, voice notes and the walkie-talkie: recording, playback and the rules they share.
 dependencies {
-    api(project(":core:conversations"))
+    api(project(":core:domain"))
+    implementation(project(":core:conversations"))
     api(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     constraints {

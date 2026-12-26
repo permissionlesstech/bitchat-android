@@ -58,11 +58,12 @@ Navigation 3, Hilt DI, services, BLE/Wi-Fi mesh, Nostr, geohash, private groups,
 and media. `wear/` is the Wear OS client. Shared modules live under `core/`:
 `:core:domain` (models & message identities), `:core:designsystem` (palette,
 peer colors, typography), `:core:tor` (Arti Tor & OkHttp), and five layers, each
-built only on the one before it: `:core:protocol` (wire format, packet and peer
+built only on earlier ones: `:core:protocol` (wire format, packet and peer
 models), `:core:identity` (keys, Noise, favorites, panic wipe),
 `:core:conversations` (contacts, message state and storage, received files, spam),
 `:core:voice` (live voice, walkie-talkie), and `:core:mesh` (mesh engine, BLE,
-peers, gossip sync, notices). Shared Gradle conventions live in `build-logic/`.
+peers, gossip sync, notices). A module declares every module it uses, as `api` only when
+its own public API shows that module's types. Shared Gradle conventions live in `build-logic/`.
 Module resources live in `src/main/` and JVM tests in `src/test/`. Specifications
 are in `docs/`; tooling is in `tools/`.
 

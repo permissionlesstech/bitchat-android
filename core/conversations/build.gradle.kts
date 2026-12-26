@@ -16,7 +16,9 @@ android {
 
 // What was said and by whom: message state, its encrypted store, received files, and the spam filter.
 dependencies {
-    api(project(":core:identity"))
+    api(project(":core:domain"))
+    api(project(":core:protocol"))
+    implementation(project(":core:identity"))
     api(libs.kotlinx.coroutines.android)
     implementation(libs.gson)
 
