@@ -77,9 +77,9 @@ class MeshCore(
             withAuthenticatedSession = encryptionService::withAuthenticatedSession,
             store = authenticatedPeerStateStore,
             localStateProvider = {
-                AuthenticatedPeerState(
-                    MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
-                    requireNotNull(encryptionService.getSigningPublicKey())
+                AuthenticatedPeerState.local(
+                    signingPublicKey = requireNotNull(encryptionService.getSigningPublicKey()),
+                    capabilities = MeshBridgeTraffic.effectiveCapabilities(localCapabilities)
                 )
             },
             applyAuthenticatedState = peerManager::applyAuthenticatedPeerState,
