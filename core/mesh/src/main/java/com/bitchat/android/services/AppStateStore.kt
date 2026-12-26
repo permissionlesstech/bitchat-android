@@ -117,9 +117,9 @@ object AppStateStore {
     }
 
     /**
-     * Puts the chat with [peerID] on screen for [owner] and marks it read. Messages take their read
-     * state and their place in the write queue under the same lock, so each one is either marked
-     * read here or arrives in a chat that is already on screen.
+     * Puts the chat with [peerID] on screen for [owner] and marks it read. Messages enter a chat
+     * under the same lock, so each one is either marked read here or enters a chat that is already
+     * on screen.
      */
     fun showPrivateChat(peerID: String, owner: Any) {
         synchronized(this) {
@@ -151,9 +151,10 @@ object AppStateStore {
     }
 
     private fun isReadOnArrival(conversationID: String, message: BitchatMessage): Boolean =
-        message.author != MessageAuthor.Other ||
-            MessageReactionCodec.isReaction(message) ||
-            isViewingPrivateConversation(conversationID)
+        neverCountsAsUnread(message) || isViewingPrivateConversation(conversationID)
+
+    private fun neverCountsAsUnread(message: BitchatMessage): Boolean =
+        message.author != MessageAuthor.Other || MessageReactionCodec.isReaction(message)
 
     private fun attachRepositoryLocked(repository: ConversationRepository?) {
         if (repository !== conversationRepository) _unreadPrivateMessageIDs.value = emptyMap()
@@ -676,7 +677,9 @@ object AppStateStore {
         if (!addPrivateMessageLocked(peerID, msg)) return false
         // A durable insert of the same message that is still being written must not add it as well.
         reservedPrivateMessageIds.remove(msg.id)
-        persistPrivateMessageLocked(peerID, msg, forceRead)
+        val isRead = forceRead ||
+            isReadOnArrival(ContactDirectory.canonicalConversationId(peerID), msg)
+        persistPrivateMessageLocked(peerID, msg, isRead)
         true
     }
 
@@ -755,19 +758,22 @@ object AppStateStore {
     /**
      * Persists an incoming private message before it is admitted to UI, unread, haptic, or
      * notification state. Transport callbacks invoke this from their background worker.
+     *
+     * It is stored as unread even while its chat is on screen, and marked read once it has entered
+     * the chat. If the user leaves before that, or the process ends, it was never seen.
      */
     suspend fun addPrivateMessageDurably(
         peerID: String,
         msg: BitchatMessage,
         forceRead: Boolean = false
     ): Boolean {
+        val isRead = forceRead || neverCountsAsUnread(msg)
         val (write, generation) = synchronized(this) {
             if (privateConversationWritesSuspended || conversationRepository == null) return false
             if (seenMessageIds.contains(msg.id) || !reservedPrivateMessageIds.add(msg.id)) {
                 return false
             }
-            // Queued under the lock: whether the chat is on screen may change right after.
-            persistPrivateMessageLocked(peerID, msg, forceRead) to privateConversationGeneration
+            persistPrivateMessageLocked(peerID, msg, isRead) to privateConversationGeneration
         }
         val persisted = try {
             write?.await() == true
@@ -787,7 +793,12 @@ object AppStateStore {
                 return@synchronized false
             }
             // The history may have been read between this write and now, and shows it already.
-            seenMessageIds.contains(msg.id) || addPrivateMessageLocked(peerID, msg)
+            val isShown = seenMessageIds.contains(msg.id) || addPrivateMessageLocked(peerID, msg)
+            val conversationID = ContactDirectory.canonicalConversationId(peerID)
+            if (isShown && !isRead && isViewingPrivateConversation(conversationID)) {
+                setPrivateConversationReadLocked(conversationID, isRead = true)
+            }
+            isShown
         }
     }
 
@@ -820,7 +831,7 @@ object AppStateStore {
     private fun persistPrivateMessageLocked(
         peerID: String,
         msg: BitchatMessage,
-        forceRead: Boolean
+        isRead: Boolean
     ): Deferred<Boolean>? {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val existingMessages = _privateMessages.value[conversationID].orEmpty()
@@ -831,7 +842,7 @@ object AppStateStore {
                 ?: (existingMessages + msg).asReversed()
                     .firstNotNullOfOrNull { it.nameOfOtherPerson(conversationID) },
             message = msg,
-            isRead = forceRead || isReadOnArrival(conversationID, msg)
+            isRead = isRead
         )
     }
 
@@ -1040,7 +1051,9 @@ object AppStateStore {
     ): Deferred<Boolean>? = conversationRepository?.setConversationRead(
         conversationID = conversationID,
         aliases = privateConversationAliases(conversationID, conversationID),
-        isRead = isRead
+        isRead = isRead,
+        // Stored or about to be, but not in the chat yet, so nobody has read them.
+        notShownMessageIDs = reservedPrivateMessageIds - seenMessageIds
     )
 
     fun deletePrivateConversation(peerOrConversationID: String): Set<String> {

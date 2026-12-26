@@ -134,22 +134,53 @@ class AppStateStoreUnreadPersistenceTest {
     }
 
     @Test
-    fun `a message that arrives on screen stays read when the chat is left during its write`() = runBlocking {
-        withGatedRepository { _, releaseFirst ->
+    fun `a message is unread when its chat is left before it appears`() = runBlocking {
+        withGatedRepository(existingDbName = dbName) { _, releaseFirst ->
             AppStateStore.showPrivateChat(GROUP, owner = this)
             val admitted = async(start = CoroutineStart.UNDISPATCHED) {
                 AppStateStore.addPrivateMessageDurably(GROUP, incoming("in-flight"))
             }
             AppStateStore.hidePrivateChat()
-            val later = async(start = CoroutineStart.UNDISPATCHED) {
-                AppStateStore.addPrivateMessageDurably(GROUP, incoming("later"))
-            }
             releaseFirst.complete(Unit)
 
             assertTrue(admitted.await())
-            assertTrue(later.await())
-            assertEquals(mapOf(GROUP to setOf("later")), unreadIDs())
+            assertEquals(mapOf(GROUP to setOf("in-flight")), unreadIDs())
         }
+
+        restart()
+        assertEquals(mapOf(GROUP to setOf("in-flight")), unreadIDs())
+
+        AppStateStore.showPrivateChat(GROUP, owner = this)
+        assertTrue(storedUnreadCounts().isEmpty())
+    }
+
+    @Test
+    fun `opening and leaving a chat does not read a message still being written`() = runBlocking {
+        withGatedRepository { firstDispatched, releaseFirst ->
+            val admitted = async(start = CoroutineStart.UNDISPATCHED) {
+                AppStateStore.addPrivateMessageDurably(GROUP, incoming("in-flight"))
+            }
+            firstDispatched.await()
+
+            AppStateStore.showPrivateChat(GROUP, owner = this)
+            AppStateStore.hidePrivateChat()
+            releaseFirst.complete(Unit)
+
+            assertTrue(admitted.await())
+            assertEquals(mapOf(GROUP to setOf("in-flight")), unreadIDs())
+        }
+    }
+
+    @Test
+    fun `a message that appeared on screen stays read after the chat is left`() = runBlocking {
+        AppStateStore.showPrivateChat(GROUP, owner = this)
+        assertTrue(AppStateStore.addPrivateMessageDurably(GROUP, incoming("shown")))
+        AppStateStore.hidePrivateChat()
+        assertTrue(AppStateStore.addPrivateMessageDurably(GROUP, incoming("later")))
+
+        restart()
+
+        assertEquals(mapOf(GROUP to setOf("later")), unreadIDs())
     }
 
     @Test

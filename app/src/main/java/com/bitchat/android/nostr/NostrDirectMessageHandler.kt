@@ -509,8 +509,6 @@ class NostrDirectMessageHandler(
                     wireMessageID = pm.messageID.takeIf { type != BitchatMessageType.Message }
                 )
 
-                val isViewing = !isAppInBackground() &&
-                    com.bitchat.android.services.AppStateStore.isViewingPrivateConversation(conversationID)
                 val suppressUnread = seenStore.hasBeenReadLocally(pm.messageID)
 
                 val admitted = withContext(Dispatchers.Main) {
@@ -536,6 +534,9 @@ class NostrDirectMessageHandler(
                 sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
                 seenStore.markDelivered(pm.messageID)
 
+                // Asked only now: the chat may have been left while the message was being written.
+                val isViewing = !isAppInBackground() &&
+                    com.bitchat.android.services.AppStateStore.isViewingPrivateConversation(conversationID)
                 if (isViewing && !suppressUnread) {
                     sendReadReceipt(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
                     seenStore.markReadLocally(pm.messageID)

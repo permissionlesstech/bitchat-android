@@ -269,10 +269,11 @@ class ConversationRepository constructor(
     fun setConversationRead(
         conversationID: String,
         aliases: Set<String>,
-        isRead: Boolean
+        isRead: Boolean,
+        notShownMessageIDs: Set<String> = emptySet()
     ): Deferred<Boolean> = scope.async {
         try {
-            database.setConversationRead(conversationID, aliases, isRead)
+            database.setConversationRead(conversationID, aliases, isRead, notShownMessageIDs)
             publishUnread()
             true
         } catch (error: Exception) {
@@ -1227,22 +1228,30 @@ internal class ConversationDatabase(
     }
 
     /**
-     * Marks everything stored for [conversationID] and its [aliases] read, or its latest incoming
-     * message unread. Without an incoming one it is the latest of any kind.
+     * Marks everything stored for [conversationID] and its [aliases] read except
+     * [notShownMessageIDs], or its latest incoming message unread. Without an incoming one it is the
+     * latest of any kind.
      */
-    fun setConversationRead(conversationID: String, aliases: Set<String>, isRead: Boolean) {
+    fun setConversationRead(
+        conversationID: String,
+        aliases: Set<String>,
+        isRead: Boolean,
+        notShownMessageIDs: Set<String> = emptySet()
+    ) {
         writableDatabase.inTransaction {
             val resolved = resolveStoredConversationLocked(this, conversationID)
             if (isRead) {
                 val stored = aliases.mapTo(mutableSetOf(resolved)) {
                     resolveStoredConversationLocked(this, it)
                 }
+                val notShown = notShownMessageIDs.joinToString(",") { "?" }
                 stored.forEach {
                     update(
                         "private_messages",
                         ContentValues().apply { put("is_read", 1) },
-                        "conversation_id = ? COLLATE NOCASE AND is_read = 0",
-                        arrayOf(it)
+                        "conversation_id = ? COLLATE NOCASE AND is_read = 0 " +
+                            "AND message_id NOT IN ($notShown)",
+                        arrayOf(it, *notShownMessageIDs.toTypedArray())
                     )
                 }
             } else {
