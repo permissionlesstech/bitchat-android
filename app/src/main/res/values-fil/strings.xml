@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">Magdagdag ng mga miyembro (opsyonal)</string>
     <string name="group_add_members">Magdagdag ng tao</string>
     <string name="group_add_selected">Idagdag</string>
-    <string name="group_no_candidates_create">Wala pang malapit na peer o paborito na puwedeng idagdag. Puwede mo nang gawin ang grupo ngayon at magdagdag ng mga tao sa ibang pagkakataon.</string>
-    <string name="group_no_candidates">Wala pang ibang malapit na peer o paborito na puwedeng idagdag.</string>
+    <string name="group_no_candidates_create">Wala pang peer sa mesh o paborito na puwedeng idagdag. Puwede mo nang gawin ang grupo ngayon at magdagdag ng mga tao sa ibang pagkakataon.</string>
+    <string name="group_no_candidates">Wala pang ibang peer sa mesh o paborito na puwedeng idagdag.</string>
     <string name="group_info">Info ng grupo</string>
     <string name="group_members">Mga miyembro</string>
     <string name="group_members_summary">%1$d sa %2$d miyembro · Naka-encrypt</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">miyembro na si %1$s</string>
     <string name="group_not_supported">gumagamit si %1$s ng bersyon ng app na walang pribadong grupo</string>
     <string name="group_support_unknown">hindi pa nakukumpirma kung suportado ng app ni %1$s ang mga pribadong grupo, subukan ulit maya-maya</string>
-    <string name="group_not_reachable">wala sa malapit si %1$s at hindi rin siya maabot sa Nostr</string>
+    <string name="group_not_reachable">wala sa mesh si %1$s at hindi rin siya maabot sa Nostr</string>
     <string name="group_cannot_remove_creator">hindi puwedeng alisin ang gumawa ng grupo</string>
     <string name="group_cannot_demote_creator">laging admin ang gumawa ng grupo</string>
     <string name="group_unavailable">hindi available ang pribadong grupong ito</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">Itakda ang password ng channel</string>
     <string name="command_pass_next">Mag-type ng bagong password, tapos ipadala</string>
     <string name="erase_everything">Burahin ang lahat</string>
-    <string name="chat_empty_mesh">Wala pang tao sa malapit</string>
+    <string name="chat_empty_mesh">Wala pang tao sa mesh</string>
     <string name="chat_empty_mesh_next">Hilingin sa isang taong malapit na buksan ang bitchat, o makipag-chat gamit ang internet sa isang channel.</string>
     <string name="chat_empty_mesh_channels">Buksan ang mga channel</string>
     <string name="chat_empty">Wala pang mensahe</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">Ako iyan</string>
     <string name="first_hop_live_title">Subukan na natin nang totoo</string>
     <string name="first_hop_live_body">Gumagamit ang bitchat ng Bluetooth para mahanap ang mga telepono sa paligid mo.</string>
-    <string name="first_hop_live_action">I-on ang chat sa malapit</string>
+    <string name="first_hop_live_action">I-on ang mesh chat</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mensahe mula sa %2$d tao</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">Ipinapadala ang mensahe, %1$d sa %2$d bahagi ang naihatid</string>
     <string name="a11y_incoming_message">Bagong mensahe mula kay %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Voice message</string>
-    <string name="offline_not_in_mesh">Wala sa malapit</string>
+    <string name="offline_not_in_mesh">Wala sa mesh</string>
     <string name="offline_reachable_via_nostr">Sa internet</string>
     <string name="delete">I-delete</string>
     <string name="clear">I-clear</string>
@@ -552,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">Idiskonekta at simulan</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Malapit gamit ang Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Malapit gamit ang Bluetooth</string>
-    <string name="cd_routed_mesh">Malapit sa pamamagitan ng ibang phone</string>
+    <string name="cd_direct_wifi_aware">Mesh gamit ang Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh gamit ang Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh sa pamamagitan ng ibang phone</string>
     <string name="cd_open_map">Buksan ang mapa</string>
     <string name="cd_remove_bookmark">Alisin ang bookmark</string>
     <string name="notification_action_quit_bitchat">Umalis sa bitchat</string>
@@ -615,7 +615,7 @@
     <string name="location_channels_desc">Mag-chat ayon sa tinatayang lokasyon. Hindi kailanman ibinabahagi ang eksaktong GPS.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Malapit</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Mga tao (%1$d)</string>
@@ -936,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Buksan ang walkie-talkie</string>
-    <string name="walkie_nearby_count">%1$d sa malapit</string>
+    <string name="walkie_nearby_count">%1$d sa mesh</string>
     <string name="walkie_online_count">%1$d ang online</string>
-    <string name="walkie_nearby_and_online_count">%1$d sa malapit · %2$d ang online</string>
+    <string name="walkie_nearby_and_online_count">%1$d sa mesh · %2$d ang online</string>
     <string name="walkie_hold_to_talk">i-hold para magsalita</string>
     <string name="walkie_on_air">on air</string>
     <string name="walkie_recording">nagre-record</string>
@@ -958,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">Nakaraang channel</string>
     <string name="walkie_alone_title">Wala pang taong abot ng signal</string>
     <string name="walkie_alone_hint">Hilingin sa isang taong malapit na buksan ang bitchat. Puwede ka nang magsalita kapag lumitaw siya.</string>
-    <string name="nearby_card_title">I-on ang chat sa malapit</string>
+    <string name="nearby_card_title">I-on ang mesh chat</string>
     <string name="nearby_card_body">Mag-message sa mga taong nasa paligid mo gamit ang Bluetooth. Hindi kailangan ng internet.</string>
     <string name="nearby_card_location_note">Kailangan din ng Android ang access sa lokasyon para makahanap ng mga Bluetooth device. Hindi ka kailanman sinusubaybayan ng bitchat.</string>
-    <string name="nearby_off">Naka-off ang chat sa malapit</string>
+    <string name="nearby_off">Naka-off ang mesh chat</string>
     <string name="nearby_bluetooth_off">Naka-off ang Bluetooth</string>
     <string name="nearby_location_off">Naka-off ang lokasyon</string>
     <string name="turn_on">I-on</string>
@@ -986,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">Wala pang cell ng tagpuan — kailangan ng access sa lokasyon o kalapit na bridge peer</string>
     <string name="bridge_people_section_title">Sa kabila ng bridge</string>
     <string name="cd_bridge_scope_bridged">Naka-bridge: umaabot din ang mga mensahe sa mga tao sa kabila ng mesh bridge</string>
-    <string name="cd_bridge_scope_nearby_only">Malapit lang: nananatili ang mga mensahe sa abot ng lokal na radio</string>
-    <string name="bridge_scope_bridged_hint">Malapit + internet</string>
-    <string name="bridge_scope_nearby_only">Malapit lang</string>
+    <string name="cd_bridge_scope_nearby_only">Mesh lang: nananatili ang mga mensahe sa abot ng lokal na radio</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Mesh lang</string>
     <string name="cd_bridged_message">Dumating sa pamamagitan ng mesh bridge</string>
     <string name="cd_bridged_peers">%1$d tao sa kabila ng bridge</string>
 
@@ -1051,7 +1051,7 @@
     <string name="attach_camera">Camera</string>
     <string name="cd_attach">Mag-attach</string>
     <string name="attachment_to">Para kay %1$s</string>
-    <string name="attachment_to_nearby">Para sa lahat ng nasa malapit</string>
+    <string name="attachment_to_nearby">Para sa lahat ng nasa mesh</string>
     <string name="media_waiting_for">Kumokonekta kay %1$s…</string>
     <string name="media_not_sent">Hindi ito naipadala. Subukan muli.</string>
     <string name="voice_seconds_left">%1$d s na lang</string>
@@ -1113,7 +1113,7 @@
     <string name="cmd_not_blocked">hindi naka-block si %1$s</string>
     <string name="cmd_blocked_count">mga taong naka-block: %1$d</string>
     <string name="favorite_removed_notice">Hindi ka na paborito ni %1$s. Nakahinto ang mga mensahe sa Nostr hanggang gawin ninyong paborito muli ang isa\'t isa.</string>
-    <string name="media_error_unreachable">Hindi naipadala. Wala sa malapit ang taong ito at hindi maabot sa internet.</string>
+    <string name="media_error_unreachable">Hindi naipadala. Wala sa mesh ang taong ito at hindi maabot sa internet.</string>
     <string name="media_error_busy">Hindi naipadala. May ibang file na ipinapadala pa. Subukan muli mamaya.</string>
     <string name="media_error_too_large_nearby">Hindi naipadala. Masyadong malaki ang file na ito para ipadala nang walang internet.</string>
     <string name="media_error_not_encrypted">Hindi naipadala. Hindi makatanggap ng naka-encrypt na file ang app nila ngayon.</string>
@@ -1128,17 +1128,17 @@
     <string name="cd_mention_person">Banggitin si %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Mga abiso</string>
-    <string name="notices_channels_subtitle">Mag-iwan ng abiso para sa mga malapit</string>
+    <string name="notices_channels_subtitle">Mag-iwan ng abiso para sa mga nasa mesh</string>
     <string name="notices_composer_placeholder">Sumulat ng abiso</string>
     <string name="notices_empty_title">Wala pang abiso</string>
-    <string name="notices_empty_body">Nananatili ang abiso para sa lahat ng malapit, kahit umalis ka na.</string>
+    <string name="notices_empty_body">Nananatili ang abiso para sa lahat ng nasa mesh, kahit umalis ka na.</string>
     <string name="notices_replaces_oldest">Papalitan nito ang pinakaluma mong abiso.</string>
     <string name="notices_hide">Itago sa teleponong ito</string>
     <string name="notices_delete_title">I-delete ang abiso?</string>
-    <string name="notices_delete_text">Maaalis din ito sa mga teleponong malapit. Susunod ang iba kapag nasa saklaw na ulit sila.</string>
+    <string name="notices_delete_text">Maaalis din ito sa mga teleponong nasa mesh. Susunod ang iba kapag nasa saklaw na ulit sila.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d mula sa mga malapit</item>
-        <item quantity="other">%d mula sa mga malapit</item>
+        <item quantity="one">%d mula sa mga nasa mesh</item>
+        <item quantity="other">%d mula sa mga nasa mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1162,7 +1162,7 @@
     <string name="video_preparing">Inihahanda ang video…</string>
     <string name="video_finishing">Tinatapos…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Walang malapit na makakapanood nang live. Magre-record na lang ng clip.</string>
+    <string name="video_live_nobody_nearby">Walang nasa mesh na makakapanood nang live. Magre-record na lang ng clip.</string>
     <string name="video_live_not_in_chat">Hindi pa puwedeng mag-live sa chat na ito. Magre-record na lang ng clip.</string>
     <string name="video_live_busy">Naka-live na si %1$s sa mesh</string>
     <string name="video_quality_low">Mababa</string>

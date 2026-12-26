@@ -14,9 +14,9 @@ more than one screen there, not here.
 ## Permissions, startup and recovery
 
 - A fresh install opens on the First Hop welcome, once: a held "hi" hops across phones while the
-  bitchat mark nods along, then a name, then **Turn on nearby chat**, which lands in chat with
-  Android's dialog over the nearby card. Skipping lands there too, without the dialog. Updates never show it.
-- There are no permission steps: each permission is asked for where it is used. Nearby chat is a
+  bitchat mark nods along, then a name, then **Turn on mesh chat**, which lands in chat with
+  Android's dialog over the mesh card. Skipping lands there too, without the dialog. Updates never show it.
+- There are no permission steps: each permission is asked for where it is used. Mesh chat is a
   `card` in the empty timeline with a hero glyph, then a slim row under the header. The other
   prompts are cards above the composer, with **Not now** as a text button before the ink pill.
 - A row for something that is off (people list, walkie-talkie, groups, the Permissions group in
@@ -123,7 +123,7 @@ more than one screen there, not here.
   first, so the time never wraps. A tap where there is no walkie-talkie shows "Hold to record".
 - **Nothing fails silently.** What went wrong with a picked photo, video or file or the microphone shows in a
   card above the field, and what is wrong with the camera in place of its picture, with "Open settings" where only the system settings help. A first private photo
-  says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat. What nobody nearby can take is not a
+  says "Connecting to …" while it waits, and returns above the field if that fails. "Tap to retry" is under what failed in every chat. What nobody on the mesh can take is not a
   failure in a public chat: like text, the mesh keeps it for those who come near, and its card stops loading.
 - **Replying from a notification** that fails turns the notification into "Reply to alice not
   sent" with the text. It opens the chat, where the message can be sent again, or waits in the
@@ -138,7 +138,7 @@ more than one screen there, not here.
   over the internet, and a clock while the person cannot be reached. It is purple for a mutual favorite
   nearby too, until the secure session with them stands, because Nostr carries the message until then.
   Red is a failed secure connection (the shackle is open) and an urgent notice. While the bridge is on,
-  the menu of the nearby chat offers the choice between bridge and nearby only.
+  the menu of the mesh chat offers the choice between bridge and mesh only.
 - **When that changes**, the disc stays and blends its colour. The old glyph shrinks away and the new one
   springs in after it; a padlock stays and only changes its colour, or opens. The way back from the
   internet to the mesh has to last a second first (`rememberSteadyReach`), so that someone at the edge of
@@ -150,12 +150,12 @@ more than one screen there, not here.
 
 ## Channels
 
-- "Nearby" with its transport comes first, then one card with a row for each place around you, wider
+- "Mesh" with its transport comes first, then one card with a row for each place around you, wider
   with every row. A row shows the level and the name of the place, or the geohash while the name is
   unknown. A people count is shown only when there is one.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
-- Place Feed is a row of this page, not a header button. Notices is one too, in the card of "Nearby",
+- Place Feed is a row of this page, not a header button. Notices is one too, in the card of "Mesh",
   because it is about the same people.
 - **No endless spinner.** A search for the location says after 15 seconds that it found nothing yet
   and offers "Try again" (`LocationSearchRow`). Without internet, Place Feed says "You're offline"
@@ -186,7 +186,7 @@ more than one screen there, not here.
 
 - The page uses Place Feed's cards, menu, chips and field (`PostField`, `ChoiceChip`, `PostMenuButton`).
   What differs is that a notice has no thread, and that "Urgent" is a chip beside the lifetime.
-- New notices are announced by one line under the header of the nearby chat, in semibold, with a red
+- New notices are announced by one line under the header of the mesh chat, in semibold, with a red
   "Urgent" where it applies and a count from two on. It is there only until the page was opened.
 - Hiding is a plain menu row. Blocking and deleting are red and ask first.
 
@@ -207,7 +207,7 @@ more than one screen there, not here.
   struck-through ghost. With nobody around it is a sweeping radar and the one thing to do next.
 - **Key**: its whole panel is the target. The halo is the level and the ring the time left. Sliding out
   arms cancel. Sending releases a ripple, a failure shakes, and the outcome shows for a moment as a word.
-- Nearby and private groups share the `action` colour, people keep their own. Anything but Nearby
+- Mesh and private groups share the `action` colour, people keep their own. Anything but Mesh
   carries a padlock.
 
 ## Chat transcript
@@ -249,7 +249,7 @@ more than one screen there, not here.
 - A message of up to six emoji is large and has no bubble.
 - Names appear only where more than two people can write, never in a private chat.
 - An empty chat says one thing: "No messages yet", or the person's avatar and name with "Say hi".
-  Where the reader has to do something first, it says what: "No one nearby yet" goes on with how to
+  Where the reader has to do something first, it says what: "No one on the mesh yet" goes on with how to
   change that and a button to the channels, and the walkie-talkie does the same in one line. It is
   set like every `PaperEmptyState`. Reactions whose message is gone do not count as messages.
 - Typing `/` lists one plain line per command. A chosen command shows its next step. Commands that
@@ -309,7 +309,7 @@ more than one screen there, not here.
 ## Messages
 
 - People and groups share one card: a group with a call for help, then pinned, then newest first. Favorites we have not
-  written with follow in the same card; channels, people nearby and bridged people get a card each.
+  written with follow in the same card; channels, people on the mesh and bridged people get a card each.
 - Every row starts with a 44dp avatar slot, so names line up across the whole screen. People are
   round. Groups are a rounded square that shows their first four members, us last and in orange.
 - Someone out of range has a grey avatar and a muted name. Green marks a mesh link, purple Nostr.

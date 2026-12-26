@@ -114,7 +114,7 @@ fun TextInputScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // The phone's marks for the same two kinds of message: private, or everyone nearby.
+            // The phone's marks for the same two kinds of message: private, or everyone on the mesh.
             Icon(
                 imageVector = if (recipient != null) PaperIcons.Lock else PaperIcons.RadioTower,
                 contentDescription = null,
@@ -122,7 +122,7 @@ fun TextInputScreen(
                 modifier = Modifier.size(12.dp)
             )
             Text(
-                text = recipient?.let { "To $it" } ?: "To Nearby",
+                text = recipient?.let { "To $it" } ?: "To Mesh",
                 style = ChatVisualTokens.SystemActionStyle,
                 color = palette.inkFaint,
                 maxLines = 1,

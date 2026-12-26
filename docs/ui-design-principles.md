@@ -452,8 +452,9 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
   a line of explanation is one sentence, and most screens need none.
 - Sentence case, no emoji. Buttons are verbs.
 - Fixed words: geohash, teleport, PoW, npub, mesh, Tor, Nostr. Messages is the list of chats, Channels
-  the places. Reach is always "Nearby over Bluetooth", "Nearby through other phones", "Over the
-  internet" or "Not nearby". A video is "Video", a photo is "Photo".
+  the places. Reach is always "Mesh over Bluetooth", "Mesh through other phones", "Over the
+  internet" or "Not on the mesh".
+  "Nearby" is only for what is physically close, such as the places around you. A video is "Video", a photo is "Photo".
 - States are words ("Connecting 40%"), never only a colour or a dot. Times are words too: `24 min`.
 - Private groups go by their name; `#` is for channels. Replies to typed commands are lowercase.
 - Logs, raw errors, radio details and words like "APK" or "mesh islands" belong in Debug.

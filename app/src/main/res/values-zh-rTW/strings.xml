@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">新增成員（選填）</string>
     <string name="group_add_members">新增成員</string>
     <string name="group_add_selected">新增</string>
-    <string name="group_no_candidates_create">目前沒有可加入的附近的人或最愛聯絡人。你可以先建立群組，之後再新增成員。</string>
-    <string name="group_no_candidates">目前沒有其他可加入的附近的人或最愛聯絡人。</string>
+    <string name="group_no_candidates_create">目前沒有可加入的 mesh 網路成員或最愛聯絡人。你可以先建立群組，之後再新增成員。</string>
+    <string name="group_no_candidates">目前沒有其他可加入的 mesh 網路成員或最愛聯絡人。</string>
     <string name="group_info">群組資訊</string>
     <string name="group_members">成員</string>
     <string name="group_members_summary">%1$d／%2$d 位成員 · 已加密</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s 已經是成員</string>
     <string name="group_not_supported">%1$s 使用的應用程式版本不支援私人群組</string>
     <string name="group_support_unknown">尚未確認 %1$s 是否支援私人群組，請稍後再試</string>
-    <string name="group_not_reachable">%1$s 不在附近，也無法透過 Nostr 聯絡</string>
+    <string name="group_not_reachable">%1$s 不在 mesh 網路中，也無法透過 Nostr 聯絡</string>
     <string name="group_cannot_remove_creator">無法移除群組的建立者</string>
     <string name="group_cannot_demote_creator">群組的建立者一律是管理員</string>
     <string name="group_unavailable">這個私人群組無法使用</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">設定頻道密碼</string>
     <string name="command_pass_next">輸入新密碼，然後送出</string>
     <string name="erase_everything">清除所有資料</string>
-    <string name="chat_empty_mesh">附近還沒有人</string>
+    <string name="chat_empty_mesh">Mesh 網路中還沒有人</string>
     <string name="chat_empty_mesh_next">請附近的人開啟 bitchat，或在頻道中透過網際網路聊天。</string>
     <string name="chat_empty_mesh_channels">開啟頻道</string>
     <string name="chat_empty">還沒有訊息</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">就叫這個</string>
     <string name="first_hop_live_title">現在來真的</string>
     <string name="first_hop_live_body">bitchat 使用藍牙尋找你身邊的手機。</string>
-    <string name="first_hop_live_action">開啟附近聊天</string>
+    <string name="first_hop_live_action">開啟 mesh 聊天</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">來自 %2$d 人的 %1$d 則訊息</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">訊息傳送中，已送達 %1$d 個部分，共 %2$d 個</string>
     <string name="a11y_incoming_message">來自 %1$s 的新訊息：%2$s</string>
     <string name="a11y_incoming_voice_message">語音訊息</string>
-    <string name="offline_not_in_mesh">不在附近</string>
+    <string name="offline_not_in_mesh">不在 mesh 網路中</string>
     <string name="offline_reachable_via_nostr">透過網際網路</string>
     <string name="delete">刪除</string>
     <string name="clear">清除</string>
@@ -543,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">中斷並啟動</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">在附近，透過 Wi-Fi</string>
-    <string name="cd_direct_bluetooth">在附近，透過藍牙</string>
-    <string name="cd_routed_mesh">在附近，經由其他手機</string>
+    <string name="cd_direct_wifi_aware">Mesh，透過 Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh，透過藍牙</string>
+    <string name="cd_routed_mesh">Mesh，經由其他手機</string>
     <string name="cd_open_map">開啟地圖</string>
     <string name="cd_remove_bookmark">移除書籤</string>
     <string name="notification_action_quit_bitchat">結束 bitchat</string>
@@ -606,7 +606,7 @@
     <string name="location_channels_desc">依大略位置聊天。絕不分享精確的 GPS 位置。</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">附近</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">使用者（%1$d）</string>
@@ -925,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">對講機</string>
     <string name="cd_open_walkie">開啟對講機</string>
-    <string name="walkie_nearby_count">附近 %1$d 人</string>
+    <string name="walkie_nearby_count">mesh 網路中 %1$d 人</string>
     <string name="walkie_online_count">%1$d 人在線上</string>
-    <string name="walkie_nearby_and_online_count">附近 %1$d 人 · %2$d 人在線上</string>
+    <string name="walkie_nearby_and_online_count">mesh 網路中 %1$d 人 · %2$d 人在線上</string>
     <string name="walkie_hold_to_talk">按住說話</string>
     <string name="walkie_on_air">即時對講中</string>
     <string name="walkie_recording">錄音中</string>
@@ -947,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">上一個頻道</string>
     <string name="walkie_alone_title">範圍內還沒有人</string>
     <string name="walkie_alone_hint">請附近的人開啟 bitchat。對方一出現，你就可以說話。</string>
-    <string name="nearby_card_title">開啟附近聊天</string>
+    <string name="nearby_card_title">開啟 mesh 聊天</string>
     <string name="nearby_card_body">透過藍牙傳訊息給身邊的人，不需要網路。</string>
     <string name="nearby_card_location_note">Android 還需要位置權限才能尋找藍牙裝置。bitchat 絕不會追蹤你。</string>
-    <string name="nearby_off">附近聊天已關閉</string>
+    <string name="nearby_off">Mesh 聊天已關閉</string>
     <string name="nearby_bluetooth_off">藍牙已關閉</string>
     <string name="nearby_location_off">定位已關閉</string>
     <string name="turn_on">開啟</string>
@@ -975,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">還沒有會合區域 — 需要位置權限，或附近有橋接節點</string>
     <string name="bridge_people_section_title">橋接的另一端</string>
     <string name="cd_bridge_scope_bridged">已橋接：訊息也會送達 mesh 橋接另一端的人</string>
-    <string name="cd_bridge_scope_nearby_only">僅限附近：訊息只在本地無線範圍內傳遞</string>
-    <string name="bridge_scope_bridged_hint">附近 + 網際網路</string>
-    <string name="bridge_scope_nearby_only">僅限附近</string>
+    <string name="cd_bridge_scope_nearby_only">僅限 mesh：訊息只在本地無線範圍內傳遞</string>
+    <string name="bridge_scope_bridged_hint">Mesh + 網際網路</string>
+    <string name="bridge_scope_nearby_only">僅限 mesh</string>
     <string name="cd_bridged_message">經由 mesh 橋接收到</string>
     <string name="cd_bridged_peers">橋接的另一端有 %1$d 人</string>
 
@@ -1040,7 +1040,7 @@
     <string name="attach_camera">相機</string>
     <string name="cd_attach">附加</string>
     <string name="attachment_to">傳送給 %1$s</string>
-    <string name="attachment_to_nearby">傳送給附近所有人</string>
+    <string name="attachment_to_nearby">傳送給 mesh 網路中的所有人</string>
     <string name="media_waiting_for">正在連線至 %1$s…</string>
     <string name="media_not_sent">無法傳送。請再試一次。</string>
     <string name="voice_seconds_left">剩 %1$d 秒</string>
@@ -1102,7 +1102,7 @@
     <string name="cmd_not_blocked">%1$s 未被封鎖</string>
     <string name="cmd_blocked_count">已封鎖人數：%1$d</string>
     <string name="favorite_removed_notice">%1$s 不再將你加入最愛。在你們重新互相加入最愛之前，Nostr 訊息會暫停。</string>
-    <string name="media_error_unreachable">未傳送。對方不在附近，也無法透過網際網路聯絡到。</string>
+    <string name="media_error_unreachable">未傳送。對方不在 mesh 網路中，也無法透過網際網路聯絡到。</string>
     <string name="media_error_busy">未傳送。另一個檔案還在傳送中，請稍後再試。</string>
     <string name="media_error_too_large_nearby">未傳送。這個檔案太大，沒有網際網路時無法傳送。</string>
     <string name="media_error_not_encrypted">未傳送。對方的 App 目前無法接收加密檔案。</string>
@@ -1117,16 +1117,16 @@
     <string name="cd_mention_person">提及 %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">公告</string>
-    <string name="notices_channels_subtitle">給附近的人留個公告</string>
+    <string name="notices_channels_subtitle">給 mesh 網路中的人留個公告</string>
     <string name="notices_composer_placeholder">撰寫公告</string>
     <string name="notices_empty_title">還沒有公告</string>
-    <string name="notices_empty_body">公告會一直讓附近的所有人看到，你離開後也一樣。</string>
+    <string name="notices_empty_body">公告會一直讓 mesh 網路中的所有人看到，你離開後也一樣。</string>
     <string name="notices_replaces_oldest">這會取代你最舊的公告。</string>
     <string name="notices_hide">在這支手機上隱藏</string>
     <string name="notices_delete_title">要刪除公告嗎？</string>
-    <string name="notices_delete_text">附近的手機也會移除這則公告，其他手機會在回到範圍內時移除。</string>
+    <string name="notices_delete_text">Mesh 網路中的手機也會移除這則公告，其他手機會在回到範圍內時移除。</string>
     <plurals name="notices_from_others">
-        <item quantity="other">附近的人發的 %d 則公告</item>
+        <item quantity="other">Mesh 網路中的人發的 %d 則公告</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1150,7 +1150,7 @@
     <string name="video_preparing">正在準備影片…</string>
     <string name="video_finishing">正在完成…</string>
     <string name="video_mode_clip">影片</string>
-    <string name="video_live_nobody_nearby">附近沒有人可以觀看直播，將改為錄製短片。</string>
+    <string name="video_live_nobody_nearby">Mesh 網路中沒有人可以觀看直播，將改為錄製短片。</string>
     <string name="video_live_not_in_chat">此聊天室暫時無法直播，將改為錄製短片。</string>
     <string name="video_live_busy">%1$s 已在 mesh 上直播</string>
     <string name="video_quality_low">低</string>

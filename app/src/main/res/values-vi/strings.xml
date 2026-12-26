@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">Thêm thành viên (không bắt buộc)</string>
     <string name="group_add_members">Thêm thành viên</string>
     <string name="group_add_selected">Thêm</string>
-    <string name="group_no_candidates_create">Chưa có thiết bị ở gần hoặc liên hệ yêu thích nào để thêm. Bạn có thể tạo nhóm ngay và thêm người sau.</string>
-    <string name="group_no_candidates">Chưa có thiết bị ở gần hoặc liên hệ yêu thích nào khác để thêm.</string>
+    <string name="group_no_candidates_create">Chưa có thiết bị trên mạng mesh hoặc liên hệ yêu thích nào để thêm. Bạn có thể tạo nhóm ngay và thêm người sau.</string>
+    <string name="group_no_candidates">Chưa có thiết bị trên mạng mesh hoặc liên hệ yêu thích nào khác để thêm.</string>
     <string name="group_info">Thông tin nhóm</string>
     <string name="group_members">Thành viên</string>
     <string name="group_members_summary">%1$d/%2$d thành viên · Đã mã hóa</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s đã là thành viên</string>
     <string name="group_not_supported">%1$s đang dùng phiên bản ứng dụng không có nhóm riêng tư</string>
     <string name="group_support_unknown">chưa xác nhận được %1$s có hỗ trợ nhóm riêng tư hay không, hãy thử lại sau giây lát</string>
-    <string name="group_not_reachable">%1$s không ở gần và cũng không liên lạc được qua Nostr</string>
+    <string name="group_not_reachable">%1$s không có trên mạng mesh và cũng không liên lạc được qua Nostr</string>
     <string name="group_cannot_remove_creator">không thể xóa người tạo nhóm</string>
     <string name="group_cannot_demote_creator">người tạo nhóm luôn là quản trị viên</string>
     <string name="group_unavailable">nhóm riêng tư này không khả dụng</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">Đặt mật khẩu kênh</string>
     <string name="command_pass_next">Nhập mật khẩu mới rồi gửi</string>
     <string name="erase_everything">Xóa mọi thứ</string>
-    <string name="chat_empty_mesh">Chưa có ai ở gần</string>
+    <string name="chat_empty_mesh">Chưa có ai trên mạng mesh</string>
     <string name="chat_empty_mesh_next">Hãy nhờ ai đó ở gần mở bitchat, hoặc trò chuyện qua internet trong một kênh.</string>
     <string name="chat_empty_mesh_channels">Mở các kênh</string>
     <string name="chat_empty">Chưa có tin nhắn</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">Là tôi đây</string>
     <string name="first_hop_live_title">Giờ hãy thử thật</string>
     <string name="first_hop_live_body">bitchat dùng Bluetooth để tìm các điện thoại quanh bạn.</string>
-    <string name="first_hop_live_action">Bật trò chuyện lân cận</string>
+    <string name="first_hop_live_action">Bật trò chuyện mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d tin nhắn từ %2$d người</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">Đang gửi tin nhắn, đã chuyển %1$d trên %2$d phần</string>
     <string name="a11y_incoming_message">Tin nhắn mới từ %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Tin nhắn thoại</string>
-    <string name="offline_not_in_mesh">Không ở gần</string>
+    <string name="offline_not_in_mesh">Không có trên mạng mesh</string>
     <string name="offline_reachable_via_nostr">Qua internet</string>
     <string name="delete">Xóa</string>
     <string name="clear">Xóa</string>
@@ -543,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">Ngắt kết nối và bật</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Ở gần qua Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Ở gần qua Bluetooth</string>
-    <string name="cd_routed_mesh">Ở gần qua điện thoại khác</string>
+    <string name="cd_direct_wifi_aware">Mesh qua Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh qua Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh qua điện thoại khác</string>
     <string name="cd_open_map">Mở bản đồ</string>
     <string name="cd_remove_bookmark">Xóa dấu trang</string>
     <string name="notification_action_quit_bitchat">Thoát bitchat</string>
@@ -606,7 +606,7 @@
     <string name="location_channels_desc">Trò chuyện theo vị trí gần đúng. Không bao giờ chia sẻ GPS chính xác.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Ở gần</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Mọi người (%1$d)</string>
@@ -925,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Bộ đàm</string>
     <string name="cd_open_walkie">Mở bộ đàm</string>
-    <string name="walkie_nearby_count">%1$d người ở gần</string>
+    <string name="walkie_nearby_count">%1$d người trên mạng mesh</string>
     <string name="walkie_online_count">%1$d người trực tuyến</string>
-    <string name="walkie_nearby_and_online_count">%1$d người ở gần · %2$d người trực tuyến</string>
+    <string name="walkie_nearby_and_online_count">%1$d người trên mạng mesh · %2$d người trực tuyến</string>
     <string name="walkie_hold_to_talk">giữ để nói</string>
     <string name="walkie_on_air">đang phát sóng</string>
     <string name="walkie_recording">đang ghi âm</string>
@@ -947,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">Kênh trước</string>
     <string name="walkie_alone_title">Chưa có ai trong phạm vi</string>
     <string name="walkie_alone_hint">Hãy nhờ ai đó ở gần mở bitchat. Bạn có thể nói ngay khi họ xuất hiện.</string>
-    <string name="nearby_card_title">Bật trò chuyện gần đây</string>
+    <string name="nearby_card_title">Bật trò chuyện mesh</string>
     <string name="nearby_card_body">Nhắn tin cho người xung quanh qua Bluetooth. Không cần internet.</string>
     <string name="nearby_card_location_note">Android cũng cần quyền vị trí để tìm thiết bị Bluetooth. bitchat không bao giờ theo dõi bạn.</string>
-    <string name="nearby_off">Trò chuyện gần đây đang tắt</string>
+    <string name="nearby_off">Trò chuyện mesh đang tắt</string>
     <string name="nearby_bluetooth_off">Bluetooth đang tắt</string>
     <string name="nearby_location_off">Vị trí đang tắt</string>
     <string name="turn_on">Bật</string>
@@ -975,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">Chưa có ô hẹn gặp — cần quyền truy cập vị trí hoặc một thiết bị cầu nối ở gần</string>
     <string name="bridge_people_section_title">Qua cầu nối</string>
     <string name="cd_bridge_scope_bridged">Qua cầu nối: tin nhắn cũng đến được những người ở bên kia cầu nối mesh</string>
-    <string name="cd_bridge_scope_nearby_only">Chỉ ở gần: tin nhắn chỉ nằm trong phạm vi sóng tại chỗ</string>
-    <string name="bridge_scope_bridged_hint">Ở gần + internet</string>
-    <string name="bridge_scope_nearby_only">Chỉ ở gần</string>
+    <string name="cd_bridge_scope_nearby_only">Chỉ mesh: tin nhắn chỉ nằm trong phạm vi sóng tại chỗ</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Chỉ mesh</string>
     <string name="cd_bridged_message">Đến qua cầu nối mesh</string>
     <string name="cd_bridged_peers">%1$d người qua cầu nối</string>
 
@@ -1040,7 +1040,7 @@
     <string name="attach_camera">Máy ảnh</string>
     <string name="cd_attach">Đính kèm</string>
     <string name="attachment_to">Gửi đến %1$s</string>
-    <string name="attachment_to_nearby">Gửi đến mọi người ở gần</string>
+    <string name="attachment_to_nearby">Gửi đến mọi người trên mạng mesh</string>
     <string name="media_waiting_for">Đang kết nối với %1$s…</string>
     <string name="media_not_sent">Không gửi được. Hãy thử lại.</string>
     <string name="voice_seconds_left">còn %1$d giây</string>
@@ -1102,7 +1102,7 @@
     <string name="cmd_not_blocked">%1$s không bị chặn</string>
     <string name="cmd_blocked_count">số người bị chặn: %1$d</string>
     <string name="favorite_removed_notice">Bạn không còn trong mục yêu thích của %1$s. Tin nhắn qua Nostr tạm dừng cho đến khi hai bên lại thêm nhau vào mục yêu thích.</string>
-    <string name="media_error_unreachable">Chưa gửi. Người này không ở gần và không liên lạc được qua internet.</string>
+    <string name="media_error_unreachable">Chưa gửi. Người này không có trên mạng mesh và không liên lạc được qua internet.</string>
     <string name="media_error_busy">Chưa gửi. Một tệp khác vẫn đang được gửi. Hãy thử lại sau giây lát.</string>
     <string name="media_error_too_large_nearby">Chưa gửi. Tệp này quá lớn để gửi khi không có internet.</string>
     <string name="media_error_not_encrypted">Chưa gửi. Ứng dụng của họ hiện không nhận được tệp mã hóa.</string>
@@ -1117,16 +1117,16 @@
     <string name="cd_mention_person">Nhắc đến %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Bảng tin</string>
-    <string name="notices_channels_subtitle">Để lại tin cho những người ở gần</string>
+    <string name="notices_channels_subtitle">Để lại tin cho những người trên mạng mesh</string>
     <string name="notices_composer_placeholder">Viết tin</string>
     <string name="notices_empty_title">Chưa có tin nào</string>
-    <string name="notices_empty_body">Tin vẫn hiển thị cho mọi người ở gần, kể cả sau khi bạn rời đi.</string>
+    <string name="notices_empty_body">Tin vẫn hiển thị cho mọi người trên mạng mesh, kể cả sau khi bạn rời đi.</string>
     <string name="notices_replaces_oldest">Tin này sẽ thay thế tin cũ nhất của bạn.</string>
     <string name="notices_hide">Ẩn trên điện thoại này</string>
     <string name="notices_delete_title">Xóa tin?</string>
-    <string name="notices_delete_text">Tin cũng bị xóa khỏi các điện thoại ở gần. Những máy khác sẽ xóa khi trở lại trong tầm kết nối.</string>
+    <string name="notices_delete_text">Tin cũng bị xóa khỏi các điện thoại trên mạng mesh. Những máy khác sẽ xóa khi trở lại trong tầm kết nối.</string>
     <plurals name="notices_from_others">
-        <item quantity="other">%d tin từ những người ở gần</item>
+        <item quantity="other">%d tin từ những người trên mạng mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1150,7 +1150,7 @@
     <string name="video_preparing">Đang chuẩn bị video…</string>
     <string name="video_finishing">Đang hoàn tất…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Không có ai ở gần để xem trực tiếp. Thay vào đó sẽ quay một clip.</string>
+    <string name="video_live_nobody_nearby">Không có ai trên mạng mesh để xem trực tiếp. Thay vào đó sẽ quay một clip.</string>
     <string name="video_live_not_in_chat">Chưa thể phát trực tiếp trong cuộc trò chuyện này. Thay vào đó sẽ quay một clip.</string>
     <string name="video_live_busy">%1$s đang phát trực tiếp trên mesh rồi</string>
     <string name="video_quality_low">Thấp</string>

@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">Lägg till medlemmar (valfritt)</string>
     <string name="group_add_members">Lägg till medlemmar</string>
     <string name="group_add_selected">Lägg till</string>
-    <string name="group_no_candidates_create">Det finns inga personer i närheten eller favoriter att lägga till än. Du kan skapa gruppen nu och lägga till personer senare.</string>
-    <string name="group_no_candidates">Det finns inga fler personer i närheten eller favoriter att lägga till än.</string>
+    <string name="group_no_candidates_create">Det finns inga personer på meshen eller favoriter att lägga till än. Du kan skapa gruppen nu och lägga till personer senare.</string>
+    <string name="group_no_candidates">Det finns inga fler personer på meshen eller favoriter att lägga till än.</string>
     <string name="group_info">Gruppinfo</string>
     <string name="group_members">Medlemmar</string>
     <string name="group_members_summary">%1$d av %2$d medlemmar · Krypterat</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s är redan medlem</string>
     <string name="group_not_supported">%1$s har en appversion utan privata grupper</string>
     <string name="group_support_unknown">%1$s har inte bekräftat stöd för privata grupper än, försök igen om en stund</string>
-    <string name="group_not_reachable">%1$s är varken i närheten eller nåbar via Nostr</string>
+    <string name="group_not_reachable">%1$s är varken på meshen eller nåbar via Nostr</string>
     <string name="group_cannot_remove_creator">gruppens skapare kan inte tas bort</string>
     <string name="group_cannot_demote_creator">gruppens skapare är alltid administratör</string>
     <string name="group_unavailable">den här privata gruppen är inte tillgänglig</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">Ställ in kanalens lösenord</string>
     <string name="command_pass_next">Skriv ett nytt lösenord och skicka</string>
     <string name="erase_everything">Radera allt</string>
-    <string name="chat_empty_mesh">Ingen i närheten än</string>
+    <string name="chat_empty_mesh">Ingen på meshen än</string>
     <string name="chat_empty_mesh_next">Be någon i närheten öppna bitchat, eller chatta över internet i en kanal.</string>
     <string name="chat_empty_mesh_channels">Öppna kanaler</string>
     <string name="chat_empty">Inga meddelanden än</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">Det är jag</string>
     <string name="first_hop_live_title">Prova nu på riktigt</string>
     <string name="first_hop_live_body">bitchat använder Bluetooth för att hitta telefonerna runt dig.</string>
-    <string name="first_hop_live_action">Slå på chatt i närheten</string>
+    <string name="first_hop_live_action">Slå på meshchatten</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d meddelanden från %2$d personer</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">Meddelandet skickas, %1$d av %2$d delar levererade</string>
     <string name="a11y_incoming_message">Nytt meddelande från %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Röstmeddelande</string>
-    <string name="offline_not_in_mesh">Inte i närheten</string>
+    <string name="offline_not_in_mesh">Inte på meshen</string>
     <string name="offline_reachable_via_nostr">Över internet</string>
     <string name="delete">Ta bort</string>
     <string name="clear">Rensa</string>
@@ -552,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">Koppla från och starta</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">I närheten via Wi-Fi</string>
-    <string name="cd_direct_bluetooth">I närheten via Bluetooth</string>
-    <string name="cd_routed_mesh">I närheten via andra telefoner</string>
+    <string name="cd_direct_wifi_aware">Mesh via Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh via Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh via andra telefoner</string>
     <string name="cd_open_map">Öppna karta</string>
     <string name="cd_remove_bookmark">Ta bort bokmärke</string>
     <string name="notification_action_quit_bitchat">Avsluta bitchat</string>
@@ -615,7 +615,7 @@
     <string name="location_channels_desc">Chatta utifrån ungefärlig plats. Din exakta GPS-position delas aldrig.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">I närheten</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Personer (%1$d)</string>
@@ -936,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Öppna walkie-talkien</string>
-    <string name="walkie_nearby_count">%1$d i närheten</string>
+    <string name="walkie_nearby_count">%1$d på meshen</string>
     <string name="walkie_online_count">%1$d online</string>
-    <string name="walkie_nearby_and_online_count">%1$d i närheten · %2$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d på meshen · %2$d online</string>
     <string name="walkie_hold_to_talk">håll in för att prata</string>
     <string name="walkie_on_air">i sändning</string>
     <string name="walkie_recording">spelar in</string>
@@ -958,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">Föregående kanal</string>
     <string name="walkie_alone_title">Ingen inom räckhåll än</string>
     <string name="walkie_alone_hint">Be någon i närheten öppna bitchat. Du kan prata så snart personen dyker upp.</string>
-    <string name="nearby_card_title">Slå på chatt i närheten</string>
+    <string name="nearby_card_title">Slå på meshchatten</string>
     <string name="nearby_card_body">Skriv till folk omkring dig via Bluetooth. Inget internet behövs.</string>
     <string name="nearby_card_location_note">Android behöver också platsåtkomst för att hitta Bluetooth-enheter. bitchat spårar dig aldrig.</string>
-    <string name="nearby_off">Chatt i närheten är av</string>
+    <string name="nearby_off">Meshchatten är av</string>
     <string name="nearby_bluetooth_off">Bluetooth är av</string>
     <string name="nearby_location_off">Plats är av</string>
     <string name="turn_on">Slå på</string>
@@ -986,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">Ingen mötescell än – kräver platsåtkomst eller en brygga i närheten</string>
     <string name="bridge_people_section_title">På andra sidan bryggan</string>
     <string name="cd_bridge_scope_bridged">Via brygga: meddelanden når även personer på andra sidan meshbryggan</string>
-    <string name="cd_bridge_scope_nearby_only">Bara i närheten: meddelanden stannar inom lokal radioräckvidd</string>
-    <string name="bridge_scope_bridged_hint">I närheten + internet</string>
-    <string name="bridge_scope_nearby_only">Bara i närheten</string>
+    <string name="cd_bridge_scope_nearby_only">Bara mesh: meddelanden stannar inom lokal radioräckvidd</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Bara mesh</string>
     <string name="cd_bridged_message">Kom via en meshbrygga</string>
     <string name="cd_bridged_peers">Personer på andra sidan bryggan: %1$d</string>
 
@@ -1051,7 +1051,7 @@
     <string name="attach_camera">Kamera</string>
     <string name="cd_attach">Bifoga</string>
     <string name="attachment_to">Till %1$s</string>
-    <string name="attachment_to_nearby">Till alla i närheten</string>
+    <string name="attachment_to_nearby">Till alla på meshen</string>
     <string name="media_waiting_for">Ansluter till %1$s…</string>
     <string name="media_not_sent">Det gick inte att skicka. Försök igen.</string>
     <string name="voice_seconds_left">%1$d s kvar</string>
@@ -1113,7 +1113,7 @@
     <string name="cmd_not_blocked">%1$s är inte blockerad</string>
     <string name="cmd_blocked_count">blockerade personer: %1$d</string>
     <string name="favorite_removed_notice">%1$s har dig inte längre som favorit. Meddelanden via Nostr pausas tills ni har varandra som favoriter igen.</string>
-    <string name="media_error_unreachable">Inte skickat. Personen är inte i närheten och kan inte nås via internet.</string>
+    <string name="media_error_unreachable">Inte skickat. Personen är inte på meshen och kan inte nås via internet.</string>
     <string name="media_error_busy">Inte skickat. En annan fil är fortfarande på väg. Försök igen om en stund.</string>
     <string name="media_error_too_large_nearby">Inte skickat. Filen är för stor för att skickas utan internet.</string>
     <string name="media_error_not_encrypted">Inte skickat. Personens app kan inte ta emot krypterade filer just nu.</string>
@@ -1128,17 +1128,17 @@
     <string name="cd_mention_person">Nämn %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Anslag</string>
-    <string name="notices_channels_subtitle">Lämna ett anslag till folk i närheten</string>
+    <string name="notices_channels_subtitle">Lämna ett anslag till folk på meshen</string>
     <string name="notices_composer_placeholder">Skriv ett anslag</string>
     <string name="notices_empty_title">Inga anslag än</string>
-    <string name="notices_empty_body">Ett anslag syns för alla i närheten, även efter att du har gått.</string>
+    <string name="notices_empty_body">Ett anslag syns för alla på meshen, även efter att du har gått.</string>
     <string name="notices_replaces_oldest">Det ersätter ditt äldsta anslag.</string>
     <string name="notices_hide">Dölj på den här telefonen</string>
     <string name="notices_delete_title">Ta bort anslaget?</string>
-    <string name="notices_delete_text">Det försvinner också från telefoner i närheten. Övriga följer när de är inom räckhåll igen.</string>
+    <string name="notices_delete_text">Det försvinner också från telefoner på meshen. Övriga följer när de är inom räckhåll igen.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d från folk i närheten</item>
-        <item quantity="other">%d från folk i närheten</item>
+        <item quantity="one">%d från folk på meshen</item>
+        <item quantity="other">%d från folk på meshen</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1162,7 +1162,7 @@
     <string name="video_preparing">Förbereder videon…</string>
     <string name="video_finishing">Slutför…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Ingen i närheten kan titta live. Ett klipp spelas in i stället.</string>
+    <string name="video_live_nobody_nearby">Ingen på meshen kan titta live. Ett klipp spelas in i stället.</string>
     <string name="video_live_not_in_chat">Det går inte att sända live i den här chatten än. Ett klipp spelas in i stället.</string>
     <string name="video_live_busy">%1$s sänder redan live på mesh</string>
     <string name="video_quality_low">Låg</string>

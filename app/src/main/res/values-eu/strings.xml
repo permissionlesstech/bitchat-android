@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">Gehitu taldekideak (aukerakoa)</string>
     <string name="group_add_members">Gehitu taldekideak</string>
     <string name="group_add_selected">Gehitu</string>
-    <string name="group_no_candidates_create">Oraindik ez dago gehitzeko moduko kiderik inguruan, ezta gogokorik ere. Taldea orain sor dezakezu, eta jendea geroago gehitu.</string>
-    <string name="group_no_candidates">Oraindik ez dago gehitzeko moduko beste kiderik inguruan, ezta beste gogokorik ere.</string>
+    <string name="group_no_candidates_create">Oraindik ez dago gehitzeko moduko kiderik mesh sarean, ezta gogokorik ere. Taldea orain sor dezakezu, eta jendea geroago gehitu.</string>
+    <string name="group_no_candidates">Oraindik ez dago gehitzeko moduko beste kiderik mesh sarean, ezta beste gogokorik ere.</string>
     <string name="group_info">Taldearen datuak</string>
     <string name="group_members">Taldekideak</string>
     <string name="group_members_summary">%1$d/%2$d taldekide · Zifratua</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s taldekidea da lehendik ere</string>
     <string name="group_not_supported">%1$s erabiltzailearen aplikazio-bertsioak ez du talde pribaturik</string>
     <string name="group_support_unknown">%1$s erabiltzaileak ez du oraindik berretsi talde pribatuak onartzen dituenik, saiatu berriro laster</string>
-    <string name="group_not_reachable">%1$s ez dago inguruan, ezta Nostr bidez eskuragarri ere</string>
+    <string name="group_not_reachable">%1$s ez dago mesh sarean, ezta Nostr bidez eskuragarri ere</string>
     <string name="group_cannot_remove_creator">taldearen sortzailea ezin da kendu</string>
     <string name="group_cannot_demote_creator">taldearen sortzailea beti da administratzailea</string>
     <string name="group_unavailable">talde pribatu hau ez dago erabilgarri</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">Ezarri kanalaren pasahitza</string>
     <string name="command_pass_next">Idatzi pasahitz berri bat eta bidali</string>
     <string name="erase_everything">Ezabatu dena</string>
-    <string name="chat_empty_mesh">Oraindik ez dago inor inguruan</string>
+    <string name="chat_empty_mesh">Oraindik ez dago inor mesh sarean</string>
     <string name="chat_empty_mesh_next">Eskatu inguruko norbaiti bitchat irekitzeko, edo txateatu Internet bidez kanal batean.</string>
     <string name="chat_empty_mesh_channels">Ireki kanalak</string>
     <string name="chat_empty">Oraindik ez dago mezurik</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">Hori naiz ni</string>
     <string name="first_hop_live_title">Orain, benetan</string>
     <string name="first_hop_live_body">bitchat-ek Bluetooth erabiltzen du inguruko telefonoak aurkitzeko.</string>
-    <string name="first_hop_live_action">Aktibatu inguruko txata</string>
+    <string name="first_hop_live_action">Aktibatu mesh txata</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d mezu %2$d pertsonarengandik</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">Mezua bidaltzen, %1$d/%2$d zati entregatuta</string>
     <string name="a11y_incoming_message">%1$s erabiltzailearen mezu berria: %2$s</string>
     <string name="a11y_incoming_voice_message">Ahots-mezua</string>
-    <string name="offline_not_in_mesh">Ez dago hurbil</string>
+    <string name="offline_not_in_mesh">Ez dago mesh sarean</string>
     <string name="offline_reachable_via_nostr">Internet bidez</string>
     <string name="delete">Ezabatu</string>
     <string name="clear">Garbitu</string>
@@ -552,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">Deskonektatu eta abiarazi</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Hurbil, Wi-Fi bidez</string>
-    <string name="cd_direct_bluetooth">Hurbil, Bluetooth bidez</string>
-    <string name="cd_routed_mesh">Hurbil, beste telefono batzuen bidez</string>
+    <string name="cd_direct_wifi_aware">Mesh, Wi-Fi bidez</string>
+    <string name="cd_direct_bluetooth">Mesh, Bluetooth bidez</string>
+    <string name="cd_routed_mesh">Mesh, beste telefono batzuen bidez</string>
     <string name="cd_open_map">Ireki mapa</string>
     <string name="cd_remove_bookmark">Kendu laster-marka</string>
     <string name="notification_action_quit_bitchat">Irten bitchat-etik</string>
@@ -615,7 +615,7 @@
     <string name="location_channels_desc">Txateatu gutxi gorabeherako kokapenaren arabera. Ez du inoiz GPS kokapen zehatza partekatzen.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Inguruan</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Jendea (%1$d)</string>
@@ -936,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Ireki walkie-talkiea</string>
-    <string name="walkie_nearby_count">%1$d inguruan</string>
+    <string name="walkie_nearby_count">%1$d mesh sarean</string>
     <string name="walkie_online_count">%1$d konektatuta</string>
-    <string name="walkie_nearby_and_online_count">%1$d inguruan · %2$d konektatuta</string>
+    <string name="walkie_nearby_and_online_count">%1$d mesh sarean · %2$d konektatuta</string>
     <string name="walkie_hold_to_talk">eutsi hitz egiteko</string>
     <string name="walkie_on_air">airean</string>
     <string name="walkie_recording">grabatzen</string>
@@ -958,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">Aurreko kanala</string>
     <string name="walkie_alone_title">Oraindik ez dago inor irismenean</string>
     <string name="walkie_alone_hint">Eskatu inguruko norbaiti bitchat irekitzeko. Agertu bezain laster hitz egin ahal izango duzu.</string>
-    <string name="nearby_card_title">Aktibatu inguruko txata</string>
+    <string name="nearby_card_title">Aktibatu mesh txata</string>
     <string name="nearby_card_body">Idatzi inguruko jendeari Bluetooth bidez. Internetik gabe.</string>
     <string name="nearby_card_location_note">Androidek kokapena ere behar du Bluetooth gailuak aurkitzeko. bitchatek ez zaitu inoiz jarraitzen.</string>
-    <string name="nearby_off">Inguruko txata desaktibatuta dago</string>
+    <string name="nearby_off">Mesh txata desaktibatuta dago</string>
     <string name="nearby_bluetooth_off">Bluetootha desaktibatuta dago</string>
     <string name="nearby_location_off">Kokapena desaktibatuta dago</string>
     <string name="turn_on">Aktibatu</string>
@@ -986,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">Oraindik ez dago elkartze-gelaxkarik — kokapenerako sarbidea edo inguruan zubia duen kide bat behar da</string>
     <string name="bridge_people_section_title">Zubiaz bestaldean</string>
     <string name="cd_bridge_scope_bridged">Zubiarekin: mezuak mesh zubiaz bestaldeko jendearengana ere iristen dira</string>
-    <string name="cd_bridge_scope_nearby_only">Inguruan soilik: mezuak ez dira tokiko irrati-irismenetik ateratzen</string>
-    <string name="bridge_scope_bridged_hint">Inguruan + internet</string>
-    <string name="bridge_scope_nearby_only">Inguruan soilik</string>
+    <string name="cd_bridge_scope_nearby_only">Mesh soilik: mezuak ez dira tokiko irrati-irismenetik ateratzen</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Mesh soilik</string>
     <string name="cd_bridged_message">Mesh zubi batetik iritsi da</string>
     <string name="cd_bridged_peers">%1$d pertsona zubiaz bestaldean</string>
 
@@ -1051,7 +1051,7 @@
     <string name="attach_camera">Kamera</string>
     <string name="cd_attach">Erantsi</string>
     <string name="attachment_to">Honi: %1$s</string>
-    <string name="attachment_to_nearby">Inguruko guztiei</string>
+    <string name="attachment_to_nearby">Mesh sareko guztiei</string>
     <string name="media_waiting_for">%1$s-rekin konektatzen…</string>
     <string name="media_not_sent">Ezin izan da bidali. Saiatu berriro.</string>
     <string name="voice_seconds_left">%1$d s falta</string>
@@ -1113,7 +1113,7 @@
     <string name="cmd_not_blocked">%1$s ez dago blokeatuta</string>
     <string name="cmd_blocked_count">blokeatutako pertsonak: %1$d</string>
     <string name="favorite_removed_notice">%1$s erabiltzaileak ez zaitu gogoko jada. Nostr bidezko mezuak geldirik egongo dira berriro elkar gogoko egin arte.</string>
-    <string name="media_error_unreachable">Ez da bidali. Pertsona hau ez dago gertu eta ezin da internet bidez aurkitu.</string>
+    <string name="media_error_unreachable">Ez da bidali. Pertsona hau ez dago mesh sarean eta ezin da internet bidez aurkitu.</string>
     <string name="media_error_busy">Ez da bidali. Beste fitxategi bat bidean da oraindik. Saiatu berriro pixka bat barru.</string>
     <string name="media_error_too_large_nearby">Ez da bidali. Fitxategi hau handiegia da internetik gabe bidaltzeko.</string>
     <string name="media_error_not_encrypted">Ez da bidali. Haren aplikazioak ezin du orain zifratutako fitxategirik jaso.</string>
@@ -1128,17 +1128,17 @@
     <string name="cd_mention_person">Aipatu %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Oharrak</string>
-    <string name="notices_channels_subtitle">Utzi ohar bat inguruko jendearentzat</string>
+    <string name="notices_channels_subtitle">Utzi ohar bat mesh sareko jendearentzat</string>
     <string name="notices_composer_placeholder">Idatzi ohar bat</string>
     <string name="notices_empty_title">Oraindik ez dago oharrik</string>
-    <string name="notices_empty_body">Oharra inguruko guztientzat geratzen da ikusgai, zu joan ondoren ere.</string>
+    <string name="notices_empty_body">Oharra mesh sareko guztientzat geratzen da ikusgai, zu joan ondoren ere.</string>
     <string name="notices_replaces_oldest">Zure ohar zaharrena ordezkatuko du.</string>
     <string name="notices_hide">Ezkutatu telefono honetan</string>
     <string name="notices_delete_title">Oharra ezabatu?</string>
-    <string name="notices_delete_text">Inguruko telefonoetatik ere kenduko da. Besteetatik, berriz irismenean daudenean.</string>
+    <string name="notices_delete_text">Mesh sareko telefonoetatik ere kenduko da. Besteetatik, berriz irismenean daudenean.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">Inguruko jendearen ohar %d</item>
-        <item quantity="other">Inguruko jendearen %d ohar</item>
+        <item quantity="one">Mesh sareko jendearen ohar %d</item>
+        <item quantity="other">Mesh sareko jendearen %d ohar</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1162,7 +1162,7 @@
     <string name="video_preparing">Bideoa prestatzen…</string>
     <string name="video_finishing">Amaitzen…</string>
     <string name="video_mode_clip">BIDEOA</string>
-    <string name="video_live_nobody_nearby">Ez dago inor inguruan zuzenekoa ikusteko. Horren ordez, klip bat grabatuko da.</string>
+    <string name="video_live_nobody_nearby">Ez dago inor mesh sarean zuzenekoa ikusteko. Horren ordez, klip bat grabatuko da.</string>
     <string name="video_live_not_in_chat">Oraindik ezin da zuzenean eman txat honetan. Horren ordez, klip bat grabatuko da.</string>
     <string name="video_live_busy">%1$s zuzenean dago dagoeneko mesh sarean</string>
     <string name="video_quality_low">Baxua</string>

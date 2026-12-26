@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">सदस्य थप्नुहोस् (ऐच्छिक)</string>
     <string name="group_add_members">सदस्य थप्नुहोस्</string>
     <string name="group_add_selected">थप्नुहोस्</string>
-    <string name="group_no_candidates_create">थप्न मिल्ने नजिकका पियर वा मनपर्ने व्यक्ति अहिले कोही छैनन्। अहिले समूह बनाएर पछि सदस्य थप्न सक्नुहुन्छ।</string>
-    <string name="group_no_candidates">थप्न मिल्ने नजिकका अरू पियर वा मनपर्ने व्यक्ति अहिले कोही छैनन्।</string>
+    <string name="group_no_candidates_create">थप्न मिल्ने मेशका पियर वा मनपर्ने व्यक्ति अहिले कोही छैनन्। अहिले समूह बनाएर पछि सदस्य थप्न सक्नुहुन्छ।</string>
+    <string name="group_no_candidates">थप्न मिल्ने मेशका अरू पियर वा मनपर्ने व्यक्ति अहिले कोही छैनन्।</string>
     <string name="group_info">समूहको जानकारी</string>
     <string name="group_members">सदस्यहरू</string>
     <string name="group_members_summary">%2$d मध्ये %1$d सदस्य · इन्क्रिप्टेड</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s पहिल्यै सदस्य हुनुहुन्छ</string>
     <string name="group_not_supported">%1$s ले चलाउनुभएको एपको संस्करणमा निजी समूह छैन</string>
     <string name="group_support_unknown">%1$s को एपमा निजी समूह चल्छ कि चल्दैन अझै थाहा भएको छैन, एकछिनपछि फेरि प्रयास गर्नुहोस्</string>
-    <string name="group_not_reachable">%1$s नजिकै हुनुहुन्न र Nostr मा पनि सम्पर्क हुन सकेन</string>
+    <string name="group_not_reachable">%1$s मेशमा हुनुहुन्न र Nostr मा पनि सम्पर्क हुन सकेन</string>
     <string name="group_cannot_remove_creator">समूहको निर्मातालाई हटाउन मिल्दैन</string>
     <string name="group_cannot_demote_creator">समूहको निर्माता सधैँ एडमिन रहन्छन्</string>
     <string name="group_unavailable">यो निजी समूह उपलब्ध छैन</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">च्यानलको पासवर्ड राख्नुहोस्</string>
     <string name="command_pass_next">नयाँ पासवर्ड लेखेर पठाउनुहोस्</string>
     <string name="erase_everything">सबै मेटाउनुहोस्</string>
-    <string name="chat_empty_mesh">अझै नजिकै कोही छैन</string>
+    <string name="chat_empty_mesh">अझै मेशमा कोही छैन</string>
     <string name="chat_empty_mesh_next">नजिकैको कसैलाई bitchat खोल्न भन्नुहोस्, वा कुनै च्यानलमा इन्टरनेटबाट कुराकानी गर्नुहोस्।</string>
     <string name="chat_empty_mesh_channels">च्यानलहरू खोल्नुहोस्</string>
     <string name="chat_empty">अझै कुनै सन्देश छैन</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">म यही हुँ</string>
     <string name="first_hop_live_title">अब साँच्चै प्रयास गर्नुहोस्</string>
     <string name="first_hop_live_body">bitchat ले तपाईंको वरिपरिका फोन भेट्टाउन Bluetooth प्रयोग गर्छ।</string>
-    <string name="first_hop_live_action">नजिकको च्याट खोल्नुहोस्</string>
+    <string name="first_hop_live_action">मेश च्याट खोल्नुहोस्</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d जनाबाट %1$d सन्देश</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">सन्देश पठाइँदै छ, %2$d मध्ये %1$d भाग पुग्यो</string>
     <string name="a11y_incoming_message">%1$s को नयाँ सन्देश: %2$s</string>
     <string name="a11y_incoming_voice_message">भ्वाइस सन्देश</string>
-    <string name="offline_not_in_mesh">नजिकै छैन</string>
+    <string name="offline_not_in_mesh">मेशमा छैन</string>
     <string name="offline_reachable_via_nostr">इन्टरनेटबाट</string>
     <string name="delete">मेटाउनुहोस्</string>
     <string name="clear">खाली गर्नुहोस्</string>
@@ -552,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">काटेर सुरु गर्नुहोस्</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi बाट नजिकै</string>
-    <string name="cd_direct_bluetooth">Bluetooth बाट नजिकै</string>
-    <string name="cd_routed_mesh">अरू फोन हुँदै नजिकै</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi बाट मेश</string>
+    <string name="cd_direct_bluetooth">Bluetooth बाट मेश</string>
+    <string name="cd_routed_mesh">अरू फोन हुँदै मेश</string>
     <string name="cd_open_map">नक्सा खोल्नुहोस्</string>
     <string name="cd_remove_bookmark">बुकमार्क हटाउनुहोस्</string>
     <string name="notification_action_quit_bitchat">bitchat बन्द गर्नुहोस्</string>
@@ -615,7 +615,7 @@
     <string name="location_channels_desc">मोटामोटी लोकेसनका आधारमा च्याट गर्नुहोस्। ठ्याक्कै GPS कहिल्यै सेयर हुँदैन।</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">नजिकै</string>
+    <string name="section_nearby">मेश</string>
 
     <!-- People sheet -->
     <string name="people_count_title">मानिसहरू (%1$d)</string>
@@ -936,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">वाकीटकी</string>
     <string name="cd_open_walkie">वाकीटकी खोल्नुहोस्</string>
-    <string name="walkie_nearby_count">नजिकै %1$d जना</string>
+    <string name="walkie_nearby_count">मेशमा %1$d जना</string>
     <string name="walkie_online_count">अनलाइन %1$d जना</string>
-    <string name="walkie_nearby_and_online_count">नजिकै %1$d जना · अनलाइन %2$d जना</string>
+    <string name="walkie_nearby_and_online_count">मेशमा %1$d जना · अनलाइन %2$d जना</string>
     <string name="walkie_hold_to_talk">बोल्न थिचिराख्नुहोस्</string>
     <string name="walkie_on_air">अन एयर</string>
     <string name="walkie_recording">रेकर्ड हुँदै छ</string>
@@ -958,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">अघिल्लो च्यानल</string>
     <string name="walkie_alone_title">अझै दायरामा कोही छैन</string>
     <string name="walkie_alone_hint">नजिकैको कसैलाई bitchat खोल्न भन्नुहोस्। उहाँ देखिनासाथ बोल्न सक्नुहुन्छ।</string>
-    <string name="nearby_card_title">नजिकको च्याट खोल्नुहोस्</string>
+    <string name="nearby_card_title">मेश च्याट खोल्नुहोस्</string>
     <string name="nearby_card_body">ब्लुटुथमार्फत वरपरका मानिसहरूलाई सन्देश पठाउनुहोस्। इन्टरनेट चाहिँदैन।</string>
     <string name="nearby_card_location_note">ब्लुटुथ उपकरण खोज्न Android लाई स्थान पहुँच पनि चाहिन्छ। bitchat ले तपाईंलाई कहिल्यै ट्र्याक गर्दैन।</string>
-    <string name="nearby_off">नजिकको च्याट बन्द छ</string>
+    <string name="nearby_off">मेश च्याट बन्द छ</string>
     <string name="nearby_bluetooth_off">ब्लुटुथ बन्द छ</string>
     <string name="nearby_location_off">स्थान बन्द छ</string>
     <string name="turn_on">खोल्नुहोस्</string>
@@ -986,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">अझै भेट्ने सेल छैन — लोकेसनको अनुमति वा नजिकको ब्रिज पियर चाहिन्छ</string>
     <string name="bridge_people_section_title">ब्रिजपारि</string>
     <string name="cd_bridge_scope_bridged">ब्रिज चालु: सन्देश मेश ब्रिजपारिका मानिसकहाँ पनि पुग्छ</string>
-    <string name="cd_bridge_scope_nearby_only">नजिकै मात्र: सन्देश स्थानीय रेडियो दायराभित्रै रहन्छ</string>
-    <string name="bridge_scope_bridged_hint">नजिकै + इन्टरनेट</string>
-    <string name="bridge_scope_nearby_only">नजिकै मात्र</string>
+    <string name="cd_bridge_scope_nearby_only">मेश मात्र: सन्देश स्थानीय रेडियो दायराभित्रै रहन्छ</string>
+    <string name="bridge_scope_bridged_hint">मेश + इन्टरनेट</string>
+    <string name="bridge_scope_nearby_only">मेश मात्र</string>
     <string name="cd_bridged_message">मेश ब्रिज हुँदै आएको</string>
     <string name="cd_bridged_peers">ब्रिजपारि %1$d जना</string>
 
@@ -1051,7 +1051,7 @@
     <string name="attach_camera">क्यामेरा</string>
     <string name="cd_attach">संलग्न गर्नुहोस्</string>
     <string name="attachment_to">%1$s लाई</string>
-    <string name="attachment_to_nearby">नजिकका सबैलाई</string>
+    <string name="attachment_to_nearby">मेशका सबैलाई</string>
     <string name="media_waiting_for">%1$s सँग जडान हुँदैछ…</string>
     <string name="media_not_sent">यो पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।</string>
     <string name="voice_seconds_left">%1$d से. बाँकी</string>
@@ -1113,7 +1113,7 @@
     <string name="cmd_not_blocked">%1$s ब्लक छैन</string>
     <string name="cmd_blocked_count">ब्लक गरिएका व्यक्ति: %1$d</string>
     <string name="favorite_removed_notice">तपाईं अब %1$s को मनपर्नेमा हुनुहुन्न। दुवैले फेरि एकअर्कालाई मनपर्नेमा नराखेसम्म Nostr का सन्देश रोकिन्छन्।</string>
-    <string name="media_error_unreachable">पठाइएन। यो व्यक्ति नजिक छैन र इन्टरनेटबाट पनि सम्पर्क हुन सकेन।</string>
+    <string name="media_error_unreachable">पठाइएन। यो व्यक्ति मेशमा छैन र इन्टरनेटबाट पनि सम्पर्क हुन सकेन।</string>
     <string name="media_error_busy">पठाइएन। अर्को फाइल अझै जाँदै छ। केही बेरपछि फेरि प्रयास गर्नुहोस्।</string>
     <string name="media_error_too_large_nearby">पठाइएन। यो फाइल इन्टरनेटविना पठाउन धेरै ठूलो छ।</string>
     <string name="media_error_not_encrypted">पठाइएन। उहाँको एपले अहिले इन्क्रिप्ट गरिएका फाइल लिन सक्दैन।</string>
@@ -1128,17 +1128,17 @@
     <string name="cd_mention_person">%1$s लाई उल्लेख गर्नुहोस्</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">सूचनाहरू</string>
-    <string name="notices_channels_subtitle">नजिकैका मानिसका लागि सूचना छोड्नुहोस्</string>
+    <string name="notices_channels_subtitle">मेशका मानिसका लागि सूचना छोड्नुहोस्</string>
     <string name="notices_composer_placeholder">सूचना लेख्नुहोस्</string>
     <string name="notices_empty_title">अझै कुनै सूचना छैन</string>
-    <string name="notices_empty_body">तपाईं गएपछि पनि सूचना नजिकैका सबैका लागि रहिरहन्छ।</string>
+    <string name="notices_empty_body">तपाईं गएपछि पनि सूचना मेशका सबैका लागि रहिरहन्छ।</string>
     <string name="notices_replaces_oldest">यसले तपाईंको सबैभन्दा पुरानो सूचनाको ठाउँ लिनेछ।</string>
     <string name="notices_hide">यो फोनमा लुकाउनुहोस्</string>
     <string name="notices_delete_title">सूचना मेटाउने हो?</string>
-    <string name="notices_delete_text">यो नजिकैका फोनबाट पनि हट्छ। अरूबाट भने फेरि दायराभित्र आएपछि हट्छ।</string>
+    <string name="notices_delete_text">यो मेशका फोनबाट पनि हट्छ। अरूबाट भने फेरि दायराभित्र आएपछि हट्छ।</string>
     <plurals name="notices_from_others">
-        <item quantity="one">नजिकैका मानिसको %d सूचना</item>
-        <item quantity="other">नजिकैका मानिसका %d सूचना</item>
+        <item quantity="one">मेशका मानिसको %d सूचना</item>
+        <item quantity="other">मेशका मानिसका %d सूचना</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1162,7 +1162,7 @@
     <string name="video_preparing">भिडियो तयार हुँदै छ…</string>
     <string name="video_finishing">सम्पन्न गर्दै…</string>
     <string name="video_mode_clip">भिडियो</string>
-    <string name="video_live_nobody_nearby">लाइभ हेर्न नजिकै कोही छैन। यसको सट्टा क्लिप रेकर्ड हुनेछ।</string>
+    <string name="video_live_nobody_nearby">लाइभ हेर्न मेशमा कोही छैन। यसको सट्टा क्लिप रेकर्ड हुनेछ।</string>
     <string name="video_live_not_in_chat">यो च्याटमा अहिले लाइभ सम्भव छैन। यसको सट्टा क्लिप रेकर्ड हुनेछ।</string>
     <string name="video_live_busy">%1$s पहिले नै mesh मा लाइभ हुनुहुन्छ</string>
     <string name="video_quality_low">न्यून</string>

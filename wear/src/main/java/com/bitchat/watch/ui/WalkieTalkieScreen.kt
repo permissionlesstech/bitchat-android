@@ -426,7 +426,7 @@ fun WalkieTalkieScreen(
     }
 }
 
-/** "Nearby 3" or "alice", with a light that breathes while a live route is up. */
+/** "Mesh 3" or "alice", with a light that breathes while a live route is up. */
 @Composable
 private fun ChannelLine(
     target: WalkieTarget,
@@ -471,7 +471,7 @@ private fun ChannelLine(
                 null
             }
             val (name, nameColor) = when (target) {
-                WalkieTarget.PublicMesh -> "Nearby" to palette.ink
+                WalkieTarget.PublicMesh -> "Mesh" to palette.ink
                 is WalkieTarget.Direct ->
                     target.displayName to colorForPeer(PeerIdentity.mesh(target.peerID), palette)
                 is WalkieTarget.Group -> target.name to palette.ink
