@@ -26,8 +26,8 @@
     <string name="group_add_members_optional">Adicionar membros (opcional)</string>
     <string name="group_add_members">Adicionar membros</string>
     <string name="group_add_selected">Adicionar</string>
-    <string name="group_no_candidates_create">Ainda não há peers por perto nem favoritos para adicionar. Você pode criar o grupo agora e adicionar pessoas depois.</string>
-    <string name="group_no_candidates">Ainda não há outros peers por perto nem favoritos para adicionar.</string>
+    <string name="group_no_candidates_create">Ainda não há peers na rede mesh nem favoritos para adicionar. Você pode criar o grupo agora e adicionar pessoas depois.</string>
+    <string name="group_no_candidates">Ainda não há outros peers na rede mesh nem favoritos para adicionar.</string>
     <string name="group_info">Dados do grupo</string>
     <string name="group_members">Membros</string>
     <string name="group_members_summary">Membros: %1$d de %2$d · Criptografado</string>
@@ -78,7 +78,7 @@
     <string name="group_already_member">%1$s já é membro</string>
     <string name="group_not_supported">%1$s usa uma versão do app sem grupos privados</string>
     <string name="group_support_unknown">%1$s ainda não confirmou o suporte a grupos privados, tente de novo daqui a pouco</string>
-    <string name="group_not_reachable">%1$s não está por perto nem acessível pelo Nostr</string>
+    <string name="group_not_reachable">%1$s não está na rede mesh nem acessível pelo Nostr</string>
     <string name="group_cannot_remove_creator">não é possível remover quem criou o grupo</string>
     <string name="group_cannot_demote_creator">quem criou o grupo é sempre admin</string>
     <string name="group_unavailable">este grupo privado não está disponível</string>
@@ -248,7 +248,7 @@
     <string name="command_pass">Definir a senha do canal</string>
     <string name="command_pass_next">Digite uma nova senha e envie</string>
     <string name="erase_everything">Apagar tudo</string>
-    <string name="chat_empty_mesh">Ninguém por perto ainda</string>
+    <string name="chat_empty_mesh">Ninguém na rede mesh ainda</string>
     <string name="chat_empty_mesh_next">Peça a alguém por perto que abra o bitchat ou converse pela internet em um canal.</string>
     <string name="chat_empty_mesh_channels">Abrir canais</string>
     <string name="chat_empty">Nenhuma mensagem ainda</string>
@@ -274,7 +274,7 @@
     <string name="first_hop_name_action">Esse é meu nome</string>
     <string name="first_hop_live_title">Agora, de verdade</string>
     <string name="first_hop_live_body">O bitchat usa o Bluetooth para encontrar os celulares ao seu redor.</string>
-    <string name="first_hop_live_action">Ativar conversa por perto</string>
+    <string name="first_hop_live_action">Ativar o chat mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Mensagens: %1$d · Pessoas: %2$d</string>
@@ -336,7 +336,7 @@
     <string name="cd_delivery_partial">Enviando mensagem, %1$d de %2$d partes entregues</string>
     <string name="a11y_incoming_message">Nova mensagem de %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Mensagem de voz</string>
-    <string name="offline_not_in_mesh">Não está por perto</string>
+    <string name="offline_not_in_mesh">Não está na rede mesh</string>
     <string name="offline_reachable_via_nostr">Pela internet</string>
     <string name="delete">Apagar</string>
     <string name="clear">Limpar</string>
@@ -561,9 +561,9 @@
     <string name="hotspot_disconnect_confirm">Desconectar e iniciar</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Por perto via Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Por perto via Bluetooth</string>
-    <string name="cd_routed_mesh">Por perto através de outros celulares</string>
+    <string name="cd_direct_wifi_aware">Mesh via Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh via Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh através de outros celulares</string>
     <string name="cd_open_map">Abrir mapa</string>
     <string name="cd_remove_bookmark">Remover dos salvos</string>
     <string name="notification_action_quit_bitchat">Encerrar o bitchat</string>
@@ -624,7 +624,7 @@
     <string name="location_channels_desc">Converse por localização aproximada. Nunca compartilha o GPS exato.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Por perto</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Pessoas (%1$d)</string>
@@ -947,9 +947,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Abrir walkie-talkie</string>
-    <string name="walkie_nearby_count">%1$d por perto</string>
+    <string name="walkie_nearby_count">%1$d na rede mesh</string>
     <string name="walkie_online_count">%1$d online</string>
-    <string name="walkie_nearby_and_online_count">%1$d por perto · %2$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d na rede mesh · %2$d online</string>
     <string name="walkie_hold_to_talk">segure para falar</string>
     <string name="walkie_on_air">no ar</string>
     <string name="walkie_recording">gravando</string>
@@ -969,10 +969,10 @@
     <string name="walkie_a11y_previous_channel">Canal anterior</string>
     <string name="walkie_alone_title">Ninguém ao alcance ainda</string>
     <string name="walkie_alone_hint">Peça a alguém por perto que abra o bitchat. Você pode falar assim que a pessoa aparecer.</string>
-    <string name="nearby_card_title">Ativar o chat por perto</string>
+    <string name="nearby_card_title">Ativar o chat mesh</string>
     <string name="nearby_card_body">Converse com quem está à sua volta por Bluetooth. Sem internet.</string>
     <string name="nearby_card_location_note">O Android também precisa de acesso à localização para encontrar dispositivos Bluetooth. O bitchat nunca rastreia você.</string>
-    <string name="nearby_off">O chat por perto está desativado</string>
+    <string name="nearby_off">O chat mesh está desativado</string>
     <string name="nearby_bluetooth_off">O Bluetooth está desativado</string>
     <string name="nearby_location_off">A localização está desativada</string>
     <string name="turn_on">Ativar</string>
@@ -997,9 +997,9 @@
     <string name="about_mesh_bridge_no_cell">Nenhuma célula de encontro ainda — precisa de acesso à localização ou de um peer com ponte por perto</string>
     <string name="bridge_people_section_title">Do outro lado da ponte</string>
     <string name="cd_bridge_scope_bridged">Com ponte: as mensagens também chegam a quem está do outro lado da ponte mesh</string>
-    <string name="cd_bridge_scope_nearby_only">Só por perto: as mensagens ficam dentro do alcance do rádio local</string>
-    <string name="bridge_scope_bridged_hint">Por perto + internet</string>
-    <string name="bridge_scope_nearby_only">Só por perto</string>
+    <string name="cd_bridge_scope_nearby_only">Só mesh: as mensagens ficam dentro do alcance do rádio local</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Só mesh</string>
     <string name="cd_bridged_message">Chegou por uma ponte mesh</string>
     <string name="cd_bridged_peers">Pessoas do outro lado da ponte: %1$d</string>
 
@@ -1062,7 +1062,7 @@
     <string name="attach_camera">Câmera</string>
     <string name="cd_attach">Anexar</string>
     <string name="attachment_to">Para %1$s</string>
-    <string name="attachment_to_nearby">Para todos por perto</string>
+    <string name="attachment_to_nearby">Para todos na rede mesh</string>
     <string name="media_waiting_for">Conectando a %1$s…</string>
     <string name="media_not_sent">Não foi possível enviar. Tente de novo.</string>
     <string name="voice_seconds_left">faltam %1$d s</string>
@@ -1122,7 +1122,7 @@
     <string name="cmd_not_blocked">%1$s não tem bloqueio</string>
     <string name="cmd_blocked_count">pessoas bloqueadas: %1$d</string>
     <string name="favorite_removed_notice">Você não está mais nos favoritos de %1$s. As mensagens pelo Nostr ficam pausadas até vocês se favoritarem de novo.</string>
-    <string name="media_error_unreachable">Não enviado. Essa pessoa não está por perto e não pode ser alcançada pela internet.</string>
+    <string name="media_error_unreachable">Não enviado. Essa pessoa não está na rede mesh e não pode ser alcançada pela internet.</string>
     <string name="media_error_busy">Não enviado. Outro arquivo ainda está a caminho. Tente de novo daqui a pouco.</string>
     <string name="media_error_too_large_nearby">Não enviado. Este arquivo é grande demais para enviar sem internet.</string>
     <string name="media_error_not_encrypted">Não enviado. O app dessa pessoa não consegue receber arquivos criptografados agora.</string>
@@ -1137,18 +1137,18 @@
     <string name="cd_mention_person">Mencionar %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Avisos</string>
-    <string name="notices_channels_subtitle">Deixe um aviso para quem está por perto</string>
+    <string name="notices_channels_subtitle">Deixe um aviso para quem está na rede mesh</string>
     <string name="notices_composer_placeholder">Escreva um aviso</string>
     <string name="notices_empty_title">Nenhum aviso ainda</string>
-    <string name="notices_empty_body">Um aviso continua visível para todos por perto, mesmo depois que você sai.</string>
+    <string name="notices_empty_body">Um aviso continua visível para todos na rede mesh, mesmo depois que você sai.</string>
     <string name="notices_replaces_oldest">Ele vai substituir seu aviso mais antigo.</string>
     <string name="notices_hide">Ocultar neste celular</string>
     <string name="notices_delete_title">Apagar aviso?</string>
-    <string name="notices_delete_text">Ele também some dos celulares por perto. Os outros seguem quando voltarem ao alcance.</string>
+    <string name="notices_delete_text">Ele também some dos celulares da rede mesh. Os outros seguem quando voltarem ao alcance.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d de quem está por perto</item>
-        <item quantity="many">%d de quem está por perto</item>
-        <item quantity="other">%d de quem está por perto</item>
+        <item quantity="one">%d de quem está na rede mesh</item>
+        <item quantity="many">%d de quem está na rede mesh</item>
+        <item quantity="other">%d de quem está na rede mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1172,7 +1172,7 @@
     <string name="video_preparing">Preparando o vídeo…</string>
     <string name="video_finishing">Finalizando…</string>
     <string name="video_mode_clip">VÍDEO</string>
-    <string name="video_live_nobody_nearby">Ninguém por perto para assistir ao vivo. Um clipe será gravado.</string>
+    <string name="video_live_nobody_nearby">Ninguém na rede mesh para assistir ao vivo. Um clipe será gravado.</string>
     <string name="video_live_not_in_chat">Ainda não é possível transmitir ao vivo nesta conversa. Um clipe será gravado.</string>
     <string name="video_live_busy">%1$s já está ao vivo na mesh</string>
     <string name="video_quality_low">Baixa</string>

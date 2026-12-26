@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">Leden toevoegen (optioneel)</string>
     <string name="group_add_members">Leden toevoegen</string>
     <string name="group_add_selected">Toevoegen</string>
-    <string name="group_no_candidates_create">Er zijn nog geen mensen in de buurt of favorieten die je kunt toevoegen. Je kunt de groep nu maken en later mensen toevoegen.</string>
-    <string name="group_no_candidates">Er zijn nu geen andere mensen in de buurt of favorieten die je kunt toevoegen.</string>
+    <string name="group_no_candidates_create">Er zijn nog geen mensen op de mesh of favorieten die je kunt toevoegen. Je kunt de groep nu maken en later mensen toevoegen.</string>
+    <string name="group_no_candidates">Er zijn nu geen andere mensen op de mesh of favorieten die je kunt toevoegen.</string>
     <string name="group_info">Groepsinfo</string>
     <string name="group_members">Leden</string>
     <string name="group_members_summary">%1$d van %2$d leden · Versleuteld</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s is al lid</string>
     <string name="group_not_supported">%1$s gebruikt een appversie zonder privégroepen</string>
     <string name="group_support_unknown">%1$s heeft nog niet bevestigd dat privégroepen werken, probeer het zo opnieuw</string>
-    <string name="group_not_reachable">%1$s is niet in de buurt en ook niet bereikbaar via Nostr</string>
+    <string name="group_not_reachable">%1$s is niet op de mesh en ook niet bereikbaar via Nostr</string>
     <string name="group_cannot_remove_creator">de maker van een groep kan niet worden verwijderd</string>
     <string name="group_cannot_demote_creator">de maker van een groep is altijd beheerder</string>
     <string name="group_unavailable">deze privégroep is niet beschikbaar</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">Kanaalwachtwoord instellen</string>
     <string name="command_pass_next">Typ een nieuw wachtwoord en verzend</string>
     <string name="erase_everything">Alles wissen</string>
-    <string name="chat_empty_mesh">Nog niemand in de buurt</string>
+    <string name="chat_empty_mesh">Nog niemand op de mesh</string>
     <string name="chat_empty_mesh_next">Vraag iemand in de buurt om bitchat te openen, of chat via internet in een kanaal.</string>
     <string name="chat_empty_mesh_channels">Kanalen openen</string>
     <string name="chat_empty">Nog geen berichten</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">Dat ben ik</string>
     <string name="first_hop_live_title">Nu in het echt</string>
     <string name="first_hop_live_body">bitchat gebruikt Bluetooth om de telefoons om je heen te vinden.</string>
-    <string name="first_hop_live_action">Chat in de buurt aanzetten</string>
+    <string name="first_hop_live_action">Meshchat aanzetten</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d berichten van %2$d mensen</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">Bericht wordt verzonden, %1$d van %2$d delen bezorgd</string>
     <string name="a11y_incoming_message">Nieuw bericht van %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Spraakbericht</string>
-    <string name="offline_not_in_mesh">Niet in de buurt</string>
+    <string name="offline_not_in_mesh">Niet op de mesh</string>
     <string name="offline_reachable_via_nostr">Via internet</string>
     <string name="delete">Verwijderen</string>
     <string name="clear">Leegmaken</string>
@@ -552,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">Verbreken en starten</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">In de buurt via Wi-Fi</string>
-    <string name="cd_direct_bluetooth">In de buurt via Bluetooth</string>
-    <string name="cd_routed_mesh">In de buurt via andere telefoons</string>
+    <string name="cd_direct_wifi_aware">Mesh via Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh via Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh via andere telefoons</string>
     <string name="cd_open_map">Kaart openen</string>
     <string name="cd_remove_bookmark">Bladwijzer verwijderen</string>
     <string name="notification_action_quit_bitchat">bitchat afsluiten</string>
@@ -615,7 +615,7 @@
     <string name="location_channels_desc">Chat op basis van je globale locatie. Je exacte GPS-locatie wordt nooit gedeeld.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">In de buurt</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Mensen (%1$d)</string>
@@ -936,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkietalkie</string>
     <string name="cd_open_walkie">Walkietalkie openen</string>
-    <string name="walkie_nearby_count">%1$d in de buurt</string>
+    <string name="walkie_nearby_count">%1$d op de mesh</string>
     <string name="walkie_online_count">%1$d online</string>
-    <string name="walkie_nearby_and_online_count">%1$d in de buurt · %2$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d op de mesh · %2$d online</string>
     <string name="walkie_hold_to_talk">houd vast om te praten</string>
     <string name="walkie_on_air">in de lucht</string>
     <string name="walkie_recording">opname loopt</string>
@@ -958,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">Vorig kanaal</string>
     <string name="walkie_alone_title">Nog niemand binnen bereik</string>
     <string name="walkie_alone_hint">Vraag iemand in de buurt om bitchat te openen. Je kunt praten zodra diegene verschijnt.</string>
-    <string name="nearby_card_title">Chat in de buurt aanzetten</string>
+    <string name="nearby_card_title">Meshchat aanzetten</string>
     <string name="nearby_card_body">Stuur berichten naar mensen om je heen via Bluetooth. Zonder internet.</string>
     <string name="nearby_card_location_note">Android heeft ook locatietoegang nodig om Bluetooth-apparaten te vinden. bitchat volgt je nooit.</string>
-    <string name="nearby_off">Chat in de buurt staat uit</string>
+    <string name="nearby_off">Meshchat staat uit</string>
     <string name="nearby_bluetooth_off">Bluetooth staat uit</string>
     <string name="nearby_location_off">Locatie staat uit</string>
     <string name="turn_on">Aanzetten</string>
@@ -986,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">Nog geen rendez-vouscel – locatietoegang of een brug in de buurt nodig</string>
     <string name="bridge_people_section_title">Aan de andere kant van de brug</string>
     <string name="cd_bridge_scope_bridged">Met brug: berichten bereiken ook mensen aan de andere kant van de meshbrug</string>
-    <string name="cd_bridge_scope_nearby_only">Alleen in de buurt: berichten blijven binnen lokaal radiobereik</string>
-    <string name="bridge_scope_bridged_hint">In de buurt + internet</string>
-    <string name="bridge_scope_nearby_only">Alleen in de buurt</string>
+    <string name="cd_bridge_scope_nearby_only">Alleen mesh: berichten blijven binnen lokaal radiobereik</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Alleen mesh</string>
     <string name="cd_bridged_message">Binnengekomen via een meshbrug</string>
     <string name="cd_bridged_peers">Mensen aan de andere kant van de brug: %1$d</string>
 
@@ -1051,7 +1051,7 @@
     <string name="attach_camera">Camera</string>
     <string name="cd_attach">Bijvoegen</string>
     <string name="attachment_to">Aan %1$s</string>
-    <string name="attachment_to_nearby">Aan iedereen in de buurt</string>
+    <string name="attachment_to_nearby">Aan iedereen op de mesh</string>
     <string name="media_waiting_for">Verbinden met %1$s…</string>
     <string name="media_not_sent">Dat kon niet worden verzonden. Probeer het opnieuw.</string>
     <string name="voice_seconds_left">nog %1$d s</string>
@@ -1111,7 +1111,7 @@
     <string name="cmd_not_blocked">%1$s is niet geblokkeerd</string>
     <string name="cmd_blocked_count">geblokkeerde mensen: %1$d</string>
     <string name="favorite_removed_notice">%1$s heeft je niet meer als favoriet. Berichten via Nostr staan stil tot jullie elkaar weer als favoriet hebben.</string>
-    <string name="media_error_unreachable">Niet verzonden. Deze persoon is niet in de buurt en niet bereikbaar via internet.</string>
+    <string name="media_error_unreachable">Niet verzonden. Deze persoon is niet op de mesh en niet bereikbaar via internet.</string>
     <string name="media_error_busy">Niet verzonden. Er is nog een ander bestand onderweg. Probeer het zo opnieuw.</string>
     <string name="media_error_too_large_nearby">Niet verzonden. Dit bestand is te groot om zonder internet te verzenden.</string>
     <string name="media_error_not_encrypted">Niet verzonden. De app van deze persoon kan nu geen versleutelde bestanden ontvangen.</string>
@@ -1126,17 +1126,17 @@
     <string name="cd_mention_person">%1$s vermelden</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Mededelingen</string>
-    <string name="notices_channels_subtitle">Laat iets achter voor mensen in de buurt</string>
+    <string name="notices_channels_subtitle">Laat iets achter voor mensen op de mesh</string>
     <string name="notices_composer_placeholder">Schrijf een mededeling</string>
     <string name="notices_empty_title">Nog geen mededelingen</string>
-    <string name="notices_empty_body">Een mededeling blijft staan voor iedereen in de buurt, ook als je weggaat.</string>
+    <string name="notices_empty_body">Een mededeling blijft staan voor iedereen op de mesh, ook als je weggaat.</string>
     <string name="notices_replaces_oldest">Dit vervangt je oudste mededeling.</string>
     <string name="notices_hide">Verbergen op deze telefoon</string>
     <string name="notices_delete_title">Mededeling verwijderen?</string>
-    <string name="notices_delete_text">Ze verdwijnt ook van telefoons in de buurt. Andere volgen zodra ze weer binnen bereik zijn.</string>
+    <string name="notices_delete_text">Ze verdwijnt ook van telefoons op de mesh. Andere volgen zodra ze weer binnen bereik zijn.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d van mensen in de buurt</item>
-        <item quantity="other">%d van mensen in de buurt</item>
+        <item quantity="one">%d van mensen op de mesh</item>
+        <item quantity="other">%d van mensen op de mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1160,7 +1160,7 @@
     <string name="video_preparing">Video voorbereiden…</string>
     <string name="video_finishing">Afronden…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Niemand in de buurt om live te kijken. In plaats daarvan wordt een clip opgenomen.</string>
+    <string name="video_live_nobody_nearby">Niemand op de mesh om live te kijken. In plaats daarvan wordt een clip opgenomen.</string>
     <string name="video_live_not_in_chat">Live kan nog niet in deze chat. In plaats daarvan wordt een clip opgenomen.</string>
     <string name="video_live_busy">%1$s is al live op de mesh</string>
     <string name="video_quality_low">Laag</string>

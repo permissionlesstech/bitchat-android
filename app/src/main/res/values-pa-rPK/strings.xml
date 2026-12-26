@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">ممبر شامل کرو (مرضی نال)</string>
     <string name="group_add_members">ممبر شامل کرو</string>
     <string name="group_add_selected">شامل کرو</string>
-    <string name="group_no_candidates_create">حالے نیڑے دے لوکاں یا پسندیدہ رابطیاں وچوں کسے نوں شامل نئیں کیتا جا سکدا۔ تُسی گروپ ہُنے بنا کے لوک بعد وچ شامل کر سکدے او۔</string>
-    <string name="group_no_candidates">حالے نیڑے دے لوکاں یا پسندیدہ رابطیاں وچوں کسے ہور نوں شامل نئیں کیتا جا سکدا۔</string>
+    <string name="group_no_candidates_create">حالے میش دے لوکاں یا پسندیدہ رابطیاں وچوں کسے نوں شامل نئیں کیتا جا سکدا۔ تُسی گروپ ہُنے بنا کے لوک بعد وچ شامل کر سکدے او۔</string>
+    <string name="group_no_candidates">حالے میش دے لوکاں یا پسندیدہ رابطیاں وچوں کسے ہور نوں شامل نئیں کیتا جا سکدا۔</string>
     <string name="group_info">گروپ دی جانکاری</string>
     <string name="group_members">ممبر</string>
     <string name="group_members_summary">ممبر: %2$d وچوں %1$d · انکرپٹڈ</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s پہلاں ای ممبر نیں</string>
     <string name="group_not_supported">%1$s دی ایپ دے ورژن وچ نجی گروپ نئیں نیں</string>
     <string name="group_support_unknown">حالے پکا نئیں کہ %1$s دی ایپ وچ نجی گروپ چلدے نیں، تھوڑی دیر بعد دوبارہ کوشش کرو</string>
-    <string name="group_not_reachable">%1$s نہ نیڑے نیں، نہ Nostr تے اوہناں نال رابطہ ہو سکدا اے</string>
+    <string name="group_not_reachable">%1$s نہ میش تے نیں، نہ Nostr تے اوہناں نال رابطہ ہو سکدا اے</string>
     <string name="group_cannot_remove_creator">گروپ بناؤن والے نوں کڈھیا نئیں جا سکدا</string>
     <string name="group_cannot_demote_creator">گروپ بناؤن والا ہمیشہ ایڈمن رہندا اے</string>
     <string name="group_unavailable">ایہہ نجی گروپ دستیاب نئیں</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">چینل دا پاس ورڈ لاؤ</string>
     <string name="command_pass_next">نواں پاس ورڈ لکھو، فیر بھیجو</string>
     <string name="erase_everything">سب کجھ مٹاؤ</string>
-    <string name="chat_empty_mesh">حالے نیڑے کوئی نئیں</string>
+    <string name="chat_empty_mesh">حالے میش تے کوئی نئیں</string>
     <string name="chat_empty_mesh_next">نیڑے کسے نوں bitchat کھولن لئی آکھو، یا کسے چینل وچ انٹرنیٹ راہیں گل کرو۔</string>
     <string name="chat_empty_mesh_channels">چینل کھولو</string>
     <string name="chat_empty">حالے کوئی سنیہا نئیں</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">ایہہ میں آں</string>
     <string name="first_hop_live_title">ہُن سچی مچی ازماؤ</string>
     <string name="first_hop_live_body">bitchat تہاڈے آلے دوالے دے فون لبھن لئی Bluetooth ورتدا اے۔</string>
-    <string name="first_hop_live_action">نیڑے دی چیٹ چالو کرو</string>
+    <string name="first_hop_live_action">میش چیٹ چالو کرو</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">سنیہے: %1$d · لوک: %2$d</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">سنیہا جا رہیا اے، %2$d وچوں %1$d حصے پہنچ گئے</string>
     <string name="a11y_incoming_message">%1$s دا نواں سنیہا: %2$s</string>
     <string name="a11y_incoming_voice_message">آواز والا سنیہا</string>
-    <string name="offline_not_in_mesh">نیڑے نئیں</string>
+    <string name="offline_not_in_mesh">میش تے نئیں</string>
     <string name="offline_reachable_via_nostr">انٹرنیٹ راہیں</string>
     <string name="delete">مٹاؤ</string>
     <string name="clear">صاف کرو</string>
@@ -552,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">کنکشن توڑ کے شروع کرو</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi راہیں نیڑے</string>
-    <string name="cd_direct_bluetooth">Bluetooth راہیں نیڑے</string>
-    <string name="cd_routed_mesh">دوجے فوناں راہیں نیڑے</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi راہیں میش</string>
+    <string name="cd_direct_bluetooth">Bluetooth راہیں میش</string>
+    <string name="cd_routed_mesh">دوجے فوناں راہیں میش</string>
     <string name="cd_open_map">نقشہ کھولو</string>
     <string name="cd_remove_bookmark">بُک مارک ہٹاؤ</string>
     <string name="notification_action_quit_bitchat">bitchat بند کرو</string>
@@ -615,7 +615,7 @@
     <string name="location_channels_desc">اندازاً لوکیشن دے حساب نال چیٹ کرو۔ درست GPS کدے شیئر نئیں ہوندا۔</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">نیڑے</string>
+    <string name="section_nearby">میش</string>
 
     <!-- People sheet -->
     <string name="people_count_title">لوک (%1$d)</string>
@@ -936,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">واکی ٹاکی</string>
     <string name="cd_open_walkie">واکی ٹاکی کھولو</string>
-    <string name="walkie_nearby_count">نیڑے: %1$d</string>
+    <string name="walkie_nearby_count">میش تے: %1$d</string>
     <string name="walkie_online_count">آن لائن: %1$d</string>
-    <string name="walkie_nearby_and_online_count">نیڑے: %1$d · آن لائن: %2$d</string>
+    <string name="walkie_nearby_and_online_count">میش تے: %1$d · آن لائن: %2$d</string>
     <string name="walkie_hold_to_talk">دبا کے رکھو تے بولو</string>
     <string name="walkie_on_air">آن ایئر</string>
     <string name="walkie_recording">ریکارڈ ہو رہیا اے</string>
@@ -958,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
     <string name="walkie_alone_title">حالے کوئی رینج وچ نئیں</string>
     <string name="walkie_alone_hint">نیڑے کسے نوں bitchat کھولن لئی آکھو۔ اوہدے نظر آندیاں ای تُسی گل کر سکدے او۔</string>
-    <string name="nearby_card_title">نیڑے دی گل بات چالو کرو</string>
+    <string name="nearby_card_title">میش چیٹ چالو کرو</string>
     <string name="nearby_card_body">بلوٹوتھ راہیں آلے دوالے دے لوکاں نوں سنیہا گھلو۔ انٹرنیٹ دی لوڑ نہیں۔</string>
     <string name="nearby_card_location_note">بلوٹوتھ آلے لبھن لئی Android نوں مقام تک رسائی وی چاہیدی اے۔ bitchat کدے وی تہاڈا پِچھا نہیں کردا۔</string>
-    <string name="nearby_off">نیڑے دی گل بات بند اے</string>
+    <string name="nearby_off">میش چیٹ بند اے</string>
     <string name="nearby_bluetooth_off">بلوٹوتھ بند اے</string>
     <string name="nearby_location_off">مقام بند اے</string>
     <string name="turn_on">چالو کرو</string>
@@ -986,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">حالے ملاپ دا کوئی خانہ نئیں — لوکیشن دی اجازت یا نیڑے پُل والا کوئی پیئر چاہیدا اے</string>
     <string name="bridge_people_section_title">پُل دے پار</string>
     <string name="cd_bridge_scope_bridged">پُل دے نال: سنیہے میش پُل دے پار لوکاں تک وی پہنچدے نیں</string>
-    <string name="cd_bridge_scope_nearby_only">صرف نیڑے: سنیہے مقامی ریڈیو رینج دے اندر رہندے نیں</string>
-    <string name="bridge_scope_bridged_hint">نیڑے + انٹرنیٹ</string>
-    <string name="bridge_scope_nearby_only">صرف نیڑے</string>
+    <string name="cd_bridge_scope_nearby_only">صرف میش: سنیہے مقامی ریڈیو رینج دے اندر رہندے نیں</string>
+    <string name="bridge_scope_bridged_hint">میش + انٹرنیٹ</string>
+    <string name="bridge_scope_nearby_only">صرف میش</string>
     <string name="cd_bridged_message">میش پُل دے پار توں آیا</string>
     <string name="cd_bridged_peers">پُل دے پار لوک: %1$d</string>
 
@@ -1051,7 +1051,7 @@
     <string name="attach_camera">کیمرا</string>
     <string name="cd_attach">نال لاؤ</string>
     <string name="attachment_to">%1$s نوں</string>
-    <string name="attachment_to_nearby">نیڑے دے سارے لوکاں نوں</string>
+    <string name="attachment_to_nearby">میش دے سارے لوکاں نوں</string>
     <string name="media_waiting_for">%1$s نال جڑ رہیا اے…</string>
     <string name="media_not_sent">ایہہ گھلیا نہیں جا سکیا۔ فیر کوشش کرو۔</string>
     <string name="voice_seconds_left">%1$d سکنٹ باقی</string>
@@ -1111,7 +1111,7 @@
     <string name="cmd_not_blocked">%1$s بلاک نئیں اے</string>
     <string name="cmd_blocked_count">بلاک کیتے لوک: %1$d</string>
     <string name="favorite_removed_notice">تسیں ہُن %1$s دے پسندیدہ نئیں رہے۔ Nostr دے سنیہے اودوں تک رکے رہن گے جدوں تک تسیں دوویں اک دوجے نوں فیر پسندیدہ نہ بناؤ۔</string>
-    <string name="media_error_unreachable">نئیں گھلیا۔ ایہہ بندہ نیڑے نئیں تے انٹرنیٹ تے وی نئیں ملدا۔</string>
+    <string name="media_error_unreachable">نئیں گھلیا۔ ایہہ بندہ میش تے نئیں تے انٹرنیٹ تے وی نئیں ملدا۔</string>
     <string name="media_error_busy">نئیں گھلیا۔ اک ہور فائل اجے جا رہی اے۔ تھوڑی دیر بعد کوشش کرو۔</string>
     <string name="media_error_too_large_nearby">نئیں گھلیا۔ ایہہ فائل انٹرنیٹ توں بغیر گھلن لئی بہت وڈی اے۔</string>
     <string name="media_error_not_encrypted">نئیں گھلیا۔ اوہناں دی ایپ ہُن انکرپٹڈ فائلاں نئیں لے سکدی۔</string>
@@ -1126,17 +1126,17 @@
     <string name="cd_mention_person">%1$s دا ذکر کرو</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">اعلان</string>
-    <string name="notices_channels_subtitle">نیڑے دے لوکاں لئی اعلان چھڈو</string>
+    <string name="notices_channels_subtitle">میش دے لوکاں لئی اعلان چھڈو</string>
     <string name="notices_composer_placeholder">اعلان لکھو</string>
     <string name="notices_empty_title">حالے کوئی اعلان نئیں</string>
-    <string name="notices_empty_body">اعلان نیڑے دے سارے لوکاں لئی رہندا اے، تہاڈے جان توں بعد وی۔</string>
+    <string name="notices_empty_body">اعلان میش دے سارے لوکاں لئی رہندا اے، تہاڈے جان توں بعد وی۔</string>
     <string name="notices_replaces_oldest">ایہہ تہاڈے سبھ توں پرانے اعلان دی تھاں لے لوے گا۔</string>
     <string name="notices_hide">ایس فون تے لکاؤ</string>
     <string name="notices_delete_title">اعلان مٹاؤنا اے؟</string>
-    <string name="notices_delete_text">ایہہ نیڑے دے فوناں توں وی ہٹ جاوے گا۔ باقیاں توں اودوں ہٹے گا جدوں اوہ فیر رینج وچ آؤن گے۔</string>
+    <string name="notices_delete_text">ایہہ میش دے فوناں توں وی ہٹ جاوے گا۔ باقیاں توں اودوں ہٹے گا جدوں اوہ فیر رینج وچ آؤن گے۔</string>
     <plurals name="notices_from_others">
-        <item quantity="one">نیڑے دے لوکاں ولوں %d اعلان</item>
-        <item quantity="other">نیڑے دے لوکاں ولوں %d اعلان</item>
+        <item quantity="one">میش دے لوکاں ولوں %d اعلان</item>
+        <item quantity="other">میش دے لوکاں ولوں %d اعلان</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1160,7 +1160,7 @@
     <string name="video_preparing">ویڈیو تیار ہو رہی اے…</string>
     <string name="video_finishing">مکمل ہو رہیا اے…</string>
     <string name="video_mode_clip">ویڈیو</string>
-    <string name="video_live_nobody_nearby">لائیو ویکھن لئی نیڑے کوئی نہیں۔ ایہدی تھاں اک کلپ ریکارڈ ہووے گی۔</string>
+    <string name="video_live_nobody_nearby">لائیو ویکھن لئی میش تے کوئی نہیں۔ ایہدی تھاں اک کلپ ریکارڈ ہووے گی۔</string>
     <string name="video_live_not_in_chat">ایس چیٹ وچ حالے لائیو ممکن نہیں۔ ایہدی تھاں اک کلپ ریکارڈ ہووے گی۔</string>
     <string name="video_live_busy">%1$s پہلاں ای mesh تے لائیو اے</string>
     <string name="video_quality_low">گھٹ</string>

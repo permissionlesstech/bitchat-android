@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">Tambah anggota (opsional)</string>
     <string name="group_add_members">Tambah anggota</string>
     <string name="group_add_selected">Tambahkan</string>
-    <string name="group_no_candidates_create">Belum ada peer terdekat atau favorit yang bisa ditambahkan. Anda bisa membuat grup sekarang dan menambahkan orang nanti.</string>
-    <string name="group_no_candidates">Belum ada peer terdekat atau favorit lain yang bisa ditambahkan.</string>
+    <string name="group_no_candidates_create">Belum ada peer di mesh atau favorit yang bisa ditambahkan. Anda bisa membuat grup sekarang dan menambahkan orang nanti.</string>
+    <string name="group_no_candidates">Belum ada peer di mesh atau favorit lain yang bisa ditambahkan.</string>
     <string name="group_info">Info grup</string>
     <string name="group_members">Anggota</string>
     <string name="group_members_summary">%1$d dari %2$d anggota · Terenkripsi</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s sudah menjadi anggota</string>
     <string name="group_not_supported">versi aplikasi %1$s belum memiliki grup pribadi</string>
     <string name="group_support_unknown">belum ada konfirmasi bahwa %1$s mendukung grup pribadi, coba lagi sebentar lagi</string>
-    <string name="group_not_reachable">%1$s tidak ada di sekitar dan tidak bisa dijangkau lewat Nostr</string>
+    <string name="group_not_reachable">%1$s tidak ada di mesh dan tidak bisa dijangkau lewat Nostr</string>
     <string name="group_cannot_remove_creator">pembuat grup tidak bisa dikeluarkan</string>
     <string name="group_cannot_demote_creator">pembuat grup selalu menjadi admin</string>
     <string name="group_unavailable">grup pribadi ini tidak tersedia</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">Atur kata sandi channel</string>
     <string name="command_pass_next">Ketik kata sandi baru, lalu kirim</string>
     <string name="erase_everything">Hapus semuanya</string>
-    <string name="chat_empty_mesh">Belum ada orang di sekitar</string>
+    <string name="chat_empty_mesh">Belum ada orang di mesh</string>
     <string name="chat_empty_mesh_next">Minta seseorang di sekitar untuk membuka bitchat, atau mengobrol lewat internet di sebuah channel.</string>
     <string name="chat_empty_mesh_channels">Buka channel</string>
     <string name="chat_empty">Belum ada pesan</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">Itu saya</string>
     <string name="first_hop_live_title">Sekarang coba sungguhan</string>
     <string name="first_hop_live_body">bitchat memakai Bluetooth untuk menemukan ponsel di sekitar Anda.</string>
-    <string name="first_hop_live_action">Aktifkan obrolan sekitar</string>
+    <string name="first_hop_live_action">Aktifkan obrolan mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d pesan dari %2$d orang</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">Pesan sedang dikirim, %1$d dari %2$d bagian sampai</string>
     <string name="a11y_incoming_message">Pesan baru dari %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Pesan suara</string>
-    <string name="offline_not_in_mesh">Tidak di sekitar</string>
+    <string name="offline_not_in_mesh">Tidak di mesh</string>
     <string name="offline_reachable_via_nostr">Lewat internet</string>
     <string name="delete">Hapus</string>
     <string name="clear">Bersihkan</string>
@@ -543,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">Putuskan dan mulai</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Di sekitar lewat Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Di sekitar lewat Bluetooth</string>
-    <string name="cd_routed_mesh">Di sekitar lewat ponsel lain</string>
+    <string name="cd_direct_wifi_aware">Mesh lewat Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh lewat Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh lewat ponsel lain</string>
     <string name="cd_open_map">Buka peta</string>
     <string name="cd_remove_bookmark">Hapus bookmark</string>
     <string name="notification_action_quit_bitchat">Keluar dari bitchat</string>
@@ -606,7 +606,7 @@
     <string name="location_channels_desc">Mengobrol berdasarkan perkiraan lokasi. Lokasi GPS yang tepat tidak pernah dibagikan.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Di sekitar</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Orang (%1$d)</string>
@@ -925,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Buka walkie-talkie</string>
-    <string name="walkie_nearby_count">%1$d di sekitar</string>
+    <string name="walkie_nearby_count">%1$d di mesh</string>
     <string name="walkie_online_count">%1$d online</string>
-    <string name="walkie_nearby_and_online_count">%1$d di sekitar · %2$d online</string>
+    <string name="walkie_nearby_and_online_count">%1$d di mesh · %2$d online</string>
     <string name="walkie_hold_to_talk">tahan untuk bicara</string>
     <string name="walkie_on_air">mengudara</string>
     <string name="walkie_recording">merekam</string>
@@ -947,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">Channel sebelumnya</string>
     <string name="walkie_alone_title">Belum ada yang dalam jangkauan</string>
     <string name="walkie_alone_hint">Minta seseorang di sekitar untuk membuka bitchat. Kamu bisa bicara begitu orang itu muncul.</string>
-    <string name="nearby_card_title">Aktifkan obrolan terdekat</string>
+    <string name="nearby_card_title">Aktifkan obrolan mesh</string>
     <string name="nearby_card_body">Kirim pesan ke orang di sekitarmu lewat Bluetooth. Tanpa internet.</string>
     <string name="nearby_card_location_note">Android juga memerlukan akses lokasi untuk menemukan perangkat Bluetooth. bitchat tidak pernah melacakmu.</string>
-    <string name="nearby_off">Obrolan terdekat nonaktif</string>
+    <string name="nearby_off">Obrolan mesh nonaktif</string>
     <string name="nearby_bluetooth_off">Bluetooth nonaktif</string>
     <string name="nearby_location_off">Lokasi nonaktif</string>
     <string name="turn_on">Aktifkan</string>
@@ -975,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">Belum ada sel pertemuan — perlu akses lokasi atau peer jembatan di sekitar</string>
     <string name="bridge_people_section_title">Di seberang jembatan</string>
     <string name="cd_bridge_scope_bridged">Lewat jembatan: pesan juga menjangkau orang di seberang jembatan mesh</string>
-    <string name="cd_bridge_scope_nearby_only">Hanya di sekitar: pesan tetap dalam jangkauan radio lokal</string>
-    <string name="bridge_scope_bridged_hint">Di sekitar + internet</string>
-    <string name="bridge_scope_nearby_only">Hanya di sekitar</string>
+    <string name="cd_bridge_scope_nearby_only">Hanya mesh: pesan tetap dalam jangkauan radio lokal</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Hanya mesh</string>
     <string name="cd_bridged_message">Diterima lewat jembatan mesh</string>
     <string name="cd_bridged_peers">%1$d orang di seberang jembatan</string>
 
@@ -1040,7 +1040,7 @@
     <string name="attach_camera">Kamera</string>
     <string name="cd_attach">Lampirkan</string>
     <string name="attachment_to">Untuk %1$s</string>
-    <string name="attachment_to_nearby">Untuk semua orang di sekitar</string>
+    <string name="attachment_to_nearby">Untuk semua orang di mesh</string>
     <string name="media_waiting_for">Menghubungkan ke %1$s…</string>
     <string name="media_not_sent">Tidak dapat dikirim. Coba lagi.</string>
     <string name="voice_seconds_left">sisa %1$d dtk</string>
@@ -1100,7 +1100,7 @@
     <string name="cmd_not_blocked">%1$s tidak diblokir</string>
     <string name="cmd_blocked_count">orang yang diblokir: %1$d</string>
     <string name="favorite_removed_notice">Anda bukan lagi favorit %1$s. Pesan lewat Nostr dijeda sampai kalian saling menjadikan favorit lagi.</string>
-    <string name="media_error_unreachable">Tidak dikirim. Orang ini tidak ada di sekitar dan tidak bisa dihubungi lewat internet.</string>
+    <string name="media_error_unreachable">Tidak dikirim. Orang ini tidak ada di mesh dan tidak bisa dihubungi lewat internet.</string>
     <string name="media_error_busy">Tidak dikirim. File lain masih dalam perjalanan. Coba lagi sebentar lagi.</string>
     <string name="media_error_too_large_nearby">Tidak dikirim. File ini terlalu besar untuk dikirim tanpa internet.</string>
     <string name="media_error_not_encrypted">Tidak dikirim. Aplikasi mereka saat ini tidak bisa menerima file terenkripsi.</string>
@@ -1115,16 +1115,16 @@
     <string name="cd_mention_person">Sebut %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Pengumuman</string>
-    <string name="notices_channels_subtitle">Tinggalkan pengumuman untuk orang di sekitar</string>
+    <string name="notices_channels_subtitle">Tinggalkan pengumuman untuk orang di mesh</string>
     <string name="notices_composer_placeholder">Tulis pengumuman</string>
     <string name="notices_empty_title">Belum ada pengumuman</string>
-    <string name="notices_empty_body">Pengumuman tetap terlihat oleh semua orang di sekitar, juga setelah Anda pergi.</string>
+    <string name="notices_empty_body">Pengumuman tetap terlihat oleh semua orang di mesh, juga setelah Anda pergi.</string>
     <string name="notices_replaces_oldest">Ini akan menggantikan pengumuman terlama Anda.</string>
     <string name="notices_hide">Sembunyikan di ponsel ini</string>
     <string name="notices_delete_title">Hapus pengumuman?</string>
-    <string name="notices_delete_text">Pengumuman juga dihapus dari ponsel di sekitar. Yang lain menyusul saat kembali dalam jangkauan.</string>
+    <string name="notices_delete_text">Pengumuman juga dihapus dari ponsel di mesh. Yang lain menyusul saat kembali dalam jangkauan.</string>
     <plurals name="notices_from_others">
-        <item quantity="other">%d dari orang di sekitar</item>
+        <item quantity="other">%d dari orang di mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1148,7 +1148,7 @@
     <string name="video_preparing">Menyiapkan video…</string>
     <string name="video_finishing">Menyelesaikan…</string>
     <string name="video_mode_clip">VIDEO</string>
-    <string name="video_live_nobody_nearby">Tidak ada orang di sekitar yang bisa menonton langsung. Sebagai gantinya, klip akan direkam.</string>
+    <string name="video_live_nobody_nearby">Tidak ada orang di mesh yang bisa menonton langsung. Sebagai gantinya, klip akan direkam.</string>
     <string name="video_live_not_in_chat">Siaran langsung belum bisa di chat ini. Sebagai gantinya, klip akan direkam.</string>
     <string name="video_live_busy">%1$s sudah siaran langsung di mesh</string>
     <string name="video_quality_low">Rendah</string>

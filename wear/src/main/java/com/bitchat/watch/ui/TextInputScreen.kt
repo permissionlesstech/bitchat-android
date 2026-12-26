@@ -111,7 +111,7 @@ fun TextInputScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = recipient?.let { "To $it" } ?: "To Nearby",
+            text = recipient?.let { "To $it" } ?: "To Mesh",
             style = ChatVisualTokens.SystemActionStyle,
             color = palette.inkFaint,
             textAlign = TextAlign.Center,

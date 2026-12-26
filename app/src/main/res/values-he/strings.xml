@@ -26,8 +26,8 @@
     <string name="group_add_members_optional">הוספת חברים (לא חובה)</string>
     <string name="group_add_members">הוספת חברים</string>
     <string name="group_add_selected">הוספה</string>
-    <string name="group_no_candidates_create">אין כרגע אנשים בסביבה או מועדפים שאפשר להוסיף. אפשר ליצור את הקבוצה עכשיו ולהוסיף אנשים אחר כך.</string>
-    <string name="group_no_candidates">אין כרגע עוד אנשים בסביבה או מועדפים שאפשר להוסיף.</string>
+    <string name="group_no_candidates_create">אין כרגע אנשים ב-mesh או מועדפים שאפשר להוסיף. אפשר ליצור את הקבוצה עכשיו ולהוסיף אנשים אחר כך.</string>
+    <string name="group_no_candidates">אין כרגע עוד אנשים ב-mesh או מועדפים שאפשר להוסיף.</string>
     <string name="group_info">פרטי הקבוצה</string>
     <string name="group_members">חברים</string>
     <string name="group_members_summary">%1$d מתוך %2$d חברים · מוצפן</string>
@@ -78,7 +78,7 @@
     <string name="group_already_member">%1$s כבר בקבוצה</string>
     <string name="group_not_supported">גרסת האפליקציה של %1$s לא כוללת קבוצות פרטיות</string>
     <string name="group_support_unknown">עדיין לא ידוע אם האפליקציה של %1$s תומכת בקבוצות פרטיות, כדאי לנסות שוב עוד רגע</string>
-    <string name="group_not_reachable">%1$s לא בסביבה וגם לא בהישג יד דרך Nostr</string>
+    <string name="group_not_reachable">%1$s לא ב-mesh וגם לא בהישג יד דרך Nostr</string>
     <string name="group_cannot_remove_creator">אי אפשר להסיר את מי שיצר את הקבוצה</string>
     <string name="group_cannot_demote_creator">מי שיצר את הקבוצה תמיד מנהל אותה</string>
     <string name="group_unavailable">הקבוצה הפרטית הזו לא זמינה</string>
@@ -248,7 +248,7 @@
     <string name="command_pass">הגדרת סיסמת הערוץ</string>
     <string name="command_pass_next">יש להקליד סיסמה חדשה ואז לשלוח</string>
     <string name="erase_everything">מחיקת הכול</string>
-    <string name="chat_empty_mesh">עדיין אין אף אחד בסביבה</string>
+    <string name="chat_empty_mesh">עדיין אין אף אחד ב-mesh</string>
     <string name="chat_empty_mesh_next">אפשר לבקש ממישהו בסביבה לפתוח את bitchat, או לשוחח דרך האינטרנט באחד הערוצים.</string>
     <string name="chat_empty_mesh_channels">פתיחת הערוצים</string>
     <string name="chat_empty">אין עדיין הודעות</string>
@@ -274,7 +274,7 @@
     <string name="first_hop_name_action">זה השם שלי</string>
     <string name="first_hop_live_title">עכשיו באמת</string>
     <string name="first_hop_live_body">bitchat משתמש ב-Bluetooth כדי למצוא את הטלפונים שסביבך.</string>
-    <string name="first_hop_live_action">הפעלת צ׳אט בקרבת מקום</string>
+    <string name="first_hop_live_action">הפעלת צ׳אט ה-mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">הודעות: %1$d · אנשים: %2$d</string>
@@ -336,7 +336,7 @@
     <string name="cd_delivery_partial">ההודעה נשלחת, נמסרו %1$d מתוך %2$d חלקים</string>
     <string name="a11y_incoming_message">הודעה חדשה מ-%1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">הודעה קולית</string>
-    <string name="offline_not_in_mesh">לא בסביבה</string>
+    <string name="offline_not_in_mesh">לא ב-mesh</string>
     <string name="offline_reachable_via_nostr">דרך האינטרנט</string>
     <string name="delete">מחיקה</string>
     <string name="clear">ניקוי</string>
@@ -561,9 +561,9 @@
     <string name="hotspot_disconnect_confirm">ניתוק והפעלה</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">בסביבה, ב-Wi-Fi</string>
-    <string name="cd_direct_bluetooth">בסביבה, ב-Bluetooth</string>
-    <string name="cd_routed_mesh">בסביבה, דרך טלפונים אחרים</string>
+    <string name="cd_direct_wifi_aware">mesh דרך Wi-Fi</string>
+    <string name="cd_direct_bluetooth">mesh דרך Bluetooth</string>
+    <string name="cd_routed_mesh">mesh דרך טלפונים אחרים</string>
     <string name="cd_open_map">פתיחת המפה</string>
     <string name="cd_remove_bookmark">הסרת הסימנייה</string>
     <string name="notification_action_quit_bitchat">יציאה מ-bitchat</string>
@@ -624,7 +624,7 @@
     <string name="location_channels_desc">צ׳אט לפי מיקום משוער. מיקום GPS מדויק אף פעם לא משותף.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">בסביבה</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">אנשים (%1$d)</string>
@@ -947,9 +947,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">ווקי-טוקי</string>
     <string name="cd_open_walkie">פתיחת הווקי-טוקי</string>
-    <string name="walkie_nearby_count">%1$d בסביבה</string>
+    <string name="walkie_nearby_count">%1$d ב-mesh</string>
     <string name="walkie_online_count">מחוברים: %1$d</string>
-    <string name="walkie_nearby_and_online_count">%1$d בסביבה · מחוברים: %2$d</string>
+    <string name="walkie_nearby_and_online_count">%1$d ב-mesh · מחוברים: %2$d</string>
     <string name="walkie_hold_to_talk">לחיצה ארוכה לדיבור</string>
     <string name="walkie_on_air">בשידור</string>
     <string name="walkie_recording">מקליט</string>
@@ -969,10 +969,10 @@
     <string name="walkie_a11y_previous_channel">הערוץ הקודם</string>
     <string name="walkie_alone_title">עדיין אין אף אחד בטווח</string>
     <string name="walkie_alone_hint">אפשר לבקש ממישהו בסביבה לפתוח את bitchat. תוכלו לדבר ברגע שהוא יופיע.</string>
-    <string name="nearby_card_title">הפעלת צ׳אט קרוב</string>
+    <string name="nearby_card_title">הפעלת צ׳אט ה-mesh</string>
     <string name="nearby_card_body">אפשר לכתוב לאנשים סביבך ב‑Bluetooth, בלי אינטרנט.</string>
     <string name="nearby_card_location_note">Android צריך גם גישה למיקום כדי למצוא מכשירי Bluetooth. ‏bitchat אף פעם לא עוקב אחריך.</string>
-    <string name="nearby_off">הצ׳אט הקרוב כבוי</string>
+    <string name="nearby_off">צ׳אט ה-mesh כבוי</string>
     <string name="nearby_bluetooth_off">ה‑Bluetooth כבוי</string>
     <string name="nearby_location_off">המיקום כבוי</string>
     <string name="turn_on">הפעלה</string>
@@ -997,9 +997,9 @@
     <string name="about_mesh_bridge_no_cell">עדיין אין תא מפגש — נדרשת גישה למיקום או עמית גשר בסביבה</string>
     <string name="bridge_people_section_title">מעבר לגשר</string>
     <string name="cd_bridge_scope_bridged">דרך הגשר: ההודעות מגיעות גם לאנשים שמעבר לגשר ה-mesh</string>
-    <string name="cd_bridge_scope_nearby_only">רק בסביבה: ההודעות נשארות בטווח הרדיו המקומי</string>
-    <string name="bridge_scope_bridged_hint">בסביבה + אינטרנט</string>
-    <string name="bridge_scope_nearby_only">רק בסביבה</string>
+    <string name="cd_bridge_scope_nearby_only">רק mesh: ההודעות נשארות בטווח הרדיו המקומי</string>
+    <string name="bridge_scope_bridged_hint">mesh + אינטרנט</string>
+    <string name="bridge_scope_nearby_only">רק mesh</string>
     <string name="cd_bridged_message">הגיעה דרך גשר mesh</string>
     <string name="cd_bridged_peers">אנשים מעבר לגשר: %1$d</string>
 
@@ -1062,7 +1062,7 @@
     <string name="attach_camera">מצלמה</string>
     <string name="cd_attach">צירוף</string>
     <string name="attachment_to">אל %1$s</string>
-    <string name="attachment_to_nearby">אל כל מי שבקרבת מקום</string>
+    <string name="attachment_to_nearby">אל כל מי שב-mesh</string>
     <string name="media_waiting_for">מתחבר אל %1$s…</string>
     <string name="media_not_sent">השליחה נכשלה. נסו שוב.</string>
     <string name="voice_seconds_left">נותרו %1$d ש׳</string>
@@ -1122,7 +1122,7 @@
     <string name="cmd_not_blocked">אין חסימה על %1$s</string>
     <string name="cmd_blocked_count">מספר החסומים: %1$d</string>
     <string name="favorite_removed_notice">הוסרת מהמועדפים של %1$s. ההודעות דרך Nostr מושהות עד שתוסיפו שוב זה את זה למועדפים.</string>
-    <string name="media_error_unreachable">לא נשלח. האדם הזה לא בקרבת מקום ואי אפשר להגיע אליו דרך האינטרנט.</string>
+    <string name="media_error_unreachable">לא נשלח. האדם הזה לא ב-mesh ואי אפשר להגיע אליו דרך האינטרנט.</string>
     <string name="media_error_busy">לא נשלח. קובץ אחר עדיין בדרך. נסו שוב בעוד רגע.</string>
     <string name="media_error_too_large_nearby">לא נשלח. הקובץ גדול מדי לשליחה בלי אינטרנט.</string>
     <string name="media_error_not_encrypted">לא נשלח. האפליקציה בצד השני לא יכולה לקבל כרגע קבצים מוצפנים.</string>
@@ -1137,18 +1137,18 @@
     <string name="cd_mention_person">אזכור של %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">מודעות</string>
-    <string name="notices_channels_subtitle">אפשר להשאיר מודעה לאנשים בסביבה</string>
+    <string name="notices_channels_subtitle">אפשר להשאיר מודעה לאנשים ב-mesh</string>
     <string name="notices_composer_placeholder">כתיבת מודעה</string>
     <string name="notices_empty_title">אין עדיין מודעות</string>
-    <string name="notices_empty_body">מודעה נשארת לכל מי שבסביבה, גם אחרי שהלכת.</string>
+    <string name="notices_empty_body">מודעה נשארת לכל מי שב-mesh, גם אחרי שהלכת.</string>
     <string name="notices_replaces_oldest">המודעה תחליף את המודעה הישנה ביותר שלך.</string>
     <string name="notices_hide">הסתרה בטלפון הזה</string>
     <string name="notices_delete_title">למחוק את המודעה?</string>
-    <string name="notices_delete_text">היא תוסר גם מטלפונים בסביבה, ומהשאר כשיחזרו לטווח.</string>
+    <string name="notices_delete_text">היא תוסר גם מטלפונים ב-mesh, ומהשאר כשיחזרו לטווח.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">מודעה אחת מאנשים בסביבה</item>
-        <item quantity="two">שתי מודעות מאנשים בסביבה</item>
-        <item quantity="other">%d מודעות מאנשים בסביבה</item>
+        <item quantity="one">מודעה אחת מאנשים ב-mesh</item>
+        <item quantity="two">שתי מודעות מאנשים ב-mesh</item>
+        <item quantity="other">%d מודעות מאנשים ב-mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1172,7 +1172,7 @@
     <string name="video_preparing">הסרטון בהכנה…</string>
     <string name="video_finishing">מסיים…</string>
     <string name="video_mode_clip">וידאו</string>
-    <string name="video_live_nobody_nearby">אין אף אחד בקרבת מקום שיכול לצפות בשידור חי. במקום זאת יוקלט קליפ.</string>
+    <string name="video_live_nobody_nearby">אין אף אחד ב-mesh שיכול לצפות בשידור חי. במקום זאת יוקלט קליפ.</string>
     <string name="video_live_not_in_chat">עדיין אי אפשר לשדר בשידור חי בצ׳אט הזה. במקום זאת יוקלט קליפ.</string>
     <string name="video_live_busy">%1$s כבר בשידור חי ב-mesh</string>
     <string name="video_quality_low">נמוכה</string>

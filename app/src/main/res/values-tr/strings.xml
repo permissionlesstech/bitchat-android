@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">Üye ekle (isteğe bağlı)</string>
     <string name="group_add_members">Üye ekle</string>
     <string name="group_add_selected">Ekle</string>
-    <string name="group_no_candidates_create">Şu an eklenebilecek yakınında biri veya favori yok. Grubu şimdi oluşturup kişileri sonra ekleyebilirsin.</string>
-    <string name="group_no_candidates">Şu an eklenebilecek yakınında başka biri veya favori yok.</string>
+    <string name="group_no_candidates_create">Şu an eklenebilecek mesh ağında biri veya favori yok. Grubu şimdi oluşturup kişileri sonra ekleyebilirsin.</string>
+    <string name="group_no_candidates">Şu an eklenebilecek mesh ağında başka biri veya favori yok.</string>
     <string name="group_info">Grup bilgileri</string>
     <string name="group_members">Üyeler</string>
     <string name="group_members_summary">%1$d / %2$d üye · Şifreli</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s zaten üye</string>
     <string name="group_not_supported">%1$s, özel grupları desteklemeyen bir uygulama sürümü kullanıyor</string>
     <string name="group_support_unknown">%1$s henüz özel grup desteğini doğrulamadı, birazdan tekrar dene</string>
-    <string name="group_not_reachable">%1$s ne yakında ne de Nostr üzerinden ulaşılabilir</string>
+    <string name="group_not_reachable">%1$s ne mesh ağında ne de Nostr üzerinden ulaşılabilir</string>
     <string name="group_cannot_remove_creator">grubun kurucusu çıkarılamaz</string>
     <string name="group_cannot_demote_creator">grubun kurucusu her zaman yöneticidir</string>
     <string name="group_unavailable">bu özel grup kullanılamıyor</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">Kanal parolasını belirle</string>
     <string name="command_pass_next">Yeni bir parola yaz, sonra gönder</string>
     <string name="erase_everything">Her şeyi sil</string>
-    <string name="chat_empty_mesh">Henüz yakınında kimse yok</string>
+    <string name="chat_empty_mesh">Henüz mesh ağında kimse yok</string>
     <string name="chat_empty_mesh_next">Yakındaki birinden bitchat’i açmasını iste ya da bir kanalda internet üzerinden sohbet et.</string>
     <string name="chat_empty_mesh_channels">Kanalları aç</string>
     <string name="chat_empty">Henüz mesaj yok</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">Bu benim</string>
     <string name="first_hop_live_title">Şimdi gerçekten dene</string>
     <string name="first_hop_live_body">bitchat, etrafındaki telefonları bulmak için Bluetooth kullanır.</string>
-    <string name="first_hop_live_action">Yakındaki sohbeti aç</string>
+    <string name="first_hop_live_action">Mesh sohbetini aç</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d kişiden %1$d mesaj</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">Mesaj gönderiliyor, %2$d parçadan %1$d tanesi iletildi</string>
     <string name="a11y_incoming_message">%1$s yeni mesaj gönderdi: %2$s</string>
     <string name="a11y_incoming_voice_message">Sesli mesaj</string>
-    <string name="offline_not_in_mesh">Yakında değil</string>
+    <string name="offline_not_in_mesh">Mesh ağında değil</string>
     <string name="offline_reachable_via_nostr">İnternet üzerinden</string>
     <string name="delete">Sil</string>
     <string name="clear">Temizle</string>
@@ -552,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">Bağlantıyı kes ve başlat</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi ile yakında</string>
-    <string name="cd_direct_bluetooth">Bluetooth ile yakında</string>
-    <string name="cd_routed_mesh">Diğer telefonlar üzerinden yakında</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi ile mesh</string>
+    <string name="cd_direct_bluetooth">Bluetooth ile mesh</string>
+    <string name="cd_routed_mesh">Diğer telefonlar üzerinden mesh</string>
     <string name="cd_open_map">Haritayı aç</string>
     <string name="cd_remove_bookmark">Yer imini kaldır</string>
     <string name="notification_action_quit_bitchat">bitchat\'ten çık</string>
@@ -615,7 +615,7 @@
     <string name="location_channels_desc">Yaklaşık konuma göre sohbet et. Kesin GPS konumun asla paylaşılmaz.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Yakındakiler</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Kişiler (%1$d)</string>
@@ -936,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Telsiz</string>
     <string name="cd_open_walkie">Telsizi aç</string>
-    <string name="walkie_nearby_count">yakınında %1$d kişi</string>
+    <string name="walkie_nearby_count">mesh ağında %1$d kişi</string>
     <string name="walkie_online_count">çevrimiçi %1$d kişi</string>
-    <string name="walkie_nearby_and_online_count">yakınında %1$d kişi · çevrimiçi %2$d kişi</string>
+    <string name="walkie_nearby_and_online_count">mesh ağında %1$d kişi · çevrimiçi %2$d kişi</string>
     <string name="walkie_hold_to_talk">konuşmak için basılı tut</string>
     <string name="walkie_on_air">yayında</string>
     <string name="walkie_recording">kaydediliyor</string>
@@ -958,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">Önceki kanal</string>
     <string name="walkie_alone_title">Henüz menzilde kimse yok</string>
     <string name="walkie_alone_hint">Yakındaki birinden bitchat’i açmasını iste. Göründüğü anda konuşabilirsin.</string>
-    <string name="nearby_card_title">Yakındaki sohbeti aç</string>
+    <string name="nearby_card_title">Mesh sohbetini aç</string>
     <string name="nearby_card_body">Çevrendeki insanlara Bluetooth ile mesaj gönder. İnternet gerekmez.</string>
     <string name="nearby_card_location_note">Android, Bluetooth cihazlarını bulmak için konum erişimine de ihtiyaç duyar. bitchat seni asla takip etmez.</string>
-    <string name="nearby_off">Yakındaki sohbet kapalı</string>
+    <string name="nearby_off">Mesh sohbeti kapalı</string>
     <string name="nearby_bluetooth_off">Bluetooth kapalı</string>
     <string name="nearby_location_off">Konum kapalı</string>
     <string name="turn_on">Aç</string>
@@ -986,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">Henüz buluşma hücresi yok — konum erişimi veya yakında köprü olan bir cihaz gerekiyor</string>
     <string name="bridge_people_section_title">Köprünün diğer ucunda</string>
     <string name="cd_bridge_scope_bridged">Köprülü: mesajlar mesh köprüsünün diğer ucundakilere de ulaşır</string>
-    <string name="cd_bridge_scope_nearby_only">Yalnızca yakındakiler: mesajlar yerel menzilde kalır</string>
-    <string name="bridge_scope_bridged_hint">Yakındakiler + internet</string>
-    <string name="bridge_scope_nearby_only">Yalnızca yakındakiler</string>
+    <string name="cd_bridge_scope_nearby_only">Yalnızca mesh: mesajlar yerel menzilde kalır</string>
+    <string name="bridge_scope_bridged_hint">Mesh + internet</string>
+    <string name="bridge_scope_nearby_only">Yalnızca mesh</string>
     <string name="cd_bridged_message">Mesh köprüsü üzerinden geldi</string>
     <string name="cd_bridged_peers">Köprünün diğer ucunda %1$d kişi</string>
 
@@ -1051,7 +1051,7 @@
     <string name="attach_camera">Kamera</string>
     <string name="cd_attach">Ekle</string>
     <string name="attachment_to">Alıcı: %1$s</string>
-    <string name="attachment_to_nearby">Yakındaki herkese</string>
+    <string name="attachment_to_nearby">Mesh ağındaki herkese</string>
     <string name="media_waiting_for">%1$s ile bağlantı kuruluyor…</string>
     <string name="media_not_sent">Gönderilemedi. Tekrar dene.</string>
     <string name="voice_seconds_left">%1$d sn kaldı</string>
@@ -1111,7 +1111,7 @@
     <string name="cmd_not_blocked">%1$s engelli değil</string>
     <string name="cmd_blocked_count">engellenen kişi sayısı: %1$d</string>
     <string name="favorite_removed_notice">Artık %1$s kişisinin favorilerinde değilsin. Birbirinizi yeniden favorilere ekleyene kadar Nostr mesajları duraklatıldı.</string>
-    <string name="media_error_unreachable">Gönderilmedi. Bu kişi yakında değil ve internetten ulaşılamıyor.</string>
+    <string name="media_error_unreachable">Gönderilmedi. Bu kişi mesh ağında değil ve internetten ulaşılamıyor.</string>
     <string name="media_error_busy">Gönderilmedi. Başka bir dosya hâlâ yolda. Birazdan tekrar dene.</string>
     <string name="media_error_too_large_nearby">Gönderilmedi. Bu dosya internet olmadan göndermek için çok büyük.</string>
     <string name="media_error_not_encrypted">Gönderilmedi. Karşı tarafın uygulaması şu anda şifreli dosya alamıyor.</string>
@@ -1126,17 +1126,17 @@
     <string name="cd_mention_person">%1$s kişisinden bahset</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Duyurular</string>
-    <string name="notices_channels_subtitle">Yakındakilere bir duyuru bırak</string>
+    <string name="notices_channels_subtitle">Mesh ağındakilere bir duyuru bırak</string>
     <string name="notices_composer_placeholder">Duyuru yaz</string>
     <string name="notices_empty_title">Henüz duyuru yok</string>
-    <string name="notices_empty_body">Duyuru, sen gittikten sonra da yakındaki herkes için kalır.</string>
+    <string name="notices_empty_body">Duyuru, sen gittikten sonra da mesh ağındaki herkes için kalır.</string>
     <string name="notices_replaces_oldest">Bu, en eski duyurunun yerini alacak.</string>
     <string name="notices_hide">Bu telefonda gizle</string>
     <string name="notices_delete_title">Duyuru silinsin mi?</string>
-    <string name="notices_delete_text">Yakındaki telefonlardan da kaldırılır. Diğerlerinden, yeniden kapsama girdiklerinde kaldırılır.</string>
+    <string name="notices_delete_text">Mesh ağındaki telefonlardan da kaldırılır. Diğerlerinden, yeniden kapsama girdiklerinde kaldırılır.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">Yakındakilerden %d duyuru</item>
-        <item quantity="other">Yakındakilerden %d duyuru</item>
+        <item quantity="one">Mesh ağındakilerden %d duyuru</item>
+        <item quantity="other">Mesh ağındakilerden %d duyuru</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1160,7 +1160,7 @@
     <string name="video_preparing">Video hazırlanıyor…</string>
     <string name="video_finishing">Tamamlanıyor…</string>
     <string name="video_mode_clip">VİDEO</string>
-    <string name="video_live_nobody_nearby">Yakında canlı izleyecek kimse yok. Bunun yerine bir klip kaydedilecek.</string>
+    <string name="video_live_nobody_nearby">Mesh ağında canlı izleyecek kimse yok. Bunun yerine bir klip kaydedilecek.</string>
     <string name="video_live_not_in_chat">Bu sohbette henüz canlı yayın yapılamıyor. Bunun yerine bir klip kaydedilecek.</string>
     <string name="video_live_busy">%1$s zaten mesh\'te canlı yayında</string>
     <string name="video_quality_low">Düşük</string>

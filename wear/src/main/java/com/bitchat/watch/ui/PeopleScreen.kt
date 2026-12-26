@@ -137,7 +137,7 @@ fun PeopleScreen(onOpenDm: (String) -> Unit, onEditNickname: () -> Unit) {
             if (peers.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        text = "No one nearby yet\nScanning…",
+                        text = "No one on the mesh yet\nScanning…",
                         style = ChatVisualTokens.SystemActionStyle,
                         color = palette.inkFaint,
                         textAlign = TextAlign.Center,
