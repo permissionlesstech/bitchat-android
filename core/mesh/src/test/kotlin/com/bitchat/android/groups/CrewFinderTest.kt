@@ -211,6 +211,15 @@ class CrewFinderTest {
     }
 
     @Test
+    fun `whoever wants to be found again right away is not skipped`() = runTest {
+        val phone = Phone(this, ada).apply { beFound(); finder.start() }
+        runCurrent()
+        phone.finder.askToForget(crewID)
+        phone.finder.sendBeacons(mapOf(crewID to CrewFinder.SHARE_KEEP_MINUTES))
+        assertEquals("a sender each", 3, phone.sent.map { it.second }.distinct().size)
+    }
+
+    @Test
     fun `sender and key change with the hour`() = runTest {
         val phone = Phone(this, ada).apply { beFound(); finder.start() }
         runCurrent()

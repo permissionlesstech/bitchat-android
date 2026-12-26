@@ -119,14 +119,16 @@ A device sends beacons for a crew in two cases:
 
 Neither needs a location. If the device has one that is at most 15 minutes old, it goes into the
 beacon. When the location is switched off or no longer permitted, it forgets the position at once and
-sends beacons without one. It reads its location for this at most every 5 minutes. The beacon that is due then waits up to
-10 seconds for it. If the position takes longer, another beacon follows as soon as it is there.
+sends beacons without one. It reads its location for this at most every 5 minutes. The beacon that is
+due then waits up to 10 seconds for it. If the position takes longer, another beacon follows as soon as
+it is there.
 
 The first beacon with a position after one without gets a **new sender ID**. Otherwise a helper that
 just reported this device would skip it.
 
 When the first ends, or a share that had to use beacons does, the device sends one beacon with
-`keep` = 0 under a **new sender ID**, so that helpers do not take it for one they just reported.
+`keep` = 0 under a **new sender ID**, so that helpers do not take it for one they just reported. That
+ID is used only once: if the member wants to be found again, the next beacon has another new one.
 
 A watch does exactly the same. The current watch app cannot upload or look up reports, but it learns
 from the beacons it hears.

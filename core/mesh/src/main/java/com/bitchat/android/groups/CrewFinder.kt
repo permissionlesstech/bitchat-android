@@ -112,6 +112,8 @@ class CrewFinder internal constructor(
     fun askToForget(conversationID: String) {
         senders.remove(conversationID)
         sendBeacon(conversationID, keepMinutes = 0)
+        // Used once: whoever wants to be found again soon would be taken for just reported as well.
+        senders.remove(conversationID)
     }
 
     private fun sendBeacon(conversationID: String, keepMinutes: Int) {
