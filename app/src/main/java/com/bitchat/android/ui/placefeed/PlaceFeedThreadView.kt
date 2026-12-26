@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -43,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
-import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperRuleLabel
@@ -54,7 +52,6 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import com.bitchat.android.ui.HeaderIconSize
 import com.bitchat.android.ui.lastShown
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -297,28 +294,6 @@ internal fun BackIcon(onBack: () -> Unit) {
     BackButton(
         onClick = onBack,
         modifier = Modifier.padding(start = 8.dp, end = 2.dp)
-    )
-}
-
-/**
- * A top-bar action: the Soft Paper icon button (a 40.dp paper circle with a [HeaderIconSize]
- * glyph inside a 48.dp touch target). [active] turns it to solid ink, for a mode that is on.
- */
-@Composable
-internal fun PlaceFeedTopBarAction(
-    imageVector: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    active: Boolean = false
-) {
-    PaperIconButton(
-        icon = imageVector,
-        contentDescription = description,
-        onClick = onClick,
-        modifier = modifier,
-        iconSize = HeaderIconSize,
-        filled = active
     )
 }
 

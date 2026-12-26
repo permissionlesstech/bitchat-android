@@ -1,6 +1,8 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.bridge.BridgedParticipant
+import com.bitchat.android.core.ui.component.sheet.HeaderFadeClearance
+import com.bitchat.android.core.ui.component.sheet.headerFade
 import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import com.bitchat.android.core.ui.component.paper.itemMotion
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
@@ -13,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import com.bitchat.android.model.BitchatMessage
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -66,13 +69,21 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.bitchat.android.services.ConversationStoreState
 
-private enum class NetworkNoticeKind { LOADING, ERROR, NO_RESULTS, EMPTY }
+internal enum class NetworkNoticeKind { LOADING, ERROR, NO_RESULTS, EMPTY }
+
+/** How long the page may take to find the people it was opened for. */
+private const val PEOPLE_WAIT_MS = 1_000L
 
 /** What [MeshPeerListSheet] lists. */
-private data class NetworkEntries(
+internal data class NetworkEntries(
+    /** False while some of the lists below are still empty only because they are being read. */
+    val isLoaded: Boolean,
     val hasNearbyCard: Boolean,
     val notice: NetworkNoticeKind?,
     val conversations: List<ConversationSummary>,
@@ -82,6 +93,21 @@ private data class NetworkEntries(
     val others: List<NetworkPerson>,
     val bridged: List<BridgedParticipant>
 ) {
+    /**
+     * Where the crowd begins: the heading above everyone we have neither a conversation with nor
+     * marked as a favorite. Null while nobody else is there, or while that is not known yet.
+     */
+    fun peopleIndex(): Int? {
+        val hasPeople = others.isNotEmpty() || bridged.isNotEmpty() ||
+            geohashPeople?.sections?.let { it.onLocation.isNotEmpty() || it.teleportedIn.isNotEmpty() } == true
+        if (!isLoaded || !hasPeople) return null
+        val search = 1
+        val nearbyCard = if (hasNearbyCard) 1 else 0
+        val noticeRow = if (notice != null) 1 else 0
+        val channelRows = if (channels.isEmpty()) 0 else channels.size + 1
+        return search + nearbyCard + noticeRow + conversations.size + favorites.size + channelRows
+    }
+
     /** Which items there are and in what order, whatever they show. */
     fun arrangement(): List<Any?> = buildList {
         add(hasNearbyCard)
@@ -107,7 +133,9 @@ fun MeshPeerListSheet(
     accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Opens at the people around instead of at the newest conversation. */
+    startsAtPeople: Boolean = false
 ) {
     if (!isPresented) return
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
@@ -162,6 +190,7 @@ fun MeshPeerListSheet(
         shownOthers.size + shownBridged.size + (shownGeohashPeople?.count ?: 0)
     val arranged = rememberArrangedItems(
         NetworkEntries(
+            isLoaded = people != null && storeState !is ConversationStoreState.Loading,
             hasNearbyCard = !isLocationChannel,
             notice = when {
                 conversations.isEmpty() && storeState is ConversationStoreState.Loading -> NetworkNoticeKind.LOADING
@@ -224,6 +253,17 @@ fun MeshPeerListSheet(
     }
 
     val listState = rememberLazyListState()
+    var hasFoundPeople by rememberSaveable { mutableStateOf(!startsAtPeople) }
+    LaunchedEffect(Unit) {
+        if (hasFoundPeople) return@LaunchedEffect
+        // They are loaded with the page. Whoever turns up later must not move what is being read.
+        withTimeoutOrNull(PEOPLE_WAIT_MS) {
+            snapshotFlow { arranged.current.peopleIndex() }
+                .filterNotNull()
+                .first()
+        }?.let { listState.scrollToItem(it) }
+        hasFoundPeople = true
+    }
     val isScrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
@@ -898,7 +938,7 @@ fun PrivateChatSheet(
                 }
                 val density = LocalDensity.current
                 ConversationScaffold(
-                    topContentPadding = headerHeight + ConversationHeaderFadeHeight,
+                    topContentPadding = headerHeight + HeaderFadeClearance,
                     modifier = Modifier.fillMaxSize(),
                     composer = {
                         Column {
@@ -1061,96 +1101,99 @@ fun PrivateChatSheet(
                 // Header. Built from the same tokens as the main chat header rather than a
                 // TopAppBar, so moving between the timeline and a conversation does not shift the
                 // bar's height, insets or type.
-                Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                    Column(Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
-                        Surface(color = palette.paper) {
-                            val isPage = LocalPresentation.current == Presentation.Page
-                            val dismiss = LocalSheetDismiss.current
-                            ConversationHeader(
-                                navigation = if (isPage) {
-                                    { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) }
-                                } else {
-                                    null
-                                },
-                                leading = conversationAvatar,
-                                title = titleText,
-                                subtitle = when {
-                                    group != null -> pluralStringResource(
-                                        R.plurals.group_member_count, group.members.size, group.members.size
-                                    )
-                                    isGroupConversation -> null
-                                    // The same words as on their profile.
-                                    else -> person.reachability
-                                },
-                                onTitleClick = {
-                                    focusManager.clearFocus()
-                                    onOpenInfo()
-                                },
-                                onTitleClickLabel = stringResource(
-                                    if (isGroupConversation) R.string.group_info else R.string.profile_title
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .headerFade(palette.paper)
+                        .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
+                ) {
+                    // Still a surface: a tap beside the buttons must not reach a message behind them.
+                    Surface(color = Color.Transparent) {
+                        val isPage = LocalPresentation.current == Presentation.Page
+                        val dismiss = LocalSheetDismiss.current
+                        ConversationHeader(
+                            navigation = if (isPage) {
+                                { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) }
+                            } else {
+                                null
+                            },
+                            leading = conversationAvatar,
+                            title = titleText,
+                            subtitle = when {
+                                group != null -> pluralStringResource(
+                                    R.plurals.group_member_count, group.members.size, group.members.size
                                 )
-                            ) {
-                                // The close button of a sheet follows.
-                                val gap = Modifier.padding(end = if (isPage) 0.dp else 2.dp)
-                                PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
-                                    ConversationHeaderAction(
-                                        onClick = { showCrewRadar = true },
-                                        contentDescription = stringResource(R.string.cd_crew_radar),
-                                        modifier = gap
-                                    ) {
-                                        // Red with a dot while someone asks for help.
-                                        val alerting = crewAlerts.isNotEmpty()
-                                        val tint by animatePaperColorAsState(
-                                            if (alerting) palette.accentRed else palette.ink,
-                                            tween(BitchatMotion.STANDARD_MS),
-                                            "crewRadarTint"
+                                isGroupConversation -> null
+                                // The same words as on their profile.
+                                else -> person.reachability
+                            },
+                            onTitleClick = {
+                                focusManager.clearFocus()
+                                onOpenInfo()
+                            },
+                            onTitleClickLabel = stringResource(
+                                if (isGroupConversation) R.string.group_info else R.string.profile_title
+                            )
+                        ) {
+                            // The close button of a sheet follows.
+                            val gap = Modifier.padding(end = if (isPage) 0.dp else 2.dp)
+                            PaperReveal(visible = group != null, style = PaperRevealStyle.Inline) {
+                                ConversationHeaderAction(
+                                    onClick = { showCrewRadar = true },
+                                    contentDescription = stringResource(R.string.cd_crew_radar),
+                                    modifier = gap
+                                ) {
+                                    // Red with a dot while someone asks for help.
+                                    val alerting = crewAlerts.isNotEmpty()
+                                    val tint by animatePaperColorAsState(
+                                        if (alerting) palette.accentRed else palette.ink,
+                                        tween(BitchatMotion.STANDARD_MS),
+                                        "crewRadarTint"
+                                    )
+                                    Box {
+                                        Icon(
+                                            imageVector = PaperIcons.Radar,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(HeaderIconSize),
+                                            tint = tint
                                         )
-                                        Box {
-                                            Icon(
-                                                imageVector = PaperIcons.Radar,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(HeaderIconSize),
-                                                tint = tint
-                                            )
-                                            PaperReveal(
-                                                visible = alerting,
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .offset(x = 3.dp, y = (-3).dp),
-                                                style = PaperRevealStyle.Overlay
-                                            ) {
-                                                PaperDot(color = palette.accentRed, size = 7.dp)
-                                            }
+                                        PaperReveal(
+                                            visible = alerting,
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 3.dp, y = (-3).dp),
+                                            style = PaperRevealStyle.Overlay
+                                        ) {
+                                            PaperDot(color = palette.accentRed, size = 7.dp)
                                         }
                                     }
                                 }
-                                // A chat is encrypted unless this says otherwise.
-                                PaperReveal(
-                                    visible = !isGroupConversation && person.hasFailedSession,
-                                    style = PaperRevealStyle.Inline
+                            }
+                            // A chat is encrypted unless this says otherwise.
+                            PaperReveal(
+                                visible = !isGroupConversation && person.hasFailedSession,
+                                style = PaperRevealStyle.Inline
+                            ) {
+                                ConversationHeaderAction(
+                                    onClick = { onShowSecurityVerification(peerID) },
+                                    contentDescription = stringResource(R.string.cd_handshake_failed),
+                                    modifier = gap
                                 ) {
-                                    ConversationHeaderAction(
-                                        onClick = { onShowSecurityVerification(peerID) },
-                                        contentDescription = stringResource(R.string.cd_handshake_failed),
-                                        modifier = gap
-                                    ) {
-                                        Icon(
-                                            imageVector = PaperIcons.LockOpen,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(HeaderIconSize),
-                                            tint = palette.accentRed
-                                        )
-                                    }
-                                }
-
-                                if (!isPage) {
-                                    CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
+                                    Icon(
+                                        imageVector = PaperIcons.LockOpen,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(HeaderIconSize),
+                                        tint = palette.accentRed
+                                    )
                                 }
                             }
+
+                            if (!isPage) {
+                                CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
+                            }
                         }
-                        CrewAlertBar(alerts = crewAlerts, onOpen = { showCrewRadar = true })
                     }
-                    ConversationHeaderFade()
+                    CrewAlertBar(alerts = crewAlerts, onOpen = { showCrewRadar = true })
                 }
 
                 ReactionPickerHost(

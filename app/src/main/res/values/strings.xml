@@ -395,8 +395,6 @@
     <string name="you">You</string>
     <string name="cd_teleported">Teleported</string>
     <string name="cd_open_location_channels">Open location and channel settings</string>
-    <string name="cd_connected_peers">Connected peers</string>
-    <string name="cd_geohash_participants">Geohash participants</string>
     <string name="cd_handshake_failed">Handshake failed</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -655,7 +653,6 @@
     <string name="place_feed_search">Search posts</string>
     <string name="place_feed_search_placeholder">Search posts or @names</string>
     <string name="place_feed_scope_live">nearby</string>
-    <string name="place_feed_scope_remote">teleported</string>
     <string name="place_feed_sort_latest">Latest</string>
     <string name="place_feed_sort_top">Top</string>
     <string name="place_feed_filter_all">All</string>

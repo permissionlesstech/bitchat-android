@@ -1,6 +1,10 @@
 package com.bitchat.watch.ui.media
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,18 +24,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,8 +46,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -57,19 +56,20 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.features.voice.resampleWave
-import com.bitchat.watch.ui.theme.ChatVisualTokens
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.watch.ui.WearReveal
 import com.bitchat.watch.ui.WearSwap
 import com.bitchat.watch.ui.roundFitSize
+import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.wearTween
-import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
-import kotlinx.coroutines.delay
 import java.io.File
+import kotlinx.coroutines.delay
 
 /**
  * Compact inline image thumbnail; tap opens the full-screen viewer.
@@ -144,7 +144,7 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                 )
             }
             Icon(
-                imageVector = Icons.Filled.Close,
+                imageVector = PaperIcons.Close,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier
@@ -162,7 +162,7 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
  */
 @Composable
 fun VoiceNoteItem(path: String, messageID: String? = null) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val context = LocalContext.current
     val liveIDs by com.bitchat.android.features.voice.LiveVoiceManager
         .getInstance(context).liveMessageIDs.collectAsState()
@@ -201,7 +201,7 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
         modifier = Modifier
             .padding(top = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.inputSurface)
+            .background(palette.card)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -209,8 +209,8 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
             Text(
                 text = "LIVE",
                 color = palette.accentOrange,
-                style = ChatVisualTokens.SystemActionStyle,
-                modifier = Modifier.padding(end = 4.dp)
+                style = ChatVisualTokens.TimestampStyle,
+                modifier = Modifier.padding(end = 6.dp)
             )
         }
         Box(
@@ -238,12 +238,12 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
                 .weight(1f)
                 .height(22.dp),
             activeColor = MaterialTheme.colorScheme.primary,
-            inactiveColor = palette.textTertiary.copy(alpha = 0.5f)
+            inactiveColor = palette.inkFaint.copy(alpha = 0.5f)
         )
         Text(
             text = formatDuration(if (playing) (durationMs * progress).toInt() else durationMs),
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
+            style = ChatVisualTokens.MonoValueStyle,
+            color = palette.inkFaint,
             modifier = Modifier.padding(start = 6.dp)
         )
     }
@@ -318,12 +318,12 @@ private fun WaveformCanvas(
  */
 @Composable
 fun FileMessageChip(name: String, sizeBytes: Long) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .padding(top = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.inputSurface)
+            .background(palette.card)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -337,8 +337,8 @@ fun FileMessageChip(name: String, sizeBytes: Long) {
             )
             Text(
                 text = formatSize(sizeBytes),
-                style = ChatVisualTokens.SystemActionStyle,
-                color = palette.textTertiary
+                style = ChatVisualTokens.TimestampStyle,
+                color = palette.inkFaint
             )
         }
     }

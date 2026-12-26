@@ -378,8 +378,6 @@
     <string name="you">你</string>
     <string name="cd_teleported">已瞬移</string>
     <string name="cd_open_location_channels">開啟位置和頻道設定</string>
-    <string name="cd_connected_peers">已連線的節點</string>
-    <string name="cd_geohash_participants">geohash 參與者</string>
     <string name="cd_handshake_failed">握手失敗</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -638,7 +636,6 @@
     <string name="place_feed_search">搜尋貼文</string>
     <string name="place_feed_search_placeholder">搜尋貼文或 @暱稱</string>
     <string name="place_feed_scope_live">附近</string>
-    <string name="place_feed_scope_remote">已瞬移</string>
     <string name="place_feed_sort_latest">最新</string>
     <string name="place_feed_sort_top">熱門</string>
     <string name="place_feed_filter_all">全部</string>

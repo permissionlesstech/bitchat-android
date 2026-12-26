@@ -396,8 +396,6 @@
     <string name="you">אני</string>
     <string name="cd_teleported">בטלפורט</string>
     <string name="cd_open_location_channels">פתיחת הגדרות מיקום וערוצים</string>
-    <string name="cd_connected_peers">עמיתים מחוברים</string>
-    <string name="cd_geohash_participants">משתתפי geohash</string>
     <string name="cd_handshake_failed">לחיצת היד נכשלה</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -656,7 +654,6 @@
     <string name="place_feed_search">חיפוש פוסטים</string>
     <string name="place_feed_search_placeholder">חיפוש פוסטים או @שמות</string>
     <string name="place_feed_scope_live">בסביבה</string>
-    <string name="place_feed_scope_remote">בטלפורט</string>
     <string name="place_feed_sort_latest">חדשים</string>
     <string name="place_feed_sort_top">מובילים</string>
     <string name="place_feed_filter_all">הכול</string>

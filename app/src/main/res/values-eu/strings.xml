@@ -387,8 +387,6 @@
     <string name="you">Zu</string>
     <string name="cd_teleported">Teleportatuta</string>
     <string name="cd_open_location_channels">Ireki kokapenaren eta kanalen ezarpenak</string>
-    <string name="cd_connected_peers">Konektatutako kideak</string>
-    <string name="cd_geohash_participants">Geohash parte-hartzaileak</string>
     <string name="cd_handshake_failed">Gako-trukeak huts egin du</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -647,7 +645,6 @@
     <string name="place_feed_search">Bilatu argitalpenak</string>
     <string name="place_feed_search_placeholder">Bilatu argitalpenak edo @izenak</string>
     <string name="place_feed_scope_live">inguruan</string>
-    <string name="place_feed_scope_remote">teleportatuta</string>
     <string name="place_feed_sort_latest">Berrienak</string>
     <string name="place_feed_sort_top">Onenak</string>
     <string name="place_feed_filter_all">Denak</string>

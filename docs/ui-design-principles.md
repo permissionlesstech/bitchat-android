@@ -57,7 +57,7 @@ words are the loudest thing. It ships in two styles, **Paper** and **Matrix**, e
 layouts are identical in all four; only tokens differ. Never write a hex value in a screen, and never
 branch on the mode: if two styles must differ, that is a token, or a material derived from the palette in
 one place (`WalkieDeckColors`). Fixed black and white are only for `Darkroom` and QR codes. The watch
-does not use this palette (section 9).
+has one theme, dark Paper on true black (section 9).
 
 The styles must be told apart at a glance. Paper is **stationery**: warm neutrals, ink-black actions,
 flat instruments, no glow, green only for success. Matrix is **lit hardware**: green actions, links
@@ -220,6 +220,7 @@ same thing a second time, put it in the kit.
 | Main action | `PaperButton` `Primary`: 48 pill, 22 at the sides, label up to 2 lines, `loading`. `compact` draws it 36 high |
 | Other actions | `Secondary` (1.5 outline), `Tonal` (in a card), `Text` ("Not now"), `Destructive` |
 | Icon action | `PaperIconButton`: 40 disc, glyph 19; `flat = true` inside a card or the composer; `filled` for the armed one |
+| Two or more actions of a header | `PaperIsland`: one 40 high pill, a 48 target for each, no line between them. `PaperIslandAction` is a glyph on it |
 | Way out | `BackButton` on a page, `CloseButton` on a sheet |
 | Settings, details | `PaperGroup` with `PaperRow`, `PaperToggleRow`, `PaperRowIcon`, `PaperDivider(startInset = PaperRowIconInset)` |
 | One of 2 to 5 short options | `PaperSegmented`: at least 40 high, the thumb slides in 180 |
@@ -253,9 +254,11 @@ bottom of a column. One primary per screen. If labels do not fit side by side, s
 
 ### Anatomy
 
-- **Header**: `PageHeaderHeight` 52, title 17/22, an optional second line in `bodySmall`, actions at the
-  end as discs. It is the same height on every page, so the way back never moves; only a chat's grows
-  with large text. It is solid `paper` over a 14 fade, without a line (`rememberTopBarAlpha`).
+- **Header**: `PageHeaderHeight` 52, title 17/22, an optional second line in `bodySmall`, one action at
+  the end as a disc, more joined on a `PaperIsland`. It is the same height on every page, so the way back never moves; only a chat's grows
+  with large text. Content fades out under it over 36, without a line. A chat runs on behind its
+  header, 95% covered at the title (`headerFade`), and rests 28 below it. A page ends at the header,
+  which shows its paper only while scrolled (`rememberTopBarAlpha`).
 - **Order of content**: what needs action now, the main thing, related things, settings, and what
   destroys last. Label a group only if the label says something its rows do not.
 - **Width**: at most 600, centred (`readableContentWidth()`).
@@ -475,8 +478,20 @@ shows, since the scene itself is silent for TalkBack. Skipping is always possibl
 
 ## 9. Watch
 
-- Its own theme: true black, `BitchatWearColorScheme`, Geist Mono for everything (body 13/17, time
-  10/12). No paper, no shadows, no light theme.
+- One theme: `WearPaperPalette`, the phone's dark Paper on a true black page. No Matrix, no light theme,
+  no shadows and no hairlines around cards. Take colours from `LocalPaperPalette`; Wear Material's
+  `primary` is ink, as on the phone.
+- Sans to read (`MessageBodyStyle` 14/18, names 13/15 SemiBold), mono for times, counts, durations and
+  codes (`TimestampStyle` 10/12, `MonoValueStyle` 12/16).
+- **No bubbles in a chat**: lines on black hold more. The name, its dot and the time stand above the first
+  message of a run (`MessageRuns`, the same rule as on the phone), the rest follow without them.
+- `PaperIcons` like the phone. Marks of 11 to 14 beside text come from `WearGlyphs`, with a heavier
+  stroke.
+- The app icon and the notification icon are the phone's BIT letters, ink on black, in the heavy cut of
+  `ic_notification`.
+- **Large areas stay dark at rest.** The walkie-talkie's key is a `card` disc, not a bright one, because
+  its screen stays on. Red fills it, and the microphone of a voice note, only while on air.
+- **Canceling takes the red away**: the disc empties around a large cross and the rest turns grey.
 - The same meaning of colours, the same people's hues and the same motion rule. Use `WearReveal`,
   `WearSwap` and `wearTween`, which respect the watch's reduced motion.
 - Use Wear Material: `TransformingLazyColumn`, `EdgeButton`, rows of equal height. Keep its shape-aware

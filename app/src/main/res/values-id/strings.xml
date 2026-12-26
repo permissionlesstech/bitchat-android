@@ -378,8 +378,6 @@
     <string name="you">Anda</string>
     <string name="cd_teleported">Teleportasi</string>
     <string name="cd_open_location_channels">Buka pengaturan lokasi dan channel</string>
-    <string name="cd_connected_peers">Peer yang terhubung</string>
-    <string name="cd_geohash_participants">Peserta geohash</string>
     <string name="cd_handshake_failed">Handshake gagal</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -638,7 +636,6 @@
     <string name="place_feed_search">Cari postingan</string>
     <string name="place_feed_search_placeholder">Cari postingan atau @nama</string>
     <string name="place_feed_scope_live">di sekitar</string>
-    <string name="place_feed_scope_remote">teleportasi</string>
     <string name="place_feed_sort_latest">Terbaru</string>
     <string name="place_feed_sort_top">Teratas</string>
     <string name="place_feed_filter_all">Semua</string>

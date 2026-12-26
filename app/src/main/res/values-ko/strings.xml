@@ -378,8 +378,6 @@
     <string name="you">나</string>
     <string name="cd_teleported">텔레포트함</string>
     <string name="cd_open_location_channels">위치 및 채널 설정 열기</string>
-    <string name="cd_connected_peers">연결된 피어</string>
-    <string name="cd_geohash_participants">geohash 참여자</string>
     <string name="cd_handshake_failed">핸드셰이크 실패</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -638,7 +636,6 @@
     <string name="place_feed_search">게시물 검색</string>
     <string name="place_feed_search_placeholder">게시물 또는 @이름 검색</string>
     <string name="place_feed_scope_live">근처</string>
-    <string name="place_feed_scope_remote">텔레포트함</string>
     <string name="place_feed_sort_latest">최신순</string>
     <string name="place_feed_sort_top">인기순</string>
     <string name="place_feed_filter_all">전체</string>

@@ -396,8 +396,6 @@
     <string name="you">Tú</string>
     <string name="cd_teleported">Teletransportado</string>
     <string name="cd_open_location_channels">Abrir ajustes de ubicación y canales</string>
-    <string name="cd_connected_peers">Pares conectados</string>
-    <string name="cd_geohash_participants">Participantes geohash</string>
     <string name="cd_handshake_failed">Negociación fallida</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -656,7 +654,6 @@
     <string name="place_feed_search">Buscar publicaciones</string>
     <string name="place_feed_search_placeholder">Buscar publicaciones o @nombres</string>
     <string name="place_feed_scope_live">cerca</string>
-    <string name="place_feed_scope_remote">por teletransporte</string>
     <string name="place_feed_sort_latest">Recientes</string>
     <string name="place_feed_sort_top">Populares</string>
     <string name="place_feed_filter_all">Todas</string>
