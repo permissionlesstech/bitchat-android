@@ -160,17 +160,11 @@ fun TextInputScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RoundActionButton(
+            val dictates = remember(context) { canDictate(context.packageManager) }
+            if (dictates) RoundActionButton(
                 onClick = {
-                    dictationLauncher.launch(
-                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(
-                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                            )
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak")
-                        }
-                    )
+                    // The recognizer can be removed or disabled while this screen is open.
+                    runCatching { dictationLauncher.launch(dictationIntent()) }
                 },
                 container = palette.inputButton,
             ) {
