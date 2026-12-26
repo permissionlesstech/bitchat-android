@@ -20,7 +20,7 @@ class ConversationAliasResolverTest {
     fun setUp() {
         AppStateStore.clear()
         scope = CoroutineScope(SupervisorJob())
-        state = ChatState(scope, AppStateStore)
+        state = ChatState(scope)
     }
 
     @After

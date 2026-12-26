@@ -25,7 +25,6 @@ import com.bitchat.android.services.routing.MessageRouterAccess
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.FavoritesAccess
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.conversations.AppStateStore
 import dagger.Lazy
 import dagger.Module
 import dagger.Provides
@@ -45,8 +44,8 @@ object ChatSessionModule {
 
     @Provides
     @ActivityRetainedScoped
-    fun provideChatState(sessionScope: ChatSessionScope, appStateStore: AppStateStore): ChatState =
-        ChatState(scope = sessionScope.scope, appStateStore = appStateStore)
+    fun provideChatState(sessionScope: ChatSessionScope): ChatState =
+        ChatState(scope = sessionScope.scope)
 
     @Provides
     @ActivityRetainedScoped
@@ -60,8 +59,8 @@ object ChatSessionModule {
 
     @Provides
     @ActivityRetainedScoped
-    fun provideMessageManager(state: ChatState, appStateStore: AppStateStore): MessageManager =
-        MessageManager(state, appStateStore)
+    fun provideMessageManager(state: ChatState): MessageManager =
+        MessageManager(state)
 
     @Provides
     @ActivityRetainedScoped
@@ -170,8 +169,7 @@ object ChatSessionModule {
         state: ChatState,
         notificationManager: NotificationManager,
         messageManager: MessageManager,
-        favoritesAccess: FavoritesAccess,
-        appStateStore: AppStateStore
+        favoritesAccess: FavoritesAccess
     ): VerificationHandler = VerificationHandler(
         context = context,
         scope = sessionScope.scope,
@@ -180,8 +178,7 @@ object ChatSessionModule {
         state = state,
         notificationManager = notificationManager,
         messageManager = messageManager,
-        favoritesAccess = favoritesAccess,
-        appStateStore = appStateStore
+        favoritesAccess = favoritesAccess
     )
 
     @Provides
@@ -193,7 +190,6 @@ object ChatSessionModule {
         channelManager: ChannelManager,
         sessionScope: ChatSessionScope,
         remoteMediaService: RemoteMediaService,
-        appStateStore: AppStateStore,
         meshAccess: MeshAccess
     ): MediaSendingManager = MediaSendingManager(
         state = state,
@@ -201,7 +197,6 @@ object ChatSessionModule {
         channelManager = channelManager,
         scope = sessionScope.scope,
         internetMedia = remoteMediaService,
-        appStateStore = appStateStore,
         getString = application.appStrings()::get,
         getMeshService = { meshAccess.unified }
     )
@@ -218,7 +213,6 @@ object ChatSessionModule {
         sessionScope: ChatSessionScope,
         meshAccess: MeshAccess,
         routerAccess: MessageRouterAccess,
-        appStateStore: AppStateStore,
         seenMessageStore: SeenMessageStore
     ): MeshDelegateHandler = MeshDelegateHandler(
         state = state,
@@ -232,7 +226,6 @@ object ChatSessionModule {
         getMeshService = { meshAccess.unified },
         strings = application.appStrings(),
         routerAccess = routerAccess,
-        appStateStore = appStateStore,
         markMessageReadLocally = { messageID ->
             seenMessageStore.markReadLocally(messageID)
         }

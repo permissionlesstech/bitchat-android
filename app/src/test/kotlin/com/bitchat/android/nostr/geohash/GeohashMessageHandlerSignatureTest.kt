@@ -44,9 +44,9 @@ class GeohashMessageHandlerSignatureTest {
     @Before
     fun setup() {
         com.bitchat.android.conversations.AppStateStore.clear()
-        chatState = ChatState(scope = testScope, appStateStore = AppStateStore)
+        chatState = ChatState(scope = testScope)
         dataManager = DataManager(context = application)
-        messageManager = MessageManager(state = chatState, appStateStore = AppStateStore)
+        messageManager = MessageManager(state = chatState)
         repo = GeohashRepository(application, chatState, dataManager, testScope)
         handler = GeohashMessageHandler(
             application = application,

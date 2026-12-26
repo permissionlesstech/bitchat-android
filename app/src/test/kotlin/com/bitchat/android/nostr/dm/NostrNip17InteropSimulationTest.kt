@@ -152,7 +152,7 @@ class NostrNip17InteropSimulationTest {
             dispatcher = Dispatchers.Unconfined
         )
 
-        val state = ChatState(scope, AppStateStore).apply { setNickname("AndroidUser") }
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
         val dataManager = DataManager(app)
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasDelivered(any())).thenReturn(false)
@@ -163,7 +163,7 @@ class NostrNip17InteropSimulationTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state, AppStateStore),
+                messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
@@ -319,7 +319,7 @@ class NostrNip17InteropSimulationTest {
             dispatcher = Dispatchers.Unconfined
         )
 
-        val state = ChatState(scope, AppStateStore).apply { setNickname("AndroidUser") }
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
         val dataManager = DataManager(app)
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasDelivered(any())).thenReturn(false)
@@ -331,7 +331,7 @@ class NostrNip17InteropSimulationTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state, AppStateStore),
+                messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
@@ -439,7 +439,7 @@ class NostrNip17InteropSimulationTest {
             dispatcher = Dispatchers.Unconfined
         )
 
-        val state = ChatState(scope, AppStateStore).apply { setNickname("GeoUser") }
+        val state = ChatState(scope).apply { setNickname("GeoUser") }
         val dataManager = DataManager(app)
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasDelivered(any())).thenReturn(true)
@@ -450,7 +450,7 @@ class NostrNip17InteropSimulationTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state, AppStateStore),
+                messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
@@ -503,14 +503,14 @@ class NostrNip17InteropSimulationTest {
         val sender = NostrIdentity.generate()
         val nowSec = System.currentTimeMillis() / 1000L
 
-        val state = ChatState(scope, AppStateStore).apply { setNickname("AndroidUser") }
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
         val dataManager = DataManager(app)
         val handler = NostrDirectMessageHandler(
             application = app,
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state, AppStateStore),
+                messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
@@ -608,7 +608,7 @@ class NostrNip17InteropSimulationTest {
             accountInboxEventSender = { _, _ -> },
             dispatcher = Dispatchers.Unconfined
         )
-        val state = ChatState(scope, AppStateStore).apply { setNickname("AndroidUser") }
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
         val dataManager = DataManager(app)
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
@@ -617,7 +617,7 @@ class NostrNip17InteropSimulationTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state, AppStateStore),
+                messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate> {
                     on { getMyPeerID() } doReturn "1122334455667788"
@@ -687,7 +687,7 @@ class NostrNip17InteropSimulationTest {
             accountInboxEventSender = { _, _ -> },
             dispatcher = Dispatchers.Unconfined
         )
-        val state = ChatState(scope, AppStateStore).apply { setNickname("AndroidUser") }
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
         val dataManager = DataManager(app)
         val seenStore = mock<SeenMessageStore>()
         whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
@@ -696,7 +696,7 @@ class NostrNip17InteropSimulationTest {
             state = state,
             privateChatManager = PrivateChatManager(
                 state = state,
-                messageManager = MessageManager(state, AppStateStore),
+                messageManager = MessageManager(state),
                 dataManager = dataManager,
                 noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                 routerAccess = MessageRouterAccess(app),
@@ -920,7 +920,7 @@ class NostrNip17InteropSimulationTest {
             )
 
             // Peer sends a plain NIP-17 message from an external client -> mode switches to STANDARD_NIP17_PLAINTEXT.
-            val state = ChatState(scope, AppStateStore).apply { setNickname("AndroidUser") }
+            val state = ChatState(scope).apply { setNickname("AndroidUser") }
             val dataManager = DataManager(app)
             val seenStore = mock<SeenMessageStore>()
             whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
@@ -929,7 +929,7 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 privateChatManager = PrivateChatManager(
                     state = state,
-                    messageManager = MessageManager(state, AppStateStore),
+                    messageManager = MessageManager(state),
                     dataManager = dataManager,
                     noiseSessionDelegate = mock<NoiseSessionDelegate>(),
                     routerAccess = MessageRouterAccess(app),

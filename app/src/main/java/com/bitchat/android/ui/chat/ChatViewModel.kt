@@ -87,7 +87,6 @@ class ChatViewModel @Inject constructor(
     private val bridgeRuntime: BridgeRuntime,
     private val panicClear: PanicClear,
     private val meshAccess: MeshAccess,
-    private val appStateStore: AppStateStore,
     private val liveMediaRoutes: LiveMediaRoutes,
     private val voiceNoteSender: VoiceNoteSender,
     private val mentionCandidates: MentionCandidates,
@@ -116,7 +115,7 @@ class ChatViewModel @Inject constructor(
     val privateChats: StateFlow<Map<String, List<BitchatMessage>>> = state.privateChats
     val selectedPrivateChatPeer: StateFlow<String?> = state.selectedPrivateChatPeer
     val unreadPrivateMessages: StateFlow<Set<String>> = state.unreadPrivateMessages
-    internal val conversationStoreState = appStateStore.conversationStoreState
+    internal val conversationStoreState = AppStateStore.conversationStoreState
     internal val conversations: StateFlow<List<ConversationSummary>> = conversationDirectory.conversations
     val groups: StateFlow<List<BitchatGroup>> = groupChatSession.groups
     val joinedChannels: StateFlow<Set<String>> = state.joinedChannels
@@ -446,7 +445,7 @@ class ChatViewModel @Inject constructor(
     /** The photos, videos and files of a private chat that are on this phone, the latest first. */
     internal suspend fun sharedMedia(conversationID: String): List<SharedMediaItem> =
         withContext(Dispatchers.IO) {
-            sharedMediaIn(appStateStore.privatePhotosAndFiles(conversationID), ::isOwnMessage).mapNotNull { item ->
+            sharedMediaIn(AppStateStore.privatePhotosAndFiles(conversationID), ::isOwnMessage).mapNotNull { item ->
                 val file = File(item.path)
                 if (file.isFile) item.copy(size = file.length()) else null
             }

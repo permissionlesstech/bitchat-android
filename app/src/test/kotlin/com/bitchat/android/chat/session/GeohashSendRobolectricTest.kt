@@ -53,7 +53,7 @@ class GeohashSendRobolectricTest {
     private val application: Application = RuntimeEnvironment.getApplication()
     private val place = GeohashChannel(GeohashChannelLevel.CITY, "s0000")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private val state = ChatState(scope, AppStateStore)
+    private val state = ChatState(scope)
     private val selected = MutableStateFlow<ChannelID>(ChannelID.Location(place))
     private val locations: LocationChannelManager = mock()
     private val relays: NostrRelayManager = mock()
@@ -74,7 +74,7 @@ class GeohashSendRobolectricTest {
         session = GeohashSession(
             application = application,
             state = state,
-            messageManager = MessageManager(state, AppStateStore),
+            messageManager = MessageManager(state),
             dataManager = DataManager(application),
             notificationManager = mock(),
             channelManager = mock(),

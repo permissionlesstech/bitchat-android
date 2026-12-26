@@ -38,8 +38,8 @@ class MessageSenderTest {
     private val place = GeohashChannel(GeohashChannelLevel.CITY, "s0000")
     private val composer = "timeline:geo:s0000"
     private val scope = TestScope()
-    private val state = ChatState(scope, AppStateStore)
-    private val messageManager = MessageManager(state, AppStateStore)
+    private val state = ChatState(scope)
+    private val messageManager = MessageManager(state)
     private val geohashSession: GeohashSession = mock()
     private val mesh: MeshService = mock()
     private lateinit var sender: MessageSender

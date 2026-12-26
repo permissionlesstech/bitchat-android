@@ -49,8 +49,8 @@ class PasswordProtectedChannelRobolectricTest {
     private val channel = "#synthetic-channel"
     private val myPeerID = "0011223344556677"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private val state = ChatState(scope, AppStateStore)
-    private val messages = MessageManager(state, AppStateStore)
+    private val state = ChatState(scope)
+    private val messages = MessageManager(state)
     private val mesh: MeshService = mock { on { myPeerID } doReturn myPeerID }
     private val forwarded = mutableListOf<Pair<String, String?>>()
     private lateinit var channels: ChannelManager
@@ -159,7 +159,6 @@ class PasswordProtectedChannelRobolectricTest {
                 channels,
                 scope,
                 internetMedia = mock(),
-                appStateStore = AppStateStore,
                 mediaWorkDispatcher = Dispatchers.Unconfined,
                 getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
                 getMeshService = { mesh }

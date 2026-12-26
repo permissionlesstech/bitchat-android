@@ -92,7 +92,6 @@ class ConversationDirectory @Inject constructor(
     private val meshAccess: MeshAccess,
     private val routerAccess: MessageRouterAccess,
     private val favoritesAccess: FavoritesAccess,
-    private val appStateStore: AppStateStore,
     private val sessionScope: ChatSessionScope
 ) {
     companion object {
@@ -135,7 +134,7 @@ class ConversationDirectory @Inject constructor(
         conversationPresencePeers,
         state.peerNicknames,
         conversationIdentitySignals,
-        appStateStore.privateConversationDisplayNames
+        AppStateStore.privateConversationDisplayNames
     ) { connectedPeerIDs, peerNicknames, geohashNames, persistedDisplayNames ->
         ConversationLiveIdentityState(
             connectedPeerIDs = connectedPeerIDs,
@@ -150,7 +149,7 @@ class ConversationDirectory @Inject constructor(
         state.unreadPrivateMessages,
         state.privateChats,
         conversationLiveIdentityState,
-        appStateStore.unreadPrivateMessageCounts
+        AppStateStore.unreadPrivateMessageCounts
     ) { unreadConversationIDs, chats, liveIdentity, unreadCounts ->
         val connectedPeerByIdentity = buildMap {
             liveIdentity.connectedPeerIDs.forEach { peerID ->
@@ -171,7 +170,7 @@ class ConversationDirectory @Inject constructor(
             myPeerID = meshAccess.myPeerID,
             canonicalize = ContactDirectory::canonicalConversationId,
             isMessageRead = { message ->
-                appStateStore.isPrivateMessageRead(message.id) ||
+                AppStateStore.isPrivateMessageRead(message.id) ||
                     seenMessageStore.hasBeenReadLocally(message.id)
             },
             persistedUnreadCounts = unreadCounts,
@@ -239,7 +238,7 @@ class ConversationDirectory @Inject constructor(
         ),
         state.unreadPrivateMessages,
         state.privateChats,
-        appStateStore.unreadPrivateMessageCounts
+        AppStateStore.unreadPrivateMessageCounts
     ) { (groups, newGroupIDs, addedAtMs, crewPins), unreadIDs, chats, unreadCounts ->
         buildGroupConversationSummaries(
             groups = groups,
@@ -357,7 +356,7 @@ class ConversationDirectory @Inject constructor(
                 )
             }.collect { connectedNames ->
                 conversationListPreferences.canonicalizeAliases()
-                appStateStore.updatePrivateConversationDisplayNames(connectedNames)
+                AppStateStore.updatePrivateConversationDisplayNames(connectedNames)
             }
         }
     }
@@ -379,7 +378,7 @@ class ConversationDirectory @Inject constructor(
         if (!takeDeletionNotice(notice)) return
         scope.launch {
             if (!restoreDeletedConversation(notice.deletion)) {
-                appStateStore.finishConversationDeletion(notice.deletion)
+                AppStateStore.finishConversationDeletion(notice.deletion)
                 showDeletionNotice(ConversationDeletionNotice.RestoreFailed)
             }
         }
@@ -389,7 +388,7 @@ class ConversationDirectory @Inject constructor(
     internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) {
         if (!takeDeletionNotice(notice)) return
         if (notice is ConversationDeletionNotice.Deleted) {
-            appStateStore.finishConversationDeletion(notice.deletion)
+            AppStateStore.finishConversationDeletion(notice.deletion)
         }
     }
 
@@ -438,7 +437,7 @@ class ConversationDirectory @Inject constructor(
             canonicalize = ContactDirectory::canonicalConversationId
         )
         val deletion = withContext(Dispatchers.IO) {
-            appStateStore.deletePrivateConversationAndWait(canonicalID)
+            AppStateStore.deletePrivateConversationAndWait(canonicalID)
         }?.copy(
             wasPinned = wasPinned,
             wasMuted = wasMuted,
@@ -455,7 +454,7 @@ class ConversationDirectory @Inject constructor(
         conversationListPreferences.removeConversation(canonicalID)
 
         state.setPrivateChats(
-            ContactDirectory.canonicalizePrivateChats(appStateStore.privateMessages.value)
+            ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
         )
         state.setUnreadPrivateMessages(
             state.getUnreadPrivateMessagesValue() - unreadAliases
@@ -479,7 +478,7 @@ class ConversationDirectory @Inject constructor(
 
     private suspend fun restoreDeletedConversation(deletion: DeletedPrivateConversation): Boolean {
         val restored = withContext(Dispatchers.IO) {
-            appStateStore.restoreDeletedConversation(deletion)
+            AppStateStore.restoreDeletedConversation(deletion)
         }
         if (!restored) return false
         if (deletion.wasPinned != conversationListPreferences.isPinned(deletion.conversationID)) {
@@ -492,7 +491,7 @@ class ConversationDirectory @Inject constructor(
             conversationListPreferences.setDraft(deletion.conversationID, it)
         }
         state.setPrivateChats(
-            ContactDirectory.canonicalizePrivateChats(appStateStore.privateMessages.value)
+            ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
         )
         if (deletion.unreadMessageCount > 0) {
             state.setUnreadPrivateMessages(
@@ -506,7 +505,7 @@ class ConversationDirectory @Inject constructor(
         val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
         if (isRead && GroupIds.isGroup(canonicalID)) groupRuntime.markSeen(canonicalID)
         val updated = withContext(Dispatchers.IO) {
-            appStateStore.setPrivateConversationRead(canonicalID, isRead)
+            AppStateStore.setPrivateConversationRead(canonicalID, isRead)
         }
         if (!updated) return false
         state.setUnreadPrivateMessages(

@@ -14,8 +14,7 @@ import java.util.Collections
  * Handles all message-related operations including deduplication and organization
  */
 class MessageManager(
-    private val state: ChatState,
-    private val appStateStore: AppStateStore
+    private val state: ChatState
 ) {
     private val mentionRegex = Regex("@([a-zA-Z0-9_]+)")
     
@@ -25,8 +24,8 @@ class MessageManager(
     // MARK: - Public Message Management
     
     fun addMessage(message: BitchatMessage) {
-        appStateStore.addPublicMessage(message)
-        state.setMessages(appStateStore.publicMessages.value)
+        AppStateStore.addPublicMessage(message)
+        state.setMessages(AppStateStore.publicMessages.value)
     }
 
     // Log a system message into the main chat (visible to user)
@@ -55,22 +54,22 @@ class MessageManager(
     }
 
     fun clearMessages() {
-        appStateStore.clearPublicTimelines()
+        AppStateStore.clearPublicTimelines()
         state.setMessages(emptyList())
         state.setChannelMessages(emptyMap())
     }
 
     /** `/clear` on mesh. Does not drop joined channel timelines. */
     fun clearMeshTimeline() {
-        appStateStore.clearPublicMessages()
+        AppStateStore.clearPublicMessages()
         state.setMessages(emptyList())
     }
     
     // MARK: - Channel Message Management
     
     fun addChannelMessage(channel: String, message: BitchatMessage) {
-        appStateStore.addChannelMessage(channel, message)
-        state.setChannelMessages(appStateStore.channelMessages.value)
+        AppStateStore.addChannelMessage(channel, message)
+        state.setChannelMessages(AppStateStore.channelMessages.value)
         
         // Update unread count if not currently viewing this channel
         // Consider both classic channels (state.currentChannel) and geohash location channel selection
@@ -91,19 +90,19 @@ class MessageManager(
     }
     
     fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
-        appStateStore.setChannelMessageWireID(channel, messageID, wireMessageID)
-        state.setChannelMessages(appStateStore.channelMessages.value)
+        AppStateStore.setChannelMessageWireID(channel, messageID, wireMessageID)
+        state.setChannelMessages(AppStateStore.channelMessages.value)
     }
 
     fun clearChannelMessages(channel: String) {
-        appStateStore.clearChannelMessages(channel)
-        state.setChannelMessages(appStateStore.channelMessages.value)
+        AppStateStore.clearChannelMessages(channel)
+        state.setChannelMessages(AppStateStore.channelMessages.value)
         clearChannelUnreadCount(channel)
     }
     
     fun removeChannelMessages(channel: String) {
-        appStateStore.clearChannelMessages(channel, remove = true)
-        state.setChannelMessages(appStateStore.channelMessages.value)
+        AppStateStore.clearChannelMessages(channel, remove = true)
+        state.setChannelMessages(AppStateStore.channelMessages.value)
         
         val updatedUnread = state.getUnreadChannelMessagesValue().toMutableMap()
         updatedUnread.remove(channel)
@@ -121,7 +120,7 @@ class MessageManager(
     fun addPrivateMessage(peerID: String, message: BitchatMessage) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
-            appStateStore.addPrivateMessage(
+            AppStateStore.addPrivateMessage(
                 conversationID,
                 message
             )
@@ -145,7 +144,7 @@ class MessageManager(
     ): Boolean {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
-            appStateStore.addPrivateMessageDurably(
+            AppStateStore.addPrivateMessageDurably(
                 peerID = conversationID,
                 msg = message,
                 forceRead = forceRead
@@ -192,7 +191,7 @@ class MessageManager(
     fun addPrivateMessageNoUnread(peerID: String, message: BitchatMessage) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         val accepted = try {
-            appStateStore.addPrivateMessage(
+            AppStateStore.addPrivateMessage(
                 peerID = conversationID,
                 msg = message,
                 forceRead = true
@@ -206,7 +205,7 @@ class MessageManager(
     
     fun clearPrivateMessages(peerID: String) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
-        appStateStore.deletePrivateConversation(conversationID)
+        AppStateStore.deletePrivateConversation(conversationID)
         val updatedChats = state.getPrivateChatsValue().toMutableMap()
         updatedChats.keys.removeAll { key ->
             ContactDirectory.canonicalConversationId(key)
@@ -292,11 +291,11 @@ class MessageManager(
 
     /** Like [AppStateStore.claimFailedPrivateMessage], and shows it. */
     fun claimFailedPrivateMessage(messageID: String): Boolean {
-        if (!appStateStore.claimFailedPrivateMessage(messageID)) return false
+        if (!AppStateStore.claimFailedPrivateMessage(messageID)) return false
         // Taken from the store as a whole: later updates are only stored if they change what the
         // screen has, so it must not lag behind.
         state.setPrivateChats(
-            ContactDirectory.canonicalizePrivateChats(appStateStore.privateMessages.value)
+            ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
         )
         return true
     }
@@ -324,7 +323,7 @@ class MessageManager(
         if (updated) {
             state.setPrivateChats(updatedPrivateChats)
             // Keep process-wide store in sync to prevent snapshot overwrites resetting status
-            try { appStateStore.updatePrivateMessageStatus(messageID, status) } catch (_: Exception) { }
+            try { AppStateStore.updatePrivateMessageStatus(messageID, status) } catch (_: Exception) { }
         }
         
         // Update in main messages
@@ -337,7 +336,7 @@ class MessageManager(
                 updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                 state.setMessages(updatedMessages)
                 // The store too, or the next message to arrive would bring the old status back.
-                appStateStore.setTimelineMessageStatus(messageID, finalStatus)
+                AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
             }
         }
 
@@ -354,7 +353,7 @@ class MessageManager(
                     channelMessagesList[channelMessageIndex] = channelMessagesList[channelMessageIndex].copy(deliveryStatus = finalStatus)
                     updatedChannelMessages[channel] = channelMessagesList
                     channelUpdated = true
-                    appStateStore.setTimelineMessageStatus(messageID, finalStatus)
+                    AppStateStore.setTimelineMessageStatus(messageID, finalStatus)
                 }
             }
         }
@@ -365,20 +364,20 @@ class MessageManager(
 
     // Drop a blocked sender's messages from every geohash timeline
     fun removeGeohashMessagesFromSender(pubkeyHex: String) {
-        appStateStore.removeGeohashMessagesFromSender(pubkeyHex)
-        state.setChannelMessages(appStateStore.channelMessages.value)
+        AppStateStore.removeGeohashMessagesFromSender(pubkeyHex)
+        state.setChannelMessages(AppStateStore.channelMessages.value)
     }
 
     // Drop a blocked sender's bridged messages from the public #mesh timeline
     fun removeBridgedMessagesFromSender(pubkeyHex: String) {
-        appStateStore.removeBridgedMessagesFromSender(pubkeyHex)
-        state.setMessages(appStateStore.publicMessages.value)
+        AppStateStore.removeBridgedMessagesFromSender(pubkeyHex)
+        state.setMessages(AppStateStore.publicMessages.value)
     }
 
     /** Drop what people who are blocked by now said in the public #mesh timeline. */
     fun removeBlockedPublicMessages() {
-        appStateStore.forgetBlockedPublicMessages()
-        state.setMessages(appStateStore.publicMessages.value)
+        AppStateStore.forgetBlockedPublicMessages()
+        state.setMessages(AppStateStore.publicMessages.value)
     }
 
     // Remove a message from all locations (main timeline, private chats, channels)
@@ -390,7 +389,7 @@ class MessageManager(
             if (idx >= 0) {
                 list.removeAt(idx)
                 state.setMessages(list)
-                appStateStore.removePublicMessage(messageID)
+                AppStateStore.removePublicMessage(messageID)
             }
         }
         // Private chats
@@ -408,7 +407,7 @@ class MessageManager(
             }
             if (changed) {
                 state.setPrivateChats(chats.filterValues { it.isNotEmpty() })
-                appStateStore.removePrivateMessage(messageID)
+                AppStateStore.removePrivateMessage(messageID)
             }
         }
         // Channels
@@ -426,7 +425,7 @@ class MessageManager(
             }
             if (changed) {
                 state.setChannelMessages(chans)
-                appStateStore.removeChannelMessage(messageID)
+                AppStateStore.removeChannelMessage(messageID)
             }
         }
     }

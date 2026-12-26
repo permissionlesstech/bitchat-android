@@ -6,7 +6,6 @@ import com.bitchat.android.chat.ChatState
 import com.bitchat.android.nostr.protocol.NostrEvent
 import com.bitchat.android.nostr.protocol.NostrIdentity
 import com.bitchat.android.nostr.protocol.NostrKind
-import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.drop
@@ -30,7 +29,7 @@ class GeohashPresenceBurstTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val dispatcher = StandardTestDispatcher()
     private val scope = TestScope(dispatcher)
-    private val state = ChatState(scope, AppStateStore)
+    private val state = ChatState(scope)
     private val dataManager = DataManager(application)
     private val repo = GeohashRepository(application, state, dataManager, scope)
     private val handler = GeohashMessageHandler(

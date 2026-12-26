@@ -32,7 +32,6 @@ class PrivateChatSession @Inject constructor(
     private val geohashSession: GeohashSession,
     private val groupRuntime: GroupRuntime,
     private val meshAccess: MeshAccess,
-    private val appStateStore: AppStateStore,
     private val sessionScope: ChatSessionScope
 ) {
     private companion object {
@@ -76,7 +75,7 @@ class PrivateChatSession @Inject constructor(
     init {
         closeChatsOfDepartedGroups()
         sessionScope.addOnCleared {
-            appStateStore.setSelectedPrivateChatPeer(null)
+            AppStateStore.setSelectedPrivateChatPeer(null)
         }
     }
 
@@ -113,7 +112,7 @@ class PrivateChatSession @Inject constructor(
         pendingOpen = request
         sessionScope.scope.launch {
             val history = async(Dispatchers.IO) {
-                appStateStore.loadPrivateConversationHistory(conversationID)
+                AppStateStore.loadPrivateConversationHistory(conversationID)
             }
             historyRead = HistoryRead(conversationID, history)
             history.invokeOnCompletion { if (historyRead?.result === history) historyRead = null }
@@ -129,7 +128,7 @@ class PrivateChatSession @Inject constructor(
             }
             if (loaded) {
                 state.setPrivateChats(
-                    ContactDirectory.canonicalizePrivateChats(appStateStore.privateMessages.value)
+                    ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
                 )
                 _loadedConversationID.value = conversationID
             }
@@ -168,7 +167,7 @@ class PrivateChatSession @Inject constructor(
         }
         if (!isActive) {
             forgetLoaded(conversationID)
-            appStateStore.releasePrivateConversationHistory(conversationID)
+            AppStateStore.releasePrivateConversationHistory(conversationID)
         }
     }
 
@@ -243,7 +242,7 @@ class PrivateChatSession @Inject constructor(
             // Reading decrypts every message, which takes a moment in a long chat: once is enough.
             val alreadyRead = _loadedConversationID.value?.let { isSameConversation(it, canonicalID) } == true ||
                 historyRead?.takeIf { isSameConversation(it.conversationID, canonicalID) }?.result?.await() == true
-            if (!alreadyRead) appStateStore.loadPrivateConversationHistory(canonicalID)
+            if (!alreadyRead) AppStateStore.loadPrivateConversationHistory(canonicalID)
             val aliases = matchingUnreadAliases(
                 unreadConversationIDs = state.getUnreadPrivateMessagesValue(),
                 canonicalConversationID = canonicalID,
@@ -257,7 +256,7 @@ class PrivateChatSession @Inject constructor(
                 false to false
             } else {
                 state.setPrivateChats(
-                    ContactDirectory.canonicalizePrivateChats(appStateStore.privateMessages.value)
+                    ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
                 )
                 _loadedConversationID.value = conversationID
                 val started = privateChatManager.startPrivateChat(
@@ -276,7 +275,7 @@ class PrivateChatSession @Inject constructor(
             }
             if (shouldRelease) {
                 forgetLoaded(conversationID)
-                appStateStore.releasePrivateConversationHistory(conversationID)
+                AppStateStore.releasePrivateConversationHistory(conversationID)
             }
             return false
         }
@@ -329,9 +328,9 @@ class PrivateChatSession @Inject constructor(
         privateChatManager.endPrivateChat()
         if (conversationToRelease != null) {
             forgetLoaded(conversationToRelease)
-            appStateStore.releasePrivateConversationHistory(conversationToRelease)
+            AppStateStore.releasePrivateConversationHistory(conversationToRelease)
             state.setPrivateChats(
-                ContactDirectory.canonicalizePrivateChats(appStateStore.privateMessages.value)
+                ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
             )
         }
         notificationManager.setCurrentPrivateChatPeer(null)
@@ -376,9 +375,9 @@ class PrivateChatSession @Inject constructor(
         privateChatManager.endPrivateChat()
         if (conversationToRelease != null) {
             forgetLoaded(conversationToRelease)
-            appStateStore.releasePrivateConversationHistory(conversationToRelease)
+            AppStateStore.releasePrivateConversationHistory(conversationToRelease)
             state.setPrivateChats(
-                ContactDirectory.canonicalizePrivateChats(appStateStore.privateMessages.value)
+                ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
             )
         }
         notificationManager.setCurrentPrivateChatPeer(null)

@@ -39,7 +39,6 @@ import com.bitchat.android.nostr.relay.NostrRelayManager
 import com.bitchat.android.panic.PanicClear
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.service.notifications.NotificationManager
-import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.services.FavoritesAccess
@@ -57,7 +56,7 @@ internal fun createChatViewModelForTest(
 ): ChatViewModel {
     val sessionScope = ChatSessionScope.forTest(scope)
     val meshAccess = MeshAccess.forTest(bluetoothMeshService, unifiedMeshService)
-    val state = ChatState(scope = scope, appStateStore = AppStateStore)
+    val state = ChatState(scope = scope)
     val routerAccess = MessageRouterAccess(application.applicationContext)
     val favoritesAccess = FavoritesAccess(application.applicationContext)
     val dataManager = DataManager(application.applicationContext)
@@ -76,7 +75,7 @@ internal fun createChatViewModelForTest(
     val powerManager = PowerManager.getInstance(application.applicationContext)
     val debugSettingsManager = DebugSettingsManager.getInstance()
 
-    val messageManager = MessageManager(state, AppStateStore)
+    val messageManager = MessageManager(state)
     val channelManager = ChannelManager(
         state = state,
         messageManager = messageManager,
@@ -130,8 +129,7 @@ internal fun createChatViewModelForTest(
         state = state,
         notificationManager = notificationManager,
         messageManager = messageManager,
-        favoritesAccess = favoritesAccess,
-        appStateStore = AppStateStore
+        favoritesAccess = favoritesAccess
     )
     val mediaSendingManager = MediaSendingManager(
         state = state,
@@ -139,7 +137,6 @@ internal fun createChatViewModelForTest(
         channelManager = channelManager,
         scope = scope,
         internetMedia = remoteMediaService,
-        appStateStore = AppStateStore,
         getString = application.appStrings()::get,
         getMeshService = { meshAccess.unified }
     )
@@ -157,7 +154,6 @@ internal fun createChatViewModelForTest(
         getMeshService = { meshAccess.unified },
         strings = application.appStrings(),
         routerAccess = routerAccess,
-        appStateStore = AppStateStore,
         markMessageReadLocally = { seenMessageStore.markReadLocally(it) }
     )
     val geohashSession = GeohashSession(
@@ -186,7 +182,6 @@ internal fun createChatViewModelForTest(
         geohashSession = geohashSession,
         groupRuntime = groupRuntime,
         meshAccess = meshAccess,
-        appStateStore = AppStateStore,
         sessionScope = sessionScope
     )
     val contactFavorites = ContactFavorites(
@@ -211,7 +206,6 @@ internal fun createChatViewModelForTest(
         meshAccess = meshAccess,
         routerAccess = routerAccess,
         favoritesAccess = favoritesAccess,
-        appStateStore = AppStateStore,
         sessionScope = sessionScope
     )
     val messageSender = MessageSender(
@@ -251,7 +245,6 @@ internal fun createChatViewModelForTest(
         meshAccess = meshAccess,
         routerAccess = routerAccess,
         favoritesAccess = favoritesAccess,
-        appStateStore = AppStateStore,
         sessionScope = sessionScope
     )
     val chatMeshDelegate = ChatMeshDelegate(
@@ -271,7 +264,6 @@ internal fun createChatViewModelForTest(
         geohashSession = geohashSession,
         meshAccess = meshAccess,
         routerAccess = routerAccess,
-        appStateStore = AppStateStore,
         messageManager = messageManager,
         channelManager = channelManager,
         privateChatManager = privateChatManager,
@@ -307,7 +299,6 @@ internal fun createChatViewModelForTest(
         bridgeRuntime = bridgeRuntime,
         panicClear = panicClear,
         meshAccess = meshAccess,
-        appStateStore = AppStateStore,
         liveMediaRoutes = liveMediaRoutes,
         voiceNoteSender = VoiceNoteSender(application, liveMediaRoutes, mediaSendingManager),
         mentionCandidates = MentionCandidates(

@@ -4,7 +4,6 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.language.EnglishStrings
-import com.bitchat.android.conversations.AppStateStore
 import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,7 +15,7 @@ class ChannelManagerGeohashSwitchTest {
     @Test
     fun `switching out of classic channel for geohash selection preserves selectedLocationChannel`() {
         val testScope = TestScope()
-        val state = ChatState(testScope, AppStateStore)
+        val state = ChatState(testScope)
         val geohash = ChannelID.Location(GeohashChannel(GeohashChannelLevel.CITY, "9q8yy"))
         var meshLocationResetCount = 0
 

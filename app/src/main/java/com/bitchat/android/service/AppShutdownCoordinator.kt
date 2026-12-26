@@ -56,7 +56,6 @@ class AppShutdownCoordinator internal constructor(
         powerManager: Lazy<PowerManager>,
         restarter: Lazy<ProcessRestarter>,
         routerAccess: MessageRouterAccess,
-        appStateStore: Lazy<AppStateStore>,
     ) : this(
         relayManager = relayManager,
         powerManager = powerManager,
@@ -65,12 +64,12 @@ class AppShutdownCoordinator internal constructor(
         awaitConversations = {
             flushPersistentStateBeforeKill(routerAccess)
             try {
-                appStateStore.get().awaitConversationPersistence()
+                AppStateStore.awaitConversationPersistence()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) { }
         },
-        clearAppState = { appStateStore.get().clear() },
+        clearAppState = { AppStateStore.clear() },
         scope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
         killProcess = {
             try { Process.killProcess(Process.myPid()) } catch (_: Exception) { }

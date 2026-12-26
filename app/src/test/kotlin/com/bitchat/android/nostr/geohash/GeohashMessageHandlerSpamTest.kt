@@ -37,14 +37,14 @@ class GeohashMessageHandlerSpamTest {
     fun setup() {
         com.bitchat.android.conversations.AppStateStore.clear()
         SpamFilter.shared.reset()
-        chatState = ChatState(scope = testScope, appStateStore = AppStateStore)
+        chatState = ChatState(scope = testScope)
         val dataManager = DataManager(context = application)
         handler = GeohashMessageHandler(
             application = application,
             repo = GeohashRepository(application, chatState, dataManager, testScope),
             scope = testScope,
             dataManager = dataManager,
-            addChannelMessage = MessageManager(state = chatState, appStateStore = AppStateStore)::addChannelMessage,
+            addChannelMessage = MessageManager(state = chatState)::addChannelMessage,
             signatureVerificationDispatcher = testDispatcher,
             spamFilterDispatcher = testDispatcher
         )
@@ -91,13 +91,13 @@ class GeohashMessageHandlerSpamTest {
             }
         }
         val dataManager = DataManager(context = application)
-        val localState = ChatState(scope = testScope, appStateStore = AppStateStore)
+        val localState = ChatState(scope = testScope)
         val localHandler = GeohashMessageHandler(
             application = application,
             repo = GeohashRepository(application, localState, dataManager, testScope),
             scope = testScope,
             dataManager = dataManager,
-            addChannelMessage = MessageManager(state = localState, appStateStore = AppStateStore)::addChannelMessage,
+            addChannelMessage = MessageManager(state = localState)::addChannelMessage,
             signatureVerificationDispatcher = testDispatcher,
             spamFilterDispatcher = spamDispatcher
         )

@@ -70,7 +70,7 @@ class MediaSendingManagerMigrationTest {
 
     @Before
     fun setup() {
-        state = ChatState(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), AppStateStore)
+        state = ChatState(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         state.setNickname("me")
         conversationDatabaseName = "media-send-${UUID.randomUUID()}.db"
         conversationRepository = ConversationRepository(
@@ -86,11 +86,10 @@ class MediaSendingManagerMigrationTest {
         whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "old peer"))
         manager = MediaSendingManager(
             state,
-            MessageManager(state, AppStateStore),
+            MessageManager(state),
             mock(),
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             internetMedia = internetMedia,
-            appStateStore = AppStateStore,
             mediaWorkDispatcher = Dispatchers.Unconfined,
             getString = { id -> EnglishStrings.get(id) },
             getMeshService = { mesh }
@@ -142,11 +141,10 @@ class MediaSendingManagerMigrationTest {
                 }
             val asynchronousManager = MediaSendingManager(
                 state,
-                MessageManager(state, AppStateStore),
+                MessageManager(state),
                 mock(),
                 CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
                 internetMedia = mock(),
-                appStateStore = AppStateStore,
                 mediaWorkDispatcher = dispatcher,
                 getString = { id -> EnglishStrings.get(id) },
                 getMeshService = { mesh }
@@ -846,7 +844,7 @@ class MediaSendingManagerMigrationTest {
         manager.retryFailedPublic(first)
         verify(mesh, times(1)).sendFileBroadcast(any())
 
-        MessageManager(state, AppStateStore).updateMessageDeliveryStatus(first.id, DeliveryStatus.Failed("synthetic"))
+        MessageManager(state).updateMessageDeliveryStatus(first.id, DeliveryStatus.Failed("synthetic"))
         manager.retryFailedPublic(state.messages.value.single())
         verify(mesh, times(2)).sendFileBroadcast(any())
         val second = state.messages.value.single()
@@ -863,7 +861,7 @@ class MediaSendingManagerMigrationTest {
         file.copyTo(photo, overwrite = true)
         manager.sendImageNote(null, null, photo.absolutePath)
         val first = state.messages.value.single()
-        MessageManager(state, AppStateStore).updateMessageDeliveryStatus(first.id, DeliveryStatus.Failed("synthetic"))
+        MessageManager(state).updateMessageDeliveryStatus(first.id, DeliveryStatus.Failed("synthetic"))
 
         manager.retryFailedPublic(state.messages.value.single())
 
@@ -874,7 +872,7 @@ class MediaSendingManagerMigrationTest {
     @Test
     fun `a failed public photo whose file is gone stays and says why`() {
         manager.sendImageNote(null, null, file.absolutePath)
-        val messages = MessageManager(state, AppStateStore)
+        val messages = MessageManager(state)
         messages.updateMessageDeliveryStatus(
             state.messages.value.single().id, DeliveryStatus.Failed("synthetic")
         )
@@ -898,7 +896,7 @@ class MediaSendingManagerMigrationTest {
         manager.sendImageNote(null, null, file.absolutePath)
 
         manager.cancelMediaSend(state.messages.value.single().id)
-        MessageManager(state, AppStateStore).addSystemMessage("next")
+        MessageManager(state).addSystemMessage("next")
 
         assertEquals(listOf("next"), state.messages.value.map { it.content })
     }
@@ -1049,11 +1047,10 @@ class MediaSendingManagerMigrationTest {
         val dispatcher = UnconfinedTestDispatcher(scheduler)
         return MediaSendingManager(
             state,
-            MessageManager(state, AppStateStore),
+            MessageManager(state),
             mock(),
             CoroutineScope(SupervisorJob() + dispatcher),
             internetMedia = internetMedia,
-            appStateStore = AppStateStore,
             mediaWorkDispatcher = dispatcher,
             getString = { id -> EnglishStrings.get(id) },
             getMeshService = { mesh }

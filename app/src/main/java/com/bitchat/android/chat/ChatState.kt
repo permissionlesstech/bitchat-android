@@ -33,8 +33,7 @@ data class CommandSuggestion(
  * Contains all the observable state for the chat system
  */
 class ChatState(
-    scope: CoroutineScope,
-    private val appStateStore: AppStateStore
+    scope: CoroutineScope
 ) {
     
     // Core messages and peer state
@@ -192,7 +191,7 @@ class ChatState(
     
     fun setNickname(nickname: String) {
         _nickname.value = nickname
-        appStateStore.setNickname(nickname)
+        AppStateStore.setNickname(nickname)
     }
     
     fun setIsConnected(connected: Boolean) {
@@ -205,7 +204,7 @@ class ChatState(
     
     fun setSelectedPrivateChatPeer(peerID: String?) {
         _selectedPrivateChatPeer.value = peerID
-        appStateStore.setSelectedPrivateChatPeer(peerID)
+        AppStateStore.setSelectedPrivateChatPeer(peerID)
     }
     
     fun setUnreadPrivateMessages(unread: Set<String>) {

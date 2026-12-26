@@ -45,9 +45,9 @@ class MeshDelegateHandlerStateContractTest {
     fun setUp() {
         scope = TestScope(UnconfinedTestDispatcher())
         com.bitchat.android.conversations.AppStateStore.clear()
-        state = ChatState(scope, AppStateStore)
+        state = ChatState(scope)
         state.setNickname("Résumé")
-        messages = MessageManager(state, AppStateStore)
+        messages = MessageManager(state)
         channels = mock()
         privateChats = mock()
         notifications = mock()
@@ -67,8 +67,7 @@ class MeshDelegateHandlerStateContractTest {
             markMessageReadLocally = locallyReadMessageIDs::add,
             reconciliationDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
             strings = EnglishStrings,
-            routerAccess = MessageRouterAccess(mock()),
-            appStateStore = AppStateStore
+            routerAccess = MessageRouterAccess(mock())
         )
     }
 

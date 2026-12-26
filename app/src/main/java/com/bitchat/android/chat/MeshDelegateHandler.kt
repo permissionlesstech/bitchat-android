@@ -40,12 +40,11 @@ class MeshDelegateHandler(
     private val getMeshService: () -> MeshService,
     private val strings: AppStrings,
     private val routerAccess: MessageRouterAccess,
-    appStateStore: AppStateStore,
     private val markMessageReadLocally: (messageID: String) -> Unit = {},
     private val reconciliationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BluetoothMeshDelegate {
     private val peerUpdates = Channel<List<String>>(Channel.CONFLATED)
-    private val peerConversations = PeerConversationReconciler(appStateStore::reconcilePeerConversations)
+    private val peerConversations = PeerConversationReconciler(AppStateStore::reconcilePeerConversations)
 
     init {
         coroutineScope.launch {

@@ -54,7 +54,6 @@ class VerificationHandler(
     private val notificationManager: NotificationManager,
     private val messageManager: MessageManager,
     private val favoritesAccess: FavoritesAccess,
-    private val appStateStore: AppStateStore,
     private val findNoiseKeyByNostrPubkey: (String) -> ByteArray? = {
         favoritesAccess.current.findNoiseKey(it)
     }
@@ -387,7 +386,7 @@ class VerificationHandler(
 
         val conversationIDs = setOfNotNull(peerID, contact?.conversationID)
         conversationIDs.firstNotNullOfOrNull {
-            appStateStore.privateConversationDisplayNames.value[it].usable()
+            AppStateStore.privateConversationDisplayNames.value[it].usable()
         }?.let { return it }
         val me = attempt { meshService.myPeerID }.orEmpty()
         return conversationIDs.firstNotNullOfOrNull { id ->

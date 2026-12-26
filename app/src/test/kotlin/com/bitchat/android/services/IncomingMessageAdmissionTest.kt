@@ -213,11 +213,11 @@ class IncomingMessageAdmissionTest {
 
     @Test
     fun `outgoing callback runs only after local echo survives process state clear`() {
-        val state = ChatState(TestScope(), AppStateStore)
+        val state = ChatState(TestScope())
         state.setNickname("me")
         val manager = PrivateChatManager(
             state = state,
-            messageManager = MessageManager(state, AppStateStore),
+            messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
             routerAccess = MessageRouterAccess(context),
@@ -252,11 +252,11 @@ class IncomingMessageAdmissionTest {
 
     @Test
     fun `outgoing messages to different peers keep separate persisted conversations`() {
-        val state = ChatState(TestScope(), AppStateStore)
+        val state = ChatState(TestScope())
         state.setNickname("me")
         val manager = PrivateChatManager(
             state = state,
-            messageManager = MessageManager(state, AppStateStore),
+            messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
             routerAccess = MessageRouterAccess(context),
@@ -320,10 +320,10 @@ class IncomingMessageAdmissionTest {
         )
         repositoriesToClose += failingRepository
         AppStateStore.setConversationRepositoryForTest(failingRepository)
-        val state = ChatState(TestScope(), AppStateStore)
+        val state = ChatState(TestScope())
         val manager = PrivateChatManager(
             state = state,
-            messageManager = MessageManager(state, AppStateStore),
+            messageManager = MessageManager(state),
             dataManager = DataManager(context),
             noiseSessionDelegate = testNoiseDelegate(),
             routerAccess = MessageRouterAccess(context),

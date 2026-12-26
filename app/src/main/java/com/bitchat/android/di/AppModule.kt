@@ -26,7 +26,6 @@ import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.ProcessRestarter
 import dagger.multibindings.IntoSet
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.conversations.AppStateStore
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.diagnostics.TransportToggles
@@ -113,10 +112,6 @@ object AppProvidersModule {
             WifiAwareController.setEnabled(enabled)
         }
     }
-
-    @Provides
-    @Singleton
-    fun provideAppStateStore(): AppStateStore = AppStateStore
 
     @Provides
     @Singleton
