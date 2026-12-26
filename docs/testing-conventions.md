@@ -100,8 +100,6 @@ This destructive UI suite is opt-in; default JVM and CI commands do not execute 
 
 ## File size
 
-`FileSizeTest` fails when a source file under `src/main` or `src/debug` passes 600 lines. The
-files that were longer when the limit was added are listed in
-`app/src/test/resources/architecture/oversized-files.txt` with the size they may not exceed.
-Split a file by responsibility instead of raising its number, and drop it from the list once it
-fits.
+No test limits the length of a file. In a review, take a file of more than about 600 lines as a
+reason to ask whether it has several responsibilities. Split it only if it does: state that changes
+together stays together, even in a long file.

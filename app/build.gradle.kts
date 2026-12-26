@@ -249,9 +249,9 @@ dependencies {
 // Robolectric resolves Android runtime jars itself (outside Gradle dependency resolution).
 // Its legacy repo1 endpoint rejects cold GitHub-hosted runners with HTTP 403.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    // FileSizeTest reads the sources of every module.
+    // The architecture tests read the sources and build files of every module.
     inputs.files(
-        fileTree(rootDir) { include("*/src/**/*.kt", "*/src/**/*.java", "core/*/src/**/*.kt", "core/*/src/**/*.java") }
+        fileTree(rootDir) { include("*/src/**/*.kt", "*/src/**/*.java", "core/*/src/**/*.kt", "core/*/src/**/*.java", "*/build.gradle.kts", "core/*/build.gradle.kts") }
     ).withPropertyName("moduleSources").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty(
         "robolectric.dependency.repo.url",

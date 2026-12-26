@@ -1,3 +1,0 @@
-# Source files over the limit in FileSizeTest, with the size they may not exceed.
-# Shrink or split a file instead of raising its number.
-1037 app/src/main/java/com/bitchat/android/core/ui/component/paper/PaperIcons.kt

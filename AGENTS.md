@@ -69,8 +69,9 @@ are in `docs/`; tooling is in `tools/`.
 In `app/`, screens live in `ui/<feature>/` (`ui/chat/`, `ui/people/`, ...) and the
 components they share in `core/ui/`. Logic that needs no Compose lives outside `ui/`, for
 example in `chat/`, `services/routing/`, `nostr/<layer>/`, or `features/<feature>/`, and must
-not import from `ui/`. `PackageDependencyTest`, `ModuleDependencyRulesTest`, and
-`FileSizeTest` enforce these layers and keep source files under 600 lines.
+not import from `ui/`. `PackageDependencyTest` and `ModuleDependencyRulesTest` enforce these
+layers. File length is only a review signal: past about 600 lines, ask whether the file has
+several responsibilities, but keep state that changes together in one place.
 
 Both `:app` and `:wear` use these modules directly, except that only `:app` uses
 `:core:tor`; never copy shared Kotlin into `wear/src/`.
