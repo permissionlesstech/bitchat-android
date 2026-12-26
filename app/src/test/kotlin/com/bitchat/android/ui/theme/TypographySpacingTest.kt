@@ -20,4 +20,25 @@ class TypographySpacingTest {
         assertEquals(0.1.em, spaced.withSpacingFor("en").letterSpacing)
         assertEquals(0.1.em, spaced.withSpacingFor("de").letterSpacing)
     }
+
+    @Test
+    fun `titles and display text follow the language of the type scale`() {
+        val typography = paperTypography("ar")
+        assertEquals(0.em, typography.titleLarge.letterSpacing)
+        assertEquals(0.em, typography.displaySmall.letterSpacing)
+    }
+
+    @Test
+    fun `mono labels and titles follow the language of the screen`() {
+        try {
+            PaperType.useLanguage("ur")
+            assertEquals(0.em, PaperType.monoLabel.letterSpacing)
+            assertEquals(0.em, PaperType.monoSection.letterSpacing)
+            assertEquals(0.em, PaperType.title.letterSpacing)
+            PaperType.useLanguage("en")
+            assertEquals(0.08.em, PaperType.monoLabel.letterSpacing)
+        } finally {
+            PaperType.useLanguage(null)
+        }
+    }
 }
