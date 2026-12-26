@@ -34,12 +34,14 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -338,13 +340,14 @@ private fun ChatBody(
     val headerClearance = with(LocalDensity.current) {
         maxOf(40.dp, 24.dp + (14f * 1.3f).sp.toDp() / 2 + 6.dp)
     }
-    // Slide-to-cancel: while recording, the finger's position is tracked globally; the
+    // Slide-to-cancel: while holding to record, the finger's position is tracked globally; the
     // overlay's mic button reports its bounds and becomes the cancel target when the
     // finger hovers it (with generous slack so the snap engages on approach).
     var cancelBounds by remember { mutableStateOf<Rect?>(null) }
     var fingerPos by remember { mutableStateOf(Offset.Zero) }
     var fingerActive by remember { mutableStateOf(false) }
-    val hoveringCancel = fingerActive &&
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hoveringCancel = voice.isHolding && fingerActive &&
         cancelBounds?.inflate(CANCEL_HOVER_SLANT_PX)?.contains(fingerPos) == true
 
     // Magnetic attraction: as the finger approaches the target (but is not on it yet), the
@@ -384,8 +387,8 @@ private fun ChatBody(
 
     // Tactile tick each time the finger enters or leaves the cancel target.
     var hoverHapticState by remember { mutableStateOf(false) }
-    LaunchedEffect(hoveringCancel, voice.recording) {
-        if (!voice.recording) {
+    LaunchedEffect(hoveringCancel, voice.isHolding) {
+        if (!voice.isHolding) {
             hoverHapticState = false
         } else if (hoveringCancel != hoverHapticState) {
             WearHaptics.tick(context)
@@ -396,17 +399,28 @@ private fun ChatBody(
     Box(
         modifier = modifier
             .fillMaxSize()
-            // Push-to-talk release is tracked globally: once recording, lifting the finger
+            // Push-to-talk release is tracked globally: while holding, lifting the finger
             // ANYWHERE on the screen stops — sending, or cancelling when hovering the
             // cancel target. On a 1.4" round screen it is too easy to drift off the small
             // mic button (the scrollable parent steals the pointer mid-drag), so the
             // button alone must not own the release.
             .pointerInput(voice) {
                 awaitPointerEventScope {
+                    var downAt = Offset.Zero
+                    var hasMoved = false
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (!voice.recording) continue
                         val change = event.changes.firstOrNull() ?: continue
+                        if (change.changedToDown()) {
+                            downAt = change.position
+                            hasMoved = false
+                        } else if ((change.position - downAt).getDistance() > touchSlop) {
+                            hasMoved = true
+                        }
+                        if (!voice.isHolding) {
+                            fingerActive = false
+                            continue
+                        }
                         fingerPos = change.position
                         fingerActive = true
                         if (event.changes.any { it.changedToUp() }) {
@@ -414,12 +428,8 @@ private fun ChatBody(
                                 ?.inflate(CANCEL_HOVER_SLANT_PX)
                                 ?.contains(change.position) == true
                             fingerActive = false
-                            if (cancel) {
-                                WearHaptics.reject(context)
-                                voice.stop(send = false)
-                            } else {
-                                voice.stop(send = true)
-                            }
+                            // A flick through the list that began on the microphone is no tap.
+                            if (cancel) voice.cancel() else voice.release(isTap = !hasMoved)
                         }
                     }
                 }

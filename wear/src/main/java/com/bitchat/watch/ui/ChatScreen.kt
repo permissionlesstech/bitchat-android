@@ -90,9 +90,9 @@ fun ChatScreen(
         }
     ) { path -> mesh?.let { sendVoiceNote(it, null, path) } }
 
-    // Push-to-talk drags and the image viewer own the whole screen; the home pager must not
+    // The recording view and the image viewer own the whole screen; the home pager must not
     // turn them into a page swipe.
-    val horizontalGestureActive = voice.recording || viewerPath != null
+    val horizontalGestureActive = voice.isOpen || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
 
     ChatScaffold(

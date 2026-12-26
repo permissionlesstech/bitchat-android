@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -86,6 +87,32 @@ class WearMotionRule : ExternalResource() {
         shadowOf(Looper.getMainLooper()).idle()
         root.measureAndLayoutForTest()
         onEach()
+    }
+
+    /** Puts a finger on [text] and lifts it after [holdMs], [moveBy] further on. */
+    fun press(text: String, holdMs: Long = 48, moveBy: Offset = Offset.Zero) =
+        pressAt(checkNotNull(boundsOf(text)) { "$text is not shown" }.center, holdMs, moveBy)
+
+    fun pressAt(at: Offset, holdMs: Long = 48, moveBy: Offset = Offset.Zero) {
+        touch(MotionEvent.ACTION_DOWN, at.x, at.y)
+        frames((holdMs / FRAME_MS).toInt())
+        if (moveBy != Offset.Zero) {
+            touch(MotionEvent.ACTION_MOVE, at.x + moveBy.x, at.y + moveBy.y)
+            frames(2)
+        }
+        touch(MotionEvent.ACTION_UP, at.x + moveBy.x, at.y + moveBy.y)
+        frames(30)
+    }
+
+    fun back() {
+        controller.get().onBackPressedDispatcher.onBackPressed()
+        frames(30)
+    }
+
+    /** The app leaves the display, as when the watch goes to sleep. */
+    fun leave() {
+        controller.pause().stop()
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     fun tapCenter() {

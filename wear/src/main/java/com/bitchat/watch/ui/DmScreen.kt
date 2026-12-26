@@ -102,8 +102,8 @@ fun DmScreen(
         }
     }
 
-    // Push-to-talk drags and the image viewer own the screen; swipe-back must not steal them.
-    val horizontalGestureActive = voice.recording || viewerPath != null
+    // The recording view and the image viewer own the screen; swipe-back must not steal them.
+    val horizontalGestureActive = voice.isOpen || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
 
     LaunchedEffect(peerID) {
