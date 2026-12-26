@@ -25,8 +25,8 @@
     <string name="group_add_members_optional">உறுப்பினர்களைச் சேர் (விரும்பினால்)</string>
     <string name="group_add_members">உறுப்பினரைச் சேர்</string>
     <string name="group_add_selected">சேர்</string>
-    <string name="group_no_candidates_create">சேர்க்கக்கூடிய பியர்களோ பிடித்தவர்களோ இப்போது அருகில் இல்லை. குழுவை இப்போதே உருவாக்கிவிட்டு, பிறகு ஆட்களைச் சேர்க்கலாம்.</string>
-    <string name="group_no_candidates">சேர்க்கக்கூடிய வேறு பியர்களோ பிடித்தவர்களோ இப்போது அருகில் இல்லை.</string>
+    <string name="group_no_candidates_create">சேர்க்கக்கூடிய பியர்களோ பிடித்தவர்களோ இப்போது மெஷில் இல்லை. குழுவை இப்போதே உருவாக்கிவிட்டு, பிறகு ஆட்களைச் சேர்க்கலாம்.</string>
+    <string name="group_no_candidates">சேர்க்கக்கூடிய வேறு பியர்களோ பிடித்தவர்களோ இப்போது மெஷில் இல்லை.</string>
     <string name="group_info">குழு விவரம்</string>
     <string name="group_members">உறுப்பினர்கள்</string>
     <string name="group_members_summary">%2$d-இல் %1$d உறுப்பினர்கள் · என்க்ரிப்ட் செய்யப்பட்டது</string>
@@ -77,7 +77,7 @@
     <string name="group_already_member">%1$s ஏற்கெனவே உறுப்பினர்</string>
     <string name="group_not_supported">%1$s பயன்படுத்தும் ஆப் பதிப்பில் தனிப்பட்ட குழுக்கள் இல்லை</string>
     <string name="group_support_unknown">%1$s-இன் ஆப்பில் தனிப்பட்ட குழுக்கள் செயல்படுமா என்பது இன்னும் தெரியவில்லை, சற்று நேரத்தில் மீண்டும் முயலவும்</string>
-    <string name="group_not_reachable">%1$s அருகில் இல்லை, Nostr வழியாகவும் தொடர்புகொள்ள முடியவில்லை</string>
+    <string name="group_not_reachable">%1$s மெஷில் இல்லை, Nostr வழியாகவும் தொடர்புகொள்ள முடியவில்லை</string>
     <string name="group_cannot_remove_creator">குழுவை உருவாக்கியவரை அகற்ற முடியாது</string>
     <string name="group_cannot_demote_creator">குழுவை உருவாக்கியவர் எப்போதும் நிர்வாகியாக இருப்பார்</string>
     <string name="group_unavailable">இந்தத் தனிப்பட்ட குழு கிடைக்கவில்லை</string>
@@ -240,7 +240,7 @@
     <string name="command_pass">சேனல் கடவுச்சொல்லை அமை</string>
     <string name="command_pass_next">புதிய கடவுச்சொல்லை எழுதி அனுப்பவும்</string>
     <string name="erase_everything">அனைத்தையும் அழி</string>
-    <string name="chat_empty_mesh">இன்னும் அருகில் யாரும் இல்லை</string>
+    <string name="chat_empty_mesh">இன்னும் மெஷில் யாரும் இல்லை</string>
     <string name="chat_empty_mesh_next">அருகிலுள்ள ஒருவரிடம் bitchat-ஐத் திறக்கச் சொல்லுங்கள், அல்லது ஒரு சேனலில் இணையம் வழியாக உரையாடுங்கள்.</string>
     <string name="chat_empty_mesh_channels">சேனல்களைத் திற</string>
     <string name="chat_empty">இன்னும் செய்திகள் இல்லை</string>
@@ -266,7 +266,7 @@
     <string name="first_hop_name_action">இதுதான் நான்</string>
     <string name="first_hop_live_title">இப்போது நிஜமாக முயலுங்கள்</string>
     <string name="first_hop_live_body">உங்களைச் சுற்றியுள்ள ஃபோன்களைக் கண்டறிய bitchat Bluetooth-ஐப் பயன்படுத்துகிறது.</string>
-    <string name="first_hop_live_action">அருகிலுள்ள அரட்டையை இயக்கு</string>
+    <string name="first_hop_live_action">மெஷ் அரட்டையை இயக்கு</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d பேரிடமிருந்து %1$d செய்திகள்</string>
@@ -327,7 +327,7 @@
     <string name="cd_delivery_partial">செய்தி அனுப்பப்படுகிறது, %2$d பகுதிகளில் %1$d சென்றடைந்தது</string>
     <string name="a11y_incoming_message">%1$s அனுப்பிய புதிய செய்தி: %2$s</string>
     <string name="a11y_incoming_voice_message">குரல் செய்தி</string>
-    <string name="offline_not_in_mesh">அருகில் இல்லை</string>
+    <string name="offline_not_in_mesh">மெஷில் இல்லை</string>
     <string name="offline_reachable_via_nostr">இணையம் வழியாக</string>
     <string name="delete">நீக்கு</string>
     <string name="clear">அழி</string>
@@ -387,8 +387,6 @@
     <string name="you">நீங்கள்</string>
     <string name="cd_teleported">டெலிபோர்ட் செய்யப்பட்டது</string>
     <string name="cd_open_location_channels">இருப்பிடம் மற்றும் சேனல் அமைப்புகளைத் திற</string>
-    <string name="cd_connected_peers">இணைக்கப்பட்ட பியர்கள்</string>
-    <string name="cd_geohash_participants">ஜியோஹாஷ் பங்கேற்பாளர்கள்</string>
     <string name="cd_handshake_failed">ஹேண்ட்ஷேக் தோல்வியடைந்தது</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -554,9 +552,9 @@
     <string name="hotspot_disconnect_confirm">துண்டித்துத் தொடங்கு</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi வழியாக அருகில்</string>
-    <string name="cd_direct_bluetooth">Bluetooth வழியாக அருகில்</string>
-    <string name="cd_routed_mesh">பிற ஃபோன்கள் வழியாக அருகில்</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi வழியாக மெஷ்</string>
+    <string name="cd_direct_bluetooth">Bluetooth வழியாக மெஷ்</string>
+    <string name="cd_routed_mesh">பிற ஃபோன்கள் வழியாக மெஷ்</string>
     <string name="cd_open_map">வரைபடத்தைத் திற</string>
     <string name="cd_remove_bookmark">புக்மார்க்கை அகற்று</string>
     <string name="notification_action_quit_bitchat">bitchat-ஐ மூடு</string>
@@ -617,7 +615,7 @@
     <string name="location_channels_desc">தோராயமான இருப்பிடத்தை வைத்து அரட்டையடிக்கலாம். துல்லியமான GPS ஒருபோதும் பகிரப்படாது.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">அருகில்</string>
+    <string name="section_nearby">மெஷ்</string>
 
     <!-- People sheet -->
     <string name="people_count_title">நபர்கள் (%1$d)</string>
@@ -647,7 +645,6 @@
     <string name="place_feed_search">பதிவுகளைத் தேடு</string>
     <string name="place_feed_search_placeholder">பதிவுகளை அல்லது @பெயர்களைத் தேடு</string>
     <string name="place_feed_scope_live">அருகில்</string>
-    <string name="place_feed_scope_remote">டெலிபோர்ட்</string>
     <string name="place_feed_sort_latest">புதியவை</string>
     <string name="place_feed_sort_top">பிரபலம்</string>
     <string name="place_feed_filter_all">எல்லாம்</string>
@@ -939,9 +936,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">வாக்கி-டாக்கி</string>
     <string name="cd_open_walkie">வாக்கி-டாக்கியைத் திற</string>
-    <string name="walkie_nearby_count">அருகில் %1$d பேர்</string>
+    <string name="walkie_nearby_count">மெஷில் %1$d பேர்</string>
     <string name="walkie_online_count">ஆன்லைனில் %1$d பேர்</string>
-    <string name="walkie_nearby_and_online_count">அருகில் %1$d பேர் · ஆன்லைனில் %2$d பேர்</string>
+    <string name="walkie_nearby_and_online_count">மெஷில் %1$d பேர் · ஆன்லைனில் %2$d பேர்</string>
     <string name="walkie_hold_to_talk">பேச அழுத்திப் பிடி</string>
     <string name="walkie_on_air">ஒலிபரப்பில்</string>
     <string name="walkie_recording">பதிவாகிறது</string>
@@ -961,10 +958,10 @@
     <string name="walkie_a11y_previous_channel">முந்தைய சேனல்</string>
     <string name="walkie_alone_title">இன்னும் யாரும் வரம்பில் இல்லை</string>
     <string name="walkie_alone_hint">அருகிலுள்ள ஒருவரிடம் bitchat-ஐத் திறக்கச் சொல்லுங்கள். அவர் தோன்றியதும் நீங்கள் பேசலாம்.</string>
-    <string name="nearby_card_title">அருகிலுள்ள அரட்டையை இயக்கு</string>
+    <string name="nearby_card_title">மெஷ் அரட்டையை இயக்கு</string>
     <string name="nearby_card_body">புளூடூத் மூலம் உங்களைச் சுற்றியுள்ளவர்களுக்குச் செய்தி அனுப்புங்கள். இணையம் தேவையில்லை.</string>
     <string name="nearby_card_location_note">புளூடூத் சாதனங்களைக் கண்டறிய Android-க்கு இருப்பிட அணுகலும் தேவை. bitchat உங்களை ஒருபோதும் கண்காணிக்காது.</string>
-    <string name="nearby_off">அருகிலுள்ள அரட்டை முடக்கத்தில் உள்ளது</string>
+    <string name="nearby_off">மெஷ் அரட்டை முடக்கத்தில் உள்ளது</string>
     <string name="nearby_bluetooth_off">புளூடூத் முடக்கத்தில் உள்ளது</string>
     <string name="nearby_location_off">இருப்பிடம் முடக்கத்தில் உள்ளது</string>
     <string name="turn_on">இயக்கு</string>
@@ -989,9 +986,9 @@
     <string name="about_mesh_bridge_no_cell">இன்னும் சந்திப்பு செல் இல்லை — இருப்பிட அனுமதியோ அருகில் ஒரு பிரிட்ஜ் பியரோ தேவை</string>
     <string name="bridge_people_section_title">பிரிட்ஜுக்கு அப்பால்</string>
     <string name="cd_bridge_scope_bridged">பிரிட்ஜ் இயக்கத்தில்: மெஷ் பிரிட்ஜுக்கு அப்பால் உள்ளவர்களையும் செய்திகள் சென்றடையும்</string>
-    <string name="cd_bridge_scope_nearby_only">அருகில் மட்டும்: செய்திகள் உள்ளூர் ரேடியோ வரம்புக்குள்ளேயே இருக்கும்</string>
-    <string name="bridge_scope_bridged_hint">அருகில் + இணையம்</string>
-    <string name="bridge_scope_nearby_only">அருகில் மட்டும்</string>
+    <string name="cd_bridge_scope_nearby_only">மெஷ் மட்டும்: செய்திகள் உள்ளூர் ரேடியோ வரம்புக்குள்ளேயே இருக்கும்</string>
+    <string name="bridge_scope_bridged_hint">மெஷ் + இணையம்</string>
+    <string name="bridge_scope_nearby_only">மெஷ் மட்டும்</string>
     <string name="cd_bridged_message">மெஷ் பிரிட்ஜ் வழியாக வந்தது</string>
     <string name="cd_bridged_peers">பிரிட்ஜுக்கு அப்பால் %1$d பேர்</string>
 
@@ -1054,7 +1051,7 @@
     <string name="attach_camera">கேமரா</string>
     <string name="cd_attach">இணை</string>
     <string name="attachment_to">%1$s-க்கு</string>
-    <string name="attachment_to_nearby">அருகிலுள்ள அனைவருக்கும்</string>
+    <string name="attachment_to_nearby">மெஷிலுள்ள அனைவருக்கும்</string>
     <string name="media_waiting_for">%1$s உடன் இணைக்கிறது…</string>
     <string name="media_not_sent">அனுப்ப முடியவில்லை. மீண்டும் முயலவும்.</string>
     <string name="voice_seconds_left">%1$d வி. மீதம்</string>
@@ -1107,6 +1104,8 @@
     <string name="cmd_unknown">தெரியாத கட்டளை: %1$s. எல்லாக் கட்டளைகளையும் காண / தட்டச்சு செய்யவும்</string>
     <string name="channel_join_protected">%1$s இல் சேர முடியவில்லை: கடவுச்சொல் உள்ள சேனல்கள் இன்னும் இயங்கவில்லை</string>
     <string name="channel_send_protected">அனுப்பப்படவில்லை: கடவுச்சொல் உள்ள சேனல்களில் இன்னும் எழுத முடியாது</string>
+    <string name="composer_channel_protected">கடவுச்சொல் உள்ள சேனல்களில் இன்னும் எழுத முடியாது</string>
+    <string name="composer_reach_waiting">தொடர்பு எல்லைக்குள் வந்ததும் அனுப்பப்படும்</string>
     <string name="geohash_not_sent_location">அனுப்பப்படவில்லை: உங்கள் இருப்பிடம் இனி கிடைக்கவில்லை. அங்கே எழுத, இருப்பிடத்தை இயக்கவும் அல்லது அந்த இடத்திற்கு டெலிபோர்ட் செய்யவும்</string>
     <string name="chat_blocked_person">%1$s ஐத் தடுத்துள்ளீர்கள். எழுதத் தடையை நீக்கவும்</string>
     <string name="cmd_blocked">%1$s தடுக்கப்பட்டார்</string>
@@ -1114,7 +1113,7 @@
     <string name="cmd_not_blocked">%1$s தடுக்கப்படவில்லை</string>
     <string name="cmd_blocked_count">தடுக்கப்பட்டவர்கள்: %1$d</string>
     <string name="favorite_removed_notice">%1$s இன் பிடித்தவர்களில் நீங்கள் இப்போது இல்லை. இருவரும் மீண்டும் ஒருவரையொருவர் பிடித்தவராகச் சேர்க்கும் வரை Nostr செய்திகள் நிறுத்தப்படும்.</string>
-    <string name="media_error_unreachable">அனுப்பப்படவில்லை. இவர் அருகில் இல்லை, இணையம் வழியாகவும் தொடர்புகொள்ள முடியவில்லை.</string>
+    <string name="media_error_unreachable">அனுப்பப்படவில்லை. இவர் மெஷில் இல்லை, இணையம் வழியாகவும் தொடர்புகொள்ள முடியவில்லை.</string>
     <string name="media_error_busy">அனுப்பப்படவில்லை. மற்றொரு கோப்பு இன்னும் செல்கிறது. சிறிது நேரத்தில் மீண்டும் முயலவும்.</string>
     <string name="media_error_too_large_nearby">அனுப்பப்படவில்லை. இணையம் இல்லாமல் அனுப்ப இந்தக் கோப்பு மிகப் பெரியது.</string>
     <string name="media_error_not_encrypted">அனுப்பப்படவில்லை. அவருடைய ஆப் இப்போது என்க்ரிப்ட் செய்த கோப்புகளைப் பெற முடியாது.</string>
@@ -1129,17 +1128,17 @@
     <string name="cd_mention_person">%1$s ஐக் குறிப்பிடவும்</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">அறிவிப்புகள்</string>
-    <string name="notices_channels_subtitle">அருகிலுள்ளவர்களுக்கு ஓர் அறிவிப்பை விடுங்கள்</string>
+    <string name="notices_channels_subtitle">மெஷிலுள்ளவர்களுக்கு ஓர் அறிவிப்பை விடுங்கள்</string>
     <string name="notices_composer_placeholder">அறிவிப்பை எழுதவும்</string>
     <string name="notices_empty_title">இன்னும் அறிவிப்புகள் இல்லை</string>
-    <string name="notices_empty_body">நீங்கள் சென்ற பிறகும் அறிவிப்பு அருகிலுள்ள அனைவருக்கும் இருக்கும்.</string>
+    <string name="notices_empty_body">நீங்கள் சென்ற பிறகும் அறிவிப்பு மெஷிலுள்ள அனைவருக்கும் இருக்கும்.</string>
     <string name="notices_replaces_oldest">இது உங்கள் மிகப் பழைய அறிவிப்பை மாற்றும்.</string>
     <string name="notices_hide">இந்த ஃபோனில் மறை</string>
     <string name="notices_delete_title">அறிவிப்பை நீக்கவா?</string>
-    <string name="notices_delete_text">அருகிலுள்ள ஃபோன்களிலிருந்தும் இது நீக்கப்படும். மற்றவை மீண்டும் வரம்புக்குள் வரும்போது நீக்கப்படும்.</string>
+    <string name="notices_delete_text">மெஷிலுள்ள ஃபோன்களிலிருந்தும் இது நீக்கப்படும். மற்றவை மீண்டும் வரம்புக்குள் வரும்போது நீக்கப்படும்.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">அருகிலுள்ளவர்களிடமிருந்து %d</item>
-        <item quantity="other">அருகிலுள்ளவர்களிடமிருந்து %d</item>
+        <item quantity="one">மெஷிலுள்ளவர்களிடமிருந்து %d</item>
+        <item quantity="other">மெஷிலுள்ளவர்களிடமிருந்து %d</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1163,15 +1162,12 @@
     <string name="video_preparing">வீடியோ தயாராகிறது…</string>
     <string name="video_finishing">முடிக்கிறது…</string>
     <string name="video_mode_clip">வீடியோ</string>
-    <string name="video_live_nobody_nearby">நேரலையைப் பார்க்க அருகில் யாரும் இல்லை. அதற்குப் பதிலாக ஒரு கிளிப் பதிவாகும்.</string>
+    <string name="video_live_nobody_nearby">நேரலையைப் பார்க்க மெஷில் யாரும் இல்லை. அதற்குப் பதிலாக ஒரு கிளிப் பதிவாகும்.</string>
     <string name="video_live_not_in_chat">இந்த அரட்டையில் இன்னும் நேரலை சாத்தியமில்லை. அதற்குப் பதிலாக ஒரு கிளிப் பதிவாகும்.</string>
     <string name="video_live_busy">%1$s ஏற்கனவே mesh-இல் நேரலையில் உள்ளார்</string>
     <string name="video_quality_low">குறைவு</string>
     <string name="video_quality_medium">நடுத்தரம்</string>
     <string name="video_quality_high">உயர்</string>
-    <string name="video_quality_low_hint">Bluetooth மற்றும் பல ஹாப்களுக்குச் சிறந்தது</string>
-    <string name="video_quality_medium_hint">ஒன்று அல்லது இரண்டு Bluetooth ஹாப்கள்</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware பியர்கள் மட்டும்</string>
     <string name="cd_video">வீடியோ</string>
     <string name="cd_save_video">வீடியோவைச் சேமி</string>
     <string name="cd_share_video">வீடியோவைப் பகிர்</string>
@@ -1181,7 +1177,6 @@
     <string name="cd_unmute">ஒலியை இயக்கு</string>
     <string name="cd_switch_camera">கேமராவை மாற்று</string>
     <string name="camera_mode_photo">புகைப்படம்</string>
-    <string name="camera_hint_hold">புகைப்படத்திற்குத் தட்டவும் · வீடியோவிற்கு அழுத்திப் பிடிக்கவும்</string>
     <string name="camera_hint_lock">பதிவைத் தொடர வலதுபுறம் இழுக்கவும்</string>
     <string name="media_tray_gallery">கேலரி</string>
     <string name="media_tray_gallery_hint">புகைப்படங்கள் &amp; வீடியோக்கள்</string>
@@ -1189,6 +1184,10 @@
     <string name="media_tray_live_hint">இந்த அரட்டைக்கு ஒளிபரப்பு</string>
     <string name="media_tray_clip_hint">ஒரு சிறிய கிளிப்பைப் பதிவுசெய்</string>
     <string name="cd_retake_photo">மீண்டும் எடு</string>
+    <string name="video_live_broadcast">நேரலை ஒளிபரப்பு</string>
+    <string name="cd_clip_start">வீடியோவின் தொடக்கம்</string>
+    <string name="cd_clip_end">வீடியோவின் முடிவு</string>
+    <string name="cd_clip_position">இயக்க நிலை</string>
     <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
     <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
     <string name="cd_stop_recording">பதிவை நிறுத்து</string>

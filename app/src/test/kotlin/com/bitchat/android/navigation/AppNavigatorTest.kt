@@ -159,6 +159,7 @@ class AppNavigatorTest {
             WelcomeRoute,
             ChatRoute,
             MeshPeerListRoute,
+            PeopleRoute,
             PrivateChatRoute("conv-1"),
             ConversationInfoRoute("conv-1"),
             SharedMediaRoute("conv-1"),

@@ -4,6 +4,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.NearbyStatus
+import com.bitchat.android.core.ui.component.sheet.HeaderFadeClearance
+import com.bitchat.android.core.ui.component.sheet.headerFade
 import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.sheet.pageTop
@@ -26,6 +28,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import com.bitchat.android.R
+import com.bitchat.android.bridge.BridgeUiState
+import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.core.ui.component.paper.PaperButton
@@ -69,6 +75,7 @@ fun ChatScreen(
     accessPrompts: AccessPromptsViewModel,
     noticesViewModel: NoticesViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
+    onOpenPeople: () -> Unit = onOpenPeerList,
     onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
@@ -88,7 +95,6 @@ fun ChatScreen(
     val currentChannel by viewModel.currentChannel.collectAsStateWithLifecycle()
     val joinedChannels by viewModel.joinedChannels.collectAsStateWithLifecycle()
     val hasUnreadChannels by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
-    val hasUnreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
     val channelMessages by viewModel.channelMessages.collectAsStateWithLifecycle()
     val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
@@ -110,6 +116,7 @@ fun ChatScreen(
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
     val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
+    val protectedChannels by viewModel.passwordProtectedChannels.collectAsStateWithLifecycle()
 
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
 
@@ -211,7 +218,7 @@ fun ChatScreen(
     // a slim banner once there is something to read or the user has said "not now".
     val access by accessPrompts.state.collectAsStateWithLifecycle()
     val nearbySwitch = rememberNearbySwitch(accessPrompts, access.nearby)
-    // The welcome ended on "Turn on nearby chat": ask right away, over the card that explains it.
+    // The welcome ended on "Turn on mesh chat": ask right away, over the card that explains it.
     val nearbyRequested by accessPrompts.nearbyRequested.collectAsStateWithLifecycle()
     LaunchedEffect(nearbyRequested) {
         if (nearbyRequested && accessPrompts.takeNearbyRequest() && access.nearby != NearbyStatus.READY) {
@@ -278,14 +285,15 @@ fun ChatScreen(
             .background(colorScheme.background) // Extend background to fill entire screen including status bar
     ) {
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-        val headerHeight = ChatHeaderHeight
+        // Measured, since the header grows with the text size.
+        var headerHeight by remember { mutableStateOf(ChatHeaderHeight) }
         val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
         var bannersHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
 
         // Main content area that responds to keyboard/window insets
         ConversationScaffold(
-            topContentPadding = statusBarHeight + headerHeight + bannersHeight + ConversationHeaderFadeHeight,
+            topContentPadding = statusBarHeight + headerHeight + bannersHeight + HeaderFadeClearance,
             modifier = Modifier
                 .fillMaxSize()
                 .readableContentWidth()
@@ -345,11 +353,11 @@ fun ChatScreen(
                         nickname = nickname,
                         colorScheme = colorScheme,
                         showMediaButtons = showMediaButtons,
-                        showBridgeScopeToggle = bridgeUiState.enabled &&
-                            currentChannel == null &&
-                            selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
-                        bridgeNearbyOnly = bridgeUiState.nearbyOnly,
-                        onBridgeNearbyOnlyChange = viewModel::setBridgeNearbyOnly,
+                        reach = publicReach(currentChannel, selectedLocationChannel, bridgeUiState),
+                        onNearbyOnlyChange = if (bridgeUiState.enabled) viewModel::setBridgeNearbyOnly else null,
+                        sendingUnavailable = if (currentChannel != null && currentChannel in protectedChannels) {
+                            stringResource(R.string.composer_channel_protected)
+                        } else null,
                         // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
                         onOpenWalkieTalkie = if (
                             currentChannel == null && selectedLocationChannel is ChannelID.Mesh
@@ -474,6 +482,8 @@ fun ChatScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                // Above the header's fade, which begins below them.
+                .zIndex(2f)
                 .padding(top = statusBarHeight + headerHeight)
                 .readableContentWidth()
                 .onSizeChanged { bannersHeight = with(density) { it.height.toDp() } }
@@ -512,7 +522,13 @@ fun ChatScreen(
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
-            }
+            },
+            onPeopleClick = {
+                focusManager.clearFocus()
+                onOpenPeople()
+            },
+            bannersHeight = bannersHeight,
+            modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
         )
 
         ReactionPickerHost(
@@ -582,8 +598,29 @@ private fun EmptyChatIcon(icon: ImageVector) {
     PaperHeroIcon(icon = icon, tint = LocalPaperPalette.current.inkMuted, size = PaperEmptyIconSize)
 }
 
+/** Who reads what is written in the main chat: a #channel, a location channel, or everyone nearby. */
 @Composable
-fun ChatInputSection(
+private fun publicReach(channel: String?, location: ChannelID?, bridge: BridgeUiState): ComposerReach = when {
+    channel != null -> ComposerReach(
+        kind = ReachKind.Channel,
+        title = RtlBidiHelper.isolateLtr("#${channel.removePrefix("#")}"),
+        detail = stringResource(R.string.bridge_scope_nearby_only)
+    )
+    location is ChannelID.Location -> ComposerReach(
+        kind = ReachKind.LocationChannel,
+        title = RtlBidiHelper.isolateLtr("#${location.channel.geohash}"),
+        detail = stringResource(R.string.offline_reachable_via_nostr)
+    )
+    bridge.enabled && !bridge.nearbyOnly -> ComposerReach(
+        kind = ReachKind.Bridged,
+        title = stringResource(R.string.about_mesh_bridge_title),
+        detail = stringResource(R.string.bridge_scope_bridged_hint)
+    )
+    else -> ComposerReach(ReachKind.Nearby, stringResource(R.string.bridge_scope_nearby_only))
+}
+
+@Composable
+internal fun ChatInputSection(
     messageText: TextFieldValue,
     onMessageTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
@@ -602,9 +639,11 @@ fun ChatInputSection(
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
     videoActions: com.bitchat.android.ui.media.VideoComposerActions? = null,
-    showBridgeScopeToggle: Boolean = false,
-    bridgeNearbyOnly: Boolean = false,
-    onBridgeNearbyOnlyChange: (Boolean) -> Unit = {},
+    /** Who gets what is typed here, and how far it goes. */
+    reach: ComposerReach? = null,
+    onNearbyOnlyChange: ((Boolean) -> Unit)? = null,
+    /** Why nothing can be sent here, although commands still work. */
+    sendingUnavailable: String? = null,
     onOpenWalkieTalkie: (() -> Unit)? = null,
     isPrivatePeerTalking: Boolean = false,
     /** The photo, video or file waiting to be sent with the text. */
@@ -777,6 +816,7 @@ fun ChatInputSection(
             }
         }
         ComposerPanel(recipientName.orEmpty().takeIf { isMediaWaiting }) { ComposerWaitingCard(it) }
+        ComposerPanel(sendingUnavailable) { ComposerUnavailableCard(it) }
         ComposerPanel(problem) { ComposerProblemCard(it) }
         // Kept through the exit animation, which would otherwise have nothing left to show.
         var shownReply by remember { mutableStateOf(replyTarget) }
@@ -824,9 +864,8 @@ fun ChatInputSection(
             recorderFactory = recorderFactory,
             videoActions = videoActions,
             activePublicTalker = activePublicTalker,
-            showBridgeScopeToggle = showBridgeScopeToggle,
-            bridgeNearbyOnly = bridgeNearbyOnly,
-            onBridgeNearbyOnlyChange = onBridgeNearbyOnlyChange,
+            reach = reach,
+            onNearbyOnlyChange = onNearbyOnlyChange,
             onOpenWalkieTalkie = onOpenWalkieTalkie,
             isPrivatePeerTalking = isPrivatePeerTalking,
             modifier = Modifier.fillMaxWidth()
@@ -845,15 +884,7 @@ private const val ProblemShownMs = 8_000L
  */
 private const val BarBackgroundAlpha = 0.88f
 
-/**
- * Height of the soft fade under the header.
- *
- * The header itself is solid paper, so nothing ghosts through behind its title. Below it the
- * transcript dissolves over this short ramp instead of being cut off at a hard edge, the same way
- * it fades out above the floating composer.
- */
-private val HeaderFadeHeight = 14.dp
-
+/** The header of the chat, over the messages, which fade out behind it. */
 @Composable
 private fun ChatFloatingHeader(
     currentChannel: String?,
@@ -863,35 +894,41 @@ private fun ChatFloatingHeader(
     onMessagesClick: () -> Unit,
     onProfileClick: () -> Unit,
     avatarTaps: QuickTaps,
-    onLocationChannelsClick: () -> Unit
+    onLocationChannelsClick: () -> Unit,
+    onPeopleClick: () -> Unit,
+    /** What stands between the header and the messages. */
+    bannersHeight: Dp,
+    /** For the header alone, without the status bar above it. */
+    modifier: Modifier = Modifier
 ) {
-
-    Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                // Solid paper, extended under the transparent status bar so the system bar reads as
-                // part of the app and no scrolled text shows through behind the title.
-                .background(colorScheme.background)
-                .windowInsetsPadding(WindowInsets.pageTop) // Extend into status bar area
-                .readableContentWidth()
-        ) {
-            // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
-            // applies its own minimum heights, which made the header's spacing impossible to specify
-            // exactly. Height and edge insets belong to each header variant, so that a conversation
-            // header rendered here and one rendered in a sheet are laid out identically.
-            ChatHeaderContent(
-                currentChannel = currentChannel,
-                nickname = nickname,
-                viewModel = viewModel,
-                onBackClick = { viewModel.switchToChannel(null) },
-                onMessagesClick = onMessagesClick,
-                onProfileClick = onProfileClick,
-                avatarTaps = avatarTaps,
-                onLocationChannelsClick = onLocationChannelsClick
-            )
-        }
-        ConversationHeaderFade()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .zIndex(1f)
+            // From the top of the transparent status bar, so the system bar reads as part of
+            // the app and nothing shows through behind the clock.
+            .headerFade(colorScheme.background, below = bannersHeight)
+            // A tap beside the buttons must not reach the message behind them.
+            .pointerInput(Unit) {}
+            .windowInsetsPadding(WindowInsets.pageTop) // Extend into status bar area
+            .readableContentWidth()
+            .then(modifier)
+    ) {
+        // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
+        // applies its own minimum heights, which made the header's spacing impossible to specify
+        // exactly. Height and edge insets belong to each header variant, so that a conversation
+        // header rendered here and one rendered in a sheet are laid out identically.
+        ChatHeaderContent(
+            currentChannel = currentChannel,
+            nickname = nickname,
+            viewModel = viewModel,
+            onBackClick = { viewModel.switchToChannel(null) },
+            onMessagesClick = onMessagesClick,
+            onProfileClick = onProfileClick,
+            avatarTaps = avatarTaps,
+            onLocationChannelsClick = onLocationChannelsClick,
+            onPeopleClick = onPeopleClick
+        )
     }
 }
 

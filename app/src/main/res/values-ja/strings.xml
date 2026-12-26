@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">メンバーを追加 (任意)</string>
     <string name="group_add_members">メンバーを追加</string>
     <string name="group_add_selected">追加</string>
-    <string name="group_no_candidates_create">追加できる近くの人やお気に入りがまだいません。先にグループを作成して、あとからメンバーを追加できます。</string>
-    <string name="group_no_candidates">ほかに追加できる近くの人やお気に入りはまだいません。</string>
+    <string name="group_no_candidates_create">追加できるメッシュの人やお気に入りがまだいません。先にグループを作成して、あとからメンバーを追加できます。</string>
+    <string name="group_no_candidates">ほかに追加できるメッシュの人やお気に入りはまだいません。</string>
     <string name="group_info">グループ情報</string>
     <string name="group_members">メンバー</string>
     <string name="group_members_summary">メンバー %1$d/%2$d 人 · 暗号化済み</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s はすでにメンバーです</string>
     <string name="group_not_supported">%1$s のアプリのバージョンはプライベートグループに対応していません</string>
     <string name="group_support_unknown">%1$s がプライベートグループに対応しているか、まだ確認できていません。少し待ってからもう一度お試しください</string>
-    <string name="group_not_reachable">%1$s は近くにいません。Nostr でも連絡できません</string>
+    <string name="group_not_reachable">%1$s はメッシュにいません。Nostr でも連絡できません</string>
     <string name="group_cannot_remove_creator">グループの作成者は削除できません</string>
     <string name="group_cannot_demote_creator">グループの作成者は常に管理者です</string>
     <string name="group_unavailable">このプライベートグループは利用できません</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">チャンネルのパスワードを設定</string>
     <string name="command_pass_next">新しいパスワードを入力して送信</string>
     <string name="erase_everything">すべて消去</string>
-    <string name="chat_empty_mesh">まだ近くに誰もいません</string>
+    <string name="chat_empty_mesh">まだメッシュに誰もいません</string>
     <string name="chat_empty_mesh_next">近くの人に bitchat を開いてもらうか、チャンネルでインターネット経由でチャットしましょう。</string>
     <string name="chat_empty_mesh_channels">チャンネルを開く</string>
     <string name="chat_empty">まだメッセージはありません</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">この名前にする</string>
     <string name="first_hop_live_title">では、実際に試しましょう</string>
     <string name="first_hop_live_body">bitchat は Bluetooth でまわりのスマホを見つけます。</string>
-    <string name="first_hop_live_action">近くのチャットをオンにする</string>
+    <string name="first_hop_live_action">メッシュチャットをオンにする</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d 人からの %1$d 件のメッセージ</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">メッセージを送信中、%2$d 個中 %1$d 個を配信済み</string>
     <string name="a11y_incoming_message">%1$s からの新着メッセージ: %2$s</string>
     <string name="a11y_incoming_voice_message">音声メッセージ</string>
-    <string name="offline_not_in_mesh">近くにいません</string>
+    <string name="offline_not_in_mesh">メッシュにいません</string>
     <string name="offline_reachable_via_nostr">インターネット経由</string>
     <string name="delete">削除</string>
     <string name="clear">クリア</string>
@@ -378,8 +378,6 @@
     <string name="you">あなた</string>
     <string name="cd_teleported">テレポート中</string>
     <string name="cd_open_location_channels">位置情報とチャンネルの設定を開く</string>
-    <string name="cd_connected_peers">接続中のピア</string>
-    <string name="cd_geohash_participants">geohash の参加者</string>
     <string name="cd_handshake_failed">ハンドシェイクに失敗しました</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -545,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">切断して開始</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi で近くにいます</string>
-    <string name="cd_direct_bluetooth">Bluetooth で近くにいます</string>
-    <string name="cd_routed_mesh">ほかのスマートフォン経由で近くにいます</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi でメッシュに接続</string>
+    <string name="cd_direct_bluetooth">Bluetooth でメッシュに接続</string>
+    <string name="cd_routed_mesh">ほかのスマートフォン経由でメッシュに接続</string>
     <string name="cd_open_map">地図を開く</string>
     <string name="cd_remove_bookmark">ブックマークを削除</string>
     <string name="notification_action_quit_bitchat">bitchat を終了</string>
@@ -608,7 +606,7 @@
     <string name="location_channels_desc">おおまかな位置でチャットします。正確な GPS の位置は共有されません。</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">近く</string>
+    <string name="section_nearby">メッシュ</string>
 
     <!-- People sheet -->
     <string name="people_count_title">ユーザー (%1$d)</string>
@@ -638,7 +636,6 @@
     <string name="place_feed_search">投稿を検索</string>
     <string name="place_feed_search_placeholder">投稿や @名前 を検索</string>
     <string name="place_feed_scope_live">近く</string>
-    <string name="place_feed_scope_remote">テレポート中</string>
     <string name="place_feed_sort_latest">最新</string>
     <string name="place_feed_sort_top">人気</string>
     <string name="place_feed_filter_all">すべて</string>
@@ -928,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">トランシーバー</string>
     <string name="cd_open_walkie">トランシーバーを開く</string>
-    <string name="walkie_nearby_count">近くに %1$d 人</string>
+    <string name="walkie_nearby_count">メッシュに %1$d 人</string>
     <string name="walkie_online_count">オンライン %1$d 人</string>
-    <string name="walkie_nearby_and_online_count">近くに %1$d 人 · オンライン %2$d 人</string>
+    <string name="walkie_nearby_and_online_count">メッシュに %1$d 人 · オンライン %2$d 人</string>
     <string name="walkie_hold_to_talk">長押しで話す</string>
     <string name="walkie_on_air">オンエア中</string>
     <string name="walkie_recording">録音中</string>
@@ -950,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">前のチャンネル</string>
     <string name="walkie_alone_title">まだ圏内に誰もいません</string>
     <string name="walkie_alone_hint">近くの人に bitchat を開いてもらいましょう。表示されたらすぐに話せます。</string>
-    <string name="nearby_card_title">近くのチャットをオンにする</string>
+    <string name="nearby_card_title">メッシュチャットをオンにする</string>
     <string name="nearby_card_body">Bluetoothで周りの人にメッセージを送れます。インターネットは不要です。</string>
     <string name="nearby_card_location_note">AndroidではBluetoothデバイスを見つけるために位置情報へのアクセスも必要です。bitchatがあなたを追跡することはありません。</string>
-    <string name="nearby_off">近くのチャットはオフです</string>
+    <string name="nearby_off">メッシュチャットはオフです</string>
     <string name="nearby_bluetooth_off">Bluetoothはオフです</string>
     <string name="nearby_location_off">位置情報はオフです</string>
     <string name="turn_on">オンにする</string>
@@ -978,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">合流エリアはまだありません — 位置情報へのアクセスか、近くのブリッジピアが必要です</string>
     <string name="bridge_people_section_title">ブリッジの向こう側</string>
     <string name="cd_bridge_scope_bridged">ブリッジ中: メッセージはメッシュブリッジの向こう側の人にも届きます</string>
-    <string name="cd_bridge_scope_nearby_only">近くのみ: メッセージは電波の届く範囲にのみ送られます</string>
-    <string name="bridge_scope_bridged_hint">近く + インターネット</string>
-    <string name="bridge_scope_nearby_only">近くのみ</string>
+    <string name="cd_bridge_scope_nearby_only">メッシュのみ: メッセージは電波の届く範囲にのみ送られます</string>
+    <string name="bridge_scope_bridged_hint">メッシュ + インターネット</string>
+    <string name="bridge_scope_nearby_only">メッシュのみ</string>
     <string name="cd_bridged_message">メッシュブリッジ経由で届きました</string>
     <string name="cd_bridged_peers">ブリッジの向こう側に %1$d 人</string>
 
@@ -1043,7 +1040,7 @@
     <string name="attach_camera">カメラ</string>
     <string name="cd_attach">添付</string>
     <string name="attachment_to">宛先: %1$s</string>
-    <string name="attachment_to_nearby">近くの全員へ</string>
+    <string name="attachment_to_nearby">メッシュの全員へ</string>
     <string name="media_waiting_for">%1$sに接続中…</string>
     <string name="media_not_sent">送信できませんでした。もう一度お試しください。</string>
     <string name="voice_seconds_left">残り%1$d秒</string>
@@ -1096,6 +1093,8 @@
     <string name="cmd_unknown">不明なコマンド: %1$s。/ を入力するとすべてのコマンドが表示されます</string>
     <string name="channel_join_protected">%1$s に参加できませんでした: パスワード付きチャンネルはまだ使えません</string>
     <string name="channel_send_protected">未送信: パスワード付きチャンネルにはまだ書き込めません</string>
+    <string name="composer_channel_protected">パスワード付きチャンネルにはまだ書き込めません</string>
+    <string name="composer_reach_waiting">相手に届くようになったら送信します</string>
     <string name="geohash_not_sent_location">未送信: 現在地を利用できなくなりました。そこに書き込むには、位置情報をオンにするか、その場所にテレポートしてください</string>
     <string name="chat_blocked_person">%1$s をブロックしています。メッセージを送るにはブロックを解除してください</string>
     <string name="cmd_blocked">%1$s をブロックしました</string>
@@ -1103,7 +1102,7 @@
     <string name="cmd_not_blocked">%1$s はブロックされていません</string>
     <string name="cmd_blocked_count">ブロック中の人数: %1$d</string>
     <string name="favorite_removed_notice">%1$s があなたをお気に入りから外しました。お互いにもう一度お気に入りにするまで、Nostr のメッセージは止まります。</string>
-    <string name="media_error_unreachable">送信できませんでした。相手は近くにおらず、インターネットでもつながりません。</string>
+    <string name="media_error_unreachable">送信できませんでした。相手はメッシュにおらず、インターネットでもつながりません。</string>
     <string name="media_error_busy">送信できませんでした。別のファイルを送信中です。少し待ってからお試しください。</string>
     <string name="media_error_too_large_nearby">送信できませんでした。このファイルは大きすぎて、インターネットなしでは送れません。</string>
     <string name="media_error_not_encrypted">送信できませんでした。相手のアプリは今、暗号化されたファイルを受け取れません。</string>
@@ -1118,16 +1117,16 @@
     <string name="cd_mention_person">%1$s をメンション</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">掲示</string>
-    <string name="notices_channels_subtitle">近くの人に掲示を残す</string>
+    <string name="notices_channels_subtitle">メッシュの人に掲示を残す</string>
     <string name="notices_composer_placeholder">掲示を書く</string>
     <string name="notices_empty_title">まだ掲示はありません</string>
-    <string name="notices_empty_body">掲示は、あなたが離れたあとも近くの人全員に表示されます。</string>
+    <string name="notices_empty_body">掲示は、あなたが離れたあともメッシュの人全員に表示されます。</string>
     <string name="notices_replaces_oldest">いちばん古い自分の掲示と入れ替わります。</string>
     <string name="notices_hide">この端末で非表示にする</string>
     <string name="notices_delete_title">掲示を削除しますか？</string>
-    <string name="notices_delete_text">近くの端末からも削除されます。ほかの端末からは、再び通信範囲に入ったときに削除されます。</string>
+    <string name="notices_delete_text">メッシュの端末からも削除されます。ほかの端末からは、再び通信範囲に入ったときに削除されます。</string>
     <plurals name="notices_from_others">
-        <item quantity="other">近くの人から %d 件</item>
+        <item quantity="other">メッシュの人から %d 件</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1151,15 +1150,12 @@
     <string name="video_preparing">動画を準備中…</string>
     <string name="video_finishing">仕上げ中…</string>
     <string name="video_mode_clip">動画</string>
-    <string name="video_live_nobody_nearby">ライブを見られる人が近くにいません。代わりにクリップを録画します。</string>
+    <string name="video_live_nobody_nearby">ライブを見られる人がメッシュにいません。代わりにクリップを録画します。</string>
     <string name="video_live_not_in_chat">このチャットではまだライブ配信できません。代わりにクリップを録画します。</string>
     <string name="video_live_busy">%1$s がすでに mesh でライブ配信中です</string>
     <string name="video_quality_low">低</string>
     <string name="video_quality_medium">中</string>
     <string name="video_quality_high">高</string>
-    <string name="video_quality_low_hint">Bluetooth や多数のホップに最適</string>
-    <string name="video_quality_medium_hint">Bluetooth で 1〜2 ホップ</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware ピアのみ</string>
     <string name="cd_video">動画</string>
     <string name="cd_save_video">動画を保存</string>
     <string name="cd_share_video">動画を共有</string>
@@ -1169,7 +1165,6 @@
     <string name="cd_unmute">ミュート解除</string>
     <string name="cd_switch_camera">カメラを切り替え</string>
     <string name="camera_mode_photo">写真</string>
-    <string name="camera_hint_hold">タップで写真 · 長押しで動画</string>
     <string name="camera_hint_lock">右にスライドして録画を続ける</string>
     <string name="media_tray_gallery">ギャラリー</string>
     <string name="media_tray_gallery_hint">写真と動画</string>
@@ -1177,6 +1172,10 @@
     <string name="media_tray_live_hint">このチャットに配信</string>
     <string name="media_tray_clip_hint">短いクリップを録画</string>
     <string name="cd_retake_photo">撮り直す</string>
+    <string name="video_live_broadcast">ライブ配信</string>
+    <string name="cd_clip_start">動画の開始位置</string>
+    <string name="cd_clip_end">動画の終了位置</string>
+    <string name="cd_clip_position">再生位置</string>
     <string name="photo_capture_failed">写真を撮影できませんでした</string>
     <string name="cd_shutter">写真を撮るか動画を録画</string>
     <string name="cd_stop_recording">録画を停止</string>

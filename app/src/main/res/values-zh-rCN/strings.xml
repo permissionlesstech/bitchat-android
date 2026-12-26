@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">添加成员（可选）</string>
     <string name="group_add_members">添加成员</string>
     <string name="group_add_selected">添加</string>
-    <string name="group_no_candidates_create">目前没有可添加的附近的人或收藏联系人。你可以先创建群组，以后再添加成员。</string>
-    <string name="group_no_candidates">目前没有其他可添加的附近的人或收藏联系人。</string>
+    <string name="group_no_candidates_create">目前没有可添加的 mesh 网络成员或收藏联系人。你可以先创建群组，以后再添加成员。</string>
+    <string name="group_no_candidates">目前没有其他可添加的 mesh 网络成员或收藏联系人。</string>
     <string name="group_info">群组信息</string>
     <string name="group_members">成员</string>
     <string name="group_members_summary">%1$d/%2$d 位成员 · 已加密</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s 已经是成员</string>
     <string name="group_not_supported">%1$s 使用的应用版本不支持私密群组</string>
     <string name="group_support_unknown">尚未确认 %1$s 是否支持私密群组，请稍后再试</string>
-    <string name="group_not_reachable">%1$s 不在附近，也无法通过 Nostr 联系到</string>
+    <string name="group_not_reachable">%1$s 不在 mesh 网络中，也无法通过 Nostr 联系到</string>
     <string name="group_cannot_remove_creator">不能移除群组的创建者</string>
     <string name="group_cannot_demote_creator">群组的创建者始终是管理员</string>
     <string name="group_unavailable">这个私密群组不可用</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">设置频道密码</string>
     <string name="command_pass_next">输入新密码，然后发送</string>
     <string name="erase_everything">清除所有数据</string>
-    <string name="chat_empty_mesh">附近还没有人</string>
+    <string name="chat_empty_mesh">Mesh 网络中还没有人</string>
     <string name="chat_empty_mesh_next">请附近的人打开 bitchat，或在频道中通过互联网聊天。</string>
     <string name="chat_empty_mesh_channels">打开频道</string>
     <string name="chat_empty">还没有消息</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">就叫这个</string>
     <string name="first_hop_live_title">现在来真的</string>
     <string name="first_hop_live_body">bitchat 使用蓝牙寻找你身边的手机。</string>
-    <string name="first_hop_live_action">开启附近聊天</string>
+    <string name="first_hop_live_action">开启 mesh 聊天</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">来自 %2$d 人的 %1$d 条消息</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">消息发送中，已送达 %1$d 个部分，共 %2$d 个</string>
     <string name="a11y_incoming_message">来自 %1$s 的新消息：%2$s</string>
     <string name="a11y_incoming_voice_message">语音消息</string>
-    <string name="offline_not_in_mesh">不在附近</string>
+    <string name="offline_not_in_mesh">不在 mesh 网络中</string>
     <string name="offline_reachable_via_nostr">通过互联网</string>
     <string name="delete">删除</string>
     <string name="clear">清除</string>
@@ -378,8 +378,6 @@
     <string name="you">你</string>
     <string name="cd_teleported">已传送</string>
     <string name="cd_open_location_channels">打开位置和频道设置</string>
-    <string name="cd_connected_peers">已连接的节点</string>
-    <string name="cd_geohash_participants">geohash 参与者</string>
     <string name="cd_handshake_failed">握手失败</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -545,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">断开并启动</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">在附近，通过 Wi-Fi</string>
-    <string name="cd_direct_bluetooth">在附近，通过蓝牙</string>
-    <string name="cd_routed_mesh">在附近，经由其他手机</string>
+    <string name="cd_direct_wifi_aware">Mesh，通过 Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh，通过蓝牙</string>
+    <string name="cd_routed_mesh">Mesh，经由其他手机</string>
     <string name="cd_open_map">打开地图</string>
     <string name="cd_remove_bookmark">移除书签</string>
     <string name="notification_action_quit_bitchat">退出 bitchat</string>
@@ -608,7 +606,7 @@
     <string name="location_channels_desc">按大致位置聊天。绝不共享精确的 GPS 位置。</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">附近</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">用户（%1$d）</string>
@@ -638,7 +636,6 @@
     <string name="place_feed_search">搜索帖子</string>
     <string name="place_feed_search_placeholder">搜索帖子或 @昵称</string>
     <string name="place_feed_scope_live">附近</string>
-    <string name="place_feed_scope_remote">已传送</string>
     <string name="place_feed_sort_latest">最新</string>
     <string name="place_feed_sort_top">热门</string>
     <string name="place_feed_filter_all">全部</string>
@@ -928,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">对讲机</string>
     <string name="cd_open_walkie">打开对讲机</string>
-    <string name="walkie_nearby_count">附近 %1$d 人</string>
+    <string name="walkie_nearby_count">mesh 网络中 %1$d 人</string>
     <string name="walkie_online_count">%1$d 人在线</string>
-    <string name="walkie_nearby_and_online_count">附近 %1$d 人 · %2$d 人在线</string>
+    <string name="walkie_nearby_and_online_count">mesh 网络中 %1$d 人 · %2$d 人在线</string>
     <string name="walkie_hold_to_talk">按住说话</string>
     <string name="walkie_on_air">实时对讲中</string>
     <string name="walkie_recording">录音中</string>
@@ -950,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">上一个频道</string>
     <string name="walkie_alone_title">范围内还没有人</string>
     <string name="walkie_alone_hint">请附近的人打开 bitchat。对方一出现，你就可以说话。</string>
-    <string name="nearby_card_title">开启附近聊天</string>
+    <string name="nearby_card_title">开启 mesh 聊天</string>
     <string name="nearby_card_body">通过蓝牙给身边的人发消息，无需联网。</string>
     <string name="nearby_card_location_note">Android 还需要位置权限才能查找蓝牙设备。bitchat 绝不会跟踪你。</string>
-    <string name="nearby_off">附近聊天已关闭</string>
+    <string name="nearby_off">Mesh 聊天已关闭</string>
     <string name="nearby_bluetooth_off">蓝牙已关闭</string>
     <string name="nearby_location_off">位置信息已关闭</string>
     <string name="turn_on">开启</string>
@@ -978,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">还没有会合区域 — 需要位置权限，或附近有桥接节点</string>
     <string name="bridge_people_section_title">桥接的另一端</string>
     <string name="cd_bridge_scope_bridged">已桥接：消息也会送达 mesh 桥接另一端的人</string>
-    <string name="cd_bridge_scope_nearby_only">仅限附近：消息只在本地无线范围内传递</string>
-    <string name="bridge_scope_bridged_hint">附近 + 互联网</string>
-    <string name="bridge_scope_nearby_only">仅限附近</string>
+    <string name="cd_bridge_scope_nearby_only">仅限 mesh：消息只在本地无线范围内传递</string>
+    <string name="bridge_scope_bridged_hint">Mesh + 互联网</string>
+    <string name="bridge_scope_nearby_only">仅限 mesh</string>
     <string name="cd_bridged_message">经 mesh 桥接收到</string>
     <string name="cd_bridged_peers">桥接的另一端有 %1$d 人</string>
 
@@ -1043,7 +1040,7 @@
     <string name="attach_camera">相机</string>
     <string name="cd_attach">附加</string>
     <string name="attachment_to">发送给 %1$s</string>
-    <string name="attachment_to_nearby">发送给附近所有人</string>
+    <string name="attachment_to_nearby">发送给 mesh 网络中的所有人</string>
     <string name="media_waiting_for">正在连接 %1$s…</string>
     <string name="media_not_sent">无法发送。请重试。</string>
     <string name="voice_seconds_left">剩 %1$d 秒</string>
@@ -1096,6 +1093,8 @@
     <string name="cmd_unknown">未知命令：%1$s。输入 / 查看所有命令</string>
     <string name="channel_join_protected">无法加入 %1$s：暂不支持有密码的频道</string>
     <string name="channel_send_protected">未发送：暂时无法在有密码的频道中发言</string>
+    <string name="composer_channel_protected">暂时无法在有密码的频道中发言</string>
+    <string name="composer_reach_waiting">对方可以联系到时发送</string>
     <string name="geohash_not_sent_location">未发送：你的位置已不可用。要在那里发言，请打开位置信息或传送到那个地点</string>
     <string name="chat_blocked_person">你已屏蔽 %1$s。取消屏蔽后才能发消息</string>
     <string name="cmd_blocked">已屏蔽 %1$s</string>
@@ -1103,7 +1102,7 @@
     <string name="cmd_not_blocked">%1$s 未被屏蔽</string>
     <string name="cmd_blocked_count">已屏蔽人数：%1$d</string>
     <string name="favorite_removed_notice">%1$s 不再收藏你。在你们重新互相收藏之前，Nostr 消息会暂停。</string>
-    <string name="media_error_unreachable">未发送。对方不在附近，也无法通过互联网联系到。</string>
+    <string name="media_error_unreachable">未发送。对方不在 mesh 网络中，也无法通过互联网联系到。</string>
     <string name="media_error_busy">未发送。另一个文件还在发送中，请稍后再试。</string>
     <string name="media_error_too_large_nearby">未发送。这个文件太大，没有互联网时无法发送。</string>
     <string name="media_error_not_encrypted">未发送。对方的应用目前无法接收加密文件。</string>
@@ -1118,16 +1117,16 @@
     <string name="cd_mention_person">提及 %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">公告</string>
-    <string name="notices_channels_subtitle">给附近的人留个公告</string>
+    <string name="notices_channels_subtitle">给 mesh 网络中的人留个公告</string>
     <string name="notices_composer_placeholder">写公告</string>
     <string name="notices_empty_title">还没有公告</string>
-    <string name="notices_empty_body">公告会一直让附近的所有人看到，你离开后也一样。</string>
+    <string name="notices_empty_body">公告会一直让 mesh 网络中的所有人看到，你离开后也一样。</string>
     <string name="notices_replaces_oldest">这会替换你最早的公告。</string>
     <string name="notices_hide">在这部手机上隐藏</string>
     <string name="notices_delete_title">删除公告？</string>
-    <string name="notices_delete_text">附近的手机也会移除这条公告，其他手机会在回到范围内时移除。</string>
+    <string name="notices_delete_text">Mesh 网络中的手机也会移除这条公告，其他手机会在回到范围内时移除。</string>
     <plurals name="notices_from_others">
-        <item quantity="other">附近的人发的 %d 条公告</item>
+        <item quantity="other">Mesh 网络中的人发的 %d 条公告</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1151,15 +1150,12 @@
     <string name="video_preparing">正在准备视频…</string>
     <string name="video_finishing">正在完成…</string>
     <string name="video_mode_clip">视频</string>
-    <string name="video_live_nobody_nearby">附近没有人可以观看直播，将改为录制短片。</string>
+    <string name="video_live_nobody_nearby">Mesh 网络中没有人可以观看直播，将改为录制短片。</string>
     <string name="video_live_not_in_chat">此聊天暂时无法直播，将改为录制短片。</string>
     <string name="video_live_busy">%1$s 已在 mesh 上直播</string>
     <string name="video_quality_low">低</string>
     <string name="video_quality_medium">中</string>
     <string name="video_quality_high">高</string>
-    <string name="video_quality_low_hint">最适合 Bluetooth 和多跳</string>
-    <string name="video_quality_medium_hint">一到两跳 Bluetooth</string>
-    <string name="video_quality_high_hint">仅限 Wi-Fi Aware 节点</string>
     <string name="cd_video">视频</string>
     <string name="cd_save_video">保存视频</string>
     <string name="cd_share_video">分享视频</string>
@@ -1169,7 +1165,6 @@
     <string name="cd_unmute">取消静音</string>
     <string name="cd_switch_camera">切换摄像头</string>
     <string name="camera_mode_photo">照片</string>
-    <string name="camera_hint_hold">轻点拍照 · 按住录像</string>
     <string name="camera_hint_lock">向右滑动以继续录制</string>
     <string name="media_tray_gallery">图库</string>
     <string name="media_tray_gallery_hint">照片和视频</string>
@@ -1177,6 +1172,10 @@
     <string name="media_tray_live_hint">直播到此聊天</string>
     <string name="media_tray_clip_hint">录制一段短片</string>
     <string name="cd_retake_photo">重拍</string>
+    <string name="video_live_broadcast">直播</string>
+    <string name="cd_clip_start">视频开头</string>
+    <string name="cd_clip_end">视频结尾</string>
+    <string name="cd_clip_position">播放位置</string>
     <string name="photo_capture_failed">无法拍摄照片</string>
     <string name="cd_shutter">拍照或录像</string>
     <string name="cd_stop_recording">停止录像</string>

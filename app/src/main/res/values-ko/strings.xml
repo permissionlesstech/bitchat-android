@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">멤버 추가(선택사항)</string>
     <string name="group_add_members">멤버 추가</string>
     <string name="group_add_selected">추가</string>
-    <string name="group_no_candidates_create">지금 추가할 수 있는 근처 피어나 즐겨찾기가 없습니다. 그룹을 먼저 만들고 나중에 사람을 추가할 수 있습니다.</string>
-    <string name="group_no_candidates">지금 추가할 수 있는 다른 근처 피어나 즐겨찾기가 없습니다.</string>
+    <string name="group_no_candidates_create">지금 추가할 수 있는 메시의 피어나 즐겨찾기가 없습니다. 그룹을 먼저 만들고 나중에 사람을 추가할 수 있습니다.</string>
+    <string name="group_no_candidates">지금 추가할 수 있는 다른 메시의 피어나 즐겨찾기가 없습니다.</string>
     <string name="group_info">그룹 정보</string>
     <string name="group_members">멤버</string>
     <string name="group_members_summary">멤버 %1$d/%2$d명 · 암호화됨</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s님은 이미 멤버입니다</string>
     <string name="group_not_supported">%1$s님의 앱 버전은 비공개 그룹을 지원하지 않습니다</string>
     <string name="group_support_unknown">%1$s님의 비공개 그룹 지원 여부가 아직 확인되지 않았습니다. 잠시 후 다시 시도하세요</string>
-    <string name="group_not_reachable">%1$s님이 근처에 없고 Nostr로도 연결할 수 없습니다</string>
+    <string name="group_not_reachable">%1$s님이 메시에 없고 Nostr로도 연결할 수 없습니다</string>
     <string name="group_cannot_remove_creator">그룹을 만든 사람은 내보낼 수 없습니다</string>
     <string name="group_cannot_demote_creator">그룹을 만든 사람은 항상 관리자입니다</string>
     <string name="group_unavailable">이 비공개 그룹을 사용할 수 없습니다</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">채널 비밀번호 설정</string>
     <string name="command_pass_next">새 비밀번호를 입력한 뒤 보내세요</string>
     <string name="erase_everything">모두 지우기</string>
-    <string name="chat_empty_mesh">아직 근처에 아무도 없음</string>
+    <string name="chat_empty_mesh">아직 메시에 아무도 없음</string>
     <string name="chat_empty_mesh_next">근처 사람에게 bitchat을 열어 달라고 하거나, 채널에서 인터넷으로 대화하세요.</string>
     <string name="chat_empty_mesh_channels">채널 열기</string>
     <string name="chat_empty">아직 메시지 없음</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">이걸로 할게요</string>
     <string name="first_hop_live_title">이제 진짜로 해 보세요</string>
     <string name="first_hop_live_body">bitchat은 Bluetooth로 주변 휴대폰을 찾아요.</string>
-    <string name="first_hop_live_action">주변 채팅 켜기</string>
+    <string name="first_hop_live_action">메시 채팅 켜기</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d명이 보낸 메시지 %1$d개</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">메시지 보내는 중, %2$d개 중 %1$d개 전달됨</string>
     <string name="a11y_incoming_message">%1$s님의 새 메시지: %2$s</string>
     <string name="a11y_incoming_voice_message">음성 메시지</string>
-    <string name="offline_not_in_mesh">근처에 없음</string>
+    <string name="offline_not_in_mesh">메시에 없음</string>
     <string name="offline_reachable_via_nostr">인터넷으로 연결</string>
     <string name="delete">삭제</string>
     <string name="clear">지우기</string>
@@ -378,8 +378,6 @@
     <string name="you">나</string>
     <string name="cd_teleported">텔레포트함</string>
     <string name="cd_open_location_channels">위치 및 채널 설정 열기</string>
-    <string name="cd_connected_peers">연결된 피어</string>
-    <string name="cd_geohash_participants">geohash 참여자</string>
     <string name="cd_handshake_failed">핸드셰이크 실패</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -545,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">연결 끊고 시작</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Wi-Fi로 근처에 있음</string>
-    <string name="cd_direct_bluetooth">Bluetooth로 근처에 있음</string>
-    <string name="cd_routed_mesh">다른 휴대전화를 거쳐 근처에 있음</string>
+    <string name="cd_direct_wifi_aware">Wi-Fi로 메시에 연결됨</string>
+    <string name="cd_direct_bluetooth">Bluetooth로 메시에 연결됨</string>
+    <string name="cd_routed_mesh">다른 휴대전화를 거쳐 메시에 연결됨</string>
     <string name="cd_open_map">지도 열기</string>
     <string name="cd_remove_bookmark">북마크 삭제</string>
     <string name="notification_action_quit_bitchat">bitchat 종료</string>
@@ -608,7 +606,7 @@
     <string name="location_channels_desc">대략적인 위치를 기준으로 채팅합니다. 정확한 GPS는 절대 공유되지 않습니다.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">근처</string>
+    <string name="section_nearby">메시</string>
 
     <!-- People sheet -->
     <string name="people_count_title">사람 (%1$d)</string>
@@ -638,7 +636,6 @@
     <string name="place_feed_search">게시물 검색</string>
     <string name="place_feed_search_placeholder">게시물 또는 @이름 검색</string>
     <string name="place_feed_scope_live">근처</string>
-    <string name="place_feed_scope_remote">텔레포트함</string>
     <string name="place_feed_sort_latest">최신순</string>
     <string name="place_feed_sort_top">인기순</string>
     <string name="place_feed_filter_all">전체</string>
@@ -928,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">무전기</string>
     <string name="cd_open_walkie">무전기 열기</string>
-    <string name="walkie_nearby_count">근처에 %1$d명</string>
+    <string name="walkie_nearby_count">메시에 %1$d명</string>
     <string name="walkie_online_count">온라인 %1$d명</string>
-    <string name="walkie_nearby_and_online_count">근처에 %1$d명 · 온라인 %2$d명</string>
+    <string name="walkie_nearby_and_online_count">메시에 %1$d명 · 온라인 %2$d명</string>
     <string name="walkie_hold_to_talk">길게 눌러 말하기</string>
     <string name="walkie_on_air">송신 중</string>
     <string name="walkie_recording">녹음 중</string>
@@ -950,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">이전 채널</string>
     <string name="walkie_alone_title">아직 범위 안에 아무도 없음</string>
     <string name="walkie_alone_hint">근처 사람에게 bitchat을 열어 달라고 하세요. 상대가 나타나면 바로 말할 수 있습니다.</string>
-    <string name="nearby_card_title">주변 채팅 켜기</string>
+    <string name="nearby_card_title">메시 채팅 켜기</string>
     <string name="nearby_card_body">Bluetooth로 주변 사람에게 메시지를 보내세요. 인터넷이 필요 없습니다.</string>
     <string name="nearby_card_location_note">Android에서는 Bluetooth 기기를 찾으려면 위치 접근 권한도 필요합니다. bitchat은 절대 사용자를 추적하지 않습니다.</string>
-    <string name="nearby_off">주변 채팅이 꺼져 있음</string>
+    <string name="nearby_off">메시 채팅이 꺼져 있음</string>
     <string name="nearby_bluetooth_off">Bluetooth가 꺼져 있음</string>
     <string name="nearby_location_off">위치가 꺼져 있음</string>
     <string name="turn_on">켜기</string>
@@ -978,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">아직 랑데부 셀 없음 — 위치 액세스 또는 근처의 브리지 피어가 필요합니다</string>
     <string name="bridge_people_section_title">브리지 너머</string>
     <string name="cd_bridge_scope_bridged">브리지 연결: 메시 브리지 너머의 사람들에게도 메시지가 전달됩니다</string>
-    <string name="cd_bridge_scope_nearby_only">근처만: 메시지가 근거리 무선 범위 안에만 전달됩니다</string>
-    <string name="bridge_scope_bridged_hint">근처 + 인터넷</string>
-    <string name="bridge_scope_nearby_only">근처만</string>
+    <string name="cd_bridge_scope_nearby_only">메시만: 메시지가 근거리 무선 범위 안에만 전달됩니다</string>
+    <string name="bridge_scope_bridged_hint">메시 + 인터넷</string>
+    <string name="bridge_scope_nearby_only">메시만</string>
     <string name="cd_bridged_message">메시 브리지를 통해 도착함</string>
     <string name="cd_bridged_peers">브리지 너머에 %1$d명</string>
 
@@ -1043,7 +1040,7 @@
     <string name="attach_camera">카메라</string>
     <string name="cd_attach">첨부</string>
     <string name="attachment_to">받는 사람: %1$s</string>
-    <string name="attachment_to_nearby">주변의 모든 사람에게</string>
+    <string name="attachment_to_nearby">메시의 모든 사람에게</string>
     <string name="media_waiting_for">%1$s에 연결 중…</string>
     <string name="media_not_sent">보내지 못했습니다. 다시 시도하세요.</string>
     <string name="voice_seconds_left">%1$d초 남음</string>
@@ -1096,6 +1093,8 @@
     <string name="cmd_unknown">알 수 없는 명령어: %1$s. /를 입력하면 모든 명령어가 나옵니다</string>
     <string name="channel_join_protected">%1$s에 참여할 수 없습니다: 비밀번호가 있는 채널은 아직 지원되지 않습니다</string>
     <string name="channel_send_protected">보내지 못함: 비밀번호가 있는 채널에는 아직 쓸 수 없습니다</string>
+    <string name="composer_channel_protected">비밀번호가 있는 채널에는 아직 쓸 수 없습니다</string>
+    <string name="composer_reach_waiting">상대에게 닿을 수 있게 되면 전송됩니다</string>
     <string name="geohash_not_sent_location">보내지 못함: 내 위치를 더 이상 사용할 수 없습니다. 그곳에 쓰려면 위치를 켜거나 그 장소로 텔레포트하세요</string>
     <string name="chat_blocked_person">%1$s님을 차단했습니다. 메시지를 보내려면 차단을 해제하세요</string>
     <string name="cmd_blocked">%1$s님을 차단했습니다</string>
@@ -1103,7 +1102,7 @@
     <string name="cmd_not_blocked">%1$s님은 차단되어 있지 않습니다</string>
     <string name="cmd_blocked_count">차단한 사람: %1$d명</string>
     <string name="favorite_removed_notice">%1$s님이 나를 즐겨찾기에서 뺐습니다. 서로 다시 즐겨찾기에 추가할 때까지 Nostr 메시지가 멈춥니다.</string>
-    <string name="media_error_unreachable">보내지 못했습니다. 상대방이 근처에 없고 인터넷으로도 연결할 수 없습니다.</string>
+    <string name="media_error_unreachable">보내지 못했습니다. 상대방이 메시에 없고 인터넷으로도 연결할 수 없습니다.</string>
     <string name="media_error_busy">보내지 못했습니다. 다른 파일을 아직 보내는 중입니다. 잠시 후 다시 시도하세요.</string>
     <string name="media_error_too_large_nearby">보내지 못했습니다. 파일이 너무 커서 인터넷 없이는 보낼 수 없습니다.</string>
     <string name="media_error_not_encrypted">보내지 못했습니다. 상대방의 앱이 지금 암호화된 파일을 받을 수 없습니다.</string>
@@ -1118,16 +1117,16 @@
     <string name="cd_mention_person">%1$s님 멘션하기</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">공지</string>
-    <string name="notices_channels_subtitle">근처 사람들에게 공지를 남겨 보세요</string>
+    <string name="notices_channels_subtitle">메시의 사람들에게 공지를 남겨 보세요</string>
     <string name="notices_composer_placeholder">공지 쓰기</string>
     <string name="notices_empty_title">아직 공지 없음</string>
-    <string name="notices_empty_body">공지는 내가 떠난 뒤에도 근처의 모든 사람에게 남아 있습니다.</string>
+    <string name="notices_empty_body">공지는 내가 떠난 뒤에도 메시의 모든 사람에게 남아 있습니다.</string>
     <string name="notices_replaces_oldest">가장 오래된 내 공지를 대체합니다.</string>
     <string name="notices_hide">이 휴대폰에서 숨기기</string>
     <string name="notices_delete_title">공지를 삭제할까요?</string>
-    <string name="notices_delete_text">근처 휴대폰에서도 삭제됩니다. 다른 휴대폰에서는 다시 범위 안에 들어오면 삭제됩니다.</string>
+    <string name="notices_delete_text">메시의 휴대폰에서도 삭제됩니다. 다른 휴대폰에서는 다시 범위 안에 들어오면 삭제됩니다.</string>
     <plurals name="notices_from_others">
-        <item quantity="other">근처 사람들의 공지 %d개</item>
+        <item quantity="other">메시의 사람들의 공지 %d개</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1151,15 +1150,12 @@
     <string name="video_preparing">동영상 준비 중…</string>
     <string name="video_finishing">마무리 중…</string>
     <string name="video_mode_clip">동영상</string>
-    <string name="video_live_nobody_nearby">라이브를 볼 사람이 주변에 없습니다. 대신 클립을 녹화합니다.</string>
+    <string name="video_live_nobody_nearby">라이브를 볼 사람이 메시에 없습니다. 대신 클립을 녹화합니다.</string>
     <string name="video_live_not_in_chat">이 채팅에서는 아직 라이브를 할 수 없습니다. 대신 클립을 녹화합니다.</string>
     <string name="video_live_busy">%1$s님이 이미 mesh에서 라이브 중입니다</string>
     <string name="video_quality_low">낮음</string>
     <string name="video_quality_medium">보통</string>
     <string name="video_quality_high">높음</string>
-    <string name="video_quality_low_hint">Bluetooth 및 다중 홉에 적합</string>
-    <string name="video_quality_medium_hint">Bluetooth 1~2홉</string>
-    <string name="video_quality_high_hint">Wi-Fi Aware 피어 전용</string>
     <string name="cd_video">동영상</string>
     <string name="cd_save_video">동영상 저장</string>
     <string name="cd_share_video">동영상 공유</string>
@@ -1169,7 +1165,6 @@
     <string name="cd_unmute">음소거 해제</string>
     <string name="cd_switch_camera">카메라 전환</string>
     <string name="camera_mode_photo">사진</string>
-    <string name="camera_hint_hold">탭하여 사진 · 길게 눌러 동영상</string>
     <string name="camera_hint_lock">오른쪽으로 밀어 계속 녹화</string>
     <string name="media_tray_gallery">갤러리</string>
     <string name="media_tray_gallery_hint">사진 및 동영상</string>
@@ -1177,6 +1172,10 @@
     <string name="media_tray_live_hint">이 채팅으로 스트리밍</string>
     <string name="media_tray_clip_hint">짧은 클립 녹화</string>
     <string name="cd_retake_photo">다시 찍기</string>
+    <string name="video_live_broadcast">라이브 방송</string>
+    <string name="cd_clip_start">동영상 시작 지점</string>
+    <string name="cd_clip_end">동영상 끝 지점</string>
+    <string name="cd_clip_position">재생 위치</string>
     <string name="photo_capture_failed">사진을 찍을 수 없습니다</string>
     <string name="cd_shutter">사진 찍기 또는 동영상 녹화</string>
     <string name="cd_stop_recording">녹화 중지</string>

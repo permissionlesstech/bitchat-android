@@ -27,8 +27,8 @@
     <string name="group_add_members_optional">Додати учасників (необов’язково)</string>
     <string name="group_add_members">Додати учасників</string>
     <string name="group_add_selected">Додати</string>
-    <string name="group_no_candidates_create">Поки що немає кого додати: ні поруч, ні в обраному нікого підхожого немає. Можна створити групу зараз, а людей додати пізніше.</string>
-    <string name="group_no_candidates">Більше поки що немає кого додати: ні поруч, ні в обраному нікого підхожого немає.</string>
+    <string name="group_no_candidates_create">Поки що немає кого додати: ні в мережі mesh, ні в обраному нікого підхожого немає. Можна створити групу зараз, а людей додати пізніше.</string>
+    <string name="group_no_candidates">Більше поки що немає кого додати: ні в мережі mesh, ні в обраному нікого підхожого немає.</string>
     <string name="group_info">Про групу</string>
     <string name="group_members">Учасники</string>
     <string name="group_members_summary">Учасників: %1$d з %2$d · Зашифровано</string>
@@ -79,7 +79,7 @@
     <string name="group_already_member">%1$s уже в групі</string>
     <string name="group_not_supported">у %1$s версія застосунку без приватних груп</string>
     <string name="group_support_unknown">%1$s ще не підтверджує підтримку приватних груп, спробуйте трохи згодом</string>
-    <string name="group_not_reachable">%1$s немає поруч, і через Nostr зв’язку теж немає</string>
+    <string name="group_not_reachable">%1$s немає в мережі mesh, і через Nostr зв’язку теж немає</string>
     <string name="group_cannot_remove_creator">засновника групи не можна вилучити</string>
     <string name="group_cannot_demote_creator">засновник групи завжди залишається адміном</string>
     <string name="group_unavailable">ця приватна група недоступна</string>
@@ -256,7 +256,7 @@
     <string name="command_pass">Встановити пароль каналу</string>
     <string name="command_pass_next">Введіть новий пароль і надішліть</string>
     <string name="erase_everything">Стерти все</string>
-    <string name="chat_empty_mesh">Поруч поки що нікого</string>
+    <string name="chat_empty_mesh">У мережі mesh поки що нікого</string>
     <string name="chat_empty_mesh_next">Попросіть когось поруч відкрити bitchat або спілкуйтеся через інтернет у каналі.</string>
     <string name="chat_empty_mesh_channels">Відкрити канали</string>
     <string name="chat_empty">Повідомлень поки немає</string>
@@ -282,7 +282,7 @@
     <string name="first_hop_name_action">Це я</string>
     <string name="first_hop_live_title">А тепер по-справжньому</string>
     <string name="first_hop_live_body">bitchat знаходить телефони навколо вас через Bluetooth.</string>
-    <string name="first_hop_live_action">Увімкнути чат поруч</string>
+    <string name="first_hop_live_action">Увімкнути чат mesh</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Повідомлень: %1$d, відправників: %2$d</string>
@@ -345,7 +345,7 @@
     <string name="cd_delivery_partial">Повідомлення надсилається, доставлено частин: %1$d з %2$d</string>
     <string name="a11y_incoming_message">Нове повідомлення від %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">Голосове повідомлення</string>
-    <string name="offline_not_in_mesh">Не поруч</string>
+    <string name="offline_not_in_mesh">Не в мережі mesh</string>
     <string name="offline_reachable_via_nostr">Через інтернет</string>
     <string name="delete">Видалити</string>
     <string name="clear">Очистити</string>
@@ -405,8 +405,6 @@
     <string name="you">Ви</string>
     <string name="cd_teleported">Через телепорт</string>
     <string name="cd_open_location_channels">Відкрити налаштування геопозиції та каналів</string>
-    <string name="cd_connected_peers">Підключені пристрої</string>
-    <string name="cd_geohash_participants">Учасники геохешу</string>
     <string name="cd_handshake_failed">Рукостискання не вдалося</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -572,9 +570,9 @@
     <string name="hotspot_disconnect_confirm">Розірвати й запустити</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">Поруч через Wi-Fi</string>
-    <string name="cd_direct_bluetooth">Поруч через Bluetooth</string>
-    <string name="cd_routed_mesh">Поруч через інші телефони</string>
+    <string name="cd_direct_wifi_aware">Mesh через Wi-Fi</string>
+    <string name="cd_direct_bluetooth">Mesh через Bluetooth</string>
+    <string name="cd_routed_mesh">Mesh через інші телефони</string>
     <string name="cd_open_map">Відкрити карту</string>
     <string name="cd_remove_bookmark">Прибрати закладку</string>
     <string name="notification_action_quit_bitchat">Закрити bitchat</string>
@@ -635,7 +633,7 @@
     <string name="location_channels_desc">Спілкування за приблизним розташуванням. Точні координати GPS ніколи не передаються.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">Поруч</string>
+    <string name="section_nearby">Mesh</string>
 
     <!-- People sheet -->
     <string name="people_count_title">Люди (%1$d)</string>
@@ -665,7 +663,6 @@
     <string name="place_feed_search">Шукати дописи</string>
     <string name="place_feed_search_placeholder">Пошук дописів або @імен</string>
     <string name="place_feed_scope_live">поруч</string>
-    <string name="place_feed_scope_remote">через телепорт</string>
     <string name="place_feed_sort_latest">Нові</string>
     <string name="place_feed_sort_top">Популярні</string>
     <string name="place_feed_filter_all">Усі</string>
@@ -961,9 +958,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">Рація</string>
     <string name="cd_open_walkie">Відкрити рацію</string>
-    <string name="walkie_nearby_count">поруч: %1$d</string>
+    <string name="walkie_nearby_count">у мережі mesh: %1$d</string>
     <string name="walkie_online_count">онлайн: %1$d</string>
-    <string name="walkie_nearby_and_online_count">поруч: %1$d · онлайн: %2$d</string>
+    <string name="walkie_nearby_and_online_count">у мережі mesh: %1$d · онлайн: %2$d</string>
     <string name="walkie_hold_to_talk">утримуйте й говоріть</string>
     <string name="walkie_on_air">в ефірі</string>
     <string name="walkie_recording">запис</string>
@@ -983,10 +980,10 @@
     <string name="walkie_a11y_previous_channel">Попередній канал</string>
     <string name="walkie_alone_title">Поблизу поки що нікого</string>
     <string name="walkie_alone_hint">Попросіть когось поруч відкрити bitchat. Говорити можна буде, щойно ця людина з’явиться.</string>
-    <string name="nearby_card_title">Увімкнути чат поблизу</string>
+    <string name="nearby_card_title">Увімкнути чат mesh</string>
     <string name="nearby_card_body">Пишіть людям поруч через Bluetooth. Інтернет не потрібен.</string>
     <string name="nearby_card_location_note">Щоб знаходити пристрої Bluetooth, Android також потребує доступу до місцезнаходження. bitchat ніколи вас не відстежує.</string>
-    <string name="nearby_off">Чат поблизу вимкнено</string>
+    <string name="nearby_off">Чат mesh вимкнено</string>
     <string name="nearby_bluetooth_off">Bluetooth вимкнено</string>
     <string name="nearby_location_off">Геолокацію вимкнено</string>
     <string name="turn_on">Увімкнути</string>
@@ -1011,9 +1008,9 @@
     <string name="about_mesh_bridge_no_cell">Комірки зустрічі поки немає — потрібен доступ до геопозиції або пристрій із мостом поруч</string>
     <string name="bridge_people_section_title">За мостом</string>
     <string name="cd_bridge_scope_bridged">Через міст: повідомлення доходять і до людей по той бік моста mesh</string>
-    <string name="cd_bridge_scope_nearby_only">Лише поруч: повідомлення не виходять за межі радіозв’язку</string>
-    <string name="bridge_scope_bridged_hint">Поруч + інтернет</string>
-    <string name="bridge_scope_nearby_only">Лише поруч</string>
+    <string name="cd_bridge_scope_nearby_only">Лише mesh: повідомлення не виходять за межі радіозв’язку</string>
+    <string name="bridge_scope_bridged_hint">Mesh + інтернет</string>
+    <string name="bridge_scope_nearby_only">Лише mesh</string>
     <string name="cd_bridged_message">Надійшло через міст mesh</string>
     <string name="cd_bridged_peers">Людей за мостом: %1$d</string>
 
@@ -1076,7 +1073,7 @@
     <string name="attach_camera">Камера</string>
     <string name="cd_attach">Прикріпити</string>
     <string name="attachment_to">Кому: %1$s</string>
-    <string name="attachment_to_nearby">Усім поблизу</string>
+    <string name="attachment_to_nearby">Усім у мережі mesh</string>
     <string name="media_waiting_for">Підключення до %1$s…</string>
     <string name="media_not_sent">Не вдалося надіслати. Спробуйте ще раз.</string>
     <string name="voice_seconds_left">лишилося %1$d с</string>
@@ -1129,6 +1126,8 @@
     <string name="cmd_unknown">невідома команда: %1$s. введіть /, щоб побачити всі команди</string>
     <string name="channel_join_protected">не вдалося приєднатися до %1$s: канали з паролем ще не працюють</string>
     <string name="channel_send_protected">не надіслано: у каналах із паролем ще не можна писати</string>
+    <string name="composer_channel_protected">У каналах із паролем ще не можна писати</string>
+    <string name="composer_reach_waiting">Надішлеться, коли людина буде на зв’язку</string>
     <string name="geohash_not_sent_location">не надіслано: ваше місцезнаходження більше недоступне. щоб писати там, увімкніть геолокацію або перемістіться туди через телепорт</string>
     <string name="chat_blocked_person">ви заблокували %1$s. розблокуйте, щоб написати</string>
     <string name="cmd_blocked">заблоковано: %1$s</string>
@@ -1136,7 +1135,7 @@
     <string name="cmd_not_blocked">немає блокування: %1$s</string>
     <string name="cmd_blocked_count">заблоковано людей: %1$d</string>
     <string name="favorite_removed_notice">Ви більше не в обраному в %1$s. Повідомлення через Nostr призупинено, доки ви знову не додасте одне одного до обраного.</string>
-    <string name="media_error_unreachable">Не надіслано. Цієї людини немає поруч, і з нею не можна зв’язатися через інтернет.</string>
+    <string name="media_error_unreachable">Не надіслано. Цієї людини немає в мережі mesh, і з нею не можна зв’язатися через інтернет.</string>
     <string name="media_error_busy">Не надіслано. Інший файл ще в дорозі. Спробуйте трохи згодом.</string>
     <string name="media_error_too_large_nearby">Не надіслано. Цей файл завеликий, щоб надіслати його без інтернету.</string>
     <string name="media_error_not_encrypted">Не надіслано. Застосунок цієї людини зараз не може отримувати зашифровані файли.</string>
@@ -1151,19 +1150,19 @@
     <string name="cd_mention_person">Згадати %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">Оголошення</string>
-    <string name="notices_channels_subtitle">Залиште оголошення для тих, хто поруч</string>
+    <string name="notices_channels_subtitle">Залиште оголошення для тих, хто в мережі mesh</string>
     <string name="notices_composer_placeholder">Написати оголошення</string>
     <string name="notices_empty_title">Оголошень поки немає</string>
-    <string name="notices_empty_body">Оголошення лишається видимим для всіх поруч, навіть коли ви підете.</string>
+    <string name="notices_empty_body">Оголошення лишається видимим для всіх у мережі mesh, навіть коли ви підете.</string>
     <string name="notices_replaces_oldest">Воно замінить ваше найстаріше оголошення.</string>
     <string name="notices_hide">Сховати на цьому телефоні</string>
     <string name="notices_delete_title">Видалити оголошення?</string>
-    <string name="notices_delete_text">Воно зникне й з телефонів поруч, а з решти — коли вони знову будуть у зоні зв’язку.</string>
+    <string name="notices_delete_text">Воно зникне й з телефонів у мережі mesh, а з решти — коли вони знову будуть у зоні зв’язку.</string>
     <plurals name="notices_from_others">
-        <item quantity="one">%d від людей поруч</item>
-        <item quantity="few">%d від людей поруч</item>
-        <item quantity="many">%d від людей поруч</item>
-        <item quantity="other">%d від людей поруч</item>
+        <item quantity="one">%d від людей у мережі mesh</item>
+        <item quantity="few">%d від людей у мережі mesh</item>
+        <item quantity="many">%d від людей у мережі mesh</item>
+        <item quantity="other">%d від людей у мережі mesh</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1187,15 +1186,12 @@
     <string name="video_preparing">Підготовка відео…</string>
     <string name="video_finishing">Завершення…</string>
     <string name="video_mode_clip">ВІДЕО</string>
-    <string name="video_live_nobody_nearby">Поблизу немає нікого, хто міг би дивитися ефір. Натомість запишеться кліп.</string>
+    <string name="video_live_nobody_nearby">У мережі mesh немає нікого, хто міг би дивитися ефір. Натомість запишеться кліп.</string>
     <string name="video_live_not_in_chat">Ефір у цьому чаті поки неможливий. Натомість запишеться кліп.</string>
     <string name="video_live_busy">%1$s уже в ефірі в mesh</string>
     <string name="video_quality_low">Низька</string>
     <string name="video_quality_medium">Середня</string>
     <string name="video_quality_high">Висока</string>
-    <string name="video_quality_low_hint">Найкраще для Bluetooth і багатьох переходів</string>
-    <string name="video_quality_medium_hint">Один або два переходи Bluetooth</string>
-    <string name="video_quality_high_hint">Лише піри Wi-Fi Aware</string>
     <string name="cd_video">Відео</string>
     <string name="cd_save_video">Зберегти відео</string>
     <string name="cd_share_video">Поділитися відео</string>
@@ -1205,7 +1201,6 @@
     <string name="cd_unmute">Увімкнути звук</string>
     <string name="cd_switch_camera">Перемкнути камеру</string>
     <string name="camera_mode_photo">ФОТО</string>
-    <string name="camera_hint_hold">Торкніться для фото · утримуйте для відео</string>
     <string name="camera_hint_lock">Проведіть праворуч, щоб продовжити запис</string>
     <string name="media_tray_gallery">Галерея</string>
     <string name="media_tray_gallery_hint">Фото й відео</string>
@@ -1213,6 +1208,10 @@
     <string name="media_tray_live_hint">Трансляція в цей чат</string>
     <string name="media_tray_clip_hint">Записати короткий кліп</string>
     <string name="cd_retake_photo">Перезняти</string>
+    <string name="video_live_broadcast">Прямий ефір</string>
+    <string name="cd_clip_start">Початок відео</string>
+    <string name="cd_clip_end">Кінець відео</string>
+    <string name="cd_clip_position">Позиція відтворення</string>
     <string name="photo_capture_failed">Не вдалося зробити фото</string>
     <string name="cd_shutter">Зробити фото або записати відео</string>
     <string name="cd_stop_recording">Зупинити запис</string>

@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
@@ -19,19 +21,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Density
 import androidx.core.app.ActivityOptionsCompat
 import com.bitchat.android.R
+import com.bitchat.android.features.video.LiveVideoTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -78,11 +88,7 @@ class MediaCaptureSheetTest {
     private fun label(id: Int) = "text $id"
 
     @Composable
-    private fun Sheet(
-        channel: String?,
-        canSendVideo: Boolean = true,
-        canSendFiles: Boolean = true
-    ) {
+    private fun WithLabels(content: @Composable () -> Unit) {
         val base = RuntimeEnvironment.getApplication().resources
         @Suppress("DEPRECATION")
         val resources = object : Resources(base.assets, base.displayMetrics, base.configuration) {
@@ -90,15 +96,26 @@ class MediaCaptureSheetTest {
         }
         CompositionLocalProvider(
             LocalResources provides resources,
-            LocalActivityResultRegistryOwner provides pickers
-        ) {
+            LocalActivityResultRegistryOwner provides pickers,
+            content = content
+        )
+    }
+
+    @Composable
+    private fun Sheet(
+        channel: String?,
+        canSendVideo: Boolean = true,
+        canSendFiles: Boolean = true,
+        canGoLive: Boolean = false
+    ) {
+        WithLabels {
             MediaCaptureSheet(
                 openedForPeer = null,
                 openedForChannel = channel,
                 recipient = "everyone",
                 videoActions = VideoComposerActions(
                     canSendVideo = { _, _ -> canSendVideo },
-                    createLiveTarget = { _, _ -> null }
+                    createLiveTarget = { _, _ -> if (canGoLive) LiveVideoTarget { } else null }
                 ),
                 canSendFiles = canSendFiles,
                 startInCamera = false,
@@ -211,5 +228,124 @@ class MediaCaptureSheetTest {
         compose.setContent { Sheet(channel = null) }
 
         compose.onNodeWithText(label(R.string.media_type_video)).assertExists()
+    }
+
+    @Test
+    fun `switching between photo and video is felt`() {
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            Sheet(channel = null)
+        }
+        openCamera()
+
+        tap(R.string.video_mode_clip)
+
+        compose.onNodeWithText(label(R.string.video_mode_clip)).assertIsSelected()
+        assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, shadowOf(view).lastHapticFeedbackPerformed())
+        tap(R.string.camera_mode_photo)
+        compose.onNodeWithText(label(R.string.camera_mode_photo)).assertIsSelected()
+    }
+
+    @Test
+    fun `the check after a photo is where the shutter was`() {
+        var phase by mutableStateOf(CapturePhase.IDLE)
+        compose.setContent {
+            WithLabels {
+                StageChrome(
+                    geometry = CaptureLayout.compute(320f, 640f, 0f, 0f, LocalDensity.current, withFileRow = false),
+                    heightPx = 640f,
+                    recipient = "everyone",
+                    topInset = 0f,
+                    bottomInset = 0f,
+                    mode = CameraMode.PHOTO,
+                    phase = phase,
+                    hold = HoldState.NONE,
+                    holdProgress = 0f,
+                    videoEnabled = true,
+                    goesLive = false,
+                    micOn = false,
+                    captureHasAudio = false,
+                    clipProgress = 0f,
+                    flipTurns = 0f,
+                    keepingDraft = false,
+                    hasCamera = true,
+                    onBack = {},
+                    onMic = {},
+                    onFlip = {},
+                    onGallery = {},
+                    onMode = {},
+                    onShutter = {},
+                    onHoldDrag = {},
+                    onRetake = {},
+                    onKeep = {}
+                )
+            }
+        }
+        fun center(id: Int) =
+            compose.onNodeWithContentDescription(label(id)).fetchSemanticsNode().boundsInRoot.center
+        val shutter = center(R.string.cd_shutter)
+
+        compose.runOnIdle { phase = CapturePhase.REVIEW }
+        compose.waitForIdle()
+
+        val check = center(R.string.cd_attach)
+        assertEquals(shutter.x, check.x, 1f)
+        assertEquals(shutter.y, check.y, 1f)
+    }
+
+    private fun liveShutters() = compose.onAllNodesWithText(label(R.string.video_live_badge))
+
+    @Test
+    fun `a video goes out live only once that is switched on`() {
+        compose.setContent { Sheet(channel = null, canGoLive = true) }
+        openCamera()
+        tap(R.string.video_mode_clip)
+
+        compose.onNodeWithText(label(R.string.video_live_broadcast)).assertIsOff()
+        liveShutters().assertCountEquals(0)
+
+        tap(R.string.video_live_broadcast)
+
+        compose.onNodeWithText(label(R.string.video_live_broadcast)).assertIsOn()
+        compose.onNodeWithText(label(R.string.video_quality_low)).assertExists()
+        liveShutters().assertCountEquals(1)
+    }
+
+    @Test
+    fun `go live opens the camera with the broadcast switched on`() {
+        compose.setContent { Sheet(channel = null, canGoLive = true) }
+
+        tap(R.string.media_tray_go_live)
+
+        compose.onNodeWithText(label(R.string.video_live_broadcast)).assertIsOn()
+        liveShutters().assertCountEquals(1)
+    }
+
+    @Test
+    fun `a broadcast nobody can watch says that it becomes a clip`() {
+        compose.setContent { Sheet(channel = null, canGoLive = false) }
+        openCamera()
+        tap(R.string.video_mode_clip)
+        compose.onAllNodesWithText(label(R.string.video_live_nobody_nearby)).assertCountEquals(0)
+
+        tap(R.string.video_live_broadcast)
+
+        compose.onNodeWithText(label(R.string.video_live_nobody_nearby)).assertExists()
+        liveShutters().assertCountEquals(0)
+    }
+
+    @Test
+    fun `the timeline of a clip fits between it and the check on every screen`() {
+        for ((width, height) in listOf(320f to 568f, 360f to 640f, 393f to 852f, 448f to 997f, 800f to 1280f)) {
+            val layout = CaptureLayout.compute(width, height, 24f, 24f, Density(1f), withFileRow = false)
+            val shutterTop = layout.frame.bottom + (height - 24f - layout.frame.bottom - 148f) / 2f
+
+            assertTrue(layout.timeline.top >= layout.clipFrame.bottom + 8f)
+            assertTrue(layout.timeline.bottom <= shutterTop - 6f)
+            assertEquals(layout.frame.top, layout.clipFrame.top, 0.1f)
+            assertTrue(layout.clipFrame.height <= layout.frame.height + 0.1f)
+            assertTrue(layout.clipFrame.height > layout.frame.height * 0.8f)
+        }
     }
 }

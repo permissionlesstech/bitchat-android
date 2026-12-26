@@ -234,6 +234,9 @@ class NotificationManager(
     @Volatile
     private var isPlaceFeedVisible = false
 
+    @Volatile
+    private var isPublicTimelineVisible = true
+
     data class PendingNotification(
         val senderPeerID: String,
         val senderNickname: String, 
@@ -299,6 +302,11 @@ class NotificationManager(
         NotificationFocusState.isPlaceFeedVisible = visible
     }
 
+    fun setPublicTimelineVisible(visible: Boolean) {
+        isPublicTimelineVisible = visible
+        NotificationFocusState.isPublicTimelineVisible = visible
+    }
+
     /**
      * Synchronizes this manager instance with process-wide UI focus state before posting from a
      * background or service-owned runtime.
@@ -309,6 +317,7 @@ class NotificationManager(
             ?.let(ContactDirectory::canonicalConversationId)
         currentGeohash = NotificationFocusState.currentGeohash
         isPlaceFeedVisible = NotificationFocusState.isPlaceFeedVisible
+        isPublicTimelineVisible = NotificationFocusState.isPublicTimelineVisible
     }
 
     /**
@@ -1120,6 +1129,7 @@ class NotificationManager(
     ) {
         // Only show notifications if app is in background OR user is not actively viewing this geohash
         val isViewingThisGeohash = !isAppInBackground &&
+            isPublicTimelineVisible &&
             currentPrivateChatPeer == null &&
             !isPlaceFeedVisible &&
             currentGeohash == geohash
@@ -1391,8 +1401,8 @@ class NotificationManager(
         isReply: Boolean = false
     ) {
         // Only show notifications if app is in background OR user is not viewing mesh chat
-        // User is viewing mesh chat when: not in private chat, not in geohash chat, and not in Place Feed
-        val isViewingMeshChat =
+        // User is viewing mesh chat when: on the public timeline, not in private chat, not in geohash chat, and not in Place Feed
+        val isViewingMeshChat = isPublicTimelineVisible &&
             currentPrivateChatPeer == null && currentGeohash == null && !isPlaceFeedVisible
         val shouldNotify = isAppInBackground || !isViewingMeshChat
 

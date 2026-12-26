@@ -629,12 +629,19 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         val peerID = routed.peerID ?: return false
         if (peerID == myPeerID) return true
         val recipient = packet.recipientID
-        if (recipient != null && !recipient.contentEquals(delegate?.getBroadcastRecipient())) return false
+        val isBroadcast = recipient == null || recipient.contentEquals(delegate?.getBroadcastRecipient())
+        // Media goes to everyone; a viewer's report goes to the streamer and nobody else.
+        val isFeedback = com.bitchat.android.features.video.VideoBurstPacket.isFeedback(packet.payload)
+        if (isBroadcast == isFeedback) return false
         if (packet.timestamp > Long.MAX_VALUE.toULong()) return false
         val ageMs = System.currentTimeMillis() - packet.timestamp.toLong()
         if (ageMs !in -30_000L..30_000L) return false
         val peerInfo = delegate?.getPeerInfo(peerID)
         if (peerInfo == null || !peerInfo.isVerifiedNickname) return false
+        if (isFeedback && recipient?.toHexString() != myPeerID) {
+            // Someone else's report passing through: relay it if it is well formed, never read it.
+            return com.bitchat.android.features.video.VideoBurstPacket.decode(packet.payload) != null
+        }
         val sink = LiveVideoIngress.sink
             // No local player: relay only structurally valid packets.
             ?: return com.bitchat.android.features.video.VideoBurstPacket.decode(packet.payload) != null

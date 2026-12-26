@@ -146,7 +146,6 @@ class ConversationRepositoryTest {
         repository.reload(snapshot::set)
         runBlocking { repository.awaitPendingWrites() }
         assertTrue(snapshot.get().chats.isEmpty())
-        assertTrue(snapshot.get().readMessageIDs.isEmpty())
         assertTrue(snapshot.get().deletedMessageIDs.isEmpty())
     }
 
@@ -316,9 +315,9 @@ class ConversationRepositoryTest {
 
     private fun store(message: BitchatMessage, conversationID: String = "peer-alice") = runBlocking {
         assertTrue(
-            repository.upsertMessageAndWait(
+            repository.upsertMessage(
                 conversationID, setOf(conversationID), null, message, isRead = true
-            )
+            ).await()
         )
     }
 

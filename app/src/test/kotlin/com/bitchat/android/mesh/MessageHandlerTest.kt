@@ -579,6 +579,92 @@ class MessageHandlerTest {
         assertTrue(handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link")))
     }
 
+    private class RecordingVideoSink : LiveVideoSink {
+        val frames = mutableListOf<ByteArray>()
+
+        override fun handleFrame(
+            peerID: String,
+            nickname: String,
+            isPrivate: Boolean,
+            payload: ByteArray,
+            timestampMs: Long
+        ): Boolean {
+            frames += payload
+            return true
+        }
+
+        override fun absorbFinalizedVideo(message: com.bitchat.android.model.BitchatMessage): Boolean = false
+    }
+
+    private fun publicVideoPacket(payload: ByteArray, recipient: ByteArray?) = BitchatPacket(
+        version = 1u,
+        type = MessageType.VIDEO_FRAME.value,
+        senderID = MeshPacketUtils.hexStringToByteArray(peerID),
+        recipientID = recipient,
+        timestamp = System.currentTimeMillis().toULong(),
+        payload = payload,
+        signature = signature,
+        ttl = 1u
+    )
+
+    private val videoStreamID = ByteArray(8) { (0x30 + it).toByte() }
+    private val videoMedia = com.bitchat.android.features.video.VideoBurstPacket.create(
+        videoStreamID,
+        0,
+        com.bitchat.android.features.video.VideoBurstPacket.Kind.Canceled
+    )!!.encode()
+    private val videoReport = com.bitchat.android.features.video.VideoBurstPacket.create(
+        videoStreamID,
+        0,
+        com.bitchat.android.features.video.VideoBurstPacket.Kind.Feedback(false, 40, 10, 10)
+    )!!.encode()
+
+    private fun withVideoSink(block: (RecordingVideoSink) -> Unit) {
+        val previous = LiveVideoIngress.sink
+        val sink = RecordingVideoSink()
+        LiveVideoIngress.sink = sink
+        try {
+            whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+            whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+            block(sink)
+        } finally {
+            LiveVideoIngress.sink = previous
+        }
+    }
+
+    @Test
+    fun `public live video media must be broadcast and a viewer report must be addressed`() = withVideoSink { sink ->
+        val me = MeshPacketUtils.hexStringToByteArray(myPeerID)
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoMedia, SpecialRecipients.BROADCAST), peerID)))
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, me), peerID)))
+        assertEquals(2, sink.frames.size)
+
+        // Media aimed at one peer and a report sent to everyone are both refused, so neither
+        // is read here nor relayed.
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoMedia, me), peerID)))
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, SpecialRecipients.BROADCAST), peerID)))
+        assertEquals(2, sink.frames.size)
+    }
+
+    @Test
+    fun `a viewer report for another streamer is relayed without being read`() = withVideoSink { sink ->
+        val other = MeshPacketUtils.hexStringToByteArray("5555666677778888")
+        assertTrue(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, other), peerID)))
+        assertTrue("another streamer's report must never reach the local player", sink.frames.isEmpty())
+
+        // A malformed one is not relayed either.
+        val malformed = videoReport.copyOf(videoReport.size - 1)
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(malformed, other), peerID)))
+    }
+
+    @Test
+    fun `a viewer report from an unverified peer is refused`() = withVideoSink { sink ->
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo(isVerified = false))
+        val me = MeshPacketUtils.hexStringToByteArray(myPeerID)
+        assertFalse(handler.handlePublicVideoFrame(RoutedPacket(publicVideoPacket(videoReport, me), peerID)))
+        assertTrue(sink.frames.isEmpty())
+    }
+
     private fun verifiedPeerInfo(isVerified: Boolean = true): PeerInfo = PeerInfo(
         id = peerID,
         nickname = nickname,

@@ -9,6 +9,7 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
+import com.bitchat.android.services.ConversationStorageCipher
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.ui.ChatState
@@ -623,6 +624,67 @@ class NostrDirectMessageHandlerTest {
         }
 
         assertEquals(listOf("nostr-bg-1"), notified)
+        assertEquals(
+            mapOf(convKey to 1),
+            AppStateStore.unreadPrivateMessageIDs.value.mapValues { it.value.size }
+        )
+    }
+
+    @Test
+    fun `a nostr DM whose chat is left during its write is unread and notifies`() {
+        val memoryCipher = InMemoryConversationStorageCipher()
+        val leavingRepository = ConversationRepository(
+            context = RuntimeEnvironment.getApplication(),
+            dispatcher = Dispatchers.Unconfined,
+            databaseName = conversationDatabaseName,
+            storageCipher = object : ConversationStorageCipher by memoryCipher {
+                override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                    AppStateStore.hidePrivateChat()
+                    return memoryCipher.encrypt(plaintext, associatedData)
+                }
+            }
+        )
+        AppStateStore.setConversationRepositoryForTest(leavingRepository)
+        try {
+            val sender = NostrIdentity.generate()
+            val recipient = NostrIdentity.generate()
+            val convKey = "nostr_${sender.publicKeyHex.take(16)}"
+            val notified = mutableListOf<String>()
+            val handler = handlerWithContactNames(
+                state = ChatState(scope).apply { setNickname("recipient") },
+                onNotifyPrivateMessage = { _, _, message -> notified += message.id }
+            ) { "Cedar" }
+            val now = (System.currentTimeMillis() / 1000).toInt()
+            AppStateStore.showPrivateChat(convKey, owner = this)
+
+            handler.onGiftWrap(
+                privateMessageGiftWrap(
+                    content = requireNotNull(
+                        NostrEmbeddedBitChat.encodePMForNostrNoRecipient("hello", "nostr-left-1")
+                    ),
+                    sender = sender,
+                    recipient = recipient,
+                    rumorCreatedAt = now - 30,
+                    giftWrapCreatedAt = now - 5
+                ),
+                "",
+                recipient
+            )
+            kotlinx.coroutines.runBlocking {
+                withTimeout(5_000) {
+                    while (notified.isEmpty()) delay(10)
+                }
+            }
+
+            assertEquals(listOf("nostr-left-1"), notified)
+            assertEquals(
+                mapOf(convKey to setOf("nostr-left-1")),
+                AppStateStore.unreadPrivateMessageIDs.value
+            )
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(conversationRepository)
+            leavingRepository.closeForTest()
+        }
     }
 
     @Test

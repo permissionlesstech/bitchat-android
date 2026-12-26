@@ -2,8 +2,6 @@ package com.bitchat.android.groups
 
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.media.remote.RemoteMediaService
@@ -28,6 +26,7 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
+import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.service.notifications.NotificationManager
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -412,7 +411,8 @@ internal class AndroidGroupEnvironment(
     }
 
     override fun isViewing(conversationID: String): Boolean =
-        isInForeground() && AppStateStore.selectedPrivateChatPeer.value == conversationID
+        !NotificationFocusState.isAppInBackground() &&
+            AppStateStore.isViewingPrivateConversation(conversationID)
 
     override fun notify(conversationID: String, title: String, text: String) {
         syncNotificationContext()
@@ -460,9 +460,6 @@ internal class AndroidGroupEnvironment(
     private fun syncNotificationContext() {
         notifications.syncFocusFromApp()
     }
-
-    private fun isInForeground(): Boolean =
-        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
     override fun text(id: Int, vararg arguments: Any): String = context.getString(id, *arguments)
 

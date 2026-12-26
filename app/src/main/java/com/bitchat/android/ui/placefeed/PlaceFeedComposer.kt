@@ -85,10 +85,15 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
 import com.bitchat.android.nostr.placefeed.PostExpiry
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
+import com.bitchat.android.ui.ComposerButtonInset
+import com.bitchat.android.ui.ComposerReach
+import com.bitchat.android.ui.ComposerReachButton
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.ReachKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -111,6 +116,7 @@ internal fun PlaceFeedComposer(
     isSending: Boolean,
     isMining: Boolean,
     onSend: () -> Unit,
+    reach: ComposerReach,
     modifier: Modifier = Modifier,
     error: PlaceFeedError? = null,
     onDismissError: () -> Unit = {},
@@ -281,6 +287,7 @@ internal fun PlaceFeedComposer(
             onTextChange = { draft.text = it },
             maxBytes = PlaceFeedValidation.MAX_COMPOSER_BYTES,
             placeholder = placeholder,
+            reach = reach,
             enabled = !isSending
         ) {
             ComposerDisc(
@@ -326,13 +333,14 @@ internal fun PostByteCounter(text: String, maxBytes: Int) {
     }
 }
 
-/** The message field for posts: a white capsule with its [actions] inside, at the end. */
+/** The message field for posts: a white capsule with its [reach] at the start and its [actions] at the end. */
 @Composable
 internal fun PostField(
     text: String,
     onTextChange: (String) -> Unit,
     maxBytes: Int,
     placeholder: String,
+    reach: ComposerReach,
     enabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit
 ) {
@@ -354,6 +362,10 @@ internal fun PostField(
             .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)),
         verticalAlignment = Alignment.Bottom
     ) {
+        ComposerReachButton(
+            reach = reach,
+            modifier = Modifier.padding(start = ComposerButtonInset, bottom = ComposerButtonInset)
+        )
         BasicTextField(
             value = text,
             onValueChange = { next ->
@@ -371,7 +383,7 @@ internal fun PostField(
             modifier = Modifier
                 .weight(1f)
                 .onFocusChanged { fieldFocused = it.isFocused }
-                .padding(start = 20.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
+                .padding(start = 6.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (text.isEmpty()) {
@@ -397,6 +409,14 @@ internal fun PostField(
         }
     }
 }
+
+/** Everyone who opens [geohash] can read a post or reply there. */
+@Composable
+internal fun placeReach(geohash: String?, isReply: Boolean): ComposerReach = ComposerReach(
+    kind = if (isReply) ReachKind.PlaceReply else ReachKind.PlacePost,
+    title = geohash?.let { RtlBidiHelper.isolateLtr("#$it") } ?: stringResource(R.string.place_feed_title),
+    detail = stringResource(R.string.offline_reachable_via_nostr)
+)
 
 /** A photo above the field, with the number it has among the others. */
 private data class PendingPhoto(val number: Int, val attachment: NostrProtocol.MediaAttachment)

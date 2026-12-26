@@ -718,7 +718,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
                     peerID = peerID,
                     oldID = finished.messageID,
                     replacement = replacement,
-                    forceRead = isVisible(messageScope, peerID)
+                    forceRead = shouldMarkPrivateRead(messageScope, peerID)
                 )
             } else {
                 val isShown = AppStateStore.absorbPublicRecording(
@@ -791,7 +791,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             peerID = conversationID,
             oldID = liveID,
             replacement = row,
-            forceRead = isVisible(LiveVoiceScope.GROUP, conversationID)
+            forceRead = shouldMarkPrivateRead(LiveVoiceScope.GROUP, conversationID)
         )
 
     private fun groupNoteBurstID(message: BitchatMessage): String? {
@@ -868,7 +868,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             senderPeerID = key.peerID
         )
         if (conversationID != null) {
-            val isRead = isVisible(key.scope, conversationID)
+            val isRead = shouldMarkPrivateRead(key.scope, conversationID)
             if (note != null) AppStateStore.upsertPrivateMessage(conversationID, message, isRead)
             else AppStateStore.addPrivateMessage(conversationID, message, isRead)
         } else {
@@ -986,7 +986,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             if (keepsRecording) AppStateStore.upsertPrivateMessage(
                 conversationID,
                 finalizedMessage,
-                isVisible(assembly.key.scope, conversationID)
+                shouldMarkPrivateRead(assembly.key.scope, conversationID)
             )
         } else {
             val isShown = AppStateStore.upsertPublicMessage(finalizedMessage)
@@ -1052,7 +1052,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
         AppStateStore.upsertPrivateMessage(
             conversationID,
             restored,
-            isVisible(assembly.key.scope, conversationID)
+            shouldMarkPrivateRead(assembly.key.scope, conversationID)
         )
         return restored
     }
@@ -1186,8 +1186,17 @@ class LiveVoiceManager private constructor(private val context: Context) {
     }
 
     private fun isVisible(scope: LiveVoiceScope, conversationID: String?): Boolean =
-        visibleScope == scope &&
+        appForeground &&
+            visibleScope == scope &&
             (scope == LiveVoiceScope.PUBLIC_MESH || visiblePeerID == conversationID)
+
+    /**
+     * Separate from [isVisible]/[isAudible]: audio may keep playing on Info/Shared Media pages,
+     * while private messages are only marked read when the thread or tuned walkie is active.
+     */
+    private fun shouldMarkPrivateRead(scope: LiveVoiceScope, conversationID: String): Boolean =
+        AppStateStore.isViewingPrivateConversation(conversationID) ||
+            (appForeground && tunedScope == scope && tunedPeerID.equals(conversationID, ignoreCase = true))
 
     private fun liveDirectory(): File = File(context.cacheDir, "files/incoming").apply { mkdirs() }
 }

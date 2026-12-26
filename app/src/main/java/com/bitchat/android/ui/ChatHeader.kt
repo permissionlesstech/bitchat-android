@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.ui.text.TextStyle
 import com.bitchat.android.core.ui.component.paper.PaperIcons
@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
@@ -55,7 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,10 +71,18 @@ import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.QuickTapSlop
 import com.bitchat.android.core.ui.component.button.QuickTaps
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.IslandTarget
+import com.bitchat.android.core.ui.component.paper.PaperIsland
 import com.bitchat.android.core.ui.component.paper.PaperReveal
 import com.bitchat.android.core.ui.component.paper.PaperRevealStyle
 import com.bitchat.android.core.ui.component.paper.PaperSwap
 import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.geohash.GeohashBookmarksStore
+import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
+import com.bitchat.android.ui.placefeed.PlaceSubtitle
+import com.bitchat.android.ui.placefeed.placeOf
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -125,6 +134,12 @@ private val HeaderTapTarget = 44.dp
 
 /** What a [BackButton] takes too. */
 private val HeaderButtonTarget = 48.dp
+
+/** Between a title's mark and its name. */
+private val HeaderGlyphGap = 8.dp
+
+/** Around a title, inside its tap target. */
+private val HeaderTitleInset = 6.dp
 
 /** Corner radius for the header's tappable label+icon clusters. */
 private val HeaderClusterShape = RoundedCornerShape(8.dp)
@@ -336,6 +351,8 @@ fun ConversationHeader(
     onTitleClick: (() -> Unit)? = null,
     /** Says where [onTitleClick] leads, for screen readers. */
     onTitleClickLabel: String? = null,
+    /** [leading] is a bare mark, which stands as close to its title as in [MainHeader], not an avatar. */
+    hasLeadingGlyph: Boolean = false,
     /** A back control placed before the leading glyph, for a conversation shown as a page. */
     navigation: (@Composable () -> Unit)? = null,
     /**
@@ -384,10 +401,21 @@ fun ConversationHeader(
                 },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.size(HeaderTapTarget), contentAlignment = Alignment.Center) {
-                    leading()
+                if (hasLeadingGlyph) {
+                    Box(modifier = Modifier.padding(start = HeaderTitleInset)) { leading() }
+                } else {
+                    Box(modifier = Modifier.size(HeaderTapTarget), contentAlignment = Alignment.Center) {
+                        leading()
+                    }
                 }
-                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        start = if (hasLeadingGlyph) HeaderGlyphGap else HeaderTitleInset,
+                        top = 4.dp,
+                        end = HeaderTitleInset,
+                        bottom = 4.dp
+                    )
+                ) {
                     PaperSwap(title) { shown ->
                         Text(
                             text = shown,
@@ -419,17 +447,6 @@ fun ConversationHeader(
     }
 }
 
-/** A bare glyph for the leading slot of a [ConversationHeader]. */
-@Composable
-fun HeaderGlyph(@DrawableRes iconRes: Int, tint: Color) {
-    Icon(
-        painter = painterResource(iconRes),
-        contentDescription = null,
-        modifier = Modifier.size(HeaderIconSize),
-        tint = tint
-    )
-}
-
 /** An action slot in a [ConversationHeader], matching the main header's icon buttons. */
 @Composable
 fun ConversationHeaderAction(
@@ -454,14 +471,16 @@ fun ChatHeaderContent(
     onMessagesClick: () -> Unit,
     onProfileClick: () -> Unit,
     avatarTaps: QuickTaps,
-    onLocationChannelsClick: () -> Unit
+    onLocationChannelsClick: () -> Unit,
+    onPeopleClick: () -> Unit
 ) {
     PaperSwap(currentChannel) { channel ->
         if (channel != null) {
             ChannelHeader(
                 channel = channel,
                 onBackClick = onBackClick,
-                onTitleClick = onMessagesClick
+                onMessagesClick = onMessagesClick,
+                viewModel = viewModel
             )
         } else {
             MainHeader(
@@ -470,6 +489,7 @@ fun ChatHeaderContent(
                 avatarTaps = avatarTaps,
                 onMessagesClick = onMessagesClick,
                 onLocationChannelsClick = onLocationChannelsClick,
+                onPeopleClick = onPeopleClick,
                 viewModel = viewModel
             )
         }
@@ -482,22 +502,33 @@ fun ChatHeaderContent(
 private fun ChannelHeader(
     channel: String,
     onBackClick: () -> Unit,
-    onTitleClick: () -> Unit
+    onMessagesClick: () -> Unit,
+    viewModel: ChatViewModel
 ) {
     // Classic #channels open full screen like private chats, so they use a leading BackButton.
     ConversationHeader(
         navigation = { BackButton(onClick = onBackClick, modifier = Modifier.padding(end = 2.dp)) },
-        leading = { HeaderGlyph(R.drawable.ic_spec_chat_bubbles, LocalPaperPalette.current.ink) },
-        title = RtlBidiHelper.isolateLtr("#${channel.removePrefix("#")}"),
-        onTitleClick = onTitleClick,
-        onTitleClickLabel = stringResource(R.string.messages_title)
+        leading = {
+            Icon(
+                imageVector = PaperIcons.Hash,
+                contentDescription = null,
+                modifier = Modifier.size(HeaderIconSize),
+                tint = LocalPaperPalette.current.ink
+            )
+        },
+        hasLeadingGlyph = true,
+        // The mark in front of it is its `#`.
+        title = channel.removePrefix("#"),
+        actions = {
+            PaperIsland { MessagesAction(mark = rememberMessagesMark(viewModel), onClick = onMessagesClick) }
+        }
     )
 }
 
 /**
- * Where you are and who wrote to you: your avatar, the current channel with its people count, and
- * your messages. The avatar opens the profile at once; two more quick taps on the same spot start
- * the emergency wipe ([QuickTaps]).
+ * Where you are, who is there and who wrote to you: your avatar, the current channel, and an island
+ * with the people and your messages. The avatar opens the profile at once; two more quick taps on
+ * the same spot start the emergency wipe ([QuickTaps]).
  */
 @Composable
 private fun MainHeader(
@@ -506,27 +537,30 @@ private fun MainHeader(
     avatarTaps: QuickTaps,
     onMessagesClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
+    onPeopleClick: () -> Unit,
     viewModel: ChatViewModel
 ) {
-    val conversations by viewModel.conversations.collectAsStateWithLifecycle()
-    val joinedChannels by viewModel.joinedChannels.collectAsStateWithLifecycle()
-    val unreadChannelMessages by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
+    val selectedChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
+    val place = rememberPlace(selectedChannel)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(ChatHeaderHeight)
+            // Taller only where large text needs it for the place under the geohash.
+            .heightIn(min = ChatHeaderHeight)
             .padding(start = HeaderInsetStart, end = HeaderInsetEnd),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AvatarButton(nickname = nickname, taps = avatarTaps, onClick = onProfileClick)
-        // The channel is measured last, so its name yields before the messages button moves.
+        // The channel is measured last, so its name yields before the island moves.
         Box(modifier = Modifier.weight(1f)) {
-            ChannelButton(viewModel = viewModel, onClick = onLocationChannelsClick)
+            ChannelButton(place = place, onClick = onLocationChannelsClick)
         }
-        MessagesButton(
-            mark = messagesMark(conversations, joinedChannels, unreadChannelMessages),
-            onClick = onMessagesClick
+        HeaderIsland(
+            people = rememberHeaderPeople(viewModel, isLocationChannel = place != null),
+            mark = rememberMessagesMark(viewModel),
+            onPeopleClick = onPeopleClick,
+            onMessagesClick = onMessagesClick
         )
     }
 }
@@ -555,6 +589,94 @@ private fun AvatarButton(nickname: String, taps: QuickTaps, onClick: () -> Unit)
     }
 }
 
+/** Who can read what is written in the current channel, without us. */
+internal data class HeaderPeople(
+    val here: Int,
+    /** On another mesh, reached over the bridge. */
+    val acrossTheBridge: Int = 0
+) {
+    val total: Int get() = here + acrossTheBridge
+}
+
+@Composable
+private fun rememberHeaderPeople(viewModel: ChatViewModel, isLocationChannel: Boolean): HeaderPeople {
+    val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
+    val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
+    val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
+    return if (isLocationChannel) {
+        HeaderPeople(here = geohashPeople.size)
+    } else {
+        HeaderPeople(
+            here = connectedPeers.count { it != viewModel.myPeerID },
+            acrossTheBridge = bridgeUiState.participants.size
+        )
+    }
+}
+
+/** The people of the current channel and our messages, side by side on one surface. */
+@Composable
+internal fun HeaderIsland(
+    people: HeaderPeople,
+    mark: MessagesMark,
+    onPeopleClick: () -> Unit,
+    onMessagesClick: () -> Unit
+) {
+    PaperIsland {
+        PeopleAction(people = people, onClick = onPeopleClick)
+        MessagesAction(mark = mark, onClick = onMessagesClick)
+    }
+}
+
+/** How many people are here, and after a `+` in the colour of the bridge how many are across it. */
+@Composable
+private fun PeopleAction(people: HeaderPeople, onClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val tint by animatePaperColorAsState(
+        targetValue = if (people.here > 0) palette.accentGreen else palette.inkFaint,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "peopleTint"
+    )
+    val count = pluralStringResource(R.plurals.people_count, people.total, people.total)
+    val description = if (people.acrossTheBridge > 0) {
+        "$count, ${stringResource(R.string.cd_bridged_peers, people.acrossTheBridge)}"
+    } else {
+        count
+    }
+    Row(
+        modifier = Modifier
+            .height(IslandTarget)
+            .widthIn(min = IslandTarget)
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
+            .clearAndSetSemantics { contentDescription = description }
+            .padding(start = 18.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = PaperIcons.Users,
+            contentDescription = null,
+            modifier = Modifier.size(HeaderIconSize),
+            tint = tint
+        )
+        // The gap before the second count belongs to it, to come and go with it.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedCount(count = people.here, style = HeaderCountStyle, color = tint)
+            PaperReveal(
+                people.acrossTheBridge.takeIf { it > 0 },
+                style = PaperRevealStyle.Inline
+            ) { count ->
+                AnimatedCount(
+                    count = count,
+                    modifier = Modifier.padding(start = 6.dp),
+                    style = HeaderCountStyle,
+                    color = palette.accentPurple,
+                    prefix = "+"
+                )
+            }
+        }
+    }
+}
+
 /** What waits behind the messages button. */
 internal enum class MessagesMark { NONE, UNREAD, ALERT }
 
@@ -574,7 +696,15 @@ internal fun messagesMark(
 }
 
 @Composable
-private fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
+private fun rememberMessagesMark(viewModel: ChatViewModel): MessagesMark {
+    val conversations by viewModel.conversations.collectAsStateWithLifecycle()
+    val joinedChannels by viewModel.joinedChannels.collectAsStateWithLifecycle()
+    val unreadChannelMessages by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
+    return messagesMark(conversations, joinedChannels, unreadChannelMessages)
+}
+
+@Composable
+private fun MessagesAction(mark: MessagesMark, onClick: () -> Unit) {
     val palette = LocalPaperPalette.current
     val description = stringResource(
         when (mark) {
@@ -583,7 +713,13 @@ private fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
             MessagesMark.NONE -> R.string.messages_title
         }
     )
-    HeaderIconButton(onClick = onClick, contentDescription = description) {
+    Box(
+        modifier = Modifier
+            .size(IslandTarget)
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
         Box {
             Icon(
                 imageVector = PaperIcons.MessagesSquare,
@@ -591,7 +727,7 @@ private fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
                 modifier = Modifier.size(HeaderIconSize),
                 tint = palette.ink
             )
-            // The ring of paper keeps the dot apart from the strokes it sits on.
+            // The ring in the colour of the island keeps the dot apart from the strokes it sits on.
             androidx.compose.animation.AnimatedVisibility(
                 visible = mark == MessagesMark.UNREAD,
                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + scaleIn(tween(BitchatMotion.STANDARD_MS)),
@@ -603,7 +739,7 @@ private fun MessagesButton(mark: MessagesMark, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(12.dp)
-                        .background(palette.paper, CircleShape)
+                        .background(palette.card, CircleShape)
                         .padding(2.dp)
                         .background(palette.accentOrange, CircleShape)
                 )
@@ -624,7 +760,7 @@ private fun AlertMark() {
     Box(
         modifier = Modifier
             .size(18.dp)
-            .background(palette.paper, CircleShape)
+            .background(palette.card, CircleShape)
             .padding(2.dp)
             .background(palette.accentRed, CircleShape),
         contentAlignment = Alignment.Center
@@ -652,31 +788,26 @@ private val HeaderGeohashStyle = PaperType.monoValue.copy(
     textDirection = TextDirection.Ltr,
 )
 
-/** The current channel and how many people are in it. Opens the list of channels. */
+/** The place behind [channel], with its name if that is known. Null for the mesh. */
 @Composable
-private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    val selectedChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
-    val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
-    val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
-    val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
-
-    val geohash = (selectedChannel as? com.bitchat.android.geohash.ChannelID.Location)?.channel?.geohash
-    val peopleCount = if (geohash != null) {
-        geohashPeople.size
-    } else {
-        connectedPeers.count { it != viewModel.myPeerID }
+private fun rememberPlace(channel: ChannelID?): PlaceFeedTarget? {
+    val context = LocalContext.current
+    val locationManager = remember(context) { LocationChannelManager.getInstance(context) }
+    val locationNames by locationManager.locationNames.collectAsStateWithLifecycle()
+    val bookmarkNames by remember(context) { GeohashBookmarksStore.getInstance(context) }
+        .bookmarkNames.collectAsStateWithLifecycle()
+    return remember(channel, locationNames, bookmarkNames) {
+        (channel as? ChannelID.Location)?.let {
+            placeOf(it.channel, locationManager, locationNames, bookmarkNames)
+        }
     }
-    val bridgedCount = if (geohash != null) 0 else bridgeUiState.participants.size
-    val peopleTint by animatePaperColorAsState(
-        targetValue = if (peopleCount > 0) palette.accentGreen else palette.inkFaint,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "peopleTint"
-    )
+}
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+/** The current channel, the mesh where [place] is null. Opens the list of channels. */
+@Composable
+internal fun ChannelButton(place: PlaceFeedTarget?, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.CenterStart,
         modifier = Modifier
             .clip(HeaderClusterShape)
             .pressScaleClickable(
@@ -684,69 +815,30 @@ private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
                 onClickLabel = stringResource(R.string.cd_open_location_channels),
                 role = Role.Button
             )
-            .height(HeaderTapTarget)
-            .padding(horizontal = 6.dp)
+            .heightIn(min = HeaderTapTarget)
+            .padding(horizontal = HeaderTitleInset)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
-            PaperSwap(
-                state = geohash,
-                modifier = Modifier.weight(1f, fill = false),
-                alignment = Alignment.CenterStart
-            ) { shown -> ChannelName(shown) }
-            // Right after the name, as in Place Feed: there are others to choose from.
-            Icon(
-                imageVector = PaperIcons.ChevronDown,
-                contentDescription = null,
-                tint = palette.inkFaint,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(R.drawable.ic_spec_people),
-                contentDescription = stringResource(
-                    if (geohash != null) R.string.cd_geohash_participants else R.string.cd_connected_peers
-                ),
-                modifier = Modifier.padding(end = 5.dp).size(16.dp),
-                tint = peopleTint
-            )
-            AnimatedCount(count = peopleCount, style = HeaderCountStyle, color = peopleTint)
-            PaperReveal(bridgedCount.takeIf { it > 0 }, style = PaperRevealStyle.Inline) { count ->
-                Row(
-                    modifier = Modifier.padding(start = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = PaperIcons.Mesh,
-                        contentDescription = stringResource(R.string.cd_bridged_peers, count),
-                        modifier = Modifier.size(15.dp),
-                        tint = palette.accentPurple
-                    )
-                    AnimatedCount(count = count, style = HeaderCountStyle, color = palette.accentPurple)
-                }
-            }
-        }
+        PaperSwap(
+            state = place,
+            alignment = Alignment.CenterStart,
+            contentKey = { it?.geohash }
+        ) { shown -> ChannelName(shown) }
     }
 }
 
-/** The mark and name of a location channel, or of the mesh where [geohash] is null. */
+/** The mark and name of the mesh or of a location channel, whose [place] stands below it as in Place Feed. */
 @Composable
-private fun ChannelName(geohash: String?) {
+private fun ChannelName(place: PlaceFeedTarget?) {
     val palette = LocalPaperPalette.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(HeaderGlyphGap)
     ) {
-        if (geohash != null) {
+        if (place != null) {
             // Location channels run over the internet, so their globe carries the state of Tor.
             val torVisual = rememberTorConnectionVisual(normal = palette.ink)
             TorAwareHeaderIcon(
-                painter = painterResource(R.drawable.ic_spec_globe),
+                imageVector = PaperIcons.Globe,
                 tint = torVisual.tint,
                 isProgress = torVisual.isProgress,
                 contentDescription = null
@@ -756,16 +848,32 @@ private fun ChannelName(geohash: String?) {
                 imageVector = PaperIcons.Mesh,
                 contentDescription = null,
                 modifier = Modifier.size(HeaderIconSize),
-                tint = palette.accentGreen
+                tint = palette.ink
             )
         }
-        Text(
-            text = if (geohash != null) "#$geohash" else stringResource(R.string.section_nearby),
-            style = if (geohash != null) HeaderGeohashStyle else HeaderTitleStyle,
-            color = palette.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = if (place != null) "#${place.geohash}" else stringResource(R.string.section_nearby),
+                    style = if (place != null) HeaderGeohashStyle else HeaderTitleStyle,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                // Right after the name, as in Place Feed: there are others to choose from.
+                Icon(
+                    imageVector = PaperIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = palette.inkFaint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            // The name is looked up, so it can arrive while the channel is open.
+            PaperReveal(place?.locationName?.takeIf { it.isNotBlank() }) { name -> PlaceSubtitle(name) }
+        }
     }
 }

@@ -24,8 +24,8 @@
     <string name="group_add_members_optional">เพิ่มสมาชิก (ไม่บังคับ)</string>
     <string name="group_add_members">เพิ่มสมาชิก</string>
     <string name="group_add_selected">เพิ่ม</string>
-    <string name="group_no_candidates_create">ยังไม่มีอุปกรณ์ใกล้เคียงหรือรายการโปรดที่เพิ่มได้ คุณสร้างกลุ่มก่อนแล้วค่อยเพิ่มคนทีหลังได้</string>
-    <string name="group_no_candidates">ยังไม่มีอุปกรณ์ใกล้เคียงหรือรายการโปรดอื่นที่เพิ่มได้</string>
+    <string name="group_no_candidates_create">ยังไม่มีอุปกรณ์บนเมชหรือรายการโปรดที่เพิ่มได้ คุณสร้างกลุ่มก่อนแล้วค่อยเพิ่มคนทีหลังได้</string>
+    <string name="group_no_candidates">ยังไม่มีอุปกรณ์บนเมชหรือรายการโปรดอื่นที่เพิ่มได้</string>
     <string name="group_info">ข้อมูลกลุ่ม</string>
     <string name="group_members">สมาชิก</string>
     <string name="group_members_summary">สมาชิก %1$d จาก %2$d คน · เข้ารหัสแล้ว</string>
@@ -76,7 +76,7 @@
     <string name="group_already_member">%1$s เป็นสมาชิกอยู่แล้ว</string>
     <string name="group_not_supported">%1$s ใช้แอปเวอร์ชันที่ไม่มีกลุ่มส่วนตัว</string>
     <string name="group_support_unknown">ยังไม่ได้รับการยืนยันว่า %1$s รองรับกลุ่มส่วนตัว ลองอีกครั้งในอีกสักครู่</string>
-    <string name="group_not_reachable">%1$s ไม่ได้อยู่ใกล้เคียงและติดต่อผ่าน Nostr ไม่ได้</string>
+    <string name="group_not_reachable">%1$s ไม่ได้อยู่บนเมชและติดต่อผ่าน Nostr ไม่ได้</string>
     <string name="group_cannot_remove_creator">นำผู้สร้างกลุ่มออกไม่ได้</string>
     <string name="group_cannot_demote_creator">ผู้สร้างกลุ่มเป็นผู้ดูแลเสมอ</string>
     <string name="group_unavailable">กลุ่มส่วนตัวนี้ใช้งานไม่ได้</string>
@@ -232,7 +232,7 @@
     <string name="command_pass">ตั้งรหัสผ่านของช่อง</string>
     <string name="command_pass_next">พิมพ์รหัสผ่านใหม่ แล้วกดส่ง</string>
     <string name="erase_everything">ลบทุกอย่าง</string>
-    <string name="chat_empty_mesh">ยังไม่มีใครอยู่ใกล้เคียง</string>
+    <string name="chat_empty_mesh">ยังไม่มีใครอยู่บนเมช</string>
     <string name="chat_empty_mesh_next">ชวนคนใกล้ๆ เปิด bitchat หรือแชตผ่านอินเทอร์เน็ตในช่อง</string>
     <string name="chat_empty_mesh_channels">เปิดช่อง</string>
     <string name="chat_empty">ยังไม่มีข้อความ</string>
@@ -258,7 +258,7 @@
     <string name="first_hop_name_action">นี่แหละฉัน</string>
     <string name="first_hop_live_title">ทีนี้ลองของจริง</string>
     <string name="first_hop_live_body">bitchat ใช้ Bluetooth เพื่อค้นหาโทรศัพท์รอบตัวคุณ</string>
-    <string name="first_hop_live_action">เปิดแชทใกล้เคียง</string>
+    <string name="first_hop_live_action">เปิดแชทเมช</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d ข้อความจาก %2$d คน</string>
@@ -318,7 +318,7 @@
     <string name="cd_delivery_partial">กำลังส่งข้อความ ส่งถึงแล้ว %1$d จาก %2$d ส่วน</string>
     <string name="a11y_incoming_message">ข้อความใหม่จาก %1$s: %2$s</string>
     <string name="a11y_incoming_voice_message">ข้อความเสียง</string>
-    <string name="offline_not_in_mesh">ไม่ได้อยู่ใกล้</string>
+    <string name="offline_not_in_mesh">ไม่ได้อยู่บนเมช</string>
     <string name="offline_reachable_via_nostr">ผ่านอินเทอร์เน็ต</string>
     <string name="delete">ลบ</string>
     <string name="clear">ล้าง</string>
@@ -378,8 +378,6 @@
     <string name="you">คุณ</string>
     <string name="cd_teleported">เทเลพอร์ตมา</string>
     <string name="cd_open_location_channels">เปิดการตั้งค่าตำแหน่งและช่อง</string>
-    <string name="cd_connected_peers">อุปกรณ์ที่เชื่อมต่อ</string>
-    <string name="cd_geohash_participants">ผู้เข้าร่วม geohash</string>
     <string name="cd_handshake_failed">แฮนด์เชกล้มเหลว</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -545,9 +543,9 @@
     <string name="hotspot_disconnect_confirm">ตัดการเชื่อมต่อแล้วเริ่ม</string>
 
     <!-- Generic content descriptions -->
-    <string name="cd_direct_wifi_aware">อยู่ใกล้ผ่าน Wi-Fi</string>
-    <string name="cd_direct_bluetooth">อยู่ใกล้ผ่าน Bluetooth</string>
-    <string name="cd_routed_mesh">อยู่ใกล้ผ่านโทรศัพท์เครื่องอื่น</string>
+    <string name="cd_direct_wifi_aware">เมชผ่าน Wi-Fi</string>
+    <string name="cd_direct_bluetooth">เมชผ่าน Bluetooth</string>
+    <string name="cd_routed_mesh">เมชผ่านโทรศัพท์เครื่องอื่น</string>
     <string name="cd_open_map">เปิดแผนที่</string>
     <string name="cd_remove_bookmark">นำบุ๊กมาร์กออก</string>
     <string name="notification_action_quit_bitchat">ออกจาก bitchat</string>
@@ -608,7 +606,7 @@
     <string name="location_channels_desc">แชทตามตำแหน่งคร่าวๆ ไม่แชร์พิกัด GPS ที่แน่นอนเด็ดขาด</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
-    <string name="section_nearby">ใกล้เคียง</string>
+    <string name="section_nearby">เมช</string>
 
     <!-- People sheet -->
     <string name="people_count_title">ผู้คน (%1$d)</string>
@@ -638,7 +636,6 @@
     <string name="place_feed_search">ค้นหาโพสต์</string>
     <string name="place_feed_search_placeholder">ค้นหาโพสต์หรือ @ชื่อ</string>
     <string name="place_feed_scope_live">ใกล้เคียง</string>
-    <string name="place_feed_scope_remote">เทเลพอร์ตมา</string>
     <string name="place_feed_sort_latest">ล่าสุด</string>
     <string name="place_feed_sort_top">ยอดนิยม</string>
     <string name="place_feed_filter_all">ทั้งหมด</string>
@@ -928,9 +925,9 @@
     <!-- Walkie-talkie -->
     <string name="walkie_title">วิทยุสื่อสาร</string>
     <string name="cd_open_walkie">เปิดวิทยุสื่อสาร</string>
-    <string name="walkie_nearby_count">ใกล้เคียง %1$d คน</string>
+    <string name="walkie_nearby_count">บนเมช %1$d คน</string>
     <string name="walkie_online_count">ออนไลน์ %1$d คน</string>
-    <string name="walkie_nearby_and_online_count">ใกล้เคียง %1$d คน · ออนไลน์ %2$d คน</string>
+    <string name="walkie_nearby_and_online_count">บนเมช %1$d คน · ออนไลน์ %2$d คน</string>
     <string name="walkie_hold_to_talk">กดค้างไว้เพื่อพูด</string>
     <string name="walkie_on_air">กำลังออกอากาศ</string>
     <string name="walkie_recording">กำลังอัดเสียง</string>
@@ -950,10 +947,10 @@
     <string name="walkie_a11y_previous_channel">ช่องก่อนหน้า</string>
     <string name="walkie_alone_title">ยังไม่มีใครอยู่ในระยะ</string>
     <string name="walkie_alone_hint">ชวนคนใกล้ๆ เปิด bitchat เมื่อเขาปรากฏขึ้น คุณก็พูดได้ทันที</string>
-    <string name="nearby_card_title">เปิดแชทใกล้เคียง</string>
+    <string name="nearby_card_title">เปิดแชทเมช</string>
     <string name="nearby_card_body">ส่งข้อความถึงคนรอบตัวผ่านบลูทูธ ไม่ต้องใช้อินเทอร์เน็ต</string>
     <string name="nearby_card_location_note">Android ต้องใช้สิทธิ์เข้าถึงตำแหน่งเพื่อค้นหาอุปกรณ์บลูทูธด้วย bitchat ไม่เคยติดตามคุณ</string>
-    <string name="nearby_off">แชทใกล้เคียงปิดอยู่</string>
+    <string name="nearby_off">แชทเมชปิดอยู่</string>
     <string name="nearby_bluetooth_off">บลูทูธปิดอยู่</string>
     <string name="nearby_location_off">ตำแหน่งปิดอยู่</string>
     <string name="turn_on">เปิด</string>
@@ -978,9 +975,9 @@
     <string name="about_mesh_bridge_no_cell">ยังไม่มีเซลล์นัดพบ — ต้องใช้สิทธิ์เข้าถึงตำแหน่งหรืออุปกรณ์บริดจ์ใกล้เคียง</string>
     <string name="bridge_people_section_title">ผ่านบริดจ์</string>
     <string name="cd_bridge_scope_bridged">ผ่านบริดจ์: ข้อความจะไปถึงคนที่อยู่อีกฝั่งของบริดจ์เมชด้วย</string>
-    <string name="cd_bridge_scope_nearby_only">ใกล้เคียงเท่านั้น: ข้อความจะอยู่ภายในระยะสัญญาณในพื้นที่</string>
-    <string name="bridge_scope_bridged_hint">ใกล้เคียง + อินเทอร์เน็ต</string>
-    <string name="bridge_scope_nearby_only">ใกล้เคียงเท่านั้น</string>
+    <string name="cd_bridge_scope_nearby_only">เมชเท่านั้น: ข้อความจะอยู่ภายในระยะสัญญาณในพื้นที่</string>
+    <string name="bridge_scope_bridged_hint">เมช + อินเทอร์เน็ต</string>
+    <string name="bridge_scope_nearby_only">เมชเท่านั้น</string>
     <string name="cd_bridged_message">มาถึงผ่านบริดจ์เมช</string>
     <string name="cd_bridged_peers">%1$d คนผ่านบริดจ์</string>
 
@@ -1043,7 +1040,7 @@
     <string name="attach_camera">กล้อง</string>
     <string name="cd_attach">แนบ</string>
     <string name="attachment_to">ถึง %1$s</string>
-    <string name="attachment_to_nearby">ถึงทุกคนที่อยู่ใกล้</string>
+    <string name="attachment_to_nearby">ถึงทุกคนที่อยู่บนเมช</string>
     <string name="media_waiting_for">กำลังเชื่อมต่อกับ %1$s…</string>
     <string name="media_not_sent">ส่งไม่ได้ ลองอีกครั้ง</string>
     <string name="voice_seconds_left">เหลือ %1$d วิ</string>
@@ -1096,6 +1093,8 @@
     <string name="cmd_unknown">ไม่รู้จักคำสั่ง: %1$s พิมพ์ / เพื่อดูคำสั่งทั้งหมด</string>
     <string name="channel_join_protected">เข้าร่วม %1$s ไม่ได้: ช่องที่มีรหัสผ่านยังใช้งานไม่ได้</string>
     <string name="channel_send_protected">ไม่ได้ส่ง: ยังเขียนในช่องที่มีรหัสผ่านไม่ได้</string>
+    <string name="composer_channel_protected">ยังเขียนในช่องที่มีรหัสผ่านไม่ได้</string>
+    <string name="composer_reach_waiting">จะส่งเมื่อติดต่ออีกฝ่ายได้</string>
     <string name="geohash_not_sent_location">ไม่ได้ส่ง: ใช้ตำแหน่งของคุณไม่ได้แล้ว หากต้องการเขียนที่นั่น ให้เปิดตำแหน่งหรือเทเลพอร์ตไปยังที่นั้น</string>
     <string name="chat_blocked_person">คุณบล็อก %1$s อยู่ เลิกบล็อกก่อนจึงจะเขียนถึงได้</string>
     <string name="cmd_blocked">บล็อก %1$s แล้ว</string>
@@ -1103,7 +1102,7 @@
     <string name="cmd_not_blocked">%1$s ไม่ได้ถูกบล็อก</string>
     <string name="cmd_blocked_count">คนที่บล็อก: %1$d</string>
     <string name="favorite_removed_notice">คุณไม่ได้อยู่ในรายการโปรดของ %1$s แล้ว ข้อความผ่าน Nostr จะหยุดไว้จนกว่าทั้งสองฝ่ายจะเพิ่มกันเป็นรายการโปรดอีกครั้ง</string>
-    <string name="media_error_unreachable">ไม่ได้ส่ง คนนี้ไม่ได้อยู่ใกล้และติดต่อทางอินเทอร์เน็ตไม่ได้</string>
+    <string name="media_error_unreachable">ไม่ได้ส่ง คนนี้ไม่ได้อยู่บนเมชและติดต่อทางอินเทอร์เน็ตไม่ได้</string>
     <string name="media_error_busy">ไม่ได้ส่ง ไฟล์อื่นยังส่งไม่เสร็จ ลองอีกครั้งในอีกสักครู่</string>
     <string name="media_error_too_large_nearby">ไม่ได้ส่ง ไฟล์นี้ใหญ่เกินกว่าจะส่งโดยไม่มีอินเทอร์เน็ต</string>
     <string name="media_error_not_encrypted">ไม่ได้ส่ง แอปของอีกฝ่ายรับไฟล์ที่เข้ารหัสไม่ได้ในตอนนี้</string>
@@ -1118,16 +1117,16 @@
     <string name="cd_mention_person">กล่าวถึง %1$s</string>
     <!-- Notices on the mesh board -->
     <string name="notices_title">ประกาศ</string>
-    <string name="notices_channels_subtitle">ฝากประกาศไว้ให้คนที่อยู่ใกล้</string>
+    <string name="notices_channels_subtitle">ฝากประกาศไว้ให้คนที่อยู่บนเมช</string>
     <string name="notices_composer_placeholder">เขียนประกาศ</string>
     <string name="notices_empty_title">ยังไม่มีประกาศ</string>
-    <string name="notices_empty_body">ประกาศจะยังอยู่ให้ทุกคนที่อยู่ใกล้เห็น แม้คุณจะไปแล้ว</string>
+    <string name="notices_empty_body">ประกาศจะยังอยู่ให้ทุกคนที่อยู่บนเมชเห็น แม้คุณจะไปแล้ว</string>
     <string name="notices_replaces_oldest">ประกาศนี้จะแทนที่ประกาศที่เก่าที่สุดของคุณ</string>
     <string name="notices_hide">ซ่อนบนโทรศัพท์นี้</string>
     <string name="notices_delete_title">ลบประกาศไหม</string>
-    <string name="notices_delete_text">ประกาศจะถูกลบจากโทรศัพท์ที่อยู่ใกล้ด้วย ส่วนเครื่องอื่นจะลบเมื่อกลับมาอยู่ในระยะ</string>
+    <string name="notices_delete_text">ประกาศจะถูกลบจากโทรศัพท์ที่อยู่บนเมชด้วย ส่วนเครื่องอื่นจะลบเมื่อกลับมาอยู่ในระยะ</string>
     <plurals name="notices_from_others">
-        <item quantity="other">%d รายการจากคนที่อยู่ใกล้</item>
+        <item quantity="other">%d รายการจากคนที่อยู่บนเมช</item>
     </plurals>
 
     <!-- Camera, live video and video messages -->
@@ -1151,15 +1150,12 @@
     <string name="video_preparing">กำลังเตรียมวิดีโอ…</string>
     <string name="video_finishing">กำลังเสร็จสิ้น…</string>
     <string name="video_mode_clip">วิดีโอ</string>
-    <string name="video_live_nobody_nearby">ไม่มีใครอยู่ใกล้ที่จะดูไลฟ์ได้ จะบันทึกเป็นคลิปแทน</string>
+    <string name="video_live_nobody_nearby">ไม่มีใครอยู่บนเมชที่จะดูไลฟ์ได้ จะบันทึกเป็นคลิปแทน</string>
     <string name="video_live_not_in_chat">ยังไลฟ์ในแชทนี้ไม่ได้ จะบันทึกเป็นคลิปแทน</string>
     <string name="video_live_busy">%1$s กำลังไลฟ์บน mesh อยู่แล้ว</string>
     <string name="video_quality_low">ต่ำ</string>
     <string name="video_quality_medium">กลาง</string>
     <string name="video_quality_high">สูง</string>
-    <string name="video_quality_low_hint">ดีที่สุดสำหรับ Bluetooth และหลายฮอป</string>
-    <string name="video_quality_medium_hint">Bluetooth หนึ่งหรือสองฮอป</string>
-    <string name="video_quality_high_hint">เฉพาะเพียร์ Wi-Fi Aware</string>
     <string name="cd_video">วิดีโอ</string>
     <string name="cd_save_video">บันทึกวิดีโอ</string>
     <string name="cd_share_video">แชร์วิดีโอ</string>
@@ -1169,7 +1165,6 @@
     <string name="cd_unmute">เปิดเสียง</string>
     <string name="cd_switch_camera">สลับกล้อง</string>
     <string name="camera_mode_photo">รูปภาพ</string>
-    <string name="camera_hint_hold">แตะเพื่อถ่ายรูป · กดค้างเพื่อถ่ายวิดีโอ</string>
     <string name="camera_hint_lock">เลื่อนไปทางขวาเพื่อบันทึกต่อ</string>
     <string name="media_tray_gallery">แกลเลอรี</string>
     <string name="media_tray_gallery_hint">รูปภาพและวิดีโอ</string>
@@ -1177,6 +1172,10 @@
     <string name="media_tray_live_hint">สตรีมไปยังแชทนี้</string>
     <string name="media_tray_clip_hint">บันทึกคลิปสั้น</string>
     <string name="cd_retake_photo">ถ่ายใหม่</string>
+    <string name="video_live_broadcast">ถ่ายทอดสด</string>
+    <string name="cd_clip_start">จุดเริ่มต้นวิดีโอ</string>
+    <string name="cd_clip_end">จุดสิ้นสุดวิดีโอ</string>
+    <string name="cd_clip_position">ตำแหน่งการเล่น</string>
     <string name="photo_capture_failed">ไม่สามารถถ่ายรูปได้</string>
     <string name="cd_shutter">ถ่ายรูปหรือบันทึกวิดีโอ</string>
     <string name="cd_stop_recording">หยุดบันทึกวิดีโอ</string>
