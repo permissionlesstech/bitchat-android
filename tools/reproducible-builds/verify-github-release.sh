@@ -48,14 +48,24 @@ fi
 
 DOWNLOAD_DIR="$TEMP_DIR/github"
 mkdir -p "$DOWNLOAD_DIR"
-gh release download "$TAG" \
-  --repo "$REPOSITORY" \
-  --dir "$DOWNLOAD_DIR" \
-  --pattern 'BITCHAT_BUILDINFO.json' \
-  --pattern 'BITCHAT_SHA256SUMS' \
-  --pattern 'BITCHAT_SHA256SUMS.unsigned' \
-  --pattern 'bitchat-android-*.apk' \
-  --pattern 'bitchat-android-*.aab'
+# A pin must come from a separately trusted channel, never the downloaded key.
+if [ -n "${BITCHAT_RELEASE_GPG_FINGERPRINT:-}" ]; then
+  # The signed manifest must account for every uploaded asset, including files
+  # outside the usual APK and AAB patterns.
+  gh release download "$TAG" --repo "$REPOSITORY" --dir "$DOWNLOAD_DIR"
+  python3 "$SCRIPT_DIR/openpgp-release.py" verify "$DOWNLOAD_DIR" \
+    "$BITCHAT_RELEASE_GPG_FINGERPRINT"
+else
+  # Keep compatibility with releases made before OpenPGP metadata was published.
+  gh release download "$TAG" \
+    --repo "$REPOSITORY" \
+    --dir "$DOWNLOAD_DIR" \
+    --pattern 'BITCHAT_BUILDINFO.json' \
+    --pattern 'BITCHAT_SHA256SUMS' \
+    --pattern 'BITCHAT_SHA256SUMS.unsigned' \
+    --pattern 'bitchat-android-*.apk' \
+    --pattern 'bitchat-android-*.aab'
+fi
 
 attested_artifacts=(
   BITCHAT_BUILDINFO.json
