@@ -3,6 +3,7 @@ package com.bitchat.android.groups
 import com.bitchat.android.mesh.HeardCrewBeacon
 import com.bitchat.android.util.hexEncodedString
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -42,6 +43,7 @@ class CrewFinderTest {
         var known: KnownPosition? = null
         /** What the next reading of the location finds. */
         var next: KnownPosition? = null
+        var readingTakesMs = 0L
 
         override var isSuspended = false
         override fun myFingerprint() = person.fingerprint
@@ -53,7 +55,9 @@ class CrewFinderTest {
         }
         override fun knownPosition() = known
         override suspend fun refreshPosition(): Boolean {
-            known = next ?: return false
+            val found = next ?: return false
+            delay(readingTakesMs)
+            known = found
             next = null
             return true
         }
@@ -98,9 +102,9 @@ class CrewFinderTest {
         assertEquals(55, seen.batteryPercent)
         assertEquals(START_MS, seen.heardAtMs)
         assertFalse(seen.sighting!!.isOwn)
-        assertEquals(1_000, seen.sighting!!.location.latitudeMicrodegrees)
+        assertEquals(1_000, seen.sighting.location.latitudeMicrodegrees)
         // Two radio links away from that phone at most.
-        assertEquals(210, seen.sighting!!.location.accuracyMeters)
+        assertEquals(210, seen.sighting.location.accuracyMeters)
         val pin = home.radar.pins.value.getValue(crewID).getValue(ada.fingerprint)
         assertEquals(ada.nickname, pin.nickname)
         assertTrue(pin.isPlaceLastSeen)
@@ -137,14 +141,33 @@ class CrewFinderTest {
     }
 
     @Test
-    fun `a new position is told at once`() = runTest {
+    fun `a position found quickly goes out with the first beacon`() = runTest {
         val phone = Phone(this, ada).apply {
             next = KnownPosition(CrewFindPosition(700, 700, 9), 0)
+            readingTakesMs = 3_000
             beFound()
             finder.start()
         }
-        runCurrent()
+        advanceTimeBy(20_000)
+        val home = Phone(this, ben)
+        home.hears(phone.sent.single())
+        assertEquals(700, home.lastSeen(ada)!!.sighting!!.location.latitudeMicrodegrees)
+    }
+
+    @Test
+    fun `a position that takes long follows as if from a new sender, so that nobody skips it`() = runTest {
+        val phone = Phone(this, ada).apply {
+            next = KnownPosition(CrewFindPosition(700, 700, 9), 0)
+            readingTakesMs = 25_000
+            beFound()
+            finder.start()
+        }
+        advanceTimeBy(26_000)
         assertEquals(2, phone.sent.size)
+        assertNotEquals(phone.sent[0].second, phone.sent[1].second)
+
+        advanceTimeBy(CrewFinder.BEACON_INTERVAL_MS)
+        assertEquals("then it stays the same", phone.sent[1].second, phone.sent[2].second)
     }
 
     @Test

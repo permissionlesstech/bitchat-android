@@ -4,6 +4,8 @@ import com.bitchat.android.mesh.HeardCrewBeacon
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What [CrewFinder] needs of the device. Called on the thread that owns the group state. */
 interface CrewFinderDevice {
@@ -51,8 +54,10 @@ class CrewFinder internal constructor(
     private val keyring = CrewFindKeyring()
     private val random = SecureRandom()
 
+    private class Sender(val hour: Long, val id: ByteArray, val hasPosition: Boolean)
+
     /** One random sender ID per crew and hour, so that a phone nearby can tell beacons apart. */
-    private val senderIDs = HashMap<String, Pair<Long, ByteArray>>()
+    private val senders = HashMap<String, Sender>()
 
     /** Crews that got beacons only because our live share was stuck. */
     private val sharesTold = HashSet<String>()
@@ -69,9 +74,7 @@ class CrewFinder internal constructor(
                 forgetEndedShares(crews)
                 if (crews.isEmpty()) return@collectLatest
                 while (true) {
-                    sendBeacons(crews)
-                    // Tells the new position at once, rather than with the next beacon.
-                    if (device.refreshPosition()) sendBeacons(crews)
+                    sendWithNewPosition(crews)
                     delay(BEACON_INTERVAL_MS)
                 }
             }
@@ -82,6 +85,14 @@ class CrewFinder internal constructor(
                 .debounce(SAVE_DELAY_MS)
                 .collect(::save)
         }
+    }
+
+    /** Waits a moment for a position that is due. One that takes longer is told once it is there. */
+    private suspend fun sendWithNewPosition(crews: Map<String, Int>) = coroutineScope {
+        val reading = async { device.refreshPosition() }
+        val isDone = withTimeoutOrNull(POSITION_WAIT_MS) { reading.join() } != null
+        sendBeacons(crews)
+        if (!isDone && reading.await()) sendBeacons(crews)
     }
 
     /** Where beacons told of a share that has ended is not kept any longer than its last pin. */
@@ -99,7 +110,7 @@ class CrewFinder internal constructor(
 
     /** Tells the crew to forget where we have been, when we no longer want to be found. */
     fun askToForget(conversationID: String) {
-        senderIDs.remove(conversationID)
+        senders.remove(conversationID)
         sendBeacon(conversationID, keepMinutes = 0)
     }
 
@@ -118,12 +129,16 @@ class CrewFinder internal constructor(
             ((known?.ageMs ?: 0) / 1000).toInt()
         )
         val slot = keyring.current(record, nowMs)
-        beacon.seal(slot, sign = device::sign)?.let { device.broadcast(it, senderID(conversationID, slot.keys.hour)) }
+        val sealed = beacon.seal(slot, sign = device::sign) ?: return
+        device.broadcast(sealed, senderID(conversationID, slot.keys.hour, hasPosition = known != null))
     }
 
-    private fun senderID(conversationID: String, hour: Long): ByteArray {
-        senderIDs[conversationID]?.takeIf { it.first == hour }?.let { return it.second }
-        return ByteArray(SENDER_ID_BYTES).also(random::nextBytes).also { senderIDs[conversationID] = hour to it }
+    /** New as well once we know where we are, or phones that just reported us would not report that. */
+    private fun senderID(conversationID: String, hour: Long, hasPosition: Boolean): ByteArray {
+        val last = senders[conversationID]?.takeIf { it.hour == hour && (it.hasPosition || !hasPosition) }
+        val id = last?.id ?: ByteArray(SENDER_ID_BYTES).also(random::nextBytes)
+        senders[conversationID] = Sender(hour, id, hasPosition)
+        return id
     }
 
     /** Learns from a beacon heard over the mesh, unless it is of a crew we are not in. */
@@ -218,7 +233,7 @@ class CrewFinder internal constructor(
     /** Forgets everything for a panic wipe. */
     fun wipe(): Boolean {
         keyring.clear()
-        senderIDs.clear()
+        senders.clear()
         sharesTold.clear()
         saved = CrewLastSeenSnapshot()
         return vault.wipe()
@@ -226,6 +241,9 @@ class CrewFinder internal constructor(
 
     companion object {
         const val BEACON_INTERVAL_MS = 60_000L
+
+        /** How long a beacon waits for a position. Longer than receivers want between two of them. */
+        const val POSITION_WAIT_MS = 10_000L
 
         /** How far back reports are looked up. */
         const val LOOKUP_HOURS = 24L

@@ -64,7 +64,7 @@ accepted, whatever key they used.
 | --- | --- |
 | Type | `CREW_BEACON` = `0x2E` |
 | Version | 1 |
-| Sender ID | 8 random bytes, new for each crew and each hour. Never the peer ID |
+| Sender ID | 8 random bytes, new for each crew and each hour, and when a device that sent without a position has one. Never the peer ID |
 | Recipient, signature, route | None |
 | TTL | 2 |
 | Timestamp | When it was sent |
@@ -118,8 +118,11 @@ A device sends beacons for a crew in two cases:
    `keep` = 15.
 
 Neither needs a location. If the device has one that is at most 15 minutes old, it goes into the
-beacon. It reads its location for this at most every 5 minutes, and sends a beacon at once when it got
-a new one.
+beacon. It reads its location for this at most every 5 minutes. The beacon that is due then waits up to
+10 seconds for it. If the position takes longer, another beacon follows as soon as it is there.
+
+The first beacon with a position after one without gets a **new sender ID**. Otherwise a helper that
+just reported this device would skip it.
 
 When the first ends, or a share that had to use beacons does, the device sends one beacon with
 `keep` = 0 under a **new sender ID**, so that helpers do not take it for one they just reported.
@@ -253,7 +256,8 @@ still there after a restart. Leaving the crew or a panic wipe deletes them.
   their own phone in somebody's bag. This should be solved before the feature is more than a prototype.
 
 Known limits of the Android prototype: with the screen off for long, Android may stretch the minute
-between beacons. After a start in the background the app may not read the location until it is opened;
+between beacons. With "Run in background" turned off, the app sends none while it is closed, like
+everything else on the mesh. After a start in the background the app may not read the location until it is opened;
 beacons still go out, without one. It has not been tried on physical devices yet.
 
 ## Test vectors
