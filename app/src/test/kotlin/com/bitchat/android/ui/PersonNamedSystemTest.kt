@@ -46,15 +46,11 @@ class PersonNamedSystemTest {
     @Test
     fun `their private chat has a name and counts as unread`() {
         val incoming = message("hello", isPrivate = true)
-        AppStateStore.addPrivateMessage(peerID, incoming)
-
-        assertEquals(mapOf(peerID to 1), AppStateStore.unreadPrivateMessageCounts.value)
         val summary = buildConversationSummaries(
-            unreadConversationIDs = setOf(peerID),
+            unreadMessageIDs = mapOf(peerID to setOf(incoming.id)),
             privateChats = mapOf(peerID to listOf(incoming)),
             myPeerID = "aaaaaaaaaaaaaaaa",
-            canonicalize = { it },
-            isMessageRead = { false }
+            canonicalize = { it }
         ).single()
         assertEquals("system", summary.displayName)
         assertEquals(1, summary.unreadCount)

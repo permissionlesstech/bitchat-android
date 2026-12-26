@@ -622,6 +622,10 @@ class NostrDirectMessageHandlerTest {
         }
 
         assertEquals(listOf("nostr-bg-1"), notified)
+        assertEquals(
+            mapOf(convKey to 1),
+            AppStateStore.unreadPrivateMessageIDs.value.mapValues { it.value.size }
+        )
     }
 
     private fun handlerWithContactNames(
