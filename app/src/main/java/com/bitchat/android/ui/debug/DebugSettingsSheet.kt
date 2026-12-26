@@ -2,6 +2,8 @@ package com.bitchat.android.ui.debug
 
 import com.bitchat.android.core.ui.component.paper.rememberArrangedItems
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -25,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -127,8 +130,13 @@ fun DebugSettingsSheet(
                         listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
                     )
                     DebugTab.RADIO -> RadioTab(listState, manager)
+                    // Bottom inset is handled by the list; a side navigation bar still needs room.
                     DebugTab.LOGS ->
-                        Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { LogsTab(manager) }
+                        Box(
+                            Modifier.windowInsetsPadding(
+                                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                            )
+                        ) { LogsTab(manager) }
                     DebugTab.APP -> AppTab(listState)
                 }
             }
@@ -136,13 +144,18 @@ fun DebugSettingsSheet(
     }
 }
 
+/** Room under the last row of a debug tab. The list itself runs behind the navigation bar. */
+internal fun debugListBottomPadding(navigationBar: Dp): Dp = 32.dp + navigationBar
+
 @Composable
 private fun TabList(state: LazyListState, content: LazyListScope.() -> Unit) {
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            bottom = debugListBottomPadding(
+                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            )
         ),
         content = content
     )
